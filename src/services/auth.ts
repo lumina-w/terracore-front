@@ -49,13 +49,32 @@ export async function registerUser(
   fullName: string,
   email: string,
   password: string,
-): Promise<{ access: string; refresh: string }> {
+): Promise<{ detail: string }> {
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ full_name: fullName, email, password }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
+
+export async function confirmEmail(
+  code: string,
+): Promise<{ access: string; refresh: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/confirm-email/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
     });
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.');

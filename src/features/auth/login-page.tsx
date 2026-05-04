@@ -1,4 +1,4 @@
-import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, MailCheck } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { InputGroup } from '@/components/molecules/input-group';
 import { Segment, Segmented } from '@/components/molecules/segmented';
 import { useAuth } from '@/context/auth-context';
-import { AuthError, loginUser, registerUser } from '@/services/auth';
+import { AuthError, confirmEmail, loginUser, registerUser } from '@/services/auth';
 import { cn } from '@/lib/utils';
 
 function useCountUp(target: number, duration = 1400) {
@@ -111,6 +111,15 @@ function ErrorBanner({ message }: { message: string }) {
   );
 }
 
+function SuccessBanner({ message }: { message: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-md border border-green-500/30 bg-green-500/8 px-3.5 py-3 text-sm text-green-700 dark:text-green-400 mb-4">
+      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -125,6 +134,7 @@ export function LoginPage() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginSuccess, setLoginSuccess] = useState<string | null>(null);
 
   // Signup
   const [fullName, setFullName] = useState('');
@@ -135,9 +145,17 @@ export function LoginPage() {
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
+  // Email confirmation
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState('');
+  const [confirmCode, setConfirmCode] = useState('');
+  const [confirmLoading, setConfirmLoading] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    setLoginSuccess(null);
     setLoginLoading(true);
     try {
       const { access, refresh } = await loginUser(email, password);
@@ -155,13 +173,31 @@ export function LoginPage() {
     setSignupError(null);
     setSignupLoading(true);
     try {
-      const { access, refresh } = await registerUser(fullName, signupEmail, signupPassword);
-      login(access, refresh);
-      navigate('/dashboard');
+      await registerUser(fullName, signupEmail, signupPassword);
+      setConfirmationEmail(signupEmail);
+      setAwaitingConfirmation(true);
     } catch (err) {
       setSignupError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
     } finally {
       setSignupLoading(false);
+    }
+  };
+
+  const handleConfirmEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setConfirmError(null);
+    setConfirmLoading(true);
+    try {
+      await confirmEmail(confirmCode);
+      setAwaitingConfirmation(false);
+      setConfirmCode('');
+      setConfirmationEmail('');
+      setTab('login');
+      setLoginSuccess('¡Cuenta activada! Inicia sesión para continuar.');
+    } catch (err) {
+      setConfirmError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
@@ -206,185 +242,243 @@ export function LoginPage() {
       <div className="flex-1 flex items-center justify-center bg-background p-6 lg:p-12">
         <div className="w-full max-w-[380px]">
 
-          <Segmented
-            value={tab}
-            onValueChange={v => setTab(v as 'login' | 'signup')}
-            fullWidth
-            ariaLabel="Modo de acceso"
-            className="mb-8"
-          >
-            <Segment value="login">Iniciar sesión</Segment>
-            <Segment value="signup">Crear cuenta</Segment>
-          </Segmented>
-
-          <div key={tab} className="animate-tc-fade-up">
-
-            {tab === 'login' ? (
-              <>
-                <div className="mb-6">
-                  <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-                    Bienvenido de vuelta
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Ingresa tus credenciales para continuar.
-                  </p>
+          {awaitingConfirmation ? (
+            <div key="confirm" className="animate-tc-fade-up">
+              <div className="mb-6 text-center">
+                <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
+                  <MailCheck size={22} className="text-accent" />
                 </div>
+                <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
+                  Confirma tu correo
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Ingresa el código que enviamos a{' '}
+                  <span className="font-medium text-foreground">{confirmationEmail}</span>
+                </p>
+              </div>
 
-                <button type="button" className={googleButtonClass}>
-                  <GoogleIcon />
-                  Continuar con Google
-                </button>
-
-                <Divider />
-
-                <form onSubmit={handleLogin} className="space-y-4" noValidate>
-                  {loginError && <ErrorBanner message={loginError} />}
-                  <InputGroup label="Correo electrónico">
-                    <Input
-                      type="email"
-                      placeholder="tu@finca.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      autoComplete="email"
-                    />
-                  </InputGroup>
-
-                  <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
-                    <Input
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      autoComplete="current-password"
-                      iconRight={
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(v => !v)}
-                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                          className="hover:text-foreground transition-colors"
-                        >
-                          {showPassword
-                            ? <EyeOff size={16} strokeWidth={1.75} />
-                            : <Eye size={16} strokeWidth={1.75} />}
-                        </button>
-                      }
-                    />
-                  </InputGroup>
-
-                  <div className="flex items-center justify-between gap-4">
-                    <Checkbox
-                      checked={rememberMe}
-                      onCheckedChange={setRememberMe}
-                      label="Recordarme"
-                    />
-                    <a
-                      href="#"
-                      className="text-sm text-accent hover:text-accent-hover transition-colors flex-shrink-0"
-                    >
-                      ¿Olvidaste tu contraseña?
-                    </a>
-                  </div>
-
-                  <Checkbox
-                    checked={acceptTerms}
-                    onCheckedChange={setAcceptTerms}
-                    label={<TermsLabel />}
+              <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
+                {confirmError && <ErrorBanner message={confirmError} />}
+                <InputGroup label="Código de confirmación">
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="000000"
+                    maxLength={6}
+                    value={confirmCode}
+                    onChange={e => setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    autoComplete="one-time-code"
                   />
+                </InputGroup>
 
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    fullWidth
-                    loading={loginLoading}
-                    disabled={!acceptTerms}
-                    className="mt-2"
-                  >
-                    Entrar
-                  </Button>
-                </form>
-              </>
-            ) : (
-              <>
-                <div className="mb-6">
-                  <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-                    Crea tu cuenta
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Comienza gratis. Sin tarjeta de crédito.
-                  </p>
-                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  loading={confirmLoading}
+                  disabled={confirmCode.length !== 6}
+                  className="mt-2"
+                >
+                  Confirmar
+                </Button>
+              </form>
 
-                <button type="button" className={googleButtonClass}>
-                  <GoogleIcon />
-                  Continuar con Google
-                </button>
+              <button
+                type="button"
+                className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => {
+                  setAwaitingConfirmation(false);
+                  setConfirmCode('');
+                  setConfirmError(null);
+                }}
+              >
+                ← Volver al registro
+              </button>
+            </div>
+          ) : (
+            <>
+              <Segmented
+                value={tab}
+                onValueChange={v => setTab(v as 'login' | 'signup')}
+                fullWidth
+                ariaLabel="Modo de acceso"
+                className="mb-8"
+              >
+                <Segment value="login">Iniciar sesión</Segment>
+                <Segment value="signup">Crear cuenta</Segment>
+              </Segmented>
 
-                <Divider />
+              <div key={tab} className="animate-tc-fade-up">
 
-                <form onSubmit={handleSignup} className="space-y-4" noValidate>
-                  {signupError && <ErrorBanner message={signupError} />}
-                  <InputGroup label="Nombre completo">
-                    <Input
-                      type="text"
-                      placeholder="Ana Martínez"
-                      value={fullName}
-                      onChange={e => setFullName(e.target.value)}
-                      autoComplete="name"
-                    />
-                  </InputGroup>
+                {tab === 'login' ? (
+                  <>
+                    <div className="mb-6">
+                      <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
+                        Bienvenido de vuelta
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Ingresa tus credenciales para continuar.
+                      </p>
+                    </div>
 
-                  <InputGroup label="Correo electrónico">
-                    <Input
-                      type="email"
-                      placeholder="tu@finca.com"
-                      value={signupEmail}
-                      onChange={e => setSignupEmail(e.target.value)}
-                      autoComplete="email"
-                    />
-                  </InputGroup>
+                    <button type="button" className={googleButtonClass}>
+                      <GoogleIcon />
+                      Continuar con Google
+                    </button>
 
-                  <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
-                    <Input
-                      type={signupShowPassword ? 'text' : 'password'}
-                      placeholder="••••••••"
-                      value={signupPassword}
-                      onChange={e => setSignupPassword(e.target.value)}
-                      autoComplete="new-password"
-                      iconRight={
-                        <button
-                          type="button"
-                          onClick={() => setSignupShowPassword(v => !v)}
-                          aria-label={signupShowPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                          className="hover:text-foreground transition-colors"
+                    <Divider />
+
+                    <form onSubmit={handleLogin} className="space-y-4" noValidate>
+                      {loginSuccess && <SuccessBanner message={loginSuccess} />}
+                      {loginError && <ErrorBanner message={loginError} />}
+                      <InputGroup label="Correo electrónico">
+                        <Input
+                          type="email"
+                          placeholder="tu@finca.com"
+                          value={email}
+                          onChange={e => setEmail(e.target.value)}
+                          autoComplete="email"
+                        />
+                      </InputGroup>
+
+                      <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
+                        <Input
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={password}
+                          onChange={e => setPassword(e.target.value)}
+                          autoComplete="current-password"
+                          iconRight={
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(v => !v)}
+                              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              className="hover:text-foreground transition-colors"
+                            >
+                              {showPassword
+                                ? <EyeOff size={16} strokeWidth={1.75} />
+                                : <Eye size={16} strokeWidth={1.75} />}
+                            </button>
+                          }
+                        />
+                      </InputGroup>
+
+                      <div className="flex items-center justify-between gap-4">
+                        <Checkbox
+                          checked={rememberMe}
+                          onCheckedChange={setRememberMe}
+                          label="Recordarme"
+                        />
+                        <a
+                          href="#"
+                          className="text-sm text-accent hover:text-accent-hover transition-colors flex-shrink-0"
                         >
-                          {signupShowPassword
-                            ? <EyeOff size={16} strokeWidth={1.75} />
-                            : <Eye size={16} strokeWidth={1.75} />}
-                        </button>
-                      }
-                    />
-                  </InputGroup>
+                          ¿Olvidaste tu contraseña?
+                        </a>
+                      </div>
 
-                  <Checkbox
-                    checked={signupAcceptTerms}
-                    onCheckedChange={setSignupAcceptTerms}
-                    label={<TermsLabel />}
-                  />
+                      <Checkbox
+                        checked={acceptTerms}
+                        onCheckedChange={setAcceptTerms}
+                        label={<TermsLabel />}
+                      />
 
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    fullWidth
-                    loading={signupLoading}
-                    disabled={!signupAcceptTerms}
-                    className="mt-2"
-                  >
-                    Crear cuenta
-                  </Button>
-                </form>
-              </>
-            )}
-          </div>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        fullWidth
+                        loading={loginLoading}
+                        disabled={!acceptTerms}
+                        className="mt-2"
+                      >
+                        Entrar
+                      </Button>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-6">
+                      <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
+                        Crea tu cuenta
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Comienza gratis. Sin tarjeta de crédito.
+                      </p>
+                    </div>
+
+                    <button type="button" className={googleButtonClass}>
+                      <GoogleIcon />
+                      Continuar con Google
+                    </button>
+
+                    <Divider />
+
+                    <form onSubmit={handleSignup} className="space-y-4" noValidate>
+                      {signupError && <ErrorBanner message={signupError} />}
+                      <InputGroup label="Nombre completo">
+                        <Input
+                          type="text"
+                          placeholder="Ana Martínez"
+                          value={fullName}
+                          onChange={e => setFullName(e.target.value)}
+                          autoComplete="name"
+                        />
+                      </InputGroup>
+
+                      <InputGroup label="Correo electrónico">
+                        <Input
+                          type="email"
+                          placeholder="tu@finca.com"
+                          value={signupEmail}
+                          onChange={e => setSignupEmail(e.target.value)}
+                          autoComplete="email"
+                        />
+                      </InputGroup>
+
+                      <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
+                        <Input
+                          type={signupShowPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={signupPassword}
+                          onChange={e => setSignupPassword(e.target.value)}
+                          autoComplete="new-password"
+                          iconRight={
+                            <button
+                              type="button"
+                              onClick={() => setSignupShowPassword(v => !v)}
+                              aria-label={signupShowPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              className="hover:text-foreground transition-colors"
+                            >
+                              {signupShowPassword
+                                ? <EyeOff size={16} strokeWidth={1.75} />
+                                : <Eye size={16} strokeWidth={1.75} />}
+                            </button>
+                          }
+                        />
+                      </InputGroup>
+
+                      <Checkbox
+                        checked={signupAcceptTerms}
+                        onCheckedChange={setSignupAcceptTerms}
+                        label={<TermsLabel />}
+                      />
+
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        fullWidth
+                        loading={signupLoading}
+                        disabled={!signupAcceptTerms}
+                        className="mt-2"
+                      >
+                        Crear cuenta
+                      </Button>
+                    </form>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
           <p className="mt-8 text-center text-xs text-muted-foreground">
             © 2026 TerraCore
