@@ -1,15 +1,27 @@
-import { AlertCircle, CheckCircle2, Eye, EyeOff, MailCheck } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  MailCheck,
+} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { InputGroup } from '@/components/molecules/input-group';
-import { Segment, Segmented } from '@/components/molecules/segmented';
-import { useAuth } from '@/context/auth-context';
-import { AuthError, confirmEmail, loginUser, registerUser } from '@/services/auth';
-import { cn } from '@/lib/utils';
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { InputGroup } from "@/components/molecules/input-group";
+import { Segment, Segmented } from "@/components/molecules/segmented";
+import { useAuth } from "@/context/auth-context";
+import {
+  AuthError,
+  confirmEmail,
+  googleLoginUser,
+  loginUser,
+  registerUser,
+} from "@/services/auth";
+import { GoogleLogin } from "@react-oauth/google";
 
 function useCountUp(target: number, duration = 1400) {
   const [count, setCount] = useState(0);
@@ -21,7 +33,9 @@ function useCountUp(target: number, duration = 1400) {
       const progress = Math.min((ts - startTime) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setCount(Math.round(eased * target));
-      if (progress < 1) { rafId = requestAnimationFrame(tick); }
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
@@ -29,25 +43,20 @@ function useCountUp(target: number, duration = 1400) {
   return count;
 }
 
-function GoogleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908C16.658 14.015 17.64 11.708 17.64 9.2z" fill="#4285F4"/>
-      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
-      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
-    </svg>
-  );
-}
-
 function BrandLogo() {
   return (
     <div className="flex items-center gap-2.5">
       <div className="w-9 h-9 rounded-full overflow-hidden ring-1 ring-accent/40 flex-shrink-0">
-        <img src="/logo.png" alt="TerraCore" className="h-full w-full object-cover" />
+        <img
+          src="/logo.png"
+          alt="TerraCore"
+          className="h-full w-full object-cover"
+        />
       </div>
       <div>
-        <p className="text-white font-semibold text-sm leading-tight tracking-tight">TerraCore</p>
+        <p className="text-white font-semibold text-sm leading-tight tracking-tight">
+          TerraCore
+        </p>
         <p className="text-white/50 text-[10px] font-medium tracking-[0.08em] uppercase leading-tight">
           Campo inteligente
         </p>
@@ -56,26 +65,29 @@ function BrandLogo() {
   );
 }
 
-function StatItem({ target, prefix = '', suffix = '', label }: {
-  target: number; prefix?: string; suffix?: string; label: string;
+function StatItem({
+  target,
+  prefix = "",
+  suffix = "",
+  label,
+}: {
+  target: number;
+  prefix?: string;
+  suffix?: string;
+  label: string;
 }) {
   const count = useCountUp(target);
   return (
     <div>
       <p className="text-accent font-bold text-2xl leading-none tabular-nums">
-        {prefix}{count}{suffix}
+        {prefix}
+        {count}
+        {suffix}
       </p>
       <p className="text-white/50 text-xs mt-1">{label}</p>
     </div>
   );
 }
-
-const googleButtonClass = cn(
-  'w-full h-9 flex items-center justify-center gap-2.5 px-4 rounded-md cursor-pointer',
-  'bg-white border border-border text-sm font-medium text-foreground',
-  'hover:bg-muted transition-colors duration-[120ms]',
-  'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-);
 
 const Divider = () => (
   <div className="flex items-center gap-3 my-5">
@@ -89,18 +101,27 @@ const Divider = () => (
 
 const TermsLabel = () => (
   <>
-    Acepto los{' '}
-    <a href="#" className="text-accent hover:text-accent-hover transition-colors" onClick={e => e.stopPropagation()}>
+    Acepto los{" "}
+    <a
+      href="#"
+      className="text-accent hover:text-accent-hover transition-colors"
+      onClick={(e) => e.stopPropagation()}
+    >
       Términos
-    </a>
-    {' '}y la{' '}
-    <a href="#" className="text-accent hover:text-accent-hover transition-colors" onClick={e => e.stopPropagation()}>
+    </a>{" "}
+    y la{" "}
+    <a
+      href="#"
+      className="text-accent hover:text-accent-hover transition-colors"
+      onClick={(e) => e.stopPropagation()}
+    >
       Política de privacidad
     </a>
   </>
 );
 
-const PASSWORD_HINT = 'Mínimo 8 caracteres, incluye letras y al menos un número.';
+const PASSWORD_HINT =
+  "Mínimo 8 caracteres, incluye letras y al menos un número.";
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -114,7 +135,11 @@ function ErrorBanner({ message }: { message: string }) {
 function SuccessBanner({ message }: { message: string }) {
   return (
     <div className="flex items-start gap-2.5 rounded-md border border-green-500/30 bg-green-500/8 px-3.5 py-3 text-sm text-green-700 dark:text-green-400 mb-4">
-      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
+      <CheckCircle2
+        size={15}
+        strokeWidth={2}
+        className="mt-0.5 flex-shrink-0"
+      />
       <span>{message}</span>
     </div>
   );
@@ -124,11 +149,11 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState<'login' | 'signup'>('login');
+  const [tab, setTab] = useState<"login" | "signup">("login");
 
   // Login
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -137,20 +162,38 @@ export function LoginPage() {
   const [loginSuccess, setLoginSuccess] = useState<string | null>(null);
 
   // Signup
-  const [fullName, setFullName] = useState('');
-  const [signupEmail, setSignupEmail] = useState('');
-  const [signupPassword, setSignupPassword] = useState('');
+  const [fullName, setFullName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
   const [signupShowPassword, setSignupShowPassword] = useState(false);
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
+  // Google
+  const [googleError, setGoogleError] = useState<string | null>(null);
+
   // Email confirmation
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
-  const [confirmationEmail, setConfirmationEmail] = useState('');
-  const [confirmCode, setConfirmCode] = useState('');
+  const [confirmationEmail, setConfirmationEmail] = useState("");
+  const [confirmCode, setConfirmCode] = useState("");
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  const handleGoogleLogin = async (idToken: string) => {
+    setGoogleError(null);
+    try {
+      const { access, refresh } = await googleLoginUser(idToken);
+      login(access, refresh);
+      navigate("/dashboard");
+    } catch (err) {
+      setGoogleError(
+        err instanceof AuthError
+          ? err.message
+          : "Error al iniciar sesión con Google.",
+      );
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,9 +203,13 @@ export function LoginPage() {
     try {
       const { access, refresh } = await loginUser(email, password);
       login(access, refresh);
-      navigate('/dashboard');
+      navigate("/dashboard");
     } catch (err) {
-      setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+      setLoginError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setLoginLoading(false);
     }
@@ -177,7 +224,11 @@ export function LoginPage() {
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
-      setSignupError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+      setSignupError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setSignupLoading(false);
     }
@@ -190,12 +241,16 @@ export function LoginPage() {
     try {
       await confirmEmail(confirmCode);
       setAwaitingConfirmation(false);
-      setConfirmCode('');
-      setConfirmationEmail('');
-      setTab('login');
-      setLoginSuccess('¡Cuenta activada! Inicia sesión para continuar.');
+      setConfirmCode("");
+      setConfirmationEmail("");
+      setTab("login");
+      setLoginSuccess("¡Cuenta activada! Inicia sesión para continuar.");
     } catch (err) {
-      setConfirmError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+      setConfirmError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setConfirmLoading(false);
     }
@@ -203,11 +258,13 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen flex font-sans">
-
       {/* ── Left panel ─────────────────────────────────── */}
       <div
         className="hidden lg:flex w-[54%] flex-col justify-between p-12 relative overflow-hidden"
-        style={{ background: 'linear-gradient(145deg, #0D2A1F 0%, #1B4332 55%, #285A44 100%)' }}
+        style={{
+          background:
+            "linear-gradient(145deg, #0D2A1F 0%, #1B4332 55%, #285A44 100%)",
+        }}
       >
         <BrandLogo />
 
@@ -217,9 +274,10 @@ export function LoginPage() {
           </span>
           <h1
             className="text-white font-bold leading-[1.1]"
-            style={{ fontSize: '2.6rem', letterSpacing: '-0.02em' }}
+            style={{ fontSize: "2.6rem", letterSpacing: "-0.02em" }}
           >
-            Gestión inteligente<br />
+            Gestión inteligente
+            <br />
             <span className="text-accent">para tu finca.</span>
           </h1>
           <p className="text-white/60 text-[15px] leading-relaxed">
@@ -231,9 +289,14 @@ export function LoginPage() {
         <div>
           <div className="h-px bg-white/10 mb-6" />
           <div className="flex gap-10">
-            <StatItem target={12}  prefix="+" suffix="K" label="Animales gestionados" />
-            <StatItem target={340} suffix="+"            label="Fincas activas" />
-            <StatItem target={98}  suffix="%"            label="Satisfacción" />
+            <StatItem
+              target={12}
+              prefix="+"
+              suffix="K"
+              label="Animales gestionados"
+            />
+            <StatItem target={340} suffix="+" label="Fincas activas" />
+            <StatItem target={98} suffix="%" label="Satisfacción" />
           </div>
         </div>
       </div>
@@ -241,7 +304,6 @@ export function LoginPage() {
       {/* ── Right panel ────────────────────────────────── */}
       <div className="flex-1 flex items-center justify-center bg-background p-6 lg:p-12">
         <div className="w-full max-w-[380px]">
-
           {awaitingConfirmation ? (
             <div key="confirm" className="animate-tc-fade-up">
               <div className="mb-6 text-center">
@@ -252,12 +314,18 @@ export function LoginPage() {
                   Confirma tu correo
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Ingresa el código que enviamos a{' '}
-                  <span className="font-medium text-foreground">{confirmationEmail}</span>
+                  Ingresa el código que enviamos a{" "}
+                  <span className="font-medium text-foreground">
+                    {confirmationEmail}
+                  </span>
                 </p>
               </div>
 
-              <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
+              <form
+                onSubmit={handleConfirmEmail}
+                className="space-y-4"
+                noValidate
+              >
                 {confirmError && <ErrorBanner message={confirmError} />}
                 <InputGroup label="Código de confirmación">
                   <Input
@@ -266,7 +334,11 @@ export function LoginPage() {
                     placeholder="000000"
                     maxLength={6}
                     value={confirmCode}
-                    onChange={e => setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) =>
+                      setConfirmCode(
+                        e.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
                     autoComplete="one-time-code"
                   />
                 </InputGroup>
@@ -288,7 +360,7 @@ export function LoginPage() {
                 className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
                 onClick={() => {
                   setAwaitingConfirmation(false);
-                  setConfirmCode('');
+                  setConfirmCode("");
                   setConfirmError(null);
                 }}
               >
@@ -299,7 +371,7 @@ export function LoginPage() {
             <>
               <Segmented
                 value={tab}
-                onValueChange={v => setTab(v as 'login' | 'signup')}
+                onValueChange={(v) => setTab(v as "login" | "signup")}
                 fullWidth
                 ariaLabel="Modo de acceso"
                 className="mb-8"
@@ -309,8 +381,7 @@ export function LoginPage() {
               </Segmented>
 
               <div key={tab} className="animate-tc-fade-up">
-
-                {tab === 'login' ? (
+                {tab === "login" ? (
                   <>
                     <div className="mb-6">
                       <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
@@ -321,14 +392,26 @@ export function LoginPage() {
                       </p>
                     </div>
 
-                    <button type="button" className={googleButtonClass}>
-                      <GoogleIcon />
-                      Continuar con Google
-                    </button>
+                    {googleError && <ErrorBanner message={googleError} />}
+                    <div className="flex justify-center">
+                      <GoogleLogin
+                        onSuccess={(cr) => {
+                          if (cr.credential) handleGoogleLogin(cr.credential);
+                        }}
+                        onError={() =>
+                          setGoogleError("Error al iniciar sesión con Google.")
+                        }
+                        width="380"
+                      />
+                    </div>
 
                     <Divider />
 
-                    <form onSubmit={handleLogin} className="space-y-4" noValidate>
+                    <form
+                      onSubmit={handleLogin}
+                      className="space-y-4"
+                      noValidate
+                    >
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
                       {loginError && <ErrorBanner message={loginError} />}
                       <InputGroup label="Correo electrónico">
@@ -336,28 +419,34 @@ export function LoginPage() {
                           type="email"
                           placeholder="tu@finca.com"
                           value={email}
-                          onChange={e => setEmail(e.target.value)}
+                          onChange={(e) => setEmail(e.target.value)}
                           autoComplete="email"
                         />
                       </InputGroup>
 
                       <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
                         <Input
-                          type={showPassword ? 'text' : 'password'}
+                          type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={password}
-                          onChange={e => setPassword(e.target.value)}
+                          onChange={(e) => setPassword(e.target.value)}
                           autoComplete="current-password"
                           iconRight={
                             <button
                               type="button"
-                              onClick={() => setShowPassword(v => !v)}
-                              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              onClick={() => setShowPassword((v) => !v)}
+                              aria-label={
+                                showPassword
+                                  ? "Ocultar contraseña"
+                                  : "Mostrar contraseña"
+                              }
                               className="hover:text-foreground transition-colors"
                             >
-                              {showPassword
-                                ? <EyeOff size={16} strokeWidth={1.75} />
-                                : <Eye size={16} strokeWidth={1.75} />}
+                              {showPassword ? (
+                                <EyeOff size={16} strokeWidth={1.75} />
+                              ) : (
+                                <Eye size={16} strokeWidth={1.75} />
+                              )}
                             </button>
                           }
                         />
@@ -406,21 +495,33 @@ export function LoginPage() {
                       </p>
                     </div>
 
-                    <button type="button" className={googleButtonClass}>
-                      <GoogleIcon />
-                      Continuar con Google
-                    </button>
+                    {googleError && <ErrorBanner message={googleError} />}
+                    <div className="flex justify-center">
+                      <GoogleLogin
+                        onSuccess={(cr) => {
+                          if (cr.credential) handleGoogleLogin(cr.credential);
+                        }}
+                        onError={() =>
+                          setGoogleError("Error al iniciar sesión con Google.")
+                        }
+                        width="380"
+                      />
+                    </div>
 
                     <Divider />
 
-                    <form onSubmit={handleSignup} className="space-y-4" noValidate>
+                    <form
+                      onSubmit={handleSignup}
+                      className="space-y-4"
+                      noValidate
+                    >
                       {signupError && <ErrorBanner message={signupError} />}
                       <InputGroup label="Nombre completo">
                         <Input
                           type="text"
                           placeholder="Ana Martínez"
                           value={fullName}
-                          onChange={e => setFullName(e.target.value)}
+                          onChange={(e) => setFullName(e.target.value)}
                           autoComplete="name"
                         />
                       </InputGroup>
@@ -430,28 +531,34 @@ export function LoginPage() {
                           type="email"
                           placeholder="tu@finca.com"
                           value={signupEmail}
-                          onChange={e => setSignupEmail(e.target.value)}
+                          onChange={(e) => setSignupEmail(e.target.value)}
                           autoComplete="email"
                         />
                       </InputGroup>
 
                       <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
                         <Input
-                          type={signupShowPassword ? 'text' : 'password'}
+                          type={signupShowPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={signupPassword}
-                          onChange={e => setSignupPassword(e.target.value)}
+                          onChange={(e) => setSignupPassword(e.target.value)}
                           autoComplete="new-password"
                           iconRight={
                             <button
                               type="button"
-                              onClick={() => setSignupShowPassword(v => !v)}
-                              aria-label={signupShowPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              onClick={() => setSignupShowPassword((v) => !v)}
+                              aria-label={
+                                signupShowPassword
+                                  ? "Ocultar contraseña"
+                                  : "Mostrar contraseña"
+                              }
                               className="hover:text-foreground transition-colors"
                             >
-                              {signupShowPassword
-                                ? <EyeOff size={16} strokeWidth={1.75} />
-                                : <Eye size={16} strokeWidth={1.75} />}
+                              {signupShowPassword ? (
+                                <EyeOff size={16} strokeWidth={1.75} />
+                              ) : (
+                                <Eye size={16} strokeWidth={1.75} />
+                              )}
                             </button>
                           }
                         />
@@ -482,14 +589,16 @@ export function LoginPage() {
 
           <p className="mt-8 text-center text-xs text-muted-foreground">
             © 2026 TerraCore
-            {' · '}
-            <a href="#" className="text-accent hover:text-accent-hover transition-colors">
+            {" · "}
+            <a
+              href="#"
+              className="text-accent hover:text-accent-hover transition-colors"
+            >
               Volver al inicio
             </a>
           </p>
         </div>
       </div>
-
     </div>
   );
 }

@@ -85,6 +85,25 @@ export async function confirmEmail(
   return body;
 }
 
+export async function googleLoginUser(
+  idToken: string,
+): Promise<{ access: string; refresh: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/google/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: idToken }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
+
 export function saveTokens(access: string, refresh: string): void {
   localStorage.setItem('tc_access', access);
   localStorage.setItem('tc_refresh', refresh);
