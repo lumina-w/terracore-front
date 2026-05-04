@@ -1,11 +1,14 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { InputGroup } from '@/components/molecules/input-group';
 import { Segment, Segmented } from '@/components/molecules/segmented';
+import { useAuth } from '@/context/auth-context';
+import { AuthError, loginUser, registerUser } from '@/services/auth';
 import { cn } from '@/lib/utils';
 
 function useCountUp(target: number, duration = 1400) {
@@ -99,7 +102,19 @@ const TermsLabel = () => (
 
 const PASSWORD_HINT = 'Mínimo 8 caracteres, incluye letras y al menos un número.';
 
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/8 px-3.5 py-3 text-sm text-destructive mb-4">
+      <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
 export function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
   const [tab, setTab] = useState<'login' | 'signup'>('login');
 
   // Login
@@ -109,6 +124,7 @@ export function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   // Signup
   const [fullName, setFullName] = useState('');
@@ -117,19 +133,36 @@ export function LoginPage() {
   const [signupShowPassword, setSignupShowPassword] = useState(false);
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
   const [signupLoading, setSignupLoading] = useState(false);
+  const [signupError, setSignupError] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginError(null);
     setLoginLoading(true);
-    try { await new Promise(r => setTimeout(r, 1500)); }
-    finally { setLoginLoading(false); }
+    try {
+      const { access, refresh } = await loginUser(email, password);
+      login(access, refresh);
+      navigate('/dashboard');
+    } catch (err) {
+      setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+    } finally {
+      setLoginLoading(false);
+    }
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSignupError(null);
     setSignupLoading(true);
-    try { await new Promise(r => setTimeout(r, 1500)); }
-    finally { setSignupLoading(false); }
+    try {
+      const { access, refresh } = await registerUser(fullName, signupEmail, signupPassword);
+      login(access, refresh);
+      navigate('/dashboard');
+    } catch (err) {
+      setSignupError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.');
+    } finally {
+      setSignupLoading(false);
+    }
   };
 
   return (
@@ -205,6 +238,7 @@ export function LoginPage() {
                 <Divider />
 
                 <form onSubmit={handleLogin} className="space-y-4" noValidate>
+                  {loginError && <ErrorBanner message={loginError} />}
                   <InputGroup label="Correo electrónico">
                     <Input
                       type="email"
@@ -288,6 +322,7 @@ export function LoginPage() {
                 <Divider />
 
                 <form onSubmit={handleSignup} className="space-y-4" noValidate>
+                  {signupError && <ErrorBanner message={signupError} />}
                   <InputGroup label="Nombre completo">
                     <Input
                       type="text"

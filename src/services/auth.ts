@@ -1,0 +1,86 @@
+const BASE_URL = 'https://terracoreapp.co/api/v1';
+
+export class AuthError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+function parseErrorMessage(status: number, body: Record<string, unknown>): string {
+  if (status === 401) return 'Correo o contraseña incorrectos.';
+  if (status >= 500) return 'Error del servidor. Intenta más tarde.';
+
+  const detail = body.detail;
+  if (typeof detail === 'string') return detail;
+
+  const fieldErrors = Object.entries(body)
+    .filter(([, v]) => Array.isArray(v))
+    .map(([k, v]) => `${k}: ${(v as string[]).join(', ')}`)
+    .join(' | ');
+
+  return fieldErrors || 'Datos inválidos. Verifica los campos.';
+}
+
+export async function loginUser(
+  email: string,
+  password: string,
+): Promise<{ access: string; refresh: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/login/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
+
+export async function registerUser(
+  fullName: string,
+  email: string,
+  password: string,
+): Promise<{ access: string; refresh: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/register/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ full_name: fullName, email, password }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
+
+export function saveTokens(access: string, refresh: string): void {
+  localStorage.setItem('tc_access', access);
+  localStorage.setItem('tc_refresh', refresh);
+}
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem('tc_access');
+}
+
+export function clearTokens(): void {
+  localStorage.removeItem('tc_access');
+  localStorage.removeItem('tc_refresh');
+}
+
+export function getAuthHeader(): { Authorization: string } | Record<string, never> {
+  const token = getStoredToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
