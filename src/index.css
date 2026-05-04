@@ -105,6 +105,15 @@
   --shadow-xl: 0 24px 64px rgba(13, 42, 31, 0.16);
 }
 
+@keyframes tc-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@theme {
+  --animate-tc-fade-up: tc-fade-up 180ms ease-out both;
+}
+
 /* ── Global resets ── */
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }

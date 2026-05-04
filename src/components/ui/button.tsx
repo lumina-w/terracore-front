@@ -6,19 +6,20 @@ import { cn } from '@/lib/utils';
 const buttonVariants = cva(
   [
     'inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap select-none',
-    'transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
+    'cursor-pointer transition-[background-color,border-color,color,box-shadow,scale] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
     'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
     'disabled:opacity-45 disabled:cursor-not-allowed',
-    'active:translate-y-px',
+    'active:scale-[0.97] active:translate-y-px',
+    'enabled:hover:scale-[1.02]',
   ].join(' '),
   {
     variants: {
       variant: {
-        primary:   'bg-primary text-white hover:bg-primary-hover',
-        secondary: 'bg-white text-foreground border border-border hover:bg-muted',
-        accent:    'bg-accent text-white hover:bg-accent-hover',
-        ghost:     'bg-transparent text-foreground hover:bg-muted',
-        danger:    'bg-white text-destructive-900 border border-destructive-300 hover:bg-destructive-100',
+        primary:   'bg-primary text-white enabled:hover:bg-primary-hover',
+        secondary: 'bg-white text-foreground border border-border enabled:hover:bg-muted',
+        accent:    'bg-accent text-white enabled:hover:bg-accent-hover',
+        ghost:     'bg-transparent text-foreground enabled:hover:bg-muted',
+        danger:    'bg-white text-destructive-900 border border-destructive-300 enabled:hover:bg-destructive-100',
       },
       size: {
         sm: 'h-7 px-[10px] text-xs rounded-sm',

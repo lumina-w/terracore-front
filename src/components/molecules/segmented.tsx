@@ -56,12 +56,12 @@ export function Segment({ value: segValue, children, disabled }: SegmentProps) {
       disabled={disabled}
       onClick={() => onValueChange(segValue)}
       className={cn(
-        'flex-1 px-3 py-1.5 text-sm rounded-sm',
+        'flex-1 px-3 py-1.5 text-sm rounded-sm cursor-pointer',
         'transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
         'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         isActive
           ? 'bg-white shadow-xs text-primary font-semibold'
-          : 'text-muted-foreground hover:text-foreground',
+          : 'text-muted-foreground enabled:hover:text-foreground',
         disabled && 'opacity-45 cursor-not-allowed',
       )}
     >
