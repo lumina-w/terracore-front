@@ -1,0 +1,234 @@
+import { Eye, EyeOff, Leaf } from 'lucide-react';
+import React, { useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { InputGroup } from '@/components/molecules/input-group';
+import { Segment, Segmented } from '@/components/molecules/segmented';
+import { cn } from '@/lib/utils';
+
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908C16.658 14.015 17.64 11.708 17.64 9.2z" fill="#4285F4"/>
+      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
+      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+    </svg>
+  );
+}
+
+function BrandLogo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+        <Leaf size={18} className="text-white" strokeWidth={1.75} />
+      </div>
+      <div>
+        <p className="text-white font-semibold text-sm leading-tight tracking-tight">TerraCore</p>
+        <p className="text-white/50 text-[10px] font-medium tracking-[0.08em] uppercase leading-tight">
+          Campo inteligente
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const [tab, setTab] = useState<'login' | 'signup'>('login');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      await new Promise(r => setTimeout(r, 1500));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex font-sans">
+
+      {/* ── Left panel ─────────────────────────────────── */}
+      <div
+        className="hidden lg:flex w-[54%] flex-col justify-between p-12 relative overflow-hidden"
+        style={{ background: 'linear-gradient(145deg, #0D2A1F 0%, #1B4332 55%, #285A44 100%)' }}
+      >
+        <BrandLogo />
+
+        <div className="space-y-4 max-w-md">
+          <h1
+            className="text-white font-bold leading-[1.1]"
+            style={{ fontSize: '2.6rem', letterSpacing: '-0.02em' }}
+          >
+            Gestión inteligente<br />para tu finca.
+          </h1>
+          <p className="text-white/60 text-[15px] leading-relaxed">
+            Controla inventario, producción y salud animal en una sola
+            plataforma diseñada para el campo moderno.
+          </p>
+        </div>
+
+        {/* empty footer slot */}
+        <div />
+      </div>
+
+      {/* ── Right panel ────────────────────────────────── */}
+      <div className="flex-1 flex items-center justify-center bg-background p-6 lg:p-12">
+        <div className="w-full max-w-[380px]">
+
+          {/* Segmented tabs */}
+          <Segmented
+            value={tab}
+            onValueChange={v => setTab(v as 'login' | 'signup')}
+            fullWidth
+            ariaLabel="Modo de acceso"
+            className="mb-8"
+          >
+            <Segment value="login">Iniciar sesión</Segment>
+            <Segment value="signup">Crear cuenta</Segment>
+          </Segmented>
+
+          {/* Heading */}
+          <div className="mb-6">
+            <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
+              Bienvenido de vuelta
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Ingresa tus credenciales para continuar.
+            </p>
+          </div>
+
+          {/* Google OAuth */}
+          <button
+            type="button"
+            className={cn(
+              'w-full h-9 flex items-center justify-center gap-2.5 px-4 rounded-md',
+              'bg-white border border-border text-sm font-medium text-foreground',
+              'hover:bg-muted transition-colors duration-[120ms]',
+              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+            )}
+          >
+            <GoogleIcon />
+            Continuar con Google
+          </button>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-muted-foreground">
+              O con tu correo
+            </span>
+            <div className="flex-1 h-px bg-border" />
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+
+            <InputGroup label="Correo electrónico">
+              <Input
+                type="email"
+                placeholder="tu@finca.com"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                autoComplete="email"
+              />
+            </InputGroup>
+
+            <InputGroup label="Contraseña">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                autoComplete="current-password"
+                iconRight={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    {showPassword
+                      ? <EyeOff size={16} strokeWidth={1.75} />
+                      : <Eye size={16} strokeWidth={1.75} />}
+                  </button>
+                }
+              />
+            </InputGroup>
+
+            {/* Remember me + forgot password */}
+            <div className="flex items-center justify-between gap-4">
+              <Checkbox
+                checked={rememberMe}
+                onCheckedChange={setRememberMe}
+                label="Recordarme"
+              />
+              <a
+                href="#"
+                className="text-sm text-accent hover:text-accent-hover transition-colors flex-shrink-0"
+              >
+                ¿Olvidaste tu contraseña?
+              </a>
+            </div>
+
+            {/* Terms */}
+            <Checkbox
+              checked={acceptTerms}
+              onCheckedChange={setAcceptTerms}
+              label={
+                <>
+                  Acepto los{' '}
+                  <a
+                    href="#"
+                    className="text-accent hover:text-accent-hover transition-colors"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    Términos
+                  </a>
+                  {' '}y la{' '}
+                  <a
+                    href="#"
+                    className="text-accent hover:text-accent-hover transition-colors"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    Política de privacidad
+                  </a>
+                </>
+              }
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              fullWidth
+              loading={isLoading}
+              disabled={!acceptTerms}
+              className="mt-2"
+            >
+              Entrar
+            </Button>
+          </form>
+
+          {/* Footer */}
+          <p className="mt-8 text-center text-xs text-muted-foreground">
+            © 2026 TerraCore
+            {' · '}
+            <a href="#" className="text-accent hover:text-accent-hover transition-colors">
+              Volver al inicio
+            </a>
+          </p>
+        </div>
+      </div>
+
+    </div>
+  );
+}

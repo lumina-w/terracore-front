@@ -1,0 +1,111 @@
+@import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap");
+
+@theme {
+  /* ── Brand: forest green ── */
+  --color-primary:           #1B4332;
+  --color-primary-hover:     #285A44;
+  --color-primary-active:    #0F3D2A;
+  --color-primary-foreground:#ffffff;
+  --color-primary-50:        #EEF5F1;
+  --color-primary-100:       #DCEBE2;
+  --color-primary-200:       #BFD9CB;
+  --color-primary-300:       #8FBDA3;
+  --color-primary-400:       #5C9A78;
+  --color-primary-500:       #3A7556;
+  --color-primary-600:       #285A44;
+  --color-primary-700:       #1B4332;
+  --color-primary-800:       #0F3D2A;
+  --color-primary-900:       #0D2A1F;
+
+  /* ── Brand: amber ── */
+  --color-accent:            #D97706;
+  --color-accent-hover:      #B36110;
+  --color-accent-active:     #92500B;
+  --color-accent-foreground: #ffffff;
+  --color-accent-50:         #FEF6E8;
+  --color-accent-100:        #FDEBD0;
+  --color-accent-500:        #ED8B1F;
+  --color-accent-600:        #D97706;
+  --color-accent-700:        #B36110;
+
+  /* ── Surfaces ── */
+  --color-background:        #F9F7F4;
+  --color-foreground:        #0F3D2A;
+  --color-card:              #ffffff;
+  --color-card-foreground:   #0F3D2A;
+  --color-muted:             #F4F2EE;
+  --color-muted-foreground:  #5A615C;
+  --color-border:            #E5E7E1;
+  --color-input:             #E5E7E1;
+  --color-ring:              rgba(27, 67, 50, 0.22);
+
+  /* ── Sidebar ── */
+  --color-sidebar:           #0D2A1F;
+  --color-sidebar-foreground:rgba(255, 255, 255, 0.92);
+  --color-sidebar-muted:     rgba(255, 255, 255, 0.62);
+  --color-sidebar-active:    rgba(217, 119, 6, 0.16);
+  --color-sidebar-accent:    #D97706;
+
+  /* ── Semantic: success ── */
+  --color-success:           #4CAF50;
+  --color-success-100:       #E8F5E9;
+  --color-success-300:       #A5D6A7;
+  --color-success-foreground:#1B5E20;
+
+  /* ── Semantic: warning ── */
+  --color-warning:           #FFC107;
+  --color-warning-100:       #FFF8E1;
+  --color-warning-300:       #FFE082;
+  --color-warning-foreground:#7A4F01;
+
+  /* ── Semantic: destructive / error ── */
+  --color-destructive:           #F44336;
+  --color-destructive-100:       #FFEBEE;
+  --color-destructive-300:       #EF9A9A;
+  --color-destructive-foreground:#ffffff;
+  --color-destructive-900:       #7F1D1D;
+
+  /* ── Semantic: info ── */
+  --color-info:              #2196F3;
+  --color-info-100:          #E3F2FD;
+  --color-info-300:          #90CAF9;
+  --color-info-foreground:   #0D47A1;
+
+  /* ── Typography ── */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Custom font sizes (overrides v4 defaults) */
+  --text-2xs: 11px;
+  --text-xs:  12px;
+  --text-sm:  13px;
+  --text-md:  14px;
+  --text-base:15px;
+  --text-lg:  17px;
+  --text-xl:  20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+
+  /* ── Border radius (overrides v4 defaults) ── */
+  --radius-xs:   4px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   10px;
+  --radius-xl:   14px;
+  --radius-2xl:  20px;
+  --radius-pill: 9999px;
+
+  /* ── Shadows ── */
+  --shadow-xs: 0 1px 2px rgba(13, 42, 31, 0.04);
+  --shadow-sm: 0 1px 3px rgba(13, 42, 31, 0.06), 0 1px 2px rgba(13, 42, 31, 0.04);
+  --shadow-md: 0 4px 12px rgba(13, 42, 31, 0.08), 0 2px 4px rgba(13, 42, 31, 0.04);
+  --shadow-lg: 0 12px 32px rgba(13, 42, 31, 0.10), 0 4px 8px rgba(13, 42, 31, 0.04);
+  --shadow-xl: 0 24px 64px rgba(13, 42, 31, 0.16);
+}
+
+/* ── Global resets ── */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+#root { min-height: 100svh; }
