@@ -19,7 +19,7 @@ export function Icon({
   name, size = 16, strokeWidth = 1.75, color = 'currentColor',
   decorative = true, label, ...rest
 }: IconProps) {
-  const C = (Icons as Record<string, React.FC<LucideProps>>)[toPascalCase(name)];
+  const C = (Icons as unknown as Record<string, React.ComponentType<LucideProps>>)[toPascalCase(name)];
   if (!C) return null;
   return (
     <C

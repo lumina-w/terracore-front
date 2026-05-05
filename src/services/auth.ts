@@ -1,12 +1,11 @@
-const BASE_URL = 'https://terracoreapp.co/api/v1';
+const BASE_URL = import.meta.env.VITE_API_URL as string;
 
 export class AuthError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
     this.name = 'AuthError';
+    this.status = status;
   }
 }
 
