@@ -8,6 +8,8 @@ import {
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { ForgotPasswordForm } from "@/features/auth/forgot-password-form";
+
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -180,6 +182,17 @@ export function LoginPage() {
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
+  // Forgot password
+  const [forgotPassword, setForgotPassword] = useState(false);
+
+  useEffect(() => {
+    const flag = sessionStorage.getItem("resetSuccess");
+    if (flag) {
+      setLoginSuccess("Contraseña actualizada. Inicia sesión para continuar.");
+      sessionStorage.removeItem("resetSuccess");
+    }
+  }, []);
+
   const handleGoogleLogin = async (idToken: string) => {
     setGoogleError(null);
     try {
@@ -306,6 +319,7 @@ export function LoginPage() {
         <div className="w-full max-w-[380px]">
           {awaitingConfirmation ? (
             <div key="confirm" className="animate-tc-fade-up">
+
               <div className="mb-6 text-center">
                 <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
                   <MailCheck size={22} className="text-accent" />
@@ -367,6 +381,8 @@ export function LoginPage() {
                 ← Volver al registro
               </button>
             </div>
+          ) : forgotPassword ? (
+            <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
           ) : (
             <>
               <Segmented
@@ -458,12 +474,13 @@ export function LoginPage() {
                           onCheckedChange={setRememberMe}
                           label="Recordarme"
                         />
-                        <a
-                          href="#"
+                        <button
+                          type="button"
+                          onClick={() => setForgotPassword(true)}
                           className="text-sm text-accent hover:text-accent-hover transition-colors flex-shrink-0"
                         >
                           ¿Olvidaste tu contraseña?
-                        </a>
+                        </button>
                       </div>
 
                       <Checkbox

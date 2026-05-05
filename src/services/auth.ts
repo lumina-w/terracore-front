@@ -121,3 +121,42 @@ export function getAuthHeader(): { Authorization: string } | Record<string, neve
   const token = getStoredToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
+
+export async function forgotPasswordUser(
+  email: string,
+): Promise<{ detail: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/forgot-password/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<{ detail: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/reset-password/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, new_password: newPassword }),
+    });
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.');
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
+}
