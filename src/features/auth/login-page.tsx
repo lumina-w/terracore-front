@@ -9,12 +9,9 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ForgotPasswordForm } from "@/features/auth/forgot-password-form";
-
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { InputGroup } from "@/components/molecules/input-group";
-import { Segment, Segmented } from "@/components/molecules/segmented";
 import { useAuth } from "@/context/auth-context";
 import {
   AuthError,
@@ -23,8 +20,8 @@ import {
   loginUser,
   registerUser,
 } from "@/services/auth";
-import { GoogleLogin } from "@react-oauth/google";
 
+// ── preserved, not rendered ─────────────────────────────────────────
 function useCountUp(target: number, duration = 1400) {
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -35,9 +32,7 @@ function useCountUp(target: number, duration = 1400) {
       const progress = Math.min((ts - startTime) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setCount(Math.round(eased * target));
-      if (progress < 1) {
-        rafId = requestAnimationFrame(tick);
-      }
+      if (progress < 1) { rafId = requestAnimationFrame(tick); }
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
@@ -45,89 +40,72 @@ function useCountUp(target: number, duration = 1400) {
   return count;
 }
 
-function BrandLogo() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-full overflow-hidden ring-1 ring-accent/40 flex-shrink-0">
-        <img
-          src="/logo.png"
-          alt="TerraCore"
-          className="h-full w-full object-cover"
-        />
-      </div>
-      <div>
-        <p className="text-white font-semibold text-sm leading-tight tracking-tight">
-          TerraCore
-        </p>
-        <p className="text-white/50 text-[10px] font-medium tracking-[0.08em] uppercase leading-tight">
-          Campo inteligente
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function StatItem({
-  target,
-  prefix = "",
-  suffix = "",
-  label,
-}: {
-  target: number;
-  prefix?: string;
-  suffix?: string;
-  label: string;
+function StatItem({ target, prefix = "", suffix = "", label }: {
+  target: number; prefix?: string; suffix?: string; label: string;
 }) {
   const count = useCountUp(target);
   return (
     <div>
-      <p className="text-accent font-bold text-2xl leading-none tabular-nums">
-        {prefix}
-        {count}
-        {suffix}
-      </p>
+      <p className="text-accent font-bold text-2xl leading-none tabular-nums">{prefix}{count}{suffix}</p>
       <p className="text-white/50 text-xs mt-1">{label}</p>
     </div>
   );
 }
+// ────────────────────────────────────────────────────────────────────
 
-const Divider = () => (
-  <div className="flex items-center gap-3 my-5">
-    <div className="flex-1 h-px bg-border" />
-    <span className="text-[11px] font-semibold tracking-[0.08em] uppercase text-muted-foreground">
-      O con tu correo
-    </span>
-    <div className="flex-1 h-px bg-border" />
-  </div>
-);
+function useLiveClock() {
+  const fmt = () => {
+    const n = new Date();
+    return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  };
+  const [time, setTime] = useState(fmt);
+  useEffect(() => {
+    const id = setInterval(() => setTime(fmt()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  return time;
+}
+
+function GoogleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.4-.3-3.5z"/>
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 12.5 24 12.5c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 16.3 4.5 9.7 8.6 6.3 14.7z"/>
+      <path fill="#4CAF50" d="M24 43.5c5.5 0 10.4-2 14-5.4l-6.5-5.5c-2 1.4-4.5 2.4-7.5 2.4-5.3 0-9.7-3.4-11.3-8l-6.6 5C9.5 39.3 16.2 43.5 24 43.5z"/>
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.3 5.6l6.5 5.5C42 35.2 43.5 30 43.5 24c0-1.2-.1-2.4-.3-3.5z"/>
+    </svg>
+  );
+}
+
+function MicrosoftIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#F25022" d="M0 0h11v11H0z"/>
+      <path fill="#7FBA00" d="M13 0h11v11H13z"/>
+      <path fill="#00A4EF" d="M0 13h11v11H0z"/>
+      <path fill="#FFB900" d="M13 13h11v11H13z"/>
+    </svg>
+  );
+}
 
 const TermsLabel = () => (
   <>
     Acepto los{" "}
-    <a
-      href="#"
-      className="text-accent hover:text-accent-hover transition-colors"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <a href="#" className="text-accent-300 hover:text-accent-400 transition-colors" onClick={(e) => e.stopPropagation()}>
       Términos
     </a>{" "}
     y la{" "}
-    <a
-      href="#"
-      className="text-accent hover:text-accent-hover transition-colors"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <a href="#" className="text-accent-300 hover:text-accent-400 transition-colors" onClick={(e) => e.stopPropagation()}>
       Política de privacidad
     </a>
   </>
 );
 
-const PASSWORD_HINT =
-  "Mínimo 8 caracteres, incluye letras y al menos un número.";
+const PASSWORD_HINT = "Mínimo 8 caracteres, incluye letras y al menos un número.";
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/8 px-3.5 py-3 text-sm text-destructive mb-4">
+    <div className="flex items-start gap-2.5 rounded-[10px] border border-destructive/30 bg-destructive/[0.12] px-3.5 py-3 text-sm text-[#EF9A9A] mb-3.5">
       <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
     </div>
@@ -136,13 +114,98 @@ function ErrorBanner({ message }: { message: string }) {
 
 function SuccessBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-md border border-green-500/30 bg-green-500/8 px-3.5 py-3 text-sm text-green-700 dark:text-green-400 mb-4">
-      <CheckCircle2
-        size={15}
-        strokeWidth={2}
-        className="mt-0.5 flex-shrink-0"
-      />
+    <div className="flex items-start gap-2.5 rounded-[10px] border border-success/30 bg-success-100/[0.15] px-3.5 py-3 text-sm text-success-300 mb-3.5">
+      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
+    </div>
+  );
+}
+
+function DarkField({ label, children, required = true }: {
+  label: string; children: React.ReactNode; required?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[12.5px] font-medium text-background/90">
+        {label}
+        {required && <span className="text-accent-400 ml-0.5">*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+const DARK_INPUT =
+  "h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background " +
+  "placeholder:text-background/30 text-[14.5px] group-hover:border-white/[0.18] " +
+  "focus:border-accent/65 focus:ring-accent/[0.12]";
+
+const SSO_BTN =
+  "h-[46px] rounded-[11px] border border-white/10 bg-white/[0.03] text-background " +
+  "inline-flex items-center justify-center gap-2.5 text-[13.5px] font-medium " +
+  "hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200";
+
+const SUBMIT_BTN =
+  "mt-1 h-[50px] rounded-xl bg-[linear-gradient(180deg,#ffffff_0%,#f0e9da_100%)] " +
+  "text-foreground border-0 shadow-[0_8px_22px_rgba(0,0,0,0.2),inset_0_-1px_0_rgba(0,0,0,0.08)] " +
+  "hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] " +
+  "transition-all duration-150 text-[14.5px] font-semibold";
+
+function SsoDivider() {
+  return (
+    <div className="flex items-center gap-3.5 my-5">
+      <span className="flex-1 h-px bg-white/10" />
+      <span className="text-[11.5px] tracking-[0.2em] uppercase text-background/55">o continúa con</span>
+      <span className="flex-1 h-px bg-white/10" />
+    </div>
+  );
+}
+
+function SsoButtons() {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      <button type="button" className={SSO_BTN}>
+        <GoogleIcon />
+        Google
+      </button>
+      <button type="button" className={SSO_BTN}>
+        <MicrosoftIcon />
+        Microsoft
+      </button>
+    </div>
+  );
+}
+
+function MosaicTile({
+  src, caption, className,
+}: { src: string; caption: string; className: string }) {
+  return (
+    <div className={`relative rounded-2xl overflow-hidden bg-[#1a1a1a] border border-white/[0.04] ${className}`}>
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className="absolute inset-0 w-full h-full object-cover [filter:grayscale(1)_contrast(1.05)_brightness(.88)] hover:[filter:grayscale(.4)_contrast(1.05)_brightness(.95)] hover:scale-[1.03] transition-all duration-[1200ms]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/55 pointer-events-none" />
+      <span className="absolute left-3.5 bottom-3 z-10 font-mono text-[10.5px] tracking-[0.04em] text-white/85">
+        <span className="text-accent-400">▢ </span>{caption}
+      </span>
+    </div>
+  );
+}
+
+function StatBadge({ label, value, sub, position }: {
+  label: string; value: React.ReactNode; sub: string; position: string;
+}) {
+  return (
+    <div className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)]`}>
+      <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-accent-400 uppercase mb-1.5">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.18)] flex-shrink-0" />
+        {label}
+      </div>
+      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">{value}</div>
+      <div className="text-background/62 text-[11.5px] mt-1">{sub}</div>
     </div>
   );
 }
@@ -150,6 +213,7 @@ function SuccessBanner({ message }: { message: string }) {
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const clock = useLiveClock();
 
   const [tab, setTab] = useState<"login" | "signup">("login");
 
@@ -165,6 +229,7 @@ export function LoginPage() {
 
   // Signup
   const [fullName, setFullName] = useState("");
+  const [farmName, setFarmName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupShowPassword, setSignupShowPassword] = useState(false);
@@ -200,11 +265,7 @@ export function LoginPage() {
       login(access, refresh);
       navigate("/dashboard");
     } catch (err) {
-      setGoogleError(
-        err instanceof AuthError
-          ? err.message
-          : "Error al iniciar sesión con Google.",
-      );
+      setGoogleError(err instanceof AuthError ? err.message : "Error al iniciar sesión con Google.");
     }
   };
 
@@ -218,11 +279,7 @@ export function LoginPage() {
       login(access, refresh);
       navigate("/dashboard");
     } catch (err) {
-      setLoginError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setLoginError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
     } finally {
       setLoginLoading(false);
     }
@@ -237,11 +294,7 @@ export function LoginPage() {
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
-      setSignupError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setSignupError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
     } finally {
       setSignupLoading(false);
     }
@@ -259,363 +312,387 @@ export function LoginPage() {
       setTab("login");
       setLoginSuccess("¡Cuenta activada! Inicia sesión para continuar.");
     } catch (err) {
-      setConfirmError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setConfirmError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
     } finally {
       setConfirmLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex font-sans">
-      {/* ── Left panel ─────────────────────────────────── */}
-      <div
-        className="hidden lg:flex w-[54%] flex-col justify-between p-12 relative overflow-hidden"
-        style={{
-          background:
-            "linear-gradient(145deg, #0D2A1F 0%, #1B4332 55%, #285A44 100%)",
-        }}
-      >
-        <BrandLogo />
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
 
-        <div className="space-y-5 max-w-md">
-          <span className="inline-flex items-center rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
-            Plataforma agrícola inteligente
-          </span>
-          <h1
-            className="text-white font-bold leading-[1.1]"
-            style={{ fontSize: "2.6rem", letterSpacing: "-0.02em" }}
-          >
-            Gestión inteligente
-            <br />
-            <span className="text-accent">para tu finca.</span>
-          </h1>
-          <p className="text-white/60 text-[15px] leading-relaxed">
-            Controla inventario, producción y salud animal en una sola
-            plataforma diseñada para el campo moderno.
-          </p>
-        </div>
+      {/* ── LEFT: dark form panel ───────────────────────────── */}
+      <section className="relative overflow-hidden flex flex-col text-background px-10 lg:px-14 py-10 bg-[radial-gradient(120%_80%_at_110%_110%,rgba(217,119,6,0.55),transparent_55%),radial-gradient(90%_70%_at_0%_0%,rgba(40,90,68,0.85),transparent_60%),linear-gradient(155deg,#0D2A1F_0%,#1B4332_45%,#6B3705_95%)]">
 
-        <div>
-          <div className="h-px bg-white/10 mb-6" />
-          <div className="flex gap-10">
-            <StatItem
-              target={12}
-              prefix="+"
-              suffix="K"
-              label="Animales gestionados"
-            />
-            <StatItem target={340} suffix="+" label="Fincas activas" />
-            <StatItem target={98} suffix="%" label="Satisfacción" />
+        {/* Brand */}
+        <header className="flex items-center gap-3 relative z-10 flex-shrink-0">
+          <div className="w-[42px] h-[42px] rounded-[10px] bg-white/[0.08] border border-white/[0.14] overflow-hidden grid place-items-center flex-shrink-0">
+            <img src="/logo.png" alt="TerraCore" className="w-[30px] h-[30px] object-contain brightness-110" />
           </div>
-        </div>
-      </div>
+          <div>
+            <p className="font-sans font-bold text-base leading-none tracking-tight text-background">TerraCore</p>
+            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-background/60 mt-[5px]">Campo inteligente</p>
+          </div>
+        </header>
 
-      {/* ── Right panel ────────────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center bg-background p-6 lg:p-12">
-        <div className="w-full max-w-[380px]">
-          {awaitingConfirmation ? (
-            <div key="confirm" className="animate-tc-fade-up">
+        {/* Form area */}
+        <div className="flex-1 flex items-center justify-center py-8 relative z-10">
+          <div className="w-full max-w-[440px]">
 
-              <div className="mb-6 text-center">
-                <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
-                  <MailCheck size={22} className="text-accent" />
+            {awaitingConfirmation ? (
+              <div key="confirm" className="animate-tc-fade-up">
+                <div className="mb-6 text-center">
+                  <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
+                    <MailCheck size={22} className="text-accent" />
+                  </div>
+                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">Confirma tu correo</h2>
+                  <p className="text-sm text-background/62">
+                    Ingresa el código que enviamos a{" "}
+                    <span className="font-medium text-background">{confirmationEmail}</span>
+                  </p>
                 </div>
-                <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-                  Confirma tu correo
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Ingresa el código que enviamos a{" "}
-                  <span className="font-medium text-foreground">
-                    {confirmationEmail}
-                  </span>
-                </p>
+                <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
+                  {confirmError && <ErrorBanner message={confirmError} />}
+                  <DarkField label="Código de confirmación">
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="000000"
+                      maxLength={6}
+                      value={confirmCode}
+                      onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      autoComplete="one-time-code"
+                      className={DARK_INPUT}
+                    />
+                  </DarkField>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    fullWidth
+                    loading={confirmLoading}
+                    disabled={confirmCode.length !== 6}
+                    className={SUBMIT_BTN}
+                  >
+                    Confirmar
+                  </Button>
+                </form>
+                <button
+                  type="button"
+                  className="mt-5 w-full text-sm text-center text-background/62 hover:text-background transition-colors"
+                  onClick={() => { setAwaitingConfirmation(false); setConfirmCode(""); setConfirmError(null); }}
+                >
+                  ← Volver al registro
+                </button>
               </div>
 
-              <form
-                onSubmit={handleConfirmEmail}
-                className="space-y-4"
-                noValidate
-              >
-                {confirmError && <ErrorBanner message={confirmError} />}
-                <InputGroup label="Código de confirmación">
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="000000"
-                    maxLength={6}
-                    value={confirmCode}
-                    onChange={(e) =>
-                      setConfirmCode(
-                        e.target.value.replace(/\D/g, "").slice(0, 6),
-                      )
-                    }
-                    autoComplete="one-time-code"
-                  />
-                </InputGroup>
+            ) : forgotPassword ? (
+              <div className="bg-card rounded-xl p-6 shadow-lg">
+                <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
+              </div>
 
-                <Button
-                  type="submit"
-                  variant="primary"
-                  fullWidth
-                  loading={confirmLoading}
-                  disabled={confirmCode.length !== 6}
-                  className="mt-2"
+            ) : (
+              <>
+                {/* Eyebrow */}
+                <span className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase text-accent-300 bg-accent/[0.12] border border-accent/[0.32] px-3 py-[7px] rounded-full font-medium">
+                  <span className="w-[6px] h-[6px] rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.2)] flex-shrink-0" />
+                  Plataforma agrícola
+                </span>
+
+                {/* Hero title */}
+                <h1 className="font-sans font-bold text-[46px] leading-[1.05] tracking-[-0.025em] mt-[22px] mb-3 text-background">
+                  Gestión{" "}
+                  <em className="not-italic text-accent-400 font-bold">inteligente</em>
+                  <br />para tu finca.
+                </h1>
+
+                <p className="text-background/66 text-base leading-[1.55] mb-7 max-w-[380px]">
+                  Controla inventario, producción y salud animal en una sola plataforma diseñada para el campo moderno.
+                </p>
+
+                {/* Glass tabs */}
+                <div
+                  className="relative grid grid-cols-2 gap-1 bg-white/[0.05] border border-white/10 rounded-xl p-1 mb-[22px]"
+                  role="tablist"
                 >
-                  Confirmar
-                </Button>
-              </form>
+                  <span
+                    className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-background rounded-[9px] shadow-[0_2px_8px_rgba(0,0,0,0.18)] z-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.6,0.05,0.2,1)] ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+                    aria-hidden="true"
+                  />
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "login"}
+                    onClick={() => setTab("login")}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] ${tab === "login" ? "text-foreground" : "text-background/62"}`}
+                  >
+                    Iniciar sesión
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "signup"}
+                    onClick={() => setTab("signup")}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] ${tab === "signup" ? "text-foreground" : "text-background/62"}`}
+                  >
+                    Crear cuenta
+                  </button>
+                </div>
 
-              <button
-                type="button"
-                className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => {
-                  setAwaitingConfirmation(false);
-                  setConfirmCode("");
-                  setConfirmError(null);
-                }}
-              >
-                ← Volver al registro
-              </button>
-            </div>
-          ) : forgotPassword ? (
-            <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
-          ) : (
-            <>
-              <Segmented
-                value={tab}
-                onValueChange={(v) => setTab(v as "login" | "signup")}
-                fullWidth
-                ariaLabel="Modo de acceso"
-                className="mb-8"
-              >
-                <Segment value="login">Iniciar sesión</Segment>
-                <Segment value="signup">Crear cuenta</Segment>
-              </Segmented>
-
-              <div key={tab} className="animate-tc-fade-up">
-                {tab === "login" ? (
-                  <>
-                    <div className="mb-6">
-                      <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-                        Bienvenido de vuelta
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Ingresa tus credenciales para continuar.
-                      </p>
-                    </div>
-
-                    {googleError && <ErrorBanner message={googleError} />}
-                    <div className="flex justify-center">
-                      <GoogleLogin
-                        onSuccess={(cr) => {
-                          if (cr.credential) handleGoogleLogin(cr.credential);
-                        }}
-                        onError={() =>
-                          setGoogleError("Error al iniciar sesión con Google.")
-                        }
-                        width="380"
-                      />
-                    </div>
-
-                    <Divider />
-
-                    <form
-                      onSubmit={handleLogin}
-                      className="space-y-4"
-                      noValidate
-                    >
+                {/* Tab content */}
+                <div key={tab} className="animate-tc-fade-up">
+                  {tab === "login" ? (
+                    <>
+                      {googleError && <ErrorBanner message={googleError} />}
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
                       {loginError && <ErrorBanner message={loginError} />}
-                      <InputGroup label="Correo electrónico">
-                        <Input
-                          type="email"
-                          placeholder="tu@finca.com"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          autoComplete="email"
-                        />
-                      </InputGroup>
 
-                      <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
-                        <Input
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          autoComplete="current-password"
-                          iconRight={
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword((v) => !v)}
-                              aria-label={
-                                showPassword
-                                  ? "Ocultar contraseña"
-                                  : "Mostrar contraseña"
-                              }
-                              className="hover:text-foreground transition-colors"
-                            >
-                              {showPassword ? (
-                                <EyeOff size={16} strokeWidth={1.75} />
-                              ) : (
-                                <Eye size={16} strokeWidth={1.75} />
-                              )}
-                            </button>
-                          }
-                        />
-                      </InputGroup>
+                      <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
+                        <DarkField label="Correo electrónico">
+                          <Input
+                            type="email"
+                            placeholder="tu@finca.com"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoComplete="email"
+                            className={DARK_INPUT}
+                          />
+                        </DarkField>
 
-                      <div className="flex items-center justify-between gap-4">
+                        <DarkField label="Contraseña">
+                          <Input
+                            type={showPassword ? "text" : "password"}
+                            placeholder="Mínimo 8 caracteres"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            autoComplete="current-password"
+                            className={DARK_INPUT}
+                            iconRight={
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword((v) => !v)}
+                                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                className="text-background/60 hover:text-background transition-colors"
+                              >
+                                {showPassword ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+                              </button>
+                            }
+                          />
+                        </DarkField>
+
+                        <div className="flex items-center justify-between gap-4 mt-1.5 mb-[22px]">
+                          <Checkbox
+                            checked={rememberMe}
+                            onCheckedChange={setRememberMe}
+                            label="Recordarme"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setForgotPassword(true)}
+                            className="text-[13px] text-accent-300 font-medium hover:text-accent-400 transition-colors flex-shrink-0"
+                          >
+                            ¿Olvidaste tu contraseña?
+                          </button>
+                        </div>
+
                         <Checkbox
-                          checked={rememberMe}
-                          onCheckedChange={setRememberMe}
-                          label="Recordarme"
+                          checked={acceptTerms}
+                          onCheckedChange={setAcceptTerms}
+                          label={<TermsLabel />}
                         />
-                        <button
-                          type="button"
-                          onClick={() => setForgotPassword(true)}
-                          className="text-sm text-accent hover:text-accent-hover transition-colors flex-shrink-0"
+
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          fullWidth
+                          loading={loginLoading}
+                          disabled={!acceptTerms}
+                          className={SUBMIT_BTN}
                         >
-                          ¿Olvidaste tu contraseña?
+                          Entrar a TerraCore
+                        </Button>
+
+                        <SsoDivider />
+                        <SsoButtons />
+                      </form>
+
+                      <p className="mt-[22px] text-[13px] text-background/62 text-center">
+                        ¿Primera vez en TerraCore?{" "}
+                        <button type="button" onClick={() => setTab("signup")} className="text-accent-300 font-medium hover:text-accent-400 transition-colors">
+                          Crea tu cuenta
                         </button>
-                      </div>
-
-                      <Checkbox
-                        checked={acceptTerms}
-                        onCheckedChange={setAcceptTerms}
-                        label={<TermsLabel />}
-                      />
-
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        fullWidth
-                        loading={loginLoading}
-                        disabled={!acceptTerms}
-                        className="mt-2"
-                      >
-                        Entrar
-                      </Button>
-                    </form>
-                  </>
-                ) : (
-                  <>
-                    <div className="mb-6">
-                      <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-                        Crea tu cuenta
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Comienza gratis. Sin tarjeta de crédito.
                       </p>
-                    </div>
-
-                    {googleError && <ErrorBanner message={googleError} />}
-                    <div className="flex justify-center">
-                      <GoogleLogin
-                        onSuccess={(cr) => {
-                          if (cr.credential) handleGoogleLogin(cr.credential);
-                        }}
-                        onError={() =>
-                          setGoogleError("Error al iniciar sesión con Google.")
-                        }
-                        width="380"
-                      />
-                    </div>
-
-                    <Divider />
-
-                    <form
-                      onSubmit={handleSignup}
-                      className="space-y-4"
-                      noValidate
-                    >
+                    </>
+                  ) : (
+                    <>
+                      {googleError && <ErrorBanner message={googleError} />}
                       {signupError && <ErrorBanner message={signupError} />}
-                      <InputGroup label="Nombre completo">
-                        <Input
-                          type="text"
-                          placeholder="Ana Martínez"
-                          value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
-                          autoComplete="name"
+
+                      <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
+                        <DarkField label="Nombre completo">
+                          <Input
+                            type="text"
+                            placeholder="María González"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            autoComplete="name"
+                            className={DARK_INPUT}
+                          />
+                        </DarkField>
+
+                        <DarkField label="Nombre de tu finca">
+                          <Input
+                            type="text"
+                            placeholder="Hacienda La Esperanza"
+                            value={farmName}
+                            onChange={(e) => setFarmName(e.target.value)}
+                            className={DARK_INPUT}
+                          />
+                        </DarkField>
+
+                        <DarkField label="Correo electrónico">
+                          <Input
+                            type="email"
+                            placeholder="tu@finca.com"
+                            value={signupEmail}
+                            onChange={(e) => setSignupEmail(e.target.value)}
+                            autoComplete="email"
+                            className={DARK_INPUT}
+                          />
+                        </DarkField>
+
+                        <DarkField label="Contraseña">
+                          <Input
+                            type={signupShowPassword ? "text" : "password"}
+                            placeholder="Mínimo 8 caracteres"
+                            value={signupPassword}
+                            onChange={(e) => setSignupPassword(e.target.value)}
+                            autoComplete="new-password"
+                            className={DARK_INPUT}
+                            iconRight={
+                              <button
+                                type="button"
+                                onClick={() => setSignupShowPassword((v) => !v)}
+                                aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                className="text-background/60 hover:text-background transition-colors"
+                              >
+                                {signupShowPassword ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+                              </button>
+                            }
+                          />
+                        </DarkField>
+
+                        <Checkbox
+                          checked={signupAcceptTerms}
+                          onCheckedChange={setSignupAcceptTerms}
+                          label={<TermsLabel />}
                         />
-                      </InputGroup>
 
-                      <InputGroup label="Correo electrónico">
-                        <Input
-                          type="email"
-                          placeholder="tu@finca.com"
-                          value={signupEmail}
-                          onChange={(e) => setSignupEmail(e.target.value)}
-                          autoComplete="email"
-                        />
-                      </InputGroup>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          fullWidth
+                          loading={signupLoading}
+                          disabled={!signupAcceptTerms}
+                          className={SUBMIT_BTN}
+                        >
+                          Crear mi cuenta
+                        </Button>
 
-                      <InputGroup label="Contraseña" helper={PASSWORD_HINT}>
-                        <Input
-                          type={signupShowPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          value={signupPassword}
-                          onChange={(e) => setSignupPassword(e.target.value)}
-                          autoComplete="new-password"
-                          iconRight={
-                            <button
-                              type="button"
-                              onClick={() => setSignupShowPassword((v) => !v)}
-                              aria-label={
-                                signupShowPassword
-                                  ? "Ocultar contraseña"
-                                  : "Mostrar contraseña"
-                              }
-                              className="hover:text-foreground transition-colors"
-                            >
-                              {signupShowPassword ? (
-                                <EyeOff size={16} strokeWidth={1.75} />
-                              ) : (
-                                <Eye size={16} strokeWidth={1.75} />
-                              )}
-                            </button>
-                          }
-                        />
-                      </InputGroup>
+                        <SsoDivider />
+                        <SsoButtons />
+                      </form>
 
-                      <Checkbox
-                        checked={signupAcceptTerms}
-                        onCheckedChange={setSignupAcceptTerms}
-                        label={<TermsLabel />}
-                      />
-
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        fullWidth
-                        loading={signupLoading}
-                        disabled={!signupAcceptTerms}
-                        className="mt-2"
-                      >
-                        Crear cuenta
-                      </Button>
-                    </form>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-
-          <p className="mt-8 text-center text-xs text-muted-foreground">
-            © 2026 TerraCore
-            {" · "}
-            <a
-              href="#"
-              className="text-accent hover:text-accent-hover transition-colors"
-            >
-              Volver al inicio
-            </a>
-          </p>
+                      <p className="mt-[22px] text-[13px] text-background/62 text-center">
+                        ¿Ya tienes cuenta?{" "}
+                        <button type="button" onClick={() => setTab("login")} className="text-accent-300 font-medium hover:text-accent-400 transition-colors">
+                          Inicia sesión
+                        </button>
+                      </p>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+
+        {/* Footer */}
+        <footer className="relative z-10 flex justify-between items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
+          <span>© 2026 TerraCore</span>
+          <div className="flex gap-[18px]">
+            <a href="#" className="hover:text-background transition-colors">Privacidad</a>
+            <a href="#" className="hover:text-background transition-colors">Términos</a>
+            <a href="#" className="hover:text-background transition-colors">Soporte</a>
+          </div>
+        </footer>
+      </section>
+
+      {/* ── RIGHT: photo mosaic ─────────────────────────────── */}
+      <aside className="hidden lg:block relative bg-black overflow-hidden" aria-label="Galería de campo">
+
+        {/* Live clock */}
+        <div className="absolute top-[30px] left-[30px] z-[4] inline-flex items-center gap-2.5 font-mono text-[10.5px] tracking-[0.22em] text-background uppercase bg-black/55 border border-white/10 px-3 py-2 rounded-full backdrop-blur-sm">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
+          Vista en vivo · {clock}
+        </div>
+
+        {/* Mosaic */}
+        <div className="absolute inset-0 grid grid-cols-[1.2fr_.9fr_1fr] grid-rows-[1.1fr_.9fr_1.1fr] gap-2.5 p-2.5">
+          <MosaicTile
+            src="https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=900&q=80"
+            caption="pasto al amanecer"
+            className="col-start-1 row-start-1 row-end-3"
+          />
+          <MosaicTile
+            src="https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&q=80"
+            caption="ganado · lote a-204"
+            className="col-start-2 row-start-1"
+          />
+          <MosaicTile
+            src="https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=900&q=80"
+            caption="vacas lecheras"
+            className="col-start-3 row-start-1 row-end-3"
+          />
+          <MosaicTile
+            src="https://images.unsplash.com/photo-1602867741746-6df80f40b3f6?w=600&q=80"
+            caption="silos · almacenamiento"
+            className="col-start-2 row-start-2"
+          />
+          <MosaicTile
+            src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=900&q=80"
+            caption="drone · cuadrículas de cultivo"
+            className="col-start-2 col-end-4 row-start-3"
+          />
+        </div>
+
+        {/* Floating badges */}
+        <StatBadge
+          position="top-[46px] right-[46px] min-w-[200px]"
+          label="Lote A-204 · monitoreado"
+          value={<>98.4<span className="text-[13px] text-background/62 font-normal"> % salud</span></>}
+          sub="+1.2 vs. semana pasada"
+        />
+        <StatBadge
+          position="bottom-[34%] left-8 min-w-[210px]"
+          label="Animales gestionados"
+          value="+12,408"
+          sub="340+ fincas activas en la red"
+        />
+        <StatBadge
+          position="bottom-[34px] right-[34px] min-w-[230px]"
+          label="Producción · día actual"
+          value={<>2,184<span className="text-[13px] text-background/62 font-normal"> L</span></>}
+          sub="leche · 24 hr · cierre 06:00"
+        />
+
+        {/* Quote */}
+        <div className="absolute left-[30px] bottom-7 z-[4] max-w-[340px] font-sans italic font-normal text-[22px] leading-[1.3] text-background">
+          "El campo no espera.<br />Tu información tampoco."
+          <span className="block mt-2.5 font-mono text-[10.5px] tracking-[0.16em] text-background/55 not-italic uppercase">
+            — TerraCore · campo inteligente
+          </span>
+        </div>
+      </aside>
     </div>
   );
 }
