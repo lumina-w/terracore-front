@@ -4,7 +4,8 @@ import { AuthProvider, useAuth } from './context/auth-context';
 import { LoginPage } from './features/auth/login-page';
 import { DashboardMainPage } from './features/dashboard/dashboard-page';
 import { AnimalesPage } from './features/animales/animales-page';
-import { InsumosPage } from './features/insumos/insumos-page';
+import { InsumosPage } from './features/insumos/insumos-page'
+import { HerramientasPage } from './features/herramientas/herramientas-page';
 import { ResetPasswordPage } from './pages/reset-password';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <InsumosPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/herramientas"
+            element={
+              <ProtectedRoute>
+                <HerramientasPage />
               </ProtectedRoute>
             }
           />
