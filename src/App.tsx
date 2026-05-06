@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/auth-context';
 import { LoginPage } from './features/auth/login-page';
 import { DashboardMainPage } from './features/dashboard/dashboard-page';
+import { AnimalesPage } from './features/animales/animales-page';
+import { InsumosPage } from './features/insumos/insumos-page';
 import { ResetPasswordPage } from './pages/reset-password';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -34,6 +36,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DashboardMainPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/animales"
+            element={
+              <ProtectedRoute>
+                <AnimalesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/insumos"
+            element={
+              <ProtectedRoute>
+                <InsumosPage />
               </ProtectedRoute>
             }
           />
