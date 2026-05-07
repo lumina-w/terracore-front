@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Label,
@@ -7,125 +7,47 @@ import {
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { getAuthHeader } from '@/services/auth'
 
-// ── Static data ───────────────────────────────────────────────────────────────
+const BASE_URL = import.meta.env.VITE_API_URL as string
+const MONTHS_ES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
+const donutColors = ['#1B4332','#3A7556','#5C9A78','#D97706','#8FBDA3']
 
-const kpiCards = [
-  {
-    key: 'animales',
-    label: 'Animales activos',
-    value: '342',
-    sub: 'en el sistema',
-    icon: 'beef',
-    iconColor: 'text-primary',
-    iconBg: 'bg-primary-50',
-    destructive: false,
-  },
-  {
-    key: 'produccion',
-    label: 'Producción mensual',
-    value: '12,408 L',
-    sub: '+8% vs mes anterior',
-    icon: 'trending-up',
-    iconColor: 'text-success-foreground',
-    iconBg: 'bg-success-100',
-    destructive: false,
-  },
-  {
-    key: 'insumos',
-    label: 'Insumos disponibles',
-    value: '48',
-    sub: 'ítems en stock',
-    icon: 'package',
-    iconColor: 'text-info-foreground',
-    iconBg: 'bg-info-100',
-    destructive: false,
-  },
-  {
-    key: 'alertas',
-    label: 'Alertas stock bajo',
-    value: '6',
-    sub: 'requieren atención',
-    icon: 'alert-triangle',
-    iconColor: 'text-destructive-900',
-    iconBg: 'bg-destructive-100',
-    destructive: true,
-  },
-  {
-    key: 'nuevos',
-    label: 'Nuevos este mes',
-    value: '14',
-    sub: 'animales registrados',
-    icon: 'plus-circle',
-    iconColor: 'text-accent',
-    iconBg: 'bg-accent-50',
-    destructive: false,
-  },
-  {
-    key: 'ingresos',
-    label: 'Ingresos estimados',
-    value: '$8.4M',
-    sub: 'COP este mes',
-    icon: 'dollar-sign',
-    iconColor: 'text-primary',
-    iconBg: 'bg-primary-50',
-    destructive: false,
-  },
-]
+interface DashboardMetrics {
+  animals_active: number; animals_this_month: number; supplies_low_stock: number
+  vaccines_expired: number; vaccines_due_soon: number
+  production_this_month: Record<string,number>; production_last_month: Record<string,number>
+}
+interface Animal { id: string; code: string; name: string; type: string }
+interface Supply { id: string; name: string; quantity: number; min_quantity: number; unit: string; is_low_stock: boolean }
+interface VaccineRecord { id: string; animal: string; vaccine_name: string; expires_at: string; is_due_soon: boolean }
+interface ProductionBatch { id: string; date: string; product_type: string; quantity: number }
 
-const areaData = [
-  { mes: 'Nov', produccion: 9800 },
-  { mes: 'Dic', produccion: 10500 },
-  { mes: 'Ene', produccion: 9200 },
-  { mes: 'Feb', produccion: 11300 },
-  { mes: 'Mar', produccion: 10800 },
-  { mes: 'Abr', produccion: 12408 },
-]
-
-const donutData = [
-  { name: 'Bovino',  value: 142 },
-  { name: 'Porcino', value: 86  },
-  { name: 'Ovino',   value: 54  },
-  { name: 'Equino',  value: 38  },
-  { name: 'Aves',    value: 22  },
-]
-const donutColors = ['#1B4332', '#3A7556', '#5C9A78', '#D97706', '#8FBDA3']
-
-const barData = [
-  { mes: 'Nov', consumo: 320 },
-  { mes: 'Dic', consumo: 410 },
-  { mes: 'Ene', consumo: 290 },
-  { mes: 'Feb', consumo: 380 },
-  { mes: 'Mar', consumo: 450 },
-  { mes: 'Abr', consumo: 390 },
-]
-
-const vacunas = [
-  { vacuna: 'Aftosa',       animal: 'Bovino #BOV-221', fecha: '10 may' },
-  { vacuna: 'Brucelosis',   animal: 'Bovino #BOV-089', fecha: '12 may' },
-  { vacuna: 'Leptospira',   animal: 'Bovino #BOV-145', fecha: '15 may' },
-  { vacuna: 'IBR/DVB',      animal: 'Lote Vacas A',    fecha: '18 may' },
-  { vacuna: 'Rabia',        animal: 'Bovino #BOV-302', fecha: '20 may' },
-  { vacuna: 'Clostridiosis',animal: 'Lote Porcinos',   fecha: '22 may' },
-]
-
-const stockBajo = [
-  { nombre: 'Ivermectina 1%',    minimo: 20,  actual: 12  },
-  { nombre: 'Antibiótico Pen-G', minimo: 15,  actual: 8   },
-  { nombre: 'Vitamina ADE',      minimo: 50,  actual: 45  },
-  { nombre: 'Sal mineralizada',  minimo: 400, actual: 380 },
-  { nombre: 'Agujas 18G',        minimo: 100, actual: 78  },
-  { nombre: 'Guantes estériles', minimo: 200, actual: 165 },
-]
-
-const actividades = [
-  { icon: 'plus-circle',   color: 'text-success-foreground', bg: 'bg-success-100',  desc: 'Animal #BOV-349 registrado',             time: 'Hace 10 min' },
-  { icon: 'alert-triangle',color: 'text-warning-foreground', bg: 'bg-warning-100',  desc: 'Stock bajo: Ivermectina 1%',              time: 'Hace 25 min' },
-  { icon: 'stethoscope',   color: 'text-info-foreground',    bg: 'bg-info-100',     desc: 'Vacuna aplicada — Lote Vacas A',          time: 'Hace 1 h'    },
-  { icon: 'package',       color: 'text-accent',             bg: 'bg-accent-50',    desc: 'Insumo recibido: Concentrado 500 kg',     time: 'Hace 2 h'    },
-  { icon: 'trending-up',   color: 'text-primary',            bg: 'bg-primary-50',   desc: 'Producción registrada: 1,240 L',          time: 'Hace 3 h'    },
-  { icon: 'user-check',    color: 'text-success-foreground', bg: 'bg-success-100',  desc: 'Valentina actualizó perfil de animal',    time: 'Hace 4 h'    },
-]
+function unwrapList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[]
+  if (data && typeof data === 'object' && 'results' in data) return (data as {results: T[]}).results
+  return []
+}
+function sumRecord(r: Record<string,number>) { return Object.values(r).reduce((a,b)=>a+b,0) }
+function getLast6Months() {
+  const now = new Date(); const out = []
+  for (let i=5;i>=0;i--) { const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    out.push({year:d.getFullYear(),month:d.getMonth(),label:MONTHS_ES[d.getMonth()]}) }
+  return out
+}
+function buildAreaData(batches: ProductionBatch[]) {
+  const months = getLast6Months()
+  const map: Record<string,number> = {}
+  for (const b of batches) { const d=new Date(b.date); const k=`${d.getFullYear()}-${d.getMonth()}`;
+    map[k]=(map[k]??0)+b.quantity }
+  return months.map(m => ({ mes: m.label, produccion: map[`${m.year}-${m.month}`]??0 }))
+}
+function buildDonutData(animals: Animal[]) {
+  const counts: Record<string,number> = {}
+  for (const a of animals) counts[a.type]=(counts[a.type]??0)+1
+  return Object.entries(counts).map(([name,value])=>({name,value}))
+}
+function formatDateES(iso: string) { const d=new Date(iso); return `${d.getDate()} ${MONTHS_ES[d.getMonth()]}` }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -151,12 +73,12 @@ function SectionCard({
   )
 }
 
-function DonutCenterLabel({ viewBox }: { viewBox?: { cx?: number; cy?: number } }) {
+function DonutCenterLabel({ viewBox, total }: { viewBox?: { cx?: number; cy?: number }; total: number }) {
   const cx = viewBox?.cx ?? 0
   const cy = viewBox?.cy ?? 0
   return (
     <text textAnchor="middle" dominantBaseline="middle">
-      <tspan x={cx} y={cy - 7} fontSize="22" fontWeight="700" fill="#0F3D2A">342</tspan>
+      <tspan x={cx} y={cy - 7} fontSize="22" fontWeight="700" fill="#0F3D2A">{total}</tspan>
       <tspan x={cx} y={cy + 12} fontSize="11" fill="#5A615C">animales</tspan>
     </text>
   )
@@ -165,6 +87,62 @@ function DonutCenterLabel({ viewBox }: { viewBox?: { cx?: number; cy?: number } 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function DashboardPage() {
+  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null)
+  const [animals, setAnimals] = useState<Animal[]>([])
+  const [supplies, setSupplies] = useState<Supply[]>([])
+  const [vaccines, setVaccines] = useState<VaccineRecord[]>([])
+  const [batches, setBatches] = useState<ProductionBatch[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const h = { 'Content-Type': 'application/json', ...getAuthHeader() }
+    Promise.all([
+      fetch(`${BASE_URL}/dashboard/`, { headers: h }),
+      fetch(`${BASE_URL}/animals/`, { headers: h }),
+      fetch(`${BASE_URL}/inventory/supplies/`, { headers: h }),
+      fetch(`${BASE_URL}/health/vaccines/`, { headers: h }),
+      fetch(`${BASE_URL}/production/batches/`, { headers: h }),
+    ]).then(async ([mR,aR,sR,vR,pR]) => {
+      if (!mR.ok || !aR.ok || !sR.ok || !vR.ok || !pR.ok) throw new Error('fetch failed')
+      const [m,a,s,v,p] = await Promise.all([mR.json(),aR.json(),sR.json(),vR.json(),pR.json()])
+      setMetrics(m); setAnimals(unwrapList(a)); setSupplies(unwrapList(s)); setVaccines(unwrapList(v)); setBatches(unwrapList(p))
+    }).catch(() => setError('Error al cargar datos.')).finally(() => setLoading(false))
+  }, [])
+
+  if (loading) return <AppLayout activeNav="dashboard"><div className="p-8 text-sm text-muted-foreground">Cargando...</div></AppLayout>
+  if (error) return <AppLayout activeNav="dashboard"><div className="p-8 text-sm text-destructive">{error}</div></AppLayout>
+
+  const prodThisTotal = metrics ? sumRecord(metrics.production_this_month) : 0
+  const prodLastTotal = metrics ? sumRecord(metrics.production_last_month) : 0
+  const prodPct = prodLastTotal > 0 ? ((prodThisTotal - prodLastTotal) / prodLastTotal * 100).toFixed(1) : null
+  const animalById = Object.fromEntries(animals.map(a=>[a.id,a]))
+
+  const kpiCards = [
+    { key:'animales', label:'Animales activos', value:String(metrics?.animals_active ?? '—'), sub:'en el sistema', icon:'beef', iconColor:'text-primary', iconBg:'bg-primary-50', destructive:false },
+    { key:'produccion', label:'Producción mensual', value: prodThisTotal ? `${prodThisTotal.toLocaleString()} L` : '—', sub: prodPct ? `${Number(prodPct)>=0?'+':''}${prodPct}% vs mes anterior` : 'sin datos previos', icon:'trending-up', iconColor:'text-success-foreground', iconBg:'bg-success-100', destructive:false },
+    { key:'insumos', label:'Insumos disponibles', value:String(supplies.length), sub:'ítems en stock', icon:'package', iconColor:'text-info-foreground', iconBg:'bg-info-100', destructive:false },
+    { key:'alertas', label:'Alertas stock bajo', value:String(metrics?.supplies_low_stock ?? '—'), sub:'requieren atención', icon:'alert-triangle', iconColor:'text-destructive-900', iconBg:'bg-destructive-100', destructive:true },
+    { key:'nuevos', label:'Nuevos este mes', value:String(metrics?.animals_this_month ?? '—'), sub:'animales registrados', icon:'plus-circle', iconColor:'text-accent', iconBg:'bg-accent-50', destructive:false },
+    { key:'ingresos', label:'Ingresos estimados', value:'—', sub:'sin datos disponibles', icon:'dollar-sign', iconColor:'text-primary', iconBg:'bg-primary-50', destructive:false },
+  ]
+
+  const areaData = buildAreaData(batches)
+  const donutData = buildDonutData(animals)
+  const barData: {mes:string; consumo:number}[] = []
+
+  const vacunas = vaccines.filter(v=>v.is_due_soon).slice(0,6).map(v=>({
+    vacuna: v.vaccine_name,
+    animal: animalById[v.animal]?.code ?? v.animal,
+    fecha: formatDateES(v.expires_at),
+  }))
+
+  const stockBajo = supplies.filter(s=>s.is_low_stock).slice(0,6).map(s=>({
+    nombre: s.name, minimo: s.min_quantity, actual: s.quantity,
+  }))
+
+  const actividades: {icon:string; color:string; bg:string; desc:string; time:string}[] = []
+
   return (
     <AppLayout activeNav="dashboard">
       <div className="py-8 space-y-8">
@@ -264,7 +242,7 @@ export function DashboardPage() {
                     {donutData.map((_entry, i) => (
                       <Cell key={i} fill={donutColors[i % donutColors.length]} />
                     ))}
-                    <Label content={<DonutCenterLabel />} position="center" />
+                    <Label content={<DonutCenterLabel total={metrics?.animals_active ?? 0} />} position="center" />
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
