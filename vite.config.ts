@@ -6,8 +6,14 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+    alias: { "@": path.resolve(__dirname, "./src") },
+  },
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://192.168.25.239:8000",
+        changeOrigin: true,
+      },
     },
   },
-})
+});

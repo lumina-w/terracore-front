@@ -290,7 +290,7 @@ export function LoginPage() {
     setSignupError(null);
     setSignupLoading(true);
     try {
-      await registerUser(fullName, signupEmail, signupPassword);
+      await registerUser(fullName, signupEmail, signupPassword, farmName);
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
@@ -305,7 +305,7 @@ export function LoginPage() {
     setConfirmError(null);
     setConfirmLoading(true);
     try {
-      await confirmEmail(confirmCode);
+      await confirmEmail(confirmationEmail, confirmCode);
       setAwaitingConfirmation(false);
       setConfirmCode("");
       setConfirmationEmail("");
@@ -505,7 +505,7 @@ export function LoginPage() {
                           variant="primary"
                           fullWidth
                           loading={loginLoading}
-                          disabled={!acceptTerms}
+                          disabled={loginLoading}
                           className={SUBMIT_BTN}
                         >
                           Entrar a TerraCore

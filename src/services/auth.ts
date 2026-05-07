@@ -48,13 +48,14 @@ export async function registerUser(
   fullName: string,
   email: string,
   password: string,
+  tenantName: string,
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ full_name: fullName, email, password }),
+      body: JSON.stringify({ full_name: fullName, email, password, tenant_name: tenantName }),
     });
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.');
@@ -66,6 +67,7 @@ export async function registerUser(
 }
 
 export async function confirmEmail(
+  email: string,
   code: string,
 ): Promise<{ access: string; refresh: string }> {
   let res: Response;
@@ -73,7 +75,7 @@ export async function confirmEmail(
     res = await fetch(`${BASE_URL}/auth/confirm-email/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({ email, code }),
     });
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.');
