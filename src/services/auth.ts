@@ -162,3 +162,16 @@ export async function resetPassword(
   if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
   return body;
 }
+
+export async function logoutUser(): Promise<void> {
+  const refresh = localStorage.getItem("tc_refresh");
+  const headers = { "Content-Type": "application/json", ...getAuthHeader() };
+  if (refresh) {
+    await fetch(`${BASE_URL}/auth/logout/`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ refresh }),
+    }).catch(() => {});
+  }
+  clearTokens();
+}

@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useState } from 'react';
-import { clearTokens, getStoredToken, saveTokens } from '@/services/auth';
+import { clearTokens, getStoredToken, logoutUser, saveTokens } from '@/services/auth';
 
 interface AuthContextValue {
   token: string | null;
   login: (access: string, refresh: string) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -17,8 +17,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(access);
   }
 
-  function logout() {
-    clearTokens();
+  async function logout() {
+    await logoutUser();
     setToken(null);
   }
 
