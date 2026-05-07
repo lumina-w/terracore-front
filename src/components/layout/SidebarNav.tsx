@@ -34,7 +34,7 @@ const navGroups: NavGroup[] = [
     label: 'Operaciones',
     items: [
       { key: 'produccion', label: 'Producción',   icon: 'trending-up', href: '/produccion' },
-      { key: 'salud',      label: 'Salud Animal', icon: 'stethoscope', href: '/salud' },
+      { key: 'salud',      label: 'Salud Animal', icon: 'stethoscope', href: '/salud-animal' },
     ],
   },
 ]
