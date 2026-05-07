@@ -1,0 +1,87 @@
+import type { BackendTool, Herramienta } from './types'
+import { getAuthHeader } from '@/services/auth'
+
+const BASE = '/api/v1/inventory/tools'
+
+const COND_MAP: Record<BackendTool['condition'], Herramienta['condicion']> = {
+  bueno:             'Bueno',
+  regular:           'Regular',
+  en_mantenimiento:  'En mantenimiento',
+  fuera_de_servicio: 'Fuera de servicio',
+}
+
+const COND_MAP_INV: Record<Herramienta['condicion'], BackendTool['condition']> = {
+  'Bueno':             'bueno',
+  'Regular':           'regular',
+  'En mantenimiento':  'en_mantenimiento',
+  'Fuera de servicio': 'fuera_de_servicio',
+}
+
+export function fromBackend(b: BackendTool): Herramienta {
+  return {
+    _uuid:               b.id,
+    id:                  b.code,
+    nombre:              b.name,
+    condicion:           COND_MAP[b.condition as BackendTool['condition']] ?? 'Bueno',
+    ultimoMantenimiento: b.last_maintenance ?? '',
+    notas:               b.notes,
+  }
+}
+
+export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
+  return {
+    code:             h.id,
+    name:             h.nombre,
+    condition:        h.condicion != null ? COND_MAP_INV[h.condicion] : undefined,
+    last_maintenance: h.ultimoMantenimiento || null,
+    notes:            h.notas,
+  }
+}
+
+async function throwApiError(response: Response): Promise<never> {
+  let message = String(response.status)
+  try {
+    const body = await response.json()
+    if (typeof body === 'object' && body !== null) {
+      const first = Object.values(body)[0]
+      message = Array.isArray(first) ? first[0] : String(first)
+    }
+  } catch { /* usar status */ }
+  throw new Error(message)
+}
+
+export async function getHerramientas(): Promise<Herramienta[]> {
+  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  if (!res.ok) await throwApiError(res)
+  const data = await res.json()
+  const raw: BackendTool[] = data.results ?? data
+  return raw.map(fromBackend)
+}
+
+export async function createHerramienta(h: Herramienta): Promise<Herramienta> {
+  const res = await fetch(`${BASE}/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(toBackend(h)),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function updateHerramienta(h: Herramienta): Promise<Herramienta> {
+  const res = await fetch(`${BASE}/${h._uuid}/`, {
+    method: 'PATCH',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(toBackend(h)),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function deleteHerramienta(uuid: string): Promise<void> {
+  const res = await fetch(`${BASE}/${uuid}/`, {
+    method: 'DELETE',
+    headers: getAuthHeader(),
+  })
+  if (!res.ok) await throwApiError(res)
+}

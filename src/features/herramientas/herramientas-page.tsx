@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react'
+import type { Condicion, Herramienta } from '@/features/herramientas/types'
+import { useHerramientas } from '@/hooks/useHerramientas'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,16 +9,6 @@ import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 
 // ── Types ──────────────────────────────────────────────────────────────────
-type Condicion = 'Bueno' | 'Regular' | 'En mantenimiento' | 'Fuera de servicio'
-
-interface Herramienta {
-  id: string
-  nombre: string
-  condicion: Condicion
-  ultimoMantenimiento: string
-  notas: string
-}
-
 interface DateRangeFilter { from: string; to: string }
 type ColFilterVal = string | string[] | DateRangeFilter | null
 type FilterKind   = 'text' | 'daterange' | 'multi'
@@ -30,25 +22,6 @@ type ModalState =
 // ── Constants ──────────────────────────────────────────────────────────────
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
 const CSV_HEADERS = ['ID', 'Nombre', 'Condicion', 'UltimoMantenimiento', 'Notas']
-
-// ── Seed data ──────────────────────────────────────────────────────────────
-const SEED: Herramienta[] = [
-  { id: 'HER-001', nombre: 'Tractor John Deere 5075E',     condicion: 'Bueno',             ultimoMantenimiento: '2026-03-15', notas: 'Aceite y filtros cambiados.' },
-  { id: 'HER-002', nombre: 'Cosechadora Case IH 2388',     condicion: 'En mantenimiento',  ultimoMantenimiento: '2026-04-20', notas: 'Revisión de correas en proceso.' },
-  { id: 'HER-003', nombre: 'Fumigadora de mochila 20 L',   condicion: 'Bueno',             ultimoMantenimiento: '2026-02-10', notas: '' },
-  { id: 'HER-004', nombre: 'Podadora telescópica Stihl',   condicion: 'Fuera de servicio', ultimoMantenimiento: '2026-01-05', notas: 'Motor quemado, pendiente cotización.' },
-  { id: 'HER-005', nombre: 'Motosierra Husqvarna 450',     condicion: 'Bueno',             ultimoMantenimiento: '2026-03-28', notas: '' },
-  { id: 'HER-006', nombre: 'Arado de disco reversible',    condicion: 'Regular',           ultimoMantenimiento: '2026-02-22', notas: 'Desgaste en discos, requiere revisión.' },
-  { id: 'HER-007', nombre: 'Sembradora de precisión 4R',   condicion: 'Bueno',             ultimoMantenimiento: '2026-04-01', notas: 'Lista para temporada.' },
-  { id: 'HER-008', nombre: 'Bomba de agua 5 HP',           condicion: 'Bueno',             ultimoMantenimiento: '2026-03-10', notas: '' },
-  { id: 'HER-009', nombre: 'Generador diésel 10 KVA',      condicion: 'Bueno',             ultimoMantenimiento: '2026-04-12', notas: '' },
-  { id: 'HER-010', nombre: 'Cortadora de césped rotativa', condicion: 'En mantenimiento',  ultimoMantenimiento: '2026-04-25', notas: 'Cambio de cuchilla programado.' },
-  { id: 'HER-011', nombre: 'Aspersora eléctrica 16 L',     condicion: 'Regular',           ultimoMantenimiento: '2026-03-05', notas: 'Presión baja, revisar bomba.' },
-  { id: 'HER-012', nombre: 'Retroexcavadora CAT 420F',     condicion: 'Fuera de servicio', ultimoMantenimiento: '2026-02-14', notas: 'Fuga hidráulica, en taller.' },
-  { id: 'HER-013', nombre: 'Remolque agrícola 3 T',        condicion: 'Bueno',             ultimoMantenimiento: '2026-01-20', notas: '' },
-  { id: 'HER-014', nombre: 'Pulverizadora de arrastre',    condicion: 'Regular',           ultimoMantenimiento: '2026-03-30', notas: 'Boquillas desgastadas.' },
-  { id: 'HER-015', nombre: 'Equipo de riego por goteo',    condicion: 'En mantenimiento',  ultimoMantenimiento: '2026-04-18', notas: 'Revisión de tuberías en proceso.' },
-]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -502,7 +475,7 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const [data, setData]               = useState<Herramienta[]>(SEED)
+  const { herramientas: data, loading, error: fetchError, create, update, remove } = useHerramientas()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
@@ -574,6 +547,9 @@ function HerramientasContent() {
 
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando herramientas…</div>
+  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
@@ -587,7 +563,7 @@ function HerramientasContent() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'import' })}>
+            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
             Importar CSV
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
@@ -660,7 +636,7 @@ function HerramientasContent() {
         )}
         {filtered.map(r => (
           <div
-            key={r.id}
+            key={r._uuid}
             className={cn(
               'bg-card border border-border rounded-lg p-4',
               r.condicion === 'Fuera de servicio' && 'border-destructive-300 bg-destructive-100/30',
@@ -738,7 +714,7 @@ function HerramientasContent() {
               )}
               {filtered.map(r => (
                 <tr
-                  key={r.id}
+                  key={r._uuid}
                   className={cn(
                     'border-b border-border last:border-0 transition-colors duration-[120ms]',
                     r.condicion === 'Fuera de servicio'
@@ -810,11 +786,9 @@ function HerramientasContent() {
                   title="Nueva herramienta"
                   sub="Completa los datos de la herramienta a registrar."
                   onCancel={() => setModal(null)}
-                  onSave={h => {
-                    if (data.some(r => r.id === h.id)) {
-                      showToast(`El ID ${h.id} ya existe`, 'error'); return
-                    }
-                    setData(d => [h, ...d]); setModal(null); showToast(`${h.nombre} agregada`)
+                  onSave={async h => {
+                    try { await create(h); setModal(null); showToast(`${h.nombre} agregada`) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                   }}
                 />
               )}
@@ -824,12 +798,9 @@ function HerramientasContent() {
                   sub="Modifica los campos y guarda los cambios."
                   initial={modal.row}
                   onCancel={() => setModal(null)}
-                  onSave={h => {
-                    if (data.some(r => r.id === h.id && r.id !== modal.row.id)) {
-                      showToast(`El ID ${h.id} ya existe`, 'error'); return
-                    }
-                    setData(d => d.map(r => r.id === modal.row.id ? h : r))
-                    setModal(null); showToast(`${h.nombre} actualizada`)
+                  onSave={async h => {
+                    try { await update(h); setModal(null); showToast(`${h.nombre} actualizada`) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                   }}
                 />
               )}
@@ -847,10 +818,9 @@ function HerramientasContent() {
                   <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
                     <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
                     <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={() => {
-                        const { nombre, id } = modal.row
-                        setData(d => d.filter(r => r.id !== id))
-                        setModal(null); showToast(`${nombre} eliminada`)
+                      onClick={async () => {
+                        try { await remove(modal.row._uuid); setModal(null); showToast(`${modal.row.nombre} eliminada`) }
+                        catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                       }}>
                       Eliminar
                     </Button>
