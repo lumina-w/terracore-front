@@ -219,12 +219,13 @@ interface ThSortableProps {
   onFilterChange: (col: string, v: ColFilterVal) => void
   openFilter: string | null
   setOpenFilter: (k: string | null) => void
+  className?: string
 }
 
 function ThSortable({
   col, label, sortKey, sortDir, onSort,
   filterKind, filterOpts, filterValue,
-  onFilterChange, openFilter, setOpenFilter,
+  onFilterChange, openFilter, setOpenFilter, className,
 }: ThSortableProps) {
   const isActive = sortKey === col
   const open     = openFilter === col
@@ -235,7 +236,7 @@ function ThSortable({
   )
 
   return (
-    <th className="bg-muted border-b border-border text-left">
+    <th className={cn('bg-muted border-b border-border text-left', className)}>
       <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
         <button
           onClick={() => onSort(col)}
@@ -337,7 +338,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   const template = CSV_HEADERS.join(',') + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,'
 
   return (
-    <div className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+    <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-2xl md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
       onClick={e => e.stopPropagation()}>
       <div className="px-6 py-5 border-b border-border shrink-0">
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar herramientas desde CSV</h2>
@@ -501,15 +502,16 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const [data, setData]           = useState<Herramienta[]>(SEED)
-  const [query, setQuery]         = useState('')
-  const [condFilter, setCond]     = useState('all')
-  const [colFilters, setCols]     = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey]     = useState<string | null>('nombre')
-  const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal]         = useState<ModalState | null>(null)
-  const [toast, setToast]         = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [data, setData]               = useState<Herramienta[]>(SEED)
+  const [query, setQuery]             = useState('')
+  const [condFilter, setCond]         = useState('all')
+  const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
+  const [openFilter, setOpenFilt]     = useState<string | null>(null)
+  const [sortKey, setSortKey]         = useState<string | null>('nombre')
+  const [sortDir, setSortDir]         = useState<'asc' | 'desc'>('asc')
+  const [modal, setModal]             = useState<ModalState | null>(null)
+  const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
@@ -573,21 +575,23 @@ function HerramientasContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* Page header */}
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => setModal({ kind: 'import' })}>
             Importar CSV
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => {
               triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
@@ -595,38 +599,120 @@ function HerramientasContent() {
             CSV
           </Button>
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => setModal({ kind: 'new' })}>
             Nueva herramienta
           </Button>
         </div>
       </div>
 
-      {/* Filter bar — 2-col: search + condición dropdown */}
-      <div className="grid grid-cols-[1fr_240px] gap-3.5">
-        <Input
-          iconLeft={<Icon name="search" size={16} />}
-          placeholder="Buscar herramienta, condición o notas…"
-          value={query}
-          onChange={e => setQuery((e.target as HTMLInputElement).value)}
-        />
-        <SelectNative value={condFilter} onChange={setCond} className="h-9"
-          options={[
-            { value: 'all', label: 'Todas las condiciones' },
-            ...CONDICIONES.map(c => ({ value: c, label: c })),
-          ]}
-        />
+      {/* Filter bar */}
+      <div className="space-y-2 md:space-y-0">
+        {/* Mobile toggle */}
+        <div className="flex items-center justify-between md:hidden">
+          <span className="text-sm text-muted-foreground">{filtered.length} herramientas</span>
+          <button
+            onClick={() => setFiltersOpen(f => !f)}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border transition-colors duration-[120ms] cursor-pointer',
+              filtersOpen || hasFilter
+                ? 'bg-accent-50 border-accent-200 text-accent-700'
+                : 'bg-card border-border text-muted-foreground hover:bg-muted',
+            )}
+          >
+            <Icon name="filter" size={13} />
+            Filtros
+            {hasFilter && <span className="w-1.5 h-1.5 rounded-full bg-accent" />}
+          </button>
+        </div>
+        {/* Filter inputs */}
+        <div className={cn(
+          'gap-3.5 md:grid md:grid-cols-[1fr_240px]',
+          filtersOpen ? 'grid grid-cols-1' : 'hidden md:grid',
+        )}>
+          <Input
+            iconLeft={<Icon name="search" size={16} />}
+            placeholder="Buscar herramienta, condición o notas…"
+            value={query}
+            onChange={e => setQuery((e.target as HTMLInputElement).value)}
+          />
+          <SelectNative value={condFilter} onChange={setCond} className="h-9"
+            options={[
+              { value: 'all', label: 'Todas las condiciones' },
+              ...CONDICIONES.map(c => ({ value: c, label: c })),
+            ]}
+          />
+        </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      {/* Mobile card list */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 && (
+          <div className="py-12 px-5 text-center text-sm text-muted-foreground">
+            <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
+            <p>No hay herramientas que coincidan con los filtros actuales.</p>
+            {hasFilter && (
+              <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
+        )}
+        {filtered.map(r => (
+          <div
+            key={r.id}
+            className={cn(
+              'bg-card border border-border rounded-lg p-4',
+              r.condicion === 'Fuera de servicio' && 'border-destructive-300 bg-destructive-100/30',
+            )}
+          >
+            <div className="mb-3">
+              <p className="font-semibold text-foreground text-sm leading-snug">{r.nombre}</p>
+              <p className="text-xs text-muted-foreground font-mono mt-0.5">{r.id}</p>
+            </div>
+            <div className="mb-3">
+              <CondicionBadge value={r.condicion} />
+            </div>
+            <div className="flex gap-2 border-t border-border pt-3">
+              <button
+                onClick={() => setModal({ kind: 'edit', row: r })}
+                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="pencil" size={14} /> Editar
+              </button>
+              <button
+                onClick={() => setModal({ kind: 'delete', row: r })}
+                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="trash-2" size={14} /> Eliminar
+              </button>
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
+          <span>
+            {filtered.length === data.length
+              ? `${data.length} herramientas en total`
+              : `Mostrando ${filtered.length} de ${data.length}`}
+          </span>
+          {hasFilter && (
+            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
+              Limpiar
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Table — hidden on mobile */}
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <ThSortable col="nombre"              label="Nombre"               {...thProps} filterKind="text"      filterValue={colFilters['nombre']              ?? null} />
-                <ThSortable col="condicion"           label="Condición"            {...thProps} filterKind="multi"     filterOpts={CONDICIONES} filterValue={colFilters['condicion']    ?? null} />
-                <ThSortable col="ultimoMantenimiento" label="Último mantenimiento" {...thProps} filterKind="daterange" filterValue={colFilters['ultimoMantenimiento']  ?? null} />
-                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground">
+                <ThSortable col="nombre"              label="Nombre"               {...thProps} filterKind="text"      filterValue={colFilters['nombre']             ?? null} />
+                <ThSortable col="condicion"           label="Condición"            {...thProps} filterKind="multi"     filterOpts={CONDICIONES} filterValue={colFilters['condicion']          ?? null} />
+                <ThSortable col="ultimoMantenimiento" label="Último mantenimiento" {...thProps} filterKind="daterange" filterValue={colFilters['ultimoMantenimiento'] ?? null} className="hidden lg:table-cell" />
+                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
                   Notas
                 </th>
                 <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
@@ -667,10 +753,10 @@ function HerramientasContent() {
                   <td className="px-4 py-3.5">
                     <CondicionBadge value={r.condicion} />
                   </td>
-                  <td className="px-4 py-3.5 text-sm whitespace-nowrap">
+                  <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">
                     {fmtDate(r.ultimoMantenimiento)}
                   </td>
-                  <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px]">
+                  <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px] hidden lg:table-cell">
                     <span className="line-clamp-2">{r.notas || '—'}</span>
                   </td>
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -704,7 +790,7 @@ function HerramientasContent() {
 
       {/* Modals */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-primary-900/40"
+        <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' && (
             <ImportCSVModal
@@ -717,7 +803,7 @@ function HerramientasContent() {
             />
           )}
           {modal.kind !== 'import' && (
-            <div className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+            <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
               onClick={e => e.stopPropagation()}>
               {modal.kind === 'new' && (
                 <HerramientaForm

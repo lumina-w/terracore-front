@@ -5,6 +5,7 @@ import { LoginPage } from './features/auth/login-page';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 import { AnimalesPage } from './features/animales/animales-page';
 import { InsumosPage } from './features/insumos/insumos-page'
+import { HerramientasPage } from "./features/herramientas/herramientas-page";
 import { ResetPasswordPage } from './pages/reset-password';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -59,7 +60,7 @@ export default function App() {
             path="/herramientas"
             element={
               <ProtectedRoute>
-                <DashboardPage />
+                <HerramientasPage />
               </ProtectedRoute>
             }
           />
