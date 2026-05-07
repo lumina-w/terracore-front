@@ -17,6 +17,17 @@ interface NavGroup {
   items: NavItem[];
 }
 
+function getRoleFromToken(): string {
+  try {
+    const token = localStorage.getItem('tc_access')
+    if (!token) return 'readonly'
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return payload.role ?? 'readonly'
+  } catch {
+    return 'readonly'
+  }
+}
+
 const navGroups: NavGroup[] = [
   {
     label: "General",
@@ -85,6 +96,7 @@ export function SidebarNav({
     return window.innerWidth >= 1024
   });
 
+  const userRole = getRoleFromToken()
   const { logout } = useAuth();
   async function handleLogout() {
     await logoutUser();
@@ -155,7 +167,12 @@ export function SidebarNav({
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-4">
-        {navGroups.map((group) => (
+        {navGroups.map((group) => {
+          const visibleItems = group.items.filter(
+            item => !(item.key === 'usuarios' && userRole !== 'admin')
+          )
+          if (visibleItems.length === 0) return null
+          return (
           <div key={group.label}>
             <p
               className={cn(
@@ -166,7 +183,7 @@ export function SidebarNav({
               {group.label}
             </p>
             <div className="space-y-0.5">
-              {group.items.map((item) => (
+              {visibleItems.map((item) => (
                 <a
                   key={item.key}
                   href={item.href}
@@ -191,7 +208,8 @@ export function SidebarNav({
               ))}
             </div>
           </div>
-        ))}
+          )
+        })}
       </nav>
 
       {/* User footer */}

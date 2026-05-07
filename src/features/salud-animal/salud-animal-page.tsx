@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
+import { useRole } from "@/hooks/useRole";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Resultado = "exitoso" | "reacción" | "pendiente";
@@ -420,11 +421,15 @@ function HistorialTab({
   animals,
   onEdit,
   onDelete,
+  canWrite,
+  canDelete,
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
   onEdit: (row: VacunaRecord) => void;
   onDelete: (row: VacunaRecord) => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [resFilter, setRes] = useState("");
@@ -609,6 +614,7 @@ function HistorialTab({
                     </p>
                   </div>
                   <div className="flex gap-1">
+                    {canWrite && (
                     <button
                       title="Editar"
                       onClick={() => onEdit(r)}
@@ -616,6 +622,8 @@ function HistorialTab({
                     >
                       <Icon name="pencil" size={15} />
                     </button>
+                    )}
+                    {canDelete && (
                     <button
                       title="Eliminar"
                       onClick={() => onDelete(r)}
@@ -623,6 +631,7 @@ function HistorialTab({
                     >
                       <Icon name="trash-2" size={15} />
                     </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -753,6 +762,7 @@ function HistorialTab({
                       <ResultadoBadge value={r.resultado} />
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      {canWrite && (
                       <button
                         title="Editar"
                         onClick={() => onEdit(r)}
@@ -760,6 +770,8 @@ function HistorialTab({
                       >
                         <Icon name="pencil" size={15} />
                       </button>
+                      )}
+                      {canDelete && (
                       <button
                         title="Eliminar"
                         onClick={() => onDelete(r)}
@@ -767,6 +779,7 @@ function HistorialTab({
                       >
                         <Icon name="trash-2" size={15} />
                       </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -1189,6 +1202,7 @@ function VacunaForm({
 
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
+  const { canWrite, canDelete } = useRole();
   const {
     vacunas: data,
     animales,
@@ -1255,6 +1269,7 @@ function SaludContent() {
             Gestiona vacunaciones y seguimiento sanitario por animal.
           </p>
         </div>
+        {canWrite && (
         <Button
           variant="primary"
           size="md"
@@ -1264,6 +1279,7 @@ function SaludContent() {
         >
           Registrar vacuna
         </Button>
+        )}
       </div>
 
       {/* Alert strip */}
@@ -1309,6 +1325,8 @@ function SaludContent() {
             animals={animales}
             onEdit={(r) => setModal({ kind: "edit", row: r })}
             onDelete={(r) => setModal({ kind: "delete", row: r })}
+            canWrite={canWrite}
+            canDelete={canDelete}
           />
         )}
         {tab === "por-animal" && (

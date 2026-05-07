@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
 import { useAnimales } from "@/hooks/useAnimales";
+import { useRole } from "@/hooks/useRole";
 
 interface RangeFilter {
   min: string;
@@ -837,10 +838,14 @@ function AnimalCard({
   r,
   onEdit,
   onDelete,
+  canWrite,
+  canDelete,
 }: {
   r: Animal;
   onEdit: () => void;
   onDelete: () => void;
+  canWrite?: boolean;
+  canDelete?: boolean;
 }) {
   return (
     <div className="bg-card border border-border rounded-lg p-4">
@@ -867,20 +872,24 @@ function AnimalCard({
         <span>{r.peso} kg</span>
       </div>
       <div className="flex gap-2 mt-3 pt-3 border-t border-border">
-        <button
-          onClick={onEdit}
-          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
-        >
-          <Icon name="pencil" size={13} />
-          Editar
-        </button>
-        <button
-          onClick={onDelete}
-          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
-        >
-          <Icon name="trash-2" size={13} />
-          Eliminar
-        </button>
+        {canWrite && (
+          <button
+            onClick={onEdit}
+            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+          >
+            <Icon name="pencil" size={13} />
+            Editar
+          </button>
+        )}
+        {canDelete && (
+          <button
+            onClick={onDelete}
+            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
+          >
+            <Icon name="trash-2" size={13} />
+            Eliminar
+          </button>
+        )}
       </div>
     </div>
   );
@@ -888,6 +897,7 @@ function AnimalCard({
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
+  const { canWrite, canDelete } = useRole();
   const {
     animals: data,
     loading,
@@ -1044,6 +1054,7 @@ function AnimalesContent() {
           </p>
         </div>
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
+          {canWrite && (
           <Button
             variant="secondary"
             size="md"
@@ -1055,6 +1066,7 @@ function AnimalesContent() {
           >
             Importar CSV
           </Button>
+          )}
           <Button
             variant="secondary"
             size="md"
@@ -1070,6 +1082,7 @@ function AnimalesContent() {
           >
             CSV
           </Button>
+          {canWrite && (
           <Button
             variant="primary"
             size="md"
@@ -1079,6 +1092,7 @@ function AnimalesContent() {
           >
             Nuevo animal
           </Button>
+          )}
         </div>
       </div>
 
@@ -1135,6 +1149,8 @@ function AnimalesContent() {
                 r={r}
                 onEdit={() => setModal({ kind: "edit", row: r })}
                 onDelete={() => setModal({ kind: "delete", row: r })}
+                canWrite={canWrite}
+                canDelete={canDelete}
               />
             ))}
             <p className="text-xs text-muted-foreground text-center pt-1">
@@ -1266,6 +1282,7 @@ function AnimalesContent() {
                     {r.ubicacion}
                   </td>
                   <td className="px-4 py-4 text-right whitespace-nowrap">
+                    {canWrite && (
                     <button
                       title="Editar"
                       onClick={() => setModal({ kind: "edit", row: r })}
@@ -1273,6 +1290,8 @@ function AnimalesContent() {
                     >
                       <Icon name="pencil" size={15} />
                     </button>
+                    )}
+                    {canDelete && (
                     <button
                       title="Eliminar"
                       onClick={() => setModal({ kind: "delete", row: r })}
@@ -1280,6 +1299,7 @@ function AnimalesContent() {
                     >
                       <Icon name="trash-2" size={15} />
                     </button>
+                    )}
                   </td>
                 </tr>
               ))}

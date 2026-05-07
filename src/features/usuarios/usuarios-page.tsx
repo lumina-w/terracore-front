@@ -4,20 +4,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import type { Usuario } from '@/features/usuarios/types'
+import { useUsuarios } from '@/hooks/useUsuarios'
+import { getMe, updateMe, changePassword, sendResetPassword } from '@/features/usuarios/usuariosService'
+import { useRole } from '@/hooks/useRole'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Solo lectura'
-
-interface Usuario {
-  id: string
-  nombre: string
-  rol: Rol
-  correo: string
-  telefono: string
-  activo: boolean
-  ultimoAcceso: string
-  ingreso: string
-}
 
 type ModalState =
   | { kind: 'new' }
@@ -39,19 +32,6 @@ const INVITE_ROLE_DESCRIPTIONS: Record<Rol, string> = {
   'Operario':      'Registra animales, producción, salud e insumos en campo.',
   'Solo lectura':  'Solo puede consultar información, sin modificar datos.',
 }
-
-// ── Seed ───────────────────────────────────────────────────────────────────
-const SEED: Usuario[] = [
-  { id: 'USR-001', nombre: 'Valentina Ramírez', rol: 'Administrador', correo: 'valentina.ramirez@terracore.co', telefono: '+57 318 442 1209', activo: true,  ultimoAcceso: '2026-05-06T07:42', ingreso: '2024-02-12' },
-  { id: 'USR-002', nombre: 'Carlos Mejía',      rol: 'Operario',      correo: 'carlos.mejia@terracore.co',     telefono: '+57 312 884 0918', activo: true,  ultimoAcceso: '2026-05-05T16:15', ingreso: '2024-08-03' },
-  { id: 'USR-003', nombre: 'Andrea Quintero',   rol: 'Operario',      correo: 'andrea.quintero@terracore.co',  telefono: '+57 301 220 9012', activo: true,  ultimoAcceso: '2026-05-06T05:58', ingreso: '2025-01-18' },
-  { id: 'USR-004', nombre: 'José Patiño',       rol: 'Operario',      correo: 'jose.patino@terracore.co',      telefono: '+57 320 117 4422', activo: true,  ultimoAcceso: '2026-05-04T14:02', ingreso: '2024-11-09' },
-  { id: 'USR-005', nombre: 'Lucía Bernal',      rol: 'Solo lectura',  correo: 'lucia.bernal@contadores.co',    telefono: '+57 313 776 1188', activo: true,  ultimoAcceso: '2026-04-30T09:11', ingreso: '2025-03-22' },
-  { id: 'USR-006', nombre: 'Miguel Cárdenas',   rol: 'Operario',      correo: 'miguel.cardenas@terracore.co',  telefono: '+57 318 005 6724', activo: false, ultimoAcceso: '2026-02-14T11:34', ingreso: '2023-09-05' },
-  { id: 'USR-007', nombre: 'Diana Salgado',     rol: 'Solo lectura',  correo: 'diana.salgado@contadores.co',   telefono: '+57 304 552 9821', activo: false, ultimoAcceso: '2026-01-22T17:48', ingreso: '2024-05-30' },
-  { id: 'USR-008', nombre: 'Esteban Rojas',     rol: 'Operario',      correo: 'esteban.rojas@terracore.co',    telefono: '+57 311 449 6612', activo: true,  ultimoAcceso: '2026-05-06T06:20', ingreso: '2025-07-14' },
-  { id: 'USR-009', nombre: 'Paula Restrepo',    rol: 'Administrador', correo: 'paula.restrepo@terracore.co',   telefono: '+57 316 882 1037', activo: true,  ultimoAcceso: '2026-05-05T20:05', ingreso: '2024-04-10' },
-]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function initialsFrom(name: string) {
@@ -224,7 +204,7 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave }: {
   onCancel: () => void; onSave: (u: Usuario) => void
 }) {
   const [d, setD] = useState<UsuarioDraft>(() => initial ?? {
-    id: '', nombre: '', rol: 'Operario', correo: '', telefono: '',
+    _uuid: '', id: '', nombre: '', rol: 'Operario', correo: '', telefono: '',
     activo: true, ultimoAcceso: '', ingreso: new Date().toISOString().slice(0, 10),
   })
   const set = (k: keyof UsuarioDraft, v: string | boolean) => setD(p => ({ ...p, [k]: v }))
@@ -423,6 +403,7 @@ function InviteForm({ existingIds, onCancel, onSave }: {
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid}
           onClick={() => valid && onSave({
+            _uuid: '',
             id: autoId,
             nombre: d.nombre,
             rol: d.rol,
@@ -493,25 +474,33 @@ interface ProfileDraft {
   direccion: string
 }
 
-function ProfileModal({ onClose, onSave }: {
+function ProfileModal({ onClose, onLoad, onSave }: {
   onClose: () => void
-  onSave: (msg: string) => void
+  onLoad: () => Promise<Usuario>
+  onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
   const [tab, setTab]   = useState<'info' | 'password'>('info')
   const [profile, setP] = useState<ProfileDraft>({
-    nombre:    'Valentina Ramírez',
-    correo:    'valentina.ramirez@terracore.co',
-    telefono:  '+57 318 442 1209',
-    documento: '1.032.481.920',
-    direccion: 'Cra. 15 #82-54, Bogotá',
+    nombre:    '',
+    correo:    '',
+    telefono:  '',
+    documento: '',
+    direccion: '',
   })
   const setF = (k: keyof ProfileDraft, v: string) => setP(p => ({ ...p, [k]: v }))
 
-  const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
+  const [pw, setPw]       = useState({ current: '', next: '', confirm: '' })
+  const [pwError, setPwE] = useState<string | null>(null)
   const setPwF = (k: keyof typeof pw, v: string) => setPw(p => ({ ...p, [k]: v }))
 
-  const emailOk      = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.correo)
-  const infoValid    = profile.nombre.trim().length >= 2 && emailOk
+  useEffect(() => {
+    onLoad().then(u => {
+      setP(p => ({ ...p, nombre: u.nombre, correo: u.correo, telefono: u.telefono }))
+    }).catch(() => {})
+  }, [onLoad])
+
+  const emailOk   = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.correo)
+  const infoValid = profile.nombre.trim().length >= 2 && emailOk
 
   const pwLong   = pw.next.length >= 8
   const pwNum    = /\d/.test(pw.next)
@@ -638,7 +627,16 @@ function ProfileModal({ onClose, onSave }: {
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
               <Button variant="secondary" onClick={onClose}>Cancelar</Button>
               <Button variant="primary" disabled={!infoValid}
-                onClick={() => { onSave('Perfil actualizado correctamente'); onClose() }}>
+                onClick={async () => {
+                  if (!infoValid) return
+                  try {
+                    await updateMe({ nombre: profile.nombre, correo: profile.correo, telefono: profile.telefono })
+                    onSave('Perfil actualizado correctamente')
+                    onClose()
+                  } catch (e) {
+                    onSave(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}>
                 Guardar cambios
               </Button>
             </div>
@@ -679,11 +677,24 @@ function ProfileModal({ onClose, onSave }: {
                   {reqItem(pwSymbol, 'Un símbolo')}
                 </div>
               </div>
+              {pwError && (
+                <p className="text-xs text-destructive-700">{pwError}</p>
+              )}
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
               <Button variant="secondary" onClick={onClose}>Cancelar</Button>
               <Button variant="primary" disabled={!pwValid}
-                onClick={() => { onSave('Contraseña actualizada correctamente'); onClose() }}>
+                onClick={async () => {
+                  if (!pwValid) return
+                  setPwE(null)
+                  try {
+                    await changePassword(pw.current, pw.next)
+                    onSave('Contraseña actualizada')
+                    onClose()
+                  } catch (e) {
+                    setPwE(e instanceof Error ? e.message : String(e))
+                  }
+                }}>
                 Actualizar contraseña
               </Button>
             </div>
@@ -721,7 +732,8 @@ function SelectNative({ value, onChange, options, className }: {
 
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
-  const [data, setData]           = useState<Usuario[]>(SEED)
+  const { isAdmin } = useRole()
+  const { usuarios: data, loading, error: fetchError, invite, update, remove } = useUsuarios()
   const [query, setQuery]         = useState('')
   const [rolFilter, setRolFilter] = useState('all')
   const [estadoFilter, setEstado] = useState('all')
@@ -772,19 +784,30 @@ function UsuariosContent() {
     lect:  data.filter(r => r.rol === 'Solo lectura').length,
   }), [data])
 
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando usuarios…</div>
+  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+
   const hasFilter = !!(query || rolFilter !== 'all' || estadoFilter !== 'all')
   const clearAll  = () => { setQuery(''); setRolFilter('all'); setEstado('all') }
 
-  const handleRowAction = (kind: RowAction, row: Usuario) => {
-    if (kind === 'edit')     return setModal({ kind: 'edit', row })
-    if (kind === 'rol')      return setModal({ kind: 'rol', row })
-    if (kind === 'delete')   return setModal({ kind: 'delete', row })
-    if (kind === 'toggle')   {
-      const next = !row.activo
-      setData(d => d.map(r => r.id === row.id ? { ...r, activo: next } : r))
-      showToast(`${row.nombre} ${next ? 'reactivado' : 'desactivado'}`)
+  const handleRowAction = async (kind: RowAction, row: Usuario) => {
+    if (kind === 'edit')   return setModal({ kind: 'edit', row })
+    if (kind === 'rol')    return setModal({ kind: 'rol', row })
+    if (kind === 'delete') return setModal({ kind: 'delete', row })
+    if (kind === 'toggle') {
+      try {
+        await update({ ...row, activo: !row.activo })
+        showToast(`${row.nombre} ${!row.activo ? 'reactivado' : 'desactivado'}`)
+      }
+      catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
     }
-    if (kind === 'password') showToast(`Enlace de restablecimiento enviado a ${row.correo}`)
+    if (kind === 'password') {
+      try {
+        await sendResetPassword(row._uuid)
+        showToast(`Enlace enviado a ${row.correo}`)
+      }
+      catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
+    }
   }
 
   function ThBtn({ col, label }: { col: keyof Usuario; label: string }) {
@@ -909,7 +932,7 @@ function UsuariosContent() {
         {filtered.map(r => {
           const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso) : null
           return (
-            <div key={r.id} className={cn(
+            <div key={r._uuid} className={cn(
               'bg-card border border-border rounded-lg p-4',
               !r.activo && 'opacity-60',
             )}>
@@ -921,7 +944,7 @@ function UsuariosContent() {
                     <p className="text-xs text-muted-foreground font-mono">{r.id}</p>
                   </div>
                 </div>
-                <RowMenu row={r} onAction={handleRowAction} />
+                {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
               </div>
               <div className="mt-3 flex flex-wrap gap-2 items-center">
                 <RolePill value={r.rol} />
@@ -1002,7 +1025,7 @@ function UsuariosContent() {
               {filtered.map(r => {
                 const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso) : null
                 return (
-                  <tr key={r.id} className={cn(
+                  <tr key={r._uuid} className={cn(
                     'border-b border-border last:border-0 transition-colors duration-[120ms] hover:bg-muted/50',
                     !r.activo && 'opacity-60',
                   )}>
@@ -1039,7 +1062,7 @@ function UsuariosContent() {
                       {fmtDate(r.ingreso)}
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <RowMenu row={r} onAction={handleRowAction} />
+                      {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
                     </td>
                   </tr>
                 )
@@ -1075,12 +1098,9 @@ function UsuariosContent() {
               <InviteForm
                 existingIds={data.map(r => r.id)}
                 onCancel={() => setModal(null)}
-                onSave={u => {
-                  if (data.some(r => r.id === u.id)) {
-                    showToast(`El ID ${u.id} ya existe`, 'error'); return
-                  }
-                  setData(d => [u, ...d])
-                  setModal(null); showToast(`${u.nombre} agregado al equipo`)
+                onSave={async u => {
+                  try { await invite(u); setModal(null); showToast(`${u.nombre} invitado — se le envió un email`) }
+                  catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                 }}
               />
             )}
@@ -1090,12 +1110,9 @@ function UsuariosContent() {
                 sub="Modifica los datos del usuario."
                 initial={modal.row}
                 onCancel={() => setModal(null)}
-                onSave={u => {
-                  if (data.some(r => r.id === u.id && r.id !== modal.row.id)) {
-                    showToast(`El ID ${u.id} ya existe`, 'error'); return
-                  }
-                  setData(d => d.map(r => r.id === modal.row.id ? u : r))
-                  setModal(null); showToast(`${u.nombre} actualizado`)
+                onSave={async u => {
+                  try { await update(u); setModal(null); showToast(`${u.nombre} actualizado`) }
+                  catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                 }}
               />
             )}
@@ -1103,9 +1120,9 @@ function UsuariosContent() {
               <ChangeRoleForm
                 row={modal.row}
                 onCancel={() => setModal(null)}
-                onSave={u => {
-                  setData(d => d.map(r => r.id === u.id ? u : r))
-                  setModal(null); showToast(`${u.nombre} ahora es ${u.rol}`)
+                onSave={async u => {
+                  try { await update(u); setModal(null); showToast(`${u.nombre} ahora es ${u.rol}`) }
+                  catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                 }}
               />
             )}
@@ -1124,10 +1141,9 @@ function UsuariosContent() {
                 <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
                   <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
                   <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                    onClick={() => {
-                      setData(d => d.filter(r => r.id !== modal.row.id))
-                      showToast(`${modal.row.nombre} eliminado del sistema`)
-                      setModal(null)
+                    onClick={async () => {
+                      try { await remove(modal.row._uuid); setModal(null); showToast(`${modal.row.nombre} eliminado`) }
+                      catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                     }}>
                     Eliminar
                   </Button>
@@ -1142,7 +1158,8 @@ function UsuariosContent() {
       {profileOpen && (
         <ProfileModal
           onClose={() => setProfile(false)}
-          onSave={msg => showToast(msg)}
+          onLoad={getMe}
+          onSave={(msg, kind) => showToast(msg, kind)}
         />
       )}
 

@@ -1,0 +1,126 @@
+import type { BackendUser, Usuario } from './types'
+import { getAuthHeader } from '@/services/auth'
+
+const BASE = '/api/v1/auth/users'
+
+const ROLE_MAP: Record<BackendUser['role'], Usuario['rol']> = {
+  admin:    'Administrador',
+  operator: 'Operario',
+  readonly: 'Solo lectura',
+}
+
+const ROLE_MAP_INV: Record<Usuario['rol'], BackendUser['role']> = {
+  'Administrador': 'admin',
+  'Operario':      'operator',
+  'Solo lectura':  'readonly',
+}
+
+export function fromBackend(b: BackendUser): Usuario {
+  return {
+    _uuid:        b.id,
+    id:           b.code,
+    nombre:       b.full_name,
+    rol:          ROLE_MAP[b.role],
+    correo:       b.email,
+    telefono:     b.phone,
+    activo:       b.is_active,
+    ultimoAcceso: b.last_login ?? '',
+    ingreso:      b.date_joined ? b.date_joined.slice(0, 10) : '',
+  }
+}
+
+async function throwApiError(response: Response): Promise<never> {
+  let message = String(response.status)
+  try {
+    const body = await response.json()
+    if (typeof body === 'object' && body !== null) {
+      const first = Object.values(body)[0]
+      message = Array.isArray(first) ? first[0] : String(first)
+    }
+  } catch { /* usar status */ }
+  throw new Error(message)
+}
+
+export async function getUsuarios(): Promise<Usuario[]> {
+  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  if (!res.ok) await throwApiError(res)
+  const data = await res.json()
+  const raw: BackendUser[] = data.results ?? data
+  return raw.map(fromBackend)
+}
+
+export async function getMe(): Promise<Usuario> {
+  const res = await fetch(`${BASE}/me/`, { headers: getAuthHeader() })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
+  const res = await fetch(`${BASE}/me/`, {
+    method: 'PATCH',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: u.nombre,
+      email:     u.correo,
+      phone:     u.telefono,
+    }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${BASE}/me/change-password/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  })
+  if (!res.ok) await throwApiError(res)
+}
+
+export async function inviteUsuario(u: Usuario): Promise<Usuario> {
+  const res = await fetch(`${BASE}/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: u.nombre,
+      email:     u.correo,
+      role:      ROLE_MAP_INV[u.rol],
+      phone:     u.telefono,
+    }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function updateUsuario(u: Usuario): Promise<Usuario> {
+  const res = await fetch(`${BASE}/${u._uuid}/`, {
+    method: 'PATCH',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: u.nombre,
+      email:     u.correo,
+      role:      ROLE_MAP_INV[u.rol],
+      phone:     u.telefono,
+      is_active: u.activo,
+    }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function deleteUsuario(uuid: string): Promise<void> {
+  const res = await fetch(`${BASE}/${uuid}/`, {
+    method: 'DELETE',
+    headers: getAuthHeader(),
+  })
+  if (!res.ok) await throwApiError(res)
+}
+
+export async function sendResetPassword(uuid: string): Promise<void> {
+  const res = await fetch(`${BASE}/${uuid}/reset-password/`, {
+    method: 'POST',
+    headers: getAuthHeader(),
+  })
+  if (!res.ok) await throwApiError(res)
+}

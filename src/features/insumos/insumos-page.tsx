@@ -8,6 +8,7 @@ import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo } from '@/features/insumos/types'
 import { useInsumos } from '@/hooks/useInsumos'
+import { useRole } from '@/hooks/useRole'
 
 type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow  = Insumo & { _stock: StockLevel }
@@ -598,6 +599,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
 function InsumosContent() {
+  const { canWrite, canDelete } = useRole()
   const { insumos: data, loading, error: fetchError, create, update, remove } = useInsumos()
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
@@ -707,11 +709,13 @@ function InsumosContent() {
           <p className="text-sm text-muted-foreground mt-0.5">Gestiona alimentos, medicamentos y suministros.</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
+          {canWrite && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
             Importar CSV
           </Button>
+          )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => {
@@ -720,11 +724,13 @@ function InsumosContent() {
             }}>
             CSV
           </Button>
+          {canWrite && (
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => setModal({ kind: 'new' })}>
             Nuevo insumo
           </Button>
+          )}
         </div>
       </div>
 
@@ -842,24 +848,30 @@ function InsumosContent() {
               </div>
             </div>
             <div className="flex gap-2 border-t border-border pt-3">
+              {canWrite && (
               <button
                 onClick={() => setModal({ kind: 'stock', row: r })}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="package-open" size={14} /> Ajustar
               </button>
+              )}
+              {canWrite && (
               <button
                 onClick={() => setModal({ kind: 'edit', row: r })}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="pencil" size={14} /> Editar
               </button>
+              )}
+              {canDelete && (
               <button
                 onClick={() => setModal({ kind: 'delete', row: r })}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="trash-2" size={14} /> Eliminar
               </button>
+              )}
             </div>
           </div>
         ))}
@@ -934,18 +946,24 @@ function InsumosContent() {
                   <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.proveedor || '—'}</td>
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">{fmtDate(r.ultimaCompra)}</td>
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    {canWrite && (
                     <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="package-open" size={15} />
                     </button>
+                    )}
+                    {canWrite && (
                     <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="pencil" size={15} />
                     </button>
+                    )}
+                    {canDelete && (
                     <button title="Eliminar" onClick={() => setModal({ kind: 'delete', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="trash-2" size={15} />
                     </button>
+                    )}
                   </td>
                 </tr>
               ))}
