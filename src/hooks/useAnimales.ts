@@ -31,37 +31,28 @@ export function useAnimales() {
   }, [refetch]);
 
   const create = async (a: Animal) => {
-    setError(null);
     try {
       await createAnimal(a);
       await refetch();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
       throw e;
     }
   };
 
   const update = async (a: Animal) => {
-    setError(null);
     try {
       await updateAnimal(a);
       await refetch();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
       throw e;
     }
   };
 
   const remove = async (uuid: string) => {
-    setError(null);
     try {
       await deleteAnimal(uuid);
       await refetch();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
       throw e;
     }
   };

@@ -66,9 +66,23 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
   };
 }
 
+async function throwApiError(response: Response): Promise<never> {
+  let message = String(response.status)
+  try {
+    const body = await response.json()
+    if (typeof body === 'object' && body !== null) {
+      const first = Object.values(body)[0]
+      message = Array.isArray(first) ? first[0] : String(first)
+    }
+  } catch {
+    // body no es JSON, usar status
+  }
+  throw new Error(message)
+}
+
 export async function getAnimales(): Promise<Animal[]> {
   const response = await fetch(`${BASE}/`, { headers: getAuthHeader() });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) await throwApiError(response);
   const data = await response.json();
   const raw: BackendAnimal[] = data.results ?? data;
   return raw.map(fromBackend);
@@ -80,7 +94,7 @@ export async function createAnimal(a: Animal): Promise<Animal> {
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(a)),
   });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) await throwApiError(response);
   return fromBackend(await response.json());
 }
 
@@ -90,7 +104,7 @@ export async function updateAnimal(a: Animal): Promise<Animal> {
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(a)),
   });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) await throwApiError(response);
   return fromBackend(await response.json());
 }
 
@@ -99,5 +113,5 @@ export async function deleteAnimal(uuid: string): Promise<void> {
     method: 'DELETE',
     headers: getAuthHeader(),
   });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) await throwApiError(response);
 }
