@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
+import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
+import { useSaludAnimal } from "@/hooks/useSaludAnimal";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Resultado = "exitoso" | "reacción" | "pendiente";
@@ -14,28 +16,9 @@ type ModalState =
   | { kind: "edit"; row: VacunaRecord }
   | { kind: "delete"; row: VacunaRecord };
 
-interface VacunaRecord {
-  id: string;
-  animalId: string;
-  vacuna: string;
-  aplicada: string;
-  dosis: number;
-  unidad: string;
-  veterinario: string;
-  proxima: string;
-  resultado: Resultado;
-}
-
-interface Animal {
-  id: string;
-  nombre: string;
-  especie: string;
-  estado: string;
-}
-
 // ── Constants ─────────────────────────────────────────────────────────────
-const TODAY_ISO = "2026-05-06";
-const TODAY = new Date(2026, 4, 6);
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const TODAY = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00");
 const DUE_SOON_DAYS = 14;
 
 const VACUNAS = [
@@ -71,266 +54,6 @@ const ESTADOS_SALUD = [
   "En tratamiento",
   "Vacunación pendiente",
   "Recién nacido",
-];
-
-const ANIMALES: Animal[] = [
-  { id: "OVI-003", nombre: "Algodón", especie: "Ovino", estado: "Saludable" },
-  { id: "BOV-043", nombre: "Altanera", especie: "Bovino", estado: "Enfermo" },
-  { id: "EQU-004", nombre: "Bayo", especie: "Equino", estado: "Enfermo" },
-  { id: "BOV-010", nombre: "Bella", especie: "Bovino", estado: "Saludable" },
-  { id: "BOV-026", nombre: "Blanca", especie: "Bovino", estado: "Saludable" },
-  { id: "OVI-006", nombre: "Blanca O.", especie: "Ovino", estado: "Saludable" },
-  {
-    id: "POR-012",
-    nombre: "Blanquita",
-    especie: "Porcino",
-    estado: "En cuarentena",
-  },
-  { id: "BOV-033", nombre: "Bonita", especie: "Bovino", estado: "Enfermo" },
-  { id: "BOV-025", nombre: "Café", especie: "Bovino", estado: "Saludable" },
-  { id: "EQU-007", nombre: "Canela", especie: "Equino", estado: "Saludable" },
-  {
-    id: "BOV-013",
-    nombre: "Canela B.",
-    especie: "Bovino",
-    estado: "En tratamiento",
-  },
-  { id: "EQU-001", nombre: "Capitán", especie: "Equino", estado: "Saludable" },
-  { id: "BOV-006", nombre: "Catalina", especie: "Bovino", estado: "Saludable" },
-  {
-    id: "POR-007",
-    nombre: "Chanchita",
-    especie: "Porcino",
-    estado: "Saludable",
-  },
-  { id: "BOV-037", nombre: "Chata", especie: "Bovino", estado: "Saludable" },
-  { id: "POR-001", nombre: "Chucho", especie: "Porcino", estado: "Saludable" },
-  { id: "POR-010", nombre: "Cochina", especie: "Porcino", estado: "Saludable" },
-  { id: "POR-008", nombre: "Gordo", especie: "Porcino", estado: "Saludable" },
-  { id: "POR-005", nombre: "Gorda", especie: "Porcino", estado: "Saludable" },
-  { id: "BOV-014", nombre: "Lola", especie: "Bovino", estado: "Saludable" },
-  {
-    id: "POR-004",
-    nombre: "Manchas",
-    especie: "Porcino",
-    estado: "En tratamiento",
-  },
-  {
-    id: "EQU-006",
-    nombre: "Mula Vieja",
-    especie: "Equino",
-    estado: "Saludable",
-  },
-  {
-    id: "POR-006",
-    nombre: "Negro",
-    especie: "Porcino",
-    estado: "Vacunación pendiente",
-  },
-  { id: "EQU-008", nombre: "Pinto", especie: "Equino", estado: "Saludable" },
-  { id: "POR-002", nombre: "Rosa", especie: "Porcino", estado: "Saludable" },
-  { id: "POR-003", nombre: "Toño", especie: "Porcino", estado: "Saludable" },
-];
-
-const SEED: VacunaRecord[] = [
-  {
-    id: "VAC-001",
-    animalId: "OVI-006",
-    vacuna: "Antiparasitario",
-    aplicada: "2026-04-28",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-05-16",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-002",
-    animalId: "BOV-025",
-    vacuna: "Reproductiva",
-    aplicada: "2026-04-23",
-    dosis: 10,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-06-24",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-003",
-    animalId: "BOV-043",
-    vacuna: "Oxitetraciclina",
-    aplicada: "2026-04-23",
-    dosis: 15,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-05-28",
-    resultado: "reacción",
-  },
-  {
-    id: "VAC-004",
-    animalId: "BOV-013",
-    vacuna: "Triple Bovina",
-    aplicada: "2026-04-22",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-06-19",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-005",
-    animalId: "POR-012",
-    vacuna: "Desparasitación porcina",
-    aplicada: "2026-04-22",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-04-02",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-006",
-    animalId: "POR-010",
-    vacuna: "Parvovirus porcino",
-    aplicada: "2026-04-20",
-    dosis: 12,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-05-01",
-    resultado: "pendiente",
-  },
-  {
-    id: "VAC-007",
-    animalId: "EQU-006",
-    vacuna: "Encefalitis equina",
-    aplicada: "2026-04-17",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-05-14",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-008",
-    animalId: "BOV-043",
-    vacuna: "Aftosa + Brucella",
-    aplicada: "2026-04-15",
-    dosis: 8,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-04-02",
-    resultado: "reacción",
-  },
-  {
-    id: "VAC-009",
-    animalId: "OVI-003",
-    vacuna: "Antiparasitario ivermectina",
-    aplicada: "2026-04-10",
-    dosis: 10,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-06-19",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-010",
-    animalId: "EQU-007",
-    vacuna: "Tétanos equino",
-    aplicada: "2026-04-01",
-    dosis: 4,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-04-29",
-    resultado: "pendiente",
-  },
-  {
-    id: "VAC-011",
-    animalId: "BOV-026",
-    vacuna: "Antiparasitario",
-    aplicada: "2026-03-26",
-    dosis: 6,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "—",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-012",
-    animalId: "BOV-033",
-    vacuna: "Aftosa + Brucella",
-    aplicada: "2026-03-06",
-    dosis: 8,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-05-22",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-013",
-    animalId: "BOV-010",
-    vacuna: "Antibiótico Penicilina",
-    aplicada: "2026-02-11",
-    dosis: 6,
-    unidad: "ml",
-    veterinario: "Dr. Andrés Ríos",
-    proxima: "2026-04-02",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-014",
-    animalId: "POR-006",
-    vacuna: "Vitamina ADE",
-    aplicada: "2026-03-30",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-04-30",
-    resultado: "pendiente",
-  },
-  {
-    id: "VAC-015",
-    animalId: "EQU-008",
-    vacuna: "Tétanos equino",
-    aplicada: "2026-04-01",
-    dosis: 4,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-04-30",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-016",
-    animalId: "BOV-037",
-    vacuna: "Triple Bovina",
-    aplicada: "2026-03-14",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dra. María López",
-    proxima: "2026-05-14",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-017",
-    animalId: "BOV-006",
-    vacuna: "Aftosa + Brucella",
-    aplicada: "2026-03-10",
-    dosis: 8,
-    unidad: "ml",
-    veterinario: "Dr. Carlos Menéndez",
-    proxima: "2026-09-10",
-    resultado: "exitoso",
-  },
-  {
-    id: "VAC-018",
-    animalId: "EQU-001",
-    vacuna: "Encefalitis equina",
-    aplicada: "2026-02-28",
-    dosis: 5,
-    unidad: "ml",
-    veterinario: "Dra. Camila Botero",
-    proxima: "—",
-    resultado: "exitoso",
-  },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -392,10 +115,11 @@ function relDays(iso: string): RelDays | null {
   return { kind: "future", text: `En ${d} días`, days: d };
 }
 
-function animalById(id: string): Animal {
+function animalById(id: string, animals: AnimalSimple[]): AnimalSimple {
   return (
-    ANIMALES.find((a) => a.id === id) || {
-      id,
+    animals.find((a) => a._uuid === id) ?? {
+      _uuid: id,
+      id: "—",
       nombre: "—",
       especie: "—",
       estado: "—",
@@ -524,11 +248,13 @@ type AlertRow = VacunaRecord & { rel: RelDays };
 function VacunaAlertCard({
   row,
   kind,
+  animals,
 }: {
   row: AlertRow;
   kind: "overdue" | "upcoming";
+  animals: AnimalSimple[];
 }) {
-  const a = animalById(row.animalId);
+  const a = animalById(row.animalId, animals);
   return (
     <div
       className={cn(
@@ -579,7 +305,13 @@ function VacunaAlertCard({
   );
 }
 
-function AlertasTab({ historial }: { historial: VacunaRecord[] }) {
+function AlertasTab({
+  historial,
+  animals,
+}: {
+  historial: VacunaRecord[];
+  animals: AnimalSimple[];
+}) {
   const overdue: AlertRow[] = [];
   const upcoming: AlertRow[] = [];
   historial.forEach((r) => {
@@ -618,7 +350,7 @@ function AlertasTab({ historial }: { historial: VacunaRecord[] }) {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {overdue.map((r) => (
-              <VacunaAlertCard key={r.id} row={r} kind="overdue" />
+              <VacunaAlertCard key={r._uuid} row={r} kind="overdue" animals={animals} />
             ))}
           </div>
         </section>
@@ -631,10 +363,50 @@ function AlertasTab({ historial }: { historial: VacunaRecord[] }) {
               Próximas vacunaciones — 30 días ({upcoming.length})
             </h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {upcoming.map((r) => (
-              <VacunaAlertCard key={r.id} row={r} kind="upcoming" />
-            ))}
+          <div className="relative">
+            <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border" />
+            <div className="flex flex-col">
+              {upcoming.map((r, i) => {
+                const a = animalById(r.animalId, animals);
+                const rel = relDays(r.proxima);
+                const isLast = i === upcoming.length - 1;
+                return (
+                  <div key={r._uuid} className={cn("flex items-start gap-4", !isLast && "pb-4")}>
+                    <div className="relative z-10 flex-shrink-0 w-[38px] flex justify-center pt-[3px]">
+                      <div className={cn(
+                        "w-[14px] h-[14px] rounded-full border-2 bg-card",
+                        rel?.kind === "today" || rel?.kind === "tomorrow"
+                          ? "border-warning-500"
+                          : "border-border",
+                      )} />
+                    </div>
+                    <div className="flex-1 min-w-0 flex items-start justify-between gap-4 py-0.5">
+                      <div className="min-w-0">
+                        <span className="inline-block text-[11px] font-semibold text-muted-foreground mb-1">
+                          {fmtShort(r.proxima)}
+                        </span>
+                        <p className="text-sm font-semibold text-foreground leading-snug">
+                          {r.vacuna}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {a.nombre} · <span className="font-mono">{a.id}</span> · {a.especie}
+                        </p>
+                      </div>
+                      {rel && (
+                        <span className={cn(
+                          "text-xs font-medium whitespace-nowrap shrink-0 pt-[3px]",
+                          rel.kind === "today" || rel.kind === "tomorrow"
+                            ? "text-warning-700 font-semibold"
+                            : "text-muted-foreground",
+                        )}>
+                          {rel.text}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
@@ -645,10 +417,12 @@ function AlertasTab({ historial }: { historial: VacunaRecord[] }) {
 // ── HistorialTab ──────────────────────────────────────────────────────────
 function HistorialTab({
   historial,
+  animals,
   onEdit,
   onDelete,
 }: {
   historial: VacunaRecord[];
+  animals: AnimalSimple[];
   onEdit: (row: VacunaRecord) => void;
   onDelete: (row: VacunaRecord) => void;
 }) {
@@ -671,7 +445,7 @@ function HistorialTab({
     if (q) {
       const t = q.toLowerCase();
       rows = rows.filter((r) => {
-        const a = animalById(r.animalId);
+        const a = animalById(r.animalId, animals);
         return (
           r.vacuna.toLowerCase().includes(t) ||
           a.nombre.toLowerCase().includes(t) ||
@@ -684,7 +458,7 @@ function HistorialTab({
     if (anmFilter) {
       const t = anmFilter.toLowerCase();
       rows = rows.filter((r) => {
-        const a = animalById(r.animalId);
+        const a = animalById(r.animalId, animals);
         return (
           a.nombre.toLowerCase().includes(t) || a.id.toLowerCase().includes(t)
         );
@@ -693,8 +467,8 @@ function HistorialTab({
     return [...rows].sort((a, b) => {
       let av: string | number, bv: string | number;
       if (sortKey === "animal") {
-        av = animalById(a.animalId).nombre;
-        bv = animalById(b.animalId).nombre;
+        av = animalById(a.animalId, animals).nombre;
+        bv = animalById(b.animalId, animals).nombre;
       } else if (sortKey === "dosis") {
         av = a.dosis;
         bv = b.dosis;
@@ -706,7 +480,7 @@ function HistorialTab({
       if (av > bv) return sortDir === "asc" ? 1 : -1;
       return 0;
     });
-  }, [historial, q, resFilter, anmFilter, sortKey, sortDir]);
+  }, [historial, animals, q, resFilter, anmFilter, sortKey, sortDir]);
 
   const SortIcons = ({ col }: { col: string }) => (
     <span className="inline-flex flex-col text-[9px] leading-none ml-1 align-middle">
@@ -790,11 +564,11 @@ function HistorialTab({
           </div>
         ) : (
           filtered.map((r) => {
-            const a = animalById(r.animalId);
+            const a = animalById(r.animalId, animals);
             const rel = relDays(r.proxima);
             return (
               <div
-                key={r.id}
+                key={r._uuid}
                 className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -937,11 +711,11 @@ function HistorialTab({
                 </tr>
               )}
               {filtered.map((r) => {
-                const a = animalById(r.animalId);
+                const a = animalById(r.animalId, animals);
                 const rel = relDays(r.proxima);
                 return (
                   <tr
-                    key={r.id}
+                    key={r._uuid}
                     className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
                   >
                     <td className="px-4 py-3.5">
@@ -1014,8 +788,8 @@ function HistorialTab({
 }
 
 // ── PorAnimalTab ──────────────────────────────────────────────────────────
-function buildAnimalSummary(animal: Animal, historial: VacunaRecord[]) {
-  const own = historial.filter((h) => h.animalId === animal.id);
+function buildAnimalSummary(animal: AnimalSimple, historial: VacunaRecord[]) {
+  const own = historial.filter((h) => h.animalId === animal._uuid);
   const sorted = [...own].sort((a, b) => (a.aplicada < b.aplicada ? 1 : -1));
   const ultima = sorted[0]?.aplicada || null;
   const next = own
@@ -1051,7 +825,7 @@ function AnimalVaccineCard({
   animal,
   summary,
 }: {
-  animal: Animal;
+  animal: AnimalSimple;
   summary: ReturnType<typeof buildAnimalSummary>;
 }) {
   const proxRel = summary.proxima ? relDays(summary.proxima) : null;
@@ -1111,14 +885,20 @@ function AnimalVaccineCard({
   );
 }
 
-function PorAnimalTab({ historial }: { historial: VacunaRecord[] }) {
+function PorAnimalTab({
+  historial,
+  animals,
+}: {
+  historial: VacunaRecord[];
+  animals: AnimalSimple[];
+}) {
   const [q, setQ] = useState("");
   const [especie, setEsp] = useState("");
   const [estado, setEst] = useState("");
 
   const filtered = useMemo(
     () =>
-      ANIMALES.filter((a) => {
+      animals.filter((a) => {
         if (especie && a.especie !== especie) return false;
         if (estado && a.estado !== estado) return false;
         if (q) {
@@ -1131,7 +911,7 @@ function PorAnimalTab({ historial }: { historial: VacunaRecord[] }) {
         }
         return true;
       }).sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    [q, especie, estado],
+    [animals, q, especie, estado],
   );
 
   return (
@@ -1170,7 +950,7 @@ function PorAnimalTab({ historial }: { historial: VacunaRecord[] }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {filtered.map((a) => (
             <AnimalVaccineCard
-              key={a.id}
+              key={a._uuid}
               animal={a}
               summary={buildAnimalSummary(a, historial)}
             />
@@ -1197,11 +977,13 @@ type VacunaDraft = {
 function VacunaForm({
   initial,
   records,
+  animals,
   onCancel,
   onSave,
 }: {
   initial?: VacunaRecord;
   records: VacunaRecord[];
+  animals: AnimalSimple[];
   onCancel: () => void;
   onSave: (r: VacunaRecord) => void;
 }) {
@@ -1210,7 +992,7 @@ function VacunaForm({
       ? { ...initial, dosis: String(initial.dosis) }
       : {
           id: nextId(records),
-          animalId: ANIMALES[0].id,
+          animalId: animals[0]?._uuid ?? "",
           vacuna: VACUNAS[0],
           aplicada: TODAY_ISO,
           dosis: "5",
@@ -1283,8 +1065,8 @@ function VacunaForm({
                 onChange={(e) => set("animalId", e.target.value)}
                 className={cn(fldCls, "appearance-none pr-8 cursor-pointer")}
               >
-                {ANIMALES.map((a) => (
-                  <option key={a.id} value={a.id}>
+                {animals.map((a) => (
+                  <option key={a._uuid} value={a._uuid}>
                     {a.nombre} — {a.id} · {a.especie}
                   </option>
                 ))}
@@ -1407,13 +1189,35 @@ function VacunaForm({
 
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
-  const [data, setData] = useState<VacunaRecord[]>(SEED);
+  const {
+    vacunas: data,
+    animales,
+    loading,
+    error: fetchError,
+    create,
+    update,
+    remove,
+  } = useSaludAnimal();
+
   const [tab, setTab] = useState<Tab>("alertas");
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toast, setToast] = useState<{
     text: string;
     kind: "ok" | "error";
   } | null>(null);
+
+  if (loading)
+    return (
+      <div className="p-6 text-sm text-muted-foreground">
+        Cargando salud animal…
+      </div>
+    );
+  if (fetchError)
+    return (
+      <div className="p-6 text-sm text-destructive">
+        Error al cargar: {fetchError}
+      </div>
+    );
 
   function showToast(text: string, kind: "ok" | "error" = "ok") {
     setToast({ text, kind });
@@ -1475,7 +1279,7 @@ function SaludContent() {
             <Icon name="triangle-alert" size={15} />
             Alertas
             {alertBadge > 0 && (
-              <span className="ml-1 px-1.5 py-px rounded-full text-[10px] font-bold bg-destructive-700 text-white leading-none">
+              <span className="ml-1 px-1.5 py-px rounded-full text-[10px] font-bold bg-destructive-700 text-primary-900 leading-none">
                 {alertBadge}
               </span>
             )}
@@ -1496,15 +1300,20 @@ function SaludContent() {
           </button>
         </div>
 
-        {tab === "alertas" && <AlertasTab historial={data} />}
+        {tab === "alertas" && (
+          <AlertasTab historial={data} animals={animales} />
+        )}
         {tab === "historial" && (
           <HistorialTab
             historial={data}
+            animals={animales}
             onEdit={(r) => setModal({ kind: "edit", row: r })}
             onDelete={(r) => setModal({ kind: "delete", row: r })}
           />
         )}
-        {tab === "por-animal" && <PorAnimalTab historial={data} />}
+        {tab === "por-animal" && (
+          <PorAnimalTab historial={data} animals={animales} />
+        )}
       </div>
 
       {/* Modals */}
@@ -1521,18 +1330,33 @@ function SaludContent() {
               <VacunaForm
                 initial={modal.kind === "edit" ? modal.row : undefined}
                 records={data}
+                animals={animales}
                 onCancel={() => setModal(null)}
-                onSave={(r) => {
+                onSave={async (r) => {
                   if (modal.kind === "new") {
-                    setData((d) => [r, ...d]);
-                    setModal(null);
-                    showToast(
-                      `Vacunación de ${animalById(r.animalId).nombre} registrada`,
-                    );
+                    try {
+                      await create(r);
+                      setModal(null);
+                      showToast(
+                        `Vacunación de ${animalById(r.animalId, animales).nombre} registrada`,
+                      );
+                    } catch (e) {
+                      showToast(
+                        e instanceof Error ? e.message : String(e),
+                        "error",
+                      );
+                    }
                   } else {
-                    setData((d) => d.map((x) => (x.id === r.id ? r : x)));
-                    setModal(null);
-                    showToast("Registro actualizado");
+                    try {
+                      await update(r);
+                      setModal(null);
+                      showToast("Registro actualizado");
+                    } catch (e) {
+                      showToast(
+                        e instanceof Error ? e.message : String(e),
+                        "error",
+                      );
+                    }
                   }
                 }}
               />
@@ -1551,7 +1375,7 @@ function SaludContent() {
                   <div className="p-4 bg-muted rounded-md border border-border">
                     <p className="text-sm font-semibold">{modal.row.vacuna}</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {animalById(modal.row.animalId).nombre} ·{" "}
+                      {animalById(modal.row.animalId, animales).nombre} ·{" "}
                       {modal.row.animalId} · aplicada{" "}
                       {fmtDate(modal.row.aplicada)}
                     </p>
@@ -1564,10 +1388,17 @@ function SaludContent() {
                   <Button
                     variant="danger"
                     iconLeft={<Icon name="trash-2" size={15} />}
-                    onClick={() => {
-                      setData((d) => d.filter((r) => r.id !== modal.row.id));
-                      setModal(null);
-                      showToast("Registro eliminado");
+                    onClick={async () => {
+                      try {
+                        await remove(modal.row._uuid);
+                        setModal(null);
+                        showToast("Registro eliminado");
+                      } catch (e) {
+                        showToast(
+                          e instanceof Error ? e.message : String(e),
+                          "error",
+                        );
+                      }
                     }}
                   >
                     Eliminar

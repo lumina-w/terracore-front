@@ -730,6 +730,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
               </span>
             </div>
           )}
+          {/* TODO: reemplazar por selector desde GET /api/v1/inventory/supplies/ */}
           <div className="col-span-2 flex flex-col gap-1.5">
             <label className={lblCls}>Insumos consumidos</label>
             <div className="flex flex-col gap-2">
@@ -788,6 +789,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
               </button>
             </div>
           </div>
+          {/* TODO: reemplazar por selector de usuarios del tenant — GET /api/v1/users/ */}
           {row('Responsable',
             <input className={fldCls} placeholder="Nombre del operario"
               value={draft.responsable} onChange={e => set('responsable', e.target.value)} />

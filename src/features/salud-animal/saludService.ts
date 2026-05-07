@@ -1,0 +1,130 @@
+import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
+import { getAuthHeader } from '@/services/auth'
+
+const BASE_VAC = '/api/v1/health/vaccines'
+const BASE_ANI = '/api/v1/animals'
+
+const HEALTH_MAP: Record<string, string> = {
+  sano:           'Saludable',
+  enfermo:        'Enfermo',
+  en_tratamiento: 'En tratamiento',
+  cuarentena:     'Cuarentena',
+  fallecido:      'Fallecido',
+}
+
+const TYPE_MAP: Record<string, string> = {
+  bovino:   'Bovino',
+  porcino:  'Porcino',
+  ovino:    'Ovino',
+  caprino:  'Caprino',
+  equino:   'Equino',
+  avicola:  'Avícola',
+  otro:     'Otro',
+}
+
+export function animalFromBackend(b: Record<string, unknown>): AnimalSimple {
+  return {
+    _uuid:   String(b.id),
+    id:      String(b.code ?? ''),
+    nombre:  String(b.name ?? ''),
+    especie: TYPE_MAP[String(b.type ?? '').toLowerCase()] ?? String(b.type ?? ''),
+    estado:  HEALTH_MAP[String(b.health_status ?? '').toLowerCase()] ?? String(b.health_status ?? ''),
+  }
+}
+
+const RESULT_MAP: Record<BackendVaccineRecord['result'], VacunaRecord['resultado']> = {
+  exitoso:   'exitoso',
+  reaccion:  'reacción',
+  pendiente: 'pendiente',
+}
+
+const RESULT_MAP_INV: Record<VacunaRecord['resultado'], BackendVaccineRecord['result']> = {
+  'exitoso':   'exitoso',
+  'reacción':  'reaccion',
+  'pendiente': 'pendiente',
+}
+
+export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
+  return {
+    _uuid:       b.id,
+    id:          b.code,
+    animalId:    b.animal,
+    vacuna:      b.vaccine_name,
+    aplicada:    b.applied_at,
+    dosis:       Number(b.dose ?? 0),
+    unidad:      b.unit || 'ml',
+    veterinario: b.responsible,
+    proxima:     b.expires_at,
+    resultado:   RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
+  }
+}
+
+export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
+  return {
+    code:         v.id || undefined,
+    animal:       v.animalId,
+    vaccine_name: v.vacuna,
+    applied_at:   v.aplicada,
+    expires_at:   v.proxima,
+    responsible:  v.veterinario ?? '',
+    result:       v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
+    dose:         v.dosis   != null ? String(v.dosis)  : null,
+    unit:         v.unidad  ?? '',
+  }
+}
+
+async function throwApiError(response: Response): Promise<never> {
+  let message = String(response.status)
+  try {
+    const body = await response.json()
+    if (typeof body === 'object' && body !== null) {
+      const first = Object.values(body)[0]
+      message = Array.isArray(first) ? first[0] : String(first)
+    }
+  } catch { /* usar status */ }
+  throw new Error(message)
+}
+
+export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
+  const res = await fetch(`${BASE_ANI}/`, { headers: getAuthHeader() })
+  if (!res.ok) await throwApiError(res)
+  const data = await res.json()
+  const raw: Record<string, unknown>[] = data.results ?? data
+  return raw.map(animalFromBackend)
+}
+
+export async function getVacunas(): Promise<VacunaRecord[]> {
+  const res = await fetch(`${BASE_VAC}/`, { headers: getAuthHeader() })
+  if (!res.ok) await throwApiError(res)
+  const data = await res.json()
+  const raw: BackendVaccineRecord[] = data.results ?? data
+  return raw.map(fromBackend)
+}
+
+export async function createVacuna(v: VacunaRecord): Promise<VacunaRecord> {
+  const res = await fetch(`${BASE_VAC}/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(toBackend(v)),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function updateVacuna(v: VacunaRecord): Promise<VacunaRecord> {
+  const res = await fetch(`${BASE_VAC}/${v._uuid}/`, {
+    method: 'PATCH',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(toBackend(v)),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
+}
+
+export async function deleteVacuna(uuid: string): Promise<void> {
+  const res = await fetch(`${BASE_VAC}/${uuid}/`, {
+    method: 'DELETE',
+    headers: getAuthHeader(),
+  })
+  if (!res.ok) await throwApiError(res)
+}

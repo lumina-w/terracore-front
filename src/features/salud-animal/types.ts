@@ -1,0 +1,35 @@
+export type BackendVaccineRecord = {
+  id: string
+  code: string
+  animal: string           // UUID del animal
+  vaccine_name: string
+  applied_at: string
+  expires_at: string
+  responsible: string
+  result: 'exitoso' | 'reaccion' | 'pendiente'
+  dose: string | null
+  unit: string
+  is_expired: boolean
+  is_due_soon: boolean
+}
+
+export type AnimalSimple = {
+  _uuid: string
+  id: string               // code (BOV-043)
+  nombre: string
+  especie: string
+  estado: string           // health_status mapeado
+}
+
+export type VacunaRecord = {
+  _uuid: string            // UUID del vaccine record
+  id: string               // code (VAC-001)
+  animalId: string         // UUID del animal
+  vacuna: string
+  aplicada: string
+  dosis: number
+  unidad: string
+  veterinario: string
+  proxima: string          // obligatorio, nunca "—"
+  resultado: 'exitoso' | 'reacción' | 'pendiente'
+}
