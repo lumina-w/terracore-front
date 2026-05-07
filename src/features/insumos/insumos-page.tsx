@@ -270,12 +270,13 @@ interface ThSortableProps {
   openFilter: string | null
   setOpenFilter: (k: string | null) => void
   numeric?: boolean
+  className?: string
 }
 
 function ThSortable({
   col, label, sortKey, sortDir, onSort,
   filterKind, filterOpts, filterValue,
-  onFilterChange, openFilter, setOpenFilter, numeric,
+  onFilterChange, openFilter, setOpenFilter, numeric, className,
 }: ThSortableProps) {
   const isActive = sortKey === col
   const open     = openFilter === col
@@ -287,7 +288,7 @@ function ThSortable({
   )
 
   return (
-    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left')}>
+    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left', className)}>
       <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
         <button
           onClick={() => onSort(col)}
@@ -531,7 +532,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   const template = CSV_HEADERS.join(',') + '\nINS-100,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2026-04-07'
 
   return (
-    <div className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+    <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-2xl md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
       onClick={e => e.stopPropagation()}>
       <div className="px-6 py-5 border-b border-border shrink-0">
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar insumos desde CSV</h2>
@@ -622,16 +623,17 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
 function InsumosContent() {
-  const [data, setData]           = useState<Insumo[]>(SEED)
-  const [query, setQuery]         = useState('')
-  const [catFilter, setCat]       = useState('all')
-  const [stockFilter, setStock]   = useState('all')
-  const [colFilters, setCols]     = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey]     = useState<string | null>('nombre')
-  const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal]         = useState<ModalState | null>(null)
-  const [toast, setToast]         = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [data, setData]               = useState<Insumo[]>(SEED)
+  const [query, setQuery]             = useState('')
+  const [catFilter, setCat]           = useState('all')
+  const [stockFilter, setStock]       = useState('all')
+  const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
+  const [openFilter, setOpenFilt]     = useState<string | null>(null)
+  const [sortKey, setSortKey]         = useState<string | null>('nombre')
+  const [sortDir, setSortDir]         = useState<'asc' | 'desc'>('asc')
+  const [modal, setModal]             = useState<ModalState | null>(null)
+  const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
@@ -717,21 +719,23 @@ function InsumosContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* Page header */}
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Gestiona alimentos, medicamentos y suministros.</p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => setModal({ kind: 'import' })}>
             Importar CSV
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => {
               triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
@@ -739,6 +743,7 @@ function InsumosContent() {
             CSV
           </Button>
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+            className="w-full justify-center sm:w-auto"
             onClick={() => setModal({ kind: 'new' })}>
             Nuevo insumo
           </Button>
@@ -746,7 +751,7 @@ function InsumosContent() {
       </div>
 
       {/* KPI stock strip */}
-      <div className="flex items-center gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {([
           { key: 'all',     label: 'Total',      count: kpis.total,   kind: 'neutral' },
           { key: 'OK',      label: 'Stock OK',   count: kpis.ok,      kind: 'ok' },
@@ -759,7 +764,7 @@ function InsumosContent() {
               key={key}
               onClick={() => setStock(stockFilter === key && key !== 'all' ? 'all' : key)}
               className={cn(
-                'flex flex-col items-center min-w-[76px] px-4 py-2.5 rounded-lg border text-sm',
+                'flex flex-col items-center min-w-0 px-3 py-2.5 rounded-lg border text-sm',
                 'transition-[background-color,border-color,color] duration-[120ms] cursor-pointer',
                 on
                   ? kind === 'ok'   ? 'bg-success-500 border-success-700 text-white'
@@ -780,21 +785,122 @@ function InsumosContent() {
       </div>
 
       {/* Filter bar */}
-      <div className="grid grid-cols-[1fr_200px_200px] gap-3.5">
-        <Input
-          iconLeft={<Icon name="search" size={16} />}
-          placeholder="Buscar insumo, proveedor o categoría…"
-          value={query}
-          onChange={e => setQuery((e.target as HTMLInputElement).value)}
-        />
-        <SelectNative value={catFilter} onChange={setCat} className="h-9"
-          options={[{ value: 'all', label: 'Todas las categorías' }, ...CATEGORIAS.map(c => ({ value: c, label: c }))]} />
-        <SelectNative value={stockFilter} onChange={setStock} className="h-9"
-          options={[{ value: 'all', label: 'Todos los stocks' }, ...STOCK_LEVELS.map(s => ({ value: s, label: s }))]} />
+      <div className="space-y-2 md:space-y-0">
+        {/* Mobile toggle */}
+        <div className="flex items-center justify-between md:hidden">
+          <span className="text-sm text-muted-foreground">{filtered.length} insumos</span>
+          <button
+            onClick={() => setFiltersOpen(f => !f)}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border transition-colors duration-[120ms] cursor-pointer',
+              filtersOpen || hasFilter
+                ? 'bg-accent-50 border-accent-200 text-accent-700'
+                : 'bg-card border-border text-muted-foreground hover:bg-muted',
+            )}
+          >
+            <Icon name="filter" size={13} />
+            Filtros
+            {hasFilter && <span className="w-1.5 h-1.5 rounded-full bg-accent" />}
+          </button>
+        </div>
+        {/* Filter inputs */}
+        <div className={cn(
+          'gap-3.5 md:grid md:grid-cols-[1fr_200px_200px]',
+          filtersOpen ? 'grid grid-cols-1' : 'hidden md:grid',
+        )}>
+          <Input
+            iconLeft={<Icon name="search" size={16} />}
+            placeholder="Buscar insumo, proveedor o categoría…"
+            value={query}
+            onChange={e => setQuery((e.target as HTMLInputElement).value)}
+          />
+          <SelectNative value={catFilter} onChange={setCat} className="h-9"
+            options={[{ value: 'all', label: 'Todas las categorías' }, ...CATEGORIAS.map(c => ({ value: c, label: c }))]} />
+          <SelectNative value={stockFilter} onChange={setStock} className="h-9"
+            options={[{ value: 'all', label: 'Todos los stocks' }, ...STOCK_LEVELS.map(s => ({ value: s, label: s }))]} />
+        </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      {/* Mobile card list */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 && (
+          <div className="py-12 px-5 text-center text-sm text-muted-foreground">
+            <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
+            <p>No hay insumos que coincidan con los filtros actuales.</p>
+            {hasFilter && (
+              <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
+        )}
+        {filtered.map(r => (
+          <div
+            key={r.id}
+            className={cn(
+              'bg-card border border-border rounded-lg p-4',
+              r._stock === 'Crítico' && 'border-destructive-300 bg-destructive-100/40',
+            )}
+          >
+            <div className="mb-2">
+              <p className="font-semibold text-foreground text-sm leading-snug">{r.nombre}</p>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                <CategoryPill value={r.categoria} />
+                <StockPill level={r._stock} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cantidad</p>
+                <p className="font-semibold tabular-nums text-foreground text-sm">
+                  {r.cantidad} <span className="text-xs text-muted-foreground font-normal">{r.unidad}</span>
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Mínimo</p>
+                <p className="tabular-nums text-foreground text-sm">
+                  {r.minimo} <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2 border-t border-border pt-3">
+              <button
+                onClick={() => setModal({ kind: 'stock', row: r })}
+                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="package-open" size={14} /> Ajustar
+              </button>
+              <button
+                onClick={() => setModal({ kind: 'edit', row: r })}
+                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="pencil" size={14} /> Editar
+              </button>
+              <button
+                onClick={() => setModal({ kind: 'delete', row: r })}
+                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="trash-2" size={14} /> Eliminar
+              </button>
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
+          <span>
+            {filtered.length === data.length
+              ? `${data.length} insumos en total`
+              : `Mostrando ${filtered.length} de ${data.length}`}
+          </span>
+          {hasFilter && (
+            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
+              Limpiar
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Table — hidden on mobile */}
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -803,8 +909,8 @@ function InsumosContent() {
                 <ThSortable col="categoria"    label="Categoría"     {...thProps} filterKind="multi"     filterOpts={CATEGORIAS} filterValue={colFilters['categoria']    ?? null} />
                 <ThSortable col="cantidad"     label="Cantidad"      {...thProps} filterKind="range"     filterValue={colFilters['cantidad']     ?? null} numeric />
                 <ThSortable col="minimo"       label="Mínimo"        {...thProps} filterKind="range"     filterValue={colFilters['minimo']       ?? null} numeric />
-                <ThSortable col="proveedor"    label="Proveedor"     {...thProps} filterKind="text"      filterValue={colFilters['proveedor']    ?? null} />
-                <ThSortable col="ultimaCompra" label="Última compra" {...thProps} filterKind="daterange" filterValue={colFilters['ultimaCompra'] ?? null} />
+                <ThSortable col="proveedor"    label="Proveedor"     {...thProps} filterKind="text"      filterValue={colFilters['proveedor']    ?? null} className="hidden lg:table-cell" />
+                <ThSortable col="ultimaCompra" label="Última compra" {...thProps} filterKind="daterange" filterValue={colFilters['ultimaCompra'] ?? null} className="hidden lg:table-cell" />
                 <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>
@@ -847,8 +953,8 @@ function InsumosContent() {
                     <span className="text-foreground">{r.minimo}</span>{' '}
                     <span className="text-xs text-muted-foreground">{r.unidad}</span>
                   </td>
-                  <td className="px-4 py-3.5 text-sm">{r.proveedor || '—'}</td>
-                  <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtDate(r.ultimaCompra)}</td>
+                  <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.proveedor || '—'}</td>
+                  <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">{fmtDate(r.ultimaCompra)}</td>
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
@@ -884,7 +990,7 @@ function InsumosContent() {
 
       {/* Modals */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-primary-900/40"
+        <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' && (
             <ImportCSVModal
@@ -897,7 +1003,7 @@ function InsumosContent() {
             />
           )}
           {modal.kind !== 'import' && (
-            <div className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+            <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
               onClick={e => e.stopPropagation()}>
               {modal.kind === 'new' && (
                 <InsumoForm title="Nuevo insumo" sub="Completa los datos del insumo a registrar."

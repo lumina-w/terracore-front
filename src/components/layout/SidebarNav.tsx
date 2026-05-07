@@ -57,20 +57,20 @@ export function SidebarNav({
   return (
     <aside
       className={cn(
-        'flex flex-col bg-sidebar transition-all duration-200 overflow-hidden',
+        "flex flex-col bg-sidebar transition-all duration-200 overflow-hidden",
         // Mobile: fixed drawer; md+: static in flow
-        'fixed inset-y-0 left-0 z-50',
-        'md:relative md:inset-auto md:z-auto md:shrink-0',
+        "fixed inset-y-0 left-0 z-50",
+        "md:relative md:inset-auto md:z-auto md:shrink-0",
         // Mobile visibility
-        mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+        mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         // Width: mobile always w-60 (drawer full); md+ respects expanded
-        expanded ? 'w-60' : 'w-60 md:w-[60px]',
+        expanded ? "w-60" : "w-60 md:w-[60px]",
       )}
     >
       {/* Brand */}
       <div className="h-14 flex items-center gap-3 px-4 border-b border-white/[.06] shrink-0">
         <img src="/logo.png" alt="TerraCore" className="h-8 w-auto shrink-0" />
-        <div className={cn('min-w-0 flex-1', !expanded && 'md:hidden')}>
+        <div className={cn("min-w-0 flex-1", !expanded && "md:hidden")}>
           <p className="text-sm font-semibold text-sidebar-foreground leading-none mb-[3px]">
             TerraCore
           </p>
@@ -85,34 +85,42 @@ export function SidebarNav({
           aria-label="Cerrar menú"
           className="ml-auto text-sidebar-muted hover:text-sidebar-foreground transition-colors duration-[120ms] cursor-pointer md:hidden"
         >
-          <Icon name="x" size={18} strokeWidth={2} />
+          {expanded ? (
+            <PanelLeftClose size={16} strokeWidth={2} />
+          ) : (
+            <PanelLeftOpen size={16} strokeWidth={2} />
+          )}
         </button>
       </div>
 
       {/* Collapse toggle — tablet/desktop only */}
       <button
         type="button"
-        onClick={() => setExpanded(v => !v)}
-        aria-label={expanded ? 'Colapsar sidebar' : 'Expandir sidebar'}
+        onClick={() => setExpanded((v) => !v)}
+        aria-label={expanded ? "Colapsar sidebar" : "Expandir sidebar"}
         className={cn(
-          'hidden md:flex shrink-0 h-9 items-center text-sidebar-muted hover:text-sidebar-foreground',
-          'transition-colors duration-[120ms] cursor-pointer border-b border-white/[.06]',
-          expanded ? 'justify-end px-3' : 'justify-center',
+          "hidden md:flex shrink-0 h-9 items-center text-sidebar-muted hover:text-sidebar-foreground",
+          "transition-colors duration-[120ms] cursor-pointer border-b border-white/[.06]",
+          expanded ? "justify-end px-3" : "justify-center",
         )}
       >
-        {expanded
-          ? <PanelLeftClose size={16} strokeWidth={2} />
-          : <PanelLeftOpen  size={16} strokeWidth={2} />}
+        {expanded ? (
+          <PanelLeftClose size={16} strokeWidth={2} />
+        ) : (
+          <PanelLeftOpen size={16} strokeWidth={2} />
+        )}
       </button>
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-4">
         {navGroups.map((group) => (
           <div key={group.label}>
-            <p className={cn(
-              'px-3 mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-white/45',
-              !expanded && 'md:hidden',
-            )}>
+            <p
+              className={cn(
+                "px-3 mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-white/45",
+                !expanded && "md:hidden",
+              )}
+            >
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -122,19 +130,21 @@ export function SidebarNav({
                   href={item.href}
                   title={!expanded ? item.label : undefined}
                   className={cn(
-                    'flex items-center rounded-md text-sm py-[9px]',
-                    'transition-[background-color,color] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
+                    "flex items-center rounded-md text-sm py-[9px]",
+                    "transition-[background-color,color] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]",
                     // Mobile always full row; md+ collapsed = centered icons
                     expanded
-                      ? 'gap-[10px] px-3'
-                      : 'gap-[10px] px-3 md:justify-center md:px-0 md:gap-0',
+                      ? "gap-[10px] px-3"
+                      : "gap-[10px] px-3 md:justify-center md:px-0 md:gap-0",
                     activeNav === item.key
-                      ? 'bg-sidebar-active text-sidebar-accent font-semibold'
-                      : 'text-sidebar-muted font-medium hover:bg-white/5 hover:text-sidebar-foreground',
+                      ? "bg-sidebar-active text-sidebar-accent font-semibold"
+                      : "text-sidebar-muted font-medium hover:bg-white/5 hover:text-sidebar-foreground",
                   )}
                 >
                   <Icon name={item.icon} size={16} strokeWidth={1.75} />
-                  <span className={cn(!expanded && 'md:hidden')}>{item.label}</span>
+                  <span className={cn(!expanded && "md:hidden")}>
+                    {item.label}
+                  </span>
                 </a>
               ))}
             </div>
@@ -145,27 +155,37 @@ export function SidebarNav({
       {/* User footer */}
       <div className="shrink-0 border-t border-white/[.06] px-3 py-3">
         {/* Avatar-only: shown on md+ when collapsed */}
-        <div className={cn(
-          'justify-center py-1.5',
-          expanded ? 'hidden' : 'hidden md:flex',
-        )}>
+        <div
+          className={cn(
+            "justify-center py-1.5",
+            expanded ? "hidden" : "hidden md:flex",
+          )}
+        >
           <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center">
-            <span className="text-xs font-semibold text-white leading-none">VR</span>
+            <span className="text-xs font-semibold text-white leading-none">
+              VR
+            </span>
           </div>
         </div>
         {/* Full footer: always on mobile; md+ only when expanded */}
-        <div className={cn(
-          'items-center gap-2.5 px-2 py-1.5',
-          expanded ? 'flex' : 'flex md:hidden',
-        )}>
+        <div
+          className={cn(
+            "items-center gap-2.5 px-2 py-1.5",
+            expanded ? "flex" : "flex md:hidden",
+          )}
+        >
           <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center shrink-0">
-            <span className="text-xs font-semibold text-white leading-none">VR</span>
+            <span className="text-xs font-semibold text-white leading-none">
+              VR
+            </span>
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-sidebar-foreground leading-none mb-[3px] truncate">
               Valentina Ramírez
             </p>
-            <p className="text-xs text-sidebar-muted leading-none truncate">Administrador</p>
+            <p className="text-xs text-sidebar-muted leading-none truncate">
+              Administrador
+            </p>
           </div>
           <button
             type="button"
@@ -177,5 +197,5 @@ export function SidebarNav({
         </div>
       </div>
     </aside>
-  )
+  );
 }
