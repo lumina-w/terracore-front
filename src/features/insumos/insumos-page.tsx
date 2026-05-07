@@ -1,0 +1,977 @@
+import React, { useState, useMemo } from 'react'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Icon } from '@/components/ui/icon'
+import { Segmented, Segment } from '@/components/molecules/segmented'
+import { cn } from '@/lib/utils'
+
+// ── Types ──────────────────────────────────────────────────────────────────
+interface Insumo {
+  id: string
+  nombre: string
+  categoria: string
+  cantidad: number
+  minimo: number
+  unidad: string
+  proveedor: string
+  ultimaCompra: string
+}
+
+type StockLevel = 'OK' | 'Bajo' | 'Crítico'
+type InsumoRow  = Insumo & { _stock: StockLevel }
+
+interface RangeFilter     { min: string; max: string }
+interface DateRangeFilter { from: string; to: string }
+type ColFilterVal = string | string[] | RangeFilter | DateRangeFilter | null
+type FilterKind   = 'text' | 'range' | 'daterange' | 'multi'
+
+type ModalState =
+  | { kind: 'new' }
+  | { kind: 'edit';   row: Insumo }
+  | { kind: 'delete'; row: Insumo }
+  | { kind: 'stock';  row: Insumo }
+  | { kind: 'import' }
+
+// ── Constants ──────────────────────────────────────────────────────────────
+const CATEGORIAS    = ['Combustible', 'Veterinario', 'Fertilizante', 'Forraje', 'Semillas', 'Limpieza', 'Suplementos']
+const UNIDADES      = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
+const STOCK_LEVELS: StockLevel[] = ['Crítico', 'Bajo', 'OK']
+const CSV_HEADERS   = ['ID', 'Nombre', 'Categoria', 'Cantidad', 'Minimo', 'Unidad', 'Proveedor', 'UltimaCompra']
+
+function getStockLevel(cantidad: number, minimo: number): StockLevel {
+  const c = Number(cantidad) || 0
+  const m = Number(minimo)  || 0
+  if (m <= 0) return c <= 0 ? 'Crítico' : 'OK'
+  if (c <= m)       return 'Crítico'
+  if (c <= m * 1.5) return 'Bajo'
+  return 'OK'
+}
+
+// ── Seed data ──────────────────────────────────────────────────────────────
+const SEED: Insumo[] = [
+  { id: 'INS-001', nombre: 'Aceite motor 15W40',          categoria: 'Combustible',  cantidad: 12,   minimo: 5,   unidad: 'L',      proveedor: 'Mobil',              ultimaCompra: '2026-03-27' },
+  { id: 'INS-002', nombre: 'Alambre púas calibre 14',     categoria: 'Combustible',  cantidad: 12,   minimo: 5,   unidad: 'unidad', proveedor: 'Ferretería La Rural', ultimaCompra: '2026-02-03' },
+  { id: 'INS-003', nombre: 'Antibiótico Penicilina',      categoria: 'Veterinario',  cantidad: 8,    minimo: 4,   unidad: 'unidad', proveedor: 'Zoetis',             ultimaCompra: '2026-04-06' },
+  { id: 'INS-004', nombre: 'Antiparasitario ivermectina', categoria: 'Veterinario',  cantidad: 15,   minimo: 6,   unidad: 'unidad', proveedor: 'MSD Animal Health',  ultimaCompra: '2026-03-26' },
+  { id: 'INS-005', nombre: 'Antiparasitario ivermectina', categoria: 'Veterinario',  cantidad: 15,   minimo: 6,   unidad: 'unidad', proveedor: 'MSD Animal Health',  ultimaCompra: '2026-04-14' },
+  { id: 'INS-006', nombre: 'Cal dolomita',                categoria: 'Fertilizante', cantidad: 600,  minimo: 200, unidad: 'kg',     proveedor: 'Calizas Bogotá',     ultimaCompra: '2026-03-05' },
+  { id: 'INS-007', nombre: 'Combustible diésel',          categoria: 'Combustible',  cantidad: 5000, minimo: 500, unidad: 'L',      proveedor: 'Terpel',             ultimaCompra: '2026-04-01' },
+  { id: 'INS-008', nombre: 'Concentrado engorde pollo',   categoria: 'Forraje',      cantidad: 220,  minimo: 100, unidad: 'kg',     proveedor: 'Contegral',          ultimaCompra: '2026-04-13' },
+  { id: 'INS-009', nombre: 'Concentrado lechero 18%',     categoria: 'Forraje',      cantidad: 1450, minimo: 500, unidad: 'kg',     proveedor: 'Solla',              ultimaCompra: '2026-04-07' },
+  { id: 'INS-010', nombre: 'Heno alfalfa',                categoria: 'Forraje',      cantidad: 80,   minimo: 60,  unidad: 'saco',   proveedor: 'Heno del Llano',     ultimaCompra: '2026-03-18' },
+  { id: 'INS-011', nombre: 'Sal mineralizada 8%',         categoria: 'Suplementos',  cantidad: 320,  minimo: 100, unidad: 'kg',     proveedor: 'Tecnal',             ultimaCompra: '2026-02-22' },
+  { id: 'INS-012', nombre: 'Vacuna fiebre aftosa',        categoria: 'Veterinario',  cantidad: 3,    minimo: 5,   unidad: 'caja',   proveedor: 'Vecol',              ultimaCompra: '2026-01-30' },
+  { id: 'INS-013', nombre: 'Urea granulada 46%',          categoria: 'Fertilizante', cantidad: 40,   minimo: 30,  unidad: 'saco',   proveedor: 'Monómeros',          ultimaCompra: '2026-03-12' },
+  { id: 'INS-014', nombre: 'Semilla maíz amarillo',       categoria: 'Semillas',     cantidad: 25,   minimo: 10,  unidad: 'saco',   proveedor: 'Semillas Valle',     ultimaCompra: '2026-02-18' },
+  { id: 'INS-015', nombre: 'Detergente industrial',       categoria: 'Limpieza',     cantidad: 18,   minimo: 8,   unidad: 'L',      proveedor: 'Distrilimpio',       ultimaCompra: '2026-03-30' },
+]
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function fmtDate(iso: string) {
+  if (!iso) return '—'
+  const [y, m, d] = iso.split('-')
+  return y && m && d ? `${d}/${m}/${y}` : '—'
+}
+
+function csvEscape(v: unknown) {
+  const s = v == null ? '' : String(v)
+  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function toCSV(rows: Insumo[]) {
+  const head = CSV_HEADERS.join(',')
+  const body = rows.map(r =>
+    [r.id, r.nombre, r.categoria, r.cantidad, r.minimo, r.unidad, r.proveedor, r.ultimaCompra]
+      .map(csvEscape).join(','),
+  ).join('\n')
+  return head + '\n' + body
+}
+
+function triggerDownload(filename: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  document.body.appendChild(a); a.click(); document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function parseCSV(text: string): string[][] {
+  const rows: string[][] = []; let cur: string[] = [], field = '', inQ = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++ } else inQ = false }
+      else field += c
+    } else {
+      if (c === '"') inQ = true
+      else if (c === ',') { cur.push(field); field = '' }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++
+        cur.push(field); rows.push(cur); cur = []; field = ''
+      } else field += c
+    }
+  }
+  if (field.length || cur.length) { cur.push(field); rows.push(cur) }
+  return rows.filter(r => r.some(x => x.trim()))
+}
+
+// ── CategoryPill ───────────────────────────────────────────────────────────
+function CategoryPill({ value }: { value: string }) {
+  const cls: Record<string, string> = {
+    'Combustible':  'bg-accent-50 text-accent-700 border-accent-200',
+    'Veterinario':  'bg-info-100 text-info-foreground border-info-300',
+    'Fertilizante': 'bg-success-100 text-success-foreground border-success-300',
+    'Forraje':      'bg-primary-50 text-primary-700 border-primary-200',
+    'Semillas':     'bg-warning-100 text-warning-foreground border-warning-300',
+    'Limpieza':     'bg-primary-100 text-primary-800 border-primary-200',
+    'Suplementos':  'bg-muted text-muted-foreground border-border',
+  }
+  return (
+    <span className={cn(
+      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
+      cls[value] ?? 'bg-muted text-muted-foreground border-border',
+    )}>
+      {value}
+    </span>
+  )
+}
+
+// ── StockPill ──────────────────────────────────────────────────────────────
+function StockPill({ level }: { level: StockLevel }) {
+  return (
+    <span className={cn(
+      'inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap',
+      level === 'OK'      && 'bg-success-100 text-success-foreground border-success-300',
+      level === 'Bajo'    && 'bg-warning-100 text-warning-foreground border-warning-300',
+      level === 'Crítico' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
+    )}>
+      {level}
+    </span>
+  )
+}
+
+// ── SelectNative ───────────────────────────────────────────────────────────
+function SelectNative({ value, onChange, options, className }: {
+  value: string
+  onChange: (v: string) => void
+  options: Array<{ label: string; value: string }>
+  className?: string
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className={cn(
+          'appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer',
+          'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
+          'transition-[border-color,box-shadow] duration-[120ms]',
+          className,
+        )}
+      >
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+        <Icon name="chevron-down" size={14} />
+      </span>
+    </div>
+  )
+}
+
+// ── FilterPopover ──────────────────────────────────────────────────────────
+const inputCls = 'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+
+function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose }: {
+  colLabel: string
+  kind: FilterKind
+  options?: string[]
+  value: ColFilterVal
+  onChange: (v: ColFilterVal) => void
+  onClose: () => void
+}) {
+  const foot = (onClear: () => void) => (
+    <div className="flex justify-between border-t border-border pt-2 mt-1">
+      <button onClick={onClear} className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+        Limpiar
+      </button>
+      <button onClick={onClose} className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+        Listo
+      </button>
+    </div>
+  )
+  const baseBox = 'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
+  const ttl     = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+
+  if (kind === 'text') return (
+    <div className={baseBox}>
+      <p className={ttl}>Contiene</p>
+      <input autoFocus placeholder="Filtrar…" value={(value as string) || ''}
+        onChange={e => onChange(e.target.value)} className={inputCls} />
+      {foot(() => onChange(''))}
+    </div>
+  )
+
+  if (kind === 'range') {
+    const v = (value as RangeFilter) || { min: '', max: '' }
+    return (
+      <div className={baseBox}>
+        <p className={ttl}>Rango</p>
+        <div className="flex gap-2">
+          <input type="number" placeholder="Mín" value={v.min} onChange={e => onChange({ ...v, min: e.target.value })} className={inputCls} />
+          <input type="number" placeholder="Máx" value={v.max} onChange={e => onChange({ ...v, max: e.target.value })} className={inputCls} />
+        </div>
+        {foot(() => onChange({ min: '', max: '' }))}
+      </div>
+    )
+  }
+
+  if (kind === 'daterange') {
+    const v = (value as DateRangeFilter) || { from: '', to: '' }
+    return (
+      <div className={baseBox}>
+        <p className={ttl}>Rango de fechas</p>
+        <div className="flex flex-col gap-1.5">
+          <input type="date" value={v.from} onChange={e => onChange({ ...v, from: e.target.value })} className={inputCls} />
+          <input type="date" value={v.to}   onChange={e => onChange({ ...v, to: e.target.value })}   className={inputCls} />
+        </div>
+        {foot(() => onChange({ from: '', to: '' }))}
+      </div>
+    )
+  }
+
+  const sel    = Array.isArray(value) ? value : []
+  const toggle = (opt: string) => onChange(sel.includes(opt) ? sel.filter(s => s !== opt) : [...sel, opt])
+  return (
+    <div className={baseBox}>
+      <p className={ttl}>{colLabel}</p>
+      <div className="max-h-60 overflow-y-auto flex flex-col">
+        {options.map(opt => (
+          <Checkbox key={opt} checked={sel.includes(opt)} onCheckedChange={() => toggle(opt)}
+            label={opt} className="px-2 py-1.5 rounded-md hover:bg-muted" />
+        ))}
+      </div>
+      {foot(() => onChange([]))}
+    </div>
+  )
+}
+
+// ── ThSortable ─────────────────────────────────────────────────────────────
+interface ThSortableProps {
+  col: string
+  label: string
+  sortKey: string | null
+  sortDir: 'asc' | 'desc'
+  onSort: (k: string) => void
+  filterKind?: FilterKind
+  filterOpts?: string[]
+  filterValue: ColFilterVal
+  onFilterChange: (col: string, v: ColFilterVal) => void
+  openFilter: string | null
+  setOpenFilter: (k: string | null) => void
+  numeric?: boolean
+}
+
+function ThSortable({
+  col, label, sortKey, sortDir, onSort,
+  filterKind, filterOpts, filterValue,
+  onFilterChange, openFilter, setOpenFilter, numeric,
+}: ThSortableProps) {
+  const isActive = sortKey === col
+  const open     = openFilter === col
+  const hasFilter = filterKind && (
+    (filterKind === 'text'      && !!filterValue) ||
+    (filterKind === 'multi'     && Array.isArray(filterValue) && filterValue.length > 0) ||
+    (filterKind === 'range'     && filterValue != null && ((filterValue as RangeFilter).min     || (filterValue as RangeFilter).max)) ||
+    (filterKind === 'daterange' && filterValue != null && ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to))
+  )
+
+  return (
+    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left')}>
+      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
+        <button
+          onClick={() => onSort(col)}
+          className={cn(
+            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap',
+            'transition-colors duration-[120ms]',
+            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {label}
+          <span className="inline-flex flex-col text-[9px] leading-[1]">
+            <span className={isActive && sortDir === 'asc'  ? 'opacity-100' : 'opacity-40'}>▲</span>
+            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
+          </span>
+        </button>
+
+        {filterKind && (
+          <button
+            onClick={e => { e.stopPropagation(); setOpenFilter(open ? null : col) }}
+            aria-label={`Filtrar ${label}`}
+            className={cn(
+              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
+              hasFilter ? 'text-accent bg-accent-100' : 'text-muted-foreground hover:bg-border hover:text-foreground',
+            )}
+          >
+            <Icon name="filter" size={13} strokeWidth={1.8} />
+          </button>
+        )}
+
+        {open && (
+          <FilterPopover colLabel={label} kind={filterKind!} options={filterOpts}
+            value={filterValue} onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)} />
+        )}
+      </div>
+    </th>
+  )
+}
+
+// ── InsumoForm ─────────────────────────────────────────────────────────────
+type InsumoDraft = {
+  id: string; nombre: string; categoria: string; cantidad: string; minimo: string
+  unidad: string; proveedor: string; ultimaCompra: string
+}
+
+function InsumoForm({ title, sub, initial, onCancel, onSave }: {
+  title: string; sub: string; initial?: Insumo
+  onCancel: () => void; onSave: (a: Insumo) => void
+}) {
+  const [d, setD] = useState<InsumoDraft>(() =>
+    initial
+      ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo) }
+      : { id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '' },
+  )
+  const set   = (k: keyof InsumoDraft, v: string) => setD(p => ({ ...p, [k]: v }))
+  const valid = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== ''
+
+  const fldCls  = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+  const lblCls  = 'text-xs font-semibold text-muted-foreground'
+  const row     = (lbl: string, children: React.ReactNode) => (
+    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
+  )
+  const sel = (key: keyof InsumoDraft, opts: string[]) => (
+    <div className="relative">
+      <select value={d[key]} onChange={e => set(key, e.target.value)}
+        className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
+        {opts.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+        <Icon name="chevron-down" size={14} />
+      </span>
+    </div>
+  )
+
+  return (
+    <>
+      <div className="px-6 py-5 border-b border-border shrink-0">
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
+        <p className="text-sm text-muted-foreground">{sub}</p>
+      </div>
+      <div className="px-6 py-5 overflow-y-auto flex-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+          {row('ID',              <input className={fldCls} placeholder="INS-016" value={d.id}           onChange={e => set('id', e.target.value.toUpperCase())} />)}
+          {row('Nombre',          <input className={fldCls} placeholder="Ej. Concentrado 18%" value={d.nombre}    onChange={e => set('nombre', e.target.value)} />)}
+          {row('Categoría',       sel('categoria', CATEGORIAS))}
+          {row('Unidad',          sel('unidad', UNIDADES))}
+          {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad}  onChange={e => set('cantidad', e.target.value)} />)}
+          {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}    onChange={e => set('minimo', e.target.value)} />)}
+          {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor}  onChange={e => set('proveedor', e.target.value)} />)}
+          {row('Última compra',   <input className={fldCls} type="date" value={d.ultimaCompra}           onChange={e => set('ultimaCompra', e.target.value)} />)}
+        </div>
+      </div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="primary" disabled={!valid}
+          onClick={() => valid && onSave({ ...d, cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0 })}>
+          Guardar
+        </Button>
+      </div>
+    </>
+  )
+}
+
+// ── StockAdjustForm ────────────────────────────────────────────────────────
+function StockAdjustForm({ row, onCancel, onSave }: {
+  row: Insumo
+  onCancel: () => void
+  onSave: (updated: Insumo, mov: { tipo: string; cant: number; nota: string }) => void
+}) {
+  const [tipo, setTipo] = useState<'entrada' | 'salida'>('entrada')
+  const [cant, setCant] = useState('')
+  const [nota, setNota] = useState('')
+  const n          = Number(cant) || 0
+  const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
+  const valid      = n > 0 && newCantidad >= 0
+
+  const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+  const lblCls = 'text-xs font-semibold text-muted-foreground'
+
+  return (
+    <>
+      <div className="px-6 py-5 border-b border-border shrink-0">
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Ajustar stock — {row.nombre}</h2>
+        <p className="text-sm text-muted-foreground">
+          Stock actual: <strong>{row.cantidad} {row.unidad}</strong> · Mínimo: {row.minimo} {row.unidad}
+        </p>
+      </div>
+      <div className="px-6 py-5 overflow-y-auto flex-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <label className={lblCls}>Tipo de movimiento</label>
+            <Segmented value={tipo} onValueChange={v => setTipo(v as 'entrada' | 'salida')}>
+              <Segment value="entrada">
+                <span className="flex items-center justify-center gap-1.5">
+                  <Icon name="plus" size={13} /> Entrada
+                </span>
+              </Segment>
+              <Segment value="salida">
+                <span className="flex items-center justify-center gap-1.5">
+                  <Icon name="minus" size={13} /> Salida
+                </span>
+              </Segment>
+            </Segmented>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Cantidad ({row.unidad})</label>
+            <input className={fldCls} type="number" min="0" placeholder="0"
+              value={cant} onChange={e => setCant(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Resultado</label>
+            <input className={cn(fldCls, 'bg-muted cursor-not-allowed')} disabled
+              value={newCantidad < 0 ? '—' : `${newCantidad} ${row.unidad}`} />
+          </div>
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <label className={lblCls}>Nota (opcional)</label>
+            <input className={fldCls} placeholder="Ej. Compra a Solla, factura #1234"
+              value={nota} onChange={e => setNota(e.target.value)} />
+          </div>
+        </div>
+        {n > 0 && newCantidad < 0 && (
+          <div className="mt-3 flex items-center gap-2 text-sm text-warning-foreground bg-warning-100 border border-warning-300 rounded-md px-3 py-2.5">
+            <Icon name="triangle-alert" size={14} />
+            La salida supera el stock disponible.
+          </div>
+        )}
+      </div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="primary" disabled={!valid}
+          onClick={() => valid && onSave(
+            { ...row, cantidad: newCantidad, ultimaCompra: tipo === 'entrada' ? new Date().toISOString().slice(0, 10) : row.ultimaCompra },
+            { tipo, cant: n, nota },
+          )}>
+          Confirmar {tipo}
+        </Button>
+      </div>
+    </>
+  )
+}
+
+// ── ImportCSVModal ─────────────────────────────────────────────────────────
+function ImportCSVModal({ existingIds, onCancel, onImport }: {
+  existingIds: string[]
+  onCancel: () => void
+  onImport: (rows: Insumo[]) => void
+}) {
+  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
+  const [parsed, setParsed] = useState<{
+    filename: string
+    valid: Insumo[]
+    invalid: Array<Insumo & { _error: string; _line: number }>
+    errors: string[]
+  } | null>(null)
+  const [drag, setDrag] = useState(false)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+
+  const handleFile = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const text = String(reader.result || '')
+      const rows = parseCSV(text)
+      if (rows.length < 2) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] })
+        setStage('preview'); return
+      }
+      const norm = (s: string) => s.trim().toLowerCase().replace(/[áéíóú]/g, (m: string) => ({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' } as Record<string, string>)[m] || m)
+      const hdr  = rows[0].map(norm)
+      const idx  = (n: string) => hdr.indexOf(norm(n))
+      const cId  = idx('id'),    cNom = idx('nombre'),      cCat  = idx('categoria')
+      const cCant = idx('cantidad'), cMin = idx('minimo'), cUni = idx('unidad')
+      const cProv = idx('proveedor'), cFecha = idx('ultimacompra')
+      const errors: string[] = []
+      if (cId  < 0) errors.push("Falta columna 'ID'.")
+      if (cNom < 0) errors.push("Falta columna 'Nombre'.")
+      if (cCat < 0) errors.push("Falta columna 'Categoria'.")
+      const seen = new Set(existingIds)
+      const valid: Insumo[] = []
+      const invalid: Array<Insumo & { _error: string; _line: number }> = []
+      rows.slice(1).forEach((r, i) => {
+        const id        = (r[cId]  || '').trim()
+        const nombre    = (r[cNom] || '').trim()
+        const categoria = cCat  >= 0 ? (r[cCat]   || '').trim() : ''
+        const insumo: Insumo = {
+          id, nombre, categoria,
+          cantidad:     cCant  >= 0 ? Number(String(r[cCant]  || '').replace(/[^\d.-]/g, '')) || 0 : 0,
+          minimo:       cMin   >= 0 ? Number(String(r[cMin]   || '').replace(/[^\d.-]/g, '')) || 0 : 0,
+          unidad:       cUni   >= 0 ? (r[cUni]   || 'unidad').trim() : 'unidad',
+          proveedor:    cProv  >= 0 ? (r[cProv]  || '').trim() : '',
+          ultimaCompra: cFecha >= 0 ? (r[cFecha] || '').trim() : '',
+        }
+        if (!id || !nombre || !categoria) invalid.push({ ...insumo, _error: 'Faltan campos requeridos', _line: i + 2 })
+        else if (seen.has(id))            invalid.push({ ...insumo, _error: 'ID duplicado',              _line: i + 2 })
+        else { seen.add(id); valid.push(insumo) }
+      })
+      setParsed({ filename: file.name, valid, invalid, errors })
+      setStage('preview')
+    }
+    reader.readAsText(file)
+  }
+
+  const template = CSV_HEADERS.join(',') + '\nINS-100,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2026-04-07'
+
+  return (
+    <div className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+      onClick={e => e.stopPropagation()}>
+      <div className="px-6 py-5 border-b border-border shrink-0">
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar insumos desde CSV</h2>
+        <p className="text-sm text-muted-foreground">
+          Columnas requeridas: {CSV_HEADERS.join(', ')}.{' '}
+          <button onClick={() => triggerDownload('plantilla_insumos.csv', template)}
+            className="text-accent font-semibold hover:underline cursor-pointer">
+            Descargar plantilla
+          </button>
+        </p>
+      </div>
+      <div className="px-6 py-5 overflow-y-auto flex-1">
+        {stage === 'drop' && (
+          <div
+            onClick={() => fileRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); setDrag(true) }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f) }}
+            className={cn(
+              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
+              'transition-[border-color,background-color] duration-[120ms]',
+              drag ? 'border-primary bg-primary-50' : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
+            )}
+          >
+            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="text-xs text-muted-foreground">
+              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu equipo
+            </p>
+            <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} />
+          </div>
+        )}
+        {stage === 'preview' && parsed && (
+          <>
+            <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
+              Archivo: <strong className="text-accent-600">{parsed.filename}</strong>{' '}
+              · <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas{' '}
+              · <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
+              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900">⚠ {e}</div>)}
+            </div>
+            <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-muted border-b border-border">
+                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
+                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">Estado</th>
+                    {CSV_HEADERS.map(h => (
+                      <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ...parsed.valid.map(r => ({ ...r, _ok: true,  _error: '', _line: 0 })),
+                    ...parsed.invalid.map(r => ({ ...r, _ok: false })),
+                  ].slice(0, 50).map((r, i) => (
+                    <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
+                      <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? '✓ OK' : `✗ ${r._error}`}</td>
+                      <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
+                      <td className="px-2.5 py-1.5">{r.nombre}</td>
+                      <td className="px-2.5 py-1.5">{r.categoria}</td>
+                      <td className="px-2.5 py-1.5">{r.cantidad}</td>
+                      <td className="px-2.5 py-1.5">{r.minimo}</td>
+                      <td className="px-2.5 py-1.5">{r.unidad}</td>
+                      <td className="px-2.5 py-1.5">{r.proveedor}</td>
+                      <td className="px-2.5 py-1.5">{r.ultimaCompra}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        {stage === 'preview' && parsed && parsed.valid.length > 0 && (
+          <Button variant="primary" onClick={() => onImport(parsed.valid)}>
+            Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'fila' : 'filas'}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── InsumosContent ─────────────────────────────────────────────────────────
+function InsumosContent() {
+  const [data, setData]           = useState<Insumo[]>(SEED)
+  const [query, setQuery]         = useState('')
+  const [catFilter, setCat]       = useState('all')
+  const [stockFilter, setStock]   = useState('all')
+  const [colFilters, setCols]     = useState<Record<string, ColFilterVal>>({})
+  const [openFilter, setOpenFilt] = useState<string | null>(null)
+  const [sortKey, setSortKey]     = useState<string | null>('nombre')
+  const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
+  const [modal, setModal]         = useState<ModalState | null>(null)
+  const [toast, setToast]         = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+
+  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
+  }
+
+  const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
+  const clearAll     = () => { setCols({}); setQuery(''); setCat('all'); setStock('all') }
+
+  const kpis = useMemo(() => {
+    const lvs = data.map(r => getStockLevel(r.cantidad, r.minimo))
+    return {
+      total:   data.length,
+      ok:      lvs.filter(s => s === 'OK').length,
+      bajo:    lvs.filter(s => s === 'Bajo').length,
+      critico: lvs.filter(s => s === 'Crítico').length,
+    }
+  }, [data])
+
+  const filtered = useMemo(() => {
+    let rows: InsumoRow[] = data.map(r => ({ ...r, _stock: getStockLevel(r.cantidad, r.minimo) }))
+    const q = query.trim().toLowerCase()
+    if (q) rows = rows.filter(r =>
+      [r.id, r.nombre, r.categoria, r.proveedor, r.unidad, String(r.cantidad), String(r.minimo), fmtDate(r.ultimaCompra), r._stock]
+        .some(v => v.toLowerCase().includes(q)),
+    )
+    if (catFilter  !== 'all') rows = rows.filter(r => r.categoria === catFilter)
+    if (stockFilter !== 'all') rows = rows.filter(r => r._stock   === stockFilter)
+
+    Object.entries(colFilters).forEach(([col, val]) => {
+      if (val === null || val === '' || (Array.isArray(val) && !val.length)) return
+      if (col === 'nombre' || col === 'proveedor') {
+        const v = String(val).toLowerCase()
+        rows = rows.filter(r => String((r as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
+      } else if (col === 'categoria') {
+        if (Array.isArray(val) && val.length) rows = rows.filter(r => val.includes(r.categoria))
+      } else if (col === 'cantidad' || col === 'minimo') {
+        const rf = val as RangeFilter
+        const lo = rf.min !== '' ? Number(rf.min) : -Infinity
+        const hi = rf.max !== '' ? Number(rf.max) :  Infinity
+        rows = rows.filter(r => {
+          const n = Number((r as Record<string, unknown>)[col])
+          return n >= lo && n <= hi
+        })
+      } else if (col === 'ultimaCompra') {
+        const df = val as DateRangeFilter
+        rows = rows.filter(r => {
+          const d = r.ultimaCompra || ''
+          if (df.from && d < df.from) return false
+          if (df.to   && d > df.to)   return false
+          return true
+        })
+      }
+    })
+
+    if (sortKey) {
+      rows = [...rows].sort((a, b) => {
+        const getVal = (r: InsumoRow): number | string => {
+          if (sortKey === 'cantidad' || sortKey === 'minimo') return Number((r as Record<string, unknown>)[sortKey])
+          return String((r as Record<string, unknown>)[sortKey] || '').toLowerCase()
+        }
+        const av = getVal(a), bv = getVal(b)
+        if (av < bv) return sortDir === 'asc' ? -1 : 1
+        if (av > bv) return sortDir === 'asc' ?  1 : -1
+        return 0
+      })
+    }
+    return rows
+  }, [data, query, catFilter, stockFilter, colFilters, sortKey, sortDir])
+
+  const onSort = (key: string) => {
+    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    else { setSortKey(key); setSortDir('asc') }
+  }
+
+  const hasFilter = !!(query || catFilter !== 'all' || stockFilter !== 'all' ||
+    Object.values(colFilters).some(v => v && (
+      Array.isArray(v) ? v.length :
+      typeof v === 'object'
+        ? ((v as RangeFilter).min || (v as RangeFilter).max || (v as DateRangeFilter).from || (v as DateRangeFilter).to)
+        : v
+    )))
+
+  const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
+
+  return (
+    <div className="p-8 space-y-6">
+      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+
+      {/* Page header */}
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Gestiona alimentos, medicamentos y suministros.</p>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+            onClick={() => setModal({ kind: 'import' })}>
+            Importar CSV
+          </Button>
+          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+            onClick={() => {
+              triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+              showToast(`Exportadas ${filtered.length} filas a CSV`)
+            }}>
+            CSV
+          </Button>
+          <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+            onClick={() => setModal({ kind: 'new' })}>
+            Nuevo insumo
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI stock strip */}
+      <div className="flex items-center gap-2">
+        {([
+          { key: 'all',     label: 'Total',      count: kpis.total,   kind: 'neutral' },
+          { key: 'OK',      label: 'Stock OK',   count: kpis.ok,      kind: 'ok' },
+          { key: 'Bajo',    label: 'Bajo stock', count: kpis.bajo,    kind: 'warn' },
+          { key: 'Crítico', label: 'Crítico',    count: kpis.critico, kind: 'bad' },
+        ] as const).map(({ key, label, count, kind }) => {
+          const on = stockFilter === key
+          return (
+            <button
+              key={key}
+              onClick={() => setStock(stockFilter === key && key !== 'all' ? 'all' : key)}
+              className={cn(
+                'flex flex-col items-center min-w-[76px] px-4 py-2.5 rounded-lg border text-sm',
+                'transition-[background-color,border-color,color] duration-[120ms] cursor-pointer',
+                on
+                  ? kind === 'ok'   ? 'bg-success-500 border-success-700 text-white'
+                  : kind === 'warn' ? 'bg-warning-500 border-warning-700 text-warning-900'
+                  : kind === 'bad'  ? 'bg-destructive-500 border-destructive-700 text-white'
+                  :                   'bg-primary border-primary-hover text-white'
+                  : kind === 'ok'   ? 'bg-success-100 border-success-300 text-success-foreground hover:bg-success-500 hover:border-success-700 hover:text-white'
+                  : kind === 'warn' ? 'bg-warning-100 border-warning-300 text-warning-foreground hover:bg-warning-500 hover:border-warning-700 hover:text-warning-900'
+                  : kind === 'bad'  ? 'bg-destructive-100 border-destructive-300 text-destructive-900 hover:bg-destructive-500 hover:border-destructive-700 hover:text-white'
+                  :                   'bg-card border-border text-foreground hover:bg-muted',
+              )}
+            >
+              <span className="text-xl font-bold leading-tight tabular-nums">{count}</span>
+              <span className="text-[11px] font-medium leading-tight">{label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Filter bar */}
+      <div className="grid grid-cols-[1fr_200px_200px] gap-3.5">
+        <Input
+          iconLeft={<Icon name="search" size={16} />}
+          placeholder="Buscar insumo, proveedor o categoría…"
+          value={query}
+          onChange={e => setQuery((e.target as HTMLInputElement).value)}
+        />
+        <SelectNative value={catFilter} onChange={setCat} className="h-9"
+          options={[{ value: 'all', label: 'Todas las categorías' }, ...CATEGORIAS.map(c => ({ value: c, label: c }))]} />
+        <SelectNative value={stockFilter} onChange={setStock} className="h-9"
+          options={[{ value: 'all', label: 'Todos los stocks' }, ...STOCK_LEVELS.map(s => ({ value: s, label: s }))]} />
+      </div>
+
+      {/* Table */}
+      <div className="bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                <ThSortable col="nombre"       label="Nombre"        {...thProps} filterKind="text"      filterValue={colFilters['nombre']       ?? null} />
+                <ThSortable col="categoria"    label="Categoría"     {...thProps} filterKind="multi"     filterOpts={CATEGORIAS} filterValue={colFilters['categoria']    ?? null} />
+                <ThSortable col="cantidad"     label="Cantidad"      {...thProps} filterKind="range"     filterValue={colFilters['cantidad']     ?? null} numeric />
+                <ThSortable col="minimo"       label="Mínimo"        {...thProps} filterKind="range"     filterValue={colFilters['minimo']       ?? null} numeric />
+                <ThSortable col="proveedor"    label="Proveedor"     {...thProps} filterKind="text"      filterValue={colFilters['proveedor']    ?? null} />
+                <ThSortable col="ultimaCompra" label="Última compra" {...thProps} filterKind="daterange" filterValue={colFilters['ultimaCompra'] ?? null} />
+                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7}>
+                    <div className="py-16 px-5 text-center text-sm text-muted-foreground">
+                      <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
+                      <p>No hay insumos que coincidan con los filtros actuales.</p>
+                      {hasFilter && (
+                        <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                          Limpiar filtros
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {filtered.map(r => (
+                <tr
+                  key={r.id}
+                  className={cn(
+                    'border-b border-border last:border-0 transition-colors duration-[120ms]',
+                    r._stock === 'Crítico' ? 'bg-destructive-100/40 hover:bg-destructive-100/60' : 'hover:bg-muted/50',
+                  )}
+                >
+                  <td className="px-4 py-3.5">
+                    <p className="text-sm font-semibold text-foreground">{r.nombre}</p>
+                    {r._stock !== 'OK' && <div className="mt-1"><StockPill level={r._stock} /></div>}
+                  </td>
+                  <td className="px-4 py-3.5"><CategoryPill value={r.categoria} /></td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">
+                    <span className="font-semibold text-foreground">{r.cantidad}</span>{' '}
+                    <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                  </td>
+                  <td className="px-4 py-3.5 text-right tabular-nums">
+                    <span className="text-foreground">{r.minimo}</span>{' '}
+                    <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                  </td>
+                  <td className="px-4 py-3.5 text-sm">{r.proveedor || '—'}</td>
+                  <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtDate(r.ultimaCompra)}</td>
+                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}
+                      className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
+                      <Icon name="package-open" size={15} />
+                    </button>
+                    <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
+                      className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
+                      <Icon name="pencil" size={15} />
+                    </button>
+                    <button title="Eliminar" onClick={() => setModal({ kind: 'delete', row: r })}
+                      className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer">
+                      <Icon name="trash-2" size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
+          <span>
+            {filtered.length === data.length
+              ? `${data.length} insumos en total`
+              : `Mostrando ${filtered.length} de ${data.length}`}
+          </span>
+          {hasFilter && (
+            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
+              Limpiar todos los filtros
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Modals */}
+      {modal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-primary-900/40"
+          onClick={() => setModal(null)}>
+          {modal.kind === 'import' && (
+            <ImportCSVModal
+              existingIds={data.map(r => r.id)}
+              onCancel={() => setModal(null)}
+              onImport={rows => {
+                setData(d => [...rows, ...d]); setModal(null)
+                showToast(`${rows.length} ${rows.length === 1 ? 'insumo importado' : 'insumos importados'}`)
+              }}
+            />
+          )}
+          {modal.kind !== 'import' && (
+            <div className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}>
+              {modal.kind === 'new' && (
+                <InsumoForm title="Nuevo insumo" sub="Completa los datos del insumo a registrar."
+                  onCancel={() => setModal(null)}
+                  onSave={row => {
+                    if (data.some(r => r.id === row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
+                    setData(d => [row, ...d]); setModal(null); showToast(`${row.nombre} agregado`)
+                  }} />
+              )}
+              {modal.kind === 'edit' && (
+                <InsumoForm title={`Editar ${modal.row.nombre}`} sub="Modifica los campos y guarda los cambios."
+                  initial={modal.row} onCancel={() => setModal(null)}
+                  onSave={row => {
+                    if (data.some(r => r.id === row.id && r.id !== modal.row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
+                    setData(d => d.map(r => r.id === modal.row.id ? row : r)); setModal(null); showToast(`${row.nombre} actualizado`)
+                  }} />
+              )}
+              {modal.kind === 'stock' && (
+                <StockAdjustForm row={modal.row} onCancel={() => setModal(null)}
+                  onSave={(updated, mov) => {
+                    setData(d => d.map(r => r.id === updated.id ? updated : r))
+                    setModal(null)
+                    showToast(`${mov.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${mov.cant} ${updated.unidad} en ${updated.nombre}`)
+                  }} />
+              )}
+              {modal.kind === 'delete' && (
+                <>
+                  <div className="px-6 py-5 border-b border-border shrink-0">
+                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar insumo</h2>
+                    <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+                  </div>
+                  <div className="px-6 py-5 flex-1">
+                    <p className="text-sm">
+                      ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del inventario?
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+                    <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
+                    <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
+                      onClick={() => {
+                        const { nombre, id } = modal.row
+                        setData(d => d.filter(r => r.id !== id)); setModal(null); showToast(`${nombre} eliminado`)
+                      }}>
+                      Eliminar
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+          <div className={cn(
+            'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+          )}>
+            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+            {toast.text}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Export ─────────────────────────────────────────────────────────────────
+export function InsumosPage() {
+  return (
+    <AppLayout activeNav="insumos">
+      <InsumosContent />
+    </AppLayout>
+  )
+}
