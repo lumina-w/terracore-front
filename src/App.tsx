@@ -6,6 +6,7 @@ import { DashboardMainPage } from './features/dashboard/dashboard-page';
 import { AnimalesPage } from './features/animales/animales-page';
 import { InsumosPage } from './features/insumos/insumos-page'
 import { HerramientasPage } from './features/herramientas/herramientas-page';
+import { SaludPage } from './features/salud/salud-page';
 import { ResetPasswordPage } from './pages/reset-password';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -61,6 +62,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <HerramientasPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/salud"
+            element={
+              <ProtectedRoute>
+                <SaludPage />
               </ProtectedRoute>
             }
           />
