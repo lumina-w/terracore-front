@@ -78,9 +78,12 @@ export function SidebarNav({
   mobileOpen = false,
   onMobileClose,
 }: SidebarNavProps) {
-  const [expanded, setExpanded] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
-  );
+  const [expanded, setExpanded] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const saved = localStorage.getItem('tc_sidebar_expanded')
+    if (saved !== null) return saved === 'true'
+    return window.innerWidth >= 1024
+  });
 
   const { logout } = useAuth();
   async function handleLogout() {
@@ -131,7 +134,11 @@ export function SidebarNav({
       {/* Collapse toggle — tablet/desktop only */}
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
+        onClick={() => setExpanded((v) => {
+          const next = !v
+          localStorage.setItem('tc_sidebar_expanded', String(next))
+          return next
+        })}
         aria-label={expanded ? "Colapsar sidebar" : "Expandir sidebar"}
         className={cn(
           "hidden md:flex shrink-0 h-9 items-center text-sidebar-muted hover:text-sidebar-foreground",

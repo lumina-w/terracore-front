@@ -1,0 +1,56 @@
+import { useState, useEffect, useCallback } from 'react'
+import type { Insumo } from '@/features/insumos/types'
+import { getInsumos, createInsumo, updateInsumo, deleteInsumo } from '@/features/insumos/insumosService'
+
+export function useInsumos() {
+  const [insumos, setInsumos] = useState<Insumo[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refetch = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await getInsumos()
+      setInsumos(data)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    refetch()
+  }, [refetch])
+
+  const create = async (i: Insumo) => {
+    try {
+      await createInsumo(i)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  const update = async (i: Insumo) => {
+    try {
+      await updateInsumo(i)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  const remove = async (uuid: string) => {
+    try {
+      await deleteInsumo(uuid)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  return { insumos, loading, error, refetch, create, update, remove }
+}

@@ -6,18 +6,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
-
-// ── Types ──────────────────────────────────────────────────────────────────
-interface Insumo {
-  id: string
-  nombre: string
-  categoria: string
-  cantidad: number
-  minimo: number
-  unidad: string
-  proveedor: string
-  ultimaCompra: string
-}
+import type { Insumo } from '@/features/insumos/types'
+import { useInsumos } from '@/hooks/useInsumos'
 
 type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow  = Insumo & { _stock: StockLevel }
@@ -35,7 +25,7 @@ type ModalState =
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const CATEGORIAS    = ['Combustible', 'Veterinario', 'Fertilizante', 'Forraje', 'Semillas', 'Limpieza', 'Suplementos']
+const CATEGORIAS    = ['Alimento', 'Medicamento', 'Vacuna', 'Fertilizante', 'Pesticida', 'Combustible', 'Forraje', 'Semillas', 'Limpieza', 'Suplementos', 'Otro']
 const UNIDADES      = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
 const STOCK_LEVELS: StockLevel[] = ['Crítico', 'Bajo', 'OK']
 const CSV_HEADERS   = ['ID', 'Nombre', 'Categoria', 'Cantidad', 'Minimo', 'Unidad', 'Proveedor', 'UltimaCompra']
@@ -48,25 +38,6 @@ function getStockLevel(cantidad: number, minimo: number): StockLevel {
   if (c <= m * 1.5) return 'Bajo'
   return 'OK'
 }
-
-// ── Seed data ──────────────────────────────────────────────────────────────
-const SEED: Insumo[] = [
-  { id: 'INS-001', nombre: 'Aceite motor 15W40',          categoria: 'Combustible',  cantidad: 12,   minimo: 5,   unidad: 'L',      proveedor: 'Mobil',              ultimaCompra: '2026-03-27' },
-  { id: 'INS-002', nombre: 'Alambre púas calibre 14',     categoria: 'Combustible',  cantidad: 12,   minimo: 5,   unidad: 'unidad', proveedor: 'Ferretería La Rural', ultimaCompra: '2026-02-03' },
-  { id: 'INS-003', nombre: 'Antibiótico Penicilina',      categoria: 'Veterinario',  cantidad: 8,    minimo: 4,   unidad: 'unidad', proveedor: 'Zoetis',             ultimaCompra: '2026-04-06' },
-  { id: 'INS-004', nombre: 'Antiparasitario ivermectina', categoria: 'Veterinario',  cantidad: 15,   minimo: 6,   unidad: 'unidad', proveedor: 'MSD Animal Health',  ultimaCompra: '2026-03-26' },
-  { id: 'INS-005', nombre: 'Antiparasitario ivermectina', categoria: 'Veterinario',  cantidad: 15,   minimo: 6,   unidad: 'unidad', proveedor: 'MSD Animal Health',  ultimaCompra: '2026-04-14' },
-  { id: 'INS-006', nombre: 'Cal dolomita',                categoria: 'Fertilizante', cantidad: 600,  minimo: 200, unidad: 'kg',     proveedor: 'Calizas Bogotá',     ultimaCompra: '2026-03-05' },
-  { id: 'INS-007', nombre: 'Combustible diésel',          categoria: 'Combustible',  cantidad: 5000, minimo: 500, unidad: 'L',      proveedor: 'Terpel',             ultimaCompra: '2026-04-01' },
-  { id: 'INS-008', nombre: 'Concentrado engorde pollo',   categoria: 'Forraje',      cantidad: 220,  minimo: 100, unidad: 'kg',     proveedor: 'Contegral',          ultimaCompra: '2026-04-13' },
-  { id: 'INS-009', nombre: 'Concentrado lechero 18%',     categoria: 'Forraje',      cantidad: 1450, minimo: 500, unidad: 'kg',     proveedor: 'Solla',              ultimaCompra: '2026-04-07' },
-  { id: 'INS-010', nombre: 'Heno alfalfa',                categoria: 'Forraje',      cantidad: 80,   minimo: 60,  unidad: 'saco',   proveedor: 'Heno del Llano',     ultimaCompra: '2026-03-18' },
-  { id: 'INS-011', nombre: 'Sal mineralizada 8%',         categoria: 'Suplementos',  cantidad: 320,  minimo: 100, unidad: 'kg',     proveedor: 'Tecnal',             ultimaCompra: '2026-02-22' },
-  { id: 'INS-012', nombre: 'Vacuna fiebre aftosa',        categoria: 'Veterinario',  cantidad: 3,    minimo: 5,   unidad: 'caja',   proveedor: 'Vecol',              ultimaCompra: '2026-01-30' },
-  { id: 'INS-013', nombre: 'Urea granulada 46%',          categoria: 'Fertilizante', cantidad: 40,   minimo: 30,  unidad: 'saco',   proveedor: 'Monómeros',          ultimaCompra: '2026-03-12' },
-  { id: 'INS-014', nombre: 'Semilla maíz amarillo',       categoria: 'Semillas',     cantidad: 25,   minimo: 10,  unidad: 'saco',   proveedor: 'Semillas Valle',     ultimaCompra: '2026-02-18' },
-  { id: 'INS-015', nombre: 'Detergente industrial',       categoria: 'Limpieza',     cantidad: 18,   minimo: 8,   unidad: 'L',      proveedor: 'Distrilimpio',       ultimaCompra: '2026-03-30' },
-]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -119,13 +90,17 @@ function parseCSV(text: string): string[][] {
 // ── CategoryPill ───────────────────────────────────────────────────────────
 function CategoryPill({ value }: { value: string }) {
   const cls: Record<string, string> = {
-    'Combustible':  'bg-accent-50 text-accent-700 border-accent-200',
-    'Veterinario':  'bg-info-100 text-info-foreground border-info-300',
+    'Alimento':     'bg-primary-50 text-primary-700 border-primary-200',
+    'Medicamento':  'bg-info-100 text-info-foreground border-info-300',
+    'Vacuna':       'bg-blue-100 text-blue-700 border-blue-300',
     'Fertilizante': 'bg-success-100 text-success-foreground border-success-300',
+    'Pesticida':    'bg-orange-100 text-orange-700 border-orange-300',
+    'Combustible':  'bg-accent-50 text-accent-700 border-accent-200',
     'Forraje':      'bg-primary-50 text-primary-700 border-primary-200',
     'Semillas':     'bg-warning-100 text-warning-foreground border-warning-300',
     'Limpieza':     'bg-primary-100 text-primary-800 border-primary-200',
     'Suplementos':  'bg-muted text-muted-foreground border-border',
+    'Otro':         'bg-muted text-muted-foreground border-border',
   }
   return (
     <span className={cn(
@@ -329,7 +304,7 @@ function ThSortable({
 
 // ── InsumoForm ─────────────────────────────────────────────────────────────
 type InsumoDraft = {
-  id: string; nombre: string; categoria: string; cantidad: string; minimo: string
+  _uuid: string; id: string; nombre: string; categoria: string; cantidad: string; minimo: string
   unidad: string; proveedor: string; ultimaCompra: string
 }
 
@@ -340,7 +315,7 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
   const [d, setD] = useState<InsumoDraft>(() =>
     initial
       ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo) }
-      : { id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '' },
+      : { _uuid: '', id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '' },
   )
   const set   = (k: keyof InsumoDraft, v: string) => setD(p => ({ ...p, [k]: v }))
   const valid = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== ''
@@ -512,7 +487,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         const nombre    = (r[cNom] || '').trim()
         const categoria = cCat  >= 0 ? (r[cCat]   || '').trim() : ''
         const insumo: Insumo = {
-          id, nombre, categoria,
+          _uuid: '', id, nombre, categoria: categoria as Insumo['categoria'],
           cantidad:     cCant  >= 0 ? Number(String(r[cCant]  || '').replace(/[^\d.-]/g, '')) || 0 : 0,
           minimo:       cMin   >= 0 ? Number(String(r[cMin]   || '').replace(/[^\d.-]/g, '')) || 0 : 0,
           unidad:       cUni   >= 0 ? (r[cUni]   || 'unidad').trim() : 'unidad',
@@ -623,7 +598,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
 function InsumosContent() {
-  const [data, setData]               = useState<Insumo[]>(SEED)
+  const { insumos: data, loading, error: fetchError, create, update, remove } = useInsumos()
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
   const [stockFilter, setStock]       = useState('all')
@@ -703,6 +678,9 @@ function InsumosContent() {
     return rows
   }, [data, query, catFilter, stockFilter, colFilters, sortKey, sortDir])
 
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando insumos…</div>
+  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+
   const onSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
@@ -731,7 +709,7 @@ function InsumosContent() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'import' })}>
+            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
             Importar CSV
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
@@ -836,7 +814,7 @@ function InsumosContent() {
         )}
         {filtered.map(r => (
           <div
-            key={r.id}
+            key={r._uuid}
             className={cn(
               'bg-card border border-border rounded-lg p-4',
               r._stock === 'Crítico' && 'border-destructive-300 bg-destructive-100/40',
@@ -934,7 +912,7 @@ function InsumosContent() {
               )}
               {filtered.map(r => (
                 <tr
-                  key={r.id}
+                  key={r._uuid}
                   className={cn(
                     'border-b border-border last:border-0 transition-colors duration-[120ms]',
                     r._stock === 'Crítico' ? 'bg-destructive-100/40 hover:bg-destructive-100/60' : 'hover:bg-muted/50',
@@ -1008,25 +986,39 @@ function InsumosContent() {
               {modal.kind === 'new' && (
                 <InsumoForm title="Nuevo insumo" sub="Completa los datos del insumo a registrar."
                   onCancel={() => setModal(null)}
-                  onSave={row => {
+                  onSave={async row => {
                     if (data.some(r => r.id === row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
-                    setData(d => [row, ...d]); setModal(null); showToast(`${row.nombre} agregado`)
+                    try {
+                      await create(row)
+                      setModal(null); showToast(`${row.nombre} agregado`)
+                    } catch (e) {
+                      showToast(e instanceof Error ? e.message : 'Error al crear', 'error')
+                    }
                   }} />
               )}
               {modal.kind === 'edit' && (
                 <InsumoForm title={`Editar ${modal.row.nombre}`} sub="Modifica los campos y guarda los cambios."
                   initial={modal.row} onCancel={() => setModal(null)}
-                  onSave={row => {
+                  onSave={async row => {
                     if (data.some(r => r.id === row.id && r.id !== modal.row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
-                    setData(d => d.map(r => r.id === modal.row.id ? row : r)); setModal(null); showToast(`${row.nombre} actualizado`)
+                    try {
+                      await update(row)
+                      setModal(null); showToast(`${row.nombre} actualizado`)
+                    } catch (e) {
+                      showToast(e instanceof Error ? e.message : 'Error al actualizar', 'error')
+                    }
                   }} />
               )}
               {modal.kind === 'stock' && (
                 <StockAdjustForm row={modal.row} onCancel={() => setModal(null)}
-                  onSave={(updated, mov) => {
-                    setData(d => d.map(r => r.id === updated.id ? updated : r))
-                    setModal(null)
-                    showToast(`${mov.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${mov.cant} ${updated.unidad} en ${updated.nombre}`)
+                  onSave={async (updated, mov) => {
+                    try {
+                      await update(updated)
+                      setModal(null)
+                      showToast(`${mov.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${mov.cant} ${updated.unidad} en ${updated.nombre}`)
+                    } catch (e) {
+                      showToast(e instanceof Error ? e.message : 'Error al ajustar stock', 'error')
+                    }
                   }} />
               )}
               {modal.kind === 'delete' && (
@@ -1043,9 +1035,14 @@ function InsumosContent() {
                   <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
                     <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
                     <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={() => {
-                        const { nombre, id } = modal.row
-                        setData(d => d.filter(r => r.id !== id)); setModal(null); showToast(`${nombre} eliminado`)
+                      onClick={async () => {
+                        const { nombre, _uuid } = modal.row
+                        try {
+                          await remove(_uuid)
+                          setModal(null); showToast(`${nombre} eliminado`)
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+                        }
                       }}>
                       Eliminar
                     </Button>
