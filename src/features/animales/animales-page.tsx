@@ -1,207 +1,285 @@
-import React, { useState, useMemo } from 'react'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Icon } from '@/components/ui/icon'
-import { cn } from '@/lib/utils'
+import React, { useState, useMemo } from "react";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/utils";
+import type { Animal } from "@/features/animales/types";
+import { useAnimales } from "@/hooks/useAnimales";
 
-// ── Types ──────────────────────────────────────────────────────────────────
-type Salud = 'Saludable' | 'En tratamiento' | 'Enfermo'
-
-interface Animal {
-  id: string
-  nombre: string
-  tipo: string
-  raza: string
-  nacimiento: string
-  peso: number
-  salud: Salud
-  ubicacion: string
+interface RangeFilter {
+  min: string;
+  max: string;
 }
-
-interface RangeFilter { min: string; max: string }
-type ColFilterVal = string | string[] | RangeFilter | null
+type ColFilterVal = string | string[] | RangeFilter | null;
 
 type ModalState =
-  | { kind: 'new' }
-  | { kind: 'edit'; row: Animal }
-  | { kind: 'delete'; row: Animal }
-  | { kind: 'import' }
+  | { kind: "new" }
+  | { kind: "edit"; row: Animal }
+  | { kind: "delete"; row: Animal }
+  | { kind: "import" };
 
-// ── Seed data ──────────────────────────────────────────────────────────────
-const SEED: Animal[] = [
-  { id: 'POR-008', nombre: 'Gordo',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-06-11', peso: 138, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'POR-007', nombre: 'Chanchita', tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2026-01-06', peso: 95,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'POR-006', nombre: 'Negro',     tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '',           peso: 110, salud: 'Enfermo',        ubicacion: 'Porqueriza'    },
-  { id: 'POR-005', nombre: 'Gorda',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-01-22', peso: 145, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'POR-004', nombre: 'Manchas',   tipo: 'Porcino', raza: 'Landrace',  nacimiento: '',           peso: 72,  salud: 'En tratamiento', ubicacion: 'Porqueriza'    },
-  { id: 'POR-003', nombre: 'Toño',      tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '2025-12-03', peso: 88,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'POR-002', nombre: 'Rosa',      tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-07-09', peso: 120, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'POR-001', nombre: 'Chucho',    tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2025-02-04', peso: 98,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
-  { id: 'EQU-008', nombre: 'Pinto',     tipo: 'Equino',  raza: 'Paso fino', nacimiento: '',           peso: 410, salud: 'Saludable',      ubicacion: 'Caballeriza'   },
-  { id: 'EQU-007', nombre: 'Canela',    tipo: 'Equino',  raza: 'Criollo',   nacimiento: '2022-08-15', peso: 380, salud: 'En tratamiento', ubicacion: 'Caballeriza'   },
-  { id: 'BOV-014', nombre: 'Chata',     tipo: 'Bovino',  raza: 'Holstein',  nacimiento: '2023-05-12', peso: 520, salud: 'Saludable',      ubicacion: 'Establo norte' },
-  { id: 'BOV-013', nombre: 'Lola',      tipo: 'Bovino',  raza: 'Jersey',    nacimiento: '2024-03-21', peso: 445, salud: 'Saludable',      ubicacion: 'Establo norte' },
-]
-
-const TIPOS       = ['Bovino', 'Porcino', 'Ovino', 'Equino', 'Aves', 'Caprino']
-const SALUDES: Salud[] = ['Saludable', 'En tratamiento', 'Enfermo']
-const UBICACIONES = ['Porqueriza', 'Caballeriza', 'Establo norte', 'Establo sur', 'Aprisco', 'Gallinero']
-const CSV_COLS    = ['ID', 'Nombre', 'Tipo', 'Raza', 'Nacimiento', 'Peso', 'Salud', 'Ubicacion']
+const TIPOS = ["Bovino", "Porcino", "Ovino", "Equino", "Aves", "Caprino"];
+const SALUDES: Animal["salud"][] = [
+  "Saludable",
+  "En tratamiento",
+  "Enfermo",
+  "Cuarentena",
+  "Fallecido",
+];
+const UBICACIONES = [
+  "Porqueriza",
+  "Caballeriza",
+  "Establo norte",
+  "Establo sur",
+  "Aprisco",
+  "Gallinero",
+];
+const CSV_COLS = [
+  "ID",
+  "Nombre",
+  "Tipo",
+  "Raza",
+  "Nacimiento",
+  "Peso",
+  "Salud",
+  "Ubicacion",
+];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
-  if (!iso) return '—'
-  const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  if (!iso) return "—";
+  const [y, m, d] = iso.split("-");
+  return y && m && d ? `${d}/${m}/${y}` : "—";
 }
 
 function csvEscape(v: unknown) {
-  const s = v == null ? '' : String(v)
-  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  const s = v == null ? "" : String(v);
+  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function toCSV(rows: Animal[]) {
-  const head = CSV_COLS.join(',')
-  const body = rows.map(r =>
-    [r.id, r.nombre, r.tipo, r.raza, r.nacimiento, r.peso, r.salud, r.ubicacion]
-      .map(csvEscape).join(','),
-  ).join('\n')
-  return head + '\n' + body
+  const head = CSV_COLS.join(",");
+  const body = rows
+    .map((r) =>
+      [
+        r.id,
+        r.nombre,
+        r.tipo,
+        r.raza,
+        r.nacimiento,
+        r.peso,
+        r.salud,
+        r.ubicacion,
+      ]
+        .map(csvEscape)
+        .join(","),
+    )
+    .join("\n");
+  return head + "\n" + body;
 }
 
 function triggerDownload(filename: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
-  document.body.appendChild(a); a.click(); document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const url = URL.createObjectURL(
+    new Blob([content], { type: "text/csv;charset=utf-8" }),
+  );
+  const a = Object.assign(document.createElement("a"), {
+    href: url,
+    download: filename,
+  });
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function parseCSV(text: string): string[][] {
-  const rows: string[][] = []; let cur: string[] = [], field = '', inQ = false
+  const rows: string[][] = [];
+  let cur: string[] = [],
+    field = "",
+    inQ = false;
   for (let i = 0; i < text.length; i++) {
-    const c = text[i]
+    const c = text[i];
     if (inQ) {
-      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++ } else inQ = false }
-      else field += c
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQ = false;
+      } else field += c;
     } else {
-      if (c === '"') inQ = true
-      else if (c === ',') { cur.push(field); field = '' }
-      else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field); rows.push(cur); cur = []; field = ''
-      } else field += c
+      if (c === '"') inQ = true;
+      else if (c === ",") {
+        cur.push(field);
+        field = "";
+      } else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        cur.push(field);
+        rows.push(cur);
+        cur = [];
+        field = "";
+      } else field += c;
     }
   }
-  if (field.length || cur.length) { cur.push(field); rows.push(cur) }
-  return rows.filter(r => r.some(x => x.trim()))
+  if (field.length || cur.length) {
+    cur.push(field);
+    rows.push(cur);
+  }
+  return rows.filter((r) => r.some((x) => x.trim()));
 }
 
 // ── HealthBadge ────────────────────────────────────────────────────────────
-function HealthBadge({ value }: { value: Salud }) {
+function HealthBadge({ value }: { value: Animal["salud"] }) {
   return (
-    <span className={cn(
-      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-      value === 'Saludable'      && 'bg-success-100 text-success-foreground border-success-300',
-      value === 'Enfermo'        && 'bg-destructive-100 text-destructive-900 border-destructive-300',
-      value === 'En tratamiento' && 'bg-warning-100 text-warning-foreground border-warning-300',
-    )}>
+    <span
+      className={cn(
+        "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap",
+        value === "Saludable" &&
+          "bg-success-100 text-success-foreground border-success-300",
+        value === "Enfermo" &&
+          "bg-warning-100 text-warning-foreground border-warning-300",
+        value === "En tratamiento" &&
+          "bg-orange-100 text-orange-700 border-orange-300",
+        value === "Cuarentena" && "bg-blue-100 text-blue-700 border-blue-300",
+        value === "Fallecido" &&
+          "bg-destructive-100 text-destructive-900 border-destructive-300",
+      )}
+    >
       {value}
     </span>
-  )
+  );
 }
 
 // ── SelectNative ───────────────────────────────────────────────────────────
-function SelectNative({ value, onChange, options, className }: {
-  value: string
-  onChange: (v: string) => void
-  options: Array<{ label: string; value: string }>
-  className?: string
+function SelectNative({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: Array<{ label: string; value: string }>;
+  className?: string;
 }) {
   return (
     <div className="relative">
       <select
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         className={cn(
-          'appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer',
-          'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
-          'transition-[border-color,box-shadow] duration-[120ms]',
+          "appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer",
+          "focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring",
+          "transition-[border-color,box-shadow] duration-[120ms]",
           className,
         )}
       >
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
         <Icon name="chevron-down" size={14} />
       </span>
     </div>
-  )
+  );
 }
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
 interface FilterPopoverProps {
-  colLabel: string
-  kind: 'text' | 'range' | 'multi'
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
+  colLabel: string;
+  kind: "text" | "range" | "multi";
+  options?: string[];
+  value: ColFilterVal;
+  onChange: (v: ColFilterVal) => void;
+  onClose: () => void;
 }
 
-const inputCls = 'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+const inputCls =
+  "w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
 
-function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose }: FilterPopoverProps) {
+function FilterPopover({
+  colLabel,
+  kind,
+  options = [],
+  value,
+  onChange,
+  onClose,
+}: FilterPopoverProps) {
   const foot = (onClear: () => void) => (
     <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button onClick={onClear} className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+      <button
+        onClick={onClear}
+        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
+      >
         Limpiar
       </button>
-      <button onClick={onClose} className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+      <button
+        onClick={onClose}
+        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
+      >
         Listo
       </button>
     </div>
-  )
+  );
 
-  const baseBox = 'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
-  const title   = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+  const baseBox =
+    "absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5";
+  const title =
+    "text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5";
 
-  if (kind === 'text') return (
-    <div className={baseBox}>
-      <p className={title}>Contiene</p>
-      <input
-        autoFocus
-        placeholder="Filtrar…"
-        value={(value as string) || ''}
-        onChange={e => onChange(e.target.value)}
-        className={inputCls}
-      />
-      {foot(() => onChange(''))}
-    </div>
-  )
+  if (kind === "text")
+    return (
+      <div className={baseBox}>
+        <p className={title}>Contiene</p>
+        <input
+          autoFocus
+          placeholder="Filtrar…"
+          value={(value as string) || ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputCls}
+        />
+        {foot(() => onChange(""))}
+      </div>
+    );
 
-  if (kind === 'range') {
-    const v = (value as RangeFilter) || { min: '', max: '' }
+  if (kind === "range") {
+    const v = (value as RangeFilter) || { min: "", max: "" };
     return (
       <div className={baseBox}>
         <p className={title}>Rango (kg)</p>
         <div className="flex gap-2">
-          <input type="number" placeholder="Mín" value={v.min} onChange={e => onChange({ ...v, min: e.target.value })} className={inputCls} />
-          <input type="number" placeholder="Máx" value={v.max} onChange={e => onChange({ ...v, max: e.target.value })} className={inputCls} />
+          <input
+            type="number"
+            placeholder="Mín"
+            value={v.min}
+            onChange={(e) => onChange({ ...v, min: e.target.value })}
+            className={inputCls}
+          />
+          <input
+            type="number"
+            placeholder="Máx"
+            value={v.max}
+            onChange={(e) => onChange({ ...v, max: e.target.value })}
+            className={inputCls}
+          />
         </div>
-        {foot(() => onChange({ min: '', max: '' }))}
+        {foot(() => onChange({ min: "", max: "" }))}
       </div>
-    )
+    );
   }
 
-  const sel    = Array.isArray(value) ? value : []
-  const toggle = (opt: string) => onChange(sel.includes(opt) ? sel.filter(s => s !== opt) : [...sel, opt])
+  const sel = Array.isArray(value) ? value : [];
+  const toggle = (opt: string) =>
+    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt]);
   return (
     <div className={baseBox}>
       <p className={title}>{colLabel}</p>
       <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map(opt => (
+        {options.map((opt) => (
           <Checkbox
             key={opt}
             checked={sel.includes(opt)}
@@ -213,67 +291,105 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose 
       </div>
       {foot(() => onChange([]))}
     </div>
-  )
+  );
 }
 
 // ── ThSortable ─────────────────────────────────────────────────────────────
 interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: 'text' | 'range' | 'multi'
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  numeric?: boolean
-  className?: string
+  col: string;
+  label: string;
+  sortKey: string | null;
+  sortDir: "asc" | "desc";
+  onSort: (k: string) => void;
+  filterKind?: "text" | "range" | "multi";
+  filterOpts?: string[];
+  filterValue: ColFilterVal;
+  onFilterChange: (col: string, v: ColFilterVal) => void;
+  openFilter: string | null;
+  setOpenFilter: (k: string | null) => void;
+  numeric?: boolean;
+  className?: string;
 }
 
 function ThSortable({
-  col, label, sortKey, sortDir, onSort,
-  filterKind, filterOpts, filterValue,
-  onFilterChange, openFilter, setOpenFilter, numeric, className,
+  col,
+  label,
+  sortKey,
+  sortDir,
+  onSort,
+  filterKind,
+  filterOpts,
+  filterValue,
+  onFilterChange,
+  openFilter,
+  setOpenFilter,
+  numeric,
+  className,
 }: ThSortableProps) {
-  const isActive  = sortKey === col
-  const open      = openFilter === col
-  const hasFilter = filterKind && (
-    (filterKind === 'text'  && !!filterValue) ||
-    (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-    (filterKind === 'range' && filterValue != null && ((filterValue as RangeFilter).min || (filterValue as RangeFilter).max))
-  )
+  const isActive = sortKey === col;
+  const open = openFilter === col;
+  const hasFilter =
+    filterKind &&
+    ((filterKind === "text" && !!filterValue) ||
+      (filterKind === "multi" &&
+        Array.isArray(filterValue) &&
+        filterValue.length > 0) ||
+      (filterKind === "range" &&
+        filterValue != null &&
+        ((filterValue as RangeFilter).min ||
+          (filterValue as RangeFilter).max)));
 
   return (
-    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left', className)}>
+    <th
+      className={cn(
+        "bg-muted border-b border-border",
+        numeric ? "text-right" : "text-left",
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
         <button
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap',
-            'transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+            "inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap",
+            "transition-colors duration-[120ms]",
+            isActive
+              ? "text-primary"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {label}
           <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
+            <span
+              className={
+                isActive && sortDir === "asc" ? "opacity-100" : "opacity-40"
+              }
+            >
+              ▲
+            </span>
+            <span
+              className={
+                isActive && sortDir === "desc" ? "opacity-100" : "opacity-40"
+              }
+            >
+              ▼
+            </span>
           </span>
         </button>
 
         {filterKind && (
           <button
-            onClick={e => { e.stopPropagation(); setOpenFilter(open ? null : col) }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenFilter(open ? null : col);
+            }}
             aria-label={`Filtrar ${label}`}
             className={cn(
-              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer',
-              'transition-colors duration-[120ms]',
+              "w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer",
+              "transition-colors duration-[120ms]",
               hasFilter
-                ? 'text-accent bg-accent-100'
-                : 'text-muted-foreground hover:bg-border hover:text-foreground',
+                ? "text-accent bg-accent-100"
+                : "text-muted-foreground hover:bg-border hover:text-foreground",
             )}
           >
             <Icon name="filter" size={13} strokeWidth={1.8} />
@@ -286,180 +402,288 @@ function ThSortable({
             kind={filterKind!}
             options={filterOpts}
             value={filterValue}
-            onChange={v => onFilterChange(col, v)}
+            onChange={(v) => onFilterChange(col, v)}
             onClose={() => setOpenFilter(null)}
           />
         )}
       </div>
     </th>
-  )
+  );
 }
 
 // ── AnimalForm ─────────────────────────────────────────────────────────────
-type AnimalDraft = { id: string; nombre: string; tipo: string; raza: string; nacimiento: string; peso: string; salud: string; ubicacion: string }
+type AnimalDraft = {
+  id: string;
+  nombre: string;
+  tipo: string;
+  raza: string;
+  nacimiento: string;
+  peso: string;
+  salud: string;
+  ubicacion: string;
+};
 
 interface AnimalFormProps {
-  title: string
-  sub: string
-  initial?: Animal
-  onCancel: () => void
-  onSave: (a: Animal) => void
+  title: string;
+  sub: string;
+  initial?: Animal;
+  onCancel: () => void;
+  onSave: (a: Animal) => void;
 }
 
-function AnimalForm({ title, sub, initial, onCancel, onSave }: AnimalFormProps) {
+function AnimalForm({
+  title,
+  sub,
+  initial,
+  onCancel,
+  onSave,
+}: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
       ? { ...initial, peso: String(initial.peso) }
-      : { id: '', nombre: '', tipo: 'Porcino', raza: '', nacimiento: '', peso: '', salud: 'Saludable', ubicacion: 'Porqueriza' },
-  )
-  const set   = (k: keyof AnimalDraft, v: string) => setD(prev => ({ ...prev, [k]: v }))
-  const valid = d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim()
+      : {
+          id: "",
+          nombre: "",
+          tipo: "Porcino",
+          raza: "",
+          nacimiento: "",
+          peso: "",
+          salud: "Saludable",
+          ubicacion: "Porqueriza",
+        },
+  );
+  const set = (k: keyof AnimalDraft, v: string) =>
+    setD((prev) => ({ ...prev, [k]: v }));
+  const valid = d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim();
 
-  const fieldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const labelCls = 'text-xs font-semibold text-muted-foreground'
+  const fieldCls =
+    "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
+  const labelCls = "text-xs font-semibold text-muted-foreground";
 
   const field = (lbl: string, children: React.ReactNode) => (
     <div className="flex flex-col gap-1.5">
       <label className={labelCls}>{lbl}</label>
       {children}
     </div>
-  )
+  );
 
   const enumSelect = (key: keyof AnimalDraft, opts: string[]) => (
     <div className="relative">
-      <select value={d[key]} onChange={e => set(key, e.target.value)}
-        className={cn(fieldCls, 'appearance-none pr-8 cursor-pointer')}>
-        {opts.map(o => <option key={o} value={o}>{o}</option>)}
+      <select
+        value={d[key]}
+        onChange={(e) => set(key, e.target.value)}
+        className={cn(fieldCls, "appearance-none pr-8 cursor-pointer")}
+      >
+        {opts.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
       </select>
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
         <Icon name="chevron-down" size={14} />
       </span>
     </div>
-  )
+  );
 
   return (
     <>
       <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+          {title}
+        </h2>
         <p className="text-sm text-muted-foreground">{sub}</p>
       </div>
 
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {field('ID',
-            <input className={fieldCls} placeholder="POR-009" value={d.id}
-              onChange={e => set('id', e.target.value.toUpperCase())} />,
+          {field(
+            "ID",
+            <input
+              className={fieldCls}
+              placeholder="POR-009"
+              value={d.id}
+              onChange={(e) => set("id", e.target.value.toUpperCase())}
+            />,
           )}
-          {field('Nombre',
-            <input className={fieldCls} placeholder="Ej. Gordo" value={d.nombre}
-              onChange={e => set('nombre', e.target.value)} />,
+          {field(
+            "Nombre",
+            <input
+              className={fieldCls}
+              placeholder="Ej. Gordo"
+              value={d.nombre}
+              onChange={(e) => set("nombre", e.target.value)}
+            />,
           )}
-          {field('Tipo', enumSelect('tipo', TIPOS))}
-          {field('Raza',
-            <input className={fieldCls} placeholder="Duroc" value={d.raza}
-              onChange={e => set('raza', e.target.value)} />,
+          {field("Tipo", enumSelect("tipo", TIPOS))}
+          {field(
+            "Raza",
+            <input
+              className={fieldCls}
+              placeholder="Duroc"
+              value={d.raza}
+              onChange={(e) => set("raza", e.target.value)}
+            />,
           )}
-          {field('Fecha de nacimiento',
-            <input className={fieldCls} type="date" value={d.nacimiento}
-              onChange={e => set('nacimiento', e.target.value)} />,
+          {field(
+            "Fecha de nacimiento",
+            <input
+              className={fieldCls}
+              type="date"
+              value={d.nacimiento}
+              onChange={(e) => set("nacimiento", e.target.value)}
+            />,
           )}
-          {field('Peso (kg)',
-            <input className={fieldCls} type="number" min="0" placeholder="120" value={d.peso}
-              onChange={e => set('peso', e.target.value)} />,
+          {field(
+            "Peso (kg)",
+            <input
+              className={fieldCls}
+              type="number"
+              min="0"
+              placeholder="120"
+              value={d.peso}
+              onChange={(e) => set("peso", e.target.value)}
+            />,
           )}
-          {field('Salud', enumSelect('salud', SALUDES))}
-          {field('Ubicación', enumSelect('ubicacion', UBICACIONES))}
+          {field("Salud", enumSelect("salud", SALUDES))}
+          {field("Ubicación", enumSelect("ubicacion", UBICACIONES))}
         </div>
       </div>
 
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
         <Button
           variant="primary"
           disabled={!valid}
-          onClick={() => valid && onSave({ ...d, peso: Number(d.peso) || 0, salud: d.salud as Salud })}
+          onClick={() =>
+            valid &&
+            onSave({
+              _uuid: initial?._uuid ?? "",
+              ...d,
+              peso: Number(d.peso) || 0,
+              salud: d.salud as Animal["salud"],
+            })
+          }
         >
           Guardar
         </Button>
       </div>
     </>
-  )
+  );
 }
 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
 interface ParseResult {
-  filename: string
-  valid: Animal[]
-  invalid: Array<Animal & { _error: string; _line: number }>
-  errors: string[]
+  filename: string;
+  valid: Animal[];
+  invalid: Array<Animal & { _error: string; _line: number }>;
+  errors: string[];
 }
 
-function ImportCSVModal({ existingIds, onCancel, onImport }: {
-  existingIds: string[]
-  onCancel: () => void
-  onImport: (rows: Animal[]) => void
+function ImportCSVModal({
+  existingIds,
+  onCancel,
+  onImport,
+}: {
+  existingIds: string[];
+  onCancel: () => void;
+  onImport: (rows: Animal[]) => void;
 }) {
-  const [stage, setStage]   = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<ParseResult | null>(null)
-  const [drag, setDrag]     = useState(false)
-  const fileRef             = React.useRef<HTMLInputElement>(null)
+  const [stage, setStage] = useState<"drop" | "preview">("drop");
+  const [parsed, setParsed] = useState<ParseResult | null>(null);
+  const [drag, setDrag] = useState(false);
+  const fileRef = React.useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
+    const reader = new FileReader();
     reader.onload = () => {
-      const text = String(reader.result || '')
-      const rows = parseCSV(text)
+      const text = String(reader.result || "");
+      const rows = parseCSV(text);
       if (rows.length < 2) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] })
-        setStage('preview'); return
+        setParsed({
+          filename: file.name,
+          valid: [],
+          invalid: [],
+          errors: ["El archivo está vacío o sin datos."],
+        });
+        setStage("preview");
+        return;
       }
-      const hdr  = rows[0].map(h => h.trim().toLowerCase())
-      const idx  = (n: string) => hdr.indexOf(n.toLowerCase())
-      const cId  = idx('id'),  cNom = idx('nombre'), cTip = idx('tipo')
-      const cRaz = idx('raza'), cNac = idx('nacimiento'), cPes = idx('peso')
-      const cSal = idx('salud'), cUbi = idx('ubicacion')
-      const errors: string[] = []
-      if (cId  < 0) errors.push("Falta columna 'ID'.")
-      if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-      if (cTip < 0) errors.push("Falta columna 'Tipo'.")
-      const seen: Set<string> = new Set(existingIds)
-      const valid: Animal[] = []
-      const invalid: Array<Animal & { _error: string; _line: number }> = []
+      const hdr = rows[0].map((h) => h.trim().toLowerCase());
+      const idx = (n: string) => hdr.indexOf(n.toLowerCase());
+      const cId = idx("id"),
+        cNom = idx("nombre"),
+        cTip = idx("tipo");
+      const cRaz = idx("raza"),
+        cNac = idx("nacimiento"),
+        cPes = idx("peso");
+      const cSal = idx("salud"),
+        cUbi = idx("ubicacion");
+      const errors: string[] = [];
+      if (cId < 0) errors.push("Falta columna 'ID'.");
+      if (cNom < 0) errors.push("Falta columna 'Nombre'.");
+      if (cTip < 0) errors.push("Falta columna 'Tipo'.");
+      const seen: Set<string> = new Set(existingIds);
+      const valid: Animal[] = [];
+      const invalid: Array<Animal & { _error: string; _line: number }> = [];
       rows.slice(1).forEach((r, i) => {
-        const id     = (r[cId]  || '').trim()
-        const nombre = (r[cNom] || '').trim()
-        const tipo   = (r[cTip] || '').trim()
+        const id = (r[cId] || "").trim();
+        const nombre = (r[cNom] || "").trim();
+        const tipo = (r[cTip] || "").trim();
         const row: Animal = {
-          id, nombre, tipo,
-          raza:       cRaz >= 0 ? (r[cRaz] || '').trim() : '',
-          nacimiento: cNac >= 0 ? (r[cNac] || '').trim() : '',
-          peso:       cPes >= 0 ? Number(String(r[cPes] || '').replace(/[^\d.-]/g, '')) || 0 : 0,
-          salud:      (cSal >= 0 ? (r[cSal] || 'Saludable').trim() : 'Saludable') as Salud,
-          ubicacion:  cUbi >= 0 ? (r[cUbi] || '').trim() : '',
+          _uuid: "",
+          id,
+          nombre,
+          tipo,
+          raza: cRaz >= 0 ? (r[cRaz] || "").trim() : "",
+          nacimiento: cNac >= 0 ? (r[cNac] || "").trim() : "",
+          peso:
+            cPes >= 0
+              ? Number(String(r[cPes] || "").replace(/[^\d.-]/g, "")) || 0
+              : 0,
+          salud: (cSal >= 0
+            ? (r[cSal] || "Saludable").trim()
+            : "Saludable") as Animal["salud"],
+          ubicacion: cUbi >= 0 ? (r[cUbi] || "").trim() : "",
+        };
+        if (!id || !nombre || !tipo)
+          invalid.push({
+            ...row,
+            _error: "Faltan campos requeridos",
+            _line: i + 2,
+          });
+        else if (seen.has(id))
+          invalid.push({ ...row, _error: "ID duplicado", _line: i + 2 });
+        else {
+          seen.add(id);
+          valid.push(row);
         }
-        if (!id || !nombre || !tipo)   invalid.push({ ...row, _error: 'Faltan campos requeridos', _line: i + 2 })
-        else if (seen.has(id))         invalid.push({ ...row, _error: 'ID duplicado',              _line: i + 2 })
-        else { seen.add(id); valid.push(row) }
-      })
-      setParsed({ filename: file.name, valid, invalid, errors })
-      setStage('preview')
-    }
-    reader.readAsText(file)
-  }
+      });
+      setParsed({ filename: file.name, valid, invalid, errors });
+      setStage("preview");
+    };
+    reader.readAsText(file);
+  };
 
-  const template = CSV_COLS.join(',') + '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte'
+  const template =
+    CSV_COLS.join(",") +
+    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte";
 
   return (
     <div
       className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up"
-      onClick={e => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
     >
       <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar animales desde CSV</h2>
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+          Importar animales desde CSV
+        </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: {CSV_COLS.join(', ')}.{' '}
+          Columnas requeridas: {CSV_COLS.join(", ")}.{" "}
           <button
-            onClick={() => triggerDownload('plantilla_animales.csv', template)}
+            onClick={() => triggerDownload("plantilla_animales.csv", template)}
             className="text-accent font-semibold hover:underline cursor-pointer"
           >
             Descargar plantilla
@@ -468,75 +692,124 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       </div>
 
       <div className="px-6 py-5 overflow-y-auto flex-1">
-        {stage === 'drop' && (
+        {stage === "drop" && (
           <div
             onClick={() => fileRef.current?.click()}
-            onDragOver={e => { e.preventDefault(); setDrag(true) }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDrag(true);
+            }}
             onDragLeave={() => setDrag(false)}
-            onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f) }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDrag(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) handleFile(f);
+            }}
             className={cn(
-              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
-              'transition-[border-color,background-color] duration-[120ms]',
-              drag ? 'border-primary bg-primary-50' : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
+              "border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer",
+              "transition-[border-color,background-color] duration-[120ms]",
+              drag
+                ? "border-primary bg-primary-50"
+                : "border-border bg-muted hover:border-primary hover:bg-primary-50",
             )}
           >
-            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+            <Icon
+              name="upload"
+              size={28}
+              className="mx-auto mb-2 text-muted-foreground"
+            />
             <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu equipo
+              o{" "}
+              <span className="text-accent font-semibold">
+                selecciona un archivo
+              </span>{" "}
+              desde tu equipo
             </p>
             <input
               ref={fileRef}
               type="file"
               accept=".csv,text/csv"
               className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+              }}
             />
           </div>
         )}
 
-        {stage === 'preview' && parsed && (
+        {stage === "preview" && parsed && (
           <>
             <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
-              Archivo: <strong className="text-accent-600">{parsed.filename}</strong>{' '}
-              · <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas para importar{' '}
-              · <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
+              Archivo:{" "}
+              <strong className="text-accent-600">{parsed.filename}</strong> ·{" "}
+              <strong className="text-accent-600">{parsed.valid.length}</strong>{" "}
+              filas listas para importar ·{" "}
+              <strong className="text-accent-600">
+                {parsed.invalid.length}
+              </strong>{" "}
+              con errores
               {parsed.errors.map((err, i) => (
-                <div key={i} className="mt-1 text-destructive-900">⚠ {err}</div>
+                <div key={i} className="mt-1 text-destructive-900">
+                  ⚠ {err}
+                </div>
               ))}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-muted border-b border-border">
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">#</th>
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Estado</th>
-                    {CSV_COLS.map(h => (
-                      <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
+                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
+                      #
+                    </th>
+                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
+                      Estado
+                    </th>
+                    {CSV_COLS.map((h) => (
+                      <th
+                        key={h}
+                        className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {[
-                    ...parsed.valid.map(r => ({ ...r, _ok: true,  _error: '',     _line: 0 })),
-                    ...parsed.invalid.map(r => ({ ...r, _ok: false })),
-                  ].slice(0, 50).map((r, i) => (
-                    <tr key={i} className={cn(
-                      'border-b border-border last:border-0',
-                      !r._ok && 'bg-destructive-100 text-destructive-900',
-                    )}>
-                      <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? '✓ OK' : `✗ ${r._error}`}</td>
-                      <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                      <td className="px-2.5 py-1.5">{r.nombre}</td>
-                      <td className="px-2.5 py-1.5">{r.tipo}</td>
-                      <td className="px-2.5 py-1.5">{r.raza}</td>
-                      <td className="px-2.5 py-1.5">{r.nacimiento}</td>
-                      <td className="px-2.5 py-1.5">{r.peso}</td>
-                      <td className="px-2.5 py-1.5">{r.salud}</td>
-                      <td className="px-2.5 py-1.5">{r.ubicacion}</td>
-                    </tr>
-                  ))}
+                    ...parsed.valid.map((r) => ({
+                      ...r,
+                      _ok: true,
+                      _error: "",
+                      _line: 0,
+                    })),
+                    ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
+                  ]
+                    .slice(0, 50)
+                    .map((r, i) => (
+                      <tr
+                        key={i}
+                        className={cn(
+                          "border-b border-border last:border-0",
+                          !r._ok && "bg-destructive-100 text-destructive-900",
+                        )}
+                      >
+                        <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          {r._ok ? "✓ OK" : `✗ ${r._error}`}
+                        </td>
+                        <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
+                        <td className="px-2.5 py-1.5">{r.nombre}</td>
+                        <td className="px-2.5 py-1.5">{r.tipo}</td>
+                        <td className="px-2.5 py-1.5">{r.raza}</td>
+                        <td className="px-2.5 py-1.5">{r.nacimiento}</td>
+                        <td className="px-2.5 py-1.5">{r.peso}</td>
+                        <td className="px-2.5 py-1.5">{r.salud}</td>
+                        <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -545,25 +818,38 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       </div>
 
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        {stage === 'preview' && parsed && parsed.valid.length > 0 && (
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        {stage === "preview" && parsed && parsed.valid.length > 0 && (
           <Button variant="primary" onClick={() => onImport(parsed.valid)}>
-            Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'fila' : 'filas'}
+            Importar {parsed.valid.length}{" "}
+            {parsed.valid.length === 1 ? "fila" : "filas"}
           </Button>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 // ── AnimalCard — mobile view ───────────────────────────────────────────────
-function AnimalCard({ r, onEdit, onDelete }: { r: Animal; onEdit: () => void; onDelete: () => void }) {
+function AnimalCard({
+  r,
+  onEdit,
+  onDelete,
+}: {
+  r: Animal;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   return (
     <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="min-w-0">
           <p className="font-semibold text-foreground truncate">{r.nombre}</p>
-          <p className="text-xs text-muted-foreground">{r.tipo} · {r.raza}</p>
+          <p className="text-xs text-muted-foreground">
+            {r.tipo} · {r.raza}
+          </p>
         </div>
         <HealthBadge value={r.salud} />
       </div>
@@ -571,7 +857,12 @@ function AnimalCard({ r, onEdit, onDelete }: { r: Animal; onEdit: () => void; on
         <span className="font-mono">{r.id}</span>
         <span>·</span>
         <span>{r.ubicacion}</span>
-        {r.nacimiento && <><span>·</span><span>{fmtDate(r.nacimiento)}</span></>}
+        {r.nacimiento && (
+          <>
+            <span>·</span>
+            <span>{fmtDate(r.nacimiento)}</span>
+          </>
+        )}
         <span>·</span>
         <span>{r.peso} kg</span>
       </div>
@@ -592,87 +883,165 @@ function AnimalCard({ r, onEdit, onDelete }: { r: Animal; onEdit: () => void; on
         </button>
       </div>
     </div>
-  )
+  );
 }
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const [data, setData]           = useState<Animal[]>(SEED)
-  const [query, setQuery]         = useState('')
-  const [tipoFilter, setTipo]     = useState('all')
-  const [saludFilter, setSalud]   = useState('all')
-  const [colFilters, setCols]     = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey]     = useState<string | null>(null)
-  const [sortDir, setSortDir]     = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal]         = useState<ModalState | null>(null)
-  const [toast, setToast]         = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const {
+    animals: data,
+    loading,
+    error: fetchError,
+    create,
+    update,
+    remove,
+  } = useAnimales();
+  const [query, setQuery] = useState("");
+  const [tipoFilter, setTipo] = useState("all");
+  const [saludFilter, setSalud] = useState("all");
+  const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({});
+  const [openFilter, setOpenFilt] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [modal, setModal] = useState<ModalState | null>(null);
+  const [toast, setToast] = useState<{
+    text: string;
+    kind: "ok" | "error";
+  } | null>(null);
 
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 2400)
-  }
+  const showToast = (text: string, kind: "ok" | "error" = "ok") => {
+    setToast({ text, kind });
+    setTimeout(() => setToast(null), 2400);
+  };
 
-  const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
-  const clearAll     = () => { setCols({}); setQuery(''); setTipo('all'); setSalud('all') }
+  const setColFilter = (col: string, val: ColFilterVal) =>
+    setCols((f) => ({ ...f, [col]: val }));
+  const clearAll = () => {
+    setCols({});
+    setQuery("");
+    setTipo("all");
+    setSalud("all");
+  };
 
   const filtered = useMemo(() => {
-    let rows = data
-    const q = query.trim().toLowerCase()
-    if (q) rows = rows.filter(r =>
-      [r.id, r.nombre, r.tipo, r.raza, r.salud, r.ubicacion, fmtDate(r.nacimiento), `${r.peso} kg`]
-        .some(v => v.toLowerCase().includes(q)),
-    )
-    if (tipoFilter  !== 'all') rows = rows.filter(r => r.tipo  === tipoFilter)
-    if (saludFilter !== 'all') rows = rows.filter(r => r.salud === saludFilter)
+    let rows = data;
+    const q = query.trim().toLowerCase();
+    if (q)
+      rows = rows.filter((r) =>
+        [
+          r.id,
+          r.nombre,
+          r.tipo,
+          r.raza,
+          r.salud,
+          r.ubicacion,
+          fmtDate(r.nacimiento),
+          `${r.peso} kg`,
+        ].some((v) => v.toLowerCase().includes(q)),
+      );
+    if (tipoFilter !== "all") rows = rows.filter((r) => r.tipo === tipoFilter);
+    if (saludFilter !== "all")
+      rows = rows.filter((r) => r.salud === saludFilter);
     Object.entries(colFilters).forEach(([col, val]) => {
-      if (!val || (Array.isArray(val) && !val.length)) return
-      if (['id', 'nombre', 'raza', 'nacimiento'].includes(col)) {
-        const v = String(val).toLowerCase()
-        rows = rows.filter(r => String(r[col as keyof Animal]).toLowerCase().includes(v))
-      } else if (['tipo', 'salud', 'ubicacion'].includes(col)) {
-        if (Array.isArray(val) && val.length) rows = rows.filter(r => val.includes(String(r[col as keyof Animal])))
-      } else if (col === 'peso') {
-        const rf = val as RangeFilter
-        const lo = rf.min !== '' ? Number(rf.min) : -Infinity
-        const hi = rf.max !== '' ? Number(rf.max) :  Infinity
-        rows = rows.filter(r => r.peso >= lo && r.peso <= hi)
+      if (!val || (Array.isArray(val) && !val.length)) return;
+      if (["id", "nombre", "raza", "nacimiento"].includes(col)) {
+        const v = String(val).toLowerCase();
+        rows = rows.filter((r) =>
+          String(r[col as keyof Animal])
+            .toLowerCase()
+            .includes(v),
+        );
+      } else if (["tipo", "salud", "ubicacion"].includes(col)) {
+        if (Array.isArray(val) && val.length)
+          rows = rows.filter((r) =>
+            val.includes(String(r[col as keyof Animal])),
+          );
+      } else if (col === "peso") {
+        const rf = val as RangeFilter;
+        const lo = rf.min !== "" ? Number(rf.min) : -Infinity;
+        const hi = rf.max !== "" ? Number(rf.max) : Infinity;
+        rows = rows.filter((r) => r.peso >= lo && r.peso <= hi);
       }
-    })
+    });
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av = sortKey === 'peso' ? a.peso : String(a[sortKey as keyof Animal] ?? '').toLowerCase()
-        const bv = sortKey === 'peso' ? b.peso : String(b[sortKey as keyof Animal] ?? '').toLowerCase()
-        if (av < bv) return sortDir === 'asc' ? -1 : 1
-        if (av > bv) return sortDir === 'asc' ?  1 : -1
-        return 0
-      })
+        const av =
+          sortKey === "peso"
+            ? a.peso
+            : String(a[sortKey as keyof Animal] ?? "").toLowerCase();
+        const bv =
+          sortKey === "peso"
+            ? b.peso
+            : String(b[sortKey as keyof Animal] ?? "").toLowerCase();
+        if (av < bv) return sortDir === "asc" ? -1 : 1;
+        if (av > bv) return sortDir === "asc" ? 1 : -1;
+        return 0;
+      });
     }
-    return rows
-  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir])
+    return rows;
+  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir]);
 
   const onSort = (key: string) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortKey(key); setSortDir('asc') }
-  }
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  };
 
-  const hasFilter = !!(query || tipoFilter !== 'all' || saludFilter !== 'all' ||
-    Object.values(colFilters).some(v => v && (
-      Array.isArray(v) ? v.length : typeof v === 'object' ? ((v as RangeFilter).min || (v as RangeFilter).max) : v
-    )))
+  const hasFilter = !!(
+    query ||
+    tipoFilter !== "all" ||
+    saludFilter !== "all" ||
+    Object.values(colFilters).some(
+      (v) =>
+        v &&
+        (Array.isArray(v)
+          ? v.length
+          : typeof v === "object"
+            ? (v as RangeFilter).min || (v as RangeFilter).max
+            : v),
+    )
+  );
 
-  const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
+  const thProps = {
+    sortKey,
+    sortDir,
+    onSort,
+    onFilterChange: setColFilter,
+    openFilter,
+    setOpenFilter: setOpenFilt,
+  };
+
+  if (loading)
+    return (
+      <div className="p-6 text-sm text-muted-foreground">
+        Cargando animales…
+      </div>
+    );
+  if (fetchError)
+    return (
+      <div className="p-6 text-sm text-destructive">
+        Error al cargar: {fetchError}
+      </div>
+    );
 
   return (
     <div className="p-4 md:p-6 space-y-4 md:space-y-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+      {openFilter && (
+        <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />
+      )}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">
+            Animales
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Registro y seguimiento del ganado de tu finca.
+          </p>
         </div>
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
           <Button
@@ -680,7 +1049,9 @@ function AnimalesContent() {
             size="md"
             iconLeft={<Icon name="upload" size={15} />}
             className="hidden sm:inline-flex"
-            onClick={() => setModal({ kind: 'import' })}
+            onClick={() =>
+              showToast("Importación masiva próximamente disponible", "error")
+            }
           >
             Importar CSV
           </Button>
@@ -690,8 +1061,11 @@ function AnimalesContent() {
             iconLeft={<Icon name="download" size={15} />}
             className="hidden sm:inline-flex"
             onClick={() => {
-              triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-              showToast(`Exportadas ${filtered.length} filas a CSV`)
+              triggerDownload(
+                `animales_${new Date().toISOString().slice(0, 10)}.csv`,
+                toCSV(filtered),
+              );
+              showToast(`Exportadas ${filtered.length} filas a CSV`);
             }}
           >
             CSV
@@ -701,7 +1075,7 @@ function AnimalesContent() {
             size="md"
             iconLeft={<Icon name="plus" size={15} />}
             className="w-full sm:w-auto justify-center"
-            onClick={() => setModal({ kind: 'new' })}
+            onClick={() => setModal({ kind: "new" })}
           >
             Nuevo animal
           </Button>
@@ -714,15 +1088,15 @@ function AnimalesContent() {
           iconLeft={<Icon name="search" size={16} />}
           placeholder="Buscar nombre, ID o raza…"
           value={query}
-          onChange={e => setQuery((e.target as HTMLInputElement).value)}
+          onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
         />
         <SelectNative
           value={tipoFilter}
           onChange={setTipo}
           className="h-9"
           options={[
-            { value: 'all', label: 'Todos los tipos' },
-            ...TIPOS.map(t => ({ value: t, label: t })),
+            { value: "all", label: "Todos los tipos" },
+            ...TIPOS.map((t) => ({ value: t, label: t })),
           ]}
         />
         <SelectNative
@@ -730,8 +1104,8 @@ function AnimalesContent() {
           onChange={setSalud}
           className="h-9 hidden md:block"
           options={[
-            { value: 'all', label: 'Toda salud' },
-            ...SALUDES.map(s => ({ value: s, label: s })),
+            { value: "all", label: "Toda salud" },
+            ...SALUDES.map((s) => ({ value: s, label: s })),
           ]}
         />
       </div>
@@ -743,19 +1117,24 @@ function AnimalesContent() {
             <p className="text-base font-semibold mb-1">Sin resultados</p>
             <p>No hay animales que coincidan con los filtros.</p>
             {hasFilter && (
-              <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-3"
+                onClick={clearAll}
+              >
                 Limpiar filtros
               </Button>
             )}
           </div>
         ) : (
           <>
-            {filtered.map(r => (
+            {filtered.map((r) => (
               <AnimalCard
                 key={r.id}
                 r={r}
-                onEdit={() => setModal({ kind: 'edit', row: r })}
-                onDelete={() => setModal({ kind: 'delete', row: r })}
+                onEdit={() => setModal({ kind: "edit", row: r })}
+                onDelete={() => setModal({ kind: "delete", row: r })}
               />
             ))}
             <p className="text-xs text-muted-foreground text-center pt-1">
@@ -773,13 +1152,62 @@ function AnimalesContent() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <ThSortable col="id"         label="ID"          {...thProps} filterKind="text"  filterValue={colFilters['id']         ?? null} />
-                <ThSortable col="nombre"     label="Nombre"      {...thProps} filterKind="text"  filterValue={colFilters['nombre']     ?? null} />
-                <ThSortable col="tipo"       label="Tipo / Raza" {...thProps} filterKind="multi" filterOpts={TIPOS}       filterValue={colFilters['tipo']       ?? null} />
-                <ThSortable col="nacimiento" label="Nacimiento"  {...thProps} filterKind="text"  filterValue={colFilters['nacimiento'] ?? null} className="hidden lg:table-cell" />
-                <ThSortable col="peso"       label="Peso"        {...thProps} filterKind="range" filterValue={colFilters['peso']       ?? null} numeric className="hidden lg:table-cell" />
-                <ThSortable col="salud"      label="Salud"       {...thProps} filterKind="multi" filterOpts={SALUDES}     filterValue={colFilters['salud']      ?? null} />
-                <ThSortable col="ubicacion"  label="Ubicación"   {...thProps} filterKind="multi" filterOpts={UBICACIONES} filterValue={colFilters['ubicacion']  ?? null} className="hidden lg:table-cell" />
+                <ThSortable
+                  col="id"
+                  label="ID"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters["id"] ?? null}
+                />
+                <ThSortable
+                  col="nombre"
+                  label="Nombre"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters["nombre"] ?? null}
+                />
+                <ThSortable
+                  col="tipo"
+                  label="Tipo / Raza"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={TIPOS}
+                  filterValue={colFilters["tipo"] ?? null}
+                />
+                <ThSortable
+                  col="nacimiento"
+                  label="Nacimiento"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters["nacimiento"] ?? null}
+                  className="hidden lg:table-cell"
+                />
+                <ThSortable
+                  col="peso"
+                  label="Peso"
+                  {...thProps}
+                  filterKind="range"
+                  filterValue={colFilters["peso"] ?? null}
+                  numeric
+                  className="hidden lg:table-cell"
+                />
+                <ThSortable
+                  col="salud"
+                  label="Salud"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={SALUDES}
+                  filterValue={colFilters["salud"] ?? null}
+                />
+                <ThSortable
+                  col="ubicacion"
+                  label="Ubicación"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={UBICACIONES}
+                  filterValue={colFilters["ubicacion"] ?? null}
+                  className="hidden lg:table-cell"
+                />
                 <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>
@@ -790,10 +1218,19 @@ function AnimalesContent() {
                 <tr>
                   <td colSpan={8}>
                     <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                      <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
-                      <p>No hay animales que coincidan con los filtros actuales.</p>
+                      <p className="text-base font-semibold text-muted-foreground mb-1">
+                        Sin resultados
+                      </p>
+                      <p>
+                        No hay animales que coincidan con los filtros actuales.
+                      </p>
                       {hasFilter && (
-                        <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="mt-3"
+                          onClick={clearAll}
+                        >
                           Limpiar filtros
                         </Button>
                       )}
@@ -801,32 +1238,44 @@ function AnimalesContent() {
                   </td>
                 </tr>
               )}
-              {filtered.map(r => (
+              {filtered.map((r) => (
                 <tr
                   key={r.id}
                   className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
                 >
-                  <td className="px-4 py-4 font-mono text-[12.5px] text-muted-foreground whitespace-nowrap">{r.id}</td>
-                  <td className="px-4 py-4 font-semibold text-foreground">{r.nombre}</td>
+                  <td className="px-4 py-4 font-mono text-[12.5px] text-muted-foreground whitespace-nowrap">
+                    {r.id}
+                  </td>
+                  <td className="px-4 py-4 font-semibold text-foreground">
+                    {r.nombre}
+                  </td>
                   <td className="px-4 py-4 leading-snug">
                     <p className="text-sm text-foreground">{r.tipo}</p>
                     <p className="text-xs text-muted-foreground">{r.raza}</p>
                   </td>
-                  <td className="hidden lg:table-cell px-4 py-4 text-sm whitespace-nowrap">{fmtDate(r.nacimiento)}</td>
-                  <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">{r.peso} kg</td>
-                  <td className="px-4 py-4"><HealthBadge value={r.salud} /></td>
-                  <td className="hidden lg:table-cell px-4 py-4 text-sm">{r.ubicacion}</td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm whitespace-nowrap">
+                    {fmtDate(r.nacimiento)}
+                  </td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">
+                    {r.peso} kg
+                  </td>
+                  <td className="px-4 py-4">
+                    <HealthBadge value={r.salud} />
+                  </td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm">
+                    {r.ubicacion}
+                  </td>
                   <td className="px-4 py-4 text-right whitespace-nowrap">
                     <button
                       title="Editar"
-                      onClick={() => setModal({ kind: 'edit', row: r })}
+                      onClick={() => setModal({ kind: "edit", row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
                     >
                       <Icon name="pencil" size={15} />
                     </button>
                     <button
                       title="Eliminar"
-                      onClick={() => setModal({ kind: 'delete', row: r })}
+                      onClick={() => setModal({ kind: "delete", row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
                     >
                       <Icon name="trash-2" size={15} />
@@ -846,7 +1295,12 @@ function AnimalesContent() {
               : `Mostrando ${filtered.length} de ${data.length}`}
           </span>
           {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconLeft={<Icon name="x" size={13} />}
+              onClick={clearAll}
+            >
               Limpiar todos los filtros
             </Button>
           )}
@@ -859,64 +1313,102 @@ function AnimalesContent() {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}
         >
-          {modal.kind === 'import' && (
+          {modal.kind === "import" && (
             <ImportCSVModal
-              existingIds={data.map(r => r.id)}
+              existingIds={data.map((r) => r.id)}
               onCancel={() => setModal(null)}
-              onImport={rows => {
-                setData(d => [...rows, ...d])
-                setModal(null)
-                showToast(`${rows.length} ${rows.length === 1 ? 'animal importado' : 'animales importados'}`)
+              onImport={(rows) => {
+                setData((d) => [...rows, ...d]);
+                setModal(null);
+                showToast(
+                  `${rows.length} ${rows.length === 1 ? "animal importado" : "animales importados"}`,
+                );
               }}
             />
           )}
 
-          {modal.kind !== 'import' && (
+          {modal.kind !== "import" && (
             <div
               className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up"
-              onClick={e => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
-              {(modal.kind === 'new' || modal.kind === 'edit') && (
+              {(modal.kind === "new" || modal.kind === "edit") && (
                 <AnimalForm
-                  title={modal.kind === 'new' ? 'Nuevo animal' : `Editar ${modal.row.nombre}`}
-                  sub={modal.kind === 'new' ? 'Completa los datos del animal a registrar.' : 'Modifica los campos y guarda los cambios.'}
-                  initial={modal.kind === 'edit' ? modal.row : undefined}
+                  title={
+                    modal.kind === "new"
+                      ? "Nuevo animal"
+                      : `Editar ${modal.row.nombre}`
+                  }
+                  sub={
+                    modal.kind === "new"
+                      ? "Completa los datos del animal a registrar."
+                      : "Modifica los campos y guarda los cambios."
+                  }
+                  initial={modal.kind === "edit" ? modal.row : undefined}
                   onCancel={() => setModal(null)}
-                  onSave={row => {
-                    if (modal.kind === 'new') {
-                      if (data.some(r => r.id === row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
-                      setData(d => [row, ...d]); setModal(null); showToast(`${row.nombre} agregado`)
+                  onSave={async (row) => {
+                    if (modal.kind === "new") {
+                      try {
+                        await create(row);
+                        setModal(null);
+                        showToast(`${row.nombre} agregado`);
+                      } catch (e) {
+                        showToast(
+                          e instanceof Error ? e.message : String(e),
+                          "error",
+                        );
+                      }
                     } else {
-                      const orig = modal.row
-                      if (data.some(r => r.id === row.id && r.id !== orig.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
-                      setData(d => d.map(r => r.id === orig.id ? row : r)); setModal(null); showToast(`${row.nombre} actualizado`)
+                      try {
+                        await update(row);
+                        setModal(null);
+                        showToast(`${row.nombre} actualizado`);
+                      } catch (e) {
+                        showToast(
+                          e instanceof Error ? e.message : String(e),
+                          "error",
+                        );
+                      }
                     }
                   }}
                 />
               )}
 
-              {modal.kind === 'delete' && (
+              {modal.kind === "delete" && (
                 <>
                   <div className="px-6 py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar animal</h2>
-                    <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+                      Eliminar animal
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Esta acción no se puede deshacer.
+                    </p>
                   </div>
                   <div className="px-6 py-5 flex-1">
                     <p className="text-sm">
-                      ¿Seguro que quieres eliminar{' '}
-                      <strong>{modal.row.nombre}</strong> ({modal.row.id}) del registro?
+                      ¿Seguro que quieres eliminar{" "}
+                      <strong>{modal.row.nombre}</strong> ({modal.row.id}) del
+                      registro?
                     </p>
                   </div>
                   <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
+                    <Button variant="secondary" onClick={() => setModal(null)}>
+                      Cancelar
+                    </Button>
                     <Button
                       variant="danger"
                       iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={() => {
-                        const { nombre, id } = modal.row
-                        setData(d => d.filter(r => r.id !== id))
-                        setModal(null)
-                        showToast(`${nombre} eliminado`)
+                      onClick={async () => {
+                        try {
+                          await remove(modal.row._uuid);
+                          setModal(null);
+                          showToast(`${modal.row.nombre} eliminado`);
+                        } catch (e) {
+                          showToast(
+                            e instanceof Error ? e.message : String(e),
+                            "error",
+                          );
+                        }
                       }}
                     >
                       Eliminar
@@ -932,17 +1424,22 @@ function AnimalesContent() {
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (
         <div className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[200] pointer-events-none">
-          <div className={cn(
-            'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
-            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-          )}>
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+          <div
+            className={cn(
+              "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up",
+              toast.kind === "error" ? "bg-destructive-900" : "bg-primary-800",
+            )}
+          >
+            <Icon
+              name={toast.kind === "error" ? "triangle-alert" : "check"}
+              size={16}
+            />
             {toast.text}
           </div>
         </div>
       )}
     </div>
-  )
+  );
 }
 
 // ── Export ─────────────────────────────────────────────────────────────────
@@ -951,5 +1448,5 @@ export function AnimalesPage() {
     <AppLayout activeNav="animales">
       <AnimalesContent />
     </AppLayout>
-  )
+  );
 }

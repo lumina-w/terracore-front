@@ -1,0 +1,23 @@
+export type BackendAnimal = {
+  id: string;
+  code: string;
+  name: string;
+  type: 'bovino' | 'porcino' | 'ovino' | 'caprino' | 'equino' | 'avicola' | 'otro';
+  breed: string;
+  birth_date: string | null;
+  weight_kg: string | null;
+  health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido';
+  location: string;
+};
+
+export type Animal = {
+  _uuid: string;
+  id: string;
+  nombre: string;
+  tipo: 'Bovino' | 'Porcino' | 'Ovino' | 'Caprino' | 'Equino' | 'Avícola' | 'Otro';
+  raza: string;
+  nacimiento: string;
+  peso: number;
+  salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido';
+  ubicacion: string;
+};

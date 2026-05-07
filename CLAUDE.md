@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm run dev        # Vite dev server (http://localhost:5173)
+npm run build      # tsc -b && vite build
+npm run lint       # ESLint flat config
+npm run preview    # Preview built dist/
+```
+
+## Architecture
+
+**Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7
+
+**API proxy:** Dev `/api` → `http://192.168.25.239:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+
+### Routing & Auth
+
+`App.tsx` holds all routes. Two guards:
+- `ProtectedRoute` — requires `token` from `useAuth()`, else redirects to `/login`
+- `PublicRoute` — redirects to `/dashboard` if already authenticated
+
+All protected routes render inside `AppLayout` (sidebar + header).
+
+Auth tokens stored in localStorage as `tc_access` and `tc_refresh`. `getAuthHeader()` from `src/services/auth.ts` returns the `Authorization: Bearer` header — use it in every fetch call.
+
+### Feature Module Pattern
+
+Each feature lives in `src/features/<name>/`:
+```
+animales/
+├── animales-page.tsx    # Page component
+├── animalesService.ts   # Fetch functions (getAnimales, createAnimal, etc.)
+└── types.ts             # Animal, BackendAnimal interfaces
+```
+
+Services use direct `fetch` (no Axios). Include `fromBackend()` / `toBackend()` mappers for field name translation between frontend and Django API.
+
+State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component. Hook exposes `{ data, loading, error, create, update, remove }`.
+
+### Adding a Feature
+
+1. Create `src/features/<name>/` with page, service, types
+2. Add `src/hooks/use<Name>.ts` for state + CRUD
+3. Add route in `App.tsx` wrapped in `ProtectedRoute`
+4. Add nav link in `src/components/layout/SidebarNav.tsx`
+
+### Styling
+
+Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.
