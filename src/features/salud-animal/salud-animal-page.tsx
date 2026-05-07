@@ -631,38 +631,10 @@ function AlertasTab({ historial }: { historial: VacunaRecord[] }) {
               Próximas vacunaciones — 30 días ({upcoming.length})
             </h3>
           </div>
-          <div className="border-l-2 border-border ml-4">
-            {upcoming.map((r) => {
-              const a = animalById(r.animalId);
-              const parts = fmtShort(r.proxima).split(" ");
-              const day = parts[0] ?? "—";
-              const mon = parts[1] ?? "";
-              return (
-                <div
-                  key={r.id}
-                  className="flex items-center gap-4 py-4 border-b border-border last:border-0"
-                >
-                  <div className="w-3 h-3 rounded-full border-2 border-muted-foreground shrink-0 -ml-[25px]" />
-                  <div className="w-10 text-center shrink-0">
-                    <p className="font-bold text-sm text-foreground leading-none">
-                      {day}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{mon}</p>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {r.vacuna}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {a.nombre} · {a.id} · {a.especie}
-                    </p>
-                  </div>
-                  <span className="text-xs text-muted-foreground shrink-0 whitespace-nowrap">
-                    {r.rel.text}
-                  </span>
-                </div>
-              );
-            })}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {upcoming.map((r) => (
+              <VacunaAlertCard key={r.id} row={r} kind="upcoming" />
+            ))}
           </div>
         </section>
       )}
@@ -796,9 +768,9 @@ function HistorialTab({
       </div>
 
       {/* Mobile card list — hidden on lg+ */}
-      <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="lg:hidden space-y-3">
         {filtered.length === 0 ? (
-          <div className="col-span-full py-16 px-5 text-center text-sm text-muted-foreground">
+          <div className="py-16 px-5 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
             <p>No hay registros que coincidan con los filtros actuales.</p>
             {hasFilter && (
@@ -834,7 +806,9 @@ function HistorialTab({
                   </div>
                   <ResultadoBadge value={r.resultado} />
                 </div>
-                <p className="text-sm font-medium text-foreground">{r.vacuna}</p>
+                <p className="text-sm font-medium text-foreground">
+                  {r.vacuna}
+                </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
                   <div>
                     <span className="text-muted-foreground">Aplicada: </span>
@@ -881,7 +855,7 @@ function HistorialTab({
             );
           })
         )}
-        <div className="col-span-full flex items-center justify-between px-2 py-3 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between px-2 py-3 text-xs text-muted-foreground">
           <span>
             {filtered.length === historial.length
               ? `${historial.length} registros en total`
