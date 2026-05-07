@@ -22,6 +22,7 @@ import {
 } from "@/services/auth";
 
 // ── preserved, not rendered ─────────────────────────────────────────
+/* eslint-disable @typescript-eslint/no-unused-vars */
 function useCountUp(target: number, duration = 1400) {
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -51,6 +52,7 @@ function StatItem({ target, prefix = "", suffix = "", label }: {
     </div>
   );
 }
+/* eslint-enable @typescript-eslint/no-unused-vars */
 // ────────────────────────────────────────────────────────────────────
 
 function useLiveClock() {
@@ -100,8 +102,6 @@ const TermsLabel = () => (
     </a>
   </>
 );
-
-const PASSWORD_HINT = "Mínimo 8 caracteres, incluye letras y al menos un número.";
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -225,7 +225,14 @@ export function LoginPage() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [loginSuccess, setLoginSuccess] = useState<string | null>(null);
+  const [loginSuccess, setLoginSuccess] = useState<string | null>(() => {
+    const flag = sessionStorage.getItem("resetSuccess");
+    if (flag) {
+      sessionStorage.removeItem("resetSuccess");
+      return "Contraseña actualizada. Inicia sesión para continuar.";
+    }
+    return null;
+  });
 
   // Signup
   const [fullName, setFullName] = useState("");
@@ -250,14 +257,7 @@ export function LoginPage() {
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false);
 
-  useEffect(() => {
-    const flag = sessionStorage.getItem("resetSuccess");
-    if (flag) {
-      setLoginSuccess("Contraseña actualizada. Inicia sesión para continuar.");
-      sessionStorage.removeItem("resetSuccess");
-    }
-  }, []);
-
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const handleGoogleLogin = async (idToken: string) => {
     setGoogleError(null);
     try {
