@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react'
+import type { LoteProd, SupplyItem } from '@/features/produccion/types'
+import { useProduccion } from '@/hooks/useProduccion'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,19 +9,6 @@ import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-interface LoteProd {
-  id: string
-  fecha: string
-  producto: string
-  cantidad: number
-  unidad: string
-  insumos: string
-  responsable: string
-  horas: number | null
-  costo: number | null
-  notas: string
-}
-
 interface BarBucket {
   label: string
   segments: Record<string, number>
@@ -51,7 +40,7 @@ type ModalState =
 
 type LoteDraft = {
   id: string; fecha: string; producto: string; cantidad: string
-  unidad: string; insumos: string; responsable: string
+  unidad: string; supplies: Array<{ name: string; quantity: string; unit: string }>; responsable: string
   horas: string; costo: string; notas: string
 }
 
@@ -78,33 +67,6 @@ const PROD_COLORS: Record<string, string> = {
 const CSV_HEADERS = [
   'Lote', 'Fecha', 'Producto', 'Cantidad', 'Unidad',
   'Insumos', 'Responsable', 'Horas', 'Costo', 'Notas',
-]
-
-// ── Seed data ──────────────────────────────────────────────────────────────────
-const SEED: LoteProd[] = [
-  { id: 'CTL-2026-04-04', fecha: '2026-04-28', producto: 'Cultivo',    cantidad: 880,  unidad: 'kg',       insumos: 'Fertilizante 20kg, fungicida 2kg',             responsable: 'Javier Rueda',    horas: 8,   costo: 420000, notas: 'Cosecha de tomate cherry' },
-  { id: 'LCH-2026-04-12', fecha: '2026-04-22', producto: 'Leche',      cantidad: 185,  unidad: 'L',        insumos: 'Concentrado lechero 46kg, sal 4kg',             responsable: 'Hernán Quintero', horas: 4.5, costo: 92000,  notas: 'Ordeño matutino lote 12' },
-  { id: 'LCH-2026-04-11', fecha: '2026-04-21', producto: 'Leche',      cantidad: 178,  unidad: 'L',        insumos: 'Concentrado 45kg, sal 3kg',                     responsable: 'Hernán Quintero', horas: 4.5, costo: 89000,  notas: '' },
-  { id: 'LCH-2025-11-24', fecha: '2026-04-21', producto: 'Leche',      cantidad: 1050, unidad: 'L',        insumos: 'Concentrado lechero 18%, sal mineralizada 8kg', responsable: 'Carlos Mendoza',  horas: 12,  costo: 510000, notas: 'Lote consolidado' },
-  { id: 'HUE-2025-12-06', fecha: '2026-04-17', producto: 'Huevos',     cantidad: 45,   unidad: 'unidades', insumos: 'Concentrado ponedoras 8kg',                     responsable: 'Marta Sánchez',   horas: 1,   costo: 32000,  notas: 'Galpón A' },
-  { id: 'LCH-2026-01-01', fecha: '2026-04-14', producto: 'Leche',      cantidad: 130,  unidad: 'L',        insumos: 'Concentrado 38kg',                              responsable: 'Hernán López',    horas: 4.5, costo: 71000,  notas: '' },
-  { id: 'LCH-2026-01-12', fecha: '2026-04-10', producto: 'Leche',      cantidad: 163,  unidad: 'L',        insumos: 'Concentrado 44kg, sal 2kg',                     responsable: 'Hernán Suárez',   horas: 4.5, costo: 84000,  notas: '' },
-  { id: 'HUE-2026-04-05', fecha: '2026-04-08', producto: 'Huevos',     cantidad: 38,   unidad: 'unidades', insumos: 'Concentrado ponedoras 7kg',                     responsable: 'Marta Sánchez',   horas: 1,   costo: 29000,  notas: '' },
-  { id: 'QSO-2026-04-02', fecha: '2026-04-05', producto: 'Queso',      cantidad: 22,   unidad: 'kg',       insumos: 'Leche 220L, cuajo 200ml, sal 1kg',              responsable: 'Lucía Ramírez',   horas: 6,   costo: 145000, notas: 'Queso campesino' },
-  { id: 'CTL-2026-04-01', fecha: '2026-04-02', producto: 'Cultivo',    cantidad: 540,  unidad: 'kg',       insumos: 'Fertilizante 14kg',                             responsable: 'Javier Rueda',    horas: 7,   costo: 280000, notas: '' },
-  { id: 'LCH-2026-03-28', fecha: '2026-03-28', producto: 'Leche',      cantidad: 175,  unidad: 'L',        insumos: 'Concentrado 44kg',                              responsable: 'Hernán Quintero', horas: 4.5, costo: 88000,  notas: '' },
-  { id: 'MIE-2026-03-24', fecha: '2026-03-24', producto: 'Miel',       cantidad: 18,   unidad: 'kg',       insumos: '—',                                             responsable: 'Andrés Pérez',    horas: 3,   costo: 60000,  notas: 'Cosecha colmena 4' },
-  { id: 'LCH-2026-03-22', fecha: '2026-03-22', producto: 'Leche',      cantidad: 168,  unidad: 'L',        insumos: 'Concentrado 42kg',                              responsable: 'Hernán López',    horas: 4.5, costo: 86000,  notas: '' },
-  { id: 'HUE-2026-03-15', fecha: '2026-03-15', producto: 'Huevos',     cantidad: 42,   unidad: 'unidades', insumos: 'Concentrado ponedoras 8kg',                     responsable: 'Marta Sánchez',   horas: 1,   costo: 31000,  notas: '' },
-  { id: 'CTL-2026-03-10', fecha: '2026-03-10', producto: 'Cultivo',    cantidad: 320,  unidad: 'kg',       insumos: 'Fertilizante 8kg, fungicida 1kg',               responsable: 'Javier Rueda',    horas: 6,   costo: 175000, notas: '' },
-  { id: 'LCH-2026-03-08', fecha: '2026-03-08', producto: 'Leche',      cantidad: 162,  unidad: 'L',        insumos: 'Concentrado 42kg',                              responsable: 'Carlos Mendoza',  horas: 4.5, costo: 82000,  notas: '' },
-  { id: 'FRU-2026-03-05', fecha: '2026-03-05', producto: 'Frutas',     cantidad: 124,  unidad: 'kg',       insumos: 'Cajas 12 unidades',                             responsable: 'Lucía Ramírez',   horas: 5,   costo: 95000,  notas: 'Naranja Valencia' },
-  { id: 'LCH-2026-03-01', fecha: '2026-03-01', producto: 'Leche',      cantidad: 158,  unidad: 'L',        insumos: 'Concentrado 41kg',                              responsable: 'Hernán Quintero', horas: 4.5, costo: 80000,  notas: '' },
-  { id: 'HRT-2026-02-22', fecha: '2026-02-22', producto: 'Hortalizas', cantidad: 86,   unidad: 'kg',       insumos: 'Riego 3hr',                                     responsable: 'Javier Rueda',    horas: 4,   costo: 45000,  notas: 'Lechuga, espinaca' },
-  { id: 'LCH-2026-02-15', fecha: '2026-02-15', producto: 'Leche',      cantidad: 152,  unidad: 'L',        insumos: 'Concentrado 40kg',                              responsable: 'Hernán López',    horas: 4.5, costo: 78000,  notas: '' },
-  { id: 'HUE-2026-02-10', fecha: '2026-02-10', producto: 'Huevos',     cantidad: 36,   unidad: 'unidades', insumos: 'Concentrado ponedoras 7kg',                     responsable: 'Marta Sánchez',   horas: 1,   costo: 28000,  notas: '' },
-  { id: 'CFE-2026-02-05', fecha: '2026-02-05', producto: 'Café',       cantidad: 240,  unidad: 'kg',       insumos: 'Sacos 6 unidades',                              responsable: 'Andrés Pérez',    horas: 16,  costo: 380000, notas: 'Café pergamino seco' },
-  { id: 'LCH-2026-01-28', fecha: '2026-01-28', producto: 'Leche',      cantidad: 145,  unidad: 'L',        insumos: 'Concentrado 38kg',                              responsable: 'Carlos Mendoza',  horas: 4.5, costo: 75000,  notas: '' },
 ]
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -180,7 +142,7 @@ function rowsToCSV(rows: LoteProd[]) {
   const head = CSV_HEADERS.join(',')
   const body = rows.map(r => [
     r.id, r.fecha, r.producto, r.cantidad, r.unidad,
-    r.insumos || '', r.responsable || '',
+    formatSupplies(r.suppliesUsed), r.responsable || '',
     r.horas != null ? r.horas : '',
     r.costo != null ? r.costo : '',
     r.notas || '',
@@ -214,6 +176,11 @@ function downloadFile(filename: string, content: string) {
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   document.body.appendChild(a); a.click(); document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function formatSupplies(supplies: SupplyItem[]): string {
+  if (!supplies || supplies.length === 0) return '—'
+  return supplies.map(s => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
 }
 
 // ── BarChart (SVG) ─────────────────────────────────────────────────────────────
@@ -669,12 +636,17 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
     ? {
         id: initial.id, fecha: initial.fecha, producto: initial.producto,
         cantidad: String(initial.cantidad), unidad: initial.unidad,
-        insumos: initial.insumos, responsable: initial.responsable,
+        supplies: initial.suppliesUsed.map(s => ({
+          name: s.name,
+          quantity: String(s.quantity),
+          unit: s.unit,
+        })),
+        responsable: initial.responsable,
         horas: initial.horas != null ? String(initial.horas) : '',
         costo: initial.costo != null ? String(initial.costo) : '',
         notas: initial.notas,
       }
-    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', insumos: '', responsable: '', horas: '', costo: '', notas: '' })
+    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [], responsable: '', horas: '', costo: '', notas: '' })
 
   const [showCustomProd, setShowCustomProd] = useState(
     () => initial ? !PRODUCTOS_BASE.includes(initial.producto) : false
@@ -758,11 +730,63 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
               </span>
             </div>
           )}
-          <div className="col-span-2">
-            {row('Insumos consumidos',
-              <input className={fldCls} placeholder="Ej. Concentrado lechero 45kg, sal 3kg"
-                value={draft.insumos} onChange={e => set('insumos', e.target.value)} />
-            )}
+          <div className="col-span-2 flex flex-col gap-1.5">
+            <label className={lblCls}>Insumos consumidos</label>
+            <div className="flex flex-col gap-2">
+              {draft.supplies.map((s, i) => (
+                <div key={i} className="flex gap-2 items-center">
+                  <input
+                    className={cn(fldCls, 'flex-1')}
+                    placeholder="Nombre del insumo"
+                    value={s.name}
+                    onChange={e => {
+                      const next = [...draft.supplies]
+                      next[i] = { ...next[i], name: e.target.value }
+                      set('supplies', next as unknown as string)
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={cn(fldCls, 'w-24')}
+                    placeholder="Cant."
+                    value={s.quantity}
+                    onChange={e => {
+                      const next = [...draft.supplies]
+                      next[i] = { ...next[i], quantity: e.target.value }
+                      set('supplies', next as unknown as string)
+                    }}
+                  />
+                  <input
+                    className={cn(fldCls, 'w-20')}
+                    placeholder="Und."
+                    value={s.unit}
+                    onChange={e => {
+                      const next = [...draft.supplies]
+                      next[i] = { ...next[i], unit: e.target.value }
+                      set('supplies', next as unknown as string)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      set('supplies', draft.supplies.filter((_, j) => j !== i) as unknown as string)
+                    }}
+                    className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
+                  >
+                    <Icon name="x" size={14} />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => set('supplies', [...draft.supplies, { name: '', quantity: '', unit: '' }] as unknown as string)}
+                className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
+              >
+                <Icon name="plus" size={13} /> Agregar insumo
+              </button>
+            </div>
           </div>
           {row('Responsable',
             <input className={fldCls} placeholder="Nombre del operario"
@@ -788,9 +812,17 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid}
           onClick={() => valid && onSave({
+            _uuid: initial?._uuid ?? '',
             id: draft.id.trim(), fecha: draft.fecha, producto: draft.producto.trim(),
             cantidad: Number(draft.cantidad) || 0, unidad: draft.unidad,
-            insumos: draft.insumos, responsable: draft.responsable,
+            suppliesUsed: draft.supplies
+              .filter(s => s.name.trim())
+              .map(s => ({
+                name: s.name.trim(),
+                quantity: Number(s.quantity) || 0,
+                unit: s.unit.trim() || 'unidad',
+              })),
+            responsable: draft.responsable,
             horas: draft.horas === '' ? null : Number(draft.horas),
             costo: draft.costo === '' ? null : Number(draft.costo),
             notas: draft.notas,
@@ -828,7 +860,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
       const hdr = rows[0].map(norm)
       const idx = (n: string) => hdr.indexOf(norm(n))
       const cId = idx('lote'), cFecha = idx('fecha'), cProd = idx('producto'), cCant = idx('cantidad')
-      const cUni = idx('unidad'), cIns = idx('insumos'), cResp = idx('responsable')
+      const cUni = idx('unidad'), cResp = idx('responsable')
       const cHor = idx('horas'), cCos = idx('costo'), cNot = idx('notas')
 
       const errors: string[] = []
@@ -847,12 +879,11 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         const producto = cProd >= 0 ? (r[cProd] || '').trim() : ''
         const cantidad = cCant >= 0 ? Number((r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0
         const unidad = cUni >= 0 ? (r[cUni] || 'unidades').trim() : 'unidades'
-        const insumos = cIns >= 0 ? (r[cIns] || '').trim() : ''
         const responsable = cResp >= 0 ? (r[cResp] || '').trim() : ''
         const horas = cHor >= 0 && r[cHor] !== '' ? Number(r[cHor]) || 0 : null
         const costo = cCos >= 0 && r[cCos] !== '' ? Number(r[cCos]) || 0 : null
         const notas = cNot >= 0 ? (r[cNot] || '').trim() : ''
-        const row: LoteProd = { id, fecha, producto, cantidad, unidad, insumos, responsable, horas, costo, notas }
+        const row: LoteProd = { _uuid: '', id, fecha, producto, cantidad, unidad, suppliesUsed: [], responsable, horas, costo, notas }
 
         if (!id || !fecha || !producto) invalid.push({ ...row, _ok: false, _error: 'Faltan campos requeridos', _line: i + 2 })
         else if (seen.has(id)) invalid.push({ ...row, _ok: false, _error: 'Lote duplicado', _line: i + 2 })
@@ -934,7 +965,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
                       <td className="px-2.5 py-1.5">{r.producto}</td>
                       <td className="px-2.5 py-1.5">{r.cantidad}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
-                      <td className="px-2.5 py-1.5">{r.insumos}</td>
+                      <td className="px-2.5 py-1.5">{formatSupplies(r.suppliesUsed)}</td>
                       <td className="px-2.5 py-1.5">{r.responsable}</td>
                       <td className="px-2.5 py-1.5">{r.horas ?? ''}</td>
                       <td className="px-2.5 py-1.5">{r.costo ?? ''}</td>
@@ -961,7 +992,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const [data, setData]             = useState<LoteProd[]>(SEED)
+  const { lotes: data, loading, error: fetchError, create, update, remove } = useProduccion()
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
@@ -1020,7 +1051,7 @@ function ProduccionContent() {
     let rows = data.slice()
     const q = query.trim().toLowerCase()
     if (q) rows = rows.filter(r =>
-      [r.id, r.producto, r.unidad, r.insumos, r.responsable, r.notas,
+      [r.id, r.producto, r.unidad, formatSupplies(r.suppliesUsed), r.responsable, r.notas,
        String(r.cantidad), String(r.horas), String(r.costo), fmtFecha(r.fecha)]
         .some(v => String(v || '').toLowerCase().includes(q))
     )
@@ -1165,6 +1196,9 @@ function ProduccionContent() {
 
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter }
 
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando producción…</div>
+  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
@@ -1178,7 +1212,7 @@ function ProduccionContent() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'import' })}>
+            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
             Importar CSV
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
@@ -1393,7 +1427,7 @@ function ProduccionContent() {
           </div>
         )}
         {filtered.map(r => (
-          <div key={r.id} className="bg-card border border-border rounded-lg p-4">
+          <div key={r._uuid} className="bg-card border border-border rounded-lg p-4">
             <div className="mb-2">
               <p className="font-mono text-xs font-medium text-foreground">{r.id}</p>
               <div className="mt-1.5">
@@ -1478,7 +1512,7 @@ function ProduccionContent() {
                 </tr>
               )}
               {filtered.map(r => (
-                <tr key={r.id} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]">
+                <tr key={r._uuid} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]">
                   <td className="px-4 py-3.5">
                     <span className="font-mono text-xs font-medium text-foreground">{r.id}</span>
                   </td>
@@ -1488,8 +1522,8 @@ function ProduccionContent() {
                     <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
                     <span className="text-xs text-muted-foreground">{r.unidad}</span>
                   </td>
-                  <td className="px-4 py-3.5 text-xs text-muted-foreground max-w-[260px] truncate hidden lg:table-cell" title={r.insumos}>
-                    {r.insumos || '—'}
+                  <td className="px-4 py-3.5 text-xs text-muted-foreground max-w-[260px] truncate hidden lg:table-cell" title={formatSupplies(r.suppliesUsed)}>
+                    {formatSupplies(r.suppliesUsed)}
                   </td>
                   <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.responsable || '—'}</td>
                   <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
@@ -1533,10 +1567,7 @@ function ProduccionContent() {
             <ImportProdModal
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
-              onImport={rows => {
-                setData(d => [...rows, ...d]); setModal(null)
-                showToast(`${rows.length} ${rows.length === 1 ? 'lote importado' : 'lotes importados'}`)
-              }}
+              onImport={_rows => { setModal(null) }}
             />
           ) : (
             <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
@@ -1547,12 +1578,9 @@ function ProduccionContent() {
                   sub="Registra un nuevo lote producido en tu finca."
                   productosCustom={productosDisponibles}
                   onCancel={() => setModal(null)}
-                  onSave={row => {
-                    if (data.some(r => r.id === row.id)) {
-                      showToast(`El lote ${row.id} ya existe`, 'error'); return
-                    }
-                    setData(d => [row, ...d]); setModal(null)
-                    showToast(`Lote ${row.id} agregado`)
+                  onSave={async row => {
+                    try { await create(row); setModal(null); showToast(`Lote ${row.id || 'nuevo'} agregado`) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                   }}
                 />
               )}
@@ -1563,12 +1591,9 @@ function ProduccionContent() {
                   initial={modal.row}
                   productosCustom={productosDisponibles}
                   onCancel={() => setModal(null)}
-                  onSave={row => {
-                    if (data.some(r => r.id === row.id && r.id !== modal.row.id)) {
-                      showToast(`El lote ${row.id} ya existe`, 'error'); return
-                    }
-                    setData(d => d.map(r => r.id === modal.row.id ? row : r))
-                    setModal(null); showToast(`Lote ${row.id} actualizado`)
+                  onSave={async row => {
+                    try { await update(row); setModal(null); showToast(`Lote ${row.id} actualizado`) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                   }}
                 />
               )}
@@ -1587,11 +1612,9 @@ function ProduccionContent() {
                   <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
                     <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
                     <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={() => {
-                        const { id } = modal.row
-                        setData(d => d.filter(r => r.id !== id))
-                        showToast(`Lote ${id} eliminado`)
-                        setModal(null)
+                      onClick={async () => {
+                        try { await remove(modal.row._uuid); setModal(null); showToast(`Lote ${modal.row.id} eliminado`) }
+                        catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
                       }}>
                       Eliminar
                     </Button>
