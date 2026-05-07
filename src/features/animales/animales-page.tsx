@@ -31,21 +31,21 @@ type ModalState =
 
 // ── Seed data ──────────────────────────────────────────────────────────────
 const SEED: Animal[] = [
-  { id: 'POR-008', nombre: 'Gordo',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-06-11', peso: 138, salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'POR-007', nombre: 'Chanchita', tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2026-01-06', peso: 95,  salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'POR-006', nombre: 'Negro',     tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '',           peso: 110, salud: 'Enfermo',        ubicacion: 'Porqueriza'   },
-  { id: 'POR-005', nombre: 'Gorda',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-01-22', peso: 145, salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'POR-004', nombre: 'Manchas',   tipo: 'Porcino', raza: 'Landrace',  nacimiento: '',           peso: 72,  salud: 'En tratamiento', ubicacion: 'Porqueriza'   },
-  { id: 'POR-003', nombre: 'Toño',      tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '2025-12-03', peso: 88,  salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'POR-002', nombre: 'Rosa',      tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-07-09', peso: 120, salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'POR-001', nombre: 'Chucho',    tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2025-02-04', peso: 98,  salud: 'Saludable',      ubicacion: 'Porqueriza'   },
-  { id: 'EQU-008', nombre: 'Pinto',     tipo: 'Equino',  raza: 'Paso fino', nacimiento: '',           peso: 410, salud: 'Saludable',      ubicacion: 'Caballeriza'  },
-  { id: 'EQU-007', nombre: 'Canela',    tipo: 'Equino',  raza: 'Criollo',   nacimiento: '2022-08-15', peso: 380, salud: 'En tratamiento', ubicacion: 'Caballeriza'  },
+  { id: 'POR-008', nombre: 'Gordo',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-06-11', peso: 138, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'POR-007', nombre: 'Chanchita', tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2026-01-06', peso: 95,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'POR-006', nombre: 'Negro',     tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '',           peso: 110, salud: 'Enfermo',        ubicacion: 'Porqueriza'    },
+  { id: 'POR-005', nombre: 'Gorda',     tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-01-22', peso: 145, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'POR-004', nombre: 'Manchas',   tipo: 'Porcino', raza: 'Landrace',  nacimiento: '',           peso: 72,  salud: 'En tratamiento', ubicacion: 'Porqueriza'    },
+  { id: 'POR-003', nombre: 'Toño',      tipo: 'Porcino', raza: 'Pietrain',  nacimiento: '2025-12-03', peso: 88,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'POR-002', nombre: 'Rosa',      tipo: 'Porcino', raza: 'Duroc',     nacimiento: '2025-07-09', peso: 120, salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'POR-001', nombre: 'Chucho',    tipo: 'Porcino', raza: 'Landrace',  nacimiento: '2025-02-04', peso: 98,  salud: 'Saludable',      ubicacion: 'Porqueriza'    },
+  { id: 'EQU-008', nombre: 'Pinto',     tipo: 'Equino',  raza: 'Paso fino', nacimiento: '',           peso: 410, salud: 'Saludable',      ubicacion: 'Caballeriza'   },
+  { id: 'EQU-007', nombre: 'Canela',    tipo: 'Equino',  raza: 'Criollo',   nacimiento: '2022-08-15', peso: 380, salud: 'En tratamiento', ubicacion: 'Caballeriza'   },
   { id: 'BOV-014', nombre: 'Chata',     tipo: 'Bovino',  raza: 'Holstein',  nacimiento: '2023-05-12', peso: 520, salud: 'Saludable',      ubicacion: 'Establo norte' },
   { id: 'BOV-013', nombre: 'Lola',      tipo: 'Bovino',  raza: 'Jersey',    nacimiento: '2024-03-21', peso: 445, salud: 'Saludable',      ubicacion: 'Establo norte' },
 ]
 
-const TIPOS     = ['Bovino', 'Porcino', 'Ovino', 'Equino', 'Aves', 'Caprino']
+const TIPOS       = ['Bovino', 'Porcino', 'Ovino', 'Equino', 'Aves', 'Caprino']
 const SALUDES: Salud[] = ['Saludable', 'En tratamiento', 'Enfermo']
 const UBICACIONES = ['Porqueriza', 'Caballeriza', 'Establo norte', 'Establo sur', 'Aprisco', 'Gallinero']
 const CSV_COLS    = ['ID', 'Nombre', 'Tipo', 'Raza', 'Nacimiento', 'Peso', 'Salud', 'Ubicacion']
@@ -230,15 +230,16 @@ interface ThSortableProps {
   openFilter: string | null
   setOpenFilter: (k: string | null) => void
   numeric?: boolean
+  className?: string
 }
 
 function ThSortable({
   col, label, sortKey, sortDir, onSort,
   filterKind, filterOpts, filterValue,
-  onFilterChange, openFilter, setOpenFilter, numeric,
+  onFilterChange, openFilter, setOpenFilter, numeric, className,
 }: ThSortableProps) {
-  const isActive = sortKey === col
-  const open     = openFilter === col
+  const isActive  = sortKey === col
+  const open      = openFilter === col
   const hasFilter = filterKind && (
     (filterKind === 'text'  && !!filterValue) ||
     (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
@@ -246,7 +247,7 @@ function ThSortable({
   )
 
   return (
-    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left')}>
+    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left', className)}>
       <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
         <button
           onClick={() => onSort(col)}
@@ -311,7 +312,7 @@ function AnimalForm({ title, sub, initial, onCancel, onSave }: AnimalFormProps) 
       ? { ...initial, peso: String(initial.peso) }
       : { id: '', nombre: '', tipo: 'Porcino', raza: '', nacimiento: '', peso: '', salud: 'Saludable', ubicacion: 'Porqueriza' },
   )
-  const set  = (k: keyof AnimalDraft, v: string) => setD(prev => ({ ...prev, [k]: v }))
+  const set   = (k: keyof AnimalDraft, v: string) => setD(prev => ({ ...prev, [k]: v }))
   const valid = d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim()
 
   const fieldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
@@ -401,13 +402,13 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   const [stage, setStage]   = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<ParseResult | null>(null)
   const [drag, setDrag]     = useState(false)
-  const fileRef = React.useRef<HTMLInputElement>(null)
+  const fileRef             = React.useRef<HTMLInputElement>(null)
 
   const handleFile = (file: File) => {
     const reader = new FileReader()
     reader.onload = () => {
-      const text   = String(reader.result || '')
-      const rows   = parseCSV(text)
+      const text = String(reader.result || '')
+      const rows = parseCSV(text)
       if (rows.length < 2) {
         setParsed({ filename: file.name, valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] })
         setStage('preview'); return
@@ -436,8 +437,8 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
           salud:      (cSal >= 0 ? (r[cSal] || 'Saludable').trim() : 'Saludable') as Salud,
           ubicacion:  cUbi >= 0 ? (r[cUbi] || '').trim() : '',
         }
-        if (!id || !nombre || !tipo)     invalid.push({ ...row, _error: 'Faltan campos requeridos', _line: i + 2 })
-        else if (seen.has(id))           invalid.push({ ...row, _error: 'ID duplicado',              _line: i + 2 })
+        if (!id || !nombre || !tipo)   invalid.push({ ...row, _error: 'Faltan campos requeridos', _line: i + 2 })
+        else if (seen.has(id))         invalid.push({ ...row, _error: 'ID duplicado',              _line: i + 2 })
         else { seen.add(id); valid.push(row) }
       })
       setParsed({ filename: file.name, valid, invalid, errors })
@@ -555,6 +556,45 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   )
 }
 
+// ── AnimalCard — mobile view ───────────────────────────────────────────────
+function AnimalCard({ r, onEdit, onDelete }: { r: Animal; onEdit: () => void; onDelete: () => void }) {
+  return (
+    <div className="bg-card border border-border rounded-lg p-4">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-foreground truncate">{r.nombre}</p>
+          <p className="text-xs text-muted-foreground">{r.tipo} · {r.raza}</p>
+        </div>
+        <HealthBadge value={r.salud} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5">
+        <span className="font-mono">{r.id}</span>
+        <span>·</span>
+        <span>{r.ubicacion}</span>
+        {r.nacimiento && <><span>·</span><span>{fmtDate(r.nacimiento)}</span></>}
+        <span>·</span>
+        <span>{r.peso} kg</span>
+      </div>
+      <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+        <button
+          onClick={onEdit}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+        >
+          <Icon name="pencil" size={13} />
+          Editar
+        </button>
+        <button
+          onClick={onDelete}
+          className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
+        >
+          <Icon name="trash-2" size={13} />
+          Eliminar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const [data, setData]           = useState<Animal[]>(SEED)
@@ -574,8 +614,7 @@ function AnimalesContent() {
   }
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
-
-  const clearAll = () => { setCols({}); setQuery(''); setTipo('all'); setSalud('all') }
+  const clearAll     = () => { setCols({}); setQuery(''); setTipo('all'); setSalud('all') }
 
   const filtered = useMemo(() => {
     let rows = data
@@ -625,37 +664,52 @@ function AnimalesContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
   return (
-    <div className="p-8 space-y-6">
-      {/* Filter popover backdrop — closes any open filter when clicking outside */}
+    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+      {/* Filter popover backdrop */}
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            onClick={() => setModal({ kind: 'import' })}>
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            iconLeft={<Icon name="upload" size={15} />}
+            className="hidden sm:inline-flex"
+            onClick={() => setModal({ kind: 'import' })}
+          >
             Importar CSV
           </Button>
-          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+          <Button
+            variant="secondary"
+            size="md"
+            iconLeft={<Icon name="download" size={15} />}
+            className="hidden sm:inline-flex"
             onClick={() => {
               triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
-            }}>
+            }}
+          >
             CSV
           </Button>
-          <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
-            onClick={() => setModal({ kind: 'new' })}>
+          <Button
+            variant="primary"
+            size="md"
+            iconLeft={<Icon name="plus" size={15} />}
+            className="w-full sm:w-auto justify-center"
+            onClick={() => setModal({ kind: 'new' })}
+          >
             Nuevo animal
           </Button>
         </div>
       </div>
 
       {/* ── Filter bar ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-[1fr_200px_200px] gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_160px] md:grid-cols-[1fr_200px_200px] gap-3 md:gap-3.5">
         <Input
           iconLeft={<Icon name="search" size={16} />}
           placeholder="Buscar nombre, ID o raza…"
@@ -674,7 +728,7 @@ function AnimalesContent() {
         <SelectNative
           value={saludFilter}
           onChange={setSalud}
-          className="h-9"
+          className="h-9 hidden md:block"
           options={[
             { value: 'all', label: 'Toda salud' },
             ...SALUDES.map(s => ({ value: s, label: s })),
@@ -682,8 +736,39 @@ function AnimalesContent() {
         />
       </div>
 
-      {/* ── Table ───────────────────────────────────────────────────────── */}
-      <div className="bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      {/* ── Mobile card list (< md) ──────────────────────────────────────── */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            <p className="text-base font-semibold mb-1">Sin resultados</p>
+            <p>No hay animales que coincidan con los filtros.</p>
+            {hasFilter && (
+              <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            {filtered.map(r => (
+              <AnimalCard
+                key={r.id}
+                r={r}
+                onEdit={() => setModal({ kind: 'edit', row: r })}
+                onDelete={() => setModal({ kind: 'delete', row: r })}
+              />
+            ))}
+            <p className="text-xs text-muted-foreground text-center pt-1">
+              {filtered.length === data.length
+                ? `${data.length} animales en total`
+                : `Mostrando ${filtered.length} de ${data.length}`}
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* ── Desktop / tablet table (md+) ─────────────────────────────────── */}
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -691,10 +776,10 @@ function AnimalesContent() {
                 <ThSortable col="id"         label="ID"          {...thProps} filterKind="text"  filterValue={colFilters['id']         ?? null} />
                 <ThSortable col="nombre"     label="Nombre"      {...thProps} filterKind="text"  filterValue={colFilters['nombre']     ?? null} />
                 <ThSortable col="tipo"       label="Tipo / Raza" {...thProps} filterKind="multi" filterOpts={TIPOS}       filterValue={colFilters['tipo']       ?? null} />
-                <ThSortable col="nacimiento" label="Nacimiento"  {...thProps} filterKind="text"  filterValue={colFilters['nacimiento'] ?? null} />
-                <ThSortable col="peso"       label="Peso"        {...thProps} filterKind="range" filterValue={colFilters['peso']       ?? null} numeric />
+                <ThSortable col="nacimiento" label="Nacimiento"  {...thProps} filterKind="text"  filterValue={colFilters['nacimiento'] ?? null} className="hidden lg:table-cell" />
+                <ThSortable col="peso"       label="Peso"        {...thProps} filterKind="range" filterValue={colFilters['peso']       ?? null} numeric className="hidden lg:table-cell" />
                 <ThSortable col="salud"      label="Salud"       {...thProps} filterKind="multi" filterOpts={SALUDES}     filterValue={colFilters['salud']      ?? null} />
-                <ThSortable col="ubicacion"  label="Ubicación"   {...thProps} filterKind="multi" filterOpts={UBICACIONES} filterValue={colFilters['ubicacion']  ?? null} />
+                <ThSortable col="ubicacion"  label="Ubicación"   {...thProps} filterKind="multi" filterOpts={UBICACIONES} filterValue={colFilters['ubicacion']  ?? null} className="hidden lg:table-cell" />
                 <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>
@@ -727,10 +812,10 @@ function AnimalesContent() {
                     <p className="text-sm text-foreground">{r.tipo}</p>
                     <p className="text-xs text-muted-foreground">{r.raza}</p>
                   </td>
-                  <td className="px-4 py-4 text-sm whitespace-nowrap">{fmtDate(r.nacimiento)}</td>
-                  <td className="px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">{r.peso} kg</td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm whitespace-nowrap">{fmtDate(r.nacimiento)}</td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">{r.peso} kg</td>
                   <td className="px-4 py-4"><HealthBadge value={r.salud} /></td>
-                  <td className="px-4 py-4 text-sm">{r.ubicacion}</td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm">{r.ubicacion}</td>
                   <td className="px-4 py-4 text-right whitespace-nowrap">
                     <button
                       title="Editar"
@@ -771,7 +856,7 @@ function AnimalesContent() {
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-primary-900/40"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}
         >
           {modal.kind === 'import' && (
@@ -846,7 +931,7 @@ function AnimalesContent() {
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[200] pointer-events-none">
           <div className={cn(
             'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
             toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
