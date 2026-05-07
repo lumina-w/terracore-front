@@ -37,6 +37,12 @@ const navGroups: NavGroup[] = [
       { key: 'salud',      label: 'Salud Animal', icon: 'stethoscope', href: '/salud-animal' },
     ],
   },
+  {
+    label: 'Administración',
+    items: [
+      { key: 'usuarios', label: 'Usuarios', icon: 'users', href: '/usuarios' },
+    ],
+  },
 ]
 
 export interface SidebarNavProps {
