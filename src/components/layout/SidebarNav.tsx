@@ -1,64 +1,93 @@
-import React, { useState } from 'react'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { Icon } from '@/components/ui/icon'
+import React, { useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
+import { useAuth } from "@/context/auth-context";
+import { logoutUser } from "@/services/auth";
 
 interface NavItem {
-  key: string
-  label: string
-  icon: string
-  href: string
+  key: string;
+  label: string;
+  icon: string;
+  href: string;
 }
 
 interface NavGroup {
-  label: string
-  items: NavItem[]
+  label: string;
+  items: NavItem[];
 }
 
 const navGroups: NavGroup[] = [
   {
-    label: 'General',
+    label: "General",
     items: [
-      { key: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', href: '/dashboard' },
+      {
+        key: "dashboard",
+        label: "Dashboard",
+        icon: "layout-dashboard",
+        href: "/dashboard",
+      },
     ],
   },
   {
-    label: 'Inventario',
+    label: "Inventario",
     items: [
-      { key: 'animales',     label: 'Animales',     icon: 'beef',    href: '/animales' },
-      { key: 'insumos',      label: 'Insumos',      icon: 'package', href: '/insumos' },
-      { key: 'herramientas', label: 'Herramientas', icon: 'wrench',  href: '/herramientas' },
+      { key: "animales", label: "Animales", icon: "beef", href: "/animales" },
+      { key: "insumos", label: "Insumos", icon: "package", href: "/insumos" },
+      {
+        key: "herramientas",
+        label: "Herramientas",
+        icon: "wrench",
+        href: "/herramientas",
+      },
     ],
   },
   {
-    label: 'Operaciones',
+    label: "Operaciones",
     items: [
-      { key: 'produccion', label: 'Producción',   icon: 'trending-up', href: '/produccion' },
-      { key: 'salud',      label: 'Salud Animal', icon: 'stethoscope', href: '/salud-animal' },
+      {
+        key: "produccion",
+        label: "Producción",
+        icon: "trending-up",
+        href: "/produccion",
+      },
+      {
+        key: "salud",
+        label: "Salud Animal",
+        icon: "stethoscope",
+        href: "/salud-animal",
+      },
     ],
   },
   {
-    label: 'Administración',
+    label: "Administración",
     items: [
-      { key: 'usuarios', label: 'Usuarios', icon: 'users', href: '/usuarios' },
+      { key: "usuarios", label: "Usuarios", icon: "users", href: "/usuarios" },
     ],
   },
-]
+];
 
 export interface SidebarNavProps {
-  activeNav?: string
-  mobileOpen?: boolean
-  onMobileClose?: () => void
+  activeNav?: string;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 export function SidebarNav({
-  activeNav = 'dashboard',
+  activeNav = "dashboard",
   mobileOpen = false,
   onMobileClose,
 }: SidebarNavProps) {
   const [expanded, setExpanded] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
-  )
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
+  );
+
+  const { logout } = useAuth();
+  async function handleLogout() {
+    await logoutUser();
+    logout();
+    window.location.href = "/login";
+  }
 
   return (
     <aside
@@ -196,6 +225,7 @@ export function SidebarNav({
           <button
             type="button"
             aria-label="Cerrar sesión"
+            onClick={handleLogout}
             className="text-sidebar-muted hover:text-sidebar-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
           >
             <Icon name="log-out" size={15} strokeWidth={1.75} />
