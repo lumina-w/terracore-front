@@ -171,6 +171,34 @@ export async function resetPassword(
   return body;
 }
 
+export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<Response> {
+  const headers = { ...(init?.headers ?? {}), ...getAuthHeader() }
+  let res = await fetch(input, { ...init, headers })
+  if (res.status === 401) {
+    const refresh = localStorage.getItem('tc_refresh')
+    if (refresh) {
+      const refreshRes = await fetch(`${BASE_URL}/auth/refresh/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh }),
+      })
+      if (refreshRes.ok) {
+        const { access } = await refreshRes.json()
+        localStorage.setItem('tc_access', access)
+        const retryHeaders = { ...(init?.headers ?? {}), ...getAuthHeader() }
+        res = await fetch(input, { ...init, headers: retryHeaders })
+      } else {
+        clearTokens()
+        window.location.href = '/login'
+      }
+    } else {
+      clearTokens()
+      window.location.href = '/login'
+    }
+  }
+  return res
+}
+
 export async function logoutUser(): Promise<void> {
   const refresh = localStorage.getItem("tc_refresh");
   const headers = { "Content-Type": "application/json", ...getAuthHeader() };

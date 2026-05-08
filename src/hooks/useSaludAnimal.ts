@@ -4,7 +4,7 @@ import {
   getVacunas, getAnimalesSalud,
   createVacuna, updateVacuna, deleteVacuna,
 } from '@/features/salud-animal/saludService'
-import { getUsuarios } from '@/features/usuarios/usuariosService'
+import { getAuthHeader } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 
 export function useSaludAnimal() {
@@ -18,14 +18,15 @@ export function useSaludAnimal() {
     setLoading(true)
     setError(null)
     try {
-      const [vacunasData, animalesData, usuariosData] = await Promise.all([
+      const [vacunasData, animalesData, vetsRaw] = await Promise.all([
         getVacunas(),
         getAnimalesSalud(),
-        getUsuarios(),
+        fetch('/api/v1/auth/users/?job_title=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
       ])
+      const vetsData: Usuario[] = Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? [])
       setVacunas(vacunasData)
       setAnimales(animalesData)
-      setVets(usuariosData.filter(u => u.rol === 'Colaborador'))
+      setVets(vetsData)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setVacunas([])
