@@ -264,37 +264,19 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave, now }: {
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          <Field label="ID">
-            <input className={fldCls} placeholder="USR-010"
-              value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />
+
+          {/* Fila 1 */}
+          <Field label="Nombre completo">
+            <input className={fldCls} placeholder="Ej. Carlos Mejía"
+              value={d.nombre} onChange={e => set('nombre', e.target.value)} />
           </Field>
-          <Field label="Estado">
-            <div className="relative">
-              <select
-                value={d.activo ? '1' : '0'}
-                onChange={e => set('activo', e.target.value === '1')}
-                className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}
-              >
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-              </select>
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                <Icon name="chevron-down" size={14} />
-              </span>
-            </div>
+
+          <Field label="Cargo en la finca">
+            <input className={fldCls} placeholder="Ej. Veterinario, Capataz"
+              value={d.cargo} onChange={e => set('cargo', e.target.value)} />
           </Field>
-          <div className="col-span-2">
-            <Field label="Nombre completo">
-              <input className={fldCls} placeholder="Ej. Carlos Mejía"
-                value={d.nombre} onChange={e => set('nombre', e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-span-2">
-            <Field label="Cargo en la finca">
-              <input className={fldCls} placeholder="Ej. Veterinario, Capataz, Obrero"
-                value={d.cargo} onChange={e => set('cargo', e.target.value)} />
-            </Field>
-          </div>
+
+          {/* Fila 2 */}
           <Field label="Correo electrónico">
             <div className="flex flex-col gap-1">
               <input
@@ -307,37 +289,62 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave, now }: {
               )}
             </div>
           </Field>
+
           <Field label="Teléfono">
             <input className={fldCls} placeholder="+57 300 000 0000"
               value={d.telefono} onChange={e => set('telefono', e.target.value)} />
           </Field>
-          <div className="col-span-2">
-            <Field label="Rol">
-              <div className="flex flex-col gap-1.5">
-                <div className="relative">
-                  <select
-                    value={d.rol}
-                    onChange={e => set('rol', e.target.value as Rol)}
-                    className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}
-                  >
-                    {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                    <Icon name="chevron-down" size={14} />
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[d.rol]}</span>
+
+          {/* Fila 3 */}
+          <Field label="ID">
+            <input className={fldCls} placeholder="USR-010"
+              value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />
+          </Field>
+
+          <Field label="Rol">
+            <div className="flex flex-col gap-1.5">
+              <div className="relative">
+                <select value={d.rol} onChange={e => set('rol', e.target.value as Rol)}
+                  className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
+                  {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <Icon name="chevron-down" size={14} />
+                </span>
               </div>
-            </Field>
-          </div>
+              <span className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[d.rol]}</span>
+            </div>
+          </Field>
+
+          {/* Fila 4 */}
           <Field label="Fecha de ingreso">
             <input className={fldCls} type="date"
               value={d.ingreso} onChange={e => set('ingreso', e.target.value)} />
           </Field>
+
           <Field label="Último acceso">
-            <input className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
+            <input
+              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
               disabled value={ua ? ua.abs : '—'} readOnly />
           </Field>
+
+          {/* Estado — col completo */}
+          <div className="col-span-2">
+            <Field label="Estado">
+              <div className="relative w-full">
+                <select value={d.activo ? '1' : '0'}
+                  onChange={e => set('activo', e.target.value === '1')}
+                  className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
+                  <option value="1">Activo</option>
+                  <option value="0">Inactivo</option>
+                </select>
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <Icon name="chevron-down" size={14} />
+                </span>
+              </div>
+            </Field>
+          </div>
+
         </div>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
