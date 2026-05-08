@@ -359,7 +359,7 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid}
-          onClick={() => valid && onSave({ ...d, cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0 })}>
+          onClick={() => valid && onSave({ ...d, categoria: d.categoria as Insumo['categoria'], cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0 })}>
           Guardar
         </Button>
       </div>
@@ -599,7 +599,8 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
 function InsumosContent() {
-  const { canWrite, canDelete } = useRole()
+  const { canWrite, canDelete, canExport } = useRole()
+  const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove } = useInsumos()
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
@@ -643,7 +644,7 @@ function InsumosContent() {
       if (val === null || val === '' || (Array.isArray(val) && !val.length)) return
       if (col === 'nombre' || col === 'proveedor') {
         const v = String(val).toLowerCase()
-        rows = rows.filter(r => String((r as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
+        rows = rows.filter(r => String((r as unknown as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
       } else if (col === 'categoria') {
         if (Array.isArray(val) && val.length) rows = rows.filter(r => val.includes(r.categoria))
       } else if (col === 'cantidad' || col === 'minimo') {
@@ -651,7 +652,7 @@ function InsumosContent() {
         const lo = rf.min !== '' ? Number(rf.min) : -Infinity
         const hi = rf.max !== '' ? Number(rf.max) :  Infinity
         rows = rows.filter(r => {
-          const n = Number((r as Record<string, unknown>)[col])
+          const n = Number((r as unknown as Record<string, unknown>)[col])
           return n >= lo && n <= hi
         })
       } else if (col === 'ultimaCompra') {
@@ -668,8 +669,8 @@ function InsumosContent() {
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
         const getVal = (r: InsumoRow): number | string => {
-          if (sortKey === 'cantidad' || sortKey === 'minimo') return Number((r as Record<string, unknown>)[sortKey])
-          return String((r as Record<string, unknown>)[sortKey] || '').toLowerCase()
+          if (sortKey === 'cantidad' || sortKey === 'minimo') return Number((r as unknown as Record<string, unknown>)[sortKey])
+          return String((r as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
         }
         const av = getVal(a), bv = getVal(b)
         if (av < bv) return sortDir === 'asc' ? -1 : 1
@@ -719,11 +720,37 @@ function InsumosContent() {
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => {
+              if (!canExport) {
+                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                return
+              }
               triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
             }}>
             CSV
           </Button>
+          {/* Mobile: import + export en 2 columnas */}
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            {canWrite && (
+              <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+                className="justify-center"
+                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                Importar
+              </Button>
+            )}
+            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+              className={cn('justify-center', !canWrite && 'col-span-2')}
+              onClick={() => {
+                if (!canExport) {
+                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                  return
+                }
+                triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+              }}>
+              Exportar
+            </Button>
+          </div>
           {canWrite && (
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
@@ -847,7 +874,7 @@ function InsumosContent() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2 border-t border-border pt-3">
+            {hasActions && <div className="flex gap-2 border-t border-border pt-3">
               {canWrite && (
               <button
                 onClick={() => setModal({ kind: 'stock', row: r })}
@@ -872,7 +899,7 @@ function InsumosContent() {
                 <Icon name="trash-2" size={14} /> Eliminar
               </button>
               )}
-            </div>
+            </div>}
           </div>
         ))}
         <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
@@ -901,9 +928,9 @@ function InsumosContent() {
                 <ThSortable col="minimo"       label="Mínimo"        {...thProps} filterKind="range"     filterValue={colFilters['minimo']       ?? null} numeric />
                 <ThSortable col="proveedor"    label="Proveedor"     {...thProps} filterKind="text"      filterValue={colFilters['proveedor']    ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="ultimaCompra" label="Última compra" {...thProps} filterKind="daterange" filterValue={colFilters['ultimaCompra'] ?? null} className="hidden lg:table-cell" />
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
-                </th>
+                </th>}
               </tr>
             </thead>
             <tbody>
@@ -945,7 +972,7 @@ function InsumosContent() {
                   </td>
                   <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.proveedor || '—'}</td>
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">{fmtDate(r.ultimaCompra)}</td>
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
                     <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
@@ -964,7 +991,7 @@ function InsumosContent() {
                       <Icon name="trash-2" size={15} />
                     </button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -992,8 +1019,9 @@ function InsumosContent() {
             <ImportCSVModal
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
-              onImport={rows => {
-                setData(d => [...rows, ...d]); setModal(null)
+              onImport={async rows => {
+                for (const row of rows) await create(row)
+                setModal(null)
                 showToast(`${rows.length} ${rows.length === 1 ? 'insumo importado' : 'insumos importados'}`)
               }}
             />

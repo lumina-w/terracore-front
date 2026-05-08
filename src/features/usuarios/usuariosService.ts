@@ -6,13 +6,13 @@ const BASE = '/api/v1/auth/users'
 const ROLE_MAP: Record<BackendUser['role'], Usuario['rol']> = {
   admin:    'Administrador',
   operator: 'Operario',
-  readonly: 'Solo lectura',
+  readonly: 'Colaborador',
 }
 
 const ROLE_MAP_INV: Record<Usuario['rol'], BackendUser['role']> = {
   'Administrador': 'admin',
   'Operario':      'operator',
-  'Solo lectura':  'readonly',
+  'Colaborador':   'readonly',
 }
 
 export function fromBackend(b: BackendUser): Usuario {

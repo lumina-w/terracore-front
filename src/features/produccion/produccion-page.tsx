@@ -1,6 +1,8 @@
-import React, { useState, useMemo, useRef } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { useProduccion } from '@/hooks/useProduccion'
+import { getUsuarios } from '@/features/usuarios/usuariosService'
+import type { Usuario } from '@/features/usuarios/types'
 import { useRole } from '@/hooks/useRole'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
@@ -628,9 +630,9 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
 }
 
 // ── LoteForm ───────────────────────────────────────────────────────────────────
-function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
+function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, teamUsers }: {
   initial?: LoteProd; onCancel: () => void; onSave: (l: LoteProd) => void
-  title: string; sub: string; productosCustom: string[]
+  title: string; sub: string; productosCustom: string[]; teamUsers: Usuario[]
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [draft, setDraft] = useState<LoteDraft>(() => initial
@@ -790,10 +792,22 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom }: {
               </button>
             </div>
           </div>
-          {/* TODO: reemplazar por selector de usuarios del tenant — GET /api/v1/users/ */}
           {row('Responsable',
-            <input className={fldCls} placeholder="Nombre del operario"
-              value={draft.responsable} onChange={e => set('responsable', e.target.value)} />
+            <div className="relative">
+              <select
+                value={draft.responsable}
+                onChange={e => set('responsable', e.target.value)}
+                className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}
+              >
+                <option value="">— Seleccionar responsable —</option>
+                {teamUsers.map(u => (
+                  <option key={u._uuid} value={u.nombre}>{u.nombre}</option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <Icon name="chevron-down" size={14} />
+              </span>
+            </div>
           )}
           {row('Horas de trabajo',
             <input className={fldCls} type="number" min="0" step="0.5" placeholder="0"
@@ -995,8 +1009,15 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const { canWrite, canDelete } = useRole()
+  const { canWrite, canDelete, canExport } = useRole()
+  const hasActions = canWrite || canDelete
   const { lotes: data, loading, error: fetchError, create, update, remove } = useProduccion()
+  const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
+  useEffect(() => {
+    getUsuarios()
+      .then(users => setTeamUsers(users))
+      .catch(() => {})
+  }, [])
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
@@ -1166,7 +1187,7 @@ function ProduccionContent() {
   ) + 1)
   const avgDaily = totalRange / days
 
-  const bestDay = useMemo(() => {
+  const bestDay = useMemo<{ fecha: string; total: number } | null>(() => {
     const m: Record<string, number> = {}
     inRange.forEach(r => { m[r.fecha] = (m[r.fecha] || 0) + r.cantidad })
     let best: { fecha: string; total: number } | null = null
@@ -1224,11 +1245,37 @@ function ProduccionContent() {
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => {
+              if (!canExport) {
+                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                return
+              }
               downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
             }}>
             Exportar CSV
           </Button>
+          {/* Mobile: import + export en 2 columnas */}
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            {canWrite && (
+              <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+                className="justify-center"
+                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                Importar
+              </Button>
+            )}
+            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+              className={cn('justify-center', !canWrite && 'col-span-2')}
+              onClick={() => {
+                if (!canExport) {
+                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                  return
+                }
+                downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+              }}>
+              Exportar
+            </Button>
+          </div>
           {canWrite && (
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
@@ -1454,7 +1501,7 @@ function ProduccionContent() {
                 <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
               </div>
             </div>
-            <div className="flex gap-2 border-t border-border pt-3">
+            {hasActions && <div className="flex gap-2 border-t border-border pt-3">
               {canWrite && (
               <button
                 onClick={() => setModal({ kind: 'edit', row: r })}
@@ -1471,7 +1518,7 @@ function ProduccionContent() {
                 <Icon name="trash-2" size={14} /> Eliminar
               </button>
               )}
-            </div>
+            </div>}
           </div>
         ))}
         <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
@@ -1502,9 +1549,9 @@ function ProduccionContent() {
                 <ThSortable col="responsable" label="Responsable" {...thProps} filterKind="text" filterValue={colFilters['responsable'] ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="horas" label="Horas" {...thProps} numeric filterKind="range" filterValue={colFilters['horas'] ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="costo" label="Costo" {...thProps} numeric filterKind="range" filterValue={colFilters['costo'] ?? null} className="hidden lg:table-cell" />
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
-                </th>
+                </th>}
               </tr>
             </thead>
             <tbody>
@@ -1542,7 +1589,7 @@ function ProduccionContent() {
                     {r.horas == null ? '—' : r.horas}
                   </td>
                   <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">{fmtMoney(r.costo)}</td>
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
                     <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
@@ -1555,7 +1602,7 @@ function ProduccionContent() {
                       <Icon name="trash-2" size={15} />
                     </button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -1593,6 +1640,7 @@ function ProduccionContent() {
                   title="Nuevo lote de producción"
                   sub="Registra un nuevo lote producido en tu finca."
                   productosCustom={productosDisponibles}
+                  teamUsers={teamUsers}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
                     try { await create(row); setModal(null); showToast(`Lote ${row.id || 'nuevo'} agregado`) }
@@ -1606,6 +1654,7 @@ function ProduccionContent() {
                   sub="Modifica los campos y guarda los cambios."
                   initial={modal.row}
                   productosCustom={productosDisponibles}
+                  teamUsers={teamUsers}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
                     try { await update(row); setModal(null); showToast(`Lote ${row.id} actualizado`) }

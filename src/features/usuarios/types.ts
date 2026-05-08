@@ -14,7 +14,7 @@ export type Usuario = {
   _uuid: string
   id: string
   nombre: string
-  rol: 'Administrador' | 'Operario' | 'Solo lectura'
+  rol: 'Administrador' | 'Operario' | 'Colaborador'
   correo: string
   telefono: string
   activo: boolean

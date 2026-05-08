@@ -445,8 +445,8 @@ export function DashboardPage() {
                       border: "1px solid #E5E7E1",
                       color: "#0F3D2A",
                     }}
-                    formatter={(v: number) => [
-                      `${v.toLocaleString()} L`,
+                    formatter={(v) => [
+                      `${(v as number).toLocaleString()} L`,
                       "Producción",
                     ]}
                   />
@@ -548,7 +548,7 @@ export function DashboardPage() {
                       border: "1px solid #E5E7E1",
                       color: "#0F3D2A",
                     }}
-                    formatter={(v: number) => [`${v} unidades`, "Consumo"]}
+                    formatter={(v) => [`${v as number} unidades`, "Consumo"]}
                   />
                   <Bar dataKey="consumo" fill="#D97706" radius={[4, 4, 0, 0]} />
                 </BarChart>

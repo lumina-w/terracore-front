@@ -16,43 +16,10 @@ import { useAuth } from "@/context/auth-context";
 import {
   AuthError,
   confirmEmail,
-  googleLoginUser,
   loginUser,
   registerUser,
 } from "@/services/auth";
 
-// ── preserved, not rendered ─────────────────────────────────────────
-/* eslint-disable @typescript-eslint/no-unused-vars */
-function useCountUp(target: number, duration = 1400) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    let rafId: number;
-    let startTime: number | null = null;
-    const tick = (ts: number) => {
-      if (!startTime) startTime = ts;
-      const progress = Math.min((ts - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.round(eased * target));
-      if (progress < 1) { rafId = requestAnimationFrame(tick); }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [target, duration]);
-  return count;
-}
-
-function StatItem({ target, prefix = "", suffix = "", label }: {
-  target: number; prefix?: string; suffix?: string; label: string;
-}) {
-  const count = useCountUp(target);
-  return (
-    <div>
-      <p className="text-accent font-bold text-2xl leading-none tabular-nums">{prefix}{count}{suffix}</p>
-      <p className="text-white/50 text-xs mt-1">{label}</p>
-    </div>
-  );
-}
-/* eslint-enable @typescript-eslint/no-unused-vars */
 // ────────────────────────────────────────────────────────────────────
 
 function useLiveClock() {
@@ -71,10 +38,22 @@ function useLiveClock() {
 function GoogleIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.4-.3-3.5z"/>
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 12.5 24 12.5c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 16.3 4.5 9.7 8.6 6.3 14.7z"/>
-      <path fill="#4CAF50" d="M24 43.5c5.5 0 10.4-2 14-5.4l-6.5-5.5c-2 1.4-4.5 2.4-7.5 2.4-5.3 0-9.7-3.4-11.3-8l-6.6 5C9.5 39.3 16.2 43.5 24 43.5z"/>
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.3 5.6l6.5 5.5C42 35.2 43.5 30 43.5 24c0-1.2-.1-2.4-.3-3.5z"/>
+      <path
+        fill="#FFC107"
+        d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.4-.3-3.5z"
+      />
+      <path
+        fill="#FF3D00"
+        d="M6.3 14.7l6.6 4.8C14.7 16 19 12.5 24 12.5c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34.5 6.5 29.6 4.5 24 4.5 16.3 4.5 9.7 8.6 6.3 14.7z"
+      />
+      <path
+        fill="#4CAF50"
+        d="M24 43.5c5.5 0 10.4-2 14-5.4l-6.5-5.5c-2 1.4-4.5 2.4-7.5 2.4-5.3 0-9.7-3.4-11.3-8l-6.6 5C9.5 39.3 16.2 43.5 24 43.5z"
+      />
+      <path
+        fill="#1976D2"
+        d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.3 5.6l6.5 5.5C42 35.2 43.5 30 43.5 24c0-1.2-.1-2.4-.3-3.5z"
+      />
     </svg>
   );
 }
@@ -82,10 +61,10 @@ function GoogleIcon() {
 function MicrosoftIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#F25022" d="M0 0h11v11H0z"/>
-      <path fill="#7FBA00" d="M13 0h11v11H13z"/>
-      <path fill="#00A4EF" d="M0 13h11v11H0z"/>
-      <path fill="#FFB900" d="M13 13h11v11H13z"/>
+      <path fill="#F25022" d="M0 0h11v11H0z" />
+      <path fill="#7FBA00" d="M13 0h11v11H13z" />
+      <path fill="#00A4EF" d="M0 13h11v11H0z" />
+      <path fill="#FFB900" d="M13 13h11v11H13z" />
     </svg>
   );
 }
@@ -93,11 +72,19 @@ function MicrosoftIcon() {
 const TermsLabel = () => (
   <>
     Acepto los{" "}
-    <a href="#" className="text-accent-300 hover:text-accent-400 transition-colors" onClick={(e) => e.stopPropagation()}>
+    <a
+      href="#"
+      className="text-white/75 hover:text-white transition-colors"
+      onClick={(e) => e.stopPropagation()}
+    >
       Términos
     </a>{" "}
     y la{" "}
-    <a href="#" className="text-accent-300 hover:text-accent-400 transition-colors" onClick={(e) => e.stopPropagation()}>
+    <a
+      href="#"
+      className="text-white/75 hover:text-white transition-colors"
+      onClick={(e) => e.stopPropagation()}
+    >
       Política de privacidad
     </a>
   </>
@@ -115,14 +102,24 @@ function ErrorBanner({ message }: { message: string }) {
 function SuccessBanner({ message }: { message: string }) {
   return (
     <div className="flex items-start gap-2.5 rounded-[10px] border border-success/30 bg-success-100/[0.15] px-3.5 py-3 text-sm text-success-300 mb-3.5">
-      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
+      <CheckCircle2
+        size={15}
+        strokeWidth={2}
+        className="mt-0.5 flex-shrink-0"
+      />
       <span>{message}</span>
     </div>
   );
 }
 
-function DarkField({ label, children, required = true }: {
-  label: string; children: React.ReactNode; required?: boolean;
+function DarkField({
+  label,
+  children,
+  required = true,
+}: {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -143,19 +140,23 @@ const DARK_INPUT =
 const SSO_BTN =
   "h-[46px] rounded-[11px] border border-white/10 bg-white/[0.03] text-background " +
   "inline-flex items-center justify-center gap-2.5 text-[13.5px] font-medium " +
-  "hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200";
+  "hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200 " +
+  "cursor-pointer active:scale-[0.98]";
 
 const SUBMIT_BTN =
   "mt-1 h-[50px] rounded-xl bg-[linear-gradient(180deg,#ffffff_0%,#f0e9da_100%)] " +
   "text-foreground border-0 shadow-[0_8px_22px_rgba(0,0,0,0.2),inset_0_-1px_0_rgba(0,0,0,0.08)] " +
   "hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] " +
-  "transition-all duration-150 text-[14.5px] font-semibold";
+  "transition-all duration-150 text-[14.5px] font-semibold " +
+  "cursor-pointer active:scale-[0.98]";
 
 function SsoDivider() {
   return (
     <div className="flex items-center gap-3.5 my-5">
       <span className="flex-1 h-px bg-white/10" />
-      <span className="text-[11.5px] tracking-[0.2em] uppercase text-background/55">o continúa con</span>
+      <span className="text-[11.5px] tracking-[0.2em] uppercase text-background/55">
+        o continúa con
+      </span>
       <span className="flex-1 h-px bg-white/10" />
     </div>
   );
@@ -177,10 +178,18 @@ function SsoButtons() {
 }
 
 function MosaicTile({
-  src, caption, className,
-}: { src: string; caption: string; className: string }) {
+  src,
+  caption,
+  className,
+}: {
+  src: string;
+  caption: string;
+  className: string;
+}) {
   return (
-    <div className={`relative rounded-2xl overflow-hidden bg-[#1a1a1a] border border-white/[0.04] ${className}`}>
+    <div
+      className={`relative rounded-2xl overflow-hidden bg-[#1a1a1a] border border-white/[0.04] ${className}`}
+    >
       <img
         src={src}
         alt=""
@@ -189,23 +198,47 @@ function MosaicTile({
       />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/55 pointer-events-none" />
       <span className="absolute left-3.5 bottom-3 z-10 font-mono text-[10.5px] tracking-[0.04em] text-white/85">
-        <span className="text-accent-400">▢ </span>{caption}
+        <span className="text-accent-400">▢ </span>
+        {caption}
       </span>
     </div>
   );
 }
 
-function StatBadge({ label, value, sub, position }: {
-  label: string; value: React.ReactNode; sub: string; position: string;
+function StatBadge({
+  label,
+  value,
+  sub,
+  position,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub: string;
+  position: string;
 }) {
   return (
-    <div className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)]`}>
+    <div
+      className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)]`}
+    >
       <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-accent-400 uppercase mb-1.5">
         <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.18)] flex-shrink-0" />
         {label}
       </div>
-      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">{value}</div>
+      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">
+        {value}
+      </div>
       <div className="text-background/62 text-[11.5px] mt-1">{sub}</div>
+    </div>
+  );
+}
+
+function PwRule({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5 text-[11.5px]">
+      <span className={ok ? "text-green-400" : "text-white/30"}>
+        {ok ? "✓" : "×"}
+      </span>
+      <span className={ok ? "text-green-400" : "text-white/40"}>{label}</span>
     </div>
   );
 }
@@ -222,7 +255,6 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [acceptTerms, setAcceptTerms] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginSuccess, setLoginSuccess] = useState<string | null>(() => {
@@ -245,7 +277,7 @@ export function LoginPage() {
   const [signupError, setSignupError] = useState<string | null>(null);
 
   // Google
-  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [googleError] = useState<string | null>(null);
 
   // Email confirmation
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -257,29 +289,25 @@ export function LoginPage() {
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false);
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const handleGoogleLogin = async (idToken: string) => {
-    setGoogleError(null);
-    try {
-      const { access, refresh } = await googleLoginUser(idToken);
-      login(access, refresh);
-      navigate("/dashboard");
-    } catch (err) {
-      setGoogleError(err instanceof AuthError ? err.message : "Error al iniciar sesión con Google.");
-    }
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
     setLoginSuccess(null);
+    if (!email.trim() || !password.trim()) {
+      setLoginError("Completa todos los campos requeridos.");
+      return;
+    }
     setLoginLoading(true);
     try {
       const { access, refresh } = await loginUser(email, password);
       login(access, refresh);
       navigate("/dashboard");
     } catch (err) {
-      setLoginError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
+      setLoginError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setLoginLoading(false);
     }
@@ -294,7 +322,11 @@ export function LoginPage() {
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
-      setSignupError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
+      setSignupError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setSignupLoading(false);
     }
@@ -312,46 +344,76 @@ export function LoginPage() {
       setTab("login");
       setLoginSuccess("¡Cuenta activada! Inicia sesión para continuar.");
     } catch (err) {
-      setConfirmError(err instanceof AuthError ? err.message : "Error inesperado. Intenta de nuevo.");
+      setConfirmError(
+        err instanceof AuthError
+          ? err.message
+          : "Error inesperado. Intenta de nuevo.",
+      );
     } finally {
       setConfirmLoading(false);
     }
   };
 
+  const isPasswordValid =
+    signupPassword.length >= 10 &&
+    /[A-Z]/.test(signupPassword) &&
+    /[a-z]/.test(signupPassword) &&
+    /[^A-Za-z0-9]/.test(signupPassword);
+
+  const signupValid =
+    fullName.trim().length >= 2 &&
+    farmName.trim().length >= 2 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail) &&
+    isPasswordValid &&
+    signupAcceptTerms;
+
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
-
       {/* ── LEFT: dark form panel ───────────────────────────── */}
       <section className="relative overflow-hidden flex flex-col text-background px-10 lg:px-14 py-10 bg-[radial-gradient(120%_80%_at_110%_110%,rgba(217,119,6,0.55),transparent_55%),radial-gradient(90%_70%_at_0%_0%,rgba(40,90,68,0.85),transparent_60%),linear-gradient(155deg,#0D2A1F_0%,#1B4332_45%,#6B3705_95%)]">
-
         {/* Brand */}
         <header className="flex items-center gap-3 relative z-10 flex-shrink-0">
           <div className="w-[42px] h-[42px] rounded-[10px] bg-white/[0.08] border border-white/[0.14] overflow-hidden grid place-items-center flex-shrink-0">
-            <img src="/logo.png" alt="TerraCore" className="w-[30px] h-[30px] object-contain brightness-110" />
+            <img
+              src="/logo.png"
+              alt="TerraCore"
+              className="w-[30px] h-[30px] object-contain brightness-110"
+            />
           </div>
           <div>
-            <p className="font-sans font-bold text-base leading-none tracking-tight text-background">TerraCore</p>
-            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-background/60 mt-[5px]">Campo inteligente</p>
+            <p className="font-sans font-bold text-base leading-none tracking-tight text-background">
+              TerraCore
+            </p>
+            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-background/60 mt-[5px]">
+              Campo inteligente
+            </p>
           </div>
         </header>
 
         {/* Form area */}
         <div className="flex-1 flex items-center justify-center py-8 relative z-10">
           <div className="w-full max-w-[440px]">
-
             {awaitingConfirmation ? (
               <div key="confirm" className="animate-tc-fade-up">
                 <div className="mb-6 text-center">
                   <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
                     <MailCheck size={22} className="text-accent" />
                   </div>
-                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">Confirma tu correo</h2>
+                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">
+                    Confirma tu correo
+                  </h2>
                   <p className="text-sm text-background/62">
                     Ingresa el código que enviamos a{" "}
-                    <span className="font-medium text-background">{confirmationEmail}</span>
+                    <span className="font-medium text-background">
+                      {confirmationEmail}
+                    </span>
                   </p>
                 </div>
-                <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
+                <form
+                  onSubmit={handleConfirmEmail}
+                  className="space-y-4"
+                  noValidate
+                >
                   {confirmError && <ErrorBanner message={confirmError} />}
                   <DarkField label="Código de confirmación">
                     <Input
@@ -360,7 +422,11 @@ export function LoginPage() {
                       placeholder="000000"
                       maxLength={6}
                       value={confirmCode}
-                      onChange={(e) => setConfirmCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      onChange={(e) =>
+                        setConfirmCode(
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
+                        )
+                      }
                       autoComplete="one-time-code"
                       className={DARK_INPUT}
                     />
@@ -379,17 +445,19 @@ export function LoginPage() {
                 <button
                   type="button"
                   className="mt-5 w-full text-sm text-center text-background/62 hover:text-background transition-colors"
-                  onClick={() => { setAwaitingConfirmation(false); setConfirmCode(""); setConfirmError(null); }}
+                  onClick={() => {
+                    setAwaitingConfirmation(false);
+                    setConfirmCode("");
+                    setConfirmError(null);
+                  }}
                 >
                   ← Volver al registro
                 </button>
               </div>
-
             ) : forgotPassword ? (
               <div className="bg-card rounded-xl p-6 shadow-lg">
                 <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
               </div>
-
             ) : (
               <>
                 {/* Eyebrow */}
@@ -401,12 +469,16 @@ export function LoginPage() {
                 {/* Hero title */}
                 <h1 className="font-sans font-bold text-[46px] leading-[1.05] tracking-[-0.025em] mt-[22px] mb-3 text-background">
                   Gestión{" "}
-                  <em className="not-italic text-accent-400 font-bold">inteligente</em>
-                  <br />para tu finca.
+                  <em className="not-italic text-accent-400 font-bold">
+                    inteligente
+                  </em>
+                  <br />
+                  para tu finca.
                 </h1>
 
                 <p className="text-background/66 text-base leading-[1.55] mb-7 max-w-[380px]">
-                  Controla inventario, producción y salud animal en una sola plataforma diseñada para el campo moderno.
+                  Controla inventario, producción y salud animal en una sola
+                  plataforma diseñada para el campo moderno.
                 </p>
 
                 {/* Glass tabs */}
@@ -423,7 +495,7 @@ export function LoginPage() {
                     role="tab"
                     aria-selected={tab === "login"}
                     onClick={() => setTab("login")}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] ${tab === "login" ? "text-foreground" : "text-background/62"}`}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === "login" ? "text-foreground" : "text-background/62"}`}
                   >
                     Iniciar sesión
                   </button>
@@ -432,7 +504,7 @@ export function LoginPage() {
                     role="tab"
                     aria-selected={tab === "signup"}
                     onClick={() => setTab("signup")}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] ${tab === "signup" ? "text-foreground" : "text-background/62"}`}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === "signup" ? "text-foreground" : "text-background/62"}`}
                   >
                     Crear cuenta
                   </button>
@@ -446,7 +518,11 @@ export function LoginPage() {
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
                       {loginError && <ErrorBanner message={loginError} />}
 
-                      <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
+                      <form
+                        onSubmit={handleLogin}
+                        className="space-y-3.5"
+                        noValidate
+                      >
                         <DarkField label="Correo electrónico">
                           <Input
                             type="email"
@@ -461,7 +537,7 @@ export function LoginPage() {
                         <DarkField label="Contraseña">
                           <Input
                             type={showPassword ? "text" : "password"}
-                            placeholder="Mínimo 8 caracteres"
+                            placeholder="Mínimo 10 caracteres"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             autoComplete="current-password"
@@ -470,10 +546,18 @@ export function LoginPage() {
                               <button
                                 type="button"
                                 onClick={() => setShowPassword((v) => !v)}
-                                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                aria-label={
+                                  showPassword
+                                    ? "Ocultar contraseña"
+                                    : "Mostrar contraseña"
+                                }
                                 className="text-background/60 hover:text-background transition-colors"
                               >
-                                {showPassword ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+                                {showPassword ? (
+                                  <EyeOff size={16} strokeWidth={1.75} />
+                                ) : (
+                                  <Eye size={16} strokeWidth={1.75} />
+                                )}
                               </button>
                             }
                           />
@@ -484,21 +568,16 @@ export function LoginPage() {
                             checked={rememberMe}
                             onCheckedChange={setRememberMe}
                             label="Recordarme"
+                            className="text-white"
                           />
                           <button
                             type="button"
                             onClick={() => setForgotPassword(true)}
-                            className="text-[13px] text-accent-300 font-medium hover:text-accent-400 transition-colors flex-shrink-0"
+                            className="text-[13px] text-white/75 font-medium hover:text-white transition-colors flex-shrink-0 cursor-pointer"
                           >
                             ¿Olvidaste tu contraseña?
                           </button>
                         </div>
-
-                        <Checkbox
-                          checked={acceptTerms}
-                          onCheckedChange={setAcceptTerms}
-                          label={<TermsLabel />}
-                        />
 
                         <Button
                           type="submit"
@@ -515,9 +594,13 @@ export function LoginPage() {
                         <SsoButtons />
                       </form>
 
-                      <p className="mt-[22px] text-[13px] text-background/62 text-center">
+                      <p className="mt-[22px] text-[13px] text-white/55 text-center">
                         ¿Primera vez en TerraCore?{" "}
-                        <button type="button" onClick={() => setTab("signup")} className="text-accent-300 font-medium hover:text-accent-400 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => setTab("signup")}
+                          className="text-white/80 font-medium hover:text-white transition-colors cursor-pointer"
+                        >
                           Crea tu cuenta
                         </button>
                       </p>
@@ -527,7 +610,11 @@ export function LoginPage() {
                       {googleError && <ErrorBanner message={googleError} />}
                       {signupError && <ErrorBanner message={signupError} />}
 
-                      <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
+                      <form
+                        onSubmit={handleSignup}
+                        className="space-y-3.5"
+                        noValidate
+                      >
                         <DarkField label="Nombre completo">
                           <Input
                             type="text"
@@ -563,7 +650,7 @@ export function LoginPage() {
                         <DarkField label="Contraseña">
                           <Input
                             type={signupShowPassword ? "text" : "password"}
-                            placeholder="Mínimo 8 caracteres"
+                            placeholder="Mínimo 10 caracteres"
                             value={signupPassword}
                             onChange={(e) => setSignupPassword(e.target.value)}
                             autoComplete="new-password"
@@ -572,13 +659,41 @@ export function LoginPage() {
                               <button
                                 type="button"
                                 onClick={() => setSignupShowPassword((v) => !v)}
-                                aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                aria-label={
+                                  signupShowPassword
+                                    ? "Ocultar contraseña"
+                                    : "Mostrar contraseña"
+                                }
                                 className="text-background/60 hover:text-background transition-colors"
                               >
-                                {signupShowPassword ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
+                                {signupShowPassword ? (
+                                  <EyeOff size={16} strokeWidth={1.75} />
+                                ) : (
+                                  <Eye size={16} strokeWidth={1.75} />
+                                )}
                               </button>
                             }
                           />
+                          {signupPassword.length > 0 && (
+                            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                              <PwRule
+                                ok={signupPassword.length >= 10}
+                                label="10 caracteres"
+                              />
+                              <PwRule
+                                ok={/[A-Z]/.test(signupPassword)}
+                                label="Una mayúscula"
+                              />
+                              <PwRule
+                                ok={/[a-z]/.test(signupPassword)}
+                                label="Una minúscula"
+                              />
+                              <PwRule
+                                ok={/[^A-Za-z0-9]/.test(signupPassword)}
+                                label="Un símbolo"
+                              />
+                            </div>
+                          )}
                         </DarkField>
 
                         <Checkbox
@@ -592,7 +707,7 @@ export function LoginPage() {
                           variant="primary"
                           fullWidth
                           loading={signupLoading}
-                          disabled={!signupAcceptTerms}
+                          disabled={!signupValid || signupLoading}
                           className={SUBMIT_BTN}
                         >
                           Crear mi cuenta
@@ -602,9 +717,13 @@ export function LoginPage() {
                         <SsoButtons />
                       </form>
 
-                      <p className="mt-[22px] text-[13px] text-background/62 text-center">
+                      <p className="mt-[22px] text-[13px] text-white/55 text-center">
                         ¿Ya tienes cuenta?{" "}
-                        <button type="button" onClick={() => setTab("login")} className="text-accent-300 font-medium hover:text-accent-400 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => setTab("login")}
+                          className="text-white/80 font-medium hover:text-white transition-colors cursor-pointer"
+                        >
                           Inicia sesión
                         </button>
                       </p>
@@ -620,16 +739,24 @@ export function LoginPage() {
         <footer className="relative z-10 flex justify-between items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
-            <a href="#" className="hover:text-background transition-colors">Privacidad</a>
-            <a href="#" className="hover:text-background transition-colors">Términos</a>
-            <a href="#" className="hover:text-background transition-colors">Soporte</a>
+            <a href="#" className="hover:text-background transition-colors">
+              Privacidad
+            </a>
+            <a href="#" className="hover:text-background transition-colors">
+              Términos
+            </a>
+            <a href="#" className="hover:text-background transition-colors">
+              Soporte
+            </a>
           </div>
         </footer>
       </section>
 
       {/* ── RIGHT: photo mosaic ─────────────────────────────── */}
-      <aside className="hidden lg:block relative bg-black overflow-hidden" aria-label="Galería de campo">
-
+      <aside
+        className="hidden lg:block relative bg-black overflow-hidden"
+        aria-label="Galería de campo"
+      >
         {/* Live clock */}
         <div className="absolute top-[30px] left-[30px] z-[4] inline-flex items-center gap-2.5 font-mono text-[10.5px] tracking-[0.22em] text-background uppercase bg-black/55 border border-white/10 px-3 py-2 rounded-full backdrop-blur-sm">
           <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
@@ -669,7 +796,15 @@ export function LoginPage() {
         <StatBadge
           position="top-[46px] right-[46px] min-w-[200px]"
           label="Lote A-204 · monitoreado"
-          value={<>98.4<span className="text-[13px] text-background/62 font-normal"> % salud</span></>}
+          value={
+            <>
+              98.4
+              <span className="text-[13px] text-background/62 font-normal">
+                {" "}
+                % salud
+              </span>
+            </>
+          }
           sub="+1.2 vs. semana pasada"
         />
         <StatBadge
@@ -681,13 +816,23 @@ export function LoginPage() {
         <StatBadge
           position="bottom-[34px] right-[34px] min-w-[230px]"
           label="Producción · día actual"
-          value={<>2,184<span className="text-[13px] text-background/62 font-normal"> L</span></>}
+          value={
+            <>
+              2,184
+              <span className="text-[13px] text-background/62 font-normal">
+                {" "}
+                L
+              </span>
+            </>
+          }
           sub="leche · 24 hr · cierre 06:00"
         />
 
         {/* Quote */}
         <div className="absolute left-[30px] bottom-7 z-[4] max-w-[340px] font-sans italic font-normal text-[22px] leading-[1.3] text-background">
-          "El campo no espera.<br />Tu información tampoco."
+          "El campo no espera.
+          <br />
+          Tu información tampoco."
           <span className="block mt-2.5 font-mono text-[10.5px] tracking-[0.16em] text-background/55 not-italic uppercase">
             — TerraCore · campo inteligente
           </span>

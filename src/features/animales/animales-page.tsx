@@ -563,6 +563,7 @@ function AnimalForm({
             onSave({
               _uuid: initial?._uuid ?? "",
               ...d,
+              tipo: d.tipo as Animal["tipo"],
               peso: Number(d.peso) || 0,
               salud: d.salud as Animal["salud"],
             })
@@ -637,7 +638,7 @@ function ImportCSVModal({
           _uuid: "",
           id,
           nombre,
-          tipo,
+          tipo: tipo as Animal["tipo"],
           raza: cRaz >= 0 ? (r[cRaz] || "").trim() : "",
           nacimiento: cNac >= 0 ? (r[cNac] || "").trim() : "",
           peso:
@@ -847,6 +848,7 @@ function AnimalCard({
   canWrite?: boolean;
   canDelete?: boolean;
 }) {
+  const hasActions = canWrite || canDelete
   return (
     <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -871,7 +873,7 @@ function AnimalCard({
         <span>·</span>
         <span>{r.peso} kg</span>
       </div>
-      <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+      {hasActions && <div className="flex gap-2 mt-3 pt-3 border-t border-border">
         {canWrite && (
           <button
             onClick={onEdit}
@@ -890,14 +892,15 @@ function AnimalCard({
             Eliminar
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { canWrite, canDelete } = useRole();
+  const { canWrite, canDelete, canExport } = useRole();
+  const hasActions = canWrite || canDelete;
   const {
     animals: data,
     loading,
@@ -1073,6 +1076,10 @@ function AnimalesContent() {
             iconLeft={<Icon name="download" size={15} />}
             className="hidden sm:inline-flex"
             onClick={() => {
+              if (!canExport) {
+                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                return
+              }
               triggerDownload(
                 `animales_${new Date().toISOString().slice(0, 10)}.csv`,
                 toCSV(filtered),
@@ -1082,6 +1089,39 @@ function AnimalesContent() {
           >
             CSV
           </Button>
+          {/* Mobile: import + export en 2 columnas */}
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            {canWrite && (
+              <Button
+                variant="secondary"
+                size="md"
+                iconLeft={<Icon name="upload" size={15} />}
+                className="justify-center"
+                onClick={() => showToast("Importación masiva próximamente disponible", "error")}
+              >
+                Importar
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="download" size={15} />}
+              className={cn("justify-center", !canWrite && "col-span-2")}
+              onClick={() => {
+                if (!canExport) {
+                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                  return
+                }
+                triggerDownload(
+                  `animales_${new Date().toISOString().slice(0, 10)}.csv`,
+                  toCSV(filtered),
+                );
+                showToast(`Exportadas ${filtered.length} filas a CSV`);
+              }}
+            >
+              Exportar
+            </Button>
+          </div>
           {canWrite && (
           <Button
             variant="primary"
@@ -1224,9 +1264,9 @@ function AnimalesContent() {
                   filterValue={colFilters["ubicacion"] ?? null}
                   className="hidden lg:table-cell"
                 />
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
-                </th>
+                </th>}
               </tr>
             </thead>
             <tbody>
@@ -1281,7 +1321,7 @@ function AnimalesContent() {
                   <td className="hidden lg:table-cell px-4 py-4 text-sm">
                     {r.ubicacion}
                   </td>
-                  <td className="px-4 py-4 text-right whitespace-nowrap">
+                  {hasActions && <td className="px-4 py-4 text-right whitespace-nowrap">
                     {canWrite && (
                     <button
                       title="Editar"
@@ -1300,7 +1340,7 @@ function AnimalesContent() {
                       <Icon name="trash-2" size={15} />
                     </button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -1337,8 +1377,8 @@ function AnimalesContent() {
             <ImportCSVModal
               existingIds={data.map((r) => r.id)}
               onCancel={() => setModal(null)}
-              onImport={(rows) => {
-                setData((d) => [...rows, ...d]);
+              onImport={async (rows) => {
+                for (const row of rows) await create(row)
                 setModal(null);
                 showToast(
                   `${rows.length} ${rows.length === 1 ? "animal importado" : "animales importados"}`,

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
+import type { Usuario } from "@/features/usuarios/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
 import { useRole } from "@/hooks/useRole";
 
@@ -39,12 +40,6 @@ const VACUNAS = [
   "Cólera porcina",
 ];
 
-const VETS = [
-  "Dr. Carlos Menéndez",
-  "Dra. María López",
-  "Dr. Andrés Ríos",
-  "Dra. Camila Botero",
-];
 const RESULTADOS: Resultado[] = ["exitoso", "reacción", "pendiente"];
 const UNIDADES = ["ml", "cc", "ui", "g"];
 const ESPECIES = ["Bovino", "Porcino", "Ovino", "Equino", "Caprino"];
@@ -256,31 +251,40 @@ function VacunaAlertCard({
   animals: AnimalSimple[];
 }) {
   const a = animalById(row.animalId, animals);
+  if (kind === "overdue") {
+    return (
+      <div className={cn(
+        'rounded-lg border p-4 flex items-start gap-3',
+        'bg-destructive-100 border-destructive-300',
+      )}>
+        <div className="w-10 h-10 rounded-md flex items-center justify-center shrink-0 bg-destructive-200 text-destructive-900">
+          <Icon name="syringe" size={20} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-foreground leading-snug">
+            {row.vacuna}
+          </p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
+            <span className="font-medium text-foreground">{a.nombre}</span>
+            <span>·</span>
+            <span className="font-mono">{a.id}</span>
+          </div>
+          <div className="text-xs font-semibold text-destructive-700 mt-1.5">
+            {row.rel.text}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div
-      className={cn(
-        "rounded-lg border p-4 flex flex-col gap-2.5",
-        kind === "overdue"
-          ? "bg-destructive-100 border-destructive-300"
-          : "bg-card border-border shadow-xs",
-      )}
-    >
+    <div className="rounded-lg border p-4 flex flex-col gap-2.5 bg-card border-border shadow-xs">
       <div className="flex items-start justify-between gap-2">
-        <div
-          className={cn(
-            "w-8 h-8 rounded-md flex items-center justify-center shrink-0",
-            kind === "overdue"
-              ? "bg-destructive-200 text-destructive-900"
-              : "bg-primary-100 text-primary",
-          )}
-        >
+        <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 bg-primary-100 text-primary">
           <Icon name="syringe" size={15} />
         </div>
-        {kind === "upcoming" && (
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-100 text-primary shrink-0">
-            {fmtShort(row.proxima)}
-          </span>
-        )}
+        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-100 text-primary shrink-0">
+          {fmtShort(row.proxima)}
+        </span>
       </div>
       <p className="text-sm font-semibold text-foreground leading-snug">
         {row.vacuna}
@@ -290,16 +294,12 @@ function VacunaAlertCard({
         <span>·</span>
         <span className="font-mono">{a.id}</span>
       </div>
-      <div
-        className={cn(
-          "text-xs font-semibold",
-          kind === "overdue"
-            ? "text-destructive-700"
-            : row.rel.kind === "today" || row.rel.kind === "tomorrow"
-              ? "text-warning-700"
-              : "text-muted-foreground",
-        )}
-      >
+      <div className={cn(
+        "text-xs font-semibold",
+        row.rel.kind === "today" || row.rel.kind === "tomorrow"
+          ? "text-warning-700"
+          : "text-muted-foreground",
+      )}>
         {row.rel.text}
       </div>
     </div>
@@ -375,10 +375,10 @@ function AlertasTab({
                   <div key={r._uuid} className={cn("flex items-start gap-4", !isLast && "pb-4")}>
                     <div className="relative z-10 flex-shrink-0 w-[38px] flex justify-center pt-[3px]">
                       <div className={cn(
-                        "w-[14px] h-[14px] rounded-full border-2 bg-card",
+                        "w-[14px] h-[14px] rounded-full border-2 bg-orange-50",
                         rel?.kind === "today" || rel?.kind === "tomorrow"
-                          ? "border-warning-500"
-                          : "border-border",
+                          ? "border-orange-500"
+                          : "border-orange-400",
                       )} />
                     </div>
                     <div className="flex-1 min-w-0 flex items-start justify-between gap-4 py-0.5">
@@ -436,6 +436,7 @@ function HistorialTab({
   const [anmFilter, setAnm] = useState("");
   const [sortKey, setSortKey] = useState("aplicada");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const hasActions = canWrite || canDelete
 
   function onSort(col: string) {
     if (sortKey === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -613,7 +614,7 @@ function HistorialTab({
                       Próxima: {fmtDate(r.proxima)}
                     </p>
                   </div>
-                  <div className="flex gap-1">
+                  {hasActions && <div className="flex gap-1">
                     {canWrite && (
                     <button
                       title="Editar"
@@ -632,7 +633,7 @@ function HistorialTab({
                       <Icon name="trash-2" size={15} />
                     </button>
                     )}
-                  </div>
+                  </div>}
                 </div>
               </div>
             );
@@ -685,9 +686,9 @@ function HistorialTab({
                   Resultado
                   <SortIcons col="resultado" />
                 </th>
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
-                </th>
+                </th>}
               </tr>
             </thead>
             <tbody>
@@ -761,7 +762,7 @@ function HistorialTab({
                     <td className="px-4 py-3.5">
                       <ResultadoBadge value={r.resultado} />
                     </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       {canWrite && (
                       <button
                         title="Editar"
@@ -780,7 +781,7 @@ function HistorialTab({
                         <Icon name="trash-2" size={15} />
                       </button>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}
@@ -976,6 +977,7 @@ function PorAnimalTab({
 
 // ── VacunaForm ────────────────────────────────────────────────────────────
 type VacunaDraft = {
+  _uuid: string;
   id: string;
   animalId: string;
   vacuna: string;
@@ -991,12 +993,14 @@ function VacunaForm({
   initial,
   records,
   animals,
+  vets,
   onCancel,
   onSave,
 }: {
   initial?: VacunaRecord;
   records: VacunaRecord[];
   animals: AnimalSimple[];
+  vets: Usuario[];
   onCancel: () => void;
   onSave: (r: VacunaRecord) => void;
 }) {
@@ -1004,13 +1008,14 @@ function VacunaForm({
     initial
       ? { ...initial, dosis: String(initial.dosis) }
       : {
+          _uuid: '',
           id: nextId(records),
           animalId: animals[0]?._uuid ?? "",
           vacuna: VACUNAS[0],
           aplicada: TODAY_ISO,
           dosis: "5",
           unidad: "ml",
-          veterinario: VETS[0],
+          veterinario: vets[0]?.nombre ?? '',
           proxima: "",
           resultado: "pendiente",
         },
@@ -1037,25 +1042,6 @@ function VacunaForm({
       {children}
     </div>
   );
-  const enumSelect = (key: keyof VacunaDraft, opts: string[]) => (
-    <div className="relative">
-      <select
-        value={d[key]}
-        onChange={(e) => set(key, e.target.value)}
-        className={cn(fldCls, "appearance-none pr-8 cursor-pointer")}
-      >
-        {opts.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
-  );
-
   return (
     <>
       <div className="px-4 py-4 md:px-6 md:py-5 border-b border-border shrink-0">
@@ -1155,7 +1141,21 @@ function VacunaForm({
               </div>
             </div>,
           )}
-          {row("Veterinario", enumSelect("veterinario", VETS))}
+          {row("Veterinario", (
+            <div className="relative">
+              <select value={d.veterinario}
+                onChange={e => set('veterinario', e.target.value)}
+                className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
+                <option value="">— Seleccionar —</option>
+                {vets.map(v => (
+                  <option key={v._uuid} value={v.nombre}>{v.nombre}</option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <Icon name="chevron-down" size={14} />
+              </span>
+            </div>
+          ))}
           {row(
             "Resultado",
             <div className="relative">
@@ -1206,6 +1206,7 @@ function SaludContent() {
   const {
     vacunas: data,
     animales,
+    vets,
     loading,
     error: fetchError,
     create,
@@ -1349,6 +1350,7 @@ function SaludContent() {
                 initial={modal.kind === "edit" ? modal.row : undefined}
                 records={data}
                 animals={animales}
+                vets={vets}
                 onCancel={() => setModal(null)}
                 onSave={async (r) => {
                   if (modal.kind === "new") {

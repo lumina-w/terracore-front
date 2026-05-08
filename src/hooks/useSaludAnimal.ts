@@ -4,10 +4,13 @@ import {
   getVacunas, getAnimalesSalud,
   createVacuna, updateVacuna, deleteVacuna,
 } from '@/features/salud-animal/saludService'
+import { getUsuarios } from '@/features/usuarios/usuariosService'
+import type { Usuario } from '@/features/usuarios/types'
 
 export function useSaludAnimal() {
   const [vacunas, setVacunas] = useState<VacunaRecord[]>([])
   const [animales, setAnimales] = useState<AnimalSimple[]>([])
+  const [vets, setVets] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -15,9 +18,14 @@ export function useSaludAnimal() {
     setLoading(true)
     setError(null)
     try {
-      const [v, a] = await Promise.all([getVacunas(), getAnimalesSalud()])
-      setVacunas(v)
-      setAnimales(a)
+      const [vacunasData, animalesData, usuariosData] = await Promise.all([
+        getVacunas(),
+        getAnimalesSalud(),
+        getUsuarios(),
+      ])
+      setVacunas(vacunasData)
+      setAnimales(animalesData)
+      setVets(usuariosData.filter(u => u.rol === 'Colaborador'))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setVacunas([])
@@ -44,5 +52,5 @@ export function useSaludAnimal() {
     await refetch()
   }
 
-  return { vacunas, animales, loading, error, refetch, create, update, remove }
+  return { vacunas, animales, vets, loading, error, refetch, create, update, remove }
 }

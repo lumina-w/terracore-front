@@ -1,9 +1,8 @@
-import React, { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/context/auth-context";
-import { logoutUser } from "@/services/auth";
+import { logoutUser, getAuthHeader } from "@/services/auth";
 
 interface NavItem {
   key: string;
@@ -19,12 +18,37 @@ interface NavGroup {
 
 function getRoleFromToken(): string {
   try {
-    const token = localStorage.getItem('tc_access')
-    if (!token) return 'readonly'
-    const payload = JSON.parse(atob(token.split('.')[1]))
-    return payload.role ?? 'readonly'
+    const token = localStorage.getItem("tc_access");
+    if (!token) return "readonly";
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    return payload.role ?? "readonly";
   } catch {
-    return 'readonly'
+    return "readonly";
+  }
+}
+
+function getRoleLabel(role: string): string {
+  if (role === "admin") return "Administrador";
+  if (role === "operator") return "Operario";
+  return "Colaborador";
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return (
+    (parts[0][0] ?? "") +
+    (parts.length > 1 ? (parts[parts.length - 1][0] ?? "") : "")
+  ).toUpperCase();
+}
+
+function decodeRole(): string {
+  try {
+    const token = localStorage.getItem("tc_access");
+    if (!token) return "readonly";
+    return JSON.parse(atob(token.split(".")[1])).role ?? "readonly";
+  } catch {
+    return "readonly";
   }
 }
 
@@ -82,21 +106,38 @@ export interface SidebarNavProps {
   activeNav?: string;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
+  onProfileClick?: () => void;
 }
 
 export function SidebarNav({
   activeNav = "dashboard",
   mobileOpen = false,
-  onMobileClose,
+  onMobileClose: _onMobileClose,
+  expanded = true,
+  onProfileClick,
 }: SidebarNavProps) {
-  const [expanded, setExpanded] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const saved = localStorage.getItem('tc_sidebar_expanded')
-    if (saved !== null) return saved === 'true'
-    return window.innerWidth >= 1024
-  });
+  const [me, setMe] = useState<{
+    full_name: string;
+    role: string;
+    tenant_name?: string;
+  } | null>(null);
 
-  const userRole = getRoleFromToken()
+  useEffect(() => {
+    fetch("/api/v1/auth/users/me/", { headers: getAuthHeader() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) setMe(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const displayName = me?.full_name || "";
+  const displayRole = getRoleLabel(me?.role ?? decodeRole());
+  const initials = displayName ? getInitials(displayName) : "?";
+
+  const userRole = getRoleFromToken();
   const { logout } = useAuth();
   async function handleLogout() {
     await logoutUser();
@@ -114,7 +155,7 @@ export function SidebarNav({
         // Mobile visibility
         mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         // Width: mobile always w-60 (drawer full); md+ respects expanded
-        expanded ? "w-60" : "w-60 md:w-[60px]",
+        expanded ? "w-60" : "w-60 md:w-16 md:min-w-[64px]",
       )}
     >
       {/* Brand */}
@@ -128,135 +169,123 @@ export function SidebarNav({
             Campo Inteligente
           </p>
         </div>
-        {/* Close button — mobile drawer only */}
-        <button
-          type="button"
-          onClick={onMobileClose}
-          aria-label="Cerrar menú"
-          className="ml-auto text-sidebar-muted hover:text-sidebar-foreground transition-colors duration-[120ms] cursor-pointer md:hidden"
-        >
-          {expanded ? (
-            <PanelLeftClose size={16} strokeWidth={2} />
-          ) : (
-            <PanelLeftOpen size={16} strokeWidth={2} />
-          )}
-        </button>
       </div>
 
-      {/* Collapse toggle — tablet/desktop only */}
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => {
-          const next = !v
-          localStorage.setItem('tc_sidebar_expanded', String(next))
-          return next
-        })}
-        aria-label={expanded ? "Colapsar sidebar" : "Expandir sidebar"}
-        className={cn(
-          "hidden md:flex shrink-0 h-9 items-center text-sidebar-muted hover:text-sidebar-foreground",
-          "transition-colors duration-[120ms] cursor-pointer border-b border-white/[.06]",
-          expanded ? "justify-end px-3" : "justify-center",
-        )}
-      >
-        {expanded ? (
-          <PanelLeftClose size={16} strokeWidth={2} />
-        ) : (
-          <PanelLeftOpen size={16} strokeWidth={2} />
-        )}
-      </button>
-
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-4">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-4">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter(
-            item => !(item.key === 'usuarios' && userRole !== 'admin')
-          )
-          if (visibleItems.length === 0) return null
+            (item) => !(item.key === "usuarios" && userRole !== "admin"),
+          );
+          if (visibleItems.length === 0) return null;
           return (
-          <div key={group.label}>
-            <p
-              className={cn(
-                "px-3 mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-white/45",
-                !expanded && "md:hidden",
-              )}
-            >
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {visibleItems.map((item) => (
-                <a
-                  key={item.key}
-                  href={item.href}
-                  title={!expanded ? item.label : undefined}
-                  className={cn(
-                    "flex items-center rounded-md text-sm py-[9px]",
-                    "transition-[background-color,color] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]",
-                    // Mobile always full row; md+ collapsed = centered icons
-                    expanded
-                      ? "gap-[10px] px-3"
-                      : "gap-[10px] px-3 md:justify-center md:px-0 md:gap-0",
-                    activeNav === item.key
-                      ? "bg-sidebar-active text-sidebar-accent font-semibold"
-                      : "text-sidebar-muted font-medium hover:bg-white/5 hover:text-sidebar-foreground",
-                  )}
-                >
-                  <Icon name={item.icon} size={16} strokeWidth={1.75} />
-                  <span className={cn(!expanded && "md:hidden")}>
-                    {item.label}
-                  </span>
-                </a>
-              ))}
+            <div key={group.label}>
+              <p
+                className={cn(
+                  "px-3 mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-white/45",
+                  !expanded && "md:hidden",
+                )}
+              >
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {visibleItems.map((item) => (
+                  <div key={item.key} className="relative group">
+                    <a
+                      href={item.href}
+                      className={cn(
+                        "flex items-center rounded-md text-sm py-[9px]",
+                        "transition-[background-color,color] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]",
+                        // Mobile always full row; md+ collapsed = centered icons
+                        expanded
+                          ? "gap-[10px] px-3"
+                          : "gap-[10px] px-3 md:justify-center md:px-0 md:gap-0",
+                        activeNav === item.key
+                          ? "bg-sidebar-active text-sidebar-accent font-semibold"
+                          : "text-sidebar-muted font-medium hover:bg-white/5 hover:text-sidebar-foreground",
+                      )}
+                    >
+                      <Icon name={item.icon} size={16} strokeWidth={1.75} />
+                      <span className={cn(!expanded && "md:hidden")}>
+                        {item.label}
+                      </span>
+                      {!expanded && (
+                        <span className="pointer-events-none absolute left-full ml-2 top-1/2 -translate-y-1/2 z-50 bg-primary-900 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-[120ms] hidden md:block">
+                          {item.label}
+                        </span>
+                      )}
+                    </a>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-          )
+          );
         })}
       </nav>
 
       {/* User footer */}
       <div className="shrink-0 border-t border-white/[.06] px-3 py-3">
         {/* Avatar-only: shown on md+ when collapsed */}
-        <div
+        <button
+          type="button"
+          onClick={onProfileClick}
           className={cn(
-            "justify-center py-1.5",
+            "justify-center py-1.5 w-full hover:bg-white/5 rounded-md transition-colors duration-[120ms] cursor-pointer",
             expanded ? "hidden" : "hidden md:flex",
           )}
         >
           <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center">
             <span className="text-xs font-semibold text-white leading-none">
-              VR
+              {initials}
             </span>
           </div>
-        </div>
+        </button>
+        {me?.tenant_name && (
+          <p
+            className={cn(
+              "px-3 mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-orange-500",
+              !expanded && "md:hidden",
+            )}
+          >
+            {me.tenant_name}
+          </p>
+        )}
         {/* Full footer: always on mobile; md+ only when expanded */}
-        <div
+        <button
+          type="button"
+          onClick={onProfileClick}
           className={cn(
-            "items-center gap-2.5 px-2 py-1.5",
+            "items-center gap-2.5 px-2 py-1.5 w-full rounded-md hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer text-left",
             expanded ? "flex" : "flex md:hidden",
           )}
         >
           <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center shrink-0">
             <span className="text-xs font-semibold text-white leading-none">
-              VR
+              {initials}
             </span>
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-sidebar-foreground leading-none mb-[3px] truncate">
-              Valentina Ramírez
+              {displayName || "—"}
             </p>
             <p className="text-xs text-sidebar-muted leading-none truncate">
-              Administrador
+              {displayRole}
             </p>
           </div>
           <button
             type="button"
             aria-label="Cerrar sesión"
-            onClick={handleLogout}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleLogout();
+            }}
             className="text-sidebar-muted hover:text-sidebar-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
           >
             <Icon name="log-out" size={15} strokeWidth={1.75} />
           </button>
-        </div>
+        </button>
       </div>
+
     </aside>
   );
 }

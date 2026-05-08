@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Menu } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
+import { ProfileModal } from "@/components/shared/ProfileModal";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -13,6 +14,18 @@ export function AppLayout({
   activeNav = "dashboard",
 }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [expanded, setExpanded] = useState(() => {
+    if (typeof window === 'undefined') return true
+    const saved = localStorage.getItem('tc_sidebar_expanded')
+    if (saved !== null) return saved === 'true'
+    return window.innerWidth >= 1024
+  })
+  const toggleExpanded = () => setExpanded(v => {
+    const next = !v
+    localStorage.setItem('tc_sidebar_expanded', String(next))
+    return next
+  })
 
   return (
     <div className="flex h-screen bg-background font-sans overflow-hidden">
@@ -28,19 +41,29 @@ export function AppLayout({
         activeNav={activeNav}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
+        expanded={expanded}
+        onToggleExpanded={toggleExpanded}
+        onProfileClick={() => setProfileOpen(true)}
       />
 
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <header className="h-14 shrink-0 flex items-center justify-between gap-4 px-4 md:px-6 bg-card border-b border-border">
           <div className="flex items-center gap-2">
-            {/* Hamburger — mobile only */}
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Abrir menú"
-              className="md:hidden flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setMobileOpen(o => !o)
+                } else {
+                  toggleExpanded()
+                }
+              }}
+              aria-label="Menú"
+              className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
-              <Menu size={20} strokeWidth={1.75} />
+              {(window.innerWidth < 768 ? mobileOpen : expanded)
+                ? <PanelLeftClose size={20} strokeWidth={1.75} />
+                : <PanelLeftOpen  size={20} strokeWidth={1.75} />}
             </button>
             <p className="text-sm font-medium text-muted-foreground hidden sm:block">
               Plataforma de gestión agropecuaria
@@ -60,6 +83,13 @@ export function AppLayout({
           <div className="max-w-7xl mx-auto px-4 md:px-6">{children}</div>
         </main>
       </div>
+
+      {profileOpen && (
+        <ProfileModal
+          onClose={() => setProfileOpen(false)}
+          onSave={() => setProfileOpen(false)}
+        />
+      )}
     </div>
   );
 }

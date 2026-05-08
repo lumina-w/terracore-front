@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import { clearTokens, getStoredToken, logoutUser, saveTokens } from '@/services/auth';
+import { getStoredToken, logoutUser, saveTokens } from '@/services/auth';
 
 interface AuthContextValue {
   token: string | null;

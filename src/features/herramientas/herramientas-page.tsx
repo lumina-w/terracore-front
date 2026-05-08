@@ -295,6 +295,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         const rawCond  = cCond >= 0 ? (r[cCond] || '').trim() : ''
         const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : 'Bueno') as Condicion
         const h: Herramienta = {
+          _uuid: '',
           id, nombre, condicion,
           ultimoMantenimiento: cMant >= 0 ? (r[cMant] || '').trim() : '',
           notas:               cNot  >= 0 ? (r[cNot]  || '').trim() : '',
@@ -466,7 +467,7 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid}
-          onClick={() => valid && onSave({ ...d })}>
+          onClick={() => valid && onSave({ ...d, _uuid: initial?._uuid ?? '' })}>
           Guardar
         </Button>
       </div>
@@ -476,7 +477,8 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { canWrite, canDelete } = useRole()
+  const { canWrite, canDelete, canExport } = useRole()
+  const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove } = useHerramientas()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
@@ -524,8 +526,8 @@ function HerramientasContent() {
 
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av = String((a as Record<string, unknown>)[sortKey] || '').toLowerCase()
-        const bv = String((b as Record<string, unknown>)[sortKey] || '').toLowerCase()
+        const av = String((a as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
+        const bv = String((b as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
         if (av < bv) return sortDir === 'asc' ? -1 : 1
         if (av > bv) return sortDir === 'asc' ?  1 : -1
         return 0
@@ -573,11 +575,37 @@ function HerramientasContent() {
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => {
+              if (!canExport) {
+                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                return
+              }
               triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
             }}>
             CSV
           </Button>
+          {/* Mobile: import + export en 2 columnas */}
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            {canWrite && (
+              <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+                className="justify-center"
+                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                Importar
+              </Button>
+            )}
+            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+              className={cn('justify-center', !canWrite && 'col-span-2')}
+              onClick={() => {
+                if (!canExport) {
+                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                  return
+                }
+                triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+              }}>
+              Exportar
+            </Button>
+          </div>
           {canWrite && (
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
@@ -655,7 +683,7 @@ function HerramientasContent() {
             <div className="mb-3">
               <CondicionBadge value={r.condicion} />
             </div>
-            <div className="flex gap-2 border-t border-border pt-3">
+            {hasActions && <div className="flex gap-2 border-t border-border pt-3">
               {canWrite && (
               <button
                 onClick={() => setModal({ kind: 'edit', row: r })}
@@ -672,7 +700,7 @@ function HerramientasContent() {
                 <Icon name="trash-2" size={14} /> Eliminar
               </button>
               )}
-            </div>
+            </div>}
           </div>
         ))}
         <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
@@ -701,9 +729,9 @@ function HerramientasContent() {
                 <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
                   Notas
                 </th>
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
-                </th>
+                </th>}
               </tr>
             </thead>
             <tbody>
@@ -745,7 +773,7 @@ function HerramientasContent() {
                   <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px] hidden lg:table-cell">
                     <span className="line-clamp-2">{r.notas || '—'}</span>
                   </td>
-                  <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
                     <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
@@ -758,7 +786,7 @@ function HerramientasContent() {
                       <Icon name="trash-2" size={15} />
                     </button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -786,8 +814,9 @@ function HerramientasContent() {
             <ImportCSVModal
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
-              onImport={rows => {
-                setData(d => [...rows, ...d]); setModal(null)
+              onImport={async rows => {
+                for (const row of rows) await create(row)
+                setModal(null)
                 showToast(`${rows.length} ${rows.length === 1 ? 'herramienta importada' : 'herramientas importadas'}`)
               }}
             />
