@@ -207,6 +207,50 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
   return res
 }
 
+export async function refreshAccessToken(): Promise<boolean> {
+  try {
+    const refresh = localStorage.getItem('tc_refresh')
+    if (!refresh) return false
+    const res = await fetch('/api/v1/auth/refresh/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    localStorage.setItem('tc_access', data.access)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function fetchWithAuth(
+  url: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  const makeHeaders = () => ({
+    ...getAuthHeader(),
+    ...(options.headers as Record<string, string> ?? {}),
+  })
+
+  let res = await fetch(url, { ...options, headers: makeHeaders() })
+
+  if (res.status === 401) {
+    const refreshed = await refreshAccessToken()
+    if (refreshed) {
+      res = await fetch(url, { ...options, headers: makeHeaders() })
+    } else {
+      localStorage.removeItem('tc_access')
+      localStorage.removeItem('tc_refresh')
+      window.location.href = '/login'
+      return res
+    }
+  }
+
+  return res
+}
+
 export async function logoutUser(): Promise<void> {
   const refresh = localStorage.getItem("tc_refresh");
   const headers = { "Content-Type": "application/json", ...getAuthHeader() };

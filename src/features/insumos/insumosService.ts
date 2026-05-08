@@ -1,5 +1,5 @@
 import type { BackendSupply, Insumo } from './types'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 const BASE = '/api/v1/inventory/supplies'
 
@@ -71,7 +71,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getInsumos(): Promise<Insumo[]> {
-  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendSupply[] = data.results ?? data
@@ -79,9 +79,9 @@ export async function getInsumos(): Promise<Insumo[]> {
 }
 
 export async function createInsumo(i: Insumo): Promise<Insumo> {
-  const res = await fetch(`${BASE}/`, {
+  const res = await fetchWithAuth(`${BASE}/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(i)),
   })
   if (!res.ok) await throwApiError(res)
@@ -89,9 +89,9 @@ export async function createInsumo(i: Insumo): Promise<Insumo> {
 }
 
 export async function updateInsumo(i: Insumo): Promise<Insumo> {
-  const res = await fetch(`${BASE}/${i._uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${i._uuid}/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(i)),
   })
   if (!res.ok) await throwApiError(res)
@@ -99,9 +99,8 @@ export async function updateInsumo(i: Insumo): Promise<Insumo> {
 }
 
 export async function deleteInsumo(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE}/${uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'DELETE',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }
@@ -109,9 +108,9 @@ export async function deleteInsumo(uuid: string): Promise<void> {
 export async function importInsumos(
   records: Insumo[]
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetch(`${BASE}/import/`, {
+  const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)

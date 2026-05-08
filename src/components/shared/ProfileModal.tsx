@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { getMe, updateMe, changePassword } from '@/features/usuarios/usuariosService'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ export function ProfileModal({ onClose, onSave }: {
   })()
 
   useEffect(() => {
-    fetch('/api/v1/billing/status/', { headers: getAuthHeader() })
+    fetchWithAuth('/api/v1/billing/status/')
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data) setPlanStatus(data) })
       .catch(() => {})

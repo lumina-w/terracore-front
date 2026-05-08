@@ -1,5 +1,5 @@
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
@@ -86,7 +86,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
-  const res = await fetch(`${BASE_ANI}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE_ANI}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: Record<string, unknown>[] = data.results ?? data
@@ -94,7 +94,7 @@ export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
 }
 
 export async function getVacunas(): Promise<VacunaRecord[]> {
-  const res = await fetch(`${BASE_VAC}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE_VAC}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendVaccineRecord[] = data.results ?? data
@@ -102,9 +102,9 @@ export async function getVacunas(): Promise<VacunaRecord[]> {
 }
 
 export async function createVacuna(v: VacunaRecord): Promise<VacunaRecord> {
-  const res = await fetch(`${BASE_VAC}/`, {
+  const res = await fetchWithAuth(`${BASE_VAC}/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(v)),
   })
   if (!res.ok) await throwApiError(res)
@@ -112,9 +112,9 @@ export async function createVacuna(v: VacunaRecord): Promise<VacunaRecord> {
 }
 
 export async function updateVacuna(v: VacunaRecord): Promise<VacunaRecord> {
-  const res = await fetch(`${BASE_VAC}/${v._uuid}/`, {
+  const res = await fetchWithAuth(`${BASE_VAC}/${v._uuid}/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(v)),
   })
   if (!res.ok) await throwApiError(res)
@@ -122,9 +122,8 @@ export async function updateVacuna(v: VacunaRecord): Promise<VacunaRecord> {
 }
 
 export async function deleteVacuna(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE_VAC}/${uuid}/`, {
+  const res = await fetchWithAuth(`${BASE_VAC}/${uuid}/`, {
     method: 'DELETE',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }
@@ -132,9 +131,9 @@ export async function deleteVacuna(uuid: string): Promise<void> {
 export async function importVacunas(
   records: VacunaRecord[]
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetch(`${BASE_VAC}/import/`, {
+  const res = await fetchWithAuth(`${BASE_VAC}/import/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)

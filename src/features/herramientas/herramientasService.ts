@@ -1,5 +1,5 @@
 import type { BackendTool, Herramienta } from './types'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 const BASE = '/api/v1/inventory/tools'
 
@@ -51,7 +51,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getHerramientas(): Promise<Herramienta[]> {
-  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendTool[] = data.results ?? data
@@ -59,9 +59,9 @@ export async function getHerramientas(): Promise<Herramienta[]> {
 }
 
 export async function createHerramienta(h: Herramienta): Promise<Herramienta> {
-  const res = await fetch(`${BASE}/`, {
+  const res = await fetchWithAuth(`${BASE}/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(h)),
   })
   if (!res.ok) await throwApiError(res)
@@ -69,9 +69,9 @@ export async function createHerramienta(h: Herramienta): Promise<Herramienta> {
 }
 
 export async function updateHerramienta(h: Herramienta): Promise<Herramienta> {
-  const res = await fetch(`${BASE}/${h._uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${h._uuid}/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(h)),
   })
   if (!res.ok) await throwApiError(res)
@@ -79,9 +79,8 @@ export async function updateHerramienta(h: Herramienta): Promise<Herramienta> {
 }
 
 export async function deleteHerramienta(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE}/${uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'DELETE',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }
@@ -89,9 +88,9 @@ export async function deleteHerramienta(uuid: string): Promise<void> {
 export async function importHerramientas(
   records: Herramienta[]
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetch(`${BASE}/import/`, {
+  const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)

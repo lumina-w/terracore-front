@@ -1,5 +1,5 @@
 import type { BackendUser, Usuario } from './types'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 const BASE = '/api/v1/auth/users'
 
@@ -46,7 +46,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getUsuarios(): Promise<Usuario[]> {
-  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendUser[] = data.results ?? data
@@ -54,7 +54,7 @@ export async function getUsuarios(): Promise<Usuario[]> {
 }
 
 export async function getMe(): Promise<Usuario> {
-  const res = await fetch(`${BASE}/me/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE}/me/`)
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
 }
@@ -70,9 +70,9 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
   if (u.documento !== undefined) body.documento = u.documento
   if (u.direccion !== undefined) body.direccion = u.direccion
   if (u.farm_name !== undefined) body.farm_name = u.farm_name
-  const res = await fetch(`${BASE}/me/`, {
+  const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
   if (!res.ok) await throwApiError(res)
@@ -80,18 +80,18 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const res = await fetch(`${BASE}/me/change-password/`, {
+  const res = await fetchWithAuth(`${BASE}/me/change-password/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   })
   if (!res.ok) await throwApiError(res)
 }
 
 export async function inviteUsuario(u: Usuario): Promise<Usuario> {
-  const res = await fetch(`${BASE}/`, {
+  const res = await fetchWithAuth(`${BASE}/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       full_name:  u.nombre,
       email:      u.correo,
@@ -105,9 +105,9 @@ export async function inviteUsuario(u: Usuario): Promise<Usuario> {
 }
 
 export async function updateUsuario(u: Usuario): Promise<Usuario> {
-  const res = await fetch(`${BASE}/${u._uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${u._uuid}/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       full_name:  u.nombre,
       email:      u.correo,
@@ -122,17 +122,15 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
 }
 
 export async function deleteUsuario(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE}/${uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'DELETE',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }
 
 export async function sendResetPassword(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE}/${uuid}/reset-password/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/reset-password/`, {
     method: 'POST',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }

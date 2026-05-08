@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 interface Props {
   onClose: () => void
@@ -17,9 +17,9 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
     setError(null)
     setLoading(true)
     try {
-      const res = await fetch('/api/v1/billing/activate/', {
+      const res = await fetchWithAuth('/api/v1/billing/activate/', {
         method: 'POST',
-        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ license_code: code.trim().toUpperCase() }),
       })
       const data = await res.json()

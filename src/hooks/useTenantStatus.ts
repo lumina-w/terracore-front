@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 export type TenantStatus = {
   plan: string
@@ -14,7 +14,7 @@ export function useTenantStatus() {
   const [status, setStatus] = useState<TenantStatus | null>(null)
 
   useEffect(() => {
-    fetch('/api/v1/billing/status/', { headers: getAuthHeader() })
+    fetchWithAuth('/api/v1/billing/status/')
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data) setStatus(data) })
       .catch(() => {})

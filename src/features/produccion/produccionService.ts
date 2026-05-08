@@ -1,5 +1,5 @@
 import type { BackendBatch, LoteProd } from './types'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 const BASE = '/api/v1/production/batches'
 
@@ -75,7 +75,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getLotes(): Promise<LoteProd[]> {
-  const res = await fetch(`${BASE}/`, { headers: getAuthHeader() })
+  const res = await fetchWithAuth(`${BASE}/`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendBatch[] = data.results ?? data
@@ -83,9 +83,9 @@ export async function getLotes(): Promise<LoteProd[]> {
 }
 
 export async function createLote(l: LoteProd): Promise<LoteProd> {
-  const res = await fetch(`${BASE}/`, {
+  const res = await fetchWithAuth(`${BASE}/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(l)),
   })
   if (!res.ok) await throwApiError(res)
@@ -93,9 +93,9 @@ export async function createLote(l: LoteProd): Promise<LoteProd> {
 }
 
 export async function updateLote(l: LoteProd): Promise<LoteProd> {
-  const res = await fetch(`${BASE}/${l._uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${l._uuid}/`, {
     method: 'PATCH',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(l)),
   })
   if (!res.ok) await throwApiError(res)
@@ -103,9 +103,8 @@ export async function updateLote(l: LoteProd): Promise<LoteProd> {
 }
 
 export async function deleteLote(uuid: string): Promise<void> {
-  const res = await fetch(`${BASE}/${uuid}/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'DELETE',
-    headers: getAuthHeader(),
   })
   if (!res.ok) await throwApiError(res)
 }
@@ -113,9 +112,9 @@ export async function deleteLote(uuid: string): Promise<void> {
 export async function importLotes(
   records: LoteProd[]
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetch(`${BASE}/import/`, {
+  const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
-    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)

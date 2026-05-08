@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 
 export type AppNotification = {
   id: string
@@ -18,9 +18,7 @@ export function useNotifications() {
 
   const fetch_ = useCallback(async () => {
     try {
-      const res = await fetch('/api/v1/notifications/', {
-        headers: getAuthHeader(),
-      })
+      const res = await fetchWithAuth('/api/v1/notifications/')
       if (!res.ok) return
       const data = await res.json()
       setNotifications(data.notifications)
@@ -30,9 +28,9 @@ export function useNotifications() {
 
   const markRead = useCallback(async (ids?: string[]) => {
     try {
-      await fetch('/api/v1/notifications/read/', {
+      await fetchWithAuth('/api/v1/notifications/read/', {
         method: 'POST',
-        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ids ? { ids } : {}),
       })
       setNotifications(prev =>
