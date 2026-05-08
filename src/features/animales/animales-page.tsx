@@ -875,7 +875,7 @@ function AnimalCard({
         <div className="min-w-0">
           <p className="font-semibold text-foreground truncate">{r.nombre}</p>
           <p className="text-xs text-muted-foreground">
-            {r.tipo} · {r.raza}
+            {r.tipo}{r.raza ? ` · ${r.raza}` : ''}
           </p>
         </div>
         <HealthBadge value={r.salud} />
@@ -949,6 +949,8 @@ function AnimalesContent() {
   const [openFilter, setOpenFilt] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [costoMin, setCostoMin] = useState('');
+  const [costoMax, setCostoMax] = useState('');
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toast, setToast] = useState<{
     text: string;
@@ -964,7 +966,7 @@ function AnimalesContent() {
     }
   }, [])
 
-  useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters])
+  useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters, costoMin, costoMax])
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
@@ -978,6 +980,7 @@ function AnimalesContent() {
     setQuery("");
     setTipo("all");
     setSalud("all");
+    setCostoMin(''); setCostoMax('');
   };
 
   const filtered = useMemo(() => {
@@ -1020,6 +1023,8 @@ function AnimalesContent() {
         rows = rows.filter((r) => r.peso >= lo && r.peso <= hi);
       }
     });
+    if (costoMin !== '') rows = rows.filter(r => (r.purchase_price ?? 0) >= Number(costoMin));
+    if (costoMax !== '') rows = rows.filter(r => (r.purchase_price ?? 0) <= Number(costoMax));
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
         const av =
@@ -1036,7 +1041,7 @@ function AnimalesContent() {
       });
     }
     return rows;
-  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir]);
+  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir, costoMin, costoMax]);
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -1052,6 +1057,7 @@ function AnimalesContent() {
     query ||
     tipoFilter !== "all" ||
     saludFilter !== "all" ||
+    costoMin !== '' || costoMax !== '' ||
     Object.values(colFilters).some(
       (v) =>
         v &&
@@ -1209,6 +1215,22 @@ function AnimalesContent() {
           ]}
         />
       </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
+        <input
+          type="number" min="0" placeholder="Mín"
+          value={costoMin}
+          onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+        />
+        <span className="text-xs text-muted-foreground">—</span>
+        <input
+          type="number" min="0" placeholder="Máx"
+          value={costoMax}
+          onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+        />
+      </div>
 
       {/* ── Mobile card list (< md) ──────────────────────────────────────── */}
       <div className="md:hidden space-y-3">
@@ -1270,11 +1292,17 @@ function AnimalesContent() {
                 />
                 <ThSortable
                   col="tipo"
-                  label="Tipo / Raza"
+                  label="Tipo"
                   {...thProps}
                   filterKind="multi"
                   filterOpts={TIPOS}
                   filterValue={colFilters["tipo"] ?? null}
+                />
+                <ThSortable
+                  col="raza"
+                  label="Raza"
+                  {...thProps}
+                  filterValue={colFilters["raza"] ?? null}
                 />
                 <ThSortable
                   col="nacimiento"
@@ -1326,7 +1354,7 @@ function AnimalesContent() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={9}>
                     <div className="py-16 px-5 text-center text-sm text-muted-foreground">
                       <p className="text-base font-semibold text-muted-foreground mb-1">
                         Sin resultados
@@ -1359,9 +1387,11 @@ function AnimalesContent() {
                   <td className="px-4 py-4 font-semibold text-foreground">
                     {r.nombre}
                   </td>
-                  <td className="px-4 py-4 leading-snug">
-                    <p className="text-sm text-foreground">{r.tipo}</p>
-                    <p className="text-xs text-muted-foreground">{r.raza}</p>
+                  <td className="px-4 py-3.5">
+                    <span className="text-sm text-foreground capitalize">{r.tipo}</span>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <span className="text-sm text-muted-foreground">{r.raza || '—'}</span>
                   </td>
                   <td className="hidden lg:table-cell px-4 py-4 text-sm whitespace-nowrap">
                     {fmtDate(r.nacimiento)}

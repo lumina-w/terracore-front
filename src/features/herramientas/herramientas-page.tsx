@@ -498,6 +498,8 @@ function HerramientasContent() {
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
+  const [costoMin, setCostoMin]       = useState('')
+  const [costoMax, setCostoMax]       = useState('')
   const [page, setPage]               = useState(1)
   const [pageSize, setPageSize]       = useState(25)
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
@@ -512,10 +514,10 @@ function HerramientasContent() {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
   }
 
-  useEffect(() => { setPage(1) }, [query, condFilter])
+  useEffect(() => { setPage(1) }, [query, condFilter, costoMin, costoMax])
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
-  const clearAll     = () => { setCols({}); setQuery(''); setCond('all') }
+  const clearAll     = () => { setCols({}); setQuery(''); setCond('all'); setCostoMin(''); setCostoMax('') }
 
   const filtered = useMemo(() => {
     let rows = [...data]
@@ -556,8 +558,10 @@ function HerramientasContent() {
         return 0
       })
     }
+    if (costoMin !== '') rows = rows.filter(r => (r.purchase_cost ?? 0) >= Number(costoMin))
+    if (costoMax !== '') rows = rows.filter(r => (r.purchase_cost ?? 0) <= Number(costoMax))
     return rows
-  }, [data, query, condFilter, colFilters, sortKey, sortDir])
+  }, [data, query, condFilter, colFilters, sortKey, sortDir, costoMin, costoMax])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -566,7 +570,7 @@ function HerramientasContent() {
     else { setSortKey(key); setSortDir('asc') }
   }
 
-  const hasFilter = !!(query || condFilter !== 'all' ||
+  const hasFilter = !!(query || condFilter !== 'all' || costoMin !== '' || costoMax !== '' ||
     Object.values(colFilters).some(v => v && (
       Array.isArray(v) ? v.length :
       typeof v === 'object'
@@ -676,6 +680,22 @@ function HerramientasContent() {
               { value: 'all', label: 'Todas las condiciones' },
               ...CONDICIONES.map(c => ({ value: c, label: c })),
             ]}
+          />
+        </div>
+        <div className="flex items-center gap-2 mt-2 md:mt-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
+          <input
+            type="number" min="0" placeholder="Mín"
+            value={costoMin}
+            onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+          />
+          <span className="text-xs text-muted-foreground">—</span>
+          <input
+            type="number" min="0" placeholder="Máx"
+            value={costoMax}
+            onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
         </div>
       </div>

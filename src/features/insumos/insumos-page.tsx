@@ -615,6 +615,8 @@ function InsumosContent() {
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
   const [stockFilter, setStock]       = useState('all')
+  const [costoMin, setCostoMin]       = useState('')
+  const [costoMax, setCostoMax]       = useState('')
   const [page, setPage]               = useState(1)
   const [pageSize, setPageSize]       = useState(25)
 
@@ -624,7 +626,7 @@ function InsumosContent() {
     else if (f === 'stock_low' || f === 'critico') setStock('Crítico')
   }, [])
 
-  useEffect(() => { setPage(1) }, [query, catFilter, stockFilter])
+  useEffect(() => { setPage(1) }, [query, catFilter, stockFilter, costoMin, costoMax])
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilt]     = useState<string | null>(null)
   const [sortKey, setSortKey]         = useState<string | null>('nombre')
@@ -638,7 +640,7 @@ function InsumosContent() {
   }
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
-  const clearAll     = () => { setCols({}); setQuery(''); setCat('all'); setStock('all') }
+  const clearAll     = () => { setCols({}); setQuery(''); setCat('all'); setStock('all'); setCostoMin(''); setCostoMax('') }
 
   const kpis = useMemo(() => {
     const lvs = data.map(r => getStockLevel(r.cantidad, r.minimo))
@@ -698,8 +700,10 @@ function InsumosContent() {
         return 0
       })
     }
+    if (costoMin !== '') rows = rows.filter(r => (r.unit_cost ?? 0) >= Number(costoMin))
+    if (costoMax !== '') rows = rows.filter(r => (r.unit_cost ?? 0) <= Number(costoMax))
     return rows
-  }, [data, query, catFilter, stockFilter, colFilters, sortKey, sortDir])
+  }, [data, query, catFilter, stockFilter, colFilters, sortKey, sortDir, costoMin, costoMax])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -711,7 +715,7 @@ function InsumosContent() {
     else { setSortKey(key); setSortDir('asc') }
   }
 
-  const hasFilter = !!(query || catFilter !== 'all' || stockFilter !== 'all' ||
+  const hasFilter = !!(query || catFilter !== 'all' || stockFilter !== 'all' || costoMin !== '' || costoMax !== '' ||
     Object.values(colFilters).some(v => v && (
       Array.isArray(v) ? v.length :
       typeof v === 'object'
@@ -851,6 +855,22 @@ function InsumosContent() {
             options={[{ value: 'all', label: 'Todas las categorías' }, ...CATEGORIAS.map(c => ({ value: c, label: c }))]} />
           <SelectNative value={stockFilter} onChange={setStock} className="h-9"
             options={[{ value: 'all', label: 'Todos los stocks' }, ...STOCK_LEVELS.map(s => ({ value: s, label: s }))]} />
+        </div>
+        <div className="flex items-center gap-2 mt-2 md:mt-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">Costo unit.:</span>
+          <input
+            type="number" min="0" placeholder="Mín"
+            value={costoMin}
+            onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+          />
+          <span className="text-xs text-muted-foreground">—</span>
+          <input
+            type="number" min="0" placeholder="Máx"
+            value={costoMax}
+            onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+          />
         </div>
       </div>
 

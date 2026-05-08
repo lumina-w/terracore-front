@@ -435,13 +435,15 @@ function HistorialTab({
   const [q, setQ] = useState("");
   const [resFilter, setRes] = useState("");
   const [anmFilter, setAnm] = useState("");
+  const [costoMin, setCostoMin] = useState('');
+  const [costoMax, setCostoMax] = useState('');
   const [pageHistorial, setPageHistorial] = useState(1);
   const [pageSizeHistorial, setPageSizeHistorial] = useState(25);
   const [sortKey, setSortKey] = useState("aplicada");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const hasActions = canWrite || canDelete
 
-  useEffect(() => { setPageHistorial(1) }, [q, resFilter, anmFilter])
+  useEffect(() => { setPageHistorial(1) }, [q, resFilter, anmFilter, costoMin, costoMax])
 
   function onSort(col: string) {
     if (sortKey === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -475,6 +477,8 @@ function HistorialTab({
         );
       });
     }
+    if (costoMin !== '') rows = rows.filter(r => (r.treatment_cost ?? 0) >= Number(costoMin));
+    if (costoMax !== '') rows = rows.filter(r => (r.treatment_cost ?? 0) <= Number(costoMax));
     return [...rows].sort((a, b) => {
       let av: string | number, bv: string | number;
       if (sortKey === "animal") {
@@ -491,7 +495,7 @@ function HistorialTab({
       if (av > bv) return sortDir === "asc" ? 1 : -1;
       return 0;
     });
-  }, [historial, animals, q, resFilter, anmFilter, sortKey, sortDir]);
+  }, [historial, animals, q, resFilter, anmFilter, sortKey, sortDir, costoMin, costoMax]);
 
   const paginatedHistorial = filtered.slice((pageHistorial - 1) * pageSizeHistorial, pageHistorial * pageSizeHistorial)
 
@@ -519,7 +523,7 @@ function HistorialTab({
     "whitespace-nowrap cursor-pointer select-none",
     "transition-colors duration-[120ms] hover:text-foreground",
   );
-  const hasFilter = !!(q || resFilter || anmFilter);
+  const hasFilter = !!(q || resFilter || anmFilter || costoMin !== '' || costoMax !== '');
 
   return (
     <div className="space-y-4">
@@ -553,6 +557,22 @@ function HistorialTab({
           />
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground whitespace-nowrap">Costo tratam.:</span>
+        <input
+          type="number" min="0" placeholder="Mín"
+          value={costoMin}
+          onChange={e => { setCostoMin(e.target.value); setPageHistorial(1) }}
+          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+        />
+        <span className="text-xs text-muted-foreground">—</span>
+        <input
+          type="number" min="0" placeholder="Máx"
+          value={costoMax}
+          onChange={e => { setCostoMax(e.target.value); setPageHistorial(1) }}
+          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+        />
+      </div>
 
       {/* Mobile card list — hidden on lg+ */}
       <div className="lg:hidden space-y-3">
@@ -569,6 +589,7 @@ function HistorialTab({
                   setQ("");
                   setRes("");
                   setAnm("");
+                  setCostoMin(''); setCostoMax('');
                 }}
               >
                 Limpiar filtros

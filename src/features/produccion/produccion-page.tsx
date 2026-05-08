@@ -1038,6 +1038,8 @@ function ProduccionContent() {
   }, [])
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')
+  const [costoMin, setCostoMin]     = useState('')
+  const [costoMax, setCostoMax]     = useState('')
   const [page, setPage]             = useState(1)
   const [pageSize, setPageSize]     = useState(25)
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
@@ -1058,10 +1060,10 @@ function ProduccionContent() {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
   }
 
-  useEffect(() => { setPage(1) }, [query, prodFilter])
+  useEffect(() => { setPage(1) }, [query, prodFilter, costoMin, costoMax])
 
   const setColFilter = (col: string, val: ColFilterVal) => setColFilters(f => ({ ...f, [col]: val }))
-  const clearAll = () => { setColFilters({}); setQuery(''); setProdFilter('all') }
+  const clearAll = () => { setColFilters({}); setQuery(''); setProdFilter('all'); setCostoMin(''); setCostoMax('') }
 
   // "Today" = most recent record date
   const todayISO = useMemo(() =>
@@ -1147,8 +1149,10 @@ function ProduccionContent() {
         return 0
       })
     }
+    if (costoMin !== '') rows = rows.filter(r => (r.sale_price ?? 0) >= Number(costoMin))
+    if (costoMax !== '') rows = rows.filter(r => (r.sale_price ?? 0) <= Number(costoMax))
     return rows
-  }, [data, query, prodFilter, colFilters, sortKey, sortDir])
+  }, [data, query, prodFilter, colFilters, sortKey, sortDir, costoMin, costoMax])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -1237,7 +1241,7 @@ function ProduccionContent() {
     }).sort((a, b) => b.actual - a.actual)
   }, [data, monthCurrent, prevMonthDate])
 
-  const hasFilter = !!(query || prodFilter !== 'all' || Object.values(colFilters).some(v => {
+  const hasFilter = !!(query || prodFilter !== 'all' || costoMin !== '' || costoMax !== '' || Object.values(colFilters).some(v => {
     if (!v) return false
     if (Array.isArray(v)) return v.length > 0
     if (typeof v === 'object') return Object.values(v).some(Boolean)
@@ -1489,6 +1493,22 @@ function ProduccionContent() {
               { value: 'all', label: 'Todos los productos' },
               ...productosDisponibles.map(p => ({ value: p, label: p })),
             ]}
+          />
+        </div>
+        <div className="flex items-center gap-2 mt-2 md:mt-2">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">Precio/u.:</span>
+          <input
+            type="number" min="0" placeholder="Mín"
+            value={costoMin}
+            onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
+          />
+          <span className="text-xs text-muted-foreground">—</span>
+          <input
+            type="number" min="0" placeholder="Máx"
+            value={costoMax}
+            onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+            className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
         </div>
       </div>
