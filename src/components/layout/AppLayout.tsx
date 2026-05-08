@@ -18,6 +18,13 @@ export function AppLayout({
   children,
   activeNav = "dashboard",
 }: AppLayoutProps) {
+  const isAdmin = (() => {
+    try {
+      const t = localStorage.getItem('tc_access')
+      return t ? JSON.parse(atob(t.split('.')[1])).role === 'admin' : false
+    } catch { return false }
+  })()
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const tenantStatus = useTenantStatus();
@@ -79,7 +86,7 @@ export function AppLayout({
           <NotificationBell />
         </header>
 
-        {tenantStatus && !tenantStatus.trial_expired && (
+        {isAdmin && tenantStatus && !tenantStatus.trial_expired && (
           <TrialBanner
             status={tenantStatus}
             onActivate={() => setActivateOpen(true)}
@@ -87,7 +94,7 @@ export function AppLayout({
         )}
 
         <main className="flex-1 overflow-y-auto relative">
-          {tenantStatus?.trial_expired && (
+          {isAdmin && tenantStatus?.trial_expired && (
             <div className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm">
               <div className="text-center max-w-[400px] px-6">

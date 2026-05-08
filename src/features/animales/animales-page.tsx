@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -914,6 +915,8 @@ function AnimalesContent() {
   const [query, setQuery] = useState("");
   const [tipoFilter, setTipo] = useState("all");
   const [saludFilter, setSalud] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({});
   const [openFilter, setOpenFilt] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -923,6 +926,8 @@ function AnimalesContent() {
     text: string;
     kind: "ok" | "error";
   } | null>(null);
+
+  useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters])
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
@@ -995,6 +1000,8 @@ function AnimalesContent() {
     }
     return rows;
   }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir]);
+
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const onSort = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -1185,7 +1192,7 @@ function AnimalesContent() {
           </div>
         ) : (
           <>
-            {filtered.map((r) => (
+            {paginated.map((r) => (
               <AnimalCard
                 key={r.id}
                 r={r}
@@ -1296,7 +1303,7 @@ function AnimalesContent() {
                   </td>
                 </tr>
               )}
-              {filtered.map((r) => (
+              {paginated.map((r) => (
                 <tr
                   key={r.id}
                   className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
@@ -1350,23 +1357,13 @@ function AnimalesContent() {
         </div>
 
         {/* Table footer */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} animales en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconLeft={<Icon name="x" size={13} />}
-              onClick={clearAll}
-            >
-              Limpiar todos los filtros
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}

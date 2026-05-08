@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
@@ -434,9 +435,13 @@ function HistorialTab({
   const [q, setQ] = useState("");
   const [resFilter, setRes] = useState("");
   const [anmFilter, setAnm] = useState("");
+  const [pageHistorial, setPageHistorial] = useState(1);
+  const [pageSizeHistorial, setPageSizeHistorial] = useState(25);
   const [sortKey, setSortKey] = useState("aplicada");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const hasActions = canWrite || canDelete
+
+  useEffect(() => { setPageHistorial(1) }, [q, resFilter, anmFilter])
 
   function onSort(col: string) {
     if (sortKey === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -487,6 +492,8 @@ function HistorialTab({
       return 0;
     });
   }, [historial, animals, q, resFilter, anmFilter, sortKey, sortDir]);
+
+  const paginatedHistorial = filtered.slice((pageHistorial - 1) * pageSizeHistorial, pageHistorial * pageSizeHistorial)
 
   const SortIcons = ({ col }: { col: string }) => (
     <span className="inline-flex flex-col text-[9px] leading-none ml-1 align-middle">
@@ -569,7 +576,7 @@ function HistorialTab({
             )}
           </div>
         ) : (
-          filtered.map((r) => {
+          paginatedHistorial.map((r) => {
             const a = animalById(r.animalId, animals);
             const rel = relDays(r.proxima);
             return (
@@ -639,14 +646,13 @@ function HistorialTab({
             );
           })
         )}
-        <div className="flex items-center justify-between px-2 py-3 text-xs text-muted-foreground">
-          <span>
-            {filtered.length === historial.length
-              ? `${historial.length} registros en total`
-              : `Mostrando ${filtered.length} de ${historial.length}`}
-          </span>
-          <span>Actualizado: {fmtDate(TODAY_ISO)}</span>
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSizeHistorial}
+          page={pageHistorial}
+          onPage={setPageHistorial}
+          onPageSize={setPageSizeHistorial}
+        />
       </div>
 
       {/* Desktop table — hidden below lg */}
@@ -720,7 +726,7 @@ function HistorialTab({
                   </td>
                 </tr>
               )}
-              {filtered.map((r) => {
+              {paginatedHistorial.map((r) => {
                 const a = animalById(r.animalId, animals);
                 const rel = relDays(r.proxima);
                 return (
@@ -788,14 +794,13 @@ function HistorialTab({
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
-          <span>
-            {filtered.length === historial.length
-              ? `${historial.length} registros en total`
-              : `Mostrando ${filtered.length} de ${historial.length}`}
-          </span>
-          <span>Actualizado: {fmtDate(TODAY_ISO)}</span>
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSizeHistorial}
+          page={pageHistorial}
+          onPage={setPageHistorial}
+          onPageSize={setPageSizeHistorial}
+        />
       </div>
     </div>
   );
@@ -909,6 +914,10 @@ function PorAnimalTab({
   const [q, setQ] = useState("");
   const [especie, setEsp] = useState("");
   const [estado, setEst] = useState("");
+  const [pageAnimales, setPageAnimales] = useState(1);
+  const [pageSizeAnimales, setPageSizeAnimales] = useState(25);
+
+  useEffect(() => { setPageAnimales(1) }, [q, especie, estado])
 
   const filtered = useMemo(
     () =>
@@ -927,6 +936,8 @@ function PorAnimalTab({
       }).sort((a, b) => a.nombre.localeCompare(b.nombre)),
     [animals, q, especie, estado],
   );
+
+  const paginatedAnimales = filtered.slice((pageAnimales - 1) * pageSizeAnimales, pageAnimales * pageSizeAnimales)
 
   return (
     <div className="space-y-4">
@@ -961,15 +972,24 @@ function PorAnimalTab({
           <p className="text-sm">Ajusta los filtros para ver más animales.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {filtered.map((a) => (
-            <AnimalVaccineCard
-              key={a._uuid}
-              animal={a}
-              summary={buildAnimalSummary(a, historial)}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {paginatedAnimales.map((a) => (
+              <AnimalVaccineCard
+                key={a._uuid}
+                animal={a}
+                summary={buildAnimalSummary(a, historial)}
+              />
+            ))}
+          </div>
+          <Pagination
+            total={filtered.length}
+            pageSize={pageSizeAnimales}
+            page={pageAnimales}
+            onPage={setPageAnimales}
+            onPageSize={setPageSizeAnimales}
+          />
+        </>
       )}
     </div>
   );

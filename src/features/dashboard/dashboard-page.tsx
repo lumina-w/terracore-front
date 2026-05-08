@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AreaChart,
   Area,
@@ -173,6 +174,7 @@ function DonutCenterLabel({
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function DashboardPage() {
+  const navigate = useNavigate()
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -566,12 +568,12 @@ export function DashboardPage() {
           <SectionCard
             title="Próximas vacunas"
             action={
-              <a
-                href="#"
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors"
+              <button
+                onClick={() => navigate('/salud-animal')}
+                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
               >
                 Ver →
-              </a>
+              </button>
             }
           >
             <ul className="divide-y divide-border">
@@ -600,12 +602,12 @@ export function DashboardPage() {
           <SectionCard
             title="Stock bajo"
             action={
-              <a
-                href="#"
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors"
+              <button
+                onClick={() => navigate('/insumos?filter=stock_low')}
+                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
               >
                 Ver →
-              </a>
+              </button>
             }
           >
             <ul className="divide-y divide-border">

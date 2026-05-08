@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
+import { Pagination } from '@/components/shared/Pagination'
 import { importLotes } from '@/features/produccion/produccionService'
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
@@ -1021,6 +1022,8 @@ function ProduccionContent() {
   }, [])
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')
+  const [page, setPage]             = useState(1)
+  const [pageSize, setPageSize]     = useState(25)
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [sortKey, setSortKey]       = useState<string | null>('fecha')
@@ -1037,6 +1040,8 @@ function ProduccionContent() {
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
   }
+
+  useEffect(() => { setPage(1) }, [query, prodFilter])
 
   const setColFilter = (col: string, val: ColFilterVal) => setColFilters(f => ({ ...f, [col]: val }))
   const clearAll = () => { setColFilters({}); setQuery(''); setProdFilter('all') }
@@ -1127,6 +1132,8 @@ function ProduccionContent() {
     }
     return rows
   }, [data, query, prodFilter, colFilters, sortKey, sortDir])
+
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const onSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -1482,7 +1489,7 @@ function ProduccionContent() {
             )}
           </div>
         )}
-        {filtered.map(r => (
+        {paginated.map(r => (
           <div key={r._uuid} className="bg-card border border-border rounded-lg p-4">
             <div className="mb-2">
               <p className="font-mono text-xs font-medium text-foreground">{r.id}</p>
@@ -1522,18 +1529,13 @@ function ProduccionContent() {
             </div>}
           </div>
         ))}
-        <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} lotes en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Table — hidden on mobile */}
@@ -1571,7 +1573,7 @@ function ProduccionContent() {
                   </td>
                 </tr>
               )}
-              {filtered.map(r => (
+              {paginated.map(r => (
                 <tr key={r._uuid} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]">
                   <td className="px-4 py-3.5">
                     <span className="font-mono text-xs font-medium text-foreground">{r.id}</span>
@@ -1609,18 +1611,13 @@ function ProduccionContent() {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} lotes en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar todos los filtros
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Modals */}

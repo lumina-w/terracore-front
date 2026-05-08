@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
+import { Pagination } from '@/components/shared/Pagination'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
@@ -483,6 +484,8 @@ function HerramientasContent() {
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
+  const [page, setPage]               = useState(1)
+  const [pageSize, setPageSize]       = useState(25)
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilt]     = useState<string | null>(null)
   const [sortKey, setSortKey]         = useState<string | null>('nombre')
@@ -494,6 +497,8 @@ function HerramientasContent() {
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
   }
+
+  useEffect(() => { setPage(1) }, [query, condFilter])
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
   const clearAll     = () => { setCols({}); setQuery(''); setCond('all') }
@@ -536,6 +541,8 @@ function HerramientasContent() {
     }
     return rows
   }, [data, query, condFilter, colFilters, sortKey, sortDir])
+
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const onSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -669,7 +676,7 @@ function HerramientasContent() {
             )}
           </div>
         )}
-        {filtered.map(r => (
+        {paginated.map(r => (
           <div
             key={r._uuid}
             className={cn(
@@ -704,18 +711,13 @@ function HerramientasContent() {
             </div>}
           </div>
         ))}
-        <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} herramientas en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Table — hidden on mobile */}
@@ -751,7 +753,7 @@ function HerramientasContent() {
                   </td>
                 </tr>
               )}
-              {filtered.map(r => (
+              {paginated.map(r => (
                 <tr
                   key={r._uuid}
                   className={cn(
@@ -793,18 +795,13 @@ function HerramientasContent() {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} herramientas en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar todos los filtros
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Modals */}

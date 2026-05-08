@@ -1,4 +1,6 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Pagination } from '@/components/shared/Pagination'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -603,9 +605,18 @@ function InsumosContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch } = useInsumos()
+  const [searchParams] = useSearchParams()
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
   const [stockFilter, setStock]       = useState('all')
+  const [page, setPage]               = useState(1)
+  const [pageSize, setPageSize]       = useState(25)
+
+  useEffect(() => {
+    if (searchParams.get('filter') === 'stock_low') setStock('Crítico')
+  }, [])
+
+  useEffect(() => { setPage(1) }, [query, catFilter, stockFilter])
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilt]     = useState<string | null>(null)
   const [sortKey, setSortKey]         = useState<string | null>('nombre')
@@ -681,6 +692,8 @@ function InsumosContent() {
     }
     return rows
   }, [data, query, catFilter, stockFilter, colFilters, sortKey, sortDir])
+
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando insumos…</div>
   if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
@@ -846,7 +859,7 @@ function InsumosContent() {
             )}
           </div>
         )}
-        {filtered.map(r => (
+        {paginated.map(r => (
           <div
             key={r._uuid}
             className={cn(
@@ -903,18 +916,13 @@ function InsumosContent() {
             </div>}
           </div>
         ))}
-        <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} insumos en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Table — hidden on mobile */}
@@ -950,7 +958,7 @@ function InsumosContent() {
                   </td>
                 </tr>
               )}
-              {filtered.map(r => (
+              {paginated.map(r => (
                 <tr
                   key={r._uuid}
                   className={cn(
@@ -998,18 +1006,13 @@ function InsumosContent() {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
-          <span>
-            {filtered.length === data.length
-              ? `${data.length} insumos en total`
-              : `Mostrando ${filtered.length} de ${data.length}`}
-          </span>
-          {hasFilter && (
-            <Button variant="ghost" size="sm" iconLeft={<Icon name="x" size={13} />} onClick={clearAll}>
-              Limpiar todos los filtros
-            </Button>
-          )}
-        </div>
+        <Pagination
+          total={filtered.length}
+          pageSize={pageSize}
+          page={page}
+          onPage={setPage}
+          onPageSize={setPageSize}
+        />
       </div>
 
       {/* Modals */}
