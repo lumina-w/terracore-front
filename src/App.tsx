@@ -9,7 +9,7 @@ import { HerramientasPage } from "./features/herramientas/herramientas-page";
 import { ProduccionPage } from "./features/produccion/produccion-page";
 import { SaludAnimalPage } from "./features/salud-animal/salud-animal-page";
 import { UsuariosPage } from "./features/usuarios/usuarios-page";
-import { ResetPasswordPage } from './pages/reset-password';
+import { ResetPasswordPage } from './features/auth/reset-password-page';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
