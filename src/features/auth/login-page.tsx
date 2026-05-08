@@ -16,6 +16,7 @@ import { useAuth } from "@/context/auth-context";
 import {
   AuthError,
   confirmEmail,
+  googleLoginUser,
   loginUser,
   registerUser,
 } from "@/services/auth";
@@ -162,16 +163,18 @@ function SsoDivider() {
   );
 }
 
-function SsoButtons() {
+function SsoButtons({ onGoogle, onMicrosoft, loading }: {
+  onGoogle: () => void
+  onMicrosoft: () => void
+  loading: 'google' | 'microsoft' | null
+}) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
-      <button type="button" className={SSO_BTN}>
-        <GoogleIcon />
-        Google
+      <button type="button" className={SSO_BTN} onClick={onGoogle} disabled={!!loading}>
+        <GoogleIcon />{loading === 'google' ? 'Conectando…' : 'Google'}
       </button>
-      <button type="button" className={SSO_BTN}>
-        <MicrosoftIcon />
-        Microsoft
+      <button type="button" className={SSO_BTN} onClick={onMicrosoft} disabled={!!loading}>
+        <MicrosoftIcon />{loading === 'microsoft' ? 'Conectando…' : 'Microsoft'}
       </button>
     </div>
   );
@@ -277,8 +280,9 @@ export function LoginPage() {
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
-  // Google
-  const [googleError] = useState<string | null>(null);
+  // SSO
+  const [ssoLoading, setSsoLoading] = useState<'google' | 'microsoft' | null>(null)
+  const [ssoError, setSsoError] = useState<string | null>(null)
 
   // Email confirmation
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -354,6 +358,28 @@ export function LoginPage() {
       setConfirmLoading(false);
     }
   };
+
+  const handleGoogleLogin = async () => {
+    setSsoError(null)
+    setSsoLoading('google')
+    try {
+      const client = (window as any).google?.accounts?.oauth2?.initTokenClient({
+        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: async (response: any) => {
+          if (response.error) { setSsoError('Error al autenticar con Google.'); setSsoLoading(null); return }
+          try {
+            const { access, refresh } = await googleLoginUser(response.access_token)
+            login(access, refresh)
+            navigate('/dashboard')
+          } catch (err) {
+            setSsoError(err instanceof AuthError ? err.message : 'Error con Google.')
+          } finally { setSsoLoading(null) }
+        },
+      })
+      client.requestAccessToken()
+    } catch { setSsoError('Google no disponible.'); setSsoLoading(null) }
+  }
 
   const isPasswordValid =
     signupPassword.length >= 10 &&
@@ -515,7 +541,6 @@ export function LoginPage() {
                 <div key={tab} className="animate-tc-fade-up">
                   {tab === "login" ? (
                     <>
-                      {googleError && <ErrorBanner message={googleError} />}
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
                       {loginError && <ErrorBanner message={loginError} />}
 
@@ -592,7 +617,8 @@ export function LoginPage() {
                         </Button>
 
                         <SsoDivider />
-                        <SsoButtons />
+                        {ssoError && <ErrorBanner message={ssoError} />}
+                        <SsoButtons onGoogle={handleGoogleLogin} onMicrosoft={() => {}} loading={ssoLoading} />
                       </form>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
@@ -608,7 +634,6 @@ export function LoginPage() {
                     </>
                   ) : (
                     <>
-                      {googleError && <ErrorBanner message={googleError} />}
                       {signupError && <ErrorBanner message={signupError} />}
 
                       <form
@@ -731,7 +756,8 @@ export function LoginPage() {
                         </Button>
 
                         <SsoDivider />
-                        <SsoButtons />
+                        {ssoError && <ErrorBanner message={ssoError} />}
+                        <SsoButtons onGoogle={handleGoogleLogin} onMicrosoft={() => {}} loading={ssoLoading} />
                       </form>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
