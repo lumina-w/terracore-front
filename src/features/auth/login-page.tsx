@@ -306,6 +306,8 @@ export function LoginPage() {
   const [forgotPassword, setForgotPassword] = useState(false);
 
   // Google onboarding
+  const [pendingAccess,     setPendingAccess]      = useState('')
+  const [pendingRefresh,    setPendingRefresh]     = useState('')
   const [googleOnboarding,  setGoogleOnboarding]  = useState(false)
   const [onboardingName,    setOnboardingName]    = useState('')
   const [onboardingFarm,    setOnboardingFarm]    = useState('')
@@ -395,8 +397,9 @@ export function LoginPage() {
           return
         }
         if (data.is_new_user) {
-          login(data.access, data.refresh)
-          setOnboardingName(tokenResponse.hd || '')
+          setPendingAccess(data.access)
+          setPendingRefresh(data.refresh)
+          setOnboardingName('')
           setGoogleOnboarding(true)
         } else {
           login(data.access, data.refresh)
@@ -415,7 +418,6 @@ export function LoginPage() {
     setOnboardingError(null)
     setOnboardingLoading(true)
     try {
-      const { getAuthHeader } = await import('@/services/auth')
       const body: Record<string, string> = {
         farm_name: onboardingFarm,
         phone:     onboardingPhone,
@@ -426,7 +428,10 @@ export function LoginPage() {
       if (onboardingName.trim()) body.full_name = onboardingName.trim()
       const res = await fetch('/api/v1/auth/users/me/', {
         method: 'PATCH',
-        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        headers: {
+          'Authorization': `Bearer ${pendingAccess}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(body),
       })
       if (!res.ok) {
@@ -434,6 +439,7 @@ export function LoginPage() {
         setOnboardingError(d.detail || 'Error al guardar los datos.')
         return
       }
+      login(pendingAccess, pendingRefresh)
       navigate('/dashboard')
     } catch {
       setOnboardingError('Error de conexión. Intentá de nuevo.')
@@ -565,7 +571,7 @@ export function LoginPage() {
               <div className="animate-tc-fade-up">
                 <div className="mb-6">
                   <h2 className="font-bold text-[28px] text-background leading-tight mb-1">
-                    Completá tu perfil
+                    Completa tu perfil
                   </h2>
                   <p className="text-background/60 text-sm">
                     Solo falta un paso para empezar a usar TerraCore.

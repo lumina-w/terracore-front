@@ -53,7 +53,9 @@ function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | nul
   if (!iso) return null
   const dt = new Date(iso)
   if (isNaN(dt.getTime())) return null
-  const diffH = (now.getTime() - dt.getTime()) / 36e5
+  const diffMs  = now.getTime() - dt.getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+  const diffH   = diffMs / 3600000
   const day = String(dt.getDate()).padStart(2, '0')
   const mo  = String(dt.getMonth() + 1).padStart(2, '0')
   const yr  = dt.getFullYear()
@@ -61,10 +63,11 @@ function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | nul
   const mm  = String(dt.getMinutes()).padStart(2, '0')
   const abs = `${day}/${mo}/${yr} · ${hh}:${mm}`
   let rel = ''
-  if (diffH < 1)        rel = 'hace minutos'
-  else if (diffH < 24)  rel = `hace ${Math.floor(diffH)} h`
-  else if (diffH < 720) rel = `hace ${Math.floor(diffH / 24)} d`
-  else                  rel = 'hace meses'
+  if (diffMin < 1)        rel = 'ahora mismo'
+  else if (diffMin < 60)  rel = `hace ${diffMin} min`
+  else if (diffH < 24)    rel = `hace ${Math.floor(diffH)} h`
+  else if (diffH < 720)   rel = `hace ${Math.floor(diffH / 24)} d`
+  else                    rel = 'hace meses'
   return { abs, rel }
 }
 
