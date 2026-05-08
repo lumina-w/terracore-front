@@ -73,7 +73,7 @@ const TermsLabel = () => (
   <>
     Acepto los{" "}
     <a
-      href="#"
+      target="_blank" href="https://terracoreapp.co/terminos/"
       className="text-white/75 hover:text-white transition-colors"
       onClick={(e) => e.stopPropagation()}
     >
@@ -81,7 +81,7 @@ const TermsLabel = () => (
     </a>{" "}
     y la{" "}
     <a
-      href="#"
+      target="_blank" href="https://terracoreapp.co/privacidad/"
       className="text-white/75 hover:text-white transition-colors"
       onClick={(e) => e.stopPropagation()}
     >
@@ -702,11 +702,14 @@ export function LoginPage() {
                             type="text"
                             placeholder="Opcional — si ya compraste un plan"
                             value={licenseCode}
-                            onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                            onChange={(e) =>
+                              setLicenseCode(e.target.value.toUpperCase())
+                            }
                             className={DARK_INPUT}
                           />
                           <p className="text-[11.5px] text-white/45 mt-1">
-                            Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                            Sin código comenzás con 30 días de prueba gratis en
+                            el plan Semilla.
                           </p>
                         </DarkField>
 
@@ -753,13 +756,25 @@ export function LoginPage() {
         <footer className="relative z-10 flex justify-between items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
-            <a href="#" className="hover:text-background transition-colors">
+            <a
+              target="_blank"
+              href="https://terracoreapp.co/privacidad/"
+              className="hover:text-background transition-colors"
+            >
               Privacidad
             </a>
-            <a href="#" className="hover:text-background transition-colors">
+            <a
+              target="_blank"
+              href="https://terracoreapp.co/terminos/"
+              className="hover:text-background transition-colors"
+            >
               Términos
             </a>
-            <a href="#" className="hover:text-background transition-colors">
+            <a
+              target="_blank"
+              href="https://terracoreapp.co/soporte/"
+              className="hover:text-background transition-colors"
+            >
               Soporte
             </a>
           </div>

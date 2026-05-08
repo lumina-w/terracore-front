@@ -178,6 +178,7 @@ export function DashboardPage() {
   const [supplies, setSupplies] = useState<Supply[]>([]);
   const [vaccines, setVaccines] = useState<VaccineRecord[]>([]);
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
+  const [tenantName, setTenantName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -189,8 +190,9 @@ export function DashboardPage() {
       fetch(`${BASE_URL}/inventory/supplies/`, { headers: h }),
       fetch(`${BASE_URL}/health/vaccines/`, { headers: h }),
       fetch(`${BASE_URL}/production/batches/`, { headers: h }),
+      fetch(`${BASE_URL}/auth/users/me/`, { headers: h }),
     ])
-      .then(async ([mR, aR, sR, vR, pR]) => {
+      .then(async ([mR, aR, sR, vR, pR, meRes]) => {
         if (!mR.ok || !aR.ok || !sR.ok || !vR.ok || !pR.ok)
           throw new Error("fetch failed");
         const [m, a, s, v, p] = await Promise.all([
@@ -205,6 +207,7 @@ export function DashboardPage() {
         setSupplies(unwrapList(s));
         setVaccines(unwrapList(v));
         setBatches(unwrapList(p));
+        if (meRes.ok) { const meData = await meRes.json(); setTenantName(meData.tenant_name ?? '') }
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));
@@ -333,10 +336,10 @@ export function DashboardPage() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight">
-              Dashboard
+              Dashboard General{tenantName ? ` — ${tenantName}` : ''}
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Bienvenida, Valentina · Martes 6 de mayo de 2026
+              {new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
         </div>

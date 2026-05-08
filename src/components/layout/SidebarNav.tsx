@@ -122,6 +122,7 @@ export function SidebarNav({
     full_name: string;
     role: string;
     tenant_name?: string;
+    job_title?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -165,7 +166,7 @@ export function SidebarNav({
           <p className="text-sm font-semibold text-sidebar-foreground leading-none mb-[3px]">
             TerraCore
           </p>
-          <p className="text-[10px] font-medium uppercase tracking-[0.06em] text-white/45 leading-none">
+          <p className="text-[10px] font-medium uppercase tracking-[0.06em] text-sidebar-accent leading-none">
             Campo Inteligente
           </p>
         </div>
@@ -243,7 +244,7 @@ export function SidebarNav({
         {me?.tenant_name && (
           <p
             className={cn(
-              "px-3 mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-orange-500",
+              "px-3 mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-sidebar-accent",
               !expanded && "md:hidden",
             )}
           >
@@ -251,39 +252,43 @@ export function SidebarNav({
           </p>
         )}
         {/* Full footer: always on mobile; md+ only when expanded */}
-        <button
-          type="button"
-          onClick={onProfileClick}
+        <div
           className={cn(
-            "items-center gap-2.5 px-2 py-1.5 w-full rounded-md hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer text-left",
+            "items-center gap-2.5 px-2 py-1.5 w-full rounded-md hover:bg-white/5 transition-colors duration-[120ms]",
             expanded ? "flex" : "flex md:hidden",
           )}
         >
-          <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center shrink-0">
-            <span className="text-xs font-semibold text-white leading-none">
-              {initials}
-            </span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-sidebar-foreground leading-none mb-[3px] truncate">
-              {displayName || "—"}
-            </p>
-            <p className="text-xs text-sidebar-muted leading-none truncate">
-              {displayRole}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={onProfileClick}
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center shrink-0">
+              <span className="text-xs font-semibold text-white leading-none">
+                {initials}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-sidebar-foreground leading-none mb-[3px] truncate">
+                {displayName || "—"}
+              </p>
+              <p className="text-xs text-sidebar-muted leading-none truncate">
+                {displayRole}
+              </p>
+              {me?.job_title && (
+                <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">{me.job_title}</p>
+              )}
+            </div>
+          </button>
           <button
             type="button"
             aria-label="Cerrar sesión"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleLogout();
-            }}
+            onClick={handleLogout}
             className="text-sidebar-muted hover:text-sidebar-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
           >
             <Icon name="log-out" size={15} strokeWidth={1.75} />
           </button>
-        </button>
+        </div>
       </div>
 
     </aside>

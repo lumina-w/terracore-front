@@ -228,7 +228,7 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave }: {
 }) {
   const [d, setD] = useState<UsuarioDraft>(() => initial ?? {
     _uuid: '', id: '', nombre: '', rol: 'Operario', correo: '', telefono: '',
-    activo: true, ultimoAcceso: '', ingreso: new Date().toISOString().slice(0, 10),
+    cargo: '', activo: true, ultimoAcceso: '', ingreso: new Date().toISOString().slice(0, 10),
   })
   const set = (k: keyof UsuarioDraft, v: string | boolean) => setD(p => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
@@ -267,6 +267,12 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave }: {
             <Field label="Nombre completo">
               <input className={fldCls} placeholder="Ej. Carlos Mejía"
                 value={d.nombre} onChange={e => set('nombre', e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-span-2">
+            <Field label="Cargo en la finca">
+              <input className={fldCls} placeholder="Ej. Veterinario, Capataz, Obrero"
+                value={d.cargo} onChange={e => set('cargo', e.target.value)} />
             </Field>
           </div>
           <Field label="Correo electrónico">
@@ -337,6 +343,7 @@ function InviteForm({ existingIds, onCancel, onSave }: {
     rol: 'Operario' as Rol,
     correo: '',
     telefono: '',
+    cargo: '',
     activo: true,
     ingreso: new Date().toISOString().slice(0, 10),
   })
@@ -375,6 +382,12 @@ function InviteForm({ existingIds, onCancel, onSave }: {
             <Field label="Nombre completo">
               <input className={fldCls} placeholder="Ej. Carlos Mejía"
                 value={d.nombre} onChange={e => set('nombre', e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-span-2">
+            <Field label="Cargo en la finca">
+              <input className={fldCls} placeholder="Ej. Veterinario, Capataz, Obrero"
+                value={d.cargo} onChange={e => set('cargo', e.target.value)} />
             </Field>
           </div>
           <Field label="Correo electrónico">
@@ -432,6 +445,7 @@ function InviteForm({ existingIds, onCancel, onSave }: {
             rol: d.rol,
             correo: d.correo,
             telefono: d.telefono,
+            cargo: d.cargo,
             activo: d.activo,
             ultimoAcceso: '',
             ingreso: d.ingreso,

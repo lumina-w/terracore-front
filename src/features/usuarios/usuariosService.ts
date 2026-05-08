@@ -23,6 +23,7 @@ export function fromBackend(b: BackendUser): Usuario {
     rol:          ROLE_MAP[b.role],
     correo:       b.email,
     telefono:     b.phone,
+    cargo:        b.job_title ?? '',
     activo:       b.is_active,
     ultimoAcceso: b.last_login ?? '',
     ingreso:      b.date_joined ? b.date_joined.slice(0, 10) : '',
@@ -60,9 +61,10 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
     method: 'PATCH',
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      full_name: u.nombre,
-      email:     u.correo,
-      phone:     u.telefono,
+      full_name:  u.nombre,
+      email:      u.correo,
+      phone:      u.telefono,
+      job_title:  u.cargo,
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -83,10 +85,11 @@ export async function inviteUsuario(u: Usuario): Promise<Usuario> {
     method: 'POST',
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      full_name: u.nombre,
-      email:     u.correo,
-      role:      ROLE_MAP_INV[u.rol],
-      phone:     u.telefono,
+      full_name:  u.nombre,
+      email:      u.correo,
+      role:       ROLE_MAP_INV[u.rol],
+      phone:      u.telefono,
+      job_title:  u.cargo ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -98,11 +101,12 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     method: 'PATCH',
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      full_name: u.nombre,
-      email:     u.correo,
-      role:      ROLE_MAP_INV[u.rol],
-      phone:     u.telefono,
-      is_active: u.activo,
+      full_name:  u.nombre,
+      email:      u.correo,
+      role:       ROLE_MAP_INV[u.rol],
+      phone:      u.telefono,
+      job_title:  u.cargo ?? '',
+      is_active:  u.activo,
     }),
   })
   if (!res.ok) await throwApiError(res)
