@@ -54,14 +54,13 @@ export function ForgotPasswordForm({ onBack }: Props) {
             Revisa tu correo
           </h2>
           <p className="text-sm text-muted-foreground">
-            Si{" "}
-            <span className="font-medium text-foreground">{email}</span>{" "}
-            está registrado, recibirás un enlace para restablecer tu contraseña.
+            Si <span className="font-medium text-foreground">{email}</span> está
+            registrado, recibirás un enlace para restablecer tu contraseña.
           </p>
         </div>
         <button
           type="button"
-          className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
+          className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer w-full"
           onClick={onBack}
         >
           Volver al inicio de sesión
@@ -110,7 +109,7 @@ export function ForgotPasswordForm({ onBack }: Props) {
 
       <button
         type="button"
-        className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
+        className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer w-full mt-5"
         onClick={onBack}
       >
         Volver al inicio de sesión

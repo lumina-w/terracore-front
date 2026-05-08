@@ -528,7 +528,7 @@ export function LoginPage() {
             <p className="font-sans font-bold text-base leading-none tracking-tight text-background">
               TerraCore
             </p>
-            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-background/60 mt-[5px]">
+            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-accent mt-[5px]">
               Campo inteligente
             </p>
           </div>

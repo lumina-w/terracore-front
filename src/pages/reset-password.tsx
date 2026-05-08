@@ -119,7 +119,9 @@ export function ResetPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowNew((v) => !v)}
-                  aria-label={showNew ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={
+                    showNew ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
                   className="hover:text-foreground transition-colors"
                 >
                   {showNew ? (
@@ -147,7 +149,9 @@ export function ResetPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
-                  aria-label={showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={
+                    showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
                   className="hover:text-foreground transition-colors"
                 >
                   {showConfirm ? (
@@ -177,7 +181,7 @@ export function ResetPasswordPage() {
           {" · "}
           <a
             href="/login"
-            className="text-accent hover:text-accent-hover transition-colors"
+            className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
           >
             Volver al inicio
           </a>
