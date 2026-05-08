@@ -49,11 +49,10 @@ function fmtDate(iso: string) {
   return y && m && d ? `${d}/${m}/${y}` : '—'
 }
 
-function fmtDateTime(iso: string): { abs: string; rel: string } | null {
+function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | null {
   if (!iso) return null
   const dt = new Date(iso)
   if (isNaN(dt.getTime())) return null
-  const now = new Date()
   const diffH = (now.getTime() - dt.getTime()) / 36e5
   const day = String(dt.getDate()).padStart(2, '0')
   const mo  = String(dt.getMonth() + 1).padStart(2, '0')
@@ -133,12 +132,21 @@ function UserAvatar({ nombre, rol }: { nombre: string; rol: Rol }) {
 }
 
 // ── RowMenu ────────────────────────────────────────────────────────────────
+function getCurrentUserUuid(): string {
+  try {
+    const t = localStorage.getItem('tc_access')
+    if (!t) return ''
+    return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
+  } catch { return '' }
+}
+
 type RowAction = 'edit' | 'rol' | 'password' | 'toggle' | 'delete'
 
 function RowMenu({ row, onAction }: {
   row: Usuario
   onAction: (kind: RowAction, row: Usuario) => void
 }) {
+  const isSelf = row._uuid === getCurrentUserUuid()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, right: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -189,22 +197,32 @@ function RowMenu({ row, onAction }: {
           <button className={itemCls} onClick={() => fire('edit')}>
             <Icon name="pencil" size={15} /> Editar usuario
           </button>
-          <button className={itemCls} onClick={() => fire('rol')}>
-            <Icon name="shield" size={15} /> Cambiar rol
-          </button>
-          <button className={itemCls} onClick={() => fire('password')}>
-            <Icon name="key-round" size={15} /> Restablecer contraseña
-          </button>
-          <button className={itemCls} onClick={() => fire('toggle')}>
-            <Icon name="power" size={15} /> {row.activo ? 'Desactivar' : 'Activar'}
-          </button>
-          <div className="my-1 border-t border-border" />
-          <button
-            className={cn(itemCls, 'text-destructive-700 hover:bg-destructive-100')}
-            onClick={() => fire('delete')}
-          >
-            <Icon name="trash-2" size={15} /> Eliminar
-          </button>
+          {!isSelf && (
+            <button className={itemCls} onClick={() => fire('rol')}>
+              <Icon name="shield" size={15} /> Cambiar rol
+            </button>
+          )}
+          {!isSelf && (
+            <button className={itemCls} onClick={() => fire('password')}>
+              <Icon name="key-round" size={15} /> Restablecer contraseña
+            </button>
+          )}
+          {!isSelf && (
+            <button className={itemCls} onClick={() => fire('toggle')}>
+              <Icon name="power" size={15} /> {row.activo ? 'Desactivar' : 'Activar'}
+            </button>
+          )}
+          {!isSelf && (
+            <>
+              <div className="my-1 border-t border-border" />
+              <button
+                className={cn(itemCls, 'text-destructive-700 hover:bg-destructive-100')}
+                onClick={() => fire('delete')}
+              >
+                <Icon name="trash-2" size={15} /> Eliminar
+              </button>
+            </>
+          )}
         </div>
       )}
     </>
@@ -234,7 +252,7 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave }: {
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
   const valid   = d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol
 
-  const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso) : null
+  const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
 
   return (
     <>
@@ -540,6 +558,11 @@ function UsuariosContent() {
   const [profileOpen, setProfile] = useState(false)
   const [toast, setToast]         = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
   const [filtersOpen, setFilters] = useState(false)
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(id)
+  }, [])
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
@@ -727,7 +750,7 @@ function UsuariosContent() {
           </div>
         )}
         {filtered.map(r => {
-          const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso) : null
+          const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
           return (
             <div key={r._uuid} className={cn(
               'bg-card border border-border rounded-lg p-4',
@@ -820,7 +843,7 @@ function UsuariosContent() {
                 </tr>
               )}
               {filtered.map(r => {
-                const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso) : null
+                const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
                 return (
                   <tr key={r._uuid} className={cn(
                     'border-b border-border last:border-0 transition-colors duration-[120ms] hover:bg-muted/50',

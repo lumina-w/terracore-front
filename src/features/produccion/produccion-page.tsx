@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
+import { importLotes } from '@/features/produccion/produccionService'
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
@@ -1011,7 +1012,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
 function ProduccionContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
-  const { lotes: data, loading, error: fetchError, create, update, remove } = useProduccion()
+  const { lotes: data, loading, error: fetchError, create, update, remove, refetch } = useProduccion()
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
   useEffect(() => {
     getUsuarios()
@@ -1238,7 +1239,7 @@ function ProduccionContent() {
           {canWrite && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+            onClick={() => setModal({ kind: 'import' })}>
             Importar CSV
           </Button>
           )}
@@ -1259,7 +1260,7 @@ function ProduccionContent() {
             {canWrite && (
               <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
                 className="justify-center"
-                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                onClick={() => setModal({ kind: 'import' })}>
                 Importar
               </Button>
             )}
@@ -1630,7 +1631,20 @@ function ProduccionContent() {
             <ImportProdModal
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
-              onImport={_rows => { setModal(null) }}
+              onImport={async rows => {
+                try {
+                  const result = await importLotes(rows)
+                  setModal(null)
+                  refetch()
+                  if (result.errors.length > 0) {
+                    showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
+                  } else {
+                    showToast(`${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`)
+                  }
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                }
+              }}
             />
           ) : (
             <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"

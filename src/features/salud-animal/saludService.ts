@@ -128,3 +128,15 @@ export async function deleteVacuna(uuid: string): Promise<void> {
   })
   if (!res.ok) await throwApiError(res)
 }
+
+export async function importVacunas(
+  records: VacunaRecord[]
+): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
+  const res = await fetch(`${BASE_VAC}/import/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return res.json()
+}

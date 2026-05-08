@@ -27,8 +27,8 @@ export function TrialBanner({ status, onActivate }: Props) {
         <Icon name="clock" size={15} />
         <span>
           {isUrgent
-            ? `Tu prueba vence en ${status.days_remaining} día${status.days_remaining === 1 ? '' : 's'} — activá tu plan para no perder el acceso.`
-            : `Prueba gratuita · ${status.days_remaining} días restantes.`
+            ? `⏰ Tu prueba gratuita vence en ${status.days_remaining} día${status.days_remaining !== 1 ? 's' : ''} — no pierdas el acceso a TerraCore.`
+            : `🌱 Estás en tu prueba gratuita · Te quedan ${status.days_remaining} días para explorar TerraCore sin límites.`
           }
         </span>
       </div>
@@ -38,7 +38,7 @@ export function TrialBanner({ status, onActivate }: Props) {
           className="text-xs font-semibold underline underline-offset-2
                      hover:no-underline cursor-pointer transition-all"
         >
-          Activar plan
+          Activar mi plan →
         </button>
         {!isUrgent && (
           <button

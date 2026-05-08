@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
+import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -479,7 +480,7 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
 function HerramientasContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
-  const { herramientas: data, loading, error: fetchError, create, update, remove } = useHerramientas()
+  const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
   const [colFilters, setCols]         = useState<Record<string, ColFilterVal>>({})
@@ -568,7 +569,7 @@ function HerramientasContent() {
           {canWrite && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+            onClick={() => setModal({ kind: 'import' })}>
             Importar CSV
           </Button>
           )}
@@ -589,7 +590,7 @@ function HerramientasContent() {
             {canWrite && (
               <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
                 className="justify-center"
-                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                onClick={() => setModal({ kind: 'import' })}>
                 Importar
               </Button>
             )}
@@ -815,9 +816,18 @@ function HerramientasContent() {
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
               onImport={async rows => {
-                for (const row of rows) await create(row)
-                setModal(null)
-                showToast(`${rows.length} ${rows.length === 1 ? 'herramienta importada' : 'herramientas importadas'}`)
+                try {
+                  const result = await importHerramientas(rows)
+                  setModal(null)
+                  refetch()
+                  if (result.errors.length > 0) {
+                    showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
+                  } else {
+                    showToast(`${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`)
+                  }
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                }
               }}
             />
           )}

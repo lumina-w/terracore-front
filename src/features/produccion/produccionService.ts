@@ -109,3 +109,15 @@ export async function deleteLote(uuid: string): Promise<void> {
   })
   if (!res.ok) await throwApiError(res)
 }
+
+export async function importLotes(
+  records: LoteProd[]
+): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
+  const res = await fetch(`${BASE}/import/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return res.json()
+}

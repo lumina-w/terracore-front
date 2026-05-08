@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
+import { importAnimales } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
 
@@ -908,6 +909,7 @@ function AnimalesContent() {
     create,
     update,
     remove,
+    refetch,
   } = useAnimales();
   const [query, setQuery] = useState("");
   const [tipoFilter, setTipo] = useState("all");
@@ -1064,7 +1066,7 @@ function AnimalesContent() {
             iconLeft={<Icon name="upload" size={15} />}
             className="hidden sm:inline-flex"
             onClick={() =>
-              showToast("Importación masiva próximamente disponible", "error")
+              setModal({ kind: 'import' })
             }
           >
             Importar CSV
@@ -1097,7 +1099,7 @@ function AnimalesContent() {
                 size="md"
                 iconLeft={<Icon name="upload" size={15} />}
                 className="justify-center"
-                onClick={() => showToast("Importación masiva próximamente disponible", "error")}
+                onClick={() => setModal({ kind: 'import' })}
               >
                 Importar
               </Button>
@@ -1378,11 +1380,18 @@ function AnimalesContent() {
               existingIds={data.map((r) => r.id)}
               onCancel={() => setModal(null)}
               onImport={async (rows) => {
-                for (const row of rows) await create(row)
-                setModal(null);
-                showToast(
-                  `${rows.length} ${rows.length === 1 ? "animal importado" : "animales importados"}`,
-                );
+                try {
+                  const result = await importAnimales(rows)
+                  setModal(null)
+                  refetch()
+                  if (result.errors.length > 0) {
+                    showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
+                  } else {
+                    showToast(`${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`)
+                  }
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                }
               }}
             />
           )}

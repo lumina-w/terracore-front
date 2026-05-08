@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { getMe, updateMe, changePassword } from '@/features/usuarios/usuariosService'
+import { getAuthHeader } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -35,12 +36,14 @@ function RoleBadge({ role }: { role: string }) {
 
 // ── ProfileModal ───────────────────────────────────────────────────────────
 interface ProfileDraft {
-  nombre: string
-  correo: string
-  telefono: string
+  nombre:    string
+  correo:    string
+  telefono:  string
+  cargo:     string
   documento: string
   direccion: string
-  rol: string
+  farm_name: string
+  rol:       string
 }
 
 export function ProfileModal({ onClose, onSave }: {
@@ -48,8 +51,15 @@ export function ProfileModal({ onClose, onSave }: {
   onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
   const [tab, setTab]   = useState<'info' | 'password'>('info')
+  const [planStatus, setPlanStatus] = useState<{
+    plan: string
+    is_trial: boolean
+    trial_ends_at: string | null
+    trial_expired: boolean
+    days_remaining: number | null
+  } | null>(null)
   const [profile, setP] = useState<ProfileDraft>({
-    nombre: '', correo: '', telefono: '', documento: '', direccion: '', rol: '',
+    nombre: '', correo: '', telefono: '', cargo: '', documento: '', direccion: '', farm_name: '', rol: '',
   })
   const setF = (k: keyof ProfileDraft, v: string) => setP(p => ({ ...p, [k]: v }))
 
@@ -57,9 +67,34 @@ export function ProfileModal({ onClose, onSave }: {
   const [pwError, setPwE] = useState<string | null>(null)
   const setPwF = (k: keyof typeof pw, v: string) => setPw(p => ({ ...p, [k]: v }))
 
+  const isAdmin = (() => {
+    try {
+      const t = localStorage.getItem('tc_access')
+      if (!t) return false
+      return JSON.parse(atob(t.split('.')[1])).role === 'admin'
+    } catch { return false }
+  })()
+
+  useEffect(() => {
+    fetch('/api/v1/billing/status/', { headers: getAuthHeader() })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setPlanStatus(data) })
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
     getMe().then((u: Usuario) => {
-      setP(p => ({ ...p, nombre: u.nombre, correo: u.correo, telefono: u.telefono, rol: u.rol }))
+      setP(p => ({
+        ...p,
+        nombre:    u.nombre,
+        correo:    u.correo,
+        telefono:  u.telefono,
+        rol:       u.rol,
+        cargo:     u.cargo     ?? '',
+        documento: u.documento ?? '',
+        direccion: u.direccion ?? '',
+        farm_name: u.farm_name ?? '',
+      }))
     }).catch(() => {})
   }, [])
 
@@ -146,13 +181,56 @@ export function ProfileModal({ onClose, onSave }: {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-                <div className="col-span-2">
-                  <Field label="Nombre completo">
-                    <input className={fldCls} placeholder="Tu nombre completo"
-                      value={profile.nombre} onChange={e => setF('nombre', e.target.value)} />
-                  </Field>
+              {planStatus && (
+                <div className="mb-5 p-3.5 rounded-lg border border-border bg-muted">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em]
+                               text-muted-foreground mb-2">
+                    Plan actual
+                  </p>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <span className={cn(
+                        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border',
+                        planStatus.plan === 'semilla'     && 'bg-success-100 text-success-foreground border-success-300',
+                        planStatus.plan === 'profesional' && 'bg-primary-100 text-primary-800 border-primary-200',
+                        planStatus.plan === 'enterprise'  && 'bg-orange-100 text-orange-700 border-orange-300',
+                      )}>
+                        {planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
+                      </span>
+                      {planStatus.is_trial && (
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          · Prueba gratuita
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground text-right">
+                      {planStatus.is_trial && planStatus.trial_ends_at && (
+                        <span className={planStatus.days_remaining !== null && planStatus.days_remaining <= 7
+                          ? 'text-orange-600 font-semibold'
+                          : ''}>
+                          Vence el {new Date(planStatus.trial_ends_at)
+                            .toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' })}
+                          {planStatus.days_remaining !== null &&
+                            ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''}`}
+                        </span>
+                      )}
+                      {!planStatus.is_trial && (
+                        <span className="text-success-foreground font-medium">Licencia activa</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                <Field label="Nombre completo">
+                  <input className={fldCls} placeholder="Tu nombre completo"
+                    value={profile.nombre} onChange={e => setF('nombre', e.target.value)} />
+                </Field>
+                <Field label="Cargo">
+                  <input className={fldCls} placeholder="Capataz, Veterinario"
+                    value={profile.cargo} onChange={e => setF('cargo', e.target.value)} />
+                </Field>
                 <Field label="Correo electrónico">
                   <div className="flex flex-col gap-1">
                     <input
@@ -177,12 +255,19 @@ export function ProfileModal({ onClose, onSave }: {
                   <input className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
                     value={profile.rol || '—'} disabled readOnly />
                 </Field>
-                <div className="col-span-2">
-                  <Field label="Dirección">
-                    <input className={fldCls} placeholder="Calle, ciudad"
-                      value={profile.direccion} onChange={e => setF('direccion', e.target.value)} />
-                  </Field>
-                </div>
+                <Field label="Dirección">
+                  <input className={fldCls} placeholder="Calle, ciudad"
+                    value={profile.direccion} onChange={e => setF('direccion', e.target.value)} />
+                </Field>
+                <Field label="Nombre de la finca">
+                  <input
+                    className={cn(fldCls, !isAdmin && 'bg-muted text-muted-foreground cursor-not-allowed')}
+                    placeholder="Nombre de la finca"
+                    value={profile.farm_name}
+                    onChange={e => isAdmin && setF('farm_name', e.target.value)}
+                    disabled={!isAdmin}
+                  />
+                </Field>
               </div>
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
@@ -191,7 +276,15 @@ export function ProfileModal({ onClose, onSave }: {
                 onClick={async () => {
                   if (!infoValid) return
                   try {
-                    await updateMe({ nombre: profile.nombre, correo: profile.correo, telefono: profile.telefono })
+                    await updateMe({
+                      nombre:    profile.nombre,
+                      correo:    profile.correo,
+                      telefono:  profile.telefono,
+                      cargo:     profile.cargo,
+                      documento: profile.documento,
+                      direccion: profile.direccion,
+                      farm_name: isAdmin ? profile.farm_name : undefined,
+                    })
                     onSave('Perfil actualizado correctamente')
                     onClose()
                   } catch (e) {

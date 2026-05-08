@@ -115,3 +115,15 @@ export async function deleteAnimal(uuid: string): Promise<void> {
   });
   if (!response.ok) await throwApiError(response);
 }
+
+export async function importAnimales(
+  records: Animal[]
+): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
+  const res = await fetch(`${BASE}/import/`, {
+    method: 'POST',
+    headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return res.json()
+}

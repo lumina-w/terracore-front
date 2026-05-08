@@ -5,6 +5,7 @@ import {
   EyeOff,
   MailCheck,
 } from "lucide-react";
+import { useGoogleLogin } from "@react-oauth/google";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -17,7 +18,6 @@ import { useAuth } from "@/context/auth-context";
 import {
   AuthError,
   confirmEmail,
-  googleLoginUser,
   loginUser,
   registerUser,
 } from "@/services/auth";
@@ -164,22 +164,15 @@ function SsoDivider() {
   );
 }
 
-function SsoButtons({ onGoogle, onMicrosoft, loading }: {
-  onGoogle: () => void
-  onMicrosoft: () => void
-  loading: 'google' | 'microsoft' | null
-}) {
+function SsoButtons({ onGoogleClick }: { onGoogleClick: () => void }) {
   return (
     <div className="grid grid-cols-2 gap-2.5">
-      <button type="button" className={SSO_BTN} onClick={onGoogle} disabled={!!loading}>
-        <GoogleIcon />{loading === 'google' ? 'Conectando…' : 'Google'}
+      <button type="button" className={SSO_BTN} onClick={onGoogleClick}>
+        <GoogleIcon />
+        Google
       </button>
       <div className="relative group">
-        <button
-          type="button"
-          className={cn(SSO_BTN, 'w-full opacity-40 cursor-not-allowed')}
-          disabled
-        >
+        <button type="button" className={cn(SSO_BTN, 'w-full opacity-40 cursor-not-allowed')} disabled>
           <MicrosoftIcon />
           Microsoft
         </button>
@@ -285,19 +278,22 @@ export function LoginPage() {
   });
 
   // Signup
+  const [signupStep, setSignupStep] = useState<1 | 2>(1)
   const [fullName, setFullName] = useState("");
   const [farmName, setFarmName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [signupShowPassword, setSignupShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
   const [licenseCode, setLicenseCode] = useState('');
+  const [phone, setPhone] = useState('')
+  const [cargo, setCargo] = useState('')
+  const [documento, setDocumento] = useState('')
+  const [direccion, setDireccion] = useState('')
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
-
-  // SSO
-  const [ssoLoading, setSsoLoading] = useState<'google' | 'microsoft' | null>(null)
-  const [ssoError, setSsoError] = useState<string | null>(null)
 
   // Email confirmation
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -308,6 +304,17 @@ export function LoginPage() {
 
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false);
+
+  // Google onboarding
+  const [googleOnboarding,  setGoogleOnboarding]  = useState(false)
+  const [onboardingName,    setOnboardingName]    = useState('')
+  const [onboardingFarm,    setOnboardingFarm]    = useState('')
+  const [onboardingPhone,   setOnboardingPhone]   = useState('')
+  const [onboardingCargo,   setOnboardingCargo]   = useState('')
+  const [onboardingDoc,     setOnboardingDoc]     = useState('')
+  const [onboardingDir,     setOnboardingDir]     = useState('')
+  const [onboardingLoading, setOnboardingLoading] = useState(false)
+  const [onboardingError,   setOnboardingError]   = useState<string | null>(null)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -338,7 +345,7 @@ export function LoginPage() {
     setSignupError(null);
     setSignupLoading(true);
     try {
-      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode);
+      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode, phone, cargo, documento, direccion);
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
@@ -374,29 +381,73 @@ export function LoginPage() {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setSsoError(null)
-    setSsoLoading('google')
+  const handleGoogleLogin = useGoogleLogin({
+    onSuccess: async (tokenResponse) => {
+      try {
+        const res = await fetch('/api/v1/auth/google/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_token: tokenResponse.access_token }),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          setLoginError(data.detail || 'Error al autenticar con Google.')
+          return
+        }
+        if (data.is_new_user) {
+          login(data.access, data.refresh)
+          setOnboardingName(tokenResponse.hd || '')
+          setGoogleOnboarding(true)
+        } else {
+          login(data.access, data.refresh)
+          navigate('/dashboard')
+        }
+      } catch {
+        setLoginError('Error de conexión con Google.')
+      }
+    },
+    onError: () => {
+      setLoginError('Google canceló la autenticación.')
+    },
+  })
+
+  const handleOnboardingSubmit = async () => {
+    setOnboardingError(null)
+    setOnboardingLoading(true)
     try {
-      const res = await fetch('/api/v1/auth/google/')
-    try {
-      const client = (window as any).google?.accounts?.oauth2?.initTokenClient({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-        scope: 'openid email profile',
-        callback: async (response: any) => {
-          if (response.error) { setSsoError('Error al autenticar con Google.'); setSsoLoading(null); return }
-          try {
-            const { access, refresh } = await googleLoginUser(response.access_token)
-            login(access, refresh)
-            navigate('/dashboard')
-          } catch (err) {
-            setSsoError(err instanceof AuthError ? err.message : 'Error con Google.')
-          } finally { setSsoLoading(null) }
-        },
+      const { getAuthHeader } = await import('@/services/auth')
+      const body: Record<string, string> = {
+        farm_name: onboardingFarm,
+        phone:     onboardingPhone,
+        cargo:     onboardingCargo,
+        documento: onboardingDoc,
+        direccion: onboardingDir,
+      }
+      if (onboardingName.trim()) body.full_name = onboardingName.trim()
+      const res = await fetch('/api/v1/auth/users/me/', {
+        method: 'PATCH',
+        headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       })
-      client.requestAccessToken()
-    } catch { setSsoError('Google no disponible.'); setSsoLoading(null) }
+      if (!res.ok) {
+        const d = await res.json()
+        setOnboardingError(d.detail || 'Error al guardar los datos.')
+        return
+      }
+      navigate('/dashboard')
+    } catch {
+      setOnboardingError('Error de conexión. Intentá de nuevo.')
+    } finally {
+      setOnboardingLoading(false)
+    }
   }
+
+  const onboardingValid =
+    onboardingFarm.trim().length >= 2 &&
+    onboardingPhone.trim().length >= 6 &&
+    onboardingCargo.trim().length >= 2 &&
+    onboardingDoc.trim().length >= 4 &&
+    onboardingDir.trim().length >= 5
 
   const isPasswordValid =
     signupPassword.length >= 10 &&
@@ -404,12 +455,20 @@ export function LoginPage() {
     /[a-z]/.test(signupPassword) &&
     /[^A-Za-z0-9]/.test(signupPassword);
 
-  const signupValid =
+  const passwordsMatch = signupPassword === confirmPassword && confirmPassword.length > 0
+
+  const step1Valid =
     fullName.trim().length >= 2 &&
     farmName.trim().length >= 2 &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail) &&
     isPasswordValid &&
-    signupAcceptTerms;
+    passwordsMatch
+
+  const step2Valid =
+    phone.trim().length >= 6 &&
+    cargo.trim().length >= 2 &&
+    documento.trim().length >= 4 &&
+    direccion.trim().length >= 5
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
@@ -501,6 +560,69 @@ export function LoginPage() {
             ) : forgotPassword ? (
               <div className="bg-card rounded-xl p-6 shadow-lg">
                 <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
+              </div>
+            ) : googleOnboarding ? (
+              <div className="animate-tc-fade-up">
+                <div className="mb-6">
+                  <h2 className="font-bold text-[28px] text-background leading-tight mb-1">
+                    Completá tu perfil
+                  </h2>
+                  <p className="text-background/60 text-sm">
+                    Solo falta un paso para empezar a usar TerraCore.
+                  </p>
+                </div>
+
+                {onboardingError && <ErrorBanner message={onboardingError} />}
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                  <DarkField label="Tu nombre" required={false}>
+                    <Input placeholder="Nombre completo" value={onboardingName}
+                      onChange={e => setOnboardingName(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+
+                  <DarkField label="Nombre de tu finca">
+                    <Input placeholder="Hacienda La Esperanza" value={onboardingFarm}
+                      onChange={e => setOnboardingFarm(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+
+                  <DarkField label="Teléfono">
+                    <Input placeholder="+57 300 000 0000" value={onboardingPhone}
+                      onChange={e => setOnboardingPhone(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+
+                  <DarkField label="Cargo">
+                    <Input placeholder="Ej. Capataz, Veterinario" value={onboardingCargo}
+                      onChange={e => setOnboardingCargo(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+
+                  <DarkField label="Documento de identidad">
+                    <Input placeholder="Ej. 1.032.000.000" value={onboardingDoc}
+                      onChange={e => setOnboardingDoc(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+
+                  <DarkField label="Dirección">
+                    <Input placeholder="Calle, ciudad" value={onboardingDir}
+                      onChange={e => setOnboardingDir(e.target.value)}
+                      className={DARK_INPUT} />
+                  </DarkField>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  fullWidth
+                  loading={onboardingLoading}
+                  disabled={!onboardingValid || onboardingLoading}
+                  className={cn(SUBMIT_BTN, 'mt-5')}
+                  onClick={handleOnboardingSubmit}
+                >
+                  Empezar a usar TerraCore →
+                </Button>
               </div>
             ) : (
               <>
@@ -621,6 +743,9 @@ export function LoginPage() {
                             ¿Olvidaste tu contraseña?
                           </button>
                         </div>
+                        <p className="text-[11.5px] text-white/40 -mt-1">
+                          <span className="text-accent-400">*</span> Campos obligatorios
+                        </p>
 
                         <Button
                           type="submit"
@@ -634,8 +759,7 @@ export function LoginPage() {
                         </Button>
 
                         <SsoDivider />
-                        {ssoError && <ErrorBanner message={ssoError} />}
-                        <SsoButtons onGoogle={handleGoogleLogin} onMicrosoft={() => {}} loading={ssoLoading} />
+                        <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
                       </form>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
@@ -653,129 +777,219 @@ export function LoginPage() {
                     <>
                       {signupError && <ErrorBanner message={signupError} />}
 
-                      <form
-                        onSubmit={handleSignup}
-                        className="space-y-3.5"
-                        noValidate
-                      >
-                        <DarkField label="Nombre completo">
-                          <Input
-                            type="text"
-                            placeholder="María González"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            autoComplete="name"
-                            className={DARK_INPUT}
-                          />
-                        </DarkField>
+                      {signupStep === 1 ? (
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                          <DarkField label="Nombre completo">
+                            <Input
+                              type="text"
+                              placeholder="María González"
+                              value={fullName}
+                              onChange={(e) => setFullName(e.target.value)}
+                              autoComplete="name"
+                              className={DARK_INPUT}
+                            />
+                          </DarkField>
 
-                        <DarkField label="Nombre de tu finca">
-                          <Input
-                            type="text"
-                            placeholder="Hacienda La Esperanza"
-                            value={farmName}
-                            onChange={(e) => setFarmName(e.target.value)}
-                            className={DARK_INPUT}
-                          />
-                        </DarkField>
+                          <DarkField label="Nombre de tu finca">
+                            <Input
+                              type="text"
+                              placeholder="Hacienda La Esperanza"
+                              value={farmName}
+                              onChange={(e) => setFarmName(e.target.value)}
+                              className={DARK_INPUT}
+                            />
+                          </DarkField>
 
-                        <DarkField label="Correo electrónico">
-                          <Input
-                            type="email"
-                            placeholder="tu@finca.com"
-                            value={signupEmail}
-                            onChange={(e) => setSignupEmail(e.target.value)}
-                            autoComplete="email"
-                            className={DARK_INPUT}
-                          />
-                        </DarkField>
+                          <div className="col-span-2">
+                            <DarkField label="Correo electrónico">
+                              <Input
+                                type="email"
+                                placeholder="tu@finca.com"
+                                value={signupEmail}
+                                onChange={(e) => setSignupEmail(e.target.value)}
+                                autoComplete="email"
+                                className={DARK_INPUT}
+                              />
+                            </DarkField>
+                          </div>
 
-                        <DarkField label="Contraseña">
-                          <Input
-                            type={signupShowPassword ? "text" : "password"}
-                            placeholder="Mínimo 10 caracteres"
-                            value={signupPassword}
-                            onChange={(e) => setSignupPassword(e.target.value)}
-                            autoComplete="new-password"
-                            className={DARK_INPUT}
-                            iconRight={
-                              <button
-                                type="button"
-                                onClick={() => setSignupShowPassword((v) => !v)}
-                                aria-label={
-                                  signupShowPassword
-                                    ? "Ocultar contraseña"
-                                    : "Mostrar contraseña"
-                                }
-                                className="text-background/60 hover:text-background transition-colors"
-                              >
-                                {signupShowPassword ? (
-                                  <EyeOff size={16} strokeWidth={1.75} />
-                                ) : (
-                                  <Eye size={16} strokeWidth={1.75} />
-                                )}
-                              </button>
-                            }
-                          />
-                          {signupPassword.length > 0 && (
-                            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-                              <PwRule
-                                ok={signupPassword.length >= 10}
-                                label="10 caracteres"
+                          <DarkField label="Contraseña">
+                            <Input
+                              type={signupShowPassword ? "text" : "password"}
+                              placeholder="Mínimo 10 caracteres"
+                              value={signupPassword}
+                              onChange={(e) => setSignupPassword(e.target.value)}
+                              autoComplete="new-password"
+                              className={DARK_INPUT}
+                              iconRight={
+                                <button
+                                  type="button"
+                                  onClick={() => setSignupShowPassword((v) => !v)}
+                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                  className="text-background/60 hover:text-background transition-colors"
+                                >
+                                  {signupShowPassword ? (
+                                    <EyeOff size={16} strokeWidth={1.75} />
+                                  ) : (
+                                    <Eye size={16} strokeWidth={1.75} />
+                                  )}
+                                </button>
+                              }
+                            />
+                            {signupPassword.length > 0 && (
+                              <div className="mt-2 flex flex-col gap-1">
+                                <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
+                                <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
+                                <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
+                                <PwRule ok={/[^A-Za-z0-9]/.test(signupPassword)} label="Un símbolo" />
+                              </div>
+                            )}
+                          </DarkField>
+
+                          <DarkField label="Confirmar contraseña">
+                            <Input
+                              type={showConfirmPassword ? 'text' : 'password'}
+                              placeholder="Repetí la contraseña"
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              autoComplete="new-password"
+                              className={DARK_INPUT}
+                              iconRight={
+                                <button
+                                  type="button"
+                                  onClick={() => setShowConfirmPassword(v => !v)}
+                                  aria-label={showConfirmPassword ? 'Ocultar' : 'Mostrar'}
+                                  className="text-background/60 hover:text-background transition-colors"
+                                >
+                                  {showConfirmPassword
+                                    ? <EyeOff size={16} strokeWidth={1.75} />
+                                    : <Eye size={16} strokeWidth={1.75} />}
+                                </button>
+                              }
+                            />
+                            {confirmPassword.length > 0 && !passwordsMatch && (
+                              <p className="text-[11.5px] text-red-400 mt-1">Las contraseñas no coinciden.</p>
+                            )}
+                          </DarkField>
+
+                          <div className="col-span-2">
+                            <p className="text-[11.5px] text-white/40 -mt-1">
+                              <span className="text-accent-400">*</span> Campos obligatorios
+                            </p>
+                          </div>
+
+                          <div className="col-span-2">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              fullWidth
+                              disabled={!step1Valid}
+                              onClick={() => setSignupStep(2)}
+                              className={SUBMIT_BTN}
+                            >
+                              Continuar →
+                            </Button>
+                          </div>
+
+                          <div className="col-span-2">
+                            <SsoDivider />
+                            <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
+                          </div>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
+                          <p className="text-[11.5px] text-white/50 mb-4">Paso 2 de 2 — Datos de perfil</p>
+
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                            <DarkField label="Teléfono">
+                              <Input
+                                type="tel"
+                                placeholder="+57 300 000 0000"
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                autoComplete="tel"
+                                className={DARK_INPUT}
                               />
-                              <PwRule
-                                ok={/[A-Z]/.test(signupPassword)}
-                                label="Una mayúscula"
+                            </DarkField>
+
+                            <DarkField label="Documento de identidad">
+                              <Input
+                                type="text"
+                                placeholder="CC, NIT, Pasaporte…"
+                                value={documento}
+                                onChange={(e) => setDocumento(e.target.value)}
+                                className={DARK_INPUT}
                               />
-                              <PwRule
-                                ok={/[a-z]/.test(signupPassword)}
-                                label="Una minúscula"
+                            </DarkField>
+
+                            <DarkField label="Cargo">
+                              <Input
+                                type="text"
+                                placeholder="Administrador, Capataz…"
+                                value={cargo}
+                                onChange={(e) => setCargo(e.target.value)}
+                                className={DARK_INPUT}
                               />
-                              <PwRule
-                                ok={/[^A-Za-z0-9]/.test(signupPassword)}
-                                label="Un símbolo"
+                            </DarkField>
+
+                            <DarkField label="Dirección">
+                              <Input
+                                type="text"
+                                placeholder="Vereda El Progreso, km 3"
+                                value={direccion}
+                                onChange={(e) => setDireccion(e.target.value)}
+                                className={DARK_INPUT}
+                              />
+                            </DarkField>
+
+                            <div className="col-span-2">
+                              <DarkField label="Código de licencia" required={false}>
+                                <Input
+                                  type="text"
+                                  placeholder="Opcional — si ya compraste un plan"
+                                  value={licenseCode}
+                                  onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                                  className={DARK_INPUT}
+                                />
+                                <p className="text-[11.5px] text-white/45 mt-1">
+                                  Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                                </p>
+                              </DarkField>
+                            </div>
+
+                            <div className="col-span-2">
+                              <Checkbox
+                                checked={signupAcceptTerms}
+                                onCheckedChange={setSignupAcceptTerms}
+                                label={<TermsLabel />}
                               />
                             </div>
-                          )}
-                        </DarkField>
+                          </div>
 
-                        <DarkField label="Código de licencia" required={false}>
-                          <Input
-                            type="text"
-                            placeholder="Opcional — si ya compraste un plan"
-                            value={licenseCode}
-                            onChange={(e) =>
-                              setLicenseCode(e.target.value.toUpperCase())
-                            }
-                            className={DARK_INPUT}
-                          />
-                          <p className="text-[11.5px] text-white/45 mt-1">
-                            Sin código comenzás con 30 días de prueba gratis en
-                            el plan Semilla.
+                          <p className="text-[11.5px] text-white/40 -mt-1">
+                            <span className="text-accent-400">*</span> Campos obligatorios
                           </p>
-                        </DarkField>
 
-                        <Checkbox
-                          checked={signupAcceptTerms}
-                          onCheckedChange={setSignupAcceptTerms}
-                          label={<TermsLabel />}
-                        />
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            fullWidth
+                            loading={signupLoading}
+                            disabled={!step2Valid || !signupAcceptTerms || signupLoading}
+                            className={SUBMIT_BTN}
+                          >
+                            Crear mi cuenta
+                          </Button>
 
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          fullWidth
-                          loading={signupLoading}
-                          disabled={!signupValid || signupLoading}
-                          className={SUBMIT_BTN}
-                        >
-                          Crear mi cuenta
-                        </Button>
-
-                        <SsoDivider />
-                        {ssoError && <ErrorBanner message={ssoError} />}
-                        <SsoButtons onGoogle={handleGoogleLogin} onMicrosoft={() => {}} loading={ssoLoading} />
-                      </form>
+                          <button
+                            type="button"
+                            onClick={() => setSignupStep(1)}
+                            className="text-[13px] text-white/60 hover:text-white mt-4 w-full text-center cursor-pointer"
+                          >
+                            ← Volver al paso anterior
+                          </button>
+                        </form>
+                      )}
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
                         ¿Ya tienes cuenta?{" "}

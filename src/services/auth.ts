@@ -16,12 +16,12 @@ function parseErrorMessage(status: number, body: Record<string, unknown>): strin
   const detail = body.detail;
   if (typeof detail === 'string') return detail;
 
-  const fieldErrors = Object.entries(body)
-    .filter(([, v]) => Array.isArray(v))
-    .map(([k, v]) => `${k}: ${(v as string[]).join(', ')}`)
-    .join(' | ');
+  const firstValue = Object.values(body)[0]
+  if (firstValue !== undefined) {
+    return Array.isArray(firstValue) ? String(firstValue[0]) : String(firstValue)
+  }
 
-  return fieldErrors || 'Datos inválidos. Verifica los campos.';
+  return 'Datos inválidos. Verifica los campos.';
 }
 
 export async function loginUser(
@@ -48,22 +48,30 @@ export async function registerUser(
   fullName: string,
   email: string,
   password: string,
-  tenantName: string,
+  farmName: string,
   licenseCode = '',
+  phone = '',
+  cargo = '',
+  documento = '',
+  direccion = '',
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
-    const payload: Record<string, string> = {
+    const body: Record<string, string> = {
       full_name: fullName,
       email,
       password,
-      tenant_name: tenantName,
+      farm_name: farmName,
     }
-    if (licenseCode.trim()) payload.license_code = licenseCode.trim().toUpperCase()
+    if (phone)              body.phone        = phone
+    if (cargo)              body.cargo        = cargo
+    if (documento)          body.documento    = documento
+    if (direccion)          body.direccion    = direccion
+    if (licenseCode.trim()) body.license_code = licenseCode.trim().toUpperCase()
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.');

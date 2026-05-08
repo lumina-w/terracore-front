@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo } from '@/features/insumos/types'
+import { importInsumos } from '@/features/insumos/insumosService'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
 
@@ -601,7 +602,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 function InsumosContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
-  const { insumos: data, loading, error: fetchError, create, update, remove } = useInsumos()
+  const { insumos: data, loading, error: fetchError, create, update, remove, refetch } = useInsumos()
   const [query, setQuery]             = useState('')
   const [catFilter, setCat]           = useState('all')
   const [stockFilter, setStock]       = useState('all')
@@ -713,7 +714,7 @@ function InsumosContent() {
           {canWrite && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+            onClick={() => setModal({ kind: 'import' })}>
             Importar CSV
           </Button>
           )}
@@ -734,7 +735,7 @@ function InsumosContent() {
             {canWrite && (
               <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
                 className="justify-center"
-                onClick={() => showToast('Importación masiva próximamente disponible', 'error')}>
+                onClick={() => setModal({ kind: 'import' })}>
                 Importar
               </Button>
             )}
@@ -1020,9 +1021,18 @@ function InsumosContent() {
               existingIds={data.map(r => r.id)}
               onCancel={() => setModal(null)}
               onImport={async rows => {
-                for (const row of rows) await create(row)
-                setModal(null)
-                showToast(`${rows.length} ${rows.length === 1 ? 'insumo importado' : 'insumos importados'}`)
+                try {
+                  const result = await importInsumos(rows)
+                  setModal(null)
+                  refetch()
+                  if (result.errors.length > 0) {
+                    showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
+                  } else {
+                    showToast(`${result.created} ${result.created === 1 ? 'insumo importado' : 'insumos importados'}`)
+                  }
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                }
               }}
             />
           )}

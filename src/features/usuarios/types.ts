@@ -6,6 +6,9 @@ export type BackendUser = {
   role: 'admin' | 'operator' | 'readonly'
   phone: string
   job_title: string
+  documento?: string
+  direccion?: string
+  farm_name?: string
   is_active: boolean
   date_joined: string
   last_login: string | null
@@ -19,6 +22,9 @@ export type Usuario = {
   correo: string
   telefono: string
   cargo: string
+  documento: string
+  direccion: string
+  farm_name: string
   activo: boolean
   ultimoAcceso: string
   ingreso: string

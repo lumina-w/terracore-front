@@ -24,6 +24,9 @@ export function fromBackend(b: BackendUser): Usuario {
     correo:       b.email,
     telefono:     b.phone,
     cargo:        b.job_title ?? '',
+    documento:    b.documento ?? '',
+    direccion:    b.direccion ?? '',
+    farm_name:    b.farm_name ?? '',
     activo:       b.is_active,
     ultimoAcceso: b.last_login ?? '',
     ingreso:      b.date_joined ? b.date_joined.slice(0, 10) : '',
@@ -57,15 +60,20 @@ export async function getMe(): Promise<Usuario> {
 }
 
 export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
+  const body: Record<string, unknown> = {
+    full_name: u.nombre,
+    email:     u.correo,
+    phone:     u.telefono,
+    job_title: u.cargo,
+  }
+  if (u.cargo     !== undefined) body.cargo     = u.cargo
+  if (u.documento !== undefined) body.documento = u.documento
+  if (u.direccion !== undefined) body.direccion = u.direccion
+  if (u.farm_name !== undefined) body.farm_name = u.farm_name
   const res = await fetch(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { ...getAuthHeader(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      full_name:  u.nombre,
-      email:      u.correo,
-      phone:      u.telefono,
-      job_title:  u.cargo,
-    }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
