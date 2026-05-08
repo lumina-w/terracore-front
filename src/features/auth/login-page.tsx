@@ -273,6 +273,7 @@ export function LoginPage() {
   const [signupPassword, setSignupPassword] = useState("");
   const [signupShowPassword, setSignupShowPassword] = useState(false);
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
+  const [licenseCode, setLicenseCode] = useState('');
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
@@ -318,7 +319,7 @@ export function LoginPage() {
     setSignupError(null);
     setSignupLoading(true);
     try {
-      await registerUser(fullName, signupEmail, signupPassword, farmName);
+      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode);
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
@@ -694,6 +695,19 @@ export function LoginPage() {
                               />
                             </div>
                           )}
+                        </DarkField>
+
+                        <DarkField label="Código de licencia" required={false}>
+                          <Input
+                            type="text"
+                            placeholder="Opcional — si ya compraste un plan"
+                            value={licenseCode}
+                            onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                            className={DARK_INPUT}
+                          />
+                          <p className="text-[11.5px] text-white/45 mt-1">
+                            Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                          </p>
                         </DarkField>
 
                         <Checkbox

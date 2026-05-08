@@ -3,6 +3,10 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
 import { ProfileModal } from "@/components/shared/ProfileModal";
+import { useTenantStatus } from "@/hooks/useTenantStatus";
+import { TrialBanner } from "@/components/shared/TrialBanner";
+import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
+import { Button } from "@/components/ui/button";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -15,6 +19,8 @@ export function AppLayout({
 }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const tenantStatus = useTenantStatus();
+  const [activateOpen, setActivateOpen] = useState(false);
   const [expanded, setExpanded] = useState(() => {
     if (typeof window === 'undefined') return true
     const saved = localStorage.getItem('tc_sidebar_expanded')
@@ -79,7 +85,36 @@ export function AppLayout({
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto">
+        {tenantStatus && !tenantStatus.trial_expired && (
+          <TrialBanner
+            status={tenantStatus}
+            onActivate={() => setActivateOpen(true)}
+          />
+        )}
+
+        <main className="flex-1 overflow-y-auto relative">
+          {tenantStatus?.trial_expired && (
+            <div className="fixed inset-0 z-[300] flex items-center justify-center
+                            bg-background/95 backdrop-blur-sm">
+              <div className="text-center max-w-[400px] px-6">
+                <div className="w-16 h-16 rounded-full bg-orange-100 flex items-center
+                                justify-center mx-auto mb-4">
+                  <Icon name="lock" size={28} className="text-orange-500" />
+                </div>
+                <h2 className="text-xl font-bold text-foreground mb-2">
+                  Tu prueba gratuita terminó
+                </h2>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Activá tu plan para seguir usando TerraCore.
+                  Contactá a soporte si no tenés tu código de licencia.
+                </p>
+                <Button variant="primary" onClick={() => setActivateOpen(true)}
+                  className="cursor-pointer">
+                  Ingresar código de licencia
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="max-w-7xl mx-auto px-4 md:px-6">{children}</div>
         </main>
       </div>
@@ -88,6 +123,16 @@ export function AppLayout({
         <ProfileModal
           onClose={() => setProfileOpen(false)}
           onSave={() => setProfileOpen(false)}
+        />
+      )}
+
+      {activateOpen && (
+        <ActivateLicenseModal
+          onClose={() => setActivateOpen(false)}
+          onSuccess={() => {
+            setActivateOpen(false)
+            window.location.reload()
+          }}
         />
       )}
     </div>

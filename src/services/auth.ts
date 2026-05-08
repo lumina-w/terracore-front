@@ -49,21 +49,29 @@ export async function registerUser(
   email: string,
   password: string,
   tenantName: string,
+  licenseCode = '',
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
+    const payload: Record<string, string> = {
+      full_name: fullName,
+      email,
+      password,
+      tenant_name: tenantName,
+    }
+    if (licenseCode.trim()) payload.license_code = licenseCode.trim().toUpperCase()
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ full_name: fullName, email, password, tenant_name: tenantName }),
+      body: JSON.stringify(payload),
     });
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.');
   }
 
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
-  return body;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, data));
+  return data;
 }
 
 export async function confirmEmail(

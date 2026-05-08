@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { Icon } from '@/components/ui/icon'
+import { cn } from '@/lib/utils'
+import type { TenantStatus } from '@/hooks/useTenantStatus'
+
+interface Props {
+  status: TenantStatus
+  onActivate: () => void
+}
+
+export function TrialBanner({ status, onActivate }: Props) {
+  const [dismissed, setDismissed] = useState(false)
+
+  if (!status.is_trial || status.trial_expired) return null
+  if (dismissed && (status.days_remaining ?? 0) > 7) return null
+
+  const isUrgent = (status.days_remaining ?? 0) <= 7
+
+  return (
+    <div className={cn(
+      'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
+      isUrgent
+        ? 'bg-orange-500 text-white'
+        : 'bg-primary-800 text-white/90'
+    )}>
+      <div className="flex items-center gap-2">
+        <Icon name="clock" size={15} />
+        <span>
+          {isUrgent
+            ? `Tu prueba vence en ${status.days_remaining} día${status.days_remaining === 1 ? '' : 's'} — activá tu plan para no perder el acceso.`
+            : `Prueba gratuita · ${status.days_remaining} días restantes.`
+          }
+        </span>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <button
+          onClick={onActivate}
+          className="text-xs font-semibold underline underline-offset-2
+                     hover:no-underline cursor-pointer transition-all"
+        >
+          Activar plan
+        </button>
+        {!isUrgent && (
+          <button
+            onClick={() => setDismissed(true)}
+            className="opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <Icon name="x" size={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
