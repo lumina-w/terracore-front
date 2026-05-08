@@ -1,73 +1,164 @@
-# React + TypeScript + Vite
+# TerraCore — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+TerraCore is a web-based farm management platform ("campo inteligente") that lets agricultural operations track animals, inventory (supplies and tools), production batches, and animal health records. It is a multi-tenant SaaS with a trial/billing system and role-based access control.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Package | Version |
+|---|---|
+| react | ^19.2.5 |
+| react-dom | ^19.2.5 |
+| react-router-dom | ^7.14.2 |
+| typescript | ~6.0.2 |
+| vite | ^8.0.10 |
+| tailwindcss | ^4.2.4 |
+| @tailwindcss/vite | ^4.2.4 |
+| @vitejs/plugin-react | ^6.0.1 |
+| recharts | ^3.8.1 |
+| lucide-react | ^1.14.0 |
+| @react-oauth/google | ^0.13.5 |
+| class-variance-authority | ^0.7.1 |
+| clsx | ^2.1.1 |
+| tailwind-merge | ^3.5.0 |
 
-## React Compiler
+Tailwind v4 is configured entirely through `@tailwindcss/vite` — there is no `tailwind.config.js`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Directory Structure
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+TerraCore-App-Frontend/
+├── public/
+│   ├── favicon.ico
+│   └── logo.png
+├── src/
+│   ├── App.tsx                        # Root router + route guards
+│   ├── App.css
+│   ├── main.tsx
+│   ├── index.css
+│   ├── vite-env.d.ts
+│   ├── components/
+│   │   ├── layout/
+│   │   │   ├── AppLayout.tsx          # Shell: sidebar + header + trial banner
+│   │   │   └── SidebarNav.tsx         # Collapsible nav sidebar
+│   │   ├── molecules/
+│   │   │   ├── input-group.tsx        # Label + input + helper/error text
+│   │   │   └── segmented.tsx          # Segmented control component
+│   │   ├── shared/
+│   │   │   ├── ActivateLicenseModal.tsx
+│   │   │   ├── PageLoader.tsx
+│   │   │   ├── ProfileModal.tsx
+│   │   │   └── TrialBanner.tsx
+│   │   └── ui/
+│   │       ├── button.tsx
+│   │       ├── checkbox.tsx
+│   │       ├── icon.tsx               # Lucide icon wrapper
+│   │       ├── input.tsx
+│   │       └── label.tsx
+│   ├── context/
+│   │   └── auth-context.tsx           # AuthProvider + useAuth
+│   ├── features/
+│   │   ├── animales/
+│   │   │   ├── animales-page.tsx
+│   │   │   ├── animalesService.ts
+│   │   │   └── types.ts
+│   │   ├── auth/
+│   │   │   ├── forgot-password-form.tsx
+│   │   │   └── login-page.tsx
+│   │   ├── dashboard/
+│   │   │   └── dashboard-page.tsx
+│   │   ├── herramientas/
+│   │   │   ├── herramientas-page.tsx
+│   │   │   ├── herramientasService.ts
+│   │   │   └── types.ts
+│   │   ├── insumos/
+│   │   │   ├── insumos-page.tsx
+│   │   │   ├── insumosService.ts
+│   │   │   └── types.ts
+│   │   ├── produccion/
+│   │   │   ├── produccion-page.tsx
+│   │   │   ├── produccionService.ts
+│   │   │   └── types.ts
+│   │   ├── salud-animal/
+│   │   │   ├── salud-animal-page.tsx
+│   │   │   ├── saludService.ts
+│   │   │   └── types.ts
+│   │   └── usuarios/
+│   │       ├── tipos.ts
+│   │       ├── usuarios-page.tsx
+│   │       └── usuariosService.ts
+│   ├── hooks/
+│   │   ├── useAnimales.ts
+│   │   ├── useHerramientas.ts
+│   │   ├── useInsumos.ts
+│   │   ├── useProduccion.ts
+│   │   ├── useRole.ts
+│   │   ├── useSaludAnimal.ts
+│   │   ├── useTenantStatus.ts
+│   │   └── useUsuarios.ts
+│   ├── lib/
+│   │   └── utils.ts                   # cn() helper
+│   ├── pages/
+│   │   └── reset-password.tsx
+│   └── services/
+│       └── auth.ts                    # All auth service functions
+├── CLAUDE.md
+├── index.html
+├── package.json
+├── tsconfig.app.json
+├── tsconfig.node.json
+└── vite.config.ts
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Running Locally
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```bash
+# Install dependencies
+npm install
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
+# Start the development server (http://localhost:5173)
+npm run dev
+
+# Type-check and build for production
+npm run build
+
+# Preview the production build
+npm run preview
+
+# Run ESLint
+npm run lint
+```
+
+## Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `VITE_API_URL` | Production | Base URL for the Django API (e.g. `https://api.example.com/api/v1`). In dev this is not used — the Vite proxy handles `/api` instead. |
+
+In development, all requests to `/api/*` are proxied by Vite to `http://192.168.25.239:8000` (configured in `vite.config.ts`). The proxy rewrites are transparent to the browser.
+
+## API Proxy Configuration
+
+`vite.config.ts`:
+
+```ts
+server: {
+  proxy: {
+    "/api": {
+      target: "http://192.168.25.239:8000",
+      changeOrigin: true,
     },
   },
-])
+},
 ```
+
+The `@` alias resolves to `./src`.
+
+## Auth Tokens
+
+Tokens are stored in `localStorage` under the keys `tc_access` (JWT access token) and `tc_refresh` (refresh token). The helper `getAuthHeader()` from `src/services/auth.ts` returns `{ Authorization: "Bearer <token>" }` and must be included in every authenticated fetch call.
+
+## Route Guards
+
+- `ProtectedRoute` — checks `token` from `useAuth()`; redirects to `/login` if absent.
+- `PublicRoute` — redirects to `/dashboard` if already authenticated.
+- `/reset-password` — public, no guard.
