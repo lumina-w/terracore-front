@@ -109,7 +109,12 @@ export function AppLayout({
               </div>
             </div>
           )}
-          <div className="max-w-7xl mx-auto px-4 md:px-6">{children}</div>
+          <div
+            key={window.location.pathname}
+            className="max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"
+          >
+            {children}
+          </div>
         </main>
       </div>
 

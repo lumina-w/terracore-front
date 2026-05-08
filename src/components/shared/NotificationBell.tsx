@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Bell } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 
@@ -25,6 +26,7 @@ export function NotificationBell() {
   const { notifications, unreadCount, markRead } = useNotifications()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (!open) return
@@ -37,7 +39,6 @@ export function NotificationBell() {
 
   const handleOpen = () => {
     setOpen(o => !o)
-    if (!open && unreadCount > 0) markRead()
   }
 
   return (
@@ -60,7 +61,8 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 top-full mt-2 w-[340px] max-h-[480px]
                         bg-card border border-border rounded-xl shadow-xl
-                        overflow-hidden flex flex-col z-[300]">
+                        overflow-hidden flex flex-col z-[300]
+                        animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <span className="text-sm font-semibold text-foreground">Notificaciones</span>
             {notifications.some(n => !n.read) && (
@@ -71,7 +73,7 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="overflow-y-auto flex-1">
+          <div className="overflow-y-auto flex-1 max-h-[360px]">
             {notifications.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 Sin notificaciones
@@ -81,6 +83,16 @@ export function NotificationBell() {
                 <NotifItem key={n.id} n={n} />
               ))
             )}
+          </div>
+
+          <div className="px-4 py-2.5 border-t border-border bg-muted/50 shrink-0">
+            <button
+              onClick={() => { setOpen(false); navigate('/notifications') }}
+              className="w-full text-xs text-center text-primary font-medium
+                         hover:underline cursor-pointer transition-colors"
+            >
+              Ver todas las notificaciones →
+            </button>
           </div>
         </div>
       )}
@@ -92,7 +104,7 @@ function NotifItem({ n }: { n: AppNotification }) {
   return (
     <div className={cn(
       'flex gap-3 px-4 py-3 border-b border-border last:border-0',
-      'transition-colors duration-[120ms]',
+      'transition-colors duration-[120ms] hover:bg-muted/40',
       !n.read && 'bg-orange-50/40',
     )}>
       <span className="text-lg shrink-0 mt-0.5">

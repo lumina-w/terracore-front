@@ -10,6 +10,7 @@ import { ProduccionPage } from "./features/produccion/produccion-page";
 import { SaludAnimalPage } from "./features/salud-animal/salud-animal-page";
 import { UsuariosPage } from "./features/usuarios/usuarios-page";
 import { ResetPasswordPage } from './features/auth/reset-password-page';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -92,6 +93,14 @@ export default function App() {
             }
           />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
