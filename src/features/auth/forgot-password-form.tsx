@@ -64,7 +64,7 @@ export function ForgotPasswordForm({ onBack }: Props) {
           className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
           onClick={onBack}
         >
-          ← Volver al inicio de sesión
+          Volver al inicio de sesión
         </button>
       </div>
     );
@@ -113,7 +113,7 @@ export function ForgotPasswordForm({ onBack }: Props) {
         className="mt-5 w-full text-sm text-center text-muted-foreground hover:text-foreground transition-colors"
         onClick={onBack}
       >
-        ← Volver al inicio de sesión
+        Volver al inicio de sesión
       </button>
     </div>
   );

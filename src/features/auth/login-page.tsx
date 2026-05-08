@@ -76,7 +76,7 @@ const TermsLabel = () => (
     Acepto los{" "}
     <a
       target="_blank" href="https://terracoreapp.co/terminos/"
-      className="text-white/75 hover:text-white transition-colors"
+      className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
       onClick={(e) => e.stopPropagation()}
     >
       Términos
@@ -84,7 +84,7 @@ const TermsLabel = () => (
     y la{" "}
     <a
       target="_blank" href="https://terracoreapp.co/privacidad/"
-      className="text-white/75 hover:text-white transition-colors"
+      className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
       onClick={(e) => e.stopPropagation()}
     >
       Política de privacidad
@@ -151,6 +151,13 @@ const SUBMIT_BTN =
   "hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] " +
   "transition-all duration-150 text-[14.5px] font-semibold " +
   "cursor-pointer active:scale-[0.98]";
+
+const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+function FieldError({ msg }: { msg: string | undefined }) {
+  if (!msg) return null;
+  return <p className="text-[11.5px] text-red-400 mt-0.5">{msg}</p>;
+}
 
 function SsoDivider() {
   return (
@@ -221,15 +228,18 @@ function StatBadge({
   value,
   sub,
   position,
+  delay = '0s',
 }: {
   label: string;
   value: React.ReactNode;
   sub: string;
   position: string;
+  delay?: string;
 }) {
   return (
     <div
-      className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)]`}
+      className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)] animate-tc-float`}
+      style={{ animationDelay: delay }}
     >
       <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-accent-400 uppercase mb-1.5">
         <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.18)] flex-shrink-0" />
@@ -318,18 +328,22 @@ export function LoginPage() {
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError,   setOnboardingError]   = useState<string | null>(null)
 
+  const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
+  const [signupTouched, setSignupTouched] = useState({
+    fullName: false, farmName: false, signupEmail: false, confirmPassword: false,
+    phone: false, documento: false, cargo: false, direccion: false,
+  })
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginTouched({ email: true, password: true });
     setLoginError(null);
     setLoginSuccess(null);
-    if (!email.trim() || !password.trim()) {
-      setLoginError("Completa todos los campos requeridos.");
-      return;
-    }
+    if (!email.trim() || !isValidEmail(email) || !password.trim()) return;
     setLoginLoading(true);
     try {
       const { access, refresh } = await loginUser(email, password);
-      login(access, refresh);
+      login(access, refresh, rememberMe);
       navigate("/dashboard");
     } catch (err) {
       setLoginError(
@@ -344,7 +358,12 @@ export function LoginPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSignupTouched(t => ({ ...t, phone: true, documento: true, cargo: true, direccion: true }));
     setSignupError(null);
+    if (!step2Valid || !signupAcceptTerms) {
+      if (!signupAcceptTerms) setSignupError('Debes aceptar los Términos y la Política de privacidad.');
+      return;
+    }
     setSignupLoading(true);
     try {
       await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode, phone, cargo, documento, direccion);
@@ -466,7 +485,7 @@ export function LoginPage() {
   const step1Valid =
     fullName.trim().length >= 2 &&
     farmName.trim().length >= 2 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail) &&
+    isValidEmail(signupEmail) &&
     isPasswordValid &&
     passwordsMatch
 
@@ -476,17 +495,33 @@ export function LoginPage() {
     documento.trim().length >= 4 &&
     direccion.trim().length >= 5
 
+  const loginErrors = {
+    email: !email.trim() ? 'El correo es requerido.' : !isValidEmail(email) ? 'Correo electrónico no válido.' : undefined,
+    password: !password.trim() ? 'La contraseña es requerida.' : undefined,
+  }
+
+  const signupErrors = {
+    fullName: fullName.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
+    farmName: farmName.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
+    signupEmail: !signupEmail.trim() ? 'El correo es requerido.' : !isValidEmail(signupEmail) ? 'Correo electrónico no válido.' : undefined,
+    confirmPassword: confirmPassword.length > 0 && !passwordsMatch ? 'Las contraseñas no coinciden.' : confirmPassword.length === 0 ? 'Confirma tu contraseña.' : undefined,
+    phone: phone.trim().length < 6 ? 'Ingresa un teléfono válido (mín. 6 dígitos).' : undefined,
+    documento: documento.trim().length < 4 ? 'Mínimo 4 caracteres.' : undefined,
+    cargo: cargo.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
+    direccion: direccion.trim().length < 5 ? 'Mínimo 5 caracteres.' : undefined,
+  }
+
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
       {/* ── LEFT: dark form panel ───────────────────────────── */}
       <section className="relative overflow-hidden flex flex-col text-background px-10 lg:px-14 py-10 bg-[radial-gradient(120%_80%_at_110%_110%,rgba(217,119,6,0.55),transparent_55%),radial-gradient(90%_70%_at_0%_0%,rgba(40,90,68,0.85),transparent_60%),linear-gradient(155deg,#0D2A1F_0%,#1B4332_45%,#6B3705_95%)]">
         {/* Brand */}
         <header className="flex items-center gap-3 relative z-10 flex-shrink-0">
-          <div className="w-[42px] h-[42px] rounded-[10px] bg-white/[0.08] border border-white/[0.14] overflow-hidden grid place-items-center flex-shrink-0">
+          <div className="w-[42px] h-[42px]grid place-items-center flex-shrink-0">
             <img
               src="/logo.png"
               alt="TerraCore"
-              className="w-[30px] h-[30px] object-contain brightness-110"
+              className="w-[42h-[30px] object-contain brightness-110"
             />
           </div>
           <div>
@@ -553,14 +588,14 @@ export function LoginPage() {
                 </form>
                 <button
                   type="button"
-                  className="mt-5 w-full text-sm text-center text-background/62 hover:text-background transition-colors"
+                  className="mt-5 w-full text-sm text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                   onClick={() => {
                     setAwaitingConfirmation(false);
                     setConfirmCode("");
                     setConfirmError(null);
                   }}
                 >
-                  ← Volver al registro
+                  Volver al registro
                 </button>
               </div>
             ) : forgotPassword ? (
@@ -582,39 +617,57 @@ export function LoginPage() {
 
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
                   <DarkField label="Tu nombre" required={false}>
-                    <Input placeholder="Nombre completo" value={onboardingName}
-                      onChange={e => setOnboardingName(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="Nombre completo"
+                      value={onboardingName}
+                      onChange={(e) => setOnboardingName(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
 
                   <DarkField label="Nombre de tu finca">
-                    <Input placeholder="Hacienda La Esperanza" value={onboardingFarm}
-                      onChange={e => setOnboardingFarm(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="Hacienda La Esperanza"
+                      value={onboardingFarm}
+                      onChange={(e) => setOnboardingFarm(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
 
                   <DarkField label="Teléfono">
-                    <Input placeholder="+57 300 000 0000" value={onboardingPhone}
-                      onChange={e => setOnboardingPhone(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="+57 300 000 0000"
+                      value={onboardingPhone}
+                      onChange={(e) => setOnboardingPhone(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
 
                   <DarkField label="Cargo">
-                    <Input placeholder="Ej. Capataz, Veterinario" value={onboardingCargo}
-                      onChange={e => setOnboardingCargo(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="Ej. Capataz, Veterinario"
+                      value={onboardingCargo}
+                      onChange={(e) => setOnboardingCargo(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
 
                   <DarkField label="Documento de identidad">
-                    <Input placeholder="Ej. 1.032.000.000" value={onboardingDoc}
-                      onChange={e => setOnboardingDoc(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="Ej. 1.032.000.000"
+                      value={onboardingDoc}
+                      onChange={(e) => setOnboardingDoc(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
 
                   <DarkField label="Dirección">
-                    <Input placeholder="Calle, ciudad" value={onboardingDir}
-                      onChange={e => setOnboardingDir(e.target.value)}
-                      className={DARK_INPUT} />
+                    <Input
+                      placeholder="Calle, ciudad"
+                      value={onboardingDir}
+                      onChange={(e) => setOnboardingDir(e.target.value)}
+                      className={DARK_INPUT}
+                    />
                   </DarkField>
                 </div>
 
@@ -624,7 +677,7 @@ export function LoginPage() {
                   fullWidth
                   loading={onboardingLoading}
                   disabled={!onboardingValid || onboardingLoading}
-                  className={cn(SUBMIT_BTN, 'mt-5')}
+                  className={cn(SUBMIT_BTN, "mt-5")}
                   onClick={handleOnboardingSubmit}
                 >
                   Empezar a usar TerraCore →
@@ -700,8 +753,16 @@ export function LoginPage() {
                             placeholder="tu@finca.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
+                            onBlur={() =>
+                              setLoginTouched((t) => ({ ...t, email: true }))
+                            }
                             autoComplete="email"
                             className={DARK_INPUT}
+                          />
+                          <FieldError
+                            msg={
+                              loginTouched.email ? loginErrors.email : undefined
+                            }
                           />
                         </DarkField>
 
@@ -711,6 +772,9 @@ export function LoginPage() {
                             placeholder="Mínimo 10 caracteres"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
+                            onBlur={() =>
+                              setLoginTouched((t) => ({ ...t, password: true }))
+                            }
                             autoComplete="current-password"
                             className={DARK_INPUT}
                             iconRight={
@@ -732,6 +796,13 @@ export function LoginPage() {
                               </button>
                             }
                           />
+                          <FieldError
+                            msg={
+                              loginTouched.password
+                                ? loginErrors.password
+                                : undefined
+                            }
+                          />
                         </DarkField>
 
                         <div className="flex items-center justify-between gap-4 mt-1.5 mb-[22px]">
@@ -744,13 +815,14 @@ export function LoginPage() {
                           <button
                             type="button"
                             onClick={() => setForgotPassword(true)}
-                            className="text-[13px] text-white/75 font-medium hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                            className="text-[13px] font-medium flex-shrink-0 text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                           >
                             ¿Olvidaste tu contraseña?
                           </button>
                         </div>
                         <p className="text-[11.5px] text-white/40 -mt-1">
-                          <span className="text-accent-400">*</span> Campos obligatorios
+                          <span className="text-accent-400">*</span> Campos
+                          obligatorios
                         </p>
 
                         <Button
@@ -773,7 +845,7 @@ export function LoginPage() {
                         <button
                           type="button"
                           onClick={() => setTab("signup")}
-                          className="text-white/80 font-medium hover:text-white transition-colors cursor-pointer"
+                          className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                         >
                           Crea tu cuenta
                         </button>
@@ -791,8 +863,21 @@ export function LoginPage() {
                               placeholder="María González"
                               value={fullName}
                               onChange={(e) => setFullName(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({
+                                  ...t,
+                                  fullName: true,
+                                }))
+                              }
                               autoComplete="name"
                               className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={
+                                signupTouched.fullName
+                                  ? signupErrors.fullName
+                                  : undefined
+                              }
                             />
                           </DarkField>
 
@@ -802,7 +887,20 @@ export function LoginPage() {
                               placeholder="Hacienda La Esperanza"
                               value={farmName}
                               onChange={(e) => setFarmName(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({
+                                  ...t,
+                                  farmName: true,
+                                }))
+                              }
                               className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={
+                                signupTouched.farmName
+                                  ? signupErrors.farmName
+                                  : undefined
+                              }
                             />
                           </DarkField>
 
@@ -813,8 +911,21 @@ export function LoginPage() {
                                 placeholder="tu@finca.com"
                                 value={signupEmail}
                                 onChange={(e) => setSignupEmail(e.target.value)}
+                                onBlur={() =>
+                                  setSignupTouched((t) => ({
+                                    ...t,
+                                    signupEmail: true,
+                                  }))
+                                }
                                 autoComplete="email"
                                 className={DARK_INPUT}
+                              />
+                              <FieldError
+                                msg={
+                                  signupTouched.signupEmail
+                                    ? signupErrors.signupEmail
+                                    : undefined
+                                }
                               />
                             </DarkField>
                           </div>
@@ -824,14 +935,22 @@ export function LoginPage() {
                               type={signupShowPassword ? "text" : "password"}
                               placeholder="Mínimo 10 caracteres"
                               value={signupPassword}
-                              onChange={(e) => setSignupPassword(e.target.value)}
+                              onChange={(e) =>
+                                setSignupPassword(e.target.value)
+                              }
                               autoComplete="new-password"
                               className={DARK_INPUT}
                               iconRight={
                                 <button
                                   type="button"
-                                  onClick={() => setSignupShowPassword((v) => !v)}
-                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                                  onClick={() =>
+                                    setSignupShowPassword((v) => !v)
+                                  }
+                                  aria-label={
+                                    signupShowPassword
+                                      ? "Ocultar contraseña"
+                                      : "Mostrar contraseña"
+                                  }
                                   className="text-background/60 hover:text-background transition-colors"
                                 >
                                   {signupShowPassword ? (
@@ -844,43 +963,74 @@ export function LoginPage() {
                             />
                             {signupPassword.length > 0 && (
                               <div className="mt-2 flex flex-col gap-1">
-                                <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
-                                <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
-                                <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
-                                <PwRule ok={/[^A-Za-z0-9]/.test(signupPassword)} label="Un símbolo" />
+                                <PwRule
+                                  ok={signupPassword.length >= 10}
+                                  label="10 caracteres"
+                                />
+                                <PwRule
+                                  ok={/[A-Z]/.test(signupPassword)}
+                                  label="Una mayúscula"
+                                />
+                                <PwRule
+                                  ok={/[a-z]/.test(signupPassword)}
+                                  label="Una minúscula"
+                                />
+                                <PwRule
+                                  ok={/[^A-Za-z0-9]/.test(signupPassword)}
+                                  label="Un símbolo"
+                                />
                               </div>
                             )}
                           </DarkField>
 
                           <DarkField label="Confirmar contraseña">
                             <Input
-                              type={showConfirmPassword ? 'text' : 'password'}
+                              type={showConfirmPassword ? "text" : "password"}
                               placeholder="Repetí la contraseña"
                               value={confirmPassword}
-                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              onChange={(e) =>
+                                setConfirmPassword(e.target.value)
+                              }
+                              onBlur={() =>
+                                setSignupTouched((t) => ({
+                                  ...t,
+                                  confirmPassword: true,
+                                }))
+                              }
                               autoComplete="new-password"
                               className={DARK_INPUT}
                               iconRight={
                                 <button
                                   type="button"
-                                  onClick={() => setShowConfirmPassword(v => !v)}
-                                  aria-label={showConfirmPassword ? 'Ocultar' : 'Mostrar'}
+                                  onClick={() =>
+                                    setShowConfirmPassword((v) => !v)
+                                  }
+                                  aria-label={
+                                    showConfirmPassword ? "Ocultar" : "Mostrar"
+                                  }
                                   className="text-background/60 hover:text-background transition-colors"
                                 >
-                                  {showConfirmPassword
-                                    ? <EyeOff size={16} strokeWidth={1.75} />
-                                    : <Eye size={16} strokeWidth={1.75} />}
+                                  {showConfirmPassword ? (
+                                    <EyeOff size={16} strokeWidth={1.75} />
+                                  ) : (
+                                    <Eye size={16} strokeWidth={1.75} />
+                                  )}
                                 </button>
                               }
                             />
-                            {confirmPassword.length > 0 && !passwordsMatch && (
-                              <p className="text-[11.5px] text-red-400 mt-1">Las contraseñas no coinciden.</p>
-                            )}
+                            <FieldError
+                              msg={
+                                signupTouched.confirmPassword
+                                  ? signupErrors.confirmPassword
+                                  : undefined
+                              }
+                            />
                           </DarkField>
 
                           <div className="col-span-2">
                             <p className="text-[11.5px] text-white/40 -mt-1">
-                              <span className="text-accent-400">*</span> Campos obligatorios
+                              <span className="text-accent-400">*</span> Campos
+                              obligatorios
                             </p>
                           </div>
 
@@ -890,7 +1040,16 @@ export function LoginPage() {
                               variant="primary"
                               fullWidth
                               disabled={!step1Valid}
-                              onClick={() => setSignupStep(2)}
+                              onClick={() => {
+                                setSignupTouched((t) => ({
+                                  ...t,
+                                  fullName: true,
+                                  farmName: true,
+                                  signupEmail: true,
+                                  confirmPassword: true,
+                                }));
+                                if (step1Valid) setSignupStep(2);
+                              }}
                               className={SUBMIT_BTN}
                             >
                               Continuar →
@@ -899,12 +1058,20 @@ export function LoginPage() {
 
                           <div className="col-span-2">
                             <SsoDivider />
-                            <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
+                            <SsoButtons
+                              onGoogleClick={() => handleGoogleLogin()}
+                            />
                           </div>
                         </div>
                       ) : (
-                        <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
-                          <p className="text-[11.5px] text-white/50 mb-4">Paso 2 de 2 — Datos de perfil</p>
+                        <form
+                          onSubmit={handleSignup}
+                          className="space-y-3.5"
+                          noValidate
+                        >
+                          <p className="text-[11.5px] text-white/50 mb-4">
+                            Paso 2 de 2 — Datos de perfil
+                          </p>
 
                           <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
                             <DarkField label="Teléfono">
@@ -913,8 +1080,21 @@ export function LoginPage() {
                                 placeholder="+57 300 000 0000"
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}
+                                onBlur={() =>
+                                  setSignupTouched((t) => ({
+                                    ...t,
+                                    phone: true,
+                                  }))
+                                }
                                 autoComplete="tel"
                                 className={DARK_INPUT}
+                              />
+                              <FieldError
+                                msg={
+                                  signupTouched.phone
+                                    ? signupErrors.phone
+                                    : undefined
+                                }
                               />
                             </DarkField>
 
@@ -924,7 +1104,20 @@ export function LoginPage() {
                                 placeholder="CC, NIT, Pasaporte…"
                                 value={documento}
                                 onChange={(e) => setDocumento(e.target.value)}
+                                onBlur={() =>
+                                  setSignupTouched((t) => ({
+                                    ...t,
+                                    documento: true,
+                                  }))
+                                }
                                 className={DARK_INPUT}
+                              />
+                              <FieldError
+                                msg={
+                                  signupTouched.documento
+                                    ? signupErrors.documento
+                                    : undefined
+                                }
                               />
                             </DarkField>
 
@@ -934,7 +1127,20 @@ export function LoginPage() {
                                 placeholder="Administrador, Capataz…"
                                 value={cargo}
                                 onChange={(e) => setCargo(e.target.value)}
+                                onBlur={() =>
+                                  setSignupTouched((t) => ({
+                                    ...t,
+                                    cargo: true,
+                                  }))
+                                }
                                 className={DARK_INPUT}
+                              />
+                              <FieldError
+                                msg={
+                                  signupTouched.cargo
+                                    ? signupErrors.cargo
+                                    : undefined
+                                }
                               />
                             </DarkField>
 
@@ -944,21 +1150,40 @@ export function LoginPage() {
                                 placeholder="Vereda El Progreso, km 3"
                                 value={direccion}
                                 onChange={(e) => setDireccion(e.target.value)}
+                                onBlur={() =>
+                                  setSignupTouched((t) => ({
+                                    ...t,
+                                    direccion: true,
+                                  }))
+                                }
                                 className={DARK_INPUT}
+                              />
+                              <FieldError
+                                msg={
+                                  signupTouched.direccion
+                                    ? signupErrors.direccion
+                                    : undefined
+                                }
                               />
                             </DarkField>
 
                             <div className="col-span-2">
-                              <DarkField label="Código de licencia" required={false}>
+                              <DarkField
+                                label="Código de licencia"
+                                required={false}
+                              >
                                 <Input
                                   type="text"
                                   placeholder="Opcional — si ya compraste un plan"
                                   value={licenseCode}
-                                  onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                                  onChange={(e) =>
+                                    setLicenseCode(e.target.value.toUpperCase())
+                                  }
                                   className={DARK_INPUT}
                                 />
                                 <p className="text-[11.5px] text-white/45 mt-1">
-                                  Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                                  Sin código comenzás con 30 días de prueba
+                                  gratis en el plan Semilla.
                                 </p>
                               </DarkField>
                             </div>
@@ -973,7 +1198,8 @@ export function LoginPage() {
                           </div>
 
                           <p className="text-[11.5px] text-white/40 -mt-1">
-                            <span className="text-accent-400">*</span> Campos obligatorios
+                            <span className="text-accent-400">*</span> Campos
+                            obligatorios
                           </p>
 
                           <Button
@@ -981,7 +1207,9 @@ export function LoginPage() {
                             variant="primary"
                             fullWidth
                             loading={signupLoading}
-                            disabled={!step2Valid || !signupAcceptTerms || signupLoading}
+                            disabled={
+                              !step2Valid || !signupAcceptTerms || signupLoading
+                            }
                             className={SUBMIT_BTN}
                           >
                             Crear mi cuenta
@@ -990,9 +1218,9 @@ export function LoginPage() {
                           <button
                             type="button"
                             onClick={() => setSignupStep(1)}
-                            className="text-[13px] text-white/60 hover:text-white mt-4 w-full text-center cursor-pointer"
+                            className="text-[13px] mt-4 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                           >
-                            ← Volver al paso anterior
+                            Volver al paso anterior
                           </button>
                         </form>
                       )}
@@ -1002,7 +1230,7 @@ export function LoginPage() {
                         <button
                           type="button"
                           onClick={() => setTab("login")}
-                          className="text-white/80 font-medium hover:text-white transition-colors cursor-pointer"
+                          className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                         >
                           Inicia sesión
                         </button>
@@ -1058,28 +1286,28 @@ export function LoginPage() {
         {/* Mosaic */}
         <div className="absolute inset-0 grid grid-cols-[1.2fr_.9fr_1fr] grid-rows-[1.1fr_.9fr_1.1fr] gap-2.5 p-2.5">
           <MosaicTile
-            src="https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=900&q=80"
-            caption="pasto al amanecer"
+            src="https://images.unsplash.com/photo-1596733430284-f7437764b1a9?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            caption="ganadería bovina · colombia"
             className="col-start-1 row-start-1 row-end-3"
           />
           <MosaicTile
-            src="https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&q=80"
-            caption="ganado · lote a-204"
+            src="https://images.unsplash.com/photo-1606677661991-446cea8ee182?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            caption="ganado de carne · antioquia"
             className="col-start-2 row-start-1"
           />
           <MosaicTile
-            src="https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=900&q=80"
-            caption="vacas lecheras"
+            src="https://images.unsplash.com/photo-1777875095420-c7724bfce2a5?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            caption="cultivo de plátano · urabá"
             className="col-start-3 row-start-1 row-end-3"
           />
           <MosaicTile
-            src="https://images.unsplash.com/photo-1602867741746-6df80f40b3f6?w=600&q=80"
-            caption="silos · almacenamiento"
+            src="https://images.unsplash.com/photo-1694105073180-9e7dc1a83fbe?q=80&w=1476&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            caption="almacenamiento · insumos agrícolas"
             className="col-start-2 row-start-2"
           />
           <MosaicTile
-            src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=900&q=80"
-            caption="drone · cuadrículas de cultivo"
+            src="https://plus.unsplash.com/premium_photo-1754337748729-c4af037b9152?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+            caption="vista aérea · colombia agropecuaria"
             className="col-start-2 col-end-4 row-start-3"
           />
         </div>
@@ -1087,41 +1315,42 @@ export function LoginPage() {
         {/* Floating badges */}
         <StatBadge
           position="top-[46px] right-[46px] min-w-[200px]"
-          label="Lote A-204 · monitoreado"
+          delay="0s"
+          label="sector agropecuario · colombia"
           value={
             <>
-              98.4
+              8.4
               <span className="text-[13px] text-background/62 font-normal">
                 {" "}
-                % salud
+                % del PIB
               </span>
             </>
           }
-          sub="+1.2 vs. semana pasada"
+          sub="crecimiento 2024 · DANE"
         />
         <StatBadge
-          position="bottom-[34%] left-8 min-w-[210px]"
-          label="Animales gestionados"
-          value="+12,408"
-          sub="340+ fincas activas en la red"
+          position="bottom-[215px] left-8 min-w-[210px]"
+          delay="1.2s"
+          label="hato bovino · colombia"
+          value="+29.6M"
+          sub="cabezas de ganado · ICA 2023"
         />
         <StatBadge
           position="bottom-[34px] right-[34px] min-w-[230px]"
-          label="Producción · día actual"
+          label="producción láctea · colombia"
           value={
             <>
-              2,184
+              7.300
               <span className="text-[13px] text-background/62 font-normal">
-                {" "}
-                L
+                M L
               </span>
             </>
           }
-          sub="leche · 24 hr · cierre 06:00"
+          sub="litros anuales · Fedegán"
         />
 
         {/* Quote */}
-        <div className="absolute left-[30px] bottom-7 z-[4] max-w-[340px] font-sans italic font-normal text-[22px] leading-[1.3] text-background">
+        <div className="absolute left-[30px] bottom-[120px] z-[4] max-w-[340px] font-sans italic font-normal text-[22px] leading-[1.3] text-background">
           "El campo no espera.
           <br />
           Tu información tampoco."

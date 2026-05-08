@@ -110,8 +110,14 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes tc-float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-7px); }
+}
+
 @theme {
   --animate-tc-fade-up: tc-fade-up 180ms ease-out both;
+  --animate-tc-float:   tc-float 3.6s ease-in-out infinite;
 }
 
 /* ── Global resets ── */

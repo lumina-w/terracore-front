@@ -51,8 +51,8 @@ export function Checkbox({
           'absolute inset-0 flex items-center justify-center rounded-[4px] border',
           'border-[#CFD2CC] bg-white text-transparent',
           'transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
-          'peer-checked:bg-primary peer-checked:border-primary peer-checked:text-white',
-          'peer-hover:border-primary',
+          'peer-checked:bg-accent peer-checked:border-accent peer-checked:text-white',
+          'peer-hover:border-accent',
           'peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring',
           invalid && 'border-destructive',
         )}>
@@ -61,9 +61,9 @@ export function Checkbox({
       </span>
       {(label || description) && (
         <span className="flex flex-col">
-          {label && <span className="text-sm leading-5 text-foreground">{label}</span>}
+          {label && <span className="text-sm leading-5 text-white">{label}</span>}
           {description && (
-            <span className="text-xs text-muted-foreground mt-0.5">{description}</span>
+            <span className="text-xs text-white/70 mt-0.5">{description}</span>
           )}
         </span>
       )}

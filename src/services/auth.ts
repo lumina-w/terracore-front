@@ -121,22 +121,36 @@ export async function googleLoginUser(
   return body;
 }
 
-export function saveTokens(access: string, refresh: string): void {
-  localStorage.setItem('tc_access', access);
-  localStorage.setItem('tc_refresh', refresh);
+function getToken(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+}
+
+export function saveTokens(access: string, refresh: string, remember = true): void {
+  const storage = remember ? localStorage : sessionStorage;
+  storage.setItem('tc_access', access);
+  storage.setItem('tc_refresh', refresh);
+  if (remember) {
+    sessionStorage.removeItem('tc_access');
+    sessionStorage.removeItem('tc_refresh');
+  } else {
+    localStorage.removeItem('tc_access');
+    localStorage.removeItem('tc_refresh');
+  }
 }
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem('tc_access');
+  return getToken('tc_access');
 }
 
 export function clearTokens(): void {
   localStorage.removeItem('tc_access');
   localStorage.removeItem('tc_refresh');
+  sessionStorage.removeItem('tc_access');
+  sessionStorage.removeItem('tc_refresh');
 }
 
 export function getAuthHeader(): { Authorization: string } | Record<string, never> {
-  const token = getStoredToken();
+  const token = getToken('tc_access');
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -183,7 +197,7 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
   const headers = { ...(init?.headers ?? {}), ...getAuthHeader() }
   let res = await fetch(input, { ...init, headers })
   if (res.status === 401) {
-    const refresh = localStorage.getItem('tc_refresh')
+    const refresh = getToken('tc_refresh')
     if (refresh) {
       const refreshRes = await fetch(`${BASE_URL}/auth/refresh/`, {
         method: 'POST',
@@ -192,7 +206,8 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
       })
       if (refreshRes.ok) {
         const { access } = await refreshRes.json()
-        localStorage.setItem('tc_access', access)
+        const inLocal = !!localStorage.getItem('tc_refresh')
+        ;(inLocal ? localStorage : sessionStorage).setItem('tc_access', access)
         const retryHeaders = { ...(init?.headers ?? {}), ...getAuthHeader() }
         res = await fetch(input, { ...init, headers: retryHeaders })
       } else {
@@ -209,7 +224,7 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
 
 export async function refreshAccessToken(): Promise<boolean> {
   try {
-    const refresh = localStorage.getItem('tc_refresh')
+    const refresh = getToken('tc_refresh')
     if (!refresh) return false
     const res = await fetch('/api/v1/auth/refresh/', {
       method: 'POST',
@@ -218,7 +233,8 @@ export async function refreshAccessToken(): Promise<boolean> {
     })
     if (!res.ok) return false
     const data = await res.json()
-    localStorage.setItem('tc_access', data.access)
+    const inLocal = !!localStorage.getItem('tc_refresh')
+    ;(inLocal ? localStorage : sessionStorage).setItem('tc_access', data.access)
     return true
   } catch {
     return false
@@ -241,8 +257,7 @@ export async function fetchWithAuth(
     if (refreshed) {
       res = await fetch(url, { ...options, headers: makeHeaders() })
     } else {
-      localStorage.removeItem('tc_access')
-      localStorage.removeItem('tc_refresh')
+      clearTokens()
       window.location.href = '/login'
       return res
     }
@@ -252,7 +267,7 @@ export async function fetchWithAuth(
 }
 
 export async function logoutUser(): Promise<void> {
-  const refresh = localStorage.getItem("tc_refresh");
+  const refresh = getToken("tc_refresh");
   const headers = { "Content-Type": "application/json", ...getAuthHeader() };
   if (refresh) {
     await fetch(`${BASE_URL}/auth/logout/`, {
