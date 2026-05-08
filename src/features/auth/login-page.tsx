@@ -8,6 +8,7 @@ import {
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { cn } from "@/lib/utils";
 import { ForgotPasswordForm } from "@/features/auth/forgot-password-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -173,9 +174,23 @@ function SsoButtons({ onGoogle, onMicrosoft, loading }: {
       <button type="button" className={SSO_BTN} onClick={onGoogle} disabled={!!loading}>
         <GoogleIcon />{loading === 'google' ? 'Conectando…' : 'Google'}
       </button>
-      <button type="button" className={SSO_BTN} onClick={onMicrosoft} disabled={!!loading}>
-        <MicrosoftIcon />{loading === 'microsoft' ? 'Conectando…' : 'Microsoft'}
-      </button>
+      <div className="relative group">
+        <button
+          type="button"
+          className={cn(SSO_BTN, 'w-full opacity-40 cursor-not-allowed')}
+          disabled
+        >
+          <MicrosoftIcon />
+          Microsoft
+        </button>
+        <span className="pointer-events-none absolute bottom-full left-1/2
+                         -translate-x-1/2 mb-2 px-2.5 py-1.5 rounded-md
+                         bg-primary-900 text-white text-[11px] font-medium
+                         whitespace-nowrap opacity-0 group-hover:opacity-100
+                         transition-opacity duration-[120ms] z-50">
+          Próximamente
+        </span>
+      </div>
     </div>
   );
 }
@@ -362,6 +377,8 @@ export function LoginPage() {
   const handleGoogleLogin = async () => {
     setSsoError(null)
     setSsoLoading('google')
+    try {
+      const res = await fetch('/api/v1/auth/google/')
     try {
       const client = (window as any).google?.accounts?.oauth2?.initTokenClient({
         client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
