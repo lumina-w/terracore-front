@@ -61,6 +61,10 @@ export function ProfileModal({ onClose, onSave }: {
   const [profile, setP] = useState<ProfileDraft>({
     nombre: '', correo: '', telefono: '', cargo: '', documento: '', direccion: '', farm_name: '', rol: '',
   })
+  const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
+  const [avatarUrl,     setAvatarUrl]     = useState<string | null>(null)
+  const [avatarFile,    setAvatarFile]    = useState<File | null>(null)
+  const [removingAvatar, setRemoving]     = useState(false)
   const setF = (k: keyof ProfileDraft, v: string) => setP(p => ({ ...p, [k]: v }))
 
   const [pw, setPw]       = useState({ current: '', next: '', confirm: '' })
@@ -84,8 +88,7 @@ export function ProfileModal({ onClose, onSave }: {
 
   useEffect(() => {
     getMe().then((u: Usuario) => {
-      setP(p => ({
-        ...p,
+      const mapped: ProfileDraft = {
         nombre:    u.nombre,
         correo:    u.correo,
         telefono:  u.telefono,
@@ -94,12 +97,24 @@ export function ProfileModal({ onClose, onSave }: {
         documento: u.documento ?? '',
         direccion: u.direccion ?? '',
         farm_name: u.farm_name ?? '',
-      }))
+      }
+      setP(mapped)
+      setInitialProfile({ ...mapped })
+      setAvatarUrl(u.avatar ?? null)
     }).catch(() => {})
   }, [])
 
   const emailOk   = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.correo)
   const infoValid = profile.nombre.trim().length >= 2 && emailOk
+  const isDirty = initialProfile !== null && (
+    profile.nombre    !== initialProfile.nombre    ||
+    profile.telefono  !== initialProfile.telefono  ||
+    profile.cargo     !== initialProfile.cargo     ||
+    profile.documento !== initialProfile.documento ||
+    profile.direccion !== initialProfile.direccion ||
+    profile.farm_name !== initialProfile.farm_name ||
+    avatarFile !== null || removingAvatar
+  )
 
   const pwLong   = pw.next.length >= 8
   const pwNum    = /\d/.test(pw.next)
@@ -159,25 +174,64 @@ export function ProfileModal({ onClose, onSave }: {
           <>
             <div className="px-6 py-5 overflow-y-auto flex-1">
               <div className="flex flex-col items-center gap-3 mb-6">
-                <div className="w-20 h-20 rounded-full bg-primary-600 flex items-center justify-center text-2xl font-bold text-white select-none">
-                  {initialsFrom(profile.nombre)}
+                {/* Avatar */}
+                <div className="relative group">
+                  {(avatarUrl && !removingAvatar) ? (
+                    <img
+                      src={avatarUrl.startsWith('data:') ? avatarUrl : `/media/${avatarUrl}`}
+                      alt="Avatar"
+                      className="w-20 h-20 rounded-full object-cover border-2 border-border"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-primary-600 flex items-center
+                                    justify-center text-2xl font-bold text-white select-none">
+                      {initialsFrom(profile.nombre)}
+                    </div>
+                  )}
                 </div>
+
                 <div className="text-center">
                   <p className="font-semibold text-foreground text-sm">{profile.nombre || '—'}</p>
                   {profile.rol && <RoleBadge role={profile.rol} />}
                 </div>
+
+                {/* Botones */}
                 <div className="flex items-center gap-2">
-                  <button type="button"
-                    className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border border-border bg-card hover:bg-muted transition-colors duration-[120ms] cursor-pointer text-foreground">
+                  <label className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs
+                                    font-semibold border border-border bg-card hover:bg-muted
+                                    transition-colors duration-[120ms] cursor-pointer text-foreground">
                     <Icon name="camera" size={14} /> Cambiar foto
-                  </button>
-                  <button type="button"
-                    className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border border-border bg-card hover:bg-muted transition-colors duration-[120ms] cursor-pointer text-muted-foreground">
-                    Quitar
-                  </button>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        if (file.size > 2 * 1024 * 1024) {
+                          alert('La imagen debe pesar menos de 2 MB')
+                          return
+                        }
+                        setAvatarFile(file)
+                        setRemoving(false)
+                        const reader = new FileReader()
+                        reader.onload = ev => setAvatarUrl(ev.target?.result as string)
+                        reader.readAsDataURL(file)
+                      }}
+                    />
+                  </label>
+                  {(avatarUrl || avatarFile) && !removingAvatar && (
+                    <button type="button"
+                      onClick={() => { setRemoving(true); setAvatarFile(null); setAvatarUrl(null) }}
+                      className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs
+                                 font-semibold border border-border bg-card hover:bg-muted
+                                 transition-colors cursor-pointer text-muted-foreground">
+                      Quitar
+                    </button>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground text-center max-w-xs">
-                  Por ahora se muestran tus iniciales. JPG o PNG, máximo 2 MB.
+                  JPG, PNG o WebP · máximo 2 MB
                 </p>
               </div>
 
@@ -272,10 +326,19 @@ export function ProfileModal({ onClose, onSave }: {
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
               <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-              <Button variant="primary" disabled={!infoValid}
+              <Button variant="primary" disabled={!profile.nombre.trim() || !isDirty}
                 onClick={async () => {
                   if (!infoValid) return
                   try {
+                    if (avatarFile || removingAvatar) {
+                      const fd = new FormData()
+                      if (avatarFile) fd.append('avatar', avatarFile)
+                      else fd.append('avatar', '')
+                      await fetchWithAuth('/api/v1/auth/users/me/', {
+                        method: 'PATCH',
+                        body: fd,
+                      })
+                    }
                     await updateMe({
                       nombre:    profile.nombre,
                       correo:    profile.correo,

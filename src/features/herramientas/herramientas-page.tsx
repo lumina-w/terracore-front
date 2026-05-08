@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
@@ -416,8 +416,10 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
       ? { ...initial }
       : { id: '', nombre: '', condicion: 'Bueno', ultimoMantenimiento: '', notas: '' },
   )
+  const initialRef = useRef(d)
   const set   = (k: keyof HerramientaDraft, v: string) => setD(p => ({ ...p, [k]: v }))
   const valid = d.id.trim() && d.nombre.trim()
+  const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
@@ -468,7 +470,7 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button variant="primary" disabled={!valid}
+        <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
           onClick={() => valid && onSave({ ...d, _uuid: initial?._uuid ?? '' })}>
           Guardar
         </Button>

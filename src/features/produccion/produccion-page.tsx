@@ -652,6 +652,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
         notas: initial.notas,
       }
     : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [], responsable: '', horas: '', costo: '', notas: '' })
+  const initialRef = useRef(draft)
 
   const [showCustomProd, setShowCustomProd] = useState(
     () => initial ? !PRODUCTOS_BASE.includes(initial.producto) : false
@@ -681,6 +682,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
     }
   }, [draft.producto, draft.fecha]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
   const valid = draft.id.trim() && draft.fecha && draft.producto.trim() && draft.cantidad !== '' && draft.unidad
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
@@ -829,7 +831,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button variant="primary" disabled={!valid}
+        <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
           onClick={() => valid && onSave({
             _uuid: initial?._uuid ?? '',
             id: draft.id.trim(), fecha: draft.fecha, producto: draft.producto.trim(),

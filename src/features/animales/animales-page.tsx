@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
@@ -455,9 +455,11 @@ function AnimalForm({
           ubicacion: "Porqueriza",
         },
   );
+  const initialRef = useRef(d)
   const set = (k: keyof AnimalDraft, v: string) =>
     setD((prev) => ({ ...prev, [k]: v }));
   const valid = d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim();
+  const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fieldCls =
     "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
@@ -559,7 +561,7 @@ function AnimalForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!valid}
+          disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
             onSave({

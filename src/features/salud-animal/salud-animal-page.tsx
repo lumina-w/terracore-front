@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
@@ -1040,6 +1040,8 @@ function VacunaForm({
           resultado: "pendiente",
         },
   );
+  const initialRef = useRef(d)
+  const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const set = (k: keyof VacunaDraft, v: string) =>
     setD((p) => ({ ...p, [k]: v }));
@@ -1203,7 +1205,7 @@ function VacunaForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!valid}
+          disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
             onSave({

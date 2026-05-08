@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@/components/shared/Pagination'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -321,8 +321,10 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
       ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo) }
       : { _uuid: '', id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '' },
   )
+  const initialRef = useRef(d)
   const set   = (k: keyof InsumoDraft, v: string) => setD(p => ({ ...p, [k]: v }))
   const valid = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== ''
+  const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls  = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls  = 'text-xs font-semibold text-muted-foreground'
@@ -361,7 +363,7 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button variant="primary" disabled={!valid}
+        <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
           onClick={() => valid && onSave({ ...d, categoria: d.categoria as Insumo['categoria'], cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0 })}>
           Guardar
         </Button>
@@ -613,7 +615,8 @@ function InsumosContent() {
   const [pageSize, setPageSize]       = useState(25)
 
   useEffect(() => {
-    if (searchParams.get('filter') === 'stock_low') setStock('Crítico')
+    const f = searchParams.get('filter')
+    if (f === 'stock_low' || f === 'critico') setStock('Crítico')
   }, [])
 
   useEffect(() => { setPage(1) }, [query, catFilter, stockFilter])

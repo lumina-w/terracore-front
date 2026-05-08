@@ -9,6 +9,7 @@ export type BackendUser = {
   documento?: string
   direccion?: string
   farm_name?: string
+  avatar?: string | null
   is_active: boolean
   date_joined: string
   last_login: string | null
@@ -25,6 +26,7 @@ export type Usuario = {
   documento: string
   direccion: string
   farm_name: string
+  avatar: string | null
   activo: boolean
   ultimoAcceso: string
   ingreso: string

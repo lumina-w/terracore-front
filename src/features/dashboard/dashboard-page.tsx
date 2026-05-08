@@ -14,6 +14,9 @@ import {
   Label,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  Legend,
 } from "recharts";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
@@ -96,20 +99,39 @@ function getLast6Months() {
   }
   return out;
 }
-function buildAreaData(batches: ProductionBatch[]) {
+const UNIT_MAP: Record<string, string> = {
+  leche: 'L', huevo: 'uds', cultivo: 'kg', carne: 'kg',
+  queso: 'kg', miel: 'L', lana: 'kg', frutas: 'kg',
+  hortalizas: 'kg', cafe: 'kg', otro: 'uds',
+}
+
+const CHART_COLORS = [
+  '#2D6A4F', '#D97706', '#0891B2', '#7C3AED',
+  '#DC2626', '#059669', '#D97706', '#1D4ED8',
+  '#BE185D', '#92400E', '#374151',
+]
+
+function buildLineData(batches: ProductionBatch[]) {
   const months = getLast6Months();
-  const map: Record<string, number> = {};
+  const productTypes = [...new Set(batches.map(b => b.product_type))];
+  const map: Record<string, Record<string, number>> = {};
   for (const b of batches) {
     const parts = b.date.split("-");
     const y = Number(parts[0]);
     const m = Number(parts[1]) - 1;
     const k = `${y}-${m}`;
-    map[k] = (map[k] ?? 0) + Number(b.quantity);
+    if (!map[k]) map[k] = {};
+    map[k][b.product_type] = (map[k][b.product_type] ?? 0) + Number(b.quantity);
   }
-  return months.map((mo) => ({
-    mes: mo.label,
-    produccion: map[`${mo.year}-${mo.month}`] ?? 0,
-  }));
+  return {
+    data: months.map((mo) => {
+      const entry: Record<string, number | string> = { mes: mo.label };
+      const monthData = map[`${mo.year}-${mo.month}`] ?? {};
+      productTypes.forEach(type => { entry[type] = monthData[type] ?? 0 });
+      return entry;
+    }),
+    productTypes,
+  };
 }
 function buildDonutData(animals: Animal[]) {
   const counts: Record<string, number> = {};
@@ -301,7 +323,7 @@ export function DashboardPage() {
     },
   ];
 
-  const areaData = buildAreaData(batches);
+  const { data: lineData, productTypes } = buildLineData(batches);
   const donutData = buildDonutData(animals);
   const barData: { mes: string; consumo: number }[] = [];
 
@@ -315,7 +337,7 @@ export function DashboardPage() {
     }));
 
   const stockBajo = supplies
-    .filter((s) => s.is_low_stock)
+    .filter((s) => s.quantity === 0 || s.quantity <= Math.floor(s.min_quantity * 0.5))
     .slice(0, 6)
     .map((s) => ({
       nombre: s.name,
@@ -400,73 +422,56 @@ export function DashboardPage() {
             title="Producción últimos 6 meses"
             className="col-span-1 lg:col-span-2"
           >
-            <div className="px-4 py-4" style={{ height: 280 }}>
-              <ResponsiveContainer width="100%" height={248}>
-                <AreaChart
-                  data={areaData}
-                  margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id="areaGradient"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop
-                        offset="5%"
-                        stopColor="#1B4332"
-                        stopOpacity={0.25}
+            {productTypes.length === 0 ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                Sin registros de producción aún.
+              </div>
+            ) : (
+              <div className="px-4 py-4" style={{ height: 280 }}>
+                <ResponsiveContainer width="100%" height={248}>
+                  <LineChart
+                    data={lineData}
+                    margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
+                    <XAxis
+                      dataKey="mes"
+                      tick={{ fontSize: 12, fill: "#5A615C" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: "#5A615C" }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={48}
+                    />
+                    <Tooltip
+                      contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E7E1", color: "#0F3D2A" }}
+                      formatter={(value, name) => [
+                        `${(value as number).toLocaleString()} ${UNIT_MAP[name as string] ?? ''}`,
+                        (name as string).charAt(0).toUpperCase() + (name as string).slice(1),
+                      ]}
+                    />
+                    <Legend
+                      wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+                      formatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
+                    />
+                    {productTypes.map((type, i) => (
+                      <Line
+                        key={type}
+                        type="monotone"
+                        dataKey={type}
+                        stroke={CHART_COLORS[i % CHART_COLORS.length]}
+                        strokeWidth={2}
+                        dot={false}
+                        activeDot={{ r: 4 }}
                       />
-                      <stop
-                        offset="95%"
-                        stopColor="#1B4332"
-                        stopOpacity={0.02}
-                      />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="#E5E7E1"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="mes"
-                    tick={{ fontSize: 12, fill: "#5A615C" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: "#5A615C" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={48}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      fontSize: 12,
-                      borderRadius: 8,
-                      border: "1px solid #E5E7E1",
-                      color: "#0F3D2A",
-                    }}
-                    formatter={(v) => [
-                      `${(v as number).toLocaleString()} L`,
-                      "Producción",
-                    ]}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="produccion"
-                    stroke="#1B4332"
-                    strokeWidth={2}
-                    fill="url(#areaGradient)"
-                    dot={{ r: 3, fill: "#1B4332", strokeWidth: 0 }}
-                    activeDot={{ r: 5 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </SectionCard>
 
           {/* Donut — distribución de animales */}
@@ -600,10 +605,10 @@ export function DashboardPage() {
 
           {/* Stock bajo */}
           <SectionCard
-            title="Stock bajo"
+            title="Stock crítico"
             action={
               <button
-                onClick={() => navigate('/insumos?filter=stock_low')}
+                onClick={() => navigate('/insumos?filter=critico')}
                 className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
               >
                 Ver →
