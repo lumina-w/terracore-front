@@ -20,6 +20,7 @@ export interface BackendSupply {
   supplier: string;
   last_purchase: string | null;
   is_low_stock: boolean;
+  unit_cost?: string | null;
 }
 
 export interface Insumo {
@@ -43,4 +44,5 @@ export interface Insumo {
   unidad: string;
   proveedor: string;
   ultimaCompra: string;
+  unit_cost?: number | null;
 }

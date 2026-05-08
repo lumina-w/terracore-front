@@ -480,9 +480,9 @@ function HistorialTab({
       if (sortKey === "animal") {
         av = animalById(a.animalId, animals).nombre;
         bv = animalById(b.animalId, animals).nombre;
-      } else if (sortKey === "dosis") {
-        av = a.dosis;
-        bv = b.dosis;
+      } else if (sortKey === "dosis" || sortKey === "treatment_cost") {
+        av = Number((a as Record<string, unknown>)[sortKey] ?? 0);
+        bv = Number((b as Record<string, unknown>)[sortKey] ?? 0);
       } else {
         av = ((a as Record<string, unknown>)[sortKey] as string) ?? "";
         bv = ((b as Record<string, unknown>)[sortKey] as string) ?? "";
@@ -692,6 +692,13 @@ function HistorialTab({
                   Resultado
                   <SortIcons col="resultado" />
                 </th>
+                <th
+                  className={cn(thCls, "text-right hidden lg:table-cell")}
+                  onClick={() => onSort("treatment_cost")}
+                >
+                  Costo
+                  <SortIcons col="treatment_cost" />
+                </th>
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}
@@ -767,6 +774,9 @@ function HistorialTab({
                     </td>
                     <td className="px-4 py-3.5">
                       <ResultadoBadge value={r.resultado} />
+                    </td>
+                    <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                      {fmtCOP(r.treatment_cost)}
                     </td>
                     {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       {canWrite && (
@@ -1007,6 +1017,7 @@ type VacunaDraft = {
   veterinario: string;
   proxima: string;
   resultado: Resultado;
+  treatment_cost: string;
 };
 
 function VacunaForm({
@@ -1026,7 +1037,7 @@ function VacunaForm({
 }) {
   const [d, setD] = useState<VacunaDraft>(() =>
     initial
-      ? { ...initial, dosis: String(initial.dosis) }
+      ? { ...initial, dosis: String(initial.dosis), treatment_cost: String(initial.treatment_cost ?? '') }
       : {
           _uuid: '',
           id: nextId(records),
@@ -1038,6 +1049,7 @@ function VacunaForm({
           veterinario: vets[0]?.nombre ?? '',
           proxima: "",
           resultado: "pendiente",
+          treatment_cost: "",
         },
   );
   const initialRef = useRef(d)
@@ -1197,6 +1209,18 @@ function VacunaForm({
               </span>
             </div>,
           )}
+          {row(
+            "Costo del tratamiento (COP)",
+            <input
+              className={fldCls}
+              type="number"
+              min="0"
+              step="1000"
+              placeholder="Ej. 35000"
+              value={d.treatment_cost}
+              onChange={(e) => set("treatment_cost", e.target.value)}
+            />,
+          )}
         </div>
       </div>
       <div className="flex justify-end gap-2.5 px-4 py-3 md:px-6 md:py-3.5 border-t border-border bg-muted shrink-0">
@@ -1212,6 +1236,7 @@ function VacunaForm({
               ...d,
               dosis: Number(d.dosis),
               proxima: d.proxima || "—",
+              treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
             })
           }
         >
@@ -1223,6 +1248,9 @@ function VacunaForm({
 }
 
 // ── SaludContent ──────────────────────────────────────────────────────────
+const fmtCOP = (v?: number | null) =>
+  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
+
 function SaludContent() {
   const { canWrite, canDelete } = useRole();
   const {

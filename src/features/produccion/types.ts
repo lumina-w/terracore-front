@@ -17,6 +17,7 @@ export type BackendBatch = {
   hours_worked: string | null
   cost: string | null
   notes: string
+  sale_price?: string | null
 }
 
 export type LoteProd = {
@@ -31,4 +32,5 @@ export type LoteProd = {
   horas: number | null
   costo: number | null
   notas: string
+  sale_price?: number | null
 }

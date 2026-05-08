@@ -405,6 +405,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 type HerramientaDraft = {
   id: string; nombre: string; condicion: Condicion
   ultimoMantenimiento: string; notas: string
+  purchase_cost: string; maintenance_cost: string
 }
 
 function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
@@ -413,8 +414,8 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
 }) {
   const [d, setD] = useState<HerramientaDraft>(() =>
     initial
-      ? { ...initial }
-      : { id: '', nombre: '', condicion: 'Bueno', ultimoMantenimiento: '', notas: '' },
+      ? { ...initial, purchase_cost: String(initial.purchase_cost ?? ''), maintenance_cost: String(initial.maintenance_cost ?? '') }
+      : { id: '', nombre: '', condicion: 'Bueno', ultimoMantenimiento: '', notas: '', purchase_cost: '', maintenance_cost: '' },
   )
   const initialRef = useRef(d)
   const set   = (k: keyof HerramientaDraft, v: string) => setD(p => ({ ...p, [k]: v }))
@@ -458,6 +459,14 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
             <input className={fldCls} type="date" value={d.ultimoMantenimiento}
               onChange={e => set('ultimoMantenimiento', e.target.value)} />
           )}
+          {row('Costo de adquisición (COP)',
+            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 800000"
+              value={d.purchase_cost} onChange={e => set('purchase_cost', e.target.value)} />
+          )}
+          {row('Costo último mant. (COP)',
+            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 50000"
+              value={d.maintenance_cost} onChange={e => set('maintenance_cost', e.target.value)} />
+          )}
           <div className="col-span-2 flex flex-col gap-1.5">
             <label className={lblCls}>Notas</label>
             <textarea
@@ -471,13 +480,16 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
-          onClick={() => valid && onSave({ ...d, _uuid: initial?._uuid ?? '' })}>
+          onClick={() => valid && onSave({ ...d, _uuid: initial?._uuid ?? '', purchase_cost: d.purchase_cost === '' ? null : Number(d.purchase_cost), maintenance_cost: d.maintenance_cost === '' ? null : Number(d.maintenance_cost) })}>
           Guardar
         </Button>
       </div>
     </>
   )
 }
+
+const fmtCOP = (v?: number | null) =>
+  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
@@ -534,8 +546,11 @@ function HerramientasContent() {
 
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av = String((a as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
-        const bv = String((b as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
+        const r = a as unknown as Record<string, unknown>
+        const s = b as unknown as Record<string, unknown>
+        const isNum = ['purchase_cost', 'maintenance_cost'].includes(sortKey)
+        const av = isNum ? Number(r[sortKey] ?? 0) : String(r[sortKey] || '').toLowerCase()
+        const bv = isNum ? Number(s[sortKey] ?? 0) : String(s[sortKey] || '').toLowerCase()
         if (av < bv) return sortDir === 'asc' ? -1 : 1
         if (av > bv) return sortDir === 'asc' ?  1 : -1
         return 0
@@ -734,6 +749,7 @@ function HerramientasContent() {
                 <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
                   Notas
                 </th>
+                <ThSortable col="purchase_cost" label="Costo adq." {...thProps} numeric className="hidden lg:table-cell" filterValue={null} />
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}
@@ -777,6 +793,9 @@ function HerramientasContent() {
                   </td>
                   <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px] hidden lg:table-cell">
                     <span className="line-clamp-2">{r.notas || '—'}</span>
+                  </td>
+                  <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                    {fmtCOP(r.purchase_cost)}
                   </td>
                   {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (

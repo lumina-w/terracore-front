@@ -309,7 +309,7 @@ function ThSortable({
 // ── InsumoForm ─────────────────────────────────────────────────────────────
 type InsumoDraft = {
   _uuid: string; id: string; nombre: string; categoria: string; cantidad: string; minimo: string
-  unidad: string; proveedor: string; ultimaCompra: string
+  unidad: string; proveedor: string; ultimaCompra: string; unit_cost: string
 }
 
 function InsumoForm({ title, sub, initial, onCancel, onSave }: {
@@ -318,8 +318,8 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
 }) {
   const [d, setD] = useState<InsumoDraft>(() =>
     initial
-      ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo) }
-      : { _uuid: '', id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '' },
+      ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo), unit_cost: String(initial.unit_cost ?? '') }
+      : { _uuid: '', id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '', unit_cost: '' },
   )
   const initialRef = useRef(d)
   const set   = (k: keyof InsumoDraft, v: string) => setD(p => ({ ...p, [k]: v }))
@@ -359,12 +359,13 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
           {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}    onChange={e => set('minimo', e.target.value)} />)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor}  onChange={e => set('proveedor', e.target.value)} />)}
           {row('Última compra',   <input className={fldCls} type="date" value={d.ultimaCompra}           onChange={e => set('ultimaCompra', e.target.value)} />)}
+          {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />)}
         </div>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
-          onClick={() => valid && onSave({ ...d, categoria: d.categoria as Insumo['categoria'], cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0 })}>
+          onClick={() => valid && onSave({ ...d, categoria: d.categoria as Insumo['categoria'], cantidad: Number(d.cantidad) || 0, minimo: Number(d.minimo) || 0, unit_cost: d.unit_cost === '' ? null : Number(d.unit_cost) })}>
           Guardar
         </Button>
       </div>
@@ -603,6 +604,9 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
 }
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
+const fmtCOP = (v?: number | null) =>
+  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
+
 function InsumosContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
@@ -616,7 +620,8 @@ function InsumosContent() {
 
   useEffect(() => {
     const f = searchParams.get('filter')
-    if (f === 'stock_low' || f === 'critico') setStock('Crítico')
+    if (f === 'stock_bajo') setStock('Bajo')
+    else if (f === 'stock_low' || f === 'critico') setStock('Crítico')
   }, [])
 
   useEffect(() => { setPage(1) }, [query, catFilter, stockFilter])
@@ -684,7 +689,7 @@ function InsumosContent() {
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
         const getVal = (r: InsumoRow): number | string => {
-          if (sortKey === 'cantidad' || sortKey === 'minimo') return Number((r as unknown as Record<string, unknown>)[sortKey])
+          if (['cantidad', 'minimo', 'unit_cost'].includes(sortKey)) return Number((r as unknown as Record<string, unknown>)[sortKey] ?? 0)
           return String((r as unknown as Record<string, unknown>)[sortKey] || '').toLowerCase()
         }
         const av = getVal(a), bv = getVal(b)
@@ -940,6 +945,7 @@ function InsumosContent() {
                 <ThSortable col="minimo"       label="Mínimo"        {...thProps} filterKind="range"     filterValue={colFilters['minimo']       ?? null} numeric />
                 <ThSortable col="proveedor"    label="Proveedor"     {...thProps} filterKind="text"      filterValue={colFilters['proveedor']    ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="ultimaCompra" label="Última compra" {...thProps} filterKind="daterange" filterValue={colFilters['ultimaCompra'] ?? null} className="hidden lg:table-cell" />
+                <ThSortable col="unit_cost" label="Costo unit." {...thProps} numeric className="hidden lg:table-cell" filterValue={null} />
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}
@@ -984,6 +990,12 @@ function InsumosContent() {
                   </td>
                   <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.proveedor || '—'}</td>
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">{fmtDate(r.ultimaCompra)}</td>
+                  <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                    <div>{fmtCOP(r.unit_cost)}</div>
+                    {r.unit_cost != null && (
+                      <p className="text-xs text-muted-foreground">Total: {fmtCOP(r.cantidad * r.unit_cost)}</p>
+                    )}
+                  </td>
                   {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
                     <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}

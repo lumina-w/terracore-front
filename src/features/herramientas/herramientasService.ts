@@ -25,6 +25,8 @@ export function fromBackend(b: BackendTool): Herramienta {
     condicion:           COND_MAP[b.condition as BackendTool['condition']] ?? 'Bueno',
     ultimoMantenimiento: b.last_maintenance ?? '',
     notas:               b.notes,
+    purchase_cost:    b.purchase_cost    != null ? Number(b.purchase_cost)    : null,
+    maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
   }
 }
 
@@ -35,6 +37,8 @@ export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
     condition:        h.condicion != null ? COND_MAP_INV[h.condicion] : undefined,
     last_maintenance: h.ultimoMantenimiento || null,
     notes:            h.notas,
+    purchase_cost:    h.purchase_cost    ?? null,
+    maintenance_cost: h.maintenance_cost ?? null,
   }
 }
 

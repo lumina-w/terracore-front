@@ -42,6 +42,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     unidad:       b.unit,
     proveedor:    b.supplier,
     ultimaCompra: b.last_purchase ?? '',
+    unit_cost:    b.unit_cost != null ? Number(b.unit_cost) : null,
   }
 }
 
@@ -55,6 +56,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     unit:          i.unidad,
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
+    unit_cost:     i.unit_cost ?? null,
   }
 }
 

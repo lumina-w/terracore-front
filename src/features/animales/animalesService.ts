@@ -50,6 +50,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     peso: Number(b.weight_kg ?? 0),
     salud: HEALTH_MAP[b.health_status.toLowerCase() as BackendAnimal['health_status']],
     ubicacion: b.location,
+    purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
   };
 }
 
@@ -63,6 +64,7 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     weight_kg: a.peso != null ? String(a.peso) : null,
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
     location: a.ubicacion,
+    purchase_price: a.purchase_price ?? null,
   };
 }
 

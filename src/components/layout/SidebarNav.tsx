@@ -98,6 +98,7 @@ const navGroups: NavGroup[] = [
     label: "Administración",
     items: [
       { key: "usuarios", label: "Usuarios", icon: "users", href: "/usuarios" },
+      { key: "finance", label: "Finanzas", icon: "dollar-sign", href: "/finance" },
     ],
   },
 ];
@@ -176,7 +177,7 @@ export function SidebarNav({
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-4">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter(
-            (item) => !(item.key === "usuarios" && userRole !== "admin"),
+            (item) => !(["usuarios", "finance"].includes(item.key) && userRole !== "admin"),
           );
           if (visibleItems.length === 0) return null;
           return (

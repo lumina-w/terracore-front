@@ -11,6 +11,7 @@ export type BackendVaccineRecord = {
   unit: string
   is_expired: boolean
   is_due_soon: boolean
+  treatment_cost?: string | null
 }
 
 export type AnimalSimple = {
@@ -32,4 +33,5 @@ export type VacunaRecord = {
   veterinario: string
   proxima: string          // obligatorio, nunca "—"
   resultado: 'exitoso' | 'reacción' | 'pendiente'
+  treatment_cost?: number | null
 }

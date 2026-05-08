@@ -46,30 +46,32 @@ const RESULT_MAP_INV: Record<VacunaRecord['resultado'], BackendVaccineRecord['re
 
 export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
   return {
-    _uuid:       b.id,
-    id:          b.code,
-    animalId:    b.animal,
-    vacuna:      b.vaccine_name,
-    aplicada:    b.applied_at,
-    dosis:       Number(b.dose ?? 0),
-    unidad:      b.unit || 'ml',
-    veterinario: b.responsible,
-    proxima:     b.expires_at,
-    resultado:   RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
+    _uuid:          b.id,
+    id:             b.code,
+    animalId:       b.animal,
+    vacuna:         b.vaccine_name,
+    aplicada:       b.applied_at,
+    dosis:          Number(b.dose ?? 0),
+    unidad:         b.unit || 'ml',
+    veterinario:    b.responsible,
+    proxima:        b.expires_at,
+    resultado:      RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
+    treatment_cost: b.treatment_cost != null ? Number(b.treatment_cost) : null,
   }
 }
 
 export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
   return {
-    code:         v.id || undefined,
-    animal:       v.animalId,
-    vaccine_name: v.vacuna,
-    applied_at:   v.aplicada,
-    expires_at:   v.proxima,
-    responsible:  v.veterinario ?? '',
-    result:       v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
-    dose:         v.dosis   != null ? String(v.dosis)  : null,
-    unit:         v.unidad  ?? '',
+    code:           v.id || undefined,
+    animal:         v.animalId,
+    vaccine_name:   v.vacuna,
+    applied_at:     v.aplicada,
+    expires_at:     v.proxima,
+    responsible:    v.veterinario ?? '',
+    result:         v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
+    dose:           v.dosis          != null ? String(v.dosis)          : null,
+    unit:           v.unidad         ?? '',
+    treatment_cost: v.treatment_cost != null ? String(v.treatment_cost) : null,
   }
 }
 

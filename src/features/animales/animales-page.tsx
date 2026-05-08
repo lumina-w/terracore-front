@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
@@ -424,6 +425,7 @@ type AnimalDraft = {
   peso: string;
   salud: string;
   ubicacion: string;
+  purchase_price: string;
 };
 
 interface AnimalFormProps {
@@ -443,7 +445,7 @@ function AnimalForm({
 }: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
-      ? { ...initial, peso: String(initial.peso) }
+      ? { ...initial, peso: String(initial.peso), purchase_price: String(initial.purchase_price ?? '') }
       : {
           id: "",
           nombre: "",
@@ -453,6 +455,7 @@ function AnimalForm({
           peso: "",
           salud: "Saludable",
           ubicacion: "Porqueriza",
+          purchase_price: "",
         },
   );
   const initialRef = useRef(d)
@@ -552,6 +555,18 @@ function AnimalForm({
           )}
           {field("Salud", enumSelect("salud", SALUDES))}
           {field("Ubicación", enumSelect("ubicacion", UBICACIONES))}
+          {field(
+            "Precio de adquisición (COP)",
+            <input
+              className={fieldCls}
+              type="number"
+              min="0"
+              step="1000"
+              placeholder="Ej. 2500000"
+              value={d.purchase_price}
+              onChange={(e) => set("purchase_price", e.target.value)}
+            />,
+          )}
         </div>
       </div>
 
@@ -570,6 +585,7 @@ function AnimalForm({
               tipo: d.tipo as Animal["tipo"],
               peso: Number(d.peso) || 0,
               salud: d.salud as Animal["salud"],
+              purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
             })
           }
         >
@@ -876,6 +892,12 @@ function AnimalCard({
         )}
         <span>·</span>
         <span>{r.peso} kg</span>
+        {r.purchase_price != null && (
+          <>
+            <span>·</span>
+            <span>Adq: {fmtCOP(r.purchase_price)}</span>
+          </>
+        )}
       </div>
       {hasActions && <div className="flex gap-2 mt-3 pt-3 border-t border-border">
         {canWrite && (
@@ -901,6 +923,9 @@ function AnimalCard({
   );
 }
 
+const fmtCOP = (v?: number | null) =>
+  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
+
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const { canWrite, canDelete, canExport } = useRole();
@@ -914,6 +939,7 @@ function AnimalesContent() {
     remove,
     refetch,
   } = useAnimales();
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [tipoFilter, setTipo] = useState("all");
   const [saludFilter, setSalud] = useState("all");
@@ -928,6 +954,15 @@ function AnimalesContent() {
     text: string;
     kind: "ok" | "error";
   } | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('exclude_dead') === 'true') setSalud('Saludable')
+    if (searchParams.get('filter') === 'new_month') {
+      const now = new Date()
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      setCols((prev) => ({ ...prev, nacimiento: ym }))
+    }
+  }, [])
 
   useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters])
 
@@ -988,12 +1023,12 @@ function AnimalesContent() {
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
         const av =
-          sortKey === "peso"
-            ? a.peso
+          ["peso", "purchase_price"].includes(sortKey)
+            ? Number(a[sortKey as keyof Animal] ?? 0)
             : String(a[sortKey as keyof Animal] ?? "").toLowerCase();
         const bv =
-          sortKey === "peso"
-            ? b.peso
+          ["peso", "purchase_price"].includes(sortKey)
+            ? Number(b[sortKey as keyof Animal] ?? 0)
             : String(b[sortKey as keyof Animal] ?? "").toLowerCase();
         if (av < bv) return sortDir === "asc" ? -1 : 1;
         if (av > bv) return sortDir === "asc" ? 1 : -1;
@@ -1259,6 +1294,14 @@ function AnimalesContent() {
                   className="hidden lg:table-cell"
                 />
                 <ThSortable
+                  col="purchase_price"
+                  label="Costo adq."
+                  {...thProps}
+                  numeric
+                  className="hidden lg:table-cell"
+                  filterValue={null}
+                />
+                <ThSortable
                   col="salud"
                   label="Salud"
                   {...thProps}
@@ -1325,6 +1368,9 @@ function AnimalesContent() {
                   </td>
                   <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">
                     {r.peso} kg
+                  </td>
+                  <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                    {fmtCOP(r.purchase_price)}
                   </td>
                   <td className="px-4 py-4">
                     <HealthBadge value={r.salud} />

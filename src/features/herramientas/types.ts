@@ -7,6 +7,8 @@ export interface BackendTool {
   condition: 'bueno' | 'regular' | 'en_mantenimiento' | 'fuera_de_servicio';
   last_maintenance: string | null;
   notes: string;
+  purchase_cost?: string | null;
+  maintenance_cost?: string | null;
 }
 
 export interface Herramienta {
@@ -16,4 +18,6 @@ export interface Herramienta {
   condicion: Condicion;
   ultimoMantenimiento: string;
   notas: string;
+  purchase_cost?: number | null;
+  maintenance_cost?: number | null;
 }

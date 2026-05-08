@@ -44,6 +44,7 @@ export function fromBackend(b: BackendBatch): LoteProd {
     horas:        b.hours_worked != null ? Number(b.hours_worked) : null,
     costo:        b.cost         != null ? Number(b.cost)         : null,
     notas:        b.notes,
+    sale_price:   b.sale_price   != null ? Number(b.sale_price)   : null,
   }
 }
 
@@ -56,9 +57,10 @@ export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
     unit:          l.unidad,
     supplies_used: l.suppliesUsed ?? [],
     responsible:   l.responsable,
-    hours_worked:  l.horas  != null ? String(l.horas)  : null,
-    cost:          l.costo  != null ? String(l.costo)  : null,
+    hours_worked:  l.horas      != null ? String(l.horas)      : null,
+    cost:          l.costo      != null ? String(l.costo)      : null,
     notes:         l.notas ?? '',
+    sale_price:    l.sale_price != null ? String(l.sale_price) : null,
   }
 }
 

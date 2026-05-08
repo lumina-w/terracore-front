@@ -21,7 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getAuthHeader } from "@/services/auth";
+import { getAuthHeader, fetchWithAuth } from "@/services/auth";
 
 const BASE_URL = import.meta.env.VITE_API_URL as string;
 const MONTHS_ES = [
@@ -205,6 +205,7 @@ export function DashboardPage() {
   const [tenantName, setTenantName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [financeData, setFinanceData] = useState<{ ingresos_mes: number } | null>(null);
 
   useEffect(() => {
     const h = { "Content-Type": "application/json", ...getAuthHeader() };
@@ -235,6 +236,11 @@ export function DashboardPage() {
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));
+
+    fetchWithAuth('/api/v1/finance/summary/')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d) setFinanceData(d) })
+      .catch(() => {});
   }, []);
 
   if (loading)
@@ -258,6 +264,15 @@ export function DashboardPage() {
       : null;
   const animalById = Object.fromEntries(animals.map((a) => [a.id, a]));
 
+  const CARD_ROUTES: Record<string, (() => void) | null> = {
+    animales:   () => navigate('/animales?exclude_dead=true'),
+    produccion: () => navigate('/produccion?period=30d'),
+    insumos:    () => navigate('/insumos'),
+    alertas:    () => navigate('/insumos?filter=stock_bajo'),
+    nuevos:     () => navigate('/animales?filter=new_month'),
+    ingresos:   () => navigate('/finance'),
+  };
+
   const kpiCards = [
     {
       key: "animales",
@@ -272,10 +287,10 @@ export function DashboardPage() {
     {
       key: "produccion",
       label: "Producción mensual",
-      value: prodThisTotal ? `${prodThisTotal.toLocaleString()} L` : "—",
+      value: prodThisTotal ? prodThisTotal.toLocaleString() : "—",
       sub: prodPct
         ? `${Number(prodPct) >= 0 ? "+" : ""}${prodPct}% vs mes anterior`
-        : "sin datos previos",
+        : "unidades producidas",
       icon: "trending-up",
       iconColor: "text-success-foreground",
       iconBg: "bg-success-100",
@@ -314,8 +329,10 @@ export function DashboardPage() {
     {
       key: "ingresos",
       label: "Ingresos estimados",
-      value: "—",
-      sub: "sin datos disponibles",
+      value: financeData
+        ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(financeData.ingresos_mes)
+        : '—',
+      sub: financeData ? 'ingresos del mes actual' : 'sin datos disponibles',
       icon: "dollar-sign",
       iconColor: "text-primary",
       iconBg: "bg-primary-50",
@@ -337,7 +354,7 @@ export function DashboardPage() {
     }));
 
   const stockBajo = supplies
-    .filter((s) => s.quantity === 0 || s.quantity <= Math.floor(s.min_quantity * 0.5))
+    .filter((s) => s.quantity <= s.min_quantity)
     .slice(0, 6)
     .map((s) => ({
       nombre: s.name,
@@ -373,9 +390,14 @@ export function DashboardPage() {
           {kpiCards.map((kpi) => (
             <div
               key={kpi.key}
+              onClick={CARD_ROUTES[kpi.key] ?? undefined}
               className={cn(
                 "bg-card rounded-lg border border-border shadow-sm px-5 py-4 min-h-[120px] flex flex-col justify-between",
+                "transition-transform duration-[150ms]",
                 kpi.destructive && "border-destructive-300/60",
+                CARD_ROUTES[kpi.key]
+                  ? "cursor-pointer hover:scale-[1.02] hover:shadow-md"
+                  : "cursor-default",
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -605,10 +627,10 @@ export function DashboardPage() {
 
           {/* Stock bajo */}
           <SectionCard
-            title="Stock crítico"
+            title="Stock bajo"
             action={
               <button
-                onClick={() => navigate('/insumos?filter=critico')}
+                onClick={() => navigate('/insumos?filter=stock_bajo')}
                 className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
               >
                 Ver →

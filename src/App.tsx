@@ -11,6 +11,7 @@ import { SaludAnimalPage } from "./features/salud-animal/salud-animal-page";
 import { UsuariosPage } from "./features/usuarios/usuarios-page";
 import { ResetPasswordPage } from './features/auth/reset-password-page';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { FinancePage } from '@/features/finance/FinancePage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -98,6 +99,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/finance"
+            element={
+              <ProtectedRoute>
+                <FinancePage />
               </ProtectedRoute>
             }
           />

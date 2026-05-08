@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { importLotes } from '@/features/produccion/produccionService'
@@ -46,7 +47,7 @@ type ModalState =
 type LoteDraft = {
   id: string; fecha: string; producto: string; cantidad: string
   unidad: string; supplies: Array<{ name: string; quantity: string; unit: string }>; responsable: string
-  horas: string; costo: string; notas: string
+  horas: string; costo: string; sale_price: string; notas: string
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -649,9 +650,10 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
         responsable: initial.responsable,
         horas: initial.horas != null ? String(initial.horas) : '',
         costo: initial.costo != null ? String(initial.costo) : '',
+        sale_price: initial.sale_price != null ? String(initial.sale_price) : '',
         notas: initial.notas,
       }
-    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [], responsable: '', horas: '', costo: '', notas: '' })
+    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [], responsable: '', horas: '', costo: '', sale_price: '', notas: '' })
   const initialRef = useRef(draft)
 
   const [showCustomProd, setShowCustomProd] = useState(
@@ -821,6 +823,10 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
             <input className={fldCls} type="number" min="0" step="100" placeholder="0"
               value={draft.costo} onChange={e => set('costo', e.target.value)} />
           )}
+          {row('Precio de venta / unidad (COP)',
+            <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 1800"
+              value={draft.sale_price} onChange={e => set('sale_price', e.target.value)} />
+          )}
           <div className="col-span-2">
             {row('Notas',
               <input className={fldCls} placeholder="Observaciones, lote, condiciones…"
@@ -846,6 +852,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
             responsable: draft.responsable,
             horas: draft.horas === '' ? null : Number(draft.horas),
             costo: draft.costo === '' ? null : Number(draft.costo),
+            sale_price: draft.sale_price === '' ? null : Number(draft.sale_price),
             notas: draft.notas,
           })}>
           Guardar
@@ -1012,6 +1019,9 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
+const fmtCOP = (v?: number | null) =>
+  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
+
 function ProduccionContent() {
   const { canWrite, canDelete, canExport } = useRole()
   const hasActions = canWrite || canDelete
@@ -1021,6 +1031,10 @@ function ProduccionContent() {
     getUsuarios()
       .then(users => setTeamUsers(users))
       .catch(() => {})
+  }, [])
+  useEffect(() => {
+    const p = searchParams.get('period')
+    if (p) setPeriod(p)
   }, [])
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')
@@ -1035,6 +1049,7 @@ function ProduccionContent() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [chartMode, setChartMode]     = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
+  const [searchParams] = useSearchParams()
   const [period, setPeriod]         = useState('30d')
   const [customFrom, setCustomFrom] = useState('2026-01-01')
   const [customTo, setCustomTo]     = useState('2026-04-28')
@@ -1120,7 +1135,7 @@ function ProduccionContent() {
       rows = [...rows].sort((a, b) => {
         const av = (a as Record<string, unknown>)[sortKey]
         const bv = (b as Record<string, unknown>)[sortKey]
-        if (['cantidad', 'horas', 'costo'].includes(sortKey)) {
+        if (['cantidad', 'horas', 'costo', 'sale_price'].includes(sortKey)) {
           const an = av == null ? -Infinity : Number(av)
           const bn = bv == null ? -Infinity : Number(bv)
           return sortDir === 'asc' ? an - bn : bn - an
@@ -1554,6 +1569,8 @@ function ProduccionContent() {
                 <ThSortable col="responsable" label="Responsable" {...thProps} filterKind="text" filterValue={colFilters['responsable'] ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="horas" label="Horas" {...thProps} numeric filterKind="range" filterValue={colFilters['horas'] ?? null} className="hidden lg:table-cell" />
                 <ThSortable col="costo" label="Costo" {...thProps} numeric filterKind="range" filterValue={colFilters['costo'] ?? null} className="hidden lg:table-cell" />
+                <ThSortable col="sale_price" label="Precio/u." {...thProps} numeric className="hidden xl:table-cell" filterValue={null} />
+                <th className="bg-muted border-b border-border text-right hidden xl:table-cell px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Ingreso est.</th>
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}
@@ -1594,6 +1611,12 @@ function ProduccionContent() {
                     {r.horas == null ? '—' : r.horas}
                   </td>
                   <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">{fmtMoney(r.costo)}</td>
+                  <td className="hidden xl:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                    {fmtCOP(r.sale_price)}
+                  </td>
+                  <td className="hidden xl:table-cell px-4 py-3.5 text-sm text-right font-medium text-foreground tabular-nums whitespace-nowrap">
+                    {r.sale_price != null ? fmtCOP(r.cantidad * r.sale_price) : '—'}
+                  </td>
                   {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
                     <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
