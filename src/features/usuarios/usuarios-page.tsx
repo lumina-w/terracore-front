@@ -205,11 +205,9 @@ function RowMenu({ row, onAction }: {
               <Icon name="shield" size={15} /> Cambiar rol
             </button>
           )}
-          {!isSelf && (
-            <button className={itemCls} onClick={() => fire('password')}>
-              <Icon name="key-round" size={15} /> Restablecer contraseña
-            </button>
-          )}
+          <button className={itemCls} onClick={() => fire('password')}>
+            <Icon name="key-round" size={15} /> Restablecer contraseña
+          </button>
           {!isSelf && (
             <button className={itemCls} onClick={() => fire('toggle')}>
               <Icon name="power" size={15} /> {row.activo ? 'Desactivar' : 'Activar'}
@@ -243,9 +241,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 // ── UsuarioForm (edit only) ────────────────────────────────────────────────
 type UsuarioDraft = Omit<Usuario, 'activo'> & { activo: boolean }
 
-function UsuarioForm({ title, sub, initial, onCancel, onSave }: {
+function UsuarioForm({ title, sub, initial, onCancel, onSave, now }: {
   title: string; sub: string; initial?: Usuario
   onCancel: () => void; onSave: (u: Usuario) => void
+  now: Date
 }) {
   const [d, setD] = useState<UsuarioDraft>(() => initial ?? {
     _uuid: '', id: '', nombre: '', rol: 'Operario', correo: '', telefono: '',
@@ -933,6 +932,7 @@ function UsuariosContent() {
                 sub="Modifica los datos del usuario."
                 initial={modal.row}
                 onCancel={() => setModal(null)}
+                now={now}
                 onSave={async u => {
                   try { await update(u); setModal(null); showToast(`${u.nombre} actualizado`) }
                   catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }

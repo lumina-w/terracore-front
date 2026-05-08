@@ -7,6 +7,7 @@ import { useTenantStatus } from "@/hooks/useTenantStatus";
 import { TrialBanner } from "@/components/shared/TrialBanner";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from '@/components/shared/NotificationBell';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -75,14 +76,7 @@ export function AppLayout({
               Plataforma de gestión agropecuaria
             </p>
           </div>
-          <button
-            type="button"
-            aria-label="Notificaciones"
-            className="relative flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-          >
-            <Icon name="bell" size={18} strokeWidth={1.75} />
-            <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-accent" />
-          </button>
+          <NotificationBell />
         </header>
 
         {tenantStatus && !tenantStatus.trial_expired && (
