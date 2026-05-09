@@ -27,6 +27,7 @@ export function fromBackend(b: BackendUser): Usuario {
     documento:    b.documento ?? '',
     direccion:    b.direccion ?? '',
     farm_name:    b.farm_name ?? '',
+    avatar:       b.avatar ?? null,
     activo:       b.is_active,
     ultimoAcceso: b.last_login ?? '',
     ingreso:      b.date_joined ? b.date_joined.slice(0, 10) : '',

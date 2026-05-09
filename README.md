@@ -1,6 +1,6 @@
 # TerraCore — Frontend
 
-TerraCore is a web-based farm management platform ("campo inteligente") that lets agricultural operations track animals, inventory (supplies and tools), production batches, and animal health records. It is a multi-tenant SaaS with a trial/billing system and role-based access control.
+TerraCore is a web-based farm management platform ("campo inteligente") that lets agricultural operations track animals, inventory (supplies and tools), production batches, animal health records, finances, and notifications. It is a multi-tenant SaaS with a trial/billing system and role-based access control.
 
 ## Tech Stack
 
@@ -45,7 +45,9 @@ TerraCore-App-Frontend/
 │   │   │   └── segmented.tsx          # Segmented control component
 │   │   ├── shared/
 │   │   │   ├── ActivateLicenseModal.tsx
+│   │   │   ├── NotificationBell.tsx   # Bell icon with unread badge; links to /notifications
 │   │   │   ├── PageLoader.tsx
+│   │   │   ├── Pagination.tsx         # Shared pagination controls
 │   │   │   ├── ProfileModal.tsx
 │   │   │   └── TrialBanner.tsx
 │   │   └── ui/
@@ -63,9 +65,12 @@ TerraCore-App-Frontend/
 │   │   │   └── types.ts
 │   │   ├── auth/
 │   │   │   ├── forgot-password-form.tsx
-│   │   │   └── login-page.tsx
+│   │   │   ├── login-page.tsx
+│   │   │   └── reset-password-page.tsx
 │   │   ├── dashboard/
 │   │   │   └── dashboard-page.tsx
+│   │   ├── finance/
+│   │   │   └── FinancePage.tsx        # Finance summary (read-only)
 │   │   ├── herramientas/
 │   │   │   ├── herramientas-page.tsx
 │   │   │   ├── herramientasService.ts
@@ -74,6 +79,8 @@ TerraCore-App-Frontend/
 │   │   │   ├── insumos-page.tsx
 │   │   │   ├── insumosService.ts
 │   │   │   └── types.ts
+│   │   ├── notifications/
+│   │   │   └── NotificationsPage.tsx  # Full notifications list with read/unread filter
 │   │   ├── produccion/
 │   │   │   ├── produccion-page.tsx
 │   │   │   ├── produccionService.ts
@@ -83,13 +90,14 @@ TerraCore-App-Frontend/
 │   │   │   ├── saludService.ts
 │   │   │   └── types.ts
 │   │   └── usuarios/
-│   │       ├── tipos.ts
+│   │       ├── types.ts
 │   │       ├── usuarios-page.tsx
 │   │       └── usuariosService.ts
 │   ├── hooks/
 │   │   ├── useAnimales.ts
 │   │   ├── useHerramientas.ts
 │   │   ├── useInsumos.ts
+│   │   ├── useNotifications.ts
 │   │   ├── useProduccion.ts
 │   │   ├── useRole.ts
 │   │   ├── useSaludAnimal.ts
@@ -97,11 +105,11 @@ TerraCore-App-Frontend/
 │   │   └── useUsuarios.ts
 │   ├── lib/
 │   │   └── utils.ts                   # cn() helper
-│   ├── pages/
-│   │   └── reset-password.tsx
 │   └── services/
-│       └── auth.ts                    # All auth service functions
+│       └── auth.ts                    # All auth service functions + fetchWithAuth
 ├── CLAUDE.md
+├── CURRENT_STATE.md
+├── MODULES.md
 ├── index.html
 ├── package.json
 ├── tsconfig.app.json
@@ -155,10 +163,27 @@ The `@` alias resolves to `./src`.
 
 ## Auth Tokens
 
-Tokens are stored in `localStorage` under the keys `tc_access` (JWT access token) and `tc_refresh` (refresh token). The helper `getAuthHeader()` from `src/services/auth.ts` returns `{ Authorization: "Bearer <token>" }` and must be included in every authenticated fetch call.
+Tokens are stored in `localStorage` under the keys `tc_access` (JWT access token) and `tc_refresh` (refresh token). All role/user-id reads from the token use `localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')` as a fallback. The helper `getAuthHeader()` from `src/services/auth.ts` returns `{ Authorization: "Bearer <token>" }` and must be included in every authenticated fetch call. `fetchWithAuth()` is a wrapper around `fetch` that automatically injects the auth header.
 
 ## Route Guards
 
 - `ProtectedRoute` — checks `token` from `useAuth()`; redirects to `/login` if absent.
 - `PublicRoute` — redirects to `/dashboard` if already authenticated.
 - `/reset-password` — public, no guard.
+
+## Routes
+
+| Path | Component | Guard |
+|---|---|---|
+| `/` | → `/login` redirect | — |
+| `/login` | `LoginPage` | Public |
+| `/dashboard` | `DashboardPage` | Protected |
+| `/animales` | `AnimalesPage` | Protected |
+| `/insumos` | `InsumosPage` | Protected |
+| `/herramientas` | `HerramientasPage` | Protected |
+| `/produccion` | `ProduccionPage` | Protected |
+| `/salud-animal` | `SaludAnimalPage` | Protected |
+| `/usuarios` | `UsuariosPage` | Protected |
+| `/finance` | `FinancePage` | Protected |
+| `/notifications` | `NotificationsPage` | Protected |
+| `/reset-password` | `ResetPasswordPage` | Public |

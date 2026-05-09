@@ -6,22 +6,11 @@ Each feature module follows the same structure: a page component in `src/feature
 
 ## Auth
 
-**Location:** `src/features/auth/`, `src/services/auth.ts`, `src/context/auth-context.tsx`, `src/pages/reset-password.tsx`
+**Location:** `src/features/auth/`, `src/services/auth.ts`, `src/context/auth-context.tsx`
 
 ### What it does
 
 Provides login, registration (with email confirmation step), forgot-password, reset-password, and logout. Also exports helpers used by every other module to attach auth headers to fetch calls.
-
-### TypeScript Types
-
-```ts
-// src/services/auth.ts
-class AuthError extends Error {
-  readonly status: number
-}
-```
-
-No dedicated types file — all service functions return plain objects typed inline.
 
 ### Service Functions (`src/services/auth.ts`)
 
@@ -37,6 +26,7 @@ saveTokens(access: string, refresh: string): void
 getStoredToken(): string | null
 clearTokens(): void
 getAuthHeader(): { Authorization: string } | Record<string, never>
+fetchWithAuth(url: string, init?: RequestInit): Promise<Response>
 ```
 
 ### Context (`src/context/auth-context.tsx`)
@@ -48,19 +38,18 @@ interface AuthContextValue {
   logout: () => Promise<void>
 }
 
-// Hook
 useAuth(): AuthContextValue
 ```
 
 ### UI Features
 
-- Split-panel layout: dark form on the left, photo mosaic on the right (hidden below `lg` breakpoint)
-- Login / signup tab switcher with animated pill indicator
-- Password strength checklist shown live during signup (10+ chars, uppercase, lowercase, symbol)
-- Optional license code field in signup; hint explains free 30-day trial if omitted
-- Email confirmation step (6-digit code) shown after successful registration
-- Forgot-password embedded as a sub-view within the login panel; calls `ForgotPasswordForm`
-- `ResetPasswordPage` (`/reset-password?token=`) is a standalone page that reads the token from the URL query string
+- Split-panel layout: dark form on the left, photo mosaic on the right (hidden below `lg`)
+- Login / signup tab switcher
+- Password strength checklist shown during signup (10+ chars, uppercase, lowercase, symbol)
+- Optional license code field in signup; free 30-day trial if omitted
+- Email confirmation step (6-digit code) after registration
+- Forgot-password embedded as a sub-view within the login panel
+- `ResetPasswordPage` (`/reset-password?token=`) is a standalone page at `src/features/auth/reset-password-page.tsx`
 
 ---
 
@@ -88,16 +77,16 @@ interface DashboardMetrics {
 
 ### Service Functions
 
-No separate service file. The page component fetches five endpoints directly using `getAuthHeader()` and `VITE_API_URL`.
+No separate service file. The page fetches six endpoints directly using `getAuthHeader()` and `VITE_API_URL`, plus one via `fetchWithAuth`.
 
 ### UI Features
 
-- 6 KPI cards in a responsive grid (1 col → 2 col → 3 col)
-- Area chart (Recharts): production volume for the last 6 months, built from raw batch data
-- Donut chart (Recharts): animal type distribution with center label showing total count
-- Bar chart (Recharts): "lots with supply consumption" — always empty (`barData = []`), chart renders an empty state
+- 6 KPI cards in a responsive grid (1 → 2 → 3 col); each card is clickable and navigates to the relevant module with filters pre-applied
+- Line chart (Recharts): production volume by product type for the last 6 months; dots at each data point; "Ver detalles →" navigates to `/produccion?period=6m`
+- Donut chart (Recharts): animal type distribution; 11-color palette; tooltip with capitalized type names; "Ver →" navigates to `/animales`
+- Bar chart (Recharts): "lots with supply consumption" — always empty (`barData = []`)
 - Upcoming vaccines widget: top 6 `is_due_soon` records
-- Low-stock supplies widget: supplies where `is_low_stock` is true, color-coded (critical vs. warning)
+- Low-stock supplies widget: supplies at critical threshold (`quantity === 0 || quantity <= Math.floor(min_quantity * 0.5)`)
 - Recent activity widget: always empty (`actividades = []`)
 
 ---
@@ -108,7 +97,7 @@ No separate service file. The page component fetches five endpoints directly usi
 
 ### What it does
 
-CRUD for the farm's animal registry. Each animal has a type, breed, weight, health status, and location.
+CRUD for the farm's animal registry. Each animal has a type, breed, weight, health status, location, and creation date.
 
 ### TypeScript Types (`types.ts`)
 
@@ -123,6 +112,8 @@ type BackendAnimal = {
   weight_kg: string | null
   health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido'
   location: string
+  purchase_price?: string | null
+  created_at?: string
 }
 
 type Animal = {
@@ -135,6 +126,8 @@ type Animal = {
   peso: number
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido'
   ubicacion: string
+  purchase_price?: number | null
+  created_at?: string
 }
 ```
 
@@ -163,21 +156,16 @@ useAnimales(): {
 }
 ```
 
-All mutations call `refetch()` after success to keep the list in sync.
-
 ### UI Features
 
-- Global search bar (matches ID, name, type, breed, health, location, date, weight)
-- Quick-filter selects: animal type, health status
-- Per-column sort (clickable `ThSortable` headers with asc/desc indicators)
-- Per-column filter popovers: text (ID, name, breed, birth date), multi-checkbox (type, health, location), range (weight in kg)
-- Responsive layout: card list on mobile, full table on `md+`
-- CSV export of currently filtered rows (respects `canExport` from `useRole`)
-- "Importar CSV" button is rendered but shows a "próximamente" toast — the `ImportCSVModal` component is implemented in the file but not reachable via the UI
-- Create/edit modal (slide-in panel): fields for ID, name, type, breed, birth date, weight, health status, location
-- Delete confirmation modal
-- Toast notifications for success/error (2.4 s auto-dismiss)
-- Role-gated: create and edit require `canWrite`; delete requires `canDelete`
+- URL param `exclude_dead=true` pre-sets health filter to `'Saludable'`
+- URL param `new_month=true` enables a `newMonthFilter` that keeps only animals whose `created_at` matches the current month
+- Global search + quick-filter selects (type, health)
+- Per-column sort and filter popovers (text, multi-checkbox, range)
+- CSV export (respects `canExport` from `useRole`)
+- "Importar CSV" button shows "próximamente" toast — modal is implemented but unreachable
+- Birth date input has `max={TODAY}`
+- Role-gated: create/edit require `canWrite`; delete requires `canDelete`
 
 ---
 
@@ -187,7 +175,7 @@ All mutations call `refetch()` after success to keep the list in sync.
 
 ### What it does
 
-CRUD for farm supplies (inventory items). Tracks quantity, minimum threshold, unit, supplier, and last purchase date. Computes a client-side stock level.
+CRUD for farm supplies. Tracks quantity, minimum threshold, unit, supplier, last purchase date, and optional unit cost.
 
 ### TypeScript Types (`types.ts`)
 
@@ -204,6 +192,7 @@ interface BackendSupply {
   supplier: string
   last_purchase: string | null
   is_low_stock: boolean
+  unit_cost?: string | null
 }
 
 interface Insumo {
@@ -217,6 +206,7 @@ interface Insumo {
   unidad: string
   proveedor: string
   ultimaCompra: string
+  unit_cost?: number | null
 }
 ```
 
@@ -247,13 +237,13 @@ useInsumos(): {
 
 ### UI Features
 
-- Stock level (`OK`, `Bajo`, `Crítico`) computed client-side: `Crítico` when `cantidad <= minimo`, `Bajo` when `cantidad <= minimo * 1.5`
+- Stock level (`OK`, `Bajo`, `Crítico`) computed client-side
 - Segmented control to filter by stock level
-- Per-column filters and sort (same pattern as Animales)
-- Date-range filter for `ultimaCompra`
+- URL param `filter=stock_bajo` or `filter=critico` pre-sets the stock filter
+- Per-column filters and sort
+- Date-range filter for `ultimaCompra`; `ultimaCompra` form input has `max={TODAY}`
 - CSV export
-- Stock-adjust modal state (`{ kind: 'stock' }`) declared in the modal state union
-- Role-gated create/edit/delete buttons
+- Role-gated create/edit/delete
 
 ---
 
@@ -263,7 +253,7 @@ useInsumos(): {
 
 ### What it does
 
-CRUD for farm tools and equipment. Tracks condition, last maintenance date, and notes.
+CRUD for farm tools and equipment. Tracks condition, last maintenance date, acquisition cost, maintenance cost, and notes.
 
 ### TypeScript Types (`types.ts`)
 
@@ -277,6 +267,8 @@ interface BackendTool {
   condition: 'bueno' | 'regular' | 'en_mantenimiento' | 'fuera_de_servicio'
   last_maintenance: string | null
   notes: string
+  purchase_cost?: string | null
+  maintenance_cost?: string | null
 }
 
 interface Herramienta {
@@ -286,6 +278,8 @@ interface Herramienta {
   condicion: Condicion
   ultimoMantenimiento: string
   notas: string
+  purchase_cost?: number | null
+  maintenance_cost?: number | null
 }
 ```
 
@@ -316,8 +310,8 @@ useHerramientas(): {
 
 ### UI Features
 
-- Condition filter (multi-select or segmented)
-- Date-range filter for `ultimoMantenimiento`
+- Condition filter (multi-select)
+- Date-range filter for `ultimoMantenimiento`; form input has `max={TODAY}`
 - Per-column sort
 - CSV export (columns: ID, Nombre, Condicion, UltimoMantenimiento, Notas)
 - Create/edit/delete modals
@@ -331,7 +325,7 @@ useHerramientas(): {
 
 ### What it does
 
-CRUD for production batches. Each batch records the product type, quantity, unit, supplies consumed, responsible person, hours worked, cost, and notes.
+CRUD for production batches. Each batch records the product type, quantity, unit, supplies consumed, responsible person, hours worked, cost, sale price, and notes.
 
 ### TypeScript Types (`types.ts`)
 
@@ -354,6 +348,7 @@ type BackendBatch = {
   responsible: string
   hours_worked: string | null
   cost: string | null
+  sale_price: string | null
   notes: string
 }
 
@@ -381,6 +376,7 @@ getLotes(): Promise<LoteProd[]>
 createLote(l: LoteProd): Promise<LoteProd>
 updateLote(l: LoteProd): Promise<LoteProd>
 deleteLote(uuid: string): Promise<void>
+importLotes(file: File): Promise<{ created: number; errors: unknown[] }>
 ```
 
 ### Hook API (`useProduccion`)
@@ -399,13 +395,13 @@ useProduccion(): {
 
 ### UI Features
 
-- In-page charts (inline SVG/canvas, not Recharts): stacked bar by product, donut by product share, month-vs-month comparison table
-- Responsable selector populated from `GET /api/v1/auth/users/` (fetched inline in the page component)
-- Dynamic `suppliesUsed` list in the create/edit form (add/remove rows with name, quantity, unit)
+- URL param `period=6m` maps to a custom date range of the last 6 months
+- In-page charts (Recharts): stacked bar by product, line chart
+- Responsable selector populated from `GET /api/v1/auth/users/`
+- Dynamic `suppliesUsed` list in the create/edit form (add/remove rows)
 - Date-range, product-type, and quantity-range filters
-- Per-column sort
-- CSV export (columns: Lote, Fecha, Producto, Cantidad, Unidad, Insumos, Responsable, Horas, Costo, Notas)
-- Product type has default unit mapping (e.g. Leche → L, all others → kg)
+- Batch date form input has `max={TODAY}`
+- Per-column sort and CSV export
 
 ---
 
@@ -415,7 +411,7 @@ useProduccion(): {
 
 ### What it does
 
-Manages vaccine/treatment records linked to animals. Cross-references the animals list and the users list (for veterinarian selection).
+Manages vaccine/treatment records linked to animals. Cross-references animals and users.
 
 ### TypeScript Types (`types.ts`)
 
@@ -440,7 +436,7 @@ type AnimalSimple = {
   id: string            // code
   nombre: string
   especie: string
-  estado: string        // mapped health_status
+  estado: string
 }
 
 type VacunaRecord = {
@@ -448,11 +444,11 @@ type VacunaRecord = {
   id: string            // code
   animalId: string      // animal UUID
   vacuna: string
-  aplicada: string
+  aplicada: string      // applied_at — max={TODAY_ISO} in form
   dosis: number
   unidad: string
   veterinario: string
-  proxima: string       // expires_at
+  proxima: string       // expires_at — no max (future date OK)
   resultado: 'exitoso' | 'reacción' | 'pendiente'
 }
 ```
@@ -486,17 +482,13 @@ useSaludAnimal(): {
 }
 ```
 
-`refetch` fetches all three data sources (`getVacunas`, `getAnimalesSalud`, `getUsuarios`) in parallel via `Promise.all`.
-
 ### UI Features
 
-- Three tabs: **Alertas** (expiring within 14 days or already expired), **Historial** (full filterable table), **Por animal** (grouped by animal)
-- Alertas tab shows urgency badge (expired vs. due-soon) with days remaining
-- Animal selector in create/edit form is a searchable dropdown over the animals list
-- Veterinarian field populated from the `vets` list (users with `rol === 'Colaborador'`)
-- Preset vaccine name list (14 common vaccines) plus free-text option
-- Dose, unit (ml/cc/ui/g), result status fields
-- Role-gated create/edit/delete
+- Three tabs: **Alertas** (expiring within 14 days or already expired), **Historial** (full filterable table), **Por animal** (grouped)
+- Animal selector in create/edit form is a searchable dropdown
+- Veterinarian field populated from `vets` list
+- Preset vaccine name list (14 vaccines) plus free-text option
+- `applied_at` input has `max={TODAY_ISO}`; `expires_at` has no max
 
 ---
 
@@ -506,7 +498,7 @@ useSaludAnimal(): {
 
 ### What it does
 
-Manages the team that has access to the platform. Visible and actionable only by admins. Also provides the shared `ProfileModal` for the logged-in user to edit their own profile.
+Manages the team. Visible and actionable only by admins. Also provides the shared `ProfileModal` for self-service profile edits.
 
 ### TypeScript Types (`types.ts`)
 
@@ -518,6 +510,11 @@ type BackendUser = {
   email: string
   role: 'admin' | 'operator' | 'readonly'
   phone: string
+  job_title: string
+  documento?: string
+  direccion?: string
+  farm_name?: string
+  avatar?: string | null
   is_active: boolean
   date_joined: string
   last_login: string | null
@@ -530,6 +527,11 @@ type Usuario = {
   rol: 'Administrador' | 'Operario' | 'Colaborador'
   correo: string
   telefono: string
+  cargo: string
+  documento: string
+  direccion: string
+  farm_name: string
+  avatar: string | null
   activo: boolean
   ultimoAcceso: string
   ingreso: string
@@ -564,20 +566,91 @@ useUsuarios(): {
 }
 ```
 
-Unlike other hooks, `useUsuarios` applies optimistic local state updates (`setUsuarios` directly) rather than calling `refetch` after each mutation.
+Applies optimistic local state updates rather than calling `refetch` after each mutation.
 
 ### UI Features
 
-- KPI strip: clickable chips for total, Administradores, Operarios, Colaboradores count (act as quick-filters)
-- Search bar (matches ID, name, role, email, phone)
-- Filter selects: role, active/inactive
-- Per-column sort (name, role, activo, ultimoAcceso, ingreso)
-- Responsive: card list on mobile, table on `md+`
-- Row action menu (three-dot button): edit, change role, reset password, toggle active, delete
-- Invite modal: sends email with access instructions; auto-generates next `USR-XXX` ID
-- Change-role modal: radio-card UI showing all three roles with descriptions
-- Profile modal (self-service): "Información personal" tab updates name/email/phone; "Contraseña" tab changes password; "Cambiar foto" and "Quitar" buttons are rendered but not wired
-- Inactive users displayed at 60% opacity
+- KPI strip: clickable chips for total / Administradores / Operarios / Colaboradores (act as quick-filters)
+- Row action menu: edit, change role, reset password, toggle active, delete
+- Invite modal: auto-generates next `USR-XXX` ID
+- Change-role modal: radio-card UI with role descriptions
+- Profile modal (self-service): name/email/phone + password change; avatar buttons rendered but not wired
+- Fecha de ingreso form inputs have `max={TODAY}`
+
+---
+
+## Finance
+
+**Location:** `src/features/finance/FinancePage.tsx`
+
+### What it does
+
+Read-only financial summary for the current month. Fetches `GET /api/v1/finance/summary/`.
+
+### TypeScript Types (local to page)
+
+```ts
+interface Summary {
+  mes: string
+  ingresos_mes: number
+  ingresos_detalle: Record<string, number>
+  gastos_salud_mes: number
+  utilidad_estimada: number
+  valor_inventario: number
+  valor_herramientas: number
+  valor_hato: number
+}
+```
+
+### UI Features
+
+- KPI strip: Ingresos del mes, Gastos salud animal, Utilidad estimada (COP formatted)
+- Patrimonial breakdown: Valor inventario insumos, Valor herramientas, Valor del hato
+- Revenue breakdown table by product type from `ingresos_detalle`
+- No write operations
+
+---
+
+## Notifications
+
+**Location:** `src/features/notifications/NotificationsPage.tsx`, `src/hooks/useNotifications.ts`, `src/components/shared/NotificationBell.tsx`
+
+### What it does
+
+Displays system notifications generated by backend events. Supports mark-as-read.
+
+### TypeScript Types
+
+```ts
+type AppNotification = {
+  id: string
+  type: string
+  message: string
+  read: boolean
+  created_at: string
+  actor: string | null
+  metadata: Record<string, unknown>
+}
+```
+
+### Hook API (`useNotifications`)
+
+```ts
+useNotifications(): {
+  notifications: AppNotification[]
+  unreadCount: number
+  refetch: () => Promise<void>
+  markRead: (ids?: string[]) => Promise<void>  // no ids = mark all
+}
+```
+
+Polls `GET /api/v1/notifications/` every 30 seconds. Marks read via `POST /api/v1/notifications/read/`.
+
+### UI Features
+
+- `NotificationBell` in the header shows unread badge count; links to `/notifications`
+- `NotificationsPage`: All / Unread filter; per-notification icons by type; module label; mark-all-read button
+- Notification types: animal/supply/tool/batch/vaccine CRUD events, `stock_low`, CSV import workflow
 
 ---
 
@@ -585,7 +658,7 @@ Unlike other hooks, `useUsuarios` applies optimistic local state updates (`setUs
 
 ### `useRole` (`src/hooks/useRole.ts`)
 
-Decodes the JWT access token from `localStorage` without network call.
+Decodes JWT from `localStorage` (falls back to `sessionStorage`) without a network call.
 
 ```ts
 useRole(): {
@@ -620,16 +693,16 @@ Fetches `GET /api/v1/billing/status/` once on mount. Returns `null` until the re
 
 ### `AppLayout` (`src/components/layout/AppLayout.tsx`)
 
-Shell component wrapping every protected page. Props:
+Shell component wrapping every protected page.
 
 ```ts
 interface AppLayoutProps {
   children: React.ReactNode
-  activeNav?: string   // key matching a SidebarNav item, default 'dashboard'
+  activeNav?: string   // key matching a SidebarNav item
 }
 ```
 
-Renders `SidebarNav`, a top header bar (notifications bell, sidebar toggle), `TrialBanner`, and the main content area. When `trial_expired` is true it renders a full-screen lock overlay over main content.
+Renders `SidebarNav`, a top header bar (notification bell, sidebar toggle), `TrialBanner`, and the main content area. When `trial_expired` is true it renders a full-screen lock overlay.
 
 ### `SidebarNav` (`src/components/layout/SidebarNav.tsx`)
 
@@ -640,22 +713,31 @@ Navigation groups:
 | General | Dashboard |
 | Inventario | Animales, Insumos, Herramientas |
 | Operaciones | Producción, Salud Animal |
+| Finanzas | Finanzas |
 | Administración | Usuarios (admin only) |
 
-Supports expand/collapse on `md+` breakpoint. State persisted to `localStorage` as `tc_sidebar_expanded`. Fetches `GET /api/v1/auth/users/me/` to display the logged-in user's name, role label, and tenant name.
+Collapse state persisted to `localStorage` as `tc_sidebar_expanded`. Fetches `/api/v1/auth/users/me/` to display user name, role, and tenant.
+
+### `NotificationBell` (`src/components/shared/NotificationBell.tsx`)
+
+Bell icon in the header. Uses `useNotifications()` to show unread count badge. Links to `/notifications`.
+
+### `Pagination` (`src/components/shared/Pagination.tsx`)
+
+Shared pagination controls used by data tables across modules.
 
 ### `TrialBanner` (`src/components/shared/TrialBanner.tsx`)
 
-Shown in `AppLayout` when `is_trial && !trial_expired`. Dismissible when `days_remaining > 7`. Turns orange when `days_remaining <= 7` and is not dismissible.
+Shown when `is_trial && !trial_expired`. Dismissible when `days_remaining > 7`. Orange and non-dismissible when `days_remaining <= 7`.
 
 ### `ActivateLicenseModal` (`src/components/shared/ActivateLicenseModal.tsx`)
 
-Modal to enter a license code. Calls `POST /api/v1/billing/activate/`. On success triggers `window.location.reload()`.
+Calls `POST /api/v1/billing/activate/`. On success triggers `window.location.reload()`.
 
 ### `ProfileModal` (`src/components/shared/ProfileModal.tsx`)
 
-Two-tab modal for editing the current user's own profile (name, email, phone) and changing their password. Uses `getMe`, `updateMe`, and `changePassword` from `usuariosService`.
+Two-tab modal for name/email/phone edit and password change. Uses `getMe`, `updateMe`, `changePassword` from `usuariosService`. Admin status detected from JWT (localStorage → sessionStorage fallback).
 
 ### `PageLoader` (`src/components/shared/PageLoader.tsx`)
 
-Full-screen loading overlay with two concentric spinning rings (primary green + accent orange). Controlled by `visible: boolean` prop.
+Full-screen loading overlay with concentric spinning rings. Controlled by `visible: boolean` prop.

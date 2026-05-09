@@ -770,7 +770,7 @@ function HerramientasContent() {
                 <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
                   Notas
                 </th>
-                <ThSortable col="purchase_cost" label="Costo adq." {...thProps} numeric className="hidden lg:table-cell" filterValue={null} />
+                <ThSortable col="purchase_cost" label="Costo adq." {...thProps} className="hidden lg:table-cell" filterValue={null} />
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}

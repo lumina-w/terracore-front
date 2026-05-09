@@ -251,6 +251,7 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave, now }: {
   const [d, setD] = useState<UsuarioDraft>(() => initial ?? {
     _uuid: '', id: '', nombre: '', rol: 'Operario', correo: '', telefono: '',
     cargo: '', activo: true, ultimoAcceso: '', ingreso: new Date().toISOString().slice(0, 10),
+    farm_name: '', documento: '', direccion: '', avatar: null,
   })
   const set = (k: keyof UsuarioDraft, v: string | boolean) => setD(p => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
@@ -478,6 +479,7 @@ function InviteForm({ existingIds, onCancel, onSave }: {
             activo: d.activo,
             ultimoAcceso: '',
             ingreso: d.ingreso,
+            farm_name: '', documento: '', direccion: '', avatar: null,
           })}>
           Guardar
         </Button>

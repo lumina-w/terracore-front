@@ -13,13 +13,13 @@ All auth operations go through `src/services/auth.ts` using `VITE_API_URL` as th
 | Login | `POST /auth/login/` | Returns `access` + `refresh` tokens |
 | Register | `POST /auth/register/` | Accepts optional `license_code` |
 | Email confirmation | `POST /auth/confirm-email/` | Required after registration |
-| Google SSO | `POST /auth/google/` | UI buttons exist but Google OAuth wiring is present only through `@react-oauth/google`; the SSO buttons in the login panel (`SsoButtons`) do not currently call `googleLoginUser` — they render but have no `onClick` handler |
+| Google SSO | `POST /auth/google/` | UI buttons exist but the SSO buttons in the login panel (`SsoButtons`) do not currently call `googleLoginUser` — they render but have no `onClick` handler |
 | Microsoft SSO | — | Button rendered, no handler wired |
 | Forgot password | `POST /auth/forgot-password/` | Wired |
 | Reset password | `POST /auth/reset-password/` | Wired via `/reset-password?token=` page |
 | Logout | `POST /auth/logout/` | Sends `refresh` token, then clears localStorage |
 
-Tokens are saved in `localStorage` as `tc_access` and `tc_refresh`. `AuthContext` holds only the access token in React state.
+Tokens are saved in `localStorage` as `tc_access` and `tc_refresh`. `AuthContext` holds only the access token in React state. All code that reads role or user_id from the JWT uses `localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')` to support both storage types.
 
 ### Password Validation (Signup)
 
@@ -31,22 +31,38 @@ Signup form enforces: minimum 10 characters, at least one uppercase letter, one 
 
 **Status: fully wired to real API.**
 
-Fetches five endpoints in parallel using `VITE_API_URL` directly (not the `/api/v1` proxy path):
+Fetches six endpoints on mount:
 
-- `GET /dashboard/` — `DashboardMetrics` object
+- `GET /dashboard/` — `DashboardMetrics` object (uses `VITE_API_URL` directly)
 - `GET /animals/` — animal list for donut chart
 - `GET /inventory/supplies/` — supply list for stock-low widget
 - `GET /health/vaccines/` — vaccine list for upcoming-vaccines widget
-- `GET /production/batches/` — production batch list for area chart
+- `GET /production/batches/` — production batch list for line chart
+- `GET /auth/users/me/` — tenant name for page title
+- `GET /api/v1/finance/summary/` — optional; shown in "Ingresos estimados" card if available
 
-Displays:
-- 6 KPI cards (active animals, monthly production, available supplies, low-stock alerts, new animals this month, estimated income — the last one is hardcoded as `"—"` because no income data source exists yet)
-- Area chart: production volume over the last 6 months
-- Donut chart: animal type distribution
-- Bar chart: "lots with supply consumption" — the `barData` array is always empty (`[]`); chart renders an empty state
-- Widget: upcoming vaccine doses (filtered to `is_due_soon`)
-- Widget: low-stock supplies (filtered to `is_low_stock`)
-- Widget: recent activity — the `actividades` array is always empty (`[]`); widget renders blank
+### KPI Cards
+
+| Card key | Value source | Navigation on click |
+|---|---|---|
+| animales | `metrics.animals_active` | `/animales?exclude_dead=true` |
+| produccion | Sum of `metrics.production_this_month` (shows `'0'` if empty) | `/produccion?period=30d` |
+| insumos | `supplies.length` | `/insumos` |
+| alertas | `metrics.supplies_low_stock` | `/insumos?filter=critico` |
+| nuevos | `metrics.animals_this_month` | `/animales?new_month=true` |
+| ingresos | `financeData.ingresos_mes` (COP, formatted) | `/finance` |
+
+### Charts
+
+- **Line chart** (Recharts): production volume by product type over the last 6 months; dots at each data point (`r: 3`); active dot `r: 5`; "Ver detalles →" header action navigates to `/produccion?period=6m`.
+- **Donut chart** (Recharts): animal type distribution; 11-color palette; tooltip shows count + capitalized type name; legend below with capitalized names; "Ver →" header action navigates to `/animales`.
+- **Bar chart** (Recharts): "lots with supply consumption" — `barData` is always `[]`; renders empty state.
+
+### Widgets
+
+- **Próximas vacunas**: top 6 `is_due_soon` records; "Ver →" navigates to `/salud-animal`.
+- **Stock bajo**: supplies where `quantity === 0 || quantity <= Math.floor(min_quantity * 0.5)` (critical threshold); badge color: destructive when `actual <= minimo * 0.6`, warning otherwise; "Ver →" navigates to `/insumos?filter=stock_bajo`.
+- **Actividad reciente**: `actividades` array is always `[]`; widget renders blank.
 
 ---
 
@@ -56,15 +72,22 @@ Displays:
 
 API base: `GET|POST /api/v1/animals/`, `PATCH|DELETE /api/v1/animals/{uuid}/`
 
-Operations wired:
-- List (GET)
-- Create (POST)
-- Update (PATCH)
-- Delete (DELETE)
+Operations wired: List, Create, Update, Delete.
 
-The "Importar CSV" button in the header calls `showToast("Importación masiva próximamente disponible")` — the `ImportCSVModal` component exists in the file and is fully implemented (drag-and-drop, parse, preview, per-row validation), but the button does not open it; instead it shows a "próximamente" toast. The `import` modal state variant (`{ kind: "import" }`) is never set by any reachable interaction.
+### URL Params Handled on Mount
 
-CSV export is fully wired and downloads the currently filtered rows.
+| Param | Value | Effect |
+|---|---|---|
+| `exclude_dead` | `'true'` | Sets health filter to `'Saludable'` |
+| `new_month` | `'true'` | Enables `newMonthFilter` — filters rows by `created_at` matching current year+month |
+
+The `created_at` field is mapped from `BackendAnimal.created_at` in `fromBackend()`. It is used only for the `new_month` filter — it is not displayed in the table.
+
+### Other Notes
+
+The "Importar CSV" button shows a "próximamente" toast. The `ImportCSVModal` component is fully implemented in the file but not reachable. CSV export is fully wired.
+
+All form date inputs use `max={TODAY}` (birth date).
 
 ---
 
@@ -74,13 +97,11 @@ CSV export is fully wired and downloads the currently filtered rows.
 
 API base: `GET|POST /api/v1/inventory/supplies/`, `PATCH|DELETE /api/v1/inventory/supplies/{uuid}/`
 
-Operations wired:
-- List (GET)
-- Create (POST)
-- Update (PATCH)
-- Delete (DELETE)
+Operations wired: List, Create, Update, Delete.
 
-A stock-level column (`OK`, `Bajo`, `Crítico`) is computed client-side from `cantidad` and `minimo` — it is not a backend field. There is also a stock-adjust modal (`{ kind: 'stock', row }`) in the modal state union; check the page implementation for whether it is reachable. CSV export is wired.
+Stock level (`OK`, `Bajo`, `Crítico`) is computed client-side. A `unit_cost` field is tracked (optional). CSV export wired.
+
+All form date inputs use `max={TODAY}` (last purchase date).
 
 ---
 
@@ -90,13 +111,11 @@ A stock-level column (`OK`, `Bajo`, `Crítico`) is computed client-side from `ca
 
 API base: `GET|POST /api/v1/inventory/tools/`, `PATCH|DELETE /api/v1/inventory/tools/{uuid}/`
 
-Operations wired:
-- List (GET)
-- Create (POST)
-- Update (PATCH)
-- Delete (DELETE)
+Operations wired: List, Create, Update, Delete.
 
-CSV export wired. An "Importar CSV" modal state variant (`{ kind: 'import' }`) exists in the union type; same situation as Animales — verify whether the button that opens it is actually connected.
+`purchase_cost` and `maintenance_cost` fields are tracked (optional). CSV export wired.
+
+All form date inputs use `max={TODAY}` (last maintenance date).
 
 ---
 
@@ -106,13 +125,18 @@ CSV export wired. An "Importar CSV" modal state variant (`{ kind: 'import' }`) e
 
 API base: `GET|POST /api/v1/production/batches/`, `PATCH|DELETE /api/v1/production/batches/{uuid}/`
 
-Operations wired:
-- List (GET)
-- Create (POST)
-- Update (PATCH)
-- Delete (DELETE)
+Operations wired: List, Create, Update, Delete.
 
-The form supports a dynamic list of `SupplyItem` rows (name, quantity, unit). Responsable field is populated from a separate fetch to `GET /api/v1/auth/users/` (done inline inside the page component, not via `useUsuarios`). Charts in the page use inline SVG/canvas rendering (not Recharts). CSV export wired.
+### URL Params Handled on Mount
+
+| Param | Value | Effect |
+|---|---|---|
+| `period` | `'6m'` | Sets period to `custom`, `customFrom` = 6 months ago, `customTo` = today |
+| `period` | any other value | Sets the period state directly (e.g. `'7d'`, `'30d'`, `'90d'`, `'year'`) |
+
+The form's batch date input uses `max={TODAY}`.
+
+Charts in the page use Recharts (stacked bar + line chart). Responsable field populated from `GET /api/v1/auth/users/`. CSV export wired.
 
 ---
 
@@ -120,20 +144,18 @@ The form supports a dynamic list of `SupplyItem` rows (name, quantity, unit). Re
 
 **Status: fully wired to real API.**
 
-This module manages vaccination records and cross-references the animals and users lists.
+Manages vaccination/treatment records. Cross-references animals and users lists.
 
 API calls on mount (via `useSaludAnimal`):
 - `GET /api/v1/health/vaccines/`
 - `GET /api/v1/animals/`
-- `GET /api/v1/auth/users/` — filtered client-side to `rol === 'Colaborador'` to populate the veterinarian selector
+- `GET /api/v1/auth/users/` — filtered client-side to `rol === 'Colaborador'` for veterinarian selector
 
-Operations wired:
-- List vaccine records (GET)
-- Create vaccine record (POST)
-- Update vaccine record (PATCH)
-- Delete vaccine record (DELETE)
+Operations wired: List, Create, Update, Delete.
 
-The page has three tabs: **Alertas** (vaccines expiring within 14 days or already expired), **Historial** (full table with filters), and **Por animal** (grouped view per animal). No separate "animals" CRUD lives here — it reads animal data read-only for display and dropdown population.
+Three tabs: **Alertas**, **Historial**, **Por animal**.
+
+`applied_at` (fecha aplicada) uses `max={TODAY_ISO}`. `expires_at` (próxima dosis) has no max.
 
 ---
 
@@ -144,18 +166,50 @@ The page has three tabs: **Alertas** (vaccines expiring within 14 days or alread
 API base: `GET|POST /api/v1/auth/users/`, `PATCH|DELETE /api/v1/auth/users/{uuid}/`
 
 Operations wired:
-- List users (GET)
-- Invite user — `POST /api/v1/auth/users/` with `full_name`, `email`, `role`, `phone`
-- Update user — `PATCH /api/v1/auth/users/{uuid}/`
-- Toggle active/inactive — `PATCH /api/v1/auth/users/{uuid}/` with `is_active`
-- Change role — `PATCH /api/v1/auth/users/{uuid}/` with `role`
-- Delete user — `DELETE /api/v1/auth/users/{uuid}/`
+- List, Invite (POST), Update (PATCH), Toggle active, Change role, Delete
 - Send password-reset email — `POST /api/v1/auth/users/{uuid}/reset-password/`
 - Get own profile — `GET /api/v1/auth/users/me/`
 - Update own profile — `PATCH /api/v1/auth/users/me/`
 - Change own password — `POST /api/v1/auth/users/me/change-password/`
 
-The "Usuarios" nav item is only visible to users whose JWT payload contains `role === 'admin'`. Action menus (edit, change role, password reset, toggle, delete) are also gated to `isAdmin`.
+The "Usuarios" nav item is only visible to admins. All action menus are gated to `isAdmin`.
+
+`BackendUser` and `Usuario` include `farm_name`, `documento`, `direccion`, `avatar` fields. The `fromBackend()` mapper covers all of them.
+
+Form date inputs (fecha de ingreso) use `max={TODAY}` in both create and edit modals.
+
+---
+
+## Finance
+
+**Status: read-only, wired to real API.**
+
+Route: `/finance`
+
+Fetches `GET /api/v1/finance/summary/` on mount. Displays:
+- KPI strip: Ingresos del mes, Gastos salud animal, Utilidad estimada
+- Patrimonial breakdown: Valor inventario insumos, Valor herramientas, Valor del hato
+- Revenue breakdown table by product type (`ingresos_detalle`)
+
+No write operations. The Dashboard also fetches `/api/v1/finance/summary/` independently to populate the "Ingresos estimados" KPI card.
+
+---
+
+## Notifications
+
+**Status: wired to real API.**
+
+Route: `/notifications`
+
+`useNotifications` hook:
+- Fetches `GET /api/v1/notifications/` on mount; re-fetches every 30 seconds.
+- Marks as read via `POST /api/v1/notifications/read/` (with optional `ids` array; empty body = mark all).
+
+`NotificationBell` (in the header): shows unread count badge; links to `/notifications`.
+
+`NotificationsPage`: full list with All / Unread filter tab, per-notification type icons, module labels. Supports mark-all-read.
+
+Notification types tracked: animal CRUD, supply CRUD, tool CRUD, batch CRUD, vaccine CRUD, `stock_low`, CSV import request/approved/rejected.
 
 ---
 
@@ -163,7 +217,7 @@ The "Usuarios" nav item is only visible to users whose JWT payload contains `rol
 
 **Status: wired — decoded from JWT client-side.**
 
-`useRole()` (`src/hooks/useRole.ts`) decodes `payload.role` from the access token stored in `localStorage`. It returns:
+`useRole()` (`src/hooks/useRole.ts`) decodes `payload.role` from the access token, reading `localStorage` first, falling back to `sessionStorage`. It returns:
 
 ```ts
 {
@@ -175,7 +229,7 @@ The "Usuarios" nav item is only visible to users whose JWT payload contains `rol
 }
 ```
 
-These flags gate UI elements per-page (create/edit/delete buttons, action menus, CSV export). The sidebar hides the "Usuarios" link for non-admin roles. The backend is expected to enforce the same restrictions server-side.
+These flags gate UI elements per-page (create/edit/delete buttons, action menus, CSV export). The sidebar hides the "Usuarios" link for non-admin roles.
 
 Role display mapping: `admin` → "Administrador", `operator` → "Operario", `readonly` → "Colaborador".
 
@@ -185,26 +239,11 @@ Role display mapping: `admin` → "Administrador", `operator` → "Operario", `r
 
 **Status: wired to real API.**
 
-`useTenantStatus()` (`src/hooks/useTenantStatus.ts`) calls `GET /api/v1/billing/status/` on mount and returns:
+`useTenantStatus()` calls `GET /api/v1/billing/status/` on mount. `AppLayout` shows:
+- `TrialBanner` when `is_trial && !trial_expired`. Dismissible when `days_remaining > 7`. Non-dismissible and orange when `days_remaining <= 7`.
+- Full-screen lock overlay when `trial_expired`.
 
-```ts
-type TenantStatus = {
-  plan: string
-  is_trial: boolean
-  trial_ends_at: string | null
-  trial_expired: boolean
-  days_remaining: number | null
-  active: boolean
-}
-```
-
-`AppLayout` shows:
-- A `TrialBanner` — visible when `is_trial && !trial_expired`. Shows days remaining; turns orange/urgent when `days_remaining <= 7`. Dismissible when more than 7 days remain.
-- An expired-trial overlay — when `trial_expired`, a full-screen lock overlay is shown over `<main>`, blocking all content. It prompts the user to enter a license code.
-
-`ActivateLicenseModal` calls `POST /api/v1/billing/activate/` with `{ license_code }`. On success it calls `window.location.reload()`.
-
-The signup form also has an optional `licenseCode` field; without a code, the backend starts a 30-day trial on the "Semilla" plan.
+`ActivateLicenseModal` calls `POST /api/v1/billing/activate/` with `{ license_code }`. On success calls `window.location.reload()`.
 
 ---
 
@@ -212,16 +251,33 @@ The signup form also has an optional `licenseCode` field; without a code, the ba
 
 **Status: wired to real API.**
 
-Opened from the sidebar user footer (click on name/avatar) or from the Usuarios page ("Mi perfil" button).
+Opened from the sidebar user footer or from the Usuarios page ("Mi perfil").
 
-- Info tab: fetches own profile with `GET /api/v1/auth/users/me/`, saves with `PATCH /api/v1/auth/users/me/` (fields: `full_name`, `email`, `phone`).
-- Password tab: calls `POST /api/v1/auth/users/me/change-password/` with `current_password` and `new_password`.
-- "Cambiar foto" and "Quitar" buttons are rendered but have no `onClick` handlers — photo upload is not implemented.
+- Info tab: `GET /api/v1/auth/users/me/` to load; `PATCH /api/v1/auth/users/me/` to save (fields: `full_name`, `email`, `phone`).
+- Password tab: `POST /api/v1/auth/users/me/change-password/` with `current_password` and `new_password`.
+- "Cambiar foto" and "Quitar" buttons rendered but not wired.
+
+Admin status is detected by decoding `payload.role` from the JWT (with sessionStorage fallback).
 
 ---
 
 ## Sidebar
 
-`SidebarNav` fetches `GET /api/v1/auth/users/me/` independently to display the logged-in user's name, role label, and tenant name. It also decodes the JWT payload directly from `localStorage` as a fallback for the role label.
+`SidebarNav` fetches `GET /api/v1/auth/users/me/` to display the logged-in user's name, role label, and tenant name. Also decodes the JWT payload directly (localStorage → sessionStorage fallback) for the role label. Sidebar collapse state persisted to `localStorage` as `tc_sidebar_expanded`.
 
-Sidebar state (expanded/collapsed) is persisted to `localStorage` under `tc_sidebar_expanded`.
+---
+
+## Date Input Constraints
+
+All form date inputs that represent past-only dates have `max={TODAY}` set (where `TODAY = new Date().toISOString().split('T')[0]`):
+
+| Module | Field |
+|---|---|
+| Animales | Fecha de nacimiento |
+| Insumos | Última compra |
+| Herramientas | Último mantenimiento |
+| Producción | Fecha del lote |
+| Salud Animal | Fecha aplicada (`applied_at`) |
+| Usuarios | Fecha de ingreso (create + edit) |
+
+`expires_at` / `proxima dosis` in Salud Animal intentionally has no `max`.
