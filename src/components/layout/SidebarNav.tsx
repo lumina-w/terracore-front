@@ -18,7 +18,8 @@ interface NavGroup {
 
 function getRoleFromToken(): string {
   try {
-    const token = localStorage.getItem("tc_access");
+    const token = localStorage.getItem("tc_access")
+              ?? sessionStorage.getItem("tc_access");
     if (!token) return "readonly";
     const payload = JSON.parse(atob(token.split(".")[1]));
     return payload.role ?? "readonly";
@@ -44,7 +45,8 @@ function getInitials(name: string): string {
 
 function decodeRole(): string {
   try {
-    const token = localStorage.getItem("tc_access");
+    const token = localStorage.getItem("tc_access")
+              ?? sessionStorage.getItem("tc_access");
     if (!token) return "readonly";
     return JSON.parse(atob(token.split(".")[1])).role ?? "readonly";
   } catch {

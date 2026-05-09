@@ -74,6 +74,7 @@ export function ProfileModal({ onClose, onSave }: {
   const isAdmin = (() => {
     try {
       const t = localStorage.getItem('tc_access')
+             ?? sessionStorage.getItem('tc_access')
       if (!t) return false
       return JSON.parse(atob(t.split('.')[1])).role === 'admin'
     } catch { return false }

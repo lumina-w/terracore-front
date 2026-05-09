@@ -20,6 +20,7 @@ type ModalState =
   | { kind: 'delete'; row: Usuario }
 
 // ── Constants ──────────────────────────────────────────────────────────────
+const TODAY = new Date().toISOString().split('T')[0]
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
 
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
@@ -138,6 +139,7 @@ function UserAvatar({ nombre, rol }: { nombre: string; rol: Rol }) {
 function getCurrentUserUuid(): string {
   try {
     const t = localStorage.getItem('tc_access')
+           ?? sessionStorage.getItem('tc_access')
     if (!t) return ''
     return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
   } catch { return '' }
@@ -318,7 +320,7 @@ function UsuarioForm({ title, sub, initial, onCancel, onSave, now }: {
 
           {/* Fila 4 */}
           <Field label="Fecha de ingreso">
-            <input className={fldCls} type="date"
+            <input className={fldCls} type="date" max={TODAY}
               value={d.ingreso} onChange={e => set('ingreso', e.target.value)} />
           </Field>
 
@@ -453,7 +455,7 @@ function InviteForm({ existingIds, onCancel, onSave }: {
             </Field>
           </div>
           <Field label="Fecha de ingreso">
-            <input className={fldCls} type="date"
+            <input className={fldCls} type="date" max={TODAY}
               value={d.ingreso} onChange={e => set('ingreso', e.target.value)} />
           </Field>
           <Field label="Último acceso">

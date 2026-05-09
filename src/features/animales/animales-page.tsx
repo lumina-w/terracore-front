@@ -24,6 +24,7 @@ type ModalState =
   | { kind: "delete"; row: Animal }
   | { kind: "import" };
 
+const TODAY = new Date().toISOString().split('T')[0]
 const TIPOS = ["Bovino", "Porcino", "Ovino", "Equino", "Aves", "Caprino"];
 const SALUDES: Animal["salud"][] = [
   "Saludable",
@@ -538,6 +539,7 @@ function AnimalForm({
             <input
               className={fieldCls}
               type="date"
+              max={TODAY}
               value={d.nacimiento}
               onChange={(e) => set("nacimiento", e.target.value)}
             />,
@@ -951,6 +953,7 @@ function AnimalesContent() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [costoMin, setCostoMin] = useState('');
   const [costoMax, setCostoMax] = useState('');
+  const [newMonthFilter, setNewMonthFilter] = useState(false);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toast, setToast] = useState<{
     text: string;
@@ -959,11 +962,7 @@ function AnimalesContent() {
 
   useEffect(() => {
     if (searchParams.get('exclude_dead') === 'true') setSalud('Saludable')
-    if (searchParams.get('filter') === 'new_month') {
-      const now = new Date()
-      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      setCols((prev) => ({ ...prev, nacimiento: ym }))
-    }
+    if (searchParams.get('new_month') === 'true') setNewMonthFilter(true)
   }, [])
 
   useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters, costoMin, costoMax])
@@ -1025,6 +1024,13 @@ function AnimalesContent() {
     });
     if (costoMin !== '') rows = rows.filter(r => (r.purchase_price ?? 0) >= Number(costoMin));
     if (costoMax !== '') rows = rows.filter(r => (r.purchase_price ?? 0) <= Number(costoMax));
+    if (newMonthFilter) {
+      const now = new Date()
+      rows = rows.filter(r => {
+        const d = new Date(r.created_at ?? '')
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
+      })
+    }
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
         const av =
@@ -1041,7 +1047,7 @@ function AnimalesContent() {
       });
     }
     return rows;
-  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir, costoMin, costoMax]);
+  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir, costoMin, costoMax, newMonthFilter]);
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 

@@ -21,6 +21,7 @@ export function AppLayout({
   const isAdmin = (() => {
     try {
       const t = localStorage.getItem('tc_access')
+             ?? sessionStorage.getItem('tc_access')
       return t ? JSON.parse(atob(t.split('.')[1])).role === 'admin' : false
     } catch { return false }
   })()

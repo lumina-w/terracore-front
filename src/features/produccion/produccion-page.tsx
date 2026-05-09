@@ -51,6 +51,7 @@ type LoteDraft = {
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
+const TODAY = new Date().toISOString().split('T')[0]
 const PRODUCTOS_BASE = [
   'Leche', 'Huevos', 'Cultivo', 'Carne', 'Queso',
   'Miel', 'Lana', 'Frutas', 'Hortalizas', 'Café',
@@ -705,7 +706,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, productosCustom, team
               value={draft.id} onChange={e => set('id', e.target.value.toUpperCase())} />
           )}
           {row('Fecha',
-            <input className={fldCls} type="date" value={draft.fecha} onChange={e => set('fecha', e.target.value)} />
+            <input className={fldCls} type="date" max={TODAY} value={draft.fecha} onChange={e => set('fecha', e.target.value)} />
           )}
           {row('Producto',
             <div className="relative">
@@ -1034,7 +1035,15 @@ function ProduccionContent() {
   }, [])
   useEffect(() => {
     const p = searchParams.get('period')
-    if (p) setPeriod(p)
+    if (p === '6m') {
+      const sixMonthsAgo = new Date()
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
+      setCustomFrom(sixMonthsAgo.toISOString().slice(0, 10))
+      setCustomTo(new Date().toISOString().slice(0, 10))
+      setPeriod('custom')
+    } else if (p) {
+      setPeriod(p)
+    }
   }, [])
   const [query, setQuery]           = useState('')
   const [prodFilter, setProdFilter] = useState('all')

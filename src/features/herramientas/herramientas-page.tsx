@@ -23,6 +23,7 @@ type ModalState =
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
+const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
 const CSV_HEADERS = ['ID', 'Nombre', 'Condicion', 'UltimoMantenimiento', 'Notas']
 
@@ -456,7 +457,7 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
             </div>
           )}
           {row('Último mantenimiento',
-            <input className={fldCls} type="date" value={d.ultimoMantenimiento}
+            <input className={fldCls} type="date" max={TODAY} value={d.ultimoMantenimiento}
               onChange={e => set('ultimoMantenimiento', e.target.value)} />
           )}
           {row('Costo de adquisición (COP)',

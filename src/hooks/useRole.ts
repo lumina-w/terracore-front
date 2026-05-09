@@ -1,6 +1,7 @@
 function getRoleFromToken(): 'admin' | 'operator' | 'readonly' {
   try {
     const token = localStorage.getItem('tc_access')
+             ?? sessionStorage.getItem('tc_access')
     if (!token) return 'readonly'
     const payload = JSON.parse(atob(token.split('.')[1]))
     const role = payload.role

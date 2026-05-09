@@ -51,6 +51,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     salud: HEALTH_MAP[b.health_status.toLowerCase() as BackendAnimal['health_status']],
     ubicacion: b.location,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
+    created_at: b.created_at ?? '',
   };
 }
 

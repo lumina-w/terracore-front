@@ -9,6 +9,7 @@ export type BackendAnimal = {
   health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido';
   location: string;
   purchase_price?: string | null;
+  created_at?: string;
 };
 
 export type Animal = {
@@ -22,4 +23,5 @@ export type Animal = {
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido';
   ubicacion: string;
   purchase_price?: number | null;
+  created_at?: string;
 };

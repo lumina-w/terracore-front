@@ -1152,6 +1152,7 @@ function VacunaForm({
             <input
               className={fldCls}
               type="date"
+              max={TODAY_ISO}
               value={d.aplicada}
               onChange={(e) => set("aplicada", e.target.value)}
             />,

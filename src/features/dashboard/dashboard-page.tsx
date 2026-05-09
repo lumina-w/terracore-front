@@ -38,7 +38,12 @@ const MONTHS_ES = [
   "Nov",
   "Dic",
 ];
-const donutColors = ["#1B4332", "#3A7556", "#5C9A78", "#D97706", "#8FBDA3"];
+const donutColors = [
+  '#1B4332', '#D97706', '#0891B2', '#7C3AED',
+  '#059669', '#B45309', '#DC2626', '#0D9488',
+  '#92400E', '#1D4ED8', '#BE185D',
+]
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface DashboardMetrics {
   animals_active: number;
@@ -268,8 +273,8 @@ export function DashboardPage() {
     animales:   () => navigate('/animales?exclude_dead=true'),
     produccion: () => navigate('/produccion?period=30d'),
     insumos:    () => navigate('/insumos'),
-    alertas:    () => navigate('/insumos?filter=stock_bajo'),
-    nuevos:     () => navigate('/animales?filter=new_month'),
+    alertas:    () => navigate('/insumos?filter=critico'),
+    nuevos:     () => navigate('/animales?new_month=true'),
     ingresos:   () => navigate('/finance'),
   };
 
@@ -287,10 +292,10 @@ export function DashboardPage() {
     {
       key: "produccion",
       label: "Producción mensual",
-      value: prodThisTotal ? prodThisTotal.toLocaleString() : "—",
+      value: prodThisTotal ? prodThisTotal.toLocaleString() : "0",
       sub: prodPct
         ? `${Number(prodPct) >= 0 ? "+" : ""}${prodPct}% vs mes anterior`
-        : "unidades producidas",
+        : "sin registros este mes",
       icon: "trending-up",
       iconColor: "text-success-foreground",
       iconBg: "bg-success-100",
@@ -308,7 +313,7 @@ export function DashboardPage() {
     },
     {
       key: "alertas",
-      label: "Alertas stock bajo",
+      label: "Alertas stock crítico",
       value: String(metrics?.supplies_low_stock ?? "—"),
       sub: "requieren atención",
       icon: "alert-triangle",
@@ -354,7 +359,7 @@ export function DashboardPage() {
     }));
 
   const stockBajo = supplies
-    .filter((s) => s.quantity <= s.min_quantity)
+    .filter((s) => s.quantity === 0 || s.quantity <= Math.floor(s.min_quantity * 0.5))
     .slice(0, 6)
     .map((s) => ({
       nombre: s.name,
@@ -443,6 +448,14 @@ export function DashboardPage() {
           <SectionCard
             title="Producción últimos 6 meses"
             className="col-span-1 lg:col-span-2"
+            action={
+              <button
+                onClick={() => navigate('/produccion?period=6m')}
+                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
+              >
+                Ver detalles →
+              </button>
+            }
           >
             {productTypes.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
@@ -472,7 +485,7 @@ export function DashboardPage() {
                       contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E7E1", color: "#0F3D2A" }}
                       formatter={(value, name) => [
                         `${(value as number).toLocaleString()} ${UNIT_MAP[name as string] ?? ''}`,
-                        (name as string).charAt(0).toUpperCase() + (name as string).slice(1),
+                        capitalize(String(name)),
                       ]}
                     />
                     <Legend
@@ -486,8 +499,8 @@ export function DashboardPage() {
                         dataKey={type}
                         stroke={CHART_COLORS[i % CHART_COLORS.length]}
                         strokeWidth={2}
-                        dot={false}
-                        activeDot={{ r: 4 }}
+                        dot={{ r: 3, strokeWidth: 1 }}
+                        activeDot={{ r: 5 }}
                       />
                     ))}
                   </LineChart>
@@ -497,7 +510,17 @@ export function DashboardPage() {
           </SectionCard>
 
           {/* Donut — distribución de animales */}
-          <SectionCard title="Distribución de animales">
+          <SectionCard
+            title="Distribución de animales"
+            action={
+              <button
+                onClick={() => navigate('/animales')}
+                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
+              >
+                Ver →
+              </button>
+            }
+          >
             <div className="px-4 py-2" style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height={160}>
                 <PieChart>
@@ -525,9 +548,20 @@ export function DashboardPage() {
                       position="center"
                     />
                   </Pie>
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `${value} animales`,
+                      capitalize(String(name)),
+                    ]}
+                    contentStyle={{
+                      fontSize: 12,
+                      borderRadius: 8,
+                      border: '1px solid #E5E7E1',
+                    }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-2 mt-1">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-1 mt-2">
                 {donutData.map((entry, i) => (
                   <div key={entry.name} className="flex items-center gap-1.5">
                     <span
@@ -537,7 +571,7 @@ export function DashboardPage() {
                       }}
                     />
                     <span className="text-xs text-muted-foreground truncate">
-                      {entry.name}
+                      {capitalize(entry.name)}
                     </span>
                     <span className="text-xs font-semibold text-foreground ml-auto tabular-nums">
                       {entry.value}

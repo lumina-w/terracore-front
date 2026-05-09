@@ -810,7 +810,7 @@ export function LoginPage() {
                             checked={rememberMe}
                             onCheckedChange={setRememberMe}
                             label="Recordarme"
-                            className="text-white"
+                            className="[&>span:last-child>span]:text-white"
                           />
                           <button
                             type="button"
@@ -1193,6 +1193,7 @@ export function LoginPage() {
                                 checked={signupAcceptTerms}
                                 onCheckedChange={setSignupAcceptTerms}
                                 label={<TermsLabel />}
+                                className="[&>span:last-child>span]:text-white"
                               />
                             </div>
                           </div>

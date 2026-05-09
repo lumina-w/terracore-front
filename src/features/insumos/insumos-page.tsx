@@ -29,6 +29,7 @@ type ModalState =
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
+const TODAY = new Date().toISOString().split('T')[0]
 const CATEGORIAS    = ['Alimento', 'Medicamento', 'Vacuna', 'Fertilizante', 'Pesticida', 'Combustible', 'Forraje', 'Semillas', 'Limpieza', 'Suplementos', 'Otro']
 const UNIDADES      = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
 const STOCK_LEVELS: StockLevel[] = ['Crítico', 'Bajo', 'OK']
@@ -358,7 +359,7 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
           {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad}  onChange={e => set('cantidad', e.target.value)} />)}
           {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}    onChange={e => set('minimo', e.target.value)} />)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor}  onChange={e => set('proveedor', e.target.value)} />)}
-          {row('Última compra',   <input className={fldCls} type="date" value={d.ultimaCompra}           onChange={e => set('ultimaCompra', e.target.value)} />)}
+          {row('Última compra',   <input className={fldCls} type="date" max={TODAY} value={d.ultimaCompra}           onChange={e => set('ultimaCompra', e.target.value)} />)}
           {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />)}
         </div>
       </div>
