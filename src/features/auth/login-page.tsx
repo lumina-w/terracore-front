@@ -750,12 +750,18 @@ export function LoginPage() {
                   </h2>
                   <p className="text-sm text-background/62 mt-2 leading-relaxed">
                     El número de identificación{" "}
-                    <span className="font-semibold text-background">{duplicateDoc}</span>{" "}
+                    <span className="font-semibold text-background">
+                      {duplicateDoc}
+                    </span>{" "}
                     ya está asociado a{" "}
-                    <span className="font-semibold text-background">{duplicateEmpresa}</span>.
+                    <span className="font-semibold text-background">
+                      {duplicateEmpresa}
+                    </span>
+                    .
                   </p>
                   <p className="text-sm text-background/55 mt-3 leading-relaxed max-w-[360px] mx-auto">
-                    Si quieres crear otra cuenta para otra empresa, contáctanos en{" "}
+                    Si quieres crear otra cuenta para otra empresa, contáctanos
+                    en{" "}
                     <a
                       href="mailto:contact@luminaw.co"
                       className="text-accent-400 hover:text-accent-300 transition-colors"
@@ -765,6 +771,7 @@ export function LoginPage() {
                     para evaluar tu caso.
                   </p>
                 </div>
+
                 <div className="flex flex-col gap-2.5 mt-6">
                   <a
                     href="mailto:contact@luminaw.co"
@@ -775,10 +782,10 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setDuplicateAccount(false);
-                      setDuplicateDoc('');
-                      setDuplicateEmpresa('');
-                      setTab('login');
+                      setDuplicateAccount(false)
+                      setDuplicateDoc('')
+                      setDuplicateEmpresa('')
+                      setTab('login')
                     }}
                     className="h-[46px] rounded-xl border border-white/15 bg-white/[0.04] text-background text-[14px] font-medium hover:bg-white/[0.08] hover:border-white/25 transition-all duration-150 cursor-pointer active:scale-[0.98]"
                   >
