@@ -265,13 +265,12 @@ export function LoginPage() {
 
   // Signup
   const [signupStep, setSignupStep] = useState<1 | 2 | 3>(1)
+  const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
   const [fullName, setFullName] = useState("");
-  const [farmName, setFarmName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("")
   const [signupShowPassword, setSignupShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
   const [licenseCode, setLicenseCode] = useState('');
   const [phone, setPhone] = useState('')
@@ -319,7 +318,7 @@ export function LoginPage() {
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [signupTouched, setSignupTouched] = useState({
-    fullName: false, farmName: false, signupEmail: false, confirmPassword: false,
+    fullName: false, signupEmail: false, confirmPassword: false,
     phone: false, documento: false, cargo: false,
     nit: false, nombreLegal: false, direccion: false,
   })
@@ -357,7 +356,7 @@ export function LoginPage() {
     }
     setSignupLoading(true);
     try {
-      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode, phone, cargo, documento, direccion, nit, nombreLegal);
+      await registerUser(fullName, signupEmail, signupPassword, nombreLegal, licenseCode, phone, cargo, documento, direccion, nit, nombreLegal);
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
@@ -508,7 +507,6 @@ export function LoginPage() {
 
   const step1Valid =
     fullName.trim().length >= 2 &&
-    farmName.trim().length >= 2 &&
     isValidEmail(signupEmail) &&
     isPasswordValid &&
     passwordsMatch
@@ -532,7 +530,6 @@ export function LoginPage() {
 
   const signupErrors = {
     fullName: fullName.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
-    farmName: farmName.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
     signupEmail: !signupEmail.trim() ? 'El correo es requerido.' : !isValidEmail(signupEmail) ? 'Correo electrónico no válido.' : undefined,
     confirmPassword: confirmPassword.length > 0 && !passwordsMatch ? 'Las contraseñas no coinciden.' : confirmPassword.length === 0 ? 'Confirma tu contraseña.' : undefined,
     phone: phone.trim().length < 6 ? 'Ingresa un teléfono válido (mín. 6 dígitos).' : undefined,
@@ -956,8 +953,16 @@ export function LoginPage() {
                     </>
                   ) : (
                     <>
+                      <div
+                        key={signupStep}
+                        className={
+                          stepDir === 'forward'
+                            ? "animate-tc-slide-in-right"
+                            : "animate-tc-slide-in-left"
+                        }
+                      >
                       {signupStep === 1 ? (
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+                        <div className="space-y-3.5">
                           <DarkField label="Nombre completo">
                             <Input
                               type="text"
@@ -965,93 +970,46 @@ export function LoginPage() {
                               value={fullName}
                               onChange={(e) => setFullName(e.target.value)}
                               onBlur={() =>
-                                setSignupTouched((t) => ({
-                                  ...t,
-                                  fullName: true,
-                                }))
+                                setSignupTouched((t) => ({ ...t, fullName: true }))
                               }
                               autoComplete="name"
                               className={DARK_INPUT}
                             />
                             <FieldError
-                              msg={
-                                signupTouched.fullName
-                                  ? signupErrors.fullName
-                                  : undefined
-                              }
+                              msg={signupTouched.fullName ? signupErrors.fullName : undefined}
                             />
                           </DarkField>
 
-                          <DarkField label="Nombre de tu finca">
+                          <DarkField label="Correo electrónico">
                             <Input
-                              type="text"
-                              placeholder="Hacienda La Esperanza"
-                              value={farmName}
-                              onChange={(e) => setFarmName(e.target.value)}
+                              type="email"
+                              placeholder="tu@finca.com"
+                              value={signupEmail}
+                              onChange={(e) => setSignupEmail(e.target.value)}
                               onBlur={() =>
-                                setSignupTouched((t) => ({
-                                  ...t,
-                                  farmName: true,
-                                }))
+                                setSignupTouched((t) => ({ ...t, signupEmail: true }))
                               }
+                              autoComplete="email"
                               className={DARK_INPUT}
                             />
                             <FieldError
-                              msg={
-                                signupTouched.farmName
-                                  ? signupErrors.farmName
-                                  : undefined
-                              }
+                              msg={signupTouched.signupEmail ? signupErrors.signupEmail : undefined}
                             />
                           </DarkField>
-
-                          <div className="col-span-2">
-                            <DarkField label="Correo electrónico">
-                              <Input
-                                type="email"
-                                placeholder="tu@finca.com"
-                                value={signupEmail}
-                                onChange={(e) => setSignupEmail(e.target.value)}
-                                onBlur={() =>
-                                  setSignupTouched((t) => ({
-                                    ...t,
-                                    signupEmail: true,
-                                  }))
-                                }
-                                autoComplete="email"
-                                className={DARK_INPUT}
-                              />
-                              <FieldError
-                                msg={
-                                  signupTouched.signupEmail
-                                    ? signupErrors.signupEmail
-                                    : undefined
-                                }
-                              />
-                            </DarkField>
-                          </div>
 
                           <DarkField label="Contraseña">
                             <Input
                               type={signupShowPassword ? "text" : "password"}
                               placeholder="Mínimo 10 caracteres"
                               value={signupPassword}
-                              onChange={(e) =>
-                                setSignupPassword(e.target.value)
-                              }
+                              onChange={(e) => setSignupPassword(e.target.value)}
                               autoComplete="new-password"
                               className={DARK_INPUT}
                               iconRight={
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setSignupShowPassword((v) => !v)
-                                  }
-                                  aria-label={
-                                    signupShowPassword
-                                      ? "Ocultar contraseña"
-                                      : "Mostrar contraseña"
-                                  }
+                                  onClick={() => setSignupShowPassword((v) => !v)}
+                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                                   className="text-background/60 hover:text-background transition-colors"
                                 >
                                   {signupShowPassword ? (
@@ -1062,56 +1020,27 @@ export function LoginPage() {
                                 </button>
                               }
                             />
-                            {signupPassword.length > 0 && (
-                              <div className="mt-2 flex flex-col gap-1">
-                                <PwRule
-                                  ok={signupPassword.length >= 10}
-                                  label="10 caracteres"
-                                />
-                                <PwRule
-                                  ok={/[A-Z]/.test(signupPassword)}
-                                  label="Una mayúscula"
-                                />
-                                <PwRule
-                                  ok={/[a-z]/.test(signupPassword)}
-                                  label="Una minúscula"
-                                />
-                                <PwRule
-                                  ok={/[^A-Za-z0-9]/.test(signupPassword)}
-                                  label="Un símbolo"
-                                />
-                              </div>
-                            )}
                           </DarkField>
 
                           <DarkField label="Confirmar contraseña">
                             <Input
-                              type={showConfirmPassword ? "text" : "password"}
+                              type={signupShowPassword ? "text" : "password"}
                               placeholder="Repetí la contraseña"
                               value={confirmPassword}
-                              onChange={(e) =>
-                                setConfirmPassword(e.target.value)
-                              }
+                              onChange={(e) => setConfirmPassword(e.target.value)}
                               onBlur={() =>
-                                setSignupTouched((t) => ({
-                                  ...t,
-                                  confirmPassword: true,
-                                }))
+                                setSignupTouched((t) => ({ ...t, confirmPassword: true }))
                               }
                               autoComplete="new-password"
                               className={DARK_INPUT}
                               iconRight={
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setShowConfirmPassword((v) => !v)
-                                  }
-                                  aria-label={
-                                    showConfirmPassword ? "Ocultar" : "Mostrar"
-                                  }
+                                  onClick={() => setSignupShowPassword((v) => !v)}
+                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                                   className="text-background/60 hover:text-background transition-colors"
                                 >
-                                  {showConfirmPassword ? (
+                                  {signupShowPassword ? (
                                     <EyeOff size={16} strokeWidth={1.75} />
                                   ) : (
                                     <Eye size={16} strokeWidth={1.75} />
@@ -1120,49 +1049,44 @@ export function LoginPage() {
                               }
                             />
                             <FieldError
-                              msg={
-                                signupTouched.confirmPassword
-                                  ? signupErrors.confirmPassword
-                                  : undefined
-                              }
+                              msg={signupTouched.confirmPassword ? signupErrors.confirmPassword : undefined}
                             />
                           </DarkField>
 
-                          <div className="col-span-2">
-                            <p className="text-[11.5px] text-white/40 -mt-1">
-                              <span className="text-accent-400">*</span> Campos
-                              obligatorios
-                            </p>
-                          </div>
+                          {signupPassword.length > 0 && (
+                            <div className="flex flex-col gap-1 px-0.5">
+                              <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
+                              <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
+                              <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
+                              <PwRule ok={/[^A-Za-z0-9]/.test(signupPassword)} label="Un símbolo" />
+                            </div>
+                          )}
 
-                          <div className="col-span-2">
-                            <Button
-                              type="button"
-                              variant="primary"
-                              fullWidth
-                              disabled={!step1Valid}
-                              onClick={() => {
-                                setSignupTouched((t) => ({
-                                  ...t,
-                                  fullName: true,
-                                  farmName: true,
-                                  signupEmail: true,
-                                  confirmPassword: true,
-                                }));
-                                if (step1Valid) setSignupStep(2);
-                              }}
-                              className={SUBMIT_BTN}
-                            >
-                              Continuar →
-                            </Button>
-                          </div>
+                          <p className="text-[11.5px] text-white/40">
+                            <span className="text-accent-400">*</span> Campos obligatorios
+                          </p>
 
-                          <div className="col-span-2">
-                            <SsoDivider />
-                            <SsoButtons
-                              onGoogleClick={() => handleGoogleLogin()}
-                            />
-                          </div>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            fullWidth
+                            disabled={!step1Valid}
+                            onClick={() => {
+                              setSignupTouched((t) => ({
+                                ...t,
+                                fullName: true,
+                                signupEmail: true,
+                                confirmPassword: true,
+                              }));
+                              if (step1Valid) { setStepDir('forward'); setSignupStep(2); }
+                            }}
+                            className={SUBMIT_BTN}
+                          >
+                            Continuar →
+                          </Button>
+
+                          <SsoDivider />
+                          <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
                         </div>
                       ) : signupStep === 2 ? (
                         <div className="space-y-3.5">
@@ -1235,7 +1159,7 @@ export function LoginPage() {
                                 documento: true,
                                 cargo: true,
                               }));
-                              if (step2Valid) setSignupStep(3);
+                              if (step2Valid) { setStepDir('forward'); setSignupStep(3); }
                             }}
                             className={SUBMIT_BTN}
                           >
@@ -1244,7 +1168,7 @@ export function LoginPage() {
 
                           <button
                             type="button"
-                            onClick={() => setSignupStep(1)}
+                            onClick={() => { setStepDir('back'); setSignupStep(1); }}
                             className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                           >
                             Volver al paso anterior
@@ -1262,6 +1186,22 @@ export function LoginPage() {
 
                           {signupError && <ErrorBanner message={signupError} />}
 
+                          <DarkField label="Nombre legal de la empresa">
+                            <Input
+                              type="text"
+                              placeholder="Agropecuaria La Esperanza S.A.S."
+                              value={nombreLegal}
+                              onChange={(e) => setNombreLegal(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, nombreLegal: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.nombreLegal ? signupErrors.nombreLegal : undefined}
+                            />
+                          </DarkField>
+
                           <DarkField label="NIT">
                             <Input
                               type="text"
@@ -1278,22 +1218,6 @@ export function LoginPage() {
                             />
                             <FieldError
                               msg={nitError ?? (signupTouched.nit ? signupErrors.nit : undefined)}
-                            />
-                          </DarkField>
-
-                          <DarkField label="Nombre legal de la empresa">
-                            <Input
-                              type="text"
-                              placeholder="Agropecuaria La Esperanza S.A.S."
-                              value={nombreLegal}
-                              onChange={(e) => setNombreLegal(e.target.value)}
-                              onBlur={() =>
-                                setSignupTouched((t) => ({ ...t, nombreLegal: true }))
-                              }
-                              className={DARK_INPUT}
-                            />
-                            <FieldError
-                              msg={signupTouched.nombreLegal ? signupErrors.nombreLegal : undefined}
                             />
                           </DarkField>
 
@@ -1352,13 +1276,14 @@ export function LoginPage() {
 
                           <button
                             type="button"
-                            onClick={() => setSignupStep(2)}
+                            onClick={() => { setStepDir('back'); setSignupStep(2); }}
                             className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                           >
                             Volver al paso anterior
                           </button>
                         </form>
                       ) : null}
+                      </div>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
                         ¿Ya tienes cuenta?{" "}
@@ -1379,7 +1304,7 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <footer className="relative z-10 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
+        <footer className="relative z-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-between sm:items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
             <a
