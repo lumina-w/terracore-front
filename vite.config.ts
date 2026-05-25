@@ -16,4 +16,17 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('recharts')) return 'charts';
+            if (id.includes('react') || id.includes('react-router')) return 'vendor';
+          }
+        },
+      },
+    },
+  },
 });

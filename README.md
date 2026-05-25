@@ -1,189 +1,180 @@
-# TerraCore — Frontend
+# TerraCore • Frontend
 
-TerraCore is a web-based farm management platform ("campo inteligente") that lets agricultural operations track animals, inventory (supplies and tools), production batches, animal health records, finances, and notifications. It is a multi-tenant SaaS with a trial/billing system and role-based access control.
+> Production-grade React SPA for agricultural management in Colombia.
+> Tenant-isolated dashboard for farm operations: animals, inventory,
+> production, health, analytics. JWT auth + Google OAuth.
 
-## Tech Stack
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-app.terracoreapp.co-brightgreen)](https://app.terracoreapp.co/login)
 
-| Package | Version |
-|---|---|
-| react | ^19.2.5 |
-| react-dom | ^19.2.5 |
-| react-router-dom | ^7.14.2 |
-| typescript | ~6.0.2 |
-| vite | ^8.0.10 |
-| tailwindcss | ^4.2.4 |
-| @tailwindcss/vite | ^4.2.4 |
-| @vitejs/plugin-react | ^6.0.1 |
-| recharts | ^3.8.1 |
-| lucide-react | ^1.14.0 |
-| @react-oauth/google | ^0.13.5 |
-| class-variance-authority | ^0.7.1 |
-| clsx | ^2.1.1 |
-| tailwind-merge | ^3.5.0 |
+## Table of Contents
 
-Tailwind v4 is configured entirely through `@tailwindcss/vite` — there is no `tailwind.config.js`.
+- [Stack](#stack)
+- [Local Setup](#local-setup)
+  - [npm Scripts](#npm-scripts)
+- [Environment Variables](#environment-variables)
+- [Architecture](#architecture)
+- [Routes](#routes)
+- [Deployment](#deployment)
+- [SEO & A11y](#seo--a11y)
+- [Performance](#performance)
+- [Troubleshooting](#troubleshooting)
+- [License](#license)
+- [Contact](#contact)
 
-## Directory Structure
+## Stack
 
-```
-TerraCore-App-Frontend/
-├── public/
-│   ├── favicon.ico
-│   └── logo.png
-├── src/
-│   ├── App.tsx                        # Root router + route guards
-│   ├── App.css
-│   ├── main.tsx
-│   ├── index.css
-│   ├── vite-env.d.ts
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── AppLayout.tsx          # Shell: sidebar + header + trial banner
-│   │   │   └── SidebarNav.tsx         # Collapsible nav sidebar
-│   │   ├── molecules/
-│   │   │   ├── input-group.tsx        # Label + input + helper/error text
-│   │   │   └── segmented.tsx          # Segmented control component
-│   │   ├── shared/
-│   │   │   ├── ActivateLicenseModal.tsx
-│   │   │   ├── NotificationBell.tsx   # Bell icon with unread badge; links to /notifications
-│   │   │   ├── PageLoader.tsx
-│   │   │   ├── Pagination.tsx         # Shared pagination controls
-│   │   │   ├── ProfileModal.tsx
-│   │   │   └── TrialBanner.tsx
-│   │   └── ui/
-│   │       ├── button.tsx
-│   │       ├── checkbox.tsx
-│   │       ├── icon.tsx               # Lucide icon wrapper
-│   │       ├── input.tsx
-│   │       └── label.tsx
-│   ├── context/
-│   │   └── auth-context.tsx           # AuthProvider + useAuth
-│   ├── features/
-│   │   ├── animales/
-│   │   │   ├── animales-page.tsx
-│   │   │   ├── animalesService.ts
-│   │   │   └── types.ts
-│   │   ├── auth/
-│   │   │   ├── forgot-password-form.tsx
-│   │   │   ├── login-page.tsx
-│   │   │   └── reset-password-page.tsx
-│   │   ├── dashboard/
-│   │   │   └── dashboard-page.tsx
-│   │   ├── finance/
-│   │   │   └── FinancePage.tsx        # Finance summary (read-only)
-│   │   ├── herramientas/
-│   │   │   ├── herramientas-page.tsx
-│   │   │   ├── herramientasService.ts
-│   │   │   └── types.ts
-│   │   ├── insumos/
-│   │   │   ├── insumos-page.tsx
-│   │   │   ├── insumosService.ts
-│   │   │   └── types.ts
-│   │   ├── notifications/
-│   │   │   └── NotificationsPage.tsx  # Full notifications list with read/unread filter
-│   │   ├── produccion/
-│   │   │   ├── produccion-page.tsx
-│   │   │   ├── produccionService.ts
-│   │   │   └── types.ts
-│   │   ├── salud-animal/
-│   │   │   ├── salud-animal-page.tsx
-│   │   │   ├── saludService.ts
-│   │   │   └── types.ts
-│   │   └── usuarios/
-│   │       ├── types.ts
-│   │       ├── usuarios-page.tsx
-│   │       └── usuariosService.ts
-│   ├── hooks/
-│   │   ├── useAnimales.ts
-│   │   ├── useHerramientas.ts
-│   │   ├── useInsumos.ts
-│   │   ├── useNotifications.ts
-│   │   ├── useProduccion.ts
-│   │   ├── useRole.ts
-│   │   ├── useSaludAnimal.ts
-│   │   ├── useTenantStatus.ts
-│   │   └── useUsuarios.ts
-│   ├── lib/
-│   │   └── utils.ts                   # cn() helper
-│   └── services/
-│       └── auth.ts                    # All auth service functions + fetchWithAuth
-├── CLAUDE.md
-├── CURRENT_STATE.md
-├── MODULES.md
-├── index.html
-├── package.json
-├── tsconfig.app.json
-├── tsconfig.node.json
-└── vite.config.ts
-```
+| Layer | Choice |
+|-------|--------|
+| Build | Vite 8, TypeScript 6 (strict) |
+| UI | React 19, React Router 7, Tailwind 4 |
+| Charts | Recharts 3 |
+| Icons | lucide-react |
+| Auth | @react-oauth/google, JWT (localStorage) |
+| Utilities | clsx, class-variance-authority, tailwind-merge |
+| Linting | ESLint 10 + typescript-eslint |
+| Hosting | Netlify (SPA + CSP headers) |
 
-## Running Locally
+Tailwind v4 is configured via `@tailwindcss/vite` — no `tailwind.config.js`.
+
+## Local Setup
 
 ```bash
-# Install dependencies
+git clone git@github.com:lumina-w/TerraCore-App-Frontend.git
+cd TerraCore-App-Frontend
 npm install
-
-# Start the development server (http://localhost:5173)
-npm run dev
-
-# Type-check and build for production
-npm run build
-
-# Preview the production build
-npm run preview
-
-# Run ESLint
-npm run lint
+cp .env.example .env.local
+# edit .env.local with your values
+npm run dev   # http://localhost:5173
 ```
+
+Node ≥ 20. Backend must be running at the address set in `vite.config.ts` proxy target.
+
+### npm Scripts
+
+| Script | What it does |
+|--------|-------------|
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | tsc type-check + vite build → `dist/` |
+| `npm run lint` | ESLint, zero-warnings target |
+| `npm run preview` | Serve production build locally |
 
 ## Environment Variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `VITE_API_URL` | Production | Base URL for the Django API (e.g. `https://api.example.com/api/v1`). In dev this is not used — the Vite proxy handles `/api` instead. |
+All client-exposed vars must be `VITE_`-prefixed (Vite-enforced).
 
-In development, all requests to `/api/*` are proxied by Vite to `http://192.168.25.239:8000` (configured in `vite.config.ts`). The proxy rewrites are transparent to the browser.
+| Variable | Required | Example | Notes |
+|----------|----------|---------|-------|
+| `VITE_API_URL` | Yes | `https://terracoreapp.co/api/v1` | Backend base URL (prod) |
+| `VITE_GOOGLE_OAUTH_CLIENT_ID` | Yes | `664259589527-...` | Google Cloud Console OAuth client |
 
-## API Proxy Configuration
+Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests are proxied by Vite to `http://192.168.25.239:8000` (see `vite.config.ts`).
 
-`vite.config.ts`:
+## Architecture
 
-```ts
-server: {
-  proxy: {
-    "/api": {
-      target: "http://192.168.25.239:8000",
-      changeOrigin: true,
-    },
-  },
-},
+Feature-based module structure. Each domain owns its pages, services, types. Cross-cutting code lives in `shared/`. Features do not import each other.
+
+```
+src/
+├── App.tsx                    # BrowserRouter + route guards (ProtectedRoute / PublicRoute)
+├── main.tsx
+├── components/
+│   ├── dashboard/             # Dashboard-specific charts / widgets
+│   ├── layout/
+│   │   ├── AppLayout.tsx      # Shell: sidebar + header + trial banner
+│   │   └── SidebarNav.tsx     # Collapsible nav sidebar
+│   ├── molecules/             # input-group, segmented control
+│   ├── shared/                # Modals, pagination, notification bell, trial banner
+│   └── ui/                    # button, checkbox, input, label, icon
+├── context/
+│   └── auth-context.tsx       # AuthProvider + useAuth
+├── features/
+│   ├── animales/              # page + service + types
+│   ├── auth/                  # login, forgot-password, reset-password
+│   ├── dashboard/             # page only
+│   ├── finance/               # page only (read-only)
+│   ├── herramientas/          # page + service + types
+│   ├── insumos/               # page + service + types
+│   ├── notifications/         # page only
+│   ├── produccion/            # page + service + types
+│   ├── salud-animal/          # page + service + types
+│   └── usuarios/              # page + service + types
+├── hooks/                     # useAnimales, useInsumos, useHerramientas, ...
+├── lib/
+│   └── utils.ts               # cn() helper
+└── services/
+    └── auth.ts                # getAuthHeader(), fetchWithAuth(), token storage
 ```
 
-The `@` alias resolves to `./src`.
+### Adding a Feature
 
-## Auth Tokens
+1. Create `src/features/<name>/` with `<name>-page.tsx`, `<name>Service.ts`, `types.ts`
+2. Add `src/hooks/use<Name>.ts` for state + CRUD (`{ data, loading, error, create, update, remove }`)
+3. Add route in `App.tsx` wrapped in `ProtectedRoute`
+4. Add nav link in `src/components/layout/SidebarNav.tsx`
 
-Tokens are stored in `localStorage` under the keys `tc_access` (JWT access token) and `tc_refresh` (refresh token). All role/user-id reads from the token use `localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')` as a fallback. The helper `getAuthHeader()` from `src/services/auth.ts` returns `{ Authorization: "Bearer <token>" }` and must be included in every authenticated fetch call. `fetchWithAuth()` is a wrapper around `fetch` that automatically injects the auth header.
+### Auth
 
-## Route Guards
-
-- `ProtectedRoute` — checks `token` from `useAuth()`; redirects to `/login` if absent.
-- `PublicRoute` — redirects to `/dashboard` if already authenticated.
-- `/reset-password` — public, no guard.
+Tokens stored in `localStorage` as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header automatically.
 
 ## Routes
 
 | Path | Component | Guard |
-|---|---|---|
+|------|-----------|-------|
 | `/` | → `/login` redirect | — |
-| `/login` | `LoginPage` | Public |
-| `/dashboard` | `DashboardPage` | Protected |
-| `/animales` | `AnimalesPage` | Protected |
-| `/insumos` | `InsumosPage` | Protected |
-| `/herramientas` | `HerramientasPage` | Protected |
-| `/produccion` | `ProduccionPage` | Protected |
-| `/salud-animal` | `SaludAnimalPage` | Protected |
-| `/usuarios` | `UsuariosPage` | Protected |
-| `/finance` | `FinancePage` | Protected |
-| `/notifications` | `NotificationsPage` | Protected |
-| `/reset-password` | `ResetPasswordPage` | Public |
+| `/login` | LoginPage | Public |
+| `/dashboard` | DashboardPage | Protected |
+| `/animales` | AnimalesPage | Protected |
+| `/insumos` | InsumosPage | Protected |
+| `/herramientas` | HerramientasPage | Protected |
+| `/produccion` | ProduccionPage | Protected |
+| `/salud-animal` | SaludAnimalPage | Protected |
+| `/usuarios` | UsuariosPage | Protected |
+| `/finance` | FinancePage | Protected |
+| `/notifications` | NotificationsPage | Protected |
+| `/reset-password` | ResetPasswordPage | Public |
+
+## Deployment
+
+Automatic on push to `main` via Netlify.
+
+1. Build: `npm ci && npm run build` → `dist/`
+2. CSP, SPA fallback, and immutable cache configured in `netlify.toml`
+3. Set `VITE_API_URL` and `VITE_GOOGLE_OAUTH_CLIENT_ID` in Netlify env
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshooting.
+
+## SEO & A11y
+
+- Meta: title, description, Open Graph, Twitter Card, canonical in `index.html`
+- Semantic HTML: `<button>` not `<div onclick>`, `<label>` paired with inputs, `img alt`
+- ARIA: 27 aria attributes across components (tablist, tab roles, labels on interactive elements)
+
+## Performance
+
+- Vite minification + tree-shaking enabled by default
+- Tailwind v4 purges unused styles at build time
+- `loading="lazy"` on hero images
+- `React.lazy` + `Suspense` on all routes — each feature splits into its own chunk
+- Manual chunks: `vendor` (react/react-dom/router), `charts` (recharts) isolated from app code
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| Blank screen after deploy | Stale chunk; hard refresh (Ctrl+Shift+R) |
+| Login redirect loop | Backend not returning valid token or CORS blocked |
+| 404 on deep links | SPA fallback missing in `netlify.toml` |
+| API calls hit wrong host | `VITE_API_URL` must be full URL; don't double `/api` |
+
+## License
+
+**Proprietary, © 2026 Lúmina W S.A.S. All rights reserved.**
+
+TerraCore is proprietary software licensed on a subscription basis. No permission is granted to copy, modify, redistribute, or sublicense without explicit written authorization. See [LICENSE](./LICENSE) for details.
+
+## Contact
+
+**Lúmina W S.A.S**
+
+- Email: contact@luminaw.co
+- Website: [luminaw.co](https://luminaw.co)

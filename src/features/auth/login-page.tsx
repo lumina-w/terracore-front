@@ -311,6 +311,10 @@ export function LoginPage() {
   const [confirmCode, setConfirmCode] = useState("");
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(0);
 
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false);
@@ -399,6 +403,35 @@ export function LoginPage() {
       );
     } finally {
       setConfirmLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [countdown]);
+
+  const handleResend = async () => {
+    setResendError(null);
+    setResendSuccess(null);
+    setResending(true);
+    try {
+      const res = await fetch("/api/v1/auth/resend-confirmation/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: confirmationEmail }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Error al reenviar el código.");
+      }
+      setResendSuccess("Código reenviado a tu correo.");
+      setCountdown(60);
+    } catch (err) {
+      setResendError(err instanceof Error ? err.message : "Error inesperado.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -593,10 +626,37 @@ export function LoginPage() {
                     setAwaitingConfirmation(false);
                     setConfirmCode("");
                     setConfirmError(null);
+                    setResendError(null);
+                    setResendSuccess(null);
+                    setCountdown(0);
                   }}
                 >
                   Volver al registro
                 </button>
+
+                {resendSuccess && (
+                  <SuccessBanner message={resendSuccess} />
+                )}
+                {resendError && (
+                  <ErrorBanner message={resendError} />
+                )}
+
+                <div className="mt-3 text-center">
+                  {countdown > 0 ? (
+                    <span className="text-xs text-background/50">
+                      Reenviar disponible en {countdown}s
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={resending}
+                      onClick={handleResend}
+                      className="text-sm text-white/60 hover:text-accent-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {resending ? "Enviando…" : "¿No recibiste el código? Re-enviar"}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : forgotPassword ? (
               <div className="bg-card rounded-xl p-6 shadow-lg">
