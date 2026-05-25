@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   MailCheck,
+  UserCheck,
 } from "lucide-react";
 import { useGoogleLogin } from "@react-oauth/google";
 import React, { useEffect, useState } from "react";
@@ -331,6 +332,11 @@ export function LoginPage() {
   const [onboardingDir,     setOnboardingDir]     = useState('')
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError,   setOnboardingError]   = useState<string | null>(null)
+
+  // Duplicate document
+  const [duplicateAccount, setDuplicateAccount] = useState(false)
+  const [duplicateDoc, setDuplicateDoc] = useState('')
+  const [duplicateEmpresa, setDuplicateEmpresa] = useState('')
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [signupTouched, setSignupTouched] = useState({
@@ -742,6 +748,60 @@ export function LoginPage() {
                 >
                   Empezar a usar TerraCore →
                 </Button>
+              </div>
+            ) : duplicateAccount ? (
+              <div key="duplicate" className="animate-tc-fade-up">
+                <div className="mb-6 text-center">
+                  <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
+                    <UserCheck size={22} className="text-accent" />
+                  </div>
+                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">
+                    Ya tienes una cuenta
+                  </h2>
+                  <p className="text-sm text-background/62 mt-2 leading-relaxed">
+                    El número de identificación{" "}
+                    <span className="font-semibold text-background">
+                      {duplicateDoc}
+                    </span>{" "}
+                    ya está asociado a{" "}
+                    <span className="font-semibold text-background">
+                      {duplicateEmpresa}
+                    </span>
+                    .
+                  </p>
+                  <p className="text-sm text-background/55 mt-3 leading-relaxed max-w-[360px] mx-auto">
+                    Si quieres crear otra cuenta para otra empresa, contáctanos
+                    en{" "}
+                    <a
+                      href="mailto:contact@luminaw.co"
+                      className="text-accent-400 hover:text-accent-300 transition-colors"
+                    >
+                      contact@luminaw.co
+                    </a>{" "}
+                    para evaluar tu caso.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2.5 mt-6">
+                  <a
+                    href="mailto:contact@luminaw.co"
+                    className={cn(SUBMIT_BTN, "flex items-center justify-center no-underline")}
+                  >
+                    Contáctanos
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDuplicateAccount(false)
+                      setDuplicateDoc('')
+                      setDuplicateEmpresa('')
+                      setTab('login')
+                    }}
+                    className="h-[46px] rounded-xl border border-white/15 bg-white/[0.04] text-background text-[14px] font-medium hover:bg-white/[0.08] hover:border-white/25 transition-all duration-150 cursor-pointer active:scale-[0.98]"
+                  >
+                    Volver al login
+                  </button>
+                </div>
               </div>
             ) : (
               <>
