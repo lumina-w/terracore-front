@@ -10,8 +10,6 @@ import {
   Pie,
   Cell,
   Label,
-  BarChart,
-  Bar,
   LineChart,
   Line,
   Legend,
@@ -21,6 +19,7 @@ import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getAuthHeader, fetchWithAuth } from "@/services/auth";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
+import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 
 const BASE_URL = import.meta.env.VITE_API_URL as string;
 const MONTHS_ES = [
@@ -346,8 +345,6 @@ export function DashboardPage() {
 
   const { data: lineData, productTypes } = buildLineData(batches);
   const donutData = buildDonutData(animals);
-  const barData: { mes: string; consumo: number }[] = [];
-
   const vacunas = vaccines
     .filter((v) => v.is_due_soon)
     .slice(0, 6)
@@ -574,44 +571,9 @@ export function DashboardPage() {
             </div>
           </SectionCard>
 
-          {/* Bar — lotes con consumo de insumos */}
+          {/* Bar — consumo de insumos por categoría */}
           <SectionCard title="Lotes con consumo de insumos">
-            <div className="px-4 py-4" style={{ height: 260 }}>
-              <ResponsiveContainer width="100%" height={228}>
-                <BarChart
-                  data={barData}
-                  margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="#E5E7E1"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="mes"
-                    tick={{ fontSize: 12, fill: "#5A615C" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: "#5A615C" }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={40}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      fontSize: 12,
-                      borderRadius: 8,
-                      border: "1px solid #E5E7E1",
-                      color: "#0F3D2A",
-                    }}
-                    formatter={(v) => [`${v as number} unidades`, "Consumo"]}
-                  />
-                  <Bar dataKey="consumo" fill="#D97706" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <SuppliesBarChart />
           </SectionCard>
         </div>
 
