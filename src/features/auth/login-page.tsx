@@ -61,16 +61,6 @@ function GoogleIcon() {
   );
 }
 
-function MicrosoftIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#F25022" d="M0 0h11v11H0z" />
-      <path fill="#7FBA00" d="M13 0h11v11H13z" />
-      <path fill="#00A4EF" d="M0 13h11v11H0z" />
-      <path fill="#FFB900" d="M13 13h11v11H13z" />
-    </svg>
-  );
-}
 
 const TermsLabel = () => (
   <>
@@ -174,25 +164,10 @@ function SsoDivider() {
 
 function SsoButtons({ onGoogleClick }: { onGoogleClick: () => void }) {
   return (
-    <div className="grid grid-cols-2 gap-2.5">
-      <button type="button" className={SSO_BTN} onClick={onGoogleClick}>
-        <GoogleIcon />
-        Google
-      </button>
-      <div className="relative group">
-        <button type="button" className={cn(SSO_BTN, 'w-full opacity-40 cursor-not-allowed')} disabled>
-          <MicrosoftIcon />
-          Microsoft
-        </button>
-        <span className="pointer-events-none absolute bottom-full left-1/2
-                         -translate-x-1/2 mb-2 px-2.5 py-1.5 rounded-md
-                         bg-primary-900 text-white text-[11px] font-medium
-                         whitespace-nowrap opacity-0 group-hover:opacity-100
-                         transition-opacity duration-[120ms] z-50">
-          Próximamente
-        </span>
-      </div>
-    </div>
+    <button type="button" className={cn(SSO_BTN, 'w-full')} onClick={onGoogleClick}>
+      <GoogleIcon />
+      Google
+    </button>
   );
 }
 
@@ -289,7 +264,7 @@ export function LoginPage() {
   });
 
   // Signup
-  const [signupStep, setSignupStep] = useState<1 | 2>(1)
+  const [signupStep, setSignupStep] = useState<1 | 2 | 3>(1)
   const [fullName, setFullName] = useState("");
   const [farmName, setFarmName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
@@ -302,9 +277,13 @@ export function LoginPage() {
   const [phone, setPhone] = useState('')
   const [cargo, setCargo] = useState('')
   const [documento, setDocumento] = useState('')
+  // empresa (step 3)
+  const [nit, setNit] = useState('')
+  const [nombreLegal, setNombreLegal] = useState('')
   const [direccion, setDireccion] = useState('')
   const [signupLoading, setSignupLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
+  const [nitError, setNitError] = useState<string | null>(null);
 
   // Email confirmation
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -333,7 +312,7 @@ export function LoginPage() {
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError,   setOnboardingError]   = useState<string | null>(null)
 
-  // Duplicate document
+  // Duplicate document view
   const [duplicateAccount, setDuplicateAccount] = useState(false)
   const [duplicateDoc, setDuplicateDoc] = useState('')
   const [duplicateEmpresa, setDuplicateEmpresa] = useState('')
@@ -341,7 +320,8 @@ export function LoginPage() {
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [signupTouched, setSignupTouched] = useState({
     fullName: false, farmName: false, signupEmail: false, confirmPassword: false,
-    phone: false, documento: false, cargo: false, direccion: false,
+    phone: false, documento: false, cargo: false,
+    nit: false, nombreLegal: false, direccion: false,
   })
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -368,23 +348,28 @@ export function LoginPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSignupTouched(t => ({ ...t, phone: true, documento: true, cargo: true, direccion: true }));
+    setSignupTouched(t => ({ ...t, nit: true, nombreLegal: true, direccion: true }));
     setSignupError(null);
-    if (!step2Valid || !signupAcceptTerms) {
+    setNitError(null);
+    if (!step3Valid || !signupAcceptTerms) {
       if (!signupAcceptTerms) setSignupError('Debes aceptar los Términos y la Política de privacidad.');
       return;
     }
     setSignupLoading(true);
     try {
-      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode, phone, cargo, documento, direccion);
+      await registerUser(fullName, signupEmail, signupPassword, farmName, licenseCode, phone, cargo, documento, direccion, nit, nombreLegal);
       setConfirmationEmail(signupEmail);
       setAwaitingConfirmation(true);
     } catch (err) {
-      setSignupError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      if (err instanceof AuthError && err.fields?.nit) {
+        setNitError(err.fields.nit);
+      } else {
+        setSignupError(
+          err instanceof AuthError
+            ? err.message
+            : "Error inesperado. Intenta de nuevo.",
+        );
+      }
     } finally {
       setSignupLoading(false);
     }
@@ -531,7 +516,13 @@ export function LoginPage() {
   const step2Valid =
     phone.trim().length >= 6 &&
     cargo.trim().length >= 2 &&
-    documento.trim().length >= 4 &&
+    documento.trim().length >= 4
+
+  const isValidNit = (v: string) => /^[\d\-]{8,12}$/.test(v.trim())
+
+  const step3Valid =
+    isValidNit(nit) &&
+    nombreLegal.trim().length >= 2 &&
     direccion.trim().length >= 5
 
   const loginErrors = {
@@ -547,6 +538,8 @@ export function LoginPage() {
     phone: phone.trim().length < 6 ? 'Ingresa un teléfono válido (mín. 6 dígitos).' : undefined,
     documento: documento.trim().length < 4 ? 'Mínimo 4 caracteres.' : undefined,
     cargo: cargo.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
+    nit: !isValidNit(nit) ? 'NIT inválido (8–12 dígitos, sin puntos).' : undefined,
+    nombreLegal: nombreLegal.trim().length < 2 ? 'Mínimo 2 caracteres.' : undefined,
     direccion: direccion.trim().length < 5 ? 'Mínimo 5 caracteres.' : undefined,
   }
 
@@ -625,43 +618,40 @@ export function LoginPage() {
                     Confirmar
                   </Button>
                 </form>
-                <button
-                  type="button"
-                  className="mt-5 w-full text-sm text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                  onClick={() => {
-                    setAwaitingConfirmation(false);
-                    setConfirmCode("");
-                    setConfirmError(null);
-                    setResendError(null);
-                    setResendSuccess(null);
-                    setCountdown(0);
-                  }}
-                >
-                  Volver al registro
-                </button>
 
-                {resendSuccess && (
-                  <SuccessBanner message={resendSuccess} />
-                )}
-                {resendError && (
-                  <ErrorBanner message={resendError} />
-                )}
+                {resendSuccess && <SuccessBanner message={resendSuccess} />}
+                {resendError && <ErrorBanner message={resendError} />}
 
-                <div className="mt-3 text-center">
+                <div className="mt-4 flex items-center justify-center gap-4 text-[13px]">
                   {countdown > 0 ? (
-                    <span className="text-xs text-background/50">
-                      Reenviar disponible en {countdown}s
+                    <span className="text-background/45">
+                      Reenviar en {countdown}s
                     </span>
                   ) : (
                     <button
                       type="button"
                       disabled={resending}
                       onClick={handleResend}
-                      className="text-sm text-white/60 hover:text-accent-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="text-accent-400 hover:underline hover:text-accent-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      {resending ? "Enviando…" : "¿No recibiste el código? Re-enviar"}
+                      {resending ? "Enviando…" : "¿No recibiste el código? Reenviar"}
                     </button>
                   )}
+                  <span className="text-white/20">|</span>
+                  <button
+                    type="button"
+                    className="text-white/55 hover:text-accent-400 hover:underline transition-colors cursor-pointer"
+                    onClick={() => {
+                      setAwaitingConfirmation(false);
+                      setConfirmCode("");
+                      setConfirmError(null);
+                      setResendError(null);
+                      setResendSuccess(null);
+                      setCountdown(0);
+                    }}
+                  >
+                    Volver al registro
+                  </button>
                 </div>
               </div>
             ) : forgotPassword ? (
@@ -973,8 +963,6 @@ export function LoginPage() {
                     </>
                   ) : (
                     <>
-                      {signupError && <ErrorBanner message={signupError} />}
-
                       {signupStep === 1 ? (
                         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
                           <DarkField label="Nombre completo">
@@ -1183,144 +1171,179 @@ export function LoginPage() {
                             />
                           </div>
                         </div>
-                      ) : (
+                      ) : signupStep === 2 ? (
+                        <div className="space-y-3.5">
+                          <p className="text-[11.5px] text-white/50">
+                            Paso 2 de 3 — Datos de perfil
+                          </p>
+
+                          <DarkField label="Teléfono">
+                            <Input
+                              type="tel"
+                              placeholder="+57 300 000 0000"
+                              value={phone}
+                              onChange={(e) => setPhone(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, phone: true }))
+                              }
+                              autoComplete="tel"
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.phone ? signupErrors.phone : undefined}
+                            />
+                          </DarkField>
+
+                          <DarkField label="Documento de identidad">
+                            <Input
+                              type="text"
+                              placeholder="CC, Pasaporte…"
+                              value={documento}
+                              onChange={(e) => setDocumento(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, documento: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.documento ? signupErrors.documento : undefined}
+                            />
+                          </DarkField>
+
+                          <DarkField label="Cargo">
+                            <Input
+                              type="text"
+                              placeholder="Administrador, Capataz…"
+                              value={cargo}
+                              onChange={(e) => setCargo(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, cargo: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.cargo ? signupErrors.cargo : undefined}
+                            />
+                          </DarkField>
+
+                          <p className="text-[11.5px] text-white/40">
+                            <span className="text-accent-400">*</span> Campos obligatorios
+                          </p>
+
+                          <Button
+                            type="button"
+                            variant="primary"
+                            fullWidth
+                            disabled={!step2Valid}
+                            onClick={() => {
+                              setSignupTouched((t) => ({
+                                ...t,
+                                phone: true,
+                                documento: true,
+                                cargo: true,
+                              }));
+                              if (step2Valid) setSignupStep(3);
+                            }}
+                            className={SUBMIT_BTN}
+                          >
+                            Continuar →
+                          </Button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSignupStep(1)}
+                            className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
+                          >
+                            Volver al paso anterior
+                          </button>
+                        </div>
+                      ) : signupStep === 3 ? (
                         <form
                           onSubmit={handleSignup}
                           className="space-y-3.5"
                           noValidate
                         >
-                          <p className="text-[11.5px] text-white/50 mb-4">
-                            Paso 2 de 2 — Datos de perfil
+                          <p className="text-[11.5px] text-white/50">
+                            Paso 3 de 3 — Datos de empresa / finca
                           </p>
 
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-                            <DarkField label="Teléfono">
-                              <Input
-                                type="tel"
-                                placeholder="+57 300 000 0000"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                onBlur={() =>
-                                  setSignupTouched((t) => ({
-                                    ...t,
-                                    phone: true,
-                                  }))
-                                }
-                                autoComplete="tel"
-                                className={DARK_INPUT}
-                              />
-                              <FieldError
-                                msg={
-                                  signupTouched.phone
-                                    ? signupErrors.phone
-                                    : undefined
-                                }
-                              />
-                            </DarkField>
+                          {signupError && <ErrorBanner message={signupError} />}
 
-                            <DarkField label="Documento de identidad">
-                              <Input
-                                type="text"
-                                placeholder="CC, NIT, Pasaporte…"
-                                value={documento}
-                                onChange={(e) => setDocumento(e.target.value)}
-                                onBlur={() =>
-                                  setSignupTouched((t) => ({
-                                    ...t,
-                                    documento: true,
-                                  }))
-                                }
-                                className={DARK_INPUT}
-                              />
-                              <FieldError
-                                msg={
-                                  signupTouched.documento
-                                    ? signupErrors.documento
-                                    : undefined
-                                }
-                              />
-                            </DarkField>
+                          <DarkField label="NIT">
+                            <Input
+                              type="text"
+                              placeholder="900123456-7"
+                              value={nit}
+                              onChange={(e) => {
+                                setNit(e.target.value);
+                                setNitError(null);
+                              }}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, nit: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={nitError ?? (signupTouched.nit ? signupErrors.nit : undefined)}
+                            />
+                          </DarkField>
 
-                            <DarkField label="Cargo">
-                              <Input
-                                type="text"
-                                placeholder="Administrador, Capataz…"
-                                value={cargo}
-                                onChange={(e) => setCargo(e.target.value)}
-                                onBlur={() =>
-                                  setSignupTouched((t) => ({
-                                    ...t,
-                                    cargo: true,
-                                  }))
-                                }
-                                className={DARK_INPUT}
-                              />
-                              <FieldError
-                                msg={
-                                  signupTouched.cargo
-                                    ? signupErrors.cargo
-                                    : undefined
-                                }
-                              />
-                            </DarkField>
+                          <DarkField label="Nombre legal de la empresa">
+                            <Input
+                              type="text"
+                              placeholder="Agropecuaria La Esperanza S.A.S."
+                              value={nombreLegal}
+                              onChange={(e) => setNombreLegal(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, nombreLegal: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.nombreLegal ? signupErrors.nombreLegal : undefined}
+                            />
+                          </DarkField>
 
-                            <DarkField label="Dirección">
-                              <Input
-                                type="text"
-                                placeholder="Vereda El Progreso, km 3"
-                                value={direccion}
-                                onChange={(e) => setDireccion(e.target.value)}
-                                onBlur={() =>
-                                  setSignupTouched((t) => ({
-                                    ...t,
-                                    direccion: true,
-                                  }))
-                                }
-                                className={DARK_INPUT}
-                              />
-                              <FieldError
-                                msg={
-                                  signupTouched.direccion
-                                    ? signupErrors.direccion
-                                    : undefined
-                                }
-                              />
-                            </DarkField>
+                          <DarkField label="Dirección">
+                            <Input
+                              type="text"
+                              placeholder="Vereda El Progreso, km 3"
+                              value={direccion}
+                              onChange={(e) => setDireccion(e.target.value)}
+                              onBlur={() =>
+                                setSignupTouched((t) => ({ ...t, direccion: true }))
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <FieldError
+                              msg={signupTouched.direccion ? signupErrors.direccion : undefined}
+                            />
+                          </DarkField>
 
-                            <div className="col-span-2">
-                              <DarkField
-                                label="Código de licencia"
-                                required={false}
-                              >
-                                <Input
-                                  type="text"
-                                  placeholder="Opcional — si ya compraste un plan"
-                                  value={licenseCode}
-                                  onChange={(e) =>
-                                    setLicenseCode(e.target.value.toUpperCase())
-                                  }
-                                  className={DARK_INPUT}
-                                />
-                                <p className="text-[11.5px] text-white/45 mt-1">
-                                  Sin código comenzás con 30 días de prueba
-                                  gratis en el plan Semilla.
-                                </p>
-                              </DarkField>
-                            </div>
+                          <DarkField label="Código de licencia" required={false}>
+                            <Input
+                              type="text"
+                              placeholder="Opcional — si ya compraste un plan"
+                              value={licenseCode}
+                              onChange={(e) =>
+                                setLicenseCode(e.target.value.toUpperCase())
+                              }
+                              className={DARK_INPUT}
+                            />
+                            <p className="text-[11.5px] text-white/45 mt-1">
+                              Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                            </p>
+                          </DarkField>
 
-                            <div className="col-span-2">
-                              <Checkbox
-                                checked={signupAcceptTerms}
-                                onCheckedChange={setSignupAcceptTerms}
-                                label={<TermsLabel />}
-                                className="[&>span:last-child>span]:text-white"
-                              />
-                            </div>
-                          </div>
+                          <Checkbox
+                            checked={signupAcceptTerms}
+                            onCheckedChange={setSignupAcceptTerms}
+                            label={<TermsLabel />}
+                            className="[&>span:last-child>span]:text-white"
+                          />
 
-                          <p className="text-[11.5px] text-white/40 -mt-1">
-                            <span className="text-accent-400">*</span> Campos
-                            obligatorios
+                          <p className="text-[11.5px] text-white/40">
+                            <span className="text-accent-400">*</span> Campos obligatorios
                           </p>
 
                           <Button
@@ -1328,9 +1351,7 @@ export function LoginPage() {
                             variant="primary"
                             fullWidth
                             loading={signupLoading}
-                            disabled={
-                              !step2Valid || !signupAcceptTerms || signupLoading
-                            }
+                            disabled={!step3Valid || !signupAcceptTerms || signupLoading}
                             className={SUBMIT_BTN}
                           >
                             Crear mi cuenta
@@ -1338,13 +1359,13 @@ export function LoginPage() {
 
                           <button
                             type="button"
-                            onClick={() => setSignupStep(1)}
-                            className="text-[13px] mt-4 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
+                            onClick={() => setSignupStep(2)}
+                            className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                           >
                             Volver al paso anterior
                           </button>
                         </form>
-                      )}
+                      ) : null}
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
                         ¿Ya tienes cuenta?{" "}
@@ -1365,7 +1386,7 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <footer className="relative z-10 flex justify-between items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
+        <footer className="relative z-10 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
             <a
