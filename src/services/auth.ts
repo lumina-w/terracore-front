@@ -2,10 +2,12 @@ const BASE_URL = import.meta.env.VITE_API_URL as string;
 
 export class AuthError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly fields?: Record<string, string>;
+  constructor(status: number, message: string, fields?: Record<string, string>) {
     super(message);
     this.name = 'AuthError';
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -54,6 +56,8 @@ export async function registerUser(
   cargo = '',
   documento = '',
   direccion = '',
+  nit = '',
+  nombreLegal = '',
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
@@ -63,11 +67,13 @@ export async function registerUser(
       password,
       farm_name: farmName,
     }
-    if (phone)              body.phone        = phone
-    if (cargo)              body.cargo        = cargo
-    if (documento)          body.documento    = documento
-    if (direccion)          body.direccion    = direccion
-    if (licenseCode.trim()) body.license_code = licenseCode.trim().toUpperCase()
+    if (phone)              body.phone         = phone
+    if (cargo)              body.cargo         = cargo
+    if (documento)          body.documento     = documento
+    if (direccion)          body.direccion     = direccion
+    if (nit)                body.nit           = nit
+    if (nombreLegal)        body.nombre_legal  = nombreLegal
+    if (licenseCode.trim()) body.license_code  = licenseCode.trim().toUpperCase()
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -78,7 +84,17 @@ export async function registerUser(
   }
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, data));
+  if (!res.ok) {
+    const fields: Record<string, string> = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (k !== 'detail') fields[k] = Array.isArray(v) ? String(v[0]) : String(v);
+    }
+    throw new AuthError(
+      res.status,
+      parseErrorMessage(res.status, data),
+      Object.keys(fields).length ? fields : undefined,
+    );
+  }
   return data;
 }
 
