@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getAuthHeader, fetchWithAuth } from "@/services/auth";
+import { RecentActivity } from "@/components/dashboard/RecentActivity";
 
 const BASE_URL = import.meta.env.VITE_API_URL as string;
 const MONTHS_ES = [
@@ -365,13 +366,6 @@ export function DashboardPage() {
       actual: s.quantity,
     }));
 
-  const actividades: {
-    icon: string;
-    color: string;
-    bg: string;
-    desc: string;
-    time: string;
-  }[] = [];
 
   return (
     <AppLayout activeNav="dashboard">
@@ -700,33 +694,7 @@ export function DashboardPage() {
 
           {/* Actividad reciente */}
           <SectionCard title="Actividad reciente">
-            <ul className="divide-y divide-border">
-              {actividades.map((a, i) => (
-                <li key={i} className="flex items-start gap-3 px-5 py-2.5">
-                  <div
-                    className={cn(
-                      "w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5",
-                      a.bg,
-                    )}
-                  >
-                    <Icon
-                      name={a.icon}
-                      size={13}
-                      strokeWidth={2}
-                      className={a.color}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground leading-snug">
-                      {a.desc}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {a.time}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <RecentActivity />
           </SectionCard>
         </div>
       </div>
