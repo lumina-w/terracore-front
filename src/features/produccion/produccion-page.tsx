@@ -549,9 +549,16 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
 
 // ── ProductoPill ───────────────────────────────────────────────────────────────
 function ProductoPill({ value }: { value: string }) {
+  const c = prodColorFor(value)
   return (
-    <span className="inline-flex items-center gap-1.5 px-[10px] py-[3px] rounded-full border border-border text-xs font-medium text-muted-foreground bg-card whitespace-nowrap">
-      <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: prodColorFor(value) }} />
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap"
+      style={{
+        background: `color-mix(in oklch, ${c} 18%, white)`,
+        color: c,
+        borderColor: `color-mix(in oklch, ${c} 35%, white)`,
+      }}
+    >
       {value}
     </span>
   )
@@ -792,10 +799,12 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
 // ── FilterPopover ──────────────────────────────────────────────────────────────
 const inputCls = 'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]'
 
-function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose }: {
+function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose, rect }: {
   colLabel: string; kind: FilterKind; options?: string[]
   value: ColFilterVal; onChange: (v: ColFilterVal) => void; onClose: () => void
+  rect: DOMRect
 }) {
+  const pos = { top: rect.bottom + 6, left: rect.left }
   const foot = (onClear: () => void) => (
     <div className="flex justify-between border-t border-border pt-2 mt-1">
       <button onClick={onClear} className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
@@ -806,11 +815,11 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose 
       </button>
     </div>
   )
-  const box = 'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
+  const box = 'fixed z-[200] min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
   const ttl = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
 
   if (kind === 'text') return (
-    <div className={box}>
+    <div className={box} style={pos}>
       <p className={ttl}>Contiene</p>
       <input autoFocus placeholder="Filtrar…" value={(value as string) || ''}
         onChange={e => onChange(e.target.value)} className={inputCls} />
@@ -821,7 +830,7 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose 
   if (kind === 'range') {
     const v = (value as RangeFilter) || { min: '', max: '' }
     return (
-      <div className={box}>
+      <div className={box} style={pos}>
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
           <input type="number" placeholder="Mín" value={v.min}
@@ -837,7 +846,7 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose 
   if (kind === 'daterange') {
     const v = (value as DateRangeFilter) || { from: '', to: '' }
     return (
-      <div className={box} style={{ minWidth: 200 }}>
+      <div className={box} style={{ ...pos, minWidth: 200 }}>
         <p className={ttl}>Rango de fechas</p>
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-col gap-1">
@@ -858,7 +867,7 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose 
   const sel = Array.isArray(value) ? value : []
   const toggle = (opt: string) => onChange(sel.includes(opt) ? sel.filter(s => s !== opt) : [...sel, opt])
   return (
-    <div className={box}>
+    <div className={box} style={pos}>
       <p className={ttl}>{colLabel}</p>
       <div className="max-h-60 overflow-y-auto flex flex-col">
         {options.map(opt => (
@@ -884,6 +893,15 @@ interface ThSortableProps {
 function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOpts, filterValue, onFilterChange, openFilter, setOpenFilter, numeric, className }: ThSortableProps) {
   const isActive = sortKey === col
   const open = openFilter === col
+  const filterBtnRef = useRef<HTMLButtonElement>(null)
+  const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
+
+  useEffect(() => {
+    if (open && filterBtnRef.current) {
+      setFilterRect(filterBtnRef.current.getBoundingClientRect())
+    }
+  }, [open])
+
   const hasFilter = filterKind && (
     (filterKind === 'text' && !!filterValue) ||
     (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
@@ -893,7 +911,7 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
 
   return (
     <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left', className)}>
-      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
+      <div className="inline-flex items-center gap-1 px-4 py-3.5">
         <button onClick={() => onSort(col)}
           className={cn(
             'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
@@ -906,7 +924,7 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
           </span>
         </button>
         {filterKind && (
-          <button onClick={e => { e.stopPropagation(); setOpenFilter(open ? null : col) }}
+          <button ref={filterBtnRef} onClick={e => { e.stopPropagation(); setOpenFilter(open ? null : col) }}
             aria-label={`Filtrar ${label}`}
             className={cn(
               'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
@@ -915,9 +933,11 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
             <Icon name="filter" size={13} strokeWidth={1.8} />
           </button>
         )}
-        {open && (
+        {open && filterRect && createPortal(
           <FilterPopover colLabel={label} kind={filterKind!} options={filterOpts}
-            value={filterValue} onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)} />
+            value={filterValue} onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)}
+            rect={filterRect} />,
+          document.body
         )}
       </div>
     </th>
@@ -1446,7 +1466,7 @@ function ProduccionContent() {
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToast({ text, kind })
-    toastTimerRef.current = setTimeout(() => setToast(null), 3500)
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000)
   }
 
   useEffect(() => { setPage(1) }, [query, colFilters])
@@ -1492,7 +1512,10 @@ function ProduccionContent() {
 
     Object.entries(colFilters).forEach(([col, val]) => {
       if (val == null || val === '' || (Array.isArray(val) && !val.length)) return
-      if (['id', 'insumos', 'responsable', 'notas'].includes(col)) {
+      if (col === 'insumos') {
+        const v = String(val).toLowerCase()
+        rows = rows.filter(r => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
+      } else if (['id', 'responsable', 'notas'].includes(col)) {
         const v = String(val).toLowerCase()
         rows = rows.filter(r => String((r as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
       } else if (col === 'producto') {
@@ -1518,6 +1541,13 @@ function ProduccionContent() {
 
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
+        if (sortKey === 'insumos') {
+          const as_ = formatSupplies(a.suppliesUsed).toLowerCase()
+          const bs_ = formatSupplies(b.suppliesUsed).toLowerCase()
+          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
+          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
+          return 0
+        }
         const av = (a as Record<string, unknown>)[sortKey]
         const bv = (b as Record<string, unknown>)[sortKey]
         if (['cantidad', 'horas'].includes(sortKey)) {
@@ -1874,8 +1904,8 @@ function ProduccionContent() {
         </div>
       </div>
 
-      {/* Mobile filters (< md) */}
-      <div className="md:hidden space-y-2">
+      {/* Mobile filters (< lg) */}
+      <div className="lg:hidden space-y-2">
         <div className="flex flex-wrap gap-1.5 items-center">
           <span className="text-xs text-primary font-bold mr-0.5">Producto:</span>
           {PRODUCTOS_BASE.map(p => {
@@ -1962,9 +1992,9 @@ function ProduccionContent() {
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden flex-1 min-h-0 overflow-auto space-y-3">
+      <div className="lg:hidden flex-1 min-h-0 overflow-auto grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
         {filtered.length === 0 && (
-          <div className="py-12 px-5 text-center text-sm text-muted-foreground">
+          <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
             <p>No hay lotes que coincidan con los filtros actuales.</p>
             {hasFilter && (
@@ -2022,17 +2052,19 @@ function ProduccionContent() {
             </div>}
           </div>
         ))}
-        <Pagination
-          total={filtered.length}
-          pageSize={pageSize}
-          page={page}
-          onPage={setPage}
-          onPageSize={setPageSize}
-        />
+        <div className="col-span-full">
+          <Pagination
+            total={filtered.length}
+            pageSize={pageSize}
+            page={page}
+            onPage={setPage}
+            onPageSize={setPageSize}
+          />
+        </div>
       </div>
 
-      {/* Table — hidden on mobile */}
-      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      {/* Table — hidden on mobile/tablet */}
+      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
             <thead>
@@ -2333,7 +2365,7 @@ function ProduccionContent() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div className={cn(
             'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
             toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',

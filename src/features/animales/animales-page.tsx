@@ -35,6 +35,26 @@ type ModalState =
 
 const TODAY = new Date().toISOString().split('T')[0]
 const TIPOS = ["Bovino", "Porcino", "Ovino", "Caprino", "Equino", "Avícola", "Otro"];
+
+const TIPO_PREFIX: Record<string, string> = {
+  'Bovino':  'BOV',
+  'Porcino': 'POR',
+  'Ovino':   'OVI',
+  'Caprino': 'CAP',
+  'Equino':  'EQU',
+  'Avícola': 'AVI',
+  'Otro':    'OTR',
+}
+
+function nextAnimalId(tipo: string, existing: Animal[]): string {
+  const prefix = TIPO_PREFIX[tipo] ?? tipo.slice(0, 3).toUpperCase()
+  const re = new RegExp(`^${prefix}-(\\d+)$`)
+  const max = existing.reduce((m, a) => {
+    const match = a.id.match(re)
+    return match ? Math.max(m, parseInt(match[1], 10)) : m
+  }, 0)
+  return `${prefix}-${String(max + 1).padStart(3, '0')}`
+}
 const SALUDES: Animal["salud"][] = [
   "Saludable",
   "En tratamiento",
@@ -599,6 +619,7 @@ interface AnimalFormProps {
   title: string;
   sub: string;
   initial?: Animal;
+  existingAnimals?: Animal[];
   onCancel: () => void;
   onSave: (a: Animal) => void;
   ubicaciones?: string[];
@@ -609,6 +630,7 @@ function AnimalForm({
   title,
   sub,
   initial,
+  existingAnimals = [],
   onCancel,
   onSave,
   ubicaciones = [],
@@ -618,7 +640,7 @@ function AnimalForm({
     initial
       ? { ...initial, peso: String(initial.peso), purchase_price: String(initial.purchase_price ?? ''), note: initial.note ?? "" }
       : {
-          id: "",
+          id: nextAnimalId("Porcino", existingAnimals),
           nombre: "",
           tipo: "Porcino",
           raza: "",
@@ -633,6 +655,10 @@ function AnimalForm({
   const initialRef = useRef(d)
   const set = (k: keyof AnimalDraft, v: string) =>
     setD((prev) => ({ ...prev, [k]: v }));
+
+  const setTipo = (tipo: string) =>
+    setD((prev) => ({ ...prev, tipo, id: initial ? prev.id : nextAnimalId(tipo, existingAnimals) }))
+
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
   const valid = initial
     ? isDirty
@@ -651,7 +677,12 @@ function AnimalForm({
   );
 
   const enumSelect = (key: keyof AnimalDraft, opts: string[]) => (
-    <CustomSelect value={d[key]} options={opts} onChange={(v) => set(key, v)} triggerCls={fieldCls} />
+    <CustomSelect
+      value={d[key]}
+      options={opts}
+      onChange={(v) => key === 'tipo' ? setTipo(v) : set(key, v)}
+      triggerCls={fieldCls}
+    />
   );
 
   return (
@@ -668,10 +699,9 @@ function AnimalForm({
           {field(
             "ID",
             <input
-              className={fieldCls}
-              placeholder="POR-009"
+              className={cn(fieldCls, "bg-muted cursor-not-allowed font-mono text-muted-foreground")}
               value={d.id}
-              onChange={(e) => set("id", e.target.value.toUpperCase())}
+              readOnly
             />, true
           )}
           {field(
@@ -729,11 +759,11 @@ function AnimalForm({
               onChange={(e) => set("purchase_price", e.target.value.replace(/\D/g, ''))}
             />,
           )}
-          <div className="flex flex-col gap-1.5 col-span-2">
+          <div className="flex flex-col gap-1.5">
             <label className={labelCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
-              rows={3}
+              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+              rows={1}
               maxLength={500}
               placeholder="Observaciones sobre este animal…"
               value={d.note}
@@ -1583,7 +1613,7 @@ function AnimalesContent() {
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
-    setTimeout(() => setToast(null), 2400);
+    setTimeout(() => setToast(null), 3000);
   };
 
   const setColFilter = (col: string, val: ColFilterVal) =>
@@ -2330,6 +2360,7 @@ function AnimalesContent() {
                       : "Modifica los campos y guarda los cambios."
                   }
                   initial={modal.kind === "edit" ? modal.row : undefined}
+                  existingAnimals={modal.kind === "new" ? data : undefined}
                   ubicaciones={ubicaciones}
                   razas={razas}
                   onCancel={() => setModal(null)}
@@ -2474,8 +2505,8 @@ function AnimalesContent() {
                 maxLength={500}
                 value={editNoteText}
                 onChange={(e) => { setEditNoteText(e.target.value); setNoteError(null); }}
-                rows={5}
-                className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
+                rows={1}
+                className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
                 placeholder="Escribí una nota sobre este animal…"
               />
               <div className="flex items-center justify-between">
@@ -2498,7 +2529,7 @@ function AnimalesContent() {
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (
-        <div className="fixed right-4 bottom-4 sm:right-6 sm:bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
           <div
             className={cn(
               "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up",

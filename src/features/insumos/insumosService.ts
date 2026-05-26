@@ -134,15 +134,19 @@ function formatDisplayName(raw: string | null): string | null {
   return raw.split('@')[0]
 }
 
+const KNOWN_REASONS = ['inventario_inicial', 'ajuste_manual', 'vacuna_registrada', 'produccion_registrada']
+
 function movementFromBackend(m: BackendStockMovement): StockMovement {
+  const rawNota = m.nota ? m.nota.trim() : ''
+  const notaIsReason = KNOWN_REASONS.includes(rawNota)
   return {
     id:               m.id,
     tipo:             m.tipo,
     cantidad:         Number(m.cantidad),
     cantidadAnterior: Number(m.cantidad_anterior),
     cantidadNueva:    Number(m.cantidad_nueva),
-    nota:             m.nota,
-    reason:           m.reason,
+    nota:             notaIsReason ? '' : rawNota,
+    reason:           m.reason || (notaIsReason ? rawNota : undefined),
     userName:         formatDisplayName(m.user_name),
     userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
     createdAt:        m.created_at,

@@ -1040,7 +1040,6 @@ function UsuariosContent() {
     text: string;
     kind: "ok" | "error";
   } | null>(null);
-  const [filtersOpen, setFilters] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000);
@@ -1049,7 +1048,7 @@ function UsuariosContent() {
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
-    setTimeout(() => setToast(null), 2400);
+    setTimeout(() => setToast(null), 3000);
   };
 
   const filtered = useMemo(() => {
@@ -1240,7 +1239,7 @@ function UsuariosContent() {
   ];
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6 flex flex-col h-full">
+    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {/* Filter popover backdrop */}
       {openFilter && (
         <div
@@ -1259,27 +1258,16 @@ function UsuariosContent() {
             Gestiona el equipo que tiene acceso a TerraCore.
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
-          <Button
-            variant="secondary"
-            size="md"
-            className="w-full justify-center sm:w-auto"
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent("tc:open-profile"))
-            }
-          >
-            Mi perfil
-          </Button>
-          <Button
-            variant="primary"
-            size="md"
-            iconLeft={<Icon name="plus" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => guard(() => setModal({ kind: "new" }))}
-          >
-            Invitar usuario
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          size="md"
+          className="w-full justify-center sm:w-auto"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("tc:open-profile"))
+          }
+        >
+          Mi perfil
+        </Button>
       </div>
 
       {/* KPI strip */}
@@ -1309,40 +1297,43 @@ function UsuariosContent() {
         ))}
       </div>
 
-      {/* Filter bar */}
-      <div className="space-y-2 md:space-y-0">
-        <div className="flex items-center justify-between md:hidden">
-          <span className="text-sm text-muted-foreground">
-            {filtered.length} usuarios
-          </span>
-          <button
-            onClick={() => setFilters((f) => !f)}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border transition-colors duration-[120ms] cursor-pointer",
-              filtersOpen || hasFilter
-                ? "bg-accent-50 border-accent-200 text-accent-700"
-                : "bg-card border-border text-muted-foreground hover:bg-muted",
-            )}
-          >
-            <Icon name="filter" size={13} />
-            Filtros
-            {hasFilter && (
-              <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-            )}
-          </button>
-        </div>
-        <div
-          className={cn(
-            "gap-3.5 md:grid md:grid-cols-[1fr_200px_200px]",
-            filtersOpen ? "grid grid-cols-1" : "hidden md:grid",
-          )}
-        >
+      {/* ── Sticky search + table ─────────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      {/* Search + actions */}
+      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
+        <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[500px]">
           <Input
             iconLeft={<Icon name="search" size={16} />}
             placeholder="Buscar por nombre, correo, rol…"
             value={query}
             onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
           />
+        </div>
+        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+          <Button
+            variant="secondary"
+            size="md"
+            iconLeft={<Icon name="x" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={!hasFilter}
+            onClick={clearAll}
+          >
+            <span className="hidden sm:inline">Limpiar filtros</span>
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            iconLeft={<Icon name="plus" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            onClick={() => guard(() => setModal({ kind: "new" }))}
+          >
+            <span className="hidden sm:inline">Invitar usuario</span>
+          </Button>
+        </div>
+      </div>
+      {/* Role + status filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-[200px]">
           <SelectNative
             value={rolFilter}
             onChange={setRolFilter}
@@ -1352,6 +1343,8 @@ function UsuariosContent() {
               ...ROLES.map((r) => ({ value: r, label: r })),
             ]}
           />
+        </div>
+        <div className="w-[200px]">
           <SelectNative
             value={estadoFilter}
             onChange={setEstado}
@@ -1448,10 +1441,10 @@ function UsuariosContent() {
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden h-full flex flex-col">
-        <div className="overflow-x-auto flex-1 overflow-y-auto">
+      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-[35]">
               <tr>
                 <ThSortable
                   col="id"
@@ -1620,6 +1613,7 @@ function UsuariosContent() {
           )}
         </div>
       </div>
+      </div>{/* end sticky section */}
 
       {/* Modals */}
       {modal &&
@@ -1741,7 +1735,7 @@ function UsuariosContent() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div
             className={cn(
               "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white",

@@ -12,7 +12,7 @@ export function PlanBlockedToast() {
     if (blocked) {
       setMsg(blocked)
       navigate(location.pathname, { replace: true, state: {} })
-      const t = setTimeout(() => setMsg(null), 4000)
+      const t = setTimeout(() => setMsg(null), 3000)
       return () => clearTimeout(t)
     }
   }, [location.state])
@@ -21,7 +21,7 @@ export function PlanBlockedToast() {
   return (
     <div
       role="alert"
-      className="fixed bottom-4 right-4 z-[500] bg-red-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 pointer-events-none animate-tc-fade-up"
+      className="fixed top-4 right-4 z-[500] bg-red-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 pointer-events-none animate-tc-fade-up"
     >
       <Icon name="triangle-alert" size={16} />
       {msg}

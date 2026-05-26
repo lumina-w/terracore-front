@@ -475,8 +475,8 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
           <div className="col-span-2 flex flex-col gap-1.5">
             <label className={lblCls}>Notas</label>
             <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card resize-none transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
-              rows={3} placeholder="Observaciones opcionales…"
+              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card resize-none transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring field-sizing-content min-h-9.5"
+              rows={1} placeholder="Observaciones opcionales…"
               value={d.notas} onChange={e => set('notas', e.target.value)}
             />
           </div>
@@ -516,10 +516,9 @@ function HerramientasContent() {
   const [sortDir, setSortDir]         = useState<'asc' | 'desc'>('asc')
   const [modal, setModal]             = useState<ModalState | null>(null)
   const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
+    setToast({ text, kind }); setTimeout(() => setToast(null), 3000)
   }
 
   useEffect(() => { setPage(1) }, [query, condFilter, costoMin, costoMax])
@@ -596,95 +595,60 @@ function HerramientasContent() {
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* Page header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
-          {canWrite && (
-          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => guard(() => setModal({ kind: 'import' }))}>
-            Importar CSV
-          </Button>
-          )}
-          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => {
-              if (isBlocked) { setBlockModal(true); return }
-              if (!canExport) {
-                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
-                return
-              }
-              triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-              showToast(`Exportadas ${filtered.length} filas a CSV`)
-            }}>
-            CSV
-          </Button>
-          {/* Mobile: import + export en 2 columnas */}
-          <div className="grid grid-cols-2 gap-2 sm:hidden">
-            {canWrite && (
-              <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-                className="justify-center"
-                onClick={() => guard(() => setModal({ kind: 'import' }))}>
-                Importar
-              </Button>
-            )}
-            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
-              className={cn('justify-center', !canWrite && 'col-span-2')}
-              onClick={() => {
-                if (isBlocked) { setBlockModal(true); return }
-                if (!canExport) {
-                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
-                  return
-                }
-                triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-                showToast(`Exportadas ${filtered.length} filas a CSV`)
-              }}>
-              Exportar
-            </Button>
-          </div>
-          {canWrite && (
-          <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => guard(() => setModal({ kind: 'new' }))}>
-            Nueva herramienta
-          </Button>
-          )}
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
       </div>
 
-      {/* Filter bar */}
-      <div className="space-y-2 md:space-y-0">
-        {/* Mobile toggle */}
-        <div className="flex items-center justify-between md:hidden">
-          <span className="text-sm text-muted-foreground">{filtered.length} herramientas</span>
-          <button
-            onClick={() => setFiltersOpen(f => !f)}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border transition-colors duration-[120ms] cursor-pointer',
-              filtersOpen || hasFilter
-                ? 'bg-accent-50 border-accent-200 text-accent-700'
-                : 'bg-card border-border text-muted-foreground hover:bg-muted',
-            )}
-          >
-            <Icon name="filter" size={13} />
-            Filtros
-            {hasFilter && <span className="w-1.5 h-1.5 rounded-full bg-accent" />}
-          </button>
-        </div>
-        {/* Filter inputs */}
-        <div className={cn(
-          'gap-3.5 md:grid md:grid-cols-[1fr_240px]',
-          filtersOpen ? 'grid grid-cols-1' : 'hidden md:grid',
-        )}>
+      {/* ── Sticky search + table ──────────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      {/* Search + actions */}
+      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
+        <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[400px]">
           <Input
             iconLeft={<Icon name="search" size={16} />}
             placeholder="Buscar herramienta, condición o notas…"
             value={query}
             onChange={e => setQuery((e.target as HTMLInputElement).value)}
           />
+        </div>
+        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+          {canWrite && (
+            <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => guard(() => setModal({ kind: 'import' }))}>
+              <span className="hidden sm:inline">Importar CSV</span>
+            </Button>
+          )}
+          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={filtered.length === 0}
+            onClick={() => {
+              if (isBlocked) { setBlockModal(true); return }
+              if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+              showToast(`Exportadas ${filtered.length} filas a CSV`)
+            }}>
+            <span className="hidden sm:inline">Exportar CSV</span>
+          </Button>
+          <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={!hasFilter}
+            onClick={clearAll}>
+            <span className="hidden sm:inline">Limpiar filtros</span>
+          </Button>
+          {canWrite && (
+            <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => guard(() => setModal({ kind: 'new' }))}>
+              <span className="hidden sm:inline">Nueva herramienta</span>
+            </Button>
+          )}
+        </div>
+      </div>
+      {/* Condition + cost filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-[200px]">
           <SelectNative value={condFilter} onChange={setCond} className="h-9"
             options={[
               { value: 'all', label: 'Todas las condiciones' },
@@ -692,7 +656,7 @@ function HerramientasContent() {
             ]}
           />
         </div>
-        <div className="flex items-center gap-2 mt-2 md:mt-2">
+        <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
           <input
             type="number" min="0" placeholder="Mín"
@@ -768,10 +732,10 @@ function HerramientasContent() {
       </div>
 
       {/* Table — hidden on mobile */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-[35]">
               <tr>
                 <ThSortable col="nombre"              label="Nombre"               {...thProps} filterKind="text"      filterValue={colFilters['nombre']             ?? null} />
                 <ThSortable col="condicion"           label="Condición"            {...thProps} filterKind="multi"     filterOpts={CONDICIONES} filterValue={colFilters['condicion']          ?? null} />
@@ -854,6 +818,7 @@ function HerramientasContent() {
           onPageSize={setPageSize}
         />
       </div>
+      </div>{/* end sticky section */}
 
       {/* Modals */}
       {modal && createPortal(
@@ -937,7 +902,7 @@ function HerramientasContent() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div className={cn(
             'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
             toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',

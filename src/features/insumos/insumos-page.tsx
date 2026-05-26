@@ -496,18 +496,18 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
           {row('ID',              <input className={fldCls} placeholder="INS-016" value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />, true)}
           {row('Nombre',          <input className={fldCls} placeholder="Ej. Concentrado 18%" value={d.nombre} onChange={e => set('nombre', e.target.value)} />, true)}
-          {row('Categoría',       sel('categoria', CATEGORIAS), true)}
-          {row('Unidad',          sel('unidad', UNIDADES), true)}
           {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => set('cantidad', e.target.value)} />, true)}
+          {row('Unidad',          sel('unidad', UNIDADES), true)}
+          {row('Categoría',       sel('categoria', CATEGORIAS), true)}
           {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />, true)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />)}
-          {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />)}
           {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />)}
-          <div className="col-span-2 flex flex-col gap-1.5">
+          {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />)}
+          <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
-              rows={3} maxLength={500} placeholder="Observaciones sobre este insumo…"
+              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+              rows={1} maxLength={500} placeholder="Observaciones sobre este insumo…"
               value={d.nota} onChange={e => set('nota', e.target.value)}
             />
             <span className="text-xs text-muted-foreground text-right">{d.nota.length}/500</span>
@@ -662,8 +662,8 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                     <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadAnterior}</td>
                     <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadNueva}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[m.reason ?? ''] ?? m.reason ?? '—'}</td>
-                    <td className="py-2.5 text-muted-foreground max-w-[180px] truncate" title={m.nota}>{m.nota || '—'}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] || '—'}</td>
+                    <td className="py-2.5 text-muted-foreground max-w-[180px] truncate" title={m.nota ?? undefined}>{(m.nota && !STOCK_REASON_LABELS[m.nota.trim()]) ? m.nota : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -685,9 +685,9 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span>{m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}</span>
                     {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {m.reason && <span>· {STOCK_REASON_LABELS[m.reason] ?? m.reason}</span>}
+                    {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] && <span>· {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()]}</span>}
                   </div>
-                  {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
+                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>
               ))}
             </div>
@@ -1047,10 +1047,10 @@ function MovimientosTab() {
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums">{m.cantidad}</td>
                       <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadAnterior}</td>
                       <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadNueva}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[m.reason ?? ''] ?? m.reason ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] || '—'}</td>
                       <td className="px-4 py-2.5 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground text-xs">{fmtDateTime(m.createdAt)}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate" title={m.nota}>{m.nota || '—'}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate" title={m.nota ?? undefined}>{(m.nota && !STOCK_REASON_LABELS[m.nota.trim()]) ? m.nota : '—'}</td>
                     </tr>
                   ))
                 }
@@ -1080,9 +1080,9 @@ function MovimientosTab() {
                     <span className="font-mono text-muted-foreground/70">{m.supplyCode}</span>
                     <span>{m.cantidadAnterior} → {m.cantidadNueva}</span>
                     {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {m.reason && <span>· {STOCK_REASON_LABELS[m.reason] ?? m.reason}</span>}
+                    {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] && <span>· {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()]}</span>}
                   </div>
-                  {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
+                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>
               ))
             }
@@ -1128,7 +1128,7 @@ function InsumosContent() {
   useEffect(() => { setPage(1) }, [query, colFilters])
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
+    setToast({ text, kind }); setTimeout(() => setToast(null), 3000)
   }
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
@@ -1765,8 +1765,8 @@ function InsumosContent() {
                   </div>
                   <div className="px-6 py-5 flex-1">
                     <textarea
-                      className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
-                      rows={5} maxLength={500} autoFocus
+                      className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+                      rows={1} maxLength={500} autoFocus
                       placeholder="Observaciones sobre este insumo…"
                       value={noteText} onChange={e => setNoteText(e.target.value)}
                     />
@@ -1793,7 +1793,7 @@ function InsumosContent() {
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div className={cn('flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white', toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800')}>
             <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
             {toast.text}

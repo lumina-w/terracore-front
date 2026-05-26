@@ -538,8 +538,8 @@ function HistorialTab({
   const hasFilter = !!(q || resFilter || anmFilter || costoMin !== '' || costoMax !== '');
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+    <div className="flex flex-col gap-4 h-full">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 shrink-0">
         <Input
           iconLeft={<Icon name="search" size={16} />}
           placeholder="Buscar por animal, vacuna o veterinario…"
@@ -569,7 +569,7 @@ function HistorialTab({
           />
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <span className="text-xs text-muted-foreground whitespace-nowrap">Costo tratam.:</span>
         <input
           type="number" min="0" placeholder="Mín"
@@ -689,10 +689,10 @@ function HistorialTab({
       </div>
 
       {/* Desktop table — hidden below lg */}
-      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-[35]">
               <tr>
                 <th className={thCls} onClick={() => onSort("animal")}>
                   Animal
@@ -1336,7 +1336,7 @@ function SaludContent() {
 
   function showToast(text: string, kind: "ok" | "error" = "ok") {
     setToast({ text, kind });
-    setTimeout(() => setToast(null), 2400);
+    setTimeout(() => setToast(null), 3000);
   }
 
   const expiredCount = data.filter((r) => {
@@ -1386,9 +1386,9 @@ function SaludContent() {
       {/* Alert strip */}
       <AlertStrip historial={data} />
 
-      {/* Tab nav + content */}
-      <div>
-        <div className="flex border-b border-border mb-6 overflow-x-auto">
+      {/* ── Sticky tabs + content ─────────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-8 px-4 md:px-8 pb-4 md:pb-8 flex flex-col h-[calc(100svh-3.5rem)] overflow-hidden">
+        <div className="flex border-b border-border mb-6 overflow-x-auto shrink-0">
           <button
             className={tabCls("alertas")}
             onClick={() => setTab("alertas")}
@@ -1417,9 +1417,11 @@ function SaludContent() {
           </button>
         </div>
 
-        <div key={tab} className="animate-tc-fade-up">
+        <div key={tab} className="animate-tc-fade-up flex-1 min-h-0 overflow-hidden">
           {tab === "alertas" && (
-            <AlertasTab historial={data} animals={animales} />
+            <div className="h-full overflow-y-auto">
+              <AlertasTab historial={data} animals={animales} />
+            </div>
           )}
           {tab === "historial" && (
             <HistorialTab
@@ -1432,10 +1434,12 @@ function SaludContent() {
             />
           )}
           {tab === "por-animal" && (
-            <PorAnimalTab historial={data} animals={animales} />
+            <div className="h-full overflow-y-auto">
+              <PorAnimalTab historial={data} animals={animales} />
+            </div>
           )}
         </div>
-      </div>
+      </div>{/* end sticky section */}
 
       {/* Modals */}
       {modal && createPortal(
@@ -1538,7 +1542,7 @@ function SaludContent() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div
             className={cn(
               "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white",
