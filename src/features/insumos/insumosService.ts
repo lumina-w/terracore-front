@@ -152,11 +152,18 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
 export type GlobalMovement = StockMovement & { supplyName: string; supplyCode: string }
 
 export const StockReason = {
-  INVENTARIO_INICIAL:    "Inventario inicial",
-  AJUSTE_MANUAL:         "Ajuste manual",
-  VACUNA_REGISTRADA:     "Vacuna registrada",
-  PRODUCCION_REGISTRADA: "Producción registrada",
+  INVENTARIO_INICIAL:    "inventario_inicial",
+  AJUSTE_MANUAL:         "ajuste_manual",
+  VACUNA_REGISTRADA:     "vacuna_registrada",
+  PRODUCCION_REGISTRADA: "produccion_registrada",
 } as const
+
+export const STOCK_REASON_LABELS: Record<string, string> = {
+  inventario_inicial:    "Inventario inicial",
+  ajuste_manual:         "Ajuste manual",
+  vacuna_registrada:     "Vacuna registrada",
+  produccion_registrada: "Producción registrada",
+}
 export type StockReason = typeof StockReason[keyof typeof StockReason]
 
 export async function adjustStock(

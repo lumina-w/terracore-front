@@ -1228,9 +1228,13 @@ function VacunaForm({
               </span>
             </div>
           ) : (
-            <div className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed flex items-center')}>
-              {vets.find(v => v._uuid === d.veterinario)?.nombre || '—'}
-            </div>
+            <input
+              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
+              type="text"
+              value={vets.find(v => v._uuid === d.veterinario)?.nombre || ''}
+              disabled
+              readOnly
+            />
           ))}
           {row(
             "Resultado",

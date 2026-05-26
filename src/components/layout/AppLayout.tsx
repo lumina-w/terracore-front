@@ -99,7 +99,7 @@ export function AppLayout({
           <TrialBanner status={tenantStatus} />
         )}
 
-        <main className={`flex-1 relative${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}>
+        <main className={`flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}>
           {isAdmin && tenantStatus?.trial_expired && (
             <div className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm">

@@ -52,9 +52,10 @@ export interface BatchDetailModalProps {
   onClose: () => void
   onEdit?: (batch: LoteProd) => void
   onDelete?: (batchId: string) => void
+  resolveUser?: (uuid: string) => string
 }
 
-export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete }: BatchDetailModalProps) {
+export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete, resolveUser }: BatchDetailModalProps) {
   useEffect(() => {
     if (!isOpen) return
     const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -112,7 +113,7 @@ export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete }: B
                 </span>
               }
             />
-            <InfoRow label="Responsable" value={batch.responsable || '—'} />
+            <InfoRow label="Responsable" value={resolveUser ? resolveUser(batch.responsable ?? '') : (batch.responsable || '—')} />
             <InfoRow
               label="Horas trabajadas"
               value={batch.horas != null ? `${batch.horas} h` : '—'}

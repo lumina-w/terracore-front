@@ -933,14 +933,14 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
   const today = new Date().toISOString().slice(0, 10)
   const [draft, setDraft] = useState<LoteDraft>(() => initial
     ? {
-        id: initial.id, fecha: initial.fecha, producto: initial.producto,
-        cantidad: String(initial.cantidad), unidad: initial.unidad,
-        supplies: initial.suppliesUsed.length > 0
-          ? initial.suppliesUsed.map(s => ({ name: s.name, quantity: String(s.quantity), unit: s.unit }))
+        id: initial.id ?? '', fecha: initial.fecha ?? today, producto: initial.producto ?? 'Leche',
+        cantidad: String(initial.cantidad ?? ''), unidad: initial.unidad ?? '',
+        supplies: (initial.suppliesUsed ?? []).length > 0
+          ? (initial.suppliesUsed ?? []).map(s => ({ name: s.name ?? '', quantity: String(s.quantity ?? ''), unit: s.unit ?? '' }))
           : [{ name: '', quantity: '', unit: '' }],
-        responsable: initial.responsable,
+        responsable: initial.responsable ?? '',
         horas: initial.horas != null ? String(initial.horas) : '',
-        notas: initial.notas,
+        notas: initial.notas ?? '',
       }
     : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [{ name: '', quantity: '', unit: '' }], responsable: isAdmin ? '' : currentUserId, horas: '', notas: '' })
   const initialRef = useRef(draft)
@@ -956,6 +956,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
     const prefix = PROD_PREFIX[draft.producto] ?? (draft.producto.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase() || 'LOT')
     set('id', draft.fecha ? `${prefix}-${draft.fecha}` : prefix)
   }, [draft.producto, draft.fecha]) // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
   const noOverStock = draft.supplies.every(s => {
@@ -999,9 +1000,13 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                   ]}
                   placeholder="— Seleccionar responsable —"
                 />
-              : <div className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed flex items-center')}>
-                  {teamUsers.find(u => u._uuid === draft.responsable)?.nombre || '—'}
-                </div>,
+              : <input
+                  className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
+                  type="text"
+                  value={teamUsers.find(u => u._uuid === draft.responsable)?.nombre ?? draft.responsable}
+                  disabled
+                  readOnly
+                />,
             true
           )}
           {/* Row 2: Producto | Fecha */}
@@ -1430,6 +1435,7 @@ function ProduccionContent() {
   const [modal, setModal]           = useState<ModalState | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
   const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const toastTimerRef                 = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [chartMode, setChartMode]     = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
   const [searchParams] = useSearchParams()
@@ -1438,7 +1444,9 @@ function ProduccionContent() {
   const [customTo, setCustomTo]     = useState('2026-04-28')
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    setToast({ text, kind })
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500)
   }
 
   useEffect(() => { setPage(1) }, [query, colFilters])
@@ -2096,7 +2104,7 @@ function ProduccionContent() {
                     <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
                     <span className="text-xs text-muted-foreground">{r.unidad}</span>
                   </td>
-                  <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.responsable || '—'}</td>
+                  <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{(teamUsers.find(u => u._uuid === r.responsable)?.nombre ?? r.responsable) || '—'}</td>
                   <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
                     <ExpandableSupplies supplies={r.suppliesUsed} />
                   </td>
@@ -2214,19 +2222,23 @@ function ProduccionContent() {
                     catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
                     setModal(null)
                     showToast(`Lote ${row.id || 'nuevo'} creado`)
-                    // Adjust stock after modal closed
-                    const suppliesWithQty = row.suppliesUsed.filter(s => Number(s.quantity) > 0)
-                    if (suppliesWithQty.length > 0) {
-                      const fresh = await getInsumos().catch(() => insumos)
-                      setInsumos(fresh)
-                      for (const s of suppliesWithQty) {
-                        const ins = fresh.find(x => x.nombre.trim() === s.name.trim())
-                        if (!ins) { showToast(`Insumo "${s.name}" no encontrado en inventario`, 'error'); continue }
-                        try {
-                          await adjustStock(ins._uuid, 'salida', Number(s.quantity), `Lote ${row.id || 'nuevo'}`, StockReason.PRODUCCION_REGISTRADA)
-                        } catch (e) { showToast(`Error stock ${s.name}: ${e instanceof Error ? e.message : String(e)}`, 'error') }
+                    try {
+                      const suppliesWithQty = row.suppliesUsed.filter(s => Number(s.quantity) > 0)
+                      if (suppliesWithQty.length > 0) {
+                        const fresh = await getInsumos().catch(() => insumos)
+                        setInsumos(fresh)
+                        for (const s of suppliesWithQty) {
+                          const sName = (s.name ?? '').trim()
+                          const ins = fresh.find(x => (x.nombre ?? '').trim().toLowerCase() === sName.toLowerCase())
+                          if (!ins) { showToast(`Insumo "${sName}" no encontrado en inventario`, 'error'); continue }
+                          try {
+                            await adjustStock(ins._uuid, 'salida', Number(s.quantity), `Lote ${row.id || 'nuevo'}`, StockReason.PRODUCCION_REGISTRADA)
+                          } catch (adjErr) { showToast(`Error stock ${sName}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`, 'error') }
+                        }
+                        getInsumos().then(setInsumos).catch(() => {})
                       }
-                      getInsumos().then(setInsumos).catch(() => {})
+                    } catch (stockErr) {
+                      showToast(`Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`, 'error')
                     }
                   }}
                 />
@@ -2242,29 +2254,33 @@ function ProduccionContent() {
                   currentUserId={currentUserId}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
-                    const prevSupplies = modal.row.suppliesUsed
+                    const prevSupplies = modal.row.suppliesUsed ?? []
                     try { await update(row) }
                     catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
                     setModal(null)
                     showToast(`Lote ${row.id} actualizado`)
-                    // Compute supply delta and adjust stock after modal closed
-                    const oldMap = new Map(prevSupplies.map(s => [s.name.trim(), Number(s.quantity)]))
-                    const newMap = new Map(row.suppliesUsed.map(s => [s.name.trim(), Number(s.quantity)]))
-                    const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])]
-                    const toAdjust = allNames.filter(n => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0))
-                    if (toAdjust.length > 0) {
-                      const fresh = await getInsumos().catch(() => insumos)
-                      setInsumos(fresh)
-                      for (const name of toAdjust) {
-                        const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
-                        const ins = fresh.find(x => x.nombre.trim() === name)
-                        if (!ins) { showToast(`Insumo "${name}" no encontrado en inventario`, 'error'); continue }
-                        try {
-                          if (delta > 0) await adjustStock(ins._uuid, 'salida', delta, `Lote ${row.id}`, StockReason.PRODUCCION_REGISTRADA)
-                          else await adjustStock(ins._uuid, 'entrada', -delta, `Corrección lote ${row.id}`, StockReason.AJUSTE_MANUAL)
-                        } catch (e) { showToast(`Error stock ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error') }
+                    try {
+                      const nameOf = (s: { name: string }) => (s.name ?? '').trim()
+                      const oldMap = new Map(prevSupplies.map(s => [nameOf(s), Number(s.quantity)]))
+                      const newMap = new Map(row.suppliesUsed.map(s => [nameOf(s), Number(s.quantity)]))
+                      const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])].filter(Boolean)
+                      const toAdjust = allNames.filter(n => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0))
+                      if (toAdjust.length > 0) {
+                        const fresh = await getInsumos().catch(() => insumos)
+                        setInsumos(fresh)
+                        for (const name of toAdjust) {
+                          const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
+                          const ins = fresh.find(x => (x.nombre ?? '').trim().toLowerCase() === name.toLowerCase())
+                          if (!ins) { showToast(`Insumo "${name}" no encontrado en inventario`, 'error'); continue }
+                          try {
+                            if (delta > 0) await adjustStock(ins._uuid, 'salida', delta, `Lote ${row.id}`, StockReason.PRODUCCION_REGISTRADA)
+                            else await adjustStock(ins._uuid, 'entrada', -delta, `Corrección lote ${row.id}`, StockReason.AJUSTE_MANUAL)
+                          } catch (adjErr) { showToast(`Error stock ${name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`, 'error') }
+                        }
+                        getInsumos().then(setInsumos).catch(() => {})
                       }
-                      getInsumos().then(setInsumos).catch(() => {})
+                    } catch (stockErr) {
+                      showToast(`Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`, 'error')
                     }
                   }}
                 />
@@ -2303,6 +2319,7 @@ function ProduccionContent() {
           batch={selectedBatch}
           isOpen={!!selectedBatch}
           onClose={() => setSelectedBatch(null)}
+          resolveUser={uuid => teamUsers.find(u => u._uuid === uuid)?.nombre ?? uuid}
           onEdit={canWrite ? batch => { setSelectedBatch(null); guard(() => setModal({ kind: 'edit', row: batch })) } : undefined}
           onDelete={canDelete ? _uuid => {
             const row = selectedBatch

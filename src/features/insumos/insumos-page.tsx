@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
-import { importInsumos, adjustStock, getStockMovements, getAllStockMovements, StockReason } from '@/features/insumos/insumosService'
+import { importInsumos, adjustStock, getStockMovements, getAllStockMovements, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
@@ -241,8 +241,8 @@ function DatePickerInput({ value, onChange, max }: { value: string; onChange: (v
 }
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
-function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose, rect }: {
-  colLabel: string; kind: FilterKind; options?: string[]
+function FilterPopover({ colLabel, kind, options = [], optionLabels, value, onChange, onClose, rect }: {
+  colLabel: string; kind: FilterKind; options?: string[]; optionLabels?: Record<string, string>
   value: ColFilterVal; onChange: (v: ColFilterVal) => void; onClose: () => void
   rect: DOMRect | null
 }) {
@@ -310,7 +310,7 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
         <div className="max-h-52 overflow-y-auto flex flex-col">
           {options.map(opt => (
             <Checkbox key={opt} checked={sel.includes(opt)} onCheckedChange={() => toggle(opt)}
-              label={opt} className="px-2 py-1.5 rounded-md hover:bg-muted" />
+              label={optionLabels?.[opt] ?? opt} className="px-2 py-1.5 rounded-md hover:bg-muted" />
           ))}
         </div>
       </>
@@ -333,13 +333,13 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
 // ── ThSortable ─────────────────────────────────────────────────────────────
 interface ThSortableProps {
   col: string; label: string; sortKey: string | null; sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void; filterKind?: FilterKind; filterOpts?: string[]
+  onSort: (k: string) => void; filterKind?: FilterKind; filterOpts?: string[]; filterOptionLabels?: Record<string, string>
   filterValue: ColFilterVal; onFilterChange: (col: string, v: ColFilterVal) => void
   openFilter: string | null; setOpenFilter: (k: string | null) => void
   numeric?: boolean; className?: string
 }
 
-function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOpts, filterValue, onFilterChange, openFilter, setOpenFilter, numeric, className }: ThSortableProps) {
+function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOpts, filterOptionLabels, filterValue, onFilterChange, openFilter, setOpenFilter, numeric, className }: ThSortableProps) {
   const isActive = sortKey === col
   const open     = openFilter === col
   const hasFilter =
@@ -388,7 +388,7 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
                 <Icon name="filter" size={13} strokeWidth={1.8} />
               </button>
               {open && (
-                <FilterPopover colLabel={label} kind={filterKind} options={filterOpts}
+                <FilterPopover colLabel={label} kind={filterKind} options={filterOpts} optionLabels={filterOptionLabels}
                   value={filterValue} rect={filterRect}
                   onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)} />
               )}
@@ -406,8 +406,8 @@ type InsumoDraft = {
   unidad: string; proveedor: string; ultimaCompra: string; unit_cost: string; nota: string
 }
 
-function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
-  value: string; options: string[]; onChange: (v: string) => void; triggerCls?: string; placeholder?: string
+function CustomSelect({ value, options, onChange, triggerCls, placeholder, labelMap }: {
+  value: string; options: string[]; onChange: (v: string) => void; triggerCls?: string; placeholder?: string; labelMap?: Record<string, string>
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -435,7 +435,7 @@ function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
           open && 'border-primary ring-[3px] ring-ring',
           triggerCls,
         )}>
-        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>{value || placeholder || ''}</span>
+        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>{(value && labelMap?.[value]) || value || placeholder || ''}</span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} className="text-muted-foreground shrink-0 ml-2" />
       </button>
       {open && rect && createPortal(
@@ -451,7 +451,7 @@ function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
                   opt === value ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted',
                 )}>
                 <span className="w-[14px] shrink-0">{opt === value && <Icon name="check" size={13} className="text-primary" />}</span>
-                {opt}
+                {labelMap?.[opt] ?? opt}
               </button>
             ))}
           </div>
@@ -572,6 +572,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
             <CustomSelect
               value={reason}
               options={(Object.values(StockReason) as StockReason[]).filter(r => r !== StockReason.INVENTARIO_INICIAL)}
+              labelMap={STOCK_REASON_LABELS}
               onChange={v => setReason(v as StockReason)}
             />
           </div>
@@ -661,7 +662,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                     <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadAnterior}</td>
                     <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadNueva}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{m.reason ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[m.reason ?? ''] ?? m.reason ?? '—'}</td>
                     <td className="py-2.5 text-muted-foreground max-w-[180px] truncate" title={m.nota}>{m.nota || '—'}</td>
                   </tr>
                 ))}
@@ -684,7 +685,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span>{m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}</span>
                     {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {m.reason && <span>· {m.reason}</span>}
+                    {m.reason && <span>· {STOCK_REASON_LABELS[m.reason] ?? m.reason}</span>}
                   </div>
                   {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>
@@ -1019,7 +1020,7 @@ function MovimientosTab() {
                   <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range"     filterValue={colFilters['cantidad'] ?? null} numeric />
                   <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Anterior</th>
                   <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nuevo</th>
-                  <ThSortable col="motivo"   label="Motivo"   {...thProps} filterKind="multi"     filterOpts={Object.values(StockReason)} filterValue={colFilters['motivo'] ?? null} />
+                  <ThSortable col="motivo"   label="Motivo"   {...thProps} filterKind="multi"     filterOpts={Object.values(StockReason)} filterOptionLabels={STOCK_REASON_LABELS} filterValue={colFilters['motivo'] ?? null} />
                   <ThSortable col="usuario"  label="Usuario"  {...thProps} filterKind="text"      filterValue={colFilters['usuario']  ?? null} />
                   <ThSortable col="fecha"    label="Fecha"    {...thProps} filterKind="daterange" filterValue={colFilters['fecha']    ?? null} />
                   <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nota</th>
@@ -1046,7 +1047,7 @@ function MovimientosTab() {
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums">{m.cantidad}</td>
                       <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadAnterior}</td>
                       <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadNueva}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{m.reason ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[m.reason ?? ''] ?? m.reason ?? '—'}</td>
                       <td className="px-4 py-2.5 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground text-xs">{fmtDateTime(m.createdAt)}</td>
                       <td className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate" title={m.nota}>{m.nota || '—'}</td>
@@ -1079,7 +1080,7 @@ function MovimientosTab() {
                     <span className="font-mono text-muted-foreground/70">{m.supplyCode}</span>
                     <span>{m.cantidadAnterior} → {m.cantidadNueva}</span>
                     {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {m.reason && <span>· {m.reason}</span>}
+                    {m.reason && <span>· {STOCK_REASON_LABELS[m.reason] ?? m.reason}</span>}
                   </div>
                   {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>

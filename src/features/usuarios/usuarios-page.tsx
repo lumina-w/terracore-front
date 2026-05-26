@@ -1240,7 +1240,7 @@ function UsuariosContent() {
   ];
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
+    <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6 flex flex-col h-full">
       {/* Filter popover backdrop */}
       {openFilter && (
         <div
@@ -1448,8 +1448,8 @@ function UsuariosContent() {
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden h-full flex flex-col">
+        <div className="overflow-x-auto flex-1 overflow-y-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
