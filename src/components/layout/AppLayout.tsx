@@ -93,7 +93,7 @@ export function AppLayout({
           <TrialBanner status={tenantStatus} />
         )}
 
-        <main className={`flex-1 relative${fullHeight ? ' overflow-hidden flex flex-col' : ' overflow-y-auto'}`}>
+        <main className={`flex-1 relative${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}>
           {isAdmin && tenantStatus?.trial_expired && (
             <div className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm">
@@ -132,7 +132,7 @@ export function AppLayout({
           <div
             key={window.location.pathname}
             className={fullHeight
-              ? "flex-1 min-h-0 flex flex-col animate-tc-fade-up"
+              ? "lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up"
               : "max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"}
           >
             {children}

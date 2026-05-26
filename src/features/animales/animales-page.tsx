@@ -15,6 +15,7 @@ import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
+import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 
 interface RangeFilter {
   min: string;
@@ -26,7 +27,8 @@ type ModalState =
   | { kind: "new" }
   | { kind: "edit"; row: Animal }
   | { kind: "delete"; row: Animal }
-  | { kind: "import" };
+  | { kind: "import" }
+  | { kind: "detail"; row: Animal };
 
 const TODAY = new Date().toISOString().split('T')[0]
 const TIPOS = ["Bovino", "Porcino", "Ovino", "Caprino", "Equino", "Avícola", "Otro"];
@@ -154,7 +156,211 @@ function HealthBadge({ value }: { value: Animal["salud"] }) {
   );
 }
 
-// ── SelectNative ───────────────────────────────────────────────────────────
+// ── CustomSelect ─────────────────────────────────────────────────────────────
+function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+  triggerCls?: string;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+
+  const openMenu = () => {
+    setRect(triggerRef.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-cs-drop]') && !(e.target as Element)?.closest('[data-cs-trigger]'))
+        setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        ref={triggerRef}
+        data-cs-trigger=""
+        onClick={open ? () => setOpen(false) : openMenu}
+        className={cn(
+          "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card text-left flex items-center justify-between",
+          "transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer",
+          open && "border-primary ring-[3px] ring-ring",
+          triggerCls,
+        )}
+      >
+        <span className={!value && placeholder ? "text-muted-foreground" : undefined}>
+          {value || placeholder || ""}
+        </span>
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={14} className="text-muted-foreground shrink-0 ml-2" />
+      </button>
+      {open && rect && createPortal(
+        <div
+          data-cs-drop=""
+          style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, width: rect.width, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+        >
+          <div className="overflow-y-auto max-h-[220px] py-1">
+            {options.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-muted-foreground italic">Sin opciones disponibles</p>
+            ) : options.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onMouseDown={() => { onChange(opt); setOpen(false); }}
+                className={cn(
+                  "w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]",
+                  opt === value
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-foreground hover:bg-muted",
+                )}
+              >
+                <span className="w-[14px] shrink-0">
+                  {opt === value && <Icon name="check" size={13} className="text-primary" />}
+                </span>
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+// ── DatePickerInput ───────────────────────────────────────────────────────────
+const MONTH_NAMES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DAY_NAMES_ES = ["Lu","Ma","Mi","Ju","Vi","Sa","Do"];
+
+function DatePickerInput({ value, onChange, max }: {
+  value: string;
+  onChange: (v: string) => void;
+  max?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const parsed = value ? new Date(value + "T12:00:00") : null;
+  const today = new Date();
+  const maxDate = max ? new Date(max + "T12:00:00") : null;
+  const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth());
+
+  const openPicker = () => {
+    setRect(triggerRef.current?.getBoundingClientRect() ?? null);
+    if (parsed) { setViewYear(parsed.getFullYear()); setViewMonth(parsed.getMonth()); }
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-dp-drop]') && !(e.target as Element)?.closest('[data-dp-trigger]'))
+        setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const prevMonth = () => viewMonth === 0 ? (setViewYear(y => y - 1), setViewMonth(11)) : setViewMonth(m => m - 1);
+  const nextMonth = () => viewMonth === 11 ? (setViewYear(y => y + 1), setViewMonth(0)) : setViewMonth(m => m + 1);
+
+  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+
+  const selectDay = (day: number) => {
+    const mm = String(viewMonth + 1).padStart(2, "0");
+    const dd = String(day).padStart(2, "0");
+    onChange(`${viewYear}-${mm}-${dd}`);
+    setOpen(false);
+  };
+
+  const isSelected = (day: number) => parsed?.getFullYear() === viewYear && parsed?.getMonth() === viewMonth && parsed?.getDate() === day;
+  const isToday = (day: number) => today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day;
+  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate;
+
+  const display = parsed
+    ? `${String(parsed.getDate()).padStart(2,"0")}/${String(parsed.getMonth()+1).padStart(2,"0")}/${parsed.getFullYear()}`
+    : "";
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        ref={triggerRef}
+        data-dp-trigger=""
+        onClick={open ? () => setOpen(false) : openPicker}
+        className={cn(
+          "w-full h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between",
+          "transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer",
+          open && "border-primary ring-[3px] ring-ring",
+        )}
+      >
+        <span className={display ? "text-foreground" : "text-muted-foreground"}>{display || "DD/MM/AAAA"}</span>
+        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
+      </button>
+      {open && rect && createPortal(
+        <div
+          data-dp-drop=""
+          style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, width: 280, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+        >
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+            <button type="button" onClick={prevMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <Icon name="chevron-left" size={16} />
+            </button>
+            <span className="text-sm font-semibold text-foreground select-none">
+              {MONTH_NAMES_ES[viewMonth]} {viewYear}
+            </span>
+            <button type="button" onClick={nextMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <Icon name="chevron-right" size={16} />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
+            {DAY_NAMES_ES.map((d) => (
+              <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
+            {cells.map((day, i) =>
+              day === null ? (
+                <div key={`e-${i}`} />
+              ) : (
+                <button
+                  key={day}
+                  type="button"
+                  disabled={isDisabled(day)}
+                  onMouseDown={() => !isDisabled(day) && selectDay(day)}
+                  className={cn(
+                    "w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none",
+                    isSelected(day) && "bg-primary text-primary-foreground",
+                    !isSelected(day) && isToday(day) && "border border-primary text-primary font-semibold",
+                    !isSelected(day) && !isToday(day) && !isDisabled(day) && "text-foreground hover:bg-muted cursor-pointer",
+                    isDisabled(day) && "text-muted-foreground/30 cursor-not-allowed",
+                  )}
+                >
+                  {day}
+                </button>
+              )
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
 // ── FilterPopover ──────────────────────────────────────────────────────────
 interface FilterPopoverProps {
   colLabel: string;
@@ -163,10 +369,8 @@ interface FilterPopoverProps {
   value: ColFilterVal;
   onChange: (v: ColFilterVal) => void;
   onClose: () => void;
+  rect: DOMRect | null;
 }
-
-const inputCls =
-  "w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
 
 function FilterPopover({
   colLabel,
@@ -175,122 +379,87 @@ function FilterPopover({
   value,
   onChange,
   onClose,
+  rect,
 }: FilterPopoverProps) {
-  const foot = (onClear: () => void) => (
+  const emptyVal = (): ColFilterVal =>
+    kind === "text" ? "" : kind === "multi" ? [] : { min: "", max: "" };
+
+  const [pending, setPending] = React.useState<ColFilterVal>(() => value ?? emptyVal());
+
+  const commit = () => { onChange(pending); onClose(); };
+  const clear  = () => { const e = emptyVal(); setPending(e); onChange(e); onClose(); };
+
+  const finputCls = "w-full h-8 px-2.5 text-xs border border-border rounded-md bg-card text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
+  const titleCls  = "text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5";
+
+  const foot = (
     <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={onClear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={onClose}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Listo
-      </button>
+      <button onClick={clear} className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer">Limpiar</button>
+      <button onClick={commit} className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-accent/10 cursor-pointer">Listo</button>
     </div>
   );
 
-  const baseBox =
-    "absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5";
-  const title =
-    "text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5";
-
-  if (kind === "text")
-    return (
-      <div className={baseBox}>
-        <p className={title}>Contiene</p>
-        <input
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ""}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
-        />
-        {foot(() => onChange(""))}
-      </div>
+  let content: React.ReactNode;
+  if (kind === "text") {
+    content = (
+      <>
+        <p className={titleCls}>Contiene</p>
+        <input autoFocus placeholder="Filtrar…" value={(pending as string) || ""} onChange={(e) => setPending(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commit()} className={finputCls} />
+      </>
     );
-
-  if (kind === "range") {
-    const v = (value as RangeFilter) || { min: "", max: "" };
-    return (
-      <div className={baseBox}>
-        <p className={title}>{colLabel}</p>
+  } else if (kind === "range") {
+    const v = (pending as RangeFilter) || { min: "", max: "" };
+    content = (
+      <>
+        <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <input
-            type="number"
-            placeholder="Mín"
-            value={v.min}
-            onChange={(e) => onChange({ ...v, min: e.target.value })}
-            className={inputCls}
-          />
-          <input
-            type="number"
-            placeholder="Máx"
-            value={v.max}
-            onChange={(e) => onChange({ ...v, max: e.target.value })}
-            className={inputCls}
-          />
+          <input type="number" placeholder="Mín" value={v.min} onChange={(e) => setPending({ ...v, min: e.target.value })} className={finputCls} />
+          <input type="number" placeholder="Máx" value={v.max} onChange={(e) => setPending({ ...v, max: e.target.value })} className={finputCls} />
         </div>
-        {foot(() => onChange({ min: "", max: "" }))}
-      </div>
+      </>
     );
-  }
-
-  if (kind === "daterange") {
-    const v = (value as RangeFilter) || { min: "", max: "" };
-    const dateCls = "w-full h-9 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring bg-card text-foreground cursor-pointer";
-    return (
-      <div className={baseBox}>
-        <p className={title}>Rango de fechas</p>
+  } else if (kind === "daterange") {
+    const v = (pending as RangeFilter) || { min: "", max: "" };
+    content = (
+      <>
+        <p className={titleCls}>Rango de fechas</p>
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <input
-              type="date"
-              value={v.min}
-              max={v.max || undefined}
-              onChange={(e) => onChange({ ...v, min: e.target.value })}
-              className={dateCls}
-            />
+            <DatePickerInput value={v.min} onChange={(val) => setPending({ ...v, min: val })} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <input
-              type="date"
-              value={v.max}
-              min={v.min || undefined}
-              onChange={(e) => onChange({ ...v, max: e.target.value })}
-              className={dateCls}
-            />
+            <DatePickerInput value={v.max} onChange={(val) => setPending({ ...v, max: val })} />
           </div>
         </div>
-        {foot(() => onChange({ min: "", max: "" }))}
-      </div>
+      </>
+    );
+  } else {
+    const sel = Array.isArray(pending) ? pending : [];
+    const toggle = (opt: string) => setPending(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt]);
+    content = (
+      <>
+        <p className={titleCls}>{colLabel}</p>
+        <div className="max-h-52 overflow-y-auto flex flex-col">
+          {options.map((opt) => (
+            <Checkbox key={opt} checked={sel.includes(opt)} onCheckedChange={() => toggle(opt)} label={opt} className="px-2 py-1.5 rounded-md hover:bg-muted" />
+          ))}
+        </div>
+      </>
     );
   }
 
-  const sel = Array.isArray(value) ? value : [];
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt]);
-  return (
-    <div className={baseBox}>
-      <p className={title}>{colLabel}</p>
-      <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="px-2 py-1.5 rounded-md hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
+  const box = (
+    <div className="min-w-[220px] bg-card border border-border rounded-lg shadow-xl p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
+      {content}{foot}
     </div>
+  );
+
+  if (!rect) return <div style={{ position: "absolute", top: "100%", left: 0, marginTop: 6, zIndex: 40 }}>{box}</div>;
+  return createPortal(
+    <div style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, zIndex: 9999 }}>{box}</div>,
+    document.body,
   );
 }
 
@@ -360,52 +529,48 @@ function ThSortable({
         >
           {label}
           <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span
-              className={
-                isActive && sortDir === "asc" ? "opacity-100" : "opacity-40"
-              }
-            >
-              ▲
-            </span>
-            <span
-              className={
-                isActive && sortDir === "desc" ? "opacity-100" : "opacity-40"
-              }
-            >
-              ▼
-            </span>
+            <span className={isActive && sortDir === "asc" ? "opacity-100" : "opacity-40"}>▲</span>
+            <span className={isActive && sortDir === "desc" ? "opacity-100" : "opacity-40"}>▼</span>
           </span>
         </button>
 
-        {filterKind && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenFilter(open ? null : col);
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn(
-              "w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer",
-              "transition-colors duration-[120ms]",
-              hasFilter
-                ? "text-accent bg-accent-100"
-                : "text-muted-foreground hover:bg-border hover:text-foreground",
-            )}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </button>
-        )}
-
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
-          />
-        )}
+        {filterKind && (() => {
+          const btnRef = useRef<HTMLButtonElement>(null);
+          const [filterRect, setFilterRect] = useState<DOMRect | null>(null);
+          return (
+            <>
+              <button
+                ref={btnRef}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null);
+                  setOpenFilter(open ? null : col);
+                }}
+                aria-label={`Filtrar ${label}`}
+                className={cn(
+                  "w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer",
+                  "transition-colors duration-[120ms]",
+                  hasFilter
+                    ? "text-accent bg-accent-100"
+                    : "text-muted-foreground hover:bg-border hover:text-foreground",
+                )}
+              >
+                <Icon name="filter" size={13} strokeWidth={1.8} />
+              </button>
+              {open && (
+                <FilterPopover
+                  colLabel={label}
+                  kind={filterKind}
+                  options={filterOpts}
+                  value={filterValue}
+                  rect={filterRect}
+                  onChange={(v) => onFilterChange(col, v)}
+                  onClose={() => setOpenFilter(null)}
+                />
+              )}
+            </>
+          );
+        })()}
       </div>
     </th>
   );
@@ -461,8 +626,10 @@ function AnimalForm({
   const initialRef = useRef(d)
   const set = (k: keyof AnimalDraft, v: string) =>
     setD((prev) => ({ ...prev, [k]: v }));
-  const valid = d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim();
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
+  const valid = initial
+    ? isDirty
+    : !!(d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim());
 
   const fieldCls =
     "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
@@ -476,22 +643,7 @@ function AnimalForm({
   );
 
   const enumSelect = (key: keyof AnimalDraft, opts: string[]) => (
-    <div className="relative">
-      <select
-        value={d[key]}
-        onChange={(e) => set(key, e.target.value)}
-        className={cn(fieldCls, "appearance-none pr-8 cursor-pointer")}
-      >
-        {opts.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
+    <CustomSelect value={d[key]} options={opts} onChange={(v) => set(key, v)} triggerCls={fieldCls} />
   );
 
   return (
@@ -526,28 +678,16 @@ function AnimalForm({
           {field("Tipo", enumSelect("tipo", TIPOS))}
           {field(
             "Raza",
-            <>
-              <input
-                list="razas-opts"
-                className={fieldCls}
-                placeholder="Ej. Duroc"
-                value={d.raza}
-                onChange={(e) => set("raza", e.target.value)}
-              />
-              <datalist id="razas-opts">
-                {razas.map((r) => <option key={r} value={r} />)}
-              </datalist>
-            </>,
+            <CustomSelect
+              value={d.raza}
+              options={razas}
+              onChange={(v) => set("raza", v)}
+              placeholder="Seleccionar raza…"
+            />,
           )}
           {field(
             "Fecha de nacimiento",
-            <input
-              className={fieldCls}
-              type="date"
-              max={TODAY}
-              value={d.nacimiento}
-              onChange={(e) => set("nacimiento", e.target.value)}
-            />,
+            <DatePickerInput value={d.nacimiento} onChange={(v) => set("nacimiento", v)} max={TODAY} />,
           )}
           {field(
             "Peso (kg)",
@@ -563,18 +703,12 @@ function AnimalForm({
           {field("Salud", enumSelect("salud", SALUDES))}
           {field(
             "Ubicación",
-            <>
-              <input
-                list="ubicaciones-opts"
-                className={fieldCls}
-                placeholder="Ej. Establo norte"
-                value={d.ubicacion}
-                onChange={(e) => set("ubicacion", e.target.value)}
-              />
-              <datalist id="ubicaciones-opts">
-                {ubicaciones.map((u) => <option key={u} value={u} />)}
-              </datalist>
-            </>,
+            <CustomSelect
+              value={d.ubicacion}
+              options={ubicaciones}
+              onChange={(v) => set("ubicacion", v)}
+              placeholder="Seleccionar ubicación…"
+            />,
           )}
           {field(
             "Precio de adquisición (COP)",
@@ -596,7 +730,7 @@ function AnimalForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!valid || (!!initial && !isDirty)}
+          disabled={!valid}
           onClick={() =>
             valid &&
             onSave({
@@ -624,6 +758,25 @@ interface ParseResult {
   errors: string[];
 }
 
+interface ImportedRow {
+  animal: Animal;
+  index: number;
+  ok: boolean;
+  errorMsg: string;
+}
+
+const IMPORT_PAGE_SIZE = 25;
+
+function getPageTabs(current: number, total: number): (number | "...")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const tabs: (number | "...")[] = [1];
+  if (current - 1 > 2) tabs.push("...");
+  for (let p = Math.max(2, current - 1); p <= Math.min(total - 1, current + 1); p++) tabs.push(p);
+  if (current + 1 < total - 1) tabs.push("...");
+  tabs.push(total);
+  return tabs;
+}
+
 function ImportCSVModal({
   existingIds,
   onCancel,
@@ -633,7 +786,7 @@ function ImportCSVModal({
   onCancel: () => void;
   onImport: (rows: Animal[]) => Promise<ImportResult>;
 }) {
-  const [stage, setStage] = useState<"drop" | "preview">("drop");
+  const [stage, setStage] = useState<"drop" | "preview" | "done">("drop");
   const [parsed, setParsed] = useState<ParseResult | null>(null);
   const [drag, setDrag] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -642,6 +795,10 @@ function ImportCSVModal({
     error_rows: number[];
     errors: ImportValidationError[];
   } | null>(null);
+  const [importedRows, setImportedRows] = useState<ImportedRow[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [onlyErrors, setOnlyErrors] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   const handleImport = async () => {
@@ -655,6 +812,19 @@ function ImportCSVModal({
           error_rows: result.error_rows,
           errors: result.errors,
         });
+      } else {
+        const errorRowSet = new Map<number, string>();
+        result.errors?.forEach((e) => errorRowSet.set(e.row, e.detail));
+        const rows: ImportedRow[] = parsed.valid.map((animal, i) => ({
+          animal,
+          index: i + 1,
+          ok: !errorRowSet.has(i + 1),
+          errorMsg: errorRowSet.get(i + 1) ?? '',
+        }));
+        setImportedRows(rows);
+        setPage(1);
+        setOnlyErrors(false);
+        setStage('done');
       }
     } finally {
       setImporting(false);
@@ -673,6 +843,28 @@ function ImportCSVModal({
       `animales-errores-${new Date().toISOString().slice(0, 10)}.csv`,
       rows.join('\n'),
     );
+  };
+
+  const downloadImportedErrorCSV = () => {
+    if (!importedRows) return;
+    const errRows = importedRows.filter((r) => !r.ok);
+    const lines = ['Fila,ID,Nombre,Tipo,Razón'];
+    errRows.forEach(({ animal, index, errorMsg }) => {
+      lines.push(
+        `${index},${csvEscape(animal.id)},${csvEscape(animal.nombre)},${csvEscape(animal.tipo)},${csvEscape(errorMsg)}`,
+      );
+    });
+    triggerDownload(`animales-errores-${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n'));
+  };
+
+  const handleImportMore = () => {
+    setParsed(null);
+    setImportedRows(null);
+    setPage(1);
+    setOnlyErrors(false);
+    setBackendErrors(null);
+    setStage('drop');
+    if (fileRef.current) fileRef.current.value = '';
   };
 
   const handleFile = (file: File) => {
@@ -734,13 +926,12 @@ function ImportCSVModal({
           purchase_price,
         };
         const rowErrors: string[] = [];
-        if (!id || !nombre || !tipo) {
-          rowErrors.push("Faltan campos requeridos");
-        } else {
-          if (seen.has(id)) rowErrors.push("ID duplicado");
-          if (!TIPOS.includes(tipo)) rowErrors.push(`Tipo inválido: "${tipo}"`);
-          if (!SALUDES.includes(salud)) rowErrors.push(`Salud inválida: "${salud}"`);
-        }
+        if (!id) rowErrors.push('Columna ID: vacío — requerido (ej: BOV-001)');
+        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido');
+        if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido');
+        if (id && seen.has(id)) rowErrors.push(`Columna ID: "${id}" ya existe o está duplicado en el archivo`);
+        if (tipo && !TIPOS.includes(tipo)) rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`);
+        if (salud && !SALUDES.includes(salud)) rowErrors.push(`Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`);
         if (rowErrors.length > 0) {
           invalid.push({ ...row, _error: rowErrors.join("; "), _line: i + 2 });
         } else {
@@ -749,6 +940,8 @@ function ImportCSVModal({
         }
       });
       setParsed({ filename: file.name, valid, invalid, errors });
+      setPage(1);
+      setOnlyErrors(false);
       setStage("preview");
     };
     reader.readAsText(file);
@@ -760,7 +953,7 @@ function ImportCSVModal({
 
   return (
     <div
-      className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+      className="bg-card rounded-xl shadow-xl w-full max-w-5xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="px-6 py-5 border-b border-border shrink-0">
@@ -778,23 +971,112 @@ function ImportCSVModal({
         </p>
       </div>
       <div className="px-6 pt-4 pb-0 shrink-0">
-        <details className="group">
-          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] list-none flex items-center gap-1.5">
-            <span className="group-open:rotate-90 transition-transform duration-[120ms] inline-block">▶</span>
+        <div>
+          <button
+            type="button"
+            onClick={() => setSpecsOpen((v) => !v)}
+            className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
+          >
+            <span className={cn("transition-transform duration-200 inline-block", specsOpen && "rotate-90")}>▶</span>
             Ver especificaciones de columnas
-          </summary>
-          <div className="mt-2 mb-1 bg-muted border border-border rounded-md px-3.5 py-3 text-xs space-y-1 text-muted-foreground">
-            <p><span className="font-semibold text-foreground">ID</span> — texto único (ej: BOV-001)</p>
-            <p><span className="font-semibold text-foreground">Nombre</span> — texto, sin caracteres especiales</p>
-            <p><span className="font-semibold text-foreground">Tipo</span> — {TIPOS.join(", ")}</p>
-            <p><span className="font-semibold text-foreground">Raza</span> — texto libre</p>
-            <p><span className="font-semibold text-foreground">Nacimiento</span> — formato YYYY-MM-DD (ej: 2024-03-21)</p>
-            <p><span className="font-semibold text-foreground">Peso</span> — número decimal en kg (ej: 445.50)</p>
-            <p><span className="font-semibold text-foreground">Salud</span> — {SALUDES.join(", ")} (guiones bajos aceptados: En_tratamiento)</p>
-            <p><span className="font-semibold text-foreground">Ubicacion</span> — texto libre (ej: Establo norte, Porqueriza)</p>
-            <p><span className="font-semibold text-foreground">Precio_adq</span> — número entero COP, opcional (ej: 5000000)</p>
+          </button>
+          <div className={cn("grid transition-[grid-template-rows] duration-200 ease-in-out", specsOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+          <div className="overflow-hidden">
+          <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-muted border-b border-border text-muted-foreground">
+                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
+                    Columna <span className="text-destructive-600 font-bold">*</span> oblig.
+                  </th>
+                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
+                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Descripción · Ejemplo</th>
+                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Regla / Restricción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([
+                  {
+                    col: "ID", kind: "exact" as const,
+                    desc: "Identificador único del animal",
+                    ex: "BOV-001",
+                    note: "No puede repetirse en el archivo ni en el sistema",
+                  },
+                  {
+                    col: "Nombre", kind: "free" as const,
+                    desc: "Nombre del animal",
+                    ex: "Lola",
+                    note: null,
+                  },
+                  {
+                    col: "Tipo", kind: "exact" as const,
+                    desc: "Categoría del animal",
+                    ex: TIPOS[0],
+                    note: `Exactamente uno de: ${TIPOS.join(", ")}`,
+                  },
+                  {
+                    col: "Raza", kind: "free" as const,
+                    desc: "Raza o cruza",
+                    ex: "Holstein",
+                    note: null,
+                  },
+                  {
+                    col: "Nacimiento", kind: "exact" as const,
+                    desc: "Fecha de nacimiento",
+                    ex: "2024-03-21",
+                    note: "Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato",
+                  },
+                  {
+                    col: "Peso", kind: "exact" as const,
+                    desc: "Peso en kilogramos",
+                    ex: "445.50",
+                    note: "Solo números — punto para decimales, sin unidades ni texto",
+                  },
+                  {
+                    col: "Salud", kind: "exact" as const,
+                    desc: "Estado de salud actual",
+                    ex: "Saludable",
+                    note: `Exactamente uno de: ${SALUDES.join(", ")} — guión bajo aceptado: En_tratamiento`,
+                  },
+                  {
+                    col: "Ubicacion", kind: "free" as const,
+                    desc: "Lugar donde está el animal",
+                    ex: "Establo norte",
+                    note: null,
+                  },
+                  {
+                    col: "Precio_adq", kind: "exact" as const,
+                    desc: "Precio de adquisición en pesos COP",
+                    ex: "5000000",
+                    note: "Número entero — sin puntos, comas, decimales ni $",
+                  },
+                ]).map(({ col, kind, desc, ex, note }, i) => (
+                  <tr key={col} className={cn("border-b border-border last:border-0", i % 2 === 0 ? "bg-background" : "bg-muted/40")}>
+                    <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">{col}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <span className={cn(
+                        "inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded",
+                        kind === "free" ? "bg-sky-100 text-sky-700" : "bg-amber-100 text-amber-700",
+                      )}>
+                        {kind === "free" ? "texto libre" : "formato específico"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
+                    </td>
+                    <td className="px-3 py-2">
+                      {note
+                        ? <span className="text-amber-600 font-medium">{note}</span>
+                        : <span className="text-muted-foreground/50 italic">Sin restricciones</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </details>
+          </div>
+          </div>
+        </div>
       </div>
 
       <div className="px-6 py-5 overflow-y-auto flex-1">
@@ -897,61 +1179,220 @@ function ImportCSVModal({
                     <div key={i} className="mt-1 text-destructive-900">⚠ {err}</div>
                   ))}
                 </div>
-                <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-72 overflow-y-auto">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-muted border-b border-border">
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">#</th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Estado</th>
-                        {CSV_COLS.map((h) => (
-                          <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: "", _line: 0 })),
-                        ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                      ]
-                        .slice(0, 50)
-                        .map((r, i) => (
-                          <tr
-                            key={i}
-                            className={cn(
-                              "border-b border-border last:border-0",
-                              !r._ok && "bg-destructive-100 text-destructive-900",
+                {parsed.invalid.length > 0 && (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={onlyErrors}
+                      onChange={(e) => { setOnlyErrors(e.target.checked); setPage(1); }}
+                      className="accent-destructive"
+                    />
+                    Solo errores ({parsed.invalid.length})
+                  </label>
+                )}
+                {(() => {
+                  const allRows = [
+                    ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: "", _line: 0 })),
+                    ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
+                  ];
+                  const filtered = onlyErrors ? allRows.filter((r) => !r._ok) : allRows;
+                  const totalPages = Math.max(1, Math.ceil(filtered.length / IMPORT_PAGE_SIZE));
+                  const pageRows = filtered.slice((page - 1) * IMPORT_PAGE_SIZE, page * IMPORT_PAGE_SIZE);
+                  return (
+                    <>
+                      <div className="border border-border rounded-md overflow-hidden overflow-x-auto">
+                        <table className="w-full text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-muted border-b border-border">
+                              <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">#</th>
+                              <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Estado</th>
+                              {CSV_COLS.map((h) => (
+                                <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageRows.map((r, i) => (
+                              <tr
+                                key={r._line || i}
+                                className={cn(
+                                  "border-b border-border last:border-0",
+                                  !r._ok && "bg-destructive-100 text-destructive-900",
+                                )}
+                              >
+                                <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">{r._line || ((page - 1) * IMPORT_PAGE_SIZE + i + 2)}</td>
+                                <td className="px-2.5 py-1.5 max-w-xs">
+                                  {r._ok
+                                    ? <span className="text-green-700 font-semibold whitespace-nowrap">✓ OK</span>
+                                    : <div>
+                                        <span className="text-destructive-700 font-semibold">✗ Error</span>
+                                        <p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">{r._error}</p>
+                                      </div>
+                                  }
+                                </td>
+                                <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
+                                <td className="px-2.5 py-1.5">{r.nombre}</td>
+                                <td className="px-2.5 py-1.5">{r.tipo}</td>
+                                <td className="px-2.5 py-1.5">{r.raza}</td>
+                                <td className="px-2.5 py-1.5">{r.nacimiento}</td>
+                                <td className="px-2.5 py-1.5">{r.peso}</td>
+                                <td className="px-2.5 py-1.5">{r.salud}</td>
+                                <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                                <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+                        <p className="text-xs text-muted-foreground">
+                          Página {page} de {totalPages} ({filtered.length} {filtered.length === 1 ? 'fila' : 'filas'})
+                        </p>
+                        {totalPages > 1 && (
+                          <div className="flex flex-wrap gap-1">
+                            {getPageTabs(page, totalPages).map((tab, i) =>
+                              tab === '...' ? (
+                                <span key={`el-${i}`} className="px-1 py-1 text-xs text-muted-foreground">…</span>
+                              ) : (
+                                <button
+                                  key={tab}
+                                  onClick={() => setPage(tab as number)}
+                                  className={cn(
+                                    "px-2.5 py-1 text-xs rounded font-medium transition-colors duration-[120ms]",
+                                    tab === page
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-muted text-muted-foreground hover:bg-muted-foreground/20 border border-border",
+                                  )}
+                                >
+                                  {tab}
+                                </button>
+                              )
                             )}
-                          >
-                            <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                            <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? "✓ OK" : `✗ ${r._error}`}</td>
-                            <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                            <td className="px-2.5 py-1.5">{r.nombre}</td>
-                            <td className="px-2.5 py-1.5">{r.tipo}</td>
-                            <td className="px-2.5 py-1.5">{r.raza}</td>
-                            <td className="px-2.5 py-1.5">{r.nacimiento}</td>
-                            <td className="px-2.5 py-1.5">{r.peso}</td>
-                            <td className="px-2.5 py-1.5">{r.salud}</td>
-                            <td className="px-2.5 py-1.5">{r.ubicacion}</td>
-                            <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
               </>
             )}
           </>
         )}
+
+        {stage === "done" && importedRows && (() => {
+          const filtered = onlyErrors ? importedRows.filter((r) => !r.ok) : importedRows;
+          const totalPages = Math.max(1, Math.ceil(filtered.length / IMPORT_PAGE_SIZE));
+          const pageRows = filtered.slice((page - 1) * IMPORT_PAGE_SIZE, page * IMPORT_PAGE_SIZE);
+          const okCount = importedRows.filter((r) => r.ok).length;
+          const errCount = importedRows.length - okCount;
+          return (
+            <>
+              {errCount === 0 ? (
+                <div className="bg-green-50 border border-green-200 rounded-md px-3.5 py-3 mb-3.5">
+                  <p className="text-sm font-semibold text-green-700">
+                    ✅ {okCount} {okCount === 1 ? 'fila importada' : 'filas importadas'}
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-md px-3.5 py-3 mb-3.5">
+                  <p className="text-sm font-semibold text-yellow-700">
+                    ⚠️ {okCount} importadas · {errCount} con error
+                  </p>
+                </div>
+              )}
+              {errCount > 0 && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={onlyErrors}
+                    onChange={(e) => { setOnlyErrors(e.target.checked); setPage(1); }}
+                    className="accent-destructive"
+                  />
+                  Solo errores ({errCount})
+                </label>
+              )}
+              <div className="border border-border rounded-md overflow-hidden overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-muted border-b border-border">
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">#</th>
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">ID</th>
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Nombre</th>
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Tipo</th>
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Salud</th>
+                      <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map(({ animal, index, ok, errorMsg }) => (
+                      <tr key={index} className={cn("border-b border-border last:border-0", !ok && "bg-destructive-50")}>
+                        <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">{index}</td>
+                        <td className="px-2.5 py-1.5 font-mono">{animal.id}</td>
+                        <td className="px-2.5 py-1.5">{animal.nombre}</td>
+                        <td className="px-2.5 py-1.5">{animal.tipo}</td>
+                        <td className="px-2.5 py-1.5">{animal.salud}</td>
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          {ok ? (
+                            <span className="text-green-700 font-semibold">✅ Importado</span>
+                          ) : (
+                            <span className="text-destructive-700 font-semibold" title={errorMsg}>❌ Error</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+                <p className="text-xs text-muted-foreground">
+                  Página {page} de {totalPages} ({filtered.length} {filtered.length === 1 ? 'fila' : 'filas'})
+                </p>
+                {totalPages > 1 && (
+                  <div className="flex flex-wrap gap-1">
+                    {getPageTabs(page, totalPages).map((tab, i) =>
+                      tab === '...' ? (
+                        <span key={`el-${i}`} className="px-1 py-1 text-xs text-muted-foreground">…</span>
+                      ) : (
+                        <button
+                          key={tab}
+                          onClick={() => setPage(tab as number)}
+                          className={cn(
+                            "px-2.5 py-1 text-xs rounded font-medium transition-colors duration-[120ms]",
+                            tab === page
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground hover:bg-muted-foreground/20 border border-border",
+                          )}
+                        >
+                          {tab}
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        {stage === "done" && importedRows && importedRows.some((r) => !r.ok) && (
+          <Button variant="secondary" iconLeft={<Icon name="download" size={14} />} onClick={downloadImportedErrorCSV}>
+            Descargar CSV de errores
+          </Button>
+        )}
         {backendErrors && (
           <Button variant="secondary" iconLeft={<Icon name="download" size={14} />} onClick={downloadErrorCSV}>
             Descargar CSV de errores
           </Button>
         )}
-        <Button variant="secondary" onClick={onCancel}>
-          {backendErrors ? 'Cerrar' : 'Cancelar'}
+        {stage === "done" && (
+          <Button variant="secondary" iconLeft={<Icon name="upload" size={14} />} onClick={handleImportMore}>
+            Importar más
+          </Button>
+        )}
+        <Button variant="secondary" onClick={stage === "done" ? onCancel : onCancel}>
+          {backendErrors ? 'Cerrar' : stage === "done" ? 'Cerrar' : 'Cancelar'}
         </Button>
         {stage === "preview" && parsed && parsed.valid.length > 0 && (
           <Button
@@ -973,12 +1414,14 @@ function AnimalCard({
   r,
   onEdit,
   onDelete,
+  onDetail,
   canWrite,
   canDelete,
 }: {
   r: Animal;
   onEdit: () => void;
   onDelete: () => void;
+  onDetail: () => void;
   canWrite?: boolean;
   canDelete?: boolean;
 }) {
@@ -987,7 +1430,13 @@ function AnimalCard({
     <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="min-w-0">
-          <p className="font-semibold text-foreground truncate">{r.nombre}</p>
+          <button
+            type="button"
+            onClick={onDetail}
+            className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 truncate cursor-pointer transition-colors duration-[120ms] text-left block w-full"
+          >
+            {r.nombre}
+          </button>
           <p className="text-xs text-muted-foreground">
             {r.tipo}{r.raza ? ` · ${r.raza}` : ''}
           </p>
@@ -1117,6 +1566,8 @@ function AnimalesContent() {
     setDebouncedFilters({});
     setQuery("");
     setNewMonthFilter(false);
+    setSortKey(null);
+    setSortDir("asc");
   };
 
   const filtered = useMemo(() => {
@@ -1153,10 +1604,7 @@ function AnimalesContent() {
         if (rf.min && rf.max && rf.min > rf.max) return;
         if (rf.min) rows = rows.filter((r) => !r.nacimiento || r.nacimiento >= rf.min);
         if (rf.max) rows = rows.filter((r) => !r.nacimiento || r.nacimiento <= rf.max);
-      } else if (col === "ubicacion") {
-        const v = String(val).toLowerCase();
-        if (v) rows = rows.filter((r) => r.ubicacion.toLowerCase().includes(v));
-      } else if (["tipo", "salud", "raza"].includes(col)) {
+      } else if (["ubicacion", "tipo", "salud", "raza"].includes(col)) {
         if (Array.isArray(val) && val.length)
           rows = rows.filter((r) =>
             val.includes(String(r[col as keyof Animal])),
@@ -1217,7 +1665,7 @@ function AnimalesContent() {
       if (!val || (Array.isArray(val) && !val.length)) continue;
       if (col === "tipo") parts.push(`Tipo: ${(val as string[]).join(", ")}`);
       else if (col === "salud") parts.push(`Salud: ${(val as string[]).join(", ")}`);
-      else if (col === "ubicacion") parts.push(`Ubicación: "${val}"`);
+      else if (col === "ubicacion") parts.push(`Ubicación: ${(val as string[]).join(", ")}`);
       else if (col === "raza") parts.push(`Raza: ${(val as string[]).join(", ")}`);
       else if (col === "id") parts.push(`ID: "${val}"`);
       else if (col === "nombre") parts.push(`Nombre: "${val}"`);
@@ -1333,6 +1781,71 @@ function AnimalesContent() {
           )}
         </div>
       </div>
+      {/* ── Mobile filters (< lg) ───────────────────────────────────────── */}
+      <div className="lg:hidden space-y-2">
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Tipo:</span>
+          {TIPOS.map((t) => {
+            const active = (colFilters.tipo as string[] | undefined)?.includes(t) ?? false;
+            return (
+              <button
+                key={t}
+                onClick={() => {
+                  const cur = (colFilters.tipo as string[]) ?? [];
+                  setColFilter("tipo", active ? cur.filter((x) => x !== t) : [...cur, t]);
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+                )}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Salud:</span>
+          {SALUDES.map((s) => {
+            const active = (colFilters.salud as string[] | undefined)?.includes(s) ?? false;
+            return (
+              <button
+                key={s}
+                onClick={() => {
+                  const cur = (colFilters.salud as string[]) ?? [];
+                  setColFilter("salud", active ? cur.filter((x) => x !== s) : [...cur, s]);
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+                )}
+              >
+                {s}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Ordenar por nombre:</span>
+          <button
+            onClick={() => onSort("nombre")}
+            className={cn(
+              "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+              sortKey === "nombre"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+            )}
+          >
+            <Icon name="arrow-up-down" size={12} />
+            {sortKey === "nombre" ? (sortDir === "asc" ? "A → Z" : "Z → A") : "Sin orden"}
+          </button>
+        </div>
+      </div>
+
       {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
       <div className="lg:hidden space-y-3">
         {filtered.length === 0 ? (
@@ -1367,15 +1880,18 @@ function AnimalesContent() {
                 r={r}
                 onEdit={() => guard(() => setModal({ kind: "edit", row: r }))}
                 onDelete={() => guard(() => setModal({ kind: "delete", row: r }))}
+                onDetail={() => setModal({ kind: "detail", row: r })}
                 canWrite={canWrite}
                 canDelete={canDelete}
               />
             ))}
-            <p className="text-xs text-muted-foreground text-center pt-1">
-              {filtered.length === data.length
-                ? `${data.length} animales en total`
-                : `Mostrando ${filtered.length} de ${data.length}`}
-            </p>
+            <Pagination
+              total={filtered.length}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={setPageSize}
+            />
           </>
         )}
       </div>
@@ -1481,7 +1997,8 @@ function AnimalesContent() {
                   col="ubicacion"
                   label="Ubicación"
                   {...thProps}
-                  filterKind="text"
+                  filterKind="multi"
+                  filterOpts={ubicaciones}
                   filterValue={colFilters["ubicacion"] ?? null}
                   className="hidden lg:table-cell"
                 />
@@ -1500,7 +2017,13 @@ function AnimalesContent() {
                     {r.id}
                   </td>
                   <td className="px-4 py-4 font-semibold text-foreground">
-                    {r.nombre}
+                    <button
+                      type="button"
+                      onClick={() => setModal({ kind: "detail", row: r })}
+                      className="hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                    >
+                      {r.nombre}
+                    </button>
                   </td>
                   <td className="px-4 py-3.5">
                     <span className="text-sm text-foreground capitalize">{r.tipo}</span>
@@ -1685,6 +2208,19 @@ function AnimalesContent() {
           )}
         </div>
       , document.body)}
+
+      {modal?.kind === "detail" && (
+        <AnimalDetailModal
+          animal={modal.row}
+          isOpen
+          onClose={() => setModal(null)}
+          onEdit={(row) => { setModal({ kind: "edit", row }) }}
+          onDelete={(uuid) => {
+            const row = data.find(a => a._uuid === uuid)
+            if (row) setModal({ kind: "delete", row })
+          }}
+        />
+      )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 

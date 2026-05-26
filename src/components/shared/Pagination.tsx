@@ -1,4 +1,7 @@
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
+import { Icon } from '@/components/ui/icon'
 
 interface Props {
   total:      number
@@ -9,6 +12,87 @@ interface Props {
 }
 
 const PAGE_SIZES = [10, 25, 50, 100]
+
+function PageSizeSelect({ value, onChange }: { value: number; onChange: (s: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+
+  const openMenu = () => {
+    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (
+        !(e.target as Element)?.closest('[data-ps-drop]') &&
+        !(e.target as Element)?.closest('[data-ps-trigger]')
+      ) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        ref={triggerRef}
+        data-ps-trigger=""
+        onClick={open ? () => setOpen(false) : openMenu}
+        className={cn(
+          'h-7 px-2.5 border border-border rounded-md text-xs text-foreground bg-card',
+          'flex items-center gap-1.5 transition-[border-color,box-shadow] duration-[120ms]',
+          'focus:outline-none focus:border-primary cursor-pointer',
+          open && 'border-primary ring-[3px] ring-ring',
+        )}
+      >
+        <span>{value}</span>
+        <Icon
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={11}
+          className="text-muted-foreground shrink-0"
+        />
+      </button>
+      {open && rect && createPortal(
+        <div
+          data-ps-drop=""
+          style={{
+            position: 'fixed',
+            bottom: window.innerHeight - rect.top + 4,
+            left: rect.left,
+            minWidth: rect.width,
+            zIndex: 9999,
+          }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up py-1"
+        >
+          {PAGE_SIZES.map(s => (
+            <button
+              key={s}
+              type="button"
+              onMouseDown={() => { onChange(s); setOpen(false) }}
+              className={cn(
+                'w-full text-left px-3 py-1.5 text-xs flex items-center gap-2',
+                'transition-colors duration-[100ms]',
+                s === value
+                  ? 'bg-primary/10 text-primary font-semibold'
+                  : 'text-foreground hover:bg-muted',
+              )}
+            >
+              <span className="w-3.5 shrink-0">
+                {s === value && <Icon name="check" size={11} className="text-primary" />}
+              </span>
+              {s}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}
 
 export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
@@ -45,15 +129,10 @@ export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props)
       {/* Page size */}
       <div className="flex items-center gap-2">
         <span>Mostrar</span>
-        <select
+        <PageSizeSelect
           value={pageSize}
-          onChange={e => { onPageSize(Number(e.target.value)); onPage(1) }}
-          className="h-7 px-2 rounded-md border border-border bg-card text-xs
-                     text-foreground cursor-pointer focus:outline-none
-                     focus:border-primary"
-        >
-          {PAGE_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+          onChange={s => { onPageSize(s); onPage(1) }}
+        />
         <span>por página</span>
       </div>
 

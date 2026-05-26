@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getAuthHeader, fetchWithAuth } from "@/services/auth";
+import { getAuthHeader } from "@/services/auth";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 
@@ -37,9 +37,9 @@ const MONTHS_ES = [
   "Dic",
 ];
 const donutColors = [
-  '#1B4332', '#D97706', '#0891B2', '#7C3AED',
-  '#059669', '#B45309', '#DC2626', '#0D9488',
-  '#92400E', '#1D4ED8', '#BE185D',
+  '#3B82F6', '#EF4444', '#22C55E', '#F97316',
+  '#8B5CF6', '#14B8A6', '#EC4899', '#EAB308',
+  '#6366F1', '#10B981', '#DC2626',
 ]
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -208,7 +208,6 @@ export function DashboardPage() {
   const [tenantName, setTenantName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [financeData, setFinanceData] = useState<{ ingresos_mes: number } | null>(null);
 
   useEffect(() => {
     const h = { "Content-Type": "application/json", ...getAuthHeader() };
@@ -240,10 +239,6 @@ export function DashboardPage() {
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));
 
-    fetchWithAuth('/api/v1/finance/summary/')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setFinanceData(d) })
-      .catch(() => {});
   }, []);
 
   if (loading)
@@ -272,8 +267,6 @@ export function DashboardPage() {
     produccion: () => navigate('/produccion?period=30d'),
     insumos:    () => navigate('/insumos'),
     alertas:    () => navigate('/insumos?filter=critico'),
-    nuevos:     () => navigate('/animales?new_month=true'),
-    ingresos:   () => navigate('/finance'),
   };
 
   const kpiCards = [
@@ -319,28 +312,6 @@ export function DashboardPage() {
       iconBg: "bg-destructive-100",
       destructive: true,
     },
-    {
-      key: "nuevos",
-      label: "Nuevos este mes",
-      value: String(metrics?.animals_this_month ?? "—"),
-      sub: "animales registrados",
-      icon: "plus-circle",
-      iconColor: "text-accent",
-      iconBg: "bg-accent-50",
-      destructive: false,
-    },
-    {
-      key: "ingresos",
-      label: "Ingresos estimados",
-      value: financeData
-        ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(financeData.ingresos_mes)
-        : '—',
-      sub: financeData ? 'ingresos del mes actual' : 'sin datos disponibles',
-      icon: "dollar-sign",
-      iconColor: "text-primary",
-      iconBg: "bg-primary-50",
-      destructive: false,
-    },
   ];
 
   const { data: lineData, productTypes } = buildLineData(batches);
@@ -379,8 +350,8 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* KPI cards — 1 col mobile, 2 tablet, 3 desktop */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* KPI cards — 1 col mobile, 2 tablet, 4 desktop */}
+        <div className="grid grid-cols-1 min-[700px]:grid-cols-2 lg:grid-cols-4 gap-4">
           {kpiCards.map((kpi) => (
             <div
               key={kpi.key}
@@ -510,61 +481,59 @@ export function DashboardPage() {
               </button>
             }
           >
-            <div className="px-4 py-2" style={{ height: 260 }}>
-              <ResponsiveContainer width="100%" height={160}>
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={52}
-                    outerRadius={72}
-                    dataKey="value"
-                    paddingAngle={2}
-                  >
-                    {donutData.map((_entry, i) => (
-                      <Cell
-                        key={i}
-                        fill={donutColors[i % donutColors.length]}
-                      />
-                    ))}
-                    <Label
-                      content={
-                        <DonutCenterLabel
-                          total={metrics?.animals_active ?? 0}
+            <div className="px-4 py-2 flex flex-col min-[700px]:flex-row min-[700px]:items-center min-[700px]:gap-4">
+              <div className="shrink-0 min-[700px]:w-[220px]">
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={65}
+                      outerRadius={90}
+                      dataKey="value"
+                      paddingAngle={2}
+                    >
+                      {donutData.map((_entry, i) => (
+                        <Cell
+                          key={i}
+                          fill={donutColors[i % donutColors.length]}
                         />
-                      }
-                      position="center"
-                    />
-                  </Pie>
-                  <Tooltip
-                    formatter={(value, name) => [
-                      `${value} animales`,
-                      capitalize(String(name)),
-                    ]}
-                    contentStyle={{
-                      fontSize: 12,
-                      borderRadius: 8,
-                      border: '1px solid #E5E7E1',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-1 mt-2">
-                {donutData.map((entry, i) => (
-                  <div key={entry.name} className="flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-sm shrink-0"
-                      style={{
-                        backgroundColor: donutColors[i % donutColors.length],
+                      ))}
+                      <Label
+                        content={
+                          <DonutCenterLabel
+                            total={metrics?.animals_active ?? 0}
+                          />
+                        }
+                        position="center"
+                      />
+                    </Pie>
+                    <Tooltip
+                      formatter={(value, name) => [
+                        `${value} animales`,
+                        capitalize(String(name)),
+                      ]}
+                      contentStyle={{
+                        fontSize: 12,
+                        borderRadius: 8,
+                        border: '1px solid #E5E7E1',
                       }}
                     />
-                    <span className="text-xs text-muted-foreground truncate">
-                      {capitalize(entry.name)}
-                    </span>
-                    <span className="text-xs font-semibold text-foreground ml-auto tabular-nums">
-                      {entry.value}
-                    </span>
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 min-[700px]:max-w-[190px] grid grid-cols-2 min-[700px]:grid-cols-1 gap-x-3 gap-y-1.5 px-1 mt-2 min-[700px]:mt-0">
+                {donutData.map((entry, i) => (
+                  <div key={entry.name} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: donutColors[i % donutColors.length] }}
+                      />
+                      <span className="text-xs text-muted-foreground truncate">{capitalize(entry.name)}</span>
+                    </div>
+                    <span className="text-xs font-semibold text-foreground tabular-nums">{entry.value}</span>
                   </div>
                 ))}
               </div>
