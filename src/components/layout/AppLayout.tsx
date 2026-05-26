@@ -132,8 +132,8 @@ export function AppLayout({
           <div
             key={window.location.pathname}
             className={fullHeight
-              ? "lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up"
-              : "max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"}
+              ? "max-w-[1600px] w-full mx-auto lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up"
+              : "max-w-[1600px] mx-auto px-4 md:px-6 animate-tc-fade-up"}
           >
             {children}
           </div>

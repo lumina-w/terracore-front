@@ -49,14 +49,13 @@ function fmtCOP(v?: number | null): string {
 function HealthBadge({ value }: { value: Animal['salud'] }) {
   return (
     <span className={cn(
-      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold',
-      value === 'Saludable'      && 'bg-green-100 text-green-700',
-      value === 'En tratamiento' && 'bg-yellow-100 text-yellow-700',
-      value === 'Enfermo'        && 'bg-red-100 text-red-700',
-      value === 'Cuarentena'     && 'bg-orange-100 text-orange-700',
-      value === 'Fallecido'      && 'bg-gray-100 text-gray-600',
+      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
+      value === 'Saludable'      && 'bg-success-100 text-success-foreground border-success-300',
+      value === 'Enfermo'        && 'bg-warning-100 text-warning-foreground border-warning-300',
+      value === 'En tratamiento' && 'bg-orange-100 text-orange-700 border-orange-300',
+      value === 'Cuarentena'     && 'bg-blue-100 text-blue-700 border-blue-300',
+      value === 'Fallecido'      && 'bg-destructive-100 text-destructive-900 border-destructive-300',
     )}>
-      {value === 'Saludable' && <span>✓</span>}
       {value}
     </span>
   )

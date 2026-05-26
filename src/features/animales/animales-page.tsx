@@ -16,6 +16,7 @@ import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
+import { AnimalsSummaryCards } from "@/components/animals/AnimalsSummaryCards";
 
 interface RangeFilter {
   min: string;
@@ -1516,6 +1517,7 @@ function AnimalesContent() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [newMonthFilter, setNewMonthFilter] = useState(false);
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const ubicaciones = useMemo(
     () => [...new Set(data.map((r) => r.ubicacion).filter(Boolean))].sort(),
     [data],
@@ -1687,8 +1689,12 @@ function AnimalesContent() {
 
   if (loading)
     return (
-      <div className="p-6 text-sm text-muted-foreground">
-        Cargando animales…
+      <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
+        </div>
+        <AnimalsSummaryCards animals={[]} animalsLoading refreshTrigger={refreshTrigger} />
       </div>
     );
   if (fetchError)
@@ -1714,6 +1720,9 @@ function AnimalesContent() {
           Registro y seguimiento del ganado de tu finca.
         </p>
       </div>
+
+      {/* ── Summary cards ───────────────────────────────────────────────── */}
+      <AnimalsSummaryCards animals={data} animalsLoading={false} refreshTrigger={refreshTrigger} />
 
       {/* ── Search + actions ────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
@@ -2099,6 +2108,7 @@ function AnimalesContent() {
                   if (result.status === 'VALIDATION_FAILED') return result
                   setModal(null)
                   refetch()
+                  setRefreshTrigger(n => n + 1)
                   if (result.errors.length > 0) {
                     showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
                   } else {
@@ -2139,6 +2149,7 @@ function AnimalesContent() {
                       try {
                         await create(row);
                         setModal(null);
+                        setRefreshTrigger(n => n + 1);
                         showToast(`${row.nombre} agregado`);
                       } catch (e) {
                         showToast(
@@ -2190,6 +2201,7 @@ function AnimalesContent() {
                         try {
                           await remove(modal.row._uuid);
                           setModal(null);
+                          setRefreshTrigger(n => n + 1);
                           showToast(`${modal.row.nombre} eliminado`);
                         } catch (e) {
                           showToast(
