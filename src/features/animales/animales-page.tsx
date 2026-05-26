@@ -2263,7 +2263,7 @@ function AnimalesContent() {
                   setModal(null)
                   refetch()
                   setRefreshTrigger(n => n + 1)
-                  if (result.errors.length > 0) {
+                  if ((result.errors ?? []).length > 0) {
                     showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`)
