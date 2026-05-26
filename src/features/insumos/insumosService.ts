@@ -43,6 +43,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     proveedor:    b.supplier,
     ultimaCompra: b.last_purchase ?? '',
     unit_cost:    b.unit_cost != null ? Number(b.unit_cost) : null,
+    nota:         b.note ?? null,
   }
 }
 
@@ -57,6 +58,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
     unit_cost:     i.unit_cost ?? null,
+    note:          i.nota ?? null,
   }
 }
 
@@ -105,6 +107,25 @@ export async function deleteInsumo(uuid: string): Promise<void> {
     method: 'DELETE',
   })
   if (!res.ok) await throwApiError(res)
+}
+
+export async function bulkDeleteInsumos(uuids: string[]): Promise<void> {
+  const res = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: uuids }),
+  })
+  if (!res.ok) await throwApiError(res)
+}
+
+export async function patchInsumoNote(uuid: string, nota: string): Promise<Insumo> {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note: nota }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
 }
 
 export async function importInsumos(

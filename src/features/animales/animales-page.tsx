@@ -2200,10 +2200,7 @@ function AnimalesContent() {
                       )}
                     >
                       {r.note ? (
-                        <span className="flex items-center gap-1">
-                          <span className="truncate">{r.note}</span>
-                          <Icon name="pencil" size={11} className="shrink-0 text-muted-foreground" />
-                        </span>
+                        <span className="truncate">{r.note}</span>
                       ) : (
                         "Agregar nota…"
                       )}

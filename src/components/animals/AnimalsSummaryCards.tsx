@@ -103,11 +103,9 @@ export function AnimalsSummaryCards({
   const [open, setOpen] = useState(true)
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(true)
-  const [vacError, setVacError] = useState<string | null>(null)
 
   useEffect(() => {
     setVacLoading(true)
-    setVacError(null)
     fetchWithAuth('/api/v1/health/vaccines/')
       .then(async res => {
         if (!res.ok) throw new Error(String(res.status))
@@ -115,10 +113,7 @@ export function AnimalsSummaryCards({
         const raw: BackendVaccineRecord[] = data.results ?? data
         setVaccines(raw.map(fromBackend))
       })
-      .catch(e => {
-        setVacError(e instanceof Error ? e.message : 'Error')
-        setVaccines([])
-      })
+      .catch(() => setVaccines([]))
       .finally(() => setVacLoading(false))
   }, [refreshTrigger])
 
@@ -201,12 +196,6 @@ export function AnimalsSummaryCards({
       {/* ── Card 3: Próximos refuerzos ─────────────────────────────────────── */}
       {vacLoading ? (
         <SkeletonCard bg="bg-orange-100" border="border-orange-300" rowCls="bg-orange-300/50" />
-      ) : vacError ? (
-        <div className="rounded-lg border border-border bg-muted px-4 py-3.5">
-          <p className="text-3xl font-bold text-muted-foreground leading-none">—</p>
-          <p className="text-sm font-semibold text-muted-foreground mt-1">Próximos a refuerzo</p>
-          <p className="text-xs text-muted-foreground/60 mt-2.5 pt-2.5 border-t border-border italic">No se pudo cargar datos.</p>
-        </div>
       ) : (
         <SummaryCard
           headline={upcoming.length}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Insumo } from '@/features/insumos/types'
-import { getInsumos, createInsumo, updateInsumo, deleteInsumo } from '@/features/insumos/insumosService'
+import { getInsumos, createInsumo, updateInsumo, deleteInsumo, bulkDeleteInsumos, patchInsumoNote } from '@/features/insumos/insumosService'
 
 export function useInsumos() {
   const [insumos, setInsumos] = useState<Insumo[]>([])
@@ -52,5 +52,23 @@ export function useInsumos() {
     }
   }
 
-  return { insumos, loading, error, refetch, create, update, remove }
+  const bulkDelete = async (uuids: string[]) => {
+    try {
+      await bulkDeleteInsumos(uuids)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  const patchNote = async (uuid: string, nota: string) => {
+    try {
+      await patchInsumoNote(uuid, nota)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  return { insumos, loading, error, refetch, create, update, remove, bulkDelete, patchNote }
 }
