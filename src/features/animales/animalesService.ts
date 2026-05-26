@@ -52,6 +52,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     ubicacion: b.location,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
     created_at: b.created_at ?? '',
+    note: b.note ?? null,
   };
 }
 
@@ -66,6 +67,7 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
     location: a.ubicacion,
     purchase_price: a.purchase_price ?? null,
+    note: a.note ?? null,
   };
 }
 
@@ -126,6 +128,25 @@ export type ImportValidationError = {
 export type ImportResult =
   | { status: 'OK'; created: number; errors: { row: number; detail: string }[]; total: number }
   | { status: 'VALIDATION_FAILED'; error_count: number; error_rows: number[]; errors: ImportValidationError[]; total_rows: number }
+
+export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
+  const response = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: uuids }),
+  });
+  if (!response.ok) await throwApiError(response);
+}
+
+export async function patchAnimalNote(uuid: string, note: string): Promise<Animal> {
+  const response = await fetchWithAuth(`${BASE}/${uuid}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  });
+  if (!response.ok) await throwApiError(response);
+  return fromBackend(await response.json());
+}
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {

@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
-import { importAnimales } from "@/features/animales/animalesService";
+import { importAnimales, bulkDeleteAnimals, patchAnimalNote } from "@/features/animales/animalesService";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
@@ -29,7 +29,8 @@ type ModalState =
   | { kind: "edit"; row: Animal }
   | { kind: "delete"; row: Animal }
   | { kind: "import" }
-  | { kind: "detail"; row: Animal };
+  | { kind: "detail"; row: Animal }
+  | { kind: "bulk-delete" };
 
 const TODAY = new Date().toISOString().split('T')[0]
 const TIPOS = ["Bovino", "Porcino", "Ovino", "Caprino", "Equino", "Avícola", "Otro"];
@@ -50,6 +51,7 @@ const CSV_COLS = [
   "Salud",
   "Ubicacion",
   "Precio_adq",
+  "Notas",
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -78,6 +80,7 @@ function toCSV(rows: Animal[]) {
         r.salud,
         r.ubicacion,
         r.purchase_price ?? '',
+        r.note ?? '',
       ]
         .map(csvEscape)
         .join(","),
@@ -588,6 +591,7 @@ type AnimalDraft = {
   salud: string;
   ubicacion: string;
   purchase_price: string;
+  note: string;
 };
 
 interface AnimalFormProps {
@@ -611,7 +615,7 @@ function AnimalForm({
 }: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
-      ? { ...initial, peso: String(initial.peso), purchase_price: String(initial.purchase_price ?? '') }
+      ? { ...initial, peso: String(initial.peso), purchase_price: String(initial.purchase_price ?? ''), note: initial.note ?? "" }
       : {
           id: "",
           nombre: "",
@@ -622,6 +626,7 @@ function AnimalForm({
           salud: "Saludable",
           ubicacion: "",
           purchase_price: "",
+          note: "",
         },
   );
   const initialRef = useRef(d)
@@ -722,6 +727,18 @@ function AnimalForm({
               onChange={(e) => set("purchase_price", e.target.value.replace(/\D/g, ''))}
             />,
           )}
+          <div className="flex flex-col gap-1.5 col-span-2">
+            <label className={labelCls}>Notas</label>
+            <textarea
+              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
+              rows={3}
+              maxLength={500}
+              placeholder="Observaciones sobre este animal…"
+              value={d.note}
+              onChange={(e) => set("note", e.target.value)}
+            />
+            <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
+          </div>
         </div>
       </div>
 
@@ -894,7 +911,8 @@ function ImportCSVModal({
         cPes = idx("peso");
       const cSal = idx("salud"),
         cUbi = idx("ubicacion"),
-        cPriceAdq = idx("precio_adq");
+        cPriceAdq = idx("precio_adq"),
+        cNotas = idx("notas");
       const errors: string[] = [];
       if (cId < 0) errors.push("Falta columna 'ID'.");
       if (cNom < 0) errors.push("Falta columna 'Nombre'.");
@@ -925,6 +943,7 @@ function ImportCSVModal({
           salud,
           ubicacion,
           purchase_price,
+          note: cNotas >= 0 ? (r[cNotas] || "").trim() || null : null,
         };
         const rowErrors: string[] = [];
         if (!id) rowErrors.push('Columna ID: vacío — requerido (ej: BOV-001)');
@@ -950,7 +969,7 @@ function ImportCSVModal({
 
   const template =
     CSV_COLS.join(",") +
-    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000";
+    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche";
 
   return (
     <div
@@ -962,7 +981,7 @@ function ImportCSVModal({
           Importar animales desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: {CSV_COLS.join(", ")}.{" "}
+          Columnas requeridas: ID, Nombre, Tipo · opcionales: {CSV_COLS.filter(c => !['ID','Nombre','Tipo'].includes(c)).join(", ")}.{" "}
           <button
             onClick={() => triggerDownload("plantilla_animales.csv", template)}
             className="text-accent font-semibold hover:underline cursor-pointer"
@@ -1050,6 +1069,12 @@ function ImportCSVModal({
                     desc: "Precio de adquisición en pesos COP",
                     ex: "5000000",
                     note: "Número entero — sin puntos, comas, decimales ni $",
+                  },
+                  {
+                    col: "Notas", kind: "free" as const,
+                    desc: "Observaciones sobre el animal",
+                    ex: "Buena producción de leche",
+                    note: null,
                   },
                 ]).map(({ col, kind, desc, ex, note }, i) => (
                   <tr key={col} className={cn("border-b border-border last:border-0", i % 2 === 0 ? "bg-background" : "bg-muted/40")}>
@@ -1240,6 +1265,7 @@ function ImportCSVModal({
                                 <td className="px-2.5 py-1.5">{r.salud}</td>
                                 <td className="px-2.5 py-1.5">{r.ubicacion}</td>
                                 <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
+                                <td className="px-2.5 py-1.5 max-w-[180px] truncate">{r.note || '—'}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -1518,6 +1544,13 @@ function AnimalesContent() {
   const [newMonthFilter, setNewMonthFilter] = useState(false);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [noteModal, setNoteModal] = useState<{ _uuid: string; id: string; nombre: string; currentNote: string } | null>(null);
+  const [editNoteText, setEditNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
   const ubicaciones = useMemo(
     () => [...new Set(data.map((r) => r.ubicacion).filter(Boolean))].sort(),
     [data],
@@ -1687,6 +1720,66 @@ function AnimalesContent() {
     setOpenFilter: setOpenFilt,
   };
 
+  const allPageUuids = paginated.map((r) => r._uuid);
+  const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every((uuid) => selectedIds.has(uuid));
+  const someSelectedOnPage = allPageUuids.some((uuid) => selectedIds.has(uuid));
+  const headerIndeterminate = someSelectedOnPage && !allSelectedOnPage;
+
+  useEffect(() => {
+    if (headerCheckRef.current) headerCheckRef.current.indeterminate = headerIndeterminate;
+  }, [headerIndeterminate]);
+
+  const toggleSelectAll = () => {
+    if (allSelectedOnPage) {
+      setSelectedIds((prev) => { const next = new Set(prev); allPageUuids.forEach((uuid) => next.delete(uuid)); return next; });
+    } else {
+      setSelectedIds((prev) => { const next = new Set(prev); allPageUuids.forEach((uuid) => next.add(uuid)); return next; });
+    }
+  };
+
+  const toggleSelect = (uuid: string) => {
+    setSelectedIds((prev) => { const next = new Set(prev); if (next.has(uuid)) next.delete(uuid); else next.add(uuid); return next; });
+  };
+
+  const confirmBulkDelete = async () => {
+    const ids = [...selectedIds];
+    setBulkDeleting(true);
+    try {
+      await bulkDeleteAnimals(ids);
+      setSelectedIds(new Set());
+      setModal(null);
+      refetch();
+      setRefreshTrigger((n) => n + 1);
+      showToast(`${ids.length} ${ids.length === 1 ? "animal eliminado" : "animales eliminados"}`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Error al eliminar", "error");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const openNoteEditor = (r: Animal) => {
+    setNoteModal({ _uuid: r._uuid, id: r.id, nombre: r.nombre, currentNote: r.note ?? "" });
+    setEditNoteText(r.note ?? "");
+    setNoteError(null);
+  };
+
+  const saveNote = async () => {
+    if (!noteModal) return;
+    setSavingNote(true);
+    setNoteError(null);
+    try {
+      await patchAnimalNote(noteModal._uuid, editNoteText);
+      refetch();
+      setNoteModal(null);
+      showToast("Nota guardada");
+    } catch (e) {
+      setNoteError(e instanceof Error ? e.message : "Error al guardar");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   if (loading)
     return (
       <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
@@ -1713,9 +1806,16 @@ function AnimalesContent() {
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">
-          Animales
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">
+            Animales
+          </h1>
+          {selectedIds.size > 0 && (
+            <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
+              {selectedIds.size} {selectedIds.size === 1 ? "seleccionado" : "seleccionados"}
+            </span>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground mt-0.5">
           Registro y seguimiento del ganado de tu finca.
         </p>
@@ -1735,11 +1835,22 @@ function AnimalesContent() {
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
+          {selectedIds.size > 0 && canDelete && (
+            <Button
+              variant="danger"
+              size="md"
+              iconLeft={<Icon name="trash-2" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => setModal({ kind: "bulk-delete" })}
+            >
+              <span className="hidden sm:inline">Eliminar {selectedIds.size} {selectedIds.size === 1 ? "animal" : "animales"}</span>
+            </Button>
+          )}
           {canWrite && (
             <Button
               variant="secondary"
               size="md"
-              iconLeft={<Icon name="upload" size={15} />}
+              iconLeft={<Icon name="download" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}
             >
@@ -1749,7 +1860,7 @@ function AnimalesContent() {
           <Button
             variant="secondary"
             size="md"
-            iconLeft={<Icon name="download" size={15} />}
+            iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
             disabled={filtered.length === 0}
             onClick={() => {
@@ -1938,6 +2049,17 @@ function AnimalesContent() {
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
               <tr>
+                {canDelete && (
+                  <th className="bg-muted border-b border-border px-3 py-3.5 w-[44px]">
+                    <input
+                      ref={headerCheckRef}
+                      type="checkbox"
+                      className="accent-blue-600 cursor-pointer"
+                      checked={allSelectedOnPage}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
+                )}
                 <ThSortable
                   col="id"
                   label="ID"
@@ -2011,6 +2133,9 @@ function AnimalesContent() {
                   filterValue={colFilters["ubicacion"] ?? null}
                   className="hidden lg:table-cell"
                 />
+                <th className="bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                  Notas
+                </th>
                 {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>}
@@ -2020,8 +2145,18 @@ function AnimalesContent() {
               {paginated.map((r) => (
                 <tr
                   key={r.id}
-                  className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
+                  className={cn("border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]", selectedIds.has(r._uuid) && "bg-blue-50")}
                 >
+                  {canDelete && (
+                    <td className="px-3 py-4">
+                      <input
+                        type="checkbox"
+                        className="accent-blue-600 cursor-pointer"
+                        checked={selectedIds.has(r._uuid)}
+                        onChange={() => toggleSelect(r._uuid)}
+                      />
+                    </td>
+                  )}
                   <td className="px-4 py-4 font-mono text-[12.5px] text-muted-foreground whitespace-nowrap">
                     {r.id}
                   </td>
@@ -2054,6 +2189,25 @@ function AnimalesContent() {
                   </td>
                   <td className="hidden lg:table-cell px-4 py-4 text-sm">
                     {r.ubicacion}
+                  </td>
+                  <td className="px-4 py-3.5 max-w-[200px]">
+                    <button
+                      type="button"
+                      onClick={() => openNoteEditor(r)}
+                      className={cn(
+                        "text-xs text-left w-full truncate",
+                        r.note ? "text-gray-700 hover:text-primary" : "text-gray-400 italic",
+                      )}
+                    >
+                      {r.note ? (
+                        <span className="flex items-center gap-1">
+                          <span className="truncate">{r.note}</span>
+                          <Icon name="pencil" size={11} className="shrink-0 text-muted-foreground" />
+                        </span>
+                      ) : (
+                        "Agregar nota…"
+                      )}
+                    </button>
                   </td>
                   {hasActions && <td className="px-4 py-4 text-right whitespace-nowrap">
                     {canWrite && (
@@ -2216,6 +2370,38 @@ function AnimalesContent() {
                   </div>
                 </>
               )}
+
+              {modal.kind === "bulk-delete" && (
+                <>
+                  <div className="px-6 py-5 border-b border-border shrink-0">
+                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+                      Eliminar {selectedIds.size} {selectedIds.size === 1 ? "animal" : "animales"}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Esta acción no se puede deshacer.
+                    </p>
+                  </div>
+                  <div className="px-6 py-5 flex-1">
+                    <p className="text-sm">
+                      ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{" "}
+                      {selectedIds.size === 1 ? "animal" : "animales"} del registro?
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+                    <Button variant="secondary" onClick={() => setModal(null)}>
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      iconLeft={<Icon name="trash-2" size={15} />}
+                      disabled={bulkDeleting}
+                      onClick={confirmBulkDelete}
+                    >
+                      {bulkDeleting ? "Eliminando…" : "Eliminar"}
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -2232,6 +2418,45 @@ function AnimalesContent() {
             if (row) setModal({ kind: "delete", row })
           }}
         />
+      )}
+
+      {noteModal && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+          onClick={() => setNoteModal(null)}
+        >
+          <div
+            className="bg-card rounded-xl shadow-xl w-full max-w-[480px] flex flex-col overflow-hidden animate-tc-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-border shrink-0">
+              <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Notas</h2>
+              <p className="text-sm text-muted-foreground">{noteModal.id} · {noteModal.nombre}</p>
+            </div>
+            <div className="px-6 py-5 flex-1 flex flex-col gap-2">
+              <textarea
+                autoFocus
+                maxLength={500}
+                value={editNoteText}
+                onChange={(e) => { setEditNoteText(e.target.value); setNoteError(null); }}
+                rows={5}
+                className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
+                placeholder="Escribí una nota sobre este animal…"
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>
+                {noteError && <span className="text-xs text-destructive">{noteError}</span>}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+              <Button variant="secondary" onClick={() => setNoteModal(null)}>Cancelar</Button>
+              <Button variant="primary" disabled={savingNote} onClick={saveNote}>
+                {savingNote ? "Guardando…" : "Guardar"}
+              </Button>
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}

@@ -220,6 +220,14 @@ export function AnimalDetailModal({
             <InfoRow label="Ubicación" value={animal.ubicacion || '—'} />
             <InfoRow label="Precio adq." value={fmtCOP(animal.purchase_price)} />
             <InfoRow
+              label="Notas"
+              value={
+                animal.note
+                  ? <span className="whitespace-pre-wrap">{animal.note}</span>
+                  : <span className="text-muted-foreground italic font-normal">Sin notas</span>
+              }
+            />
+            <InfoRow
               label="Fecha nac."
               value={
                 animal.nacimiento ? (
