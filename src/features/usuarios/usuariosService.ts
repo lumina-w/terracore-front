@@ -104,18 +104,30 @@ export async function inviteUsuario(u: Usuario): Promise<Usuario> {
   return fromBackend(await res.json())
 }
 
+function getCurrentUserUuid(): string {
+  try {
+    const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+    if (!t) return ''
+    return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
+  } catch { return '' }
+}
+
 export async function updateUsuario(u: Usuario): Promise<Usuario> {
+  const isSelf = u._uuid === getCurrentUserUuid()
+  const body: Record<string, unknown> = {
+    full_name: u.nombre,
+    email:     u.correo,
+    phone:     u.telefono,
+    cargo:     u.cargo ?? '',
+  }
+  if (!isSelf) {
+    body.role      = ROLE_MAP_INV[u.rol]
+    body.is_active = u.activo
+  }
   const res = await fetchWithAuth(`${BASE}/${u._uuid}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      full_name:  u.nombre,
-      email:      u.correo,
-      role:       ROLE_MAP_INV[u.rol],
-      phone:      u.telefono,
-      cargo:      u.cargo ?? '',
-      is_active:  u.activo,
-    }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())

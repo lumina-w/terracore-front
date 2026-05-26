@@ -3,11 +3,11 @@ import { cn } from '@/lib/utils'
 
 interface ExpandableNoteProps {
   note: string | null
-  onEdit: () => void
-  canWrite: boolean
+  onEdit?: () => void
+  canWrite?: boolean
 }
 
-export function ExpandableNote({ note, onEdit, canWrite }: ExpandableNoteProps) {
+export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNoteProps) {
   const [expanded, setExpanded] = useState(false)
   const [overflows, setOverflows] = useState(false)
   const textRef = useRef<HTMLSpanElement>(null)
@@ -23,34 +23,37 @@ export function ExpandableNote({ note, onEdit, canWrite }: ExpandableNoteProps) 
   }, [note, expanded])
 
   if (!note) {
-    return (
-      <button
-        type="button"
-        onClick={canWrite ? onEdit : undefined}
-        className={cn(
-          'text-xs text-left w-full',
-          canWrite ? 'text-gray-400 italic hover:text-primary cursor-pointer' : 'text-gray-400 italic cursor-default',
-        )}
-      >
-        {canWrite ? 'Agregar nota…' : '—'}
-      </button>
-    )
+    if (canWrite && onEdit) {
+      return (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="text-xs text-left w-full text-gray-400 italic hover:text-primary cursor-pointer"
+        >
+          Agregar nota…
+        </button>
+      )
+    }
+    return <span className="text-xs text-muted-foreground">—</span>
   }
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={canWrite ? onEdit : undefined}
-        className={cn(
-          'text-xs text-left w-full break-words',
-          canWrite ? 'text-gray-700 hover:text-primary cursor-pointer' : 'text-gray-700 cursor-default',
-        )}
-      >
-        <span ref={textRef} className={cn('block break-words overflow-hidden transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}>
+      {canWrite && onEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="text-xs text-left w-full break-words text-gray-700 hover:text-primary cursor-pointer"
+        >
+          <span ref={textRef} className={cn('block break-words overflow-hidden transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}>
+            {note}
+          </span>
+        </button>
+      ) : (
+        <span ref={textRef} className={cn('block break-words overflow-hidden text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}>
           {note}
         </span>
-      </button>
+      )}
       {(overflows || expanded) && (
         <button
           type="button"

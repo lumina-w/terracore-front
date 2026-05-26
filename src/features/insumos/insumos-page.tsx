@@ -1389,23 +1389,43 @@ function InsumosContent() {
             )
           })}
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Ordenar por nombre:</span>
-          <button
-            onClick={() => {
-              if (sortKey === 'nombre' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
-              else onSort('nombre')
-            }}
-            className={cn(
-              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-              sortKey === 'nombre'
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-            )}
-          >
-            <Icon name="arrow-up-down" size={12} />
-            {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
-          </button>
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium mr-0.5">Nombre:</span>
+            <button
+              onClick={() => {
+                if (sortKey === 'nombre' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
+                else onSort('nombre')
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                sortKey === 'nombre'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+              )}
+            >
+              <Icon name="arrow-up-down" size={12} />
+              {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium mr-0.5">Fecha:</span>
+            <button
+              onClick={() => {
+                if (sortKey === 'ultimaCompra' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
+                else onSort('ultimaCompra')
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                sortKey === 'ultimaCompra'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+              )}
+            >
+              <Icon name="calendar" size={12} />
+              {sortKey === 'ultimaCompra' ? (sortDir === 'asc' ? 'Ant. → Rec.' : 'Rec. → Ant.') : 'Sin orden'}
+            </button>
+          </div>
         </div>
       </div>
 

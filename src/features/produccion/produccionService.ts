@@ -111,6 +111,15 @@ export async function deleteLote(uuid: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
+export async function bulkDeleteLotes(uuids: string[]): Promise<void> {
+  const res = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: uuids }),
+  })
+  if (!res.ok) await throwApiError(res)
+}
+
 export async function importLotes(
   records: LoteProd[]
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {

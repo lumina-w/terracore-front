@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { ExpandableNote } from '@/components/shared/ExpandableNote'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter { from: string; to: string }
@@ -820,8 +821,8 @@ function HerramientasContent() {
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">
                     {fmtDate(r.ultimoMantenimiento)}
                   </td>
-                  <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px] hidden lg:table-cell">
-                    <span className="line-clamp-2">{r.notas || '—'}</span>
+                  <td className="px-4 py-3.5 max-w-[320px] hidden lg:table-cell">
+                    <ExpandableNote note={r.notas || null} />
                   </td>
                   <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
                     {fmtCOP(r.purchase_cost)}

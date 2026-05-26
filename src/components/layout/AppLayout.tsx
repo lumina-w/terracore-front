@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
@@ -30,6 +30,12 @@ export function AppLayout({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setProfileOpen(true)
+    window.addEventListener('tc:open-profile', handler)
+    return () => window.removeEventListener('tc:open-profile', handler)
+  }, [])
   const tenantStatus = useTenantStatus();
   const [activateOpen, setActivateOpen] = useState(false);
   const [expanded, setExpanded] = useState(() => {

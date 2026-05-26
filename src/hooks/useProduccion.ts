@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { LoteProd } from '@/features/produccion/types'
-import { getLotes, createLote, updateLote, deleteLote } from '@/features/produccion/produccionService'
+import { getLotes, createLote, updateLote, deleteLote, bulkDeleteLotes } from '@/features/produccion/produccionService'
 
 export function useProduccion() {
   const [lotes, setLotes] = useState<LoteProd[]>([])
@@ -52,5 +52,14 @@ export function useProduccion() {
     }
   }
 
-  return { lotes, loading, error, refetch, create, update, remove }
+  const bulkDelete = async (uuids: string[]) => {
+    try {
+      await bulkDeleteLotes(uuids)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  return { lotes, loading, error, refetch, create, update, remove, bulkDelete }
 }
