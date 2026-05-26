@@ -34,14 +34,6 @@ const SALUDES: Animal["salud"][] = [
   "Cuarentena",
   "Fallecido",
 ];
-const UBICACIONES = [
-  "Porqueriza",
-  "Caballeriza",
-  "Establo norte",
-  "Establo sur",
-  "Aprisco",
-  "Gallinero",
-];
 const CSV_COLS = [
   "ID",
   "Nombre",
@@ -51,6 +43,7 @@ const CSV_COLS = [
   "Peso",
   "Salud",
   "Ubicacion",
+  "Precio_adq",
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -78,6 +71,7 @@ function toCSV(rows: Animal[]) {
         r.peso,
         r.salud,
         r.ubicacion,
+        r.purchase_price ?? '',
       ]
         .map(csvEscape)
         .join(","),
@@ -158,46 +152,10 @@ function HealthBadge({ value }: { value: Animal["salud"] }) {
 }
 
 // ── SelectNative ───────────────────────────────────────────────────────────
-function SelectNative({
-  value,
-  onChange,
-  options,
-  className,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: Array<{ label: string; value: string }>;
-  className?: string;
-}) {
-  return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer",
-          "focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring",
-          "transition-[border-color,box-shadow] duration-[120ms]",
-          className,
-        )}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
-  );
-}
-
 // ── FilterPopover ──────────────────────────────────────────────────────────
 interface FilterPopoverProps {
   colLabel: string;
-  kind: "text" | "range" | "multi";
+  kind: "text" | "range" | "multi" | "daterange";
   options?: string[];
   value: ColFilterVal;
   onChange: (v: ColFilterVal) => void;
@@ -256,7 +214,7 @@ function FilterPopover({
     const v = (value as RangeFilter) || { min: "", max: "" };
     return (
       <div className={baseBox}>
-        <p className={title}>Rango (kg)</p>
+        <p className={title}>{colLabel}</p>
         <div className="flex gap-2">
           <input
             type="number"
@@ -272,6 +230,39 @@ function FilterPopover({
             onChange={(e) => onChange({ ...v, max: e.target.value })}
             className={inputCls}
           />
+        </div>
+        {foot(() => onChange({ min: "", max: "" }))}
+      </div>
+    );
+  }
+
+  if (kind === "daterange") {
+    const v = (value as RangeFilter) || { min: "", max: "" };
+    const dateCls = "w-full h-9 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring bg-card text-foreground cursor-pointer";
+    return (
+      <div className={baseBox}>
+        <p className={title}>Rango de fechas</p>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
+            <input
+              type="date"
+              value={v.min}
+              max={v.max || undefined}
+              onChange={(e) => onChange({ ...v, min: e.target.value })}
+              className={dateCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
+            <input
+              type="date"
+              value={v.max}
+              min={v.min || undefined}
+              onChange={(e) => onChange({ ...v, max: e.target.value })}
+              className={dateCls}
+            />
+          </div>
         </div>
         {foot(() => onChange({ min: "", max: "" }))}
       </div>
@@ -307,7 +298,7 @@ interface ThSortableProps {
   sortKey: string | null;
   sortDir: "asc" | "desc";
   onSort: (k: string) => void;
-  filterKind?: "text" | "range" | "multi";
+  filterKind?: "text" | "range" | "multi" | "daterange";
   filterOpts?: string[];
   filterValue: ColFilterVal;
   onFilterChange: (col: string, v: ColFilterVal) => void;
@@ -340,7 +331,7 @@ function ThSortable({
       (filterKind === "multi" &&
         Array.isArray(filterValue) &&
         filterValue.length > 0) ||
-      (filterKind === "range" &&
+      ((filterKind === "range" || filterKind === "daterange") &&
         filterValue != null &&
         ((filterValue as RangeFilter).min ||
           (filterValue as RangeFilter).max)));
@@ -436,6 +427,8 @@ interface AnimalFormProps {
   initial?: Animal;
   onCancel: () => void;
   onSave: (a: Animal) => void;
+  ubicaciones?: string[];
+  razas?: string[];
 }
 
 function AnimalForm({
@@ -444,6 +437,8 @@ function AnimalForm({
   initial,
   onCancel,
   onSave,
+  ubicaciones = [],
+  razas = [],
 }: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
@@ -456,7 +451,7 @@ function AnimalForm({
           nacimiento: "",
           peso: "",
           salud: "Saludable",
-          ubicacion: "Porqueriza",
+          ubicacion: "",
           purchase_price: "",
         },
   );
@@ -528,12 +523,18 @@ function AnimalForm({
           {field("Tipo", enumSelect("tipo", TIPOS))}
           {field(
             "Raza",
-            <input
-              className={fieldCls}
-              placeholder="Duroc"
-              value={d.raza}
-              onChange={(e) => set("raza", e.target.value)}
-            />,
+            <>
+              <input
+                list="razas-opts"
+                className={fieldCls}
+                placeholder="Ej. Duroc"
+                value={d.raza}
+                onChange={(e) => set("raza", e.target.value)}
+              />
+              <datalist id="razas-opts">
+                {razas.map((r) => <option key={r} value={r} />)}
+              </datalist>
+            </>,
           )}
           {field(
             "Fecha de nacimiento",
@@ -557,17 +558,30 @@ function AnimalForm({
             />,
           )}
           {field("Salud", enumSelect("salud", SALUDES))}
-          {field("Ubicación", enumSelect("ubicacion", UBICACIONES))}
+          {field(
+            "Ubicación",
+            <>
+              <input
+                list="ubicaciones-opts"
+                className={fieldCls}
+                placeholder="Ej. Establo norte"
+                value={d.ubicacion}
+                onChange={(e) => set("ubicacion", e.target.value)}
+              />
+              <datalist id="ubicaciones-opts">
+                {ubicaciones.map((u) => <option key={u} value={u} />)}
+              </datalist>
+            </>,
+          )}
           {field(
             "Precio de adquisición (COP)",
             <input
+              type="text"
+              inputMode="numeric"
               className={fieldCls}
-              type="number"
-              min="0"
-              step="1000"
-              placeholder="Ej. 2500000"
-              value={d.purchase_price}
-              onChange={(e) => set("purchase_price", e.target.value)}
+              placeholder="Ej. 2.500.000"
+              value={d.purchase_price ? Number(d.purchase_price).toLocaleString('es-CO') : ''}
+              onChange={(e) => set("purchase_price", e.target.value.replace(/\D/g, ''))}
             />,
           )}
         </div>
@@ -645,18 +659,24 @@ function ImportCSVModal({
         cNac = idx("nacimiento"),
         cPes = idx("peso");
       const cSal = idx("salud"),
-        cUbi = idx("ubicacion");
+        cUbi = idx("ubicacion"),
+        cPriceAdq = idx("precio_adq");
       const errors: string[] = [];
       if (cId < 0) errors.push("Falta columna 'ID'.");
       if (cNom < 0) errors.push("Falta columna 'Nombre'.");
       if (cTip < 0) errors.push("Falta columna 'Tipo'.");
+      const normalize = (s: string) => s.replace(/_/g, " ").trim();
       const seen: Set<string> = new Set(existingIds);
       const valid: Animal[] = [];
       const invalid: Array<Animal & { _error: string; _line: number }> = [];
       rows.slice(1).forEach((r, i) => {
         const id = (r[cId] || "").trim();
         const nombre = (r[cNom] || "").trim();
-        const tipo = (r[cTip] || "").trim();
+        const tipo = normalize(r[cTip] || "");
+        const salud = normalize(cSal >= 0 ? (r[cSal] || "Saludable") : "Saludable") as Animal["salud"];
+        const ubicacion = normalize(cUbi >= 0 ? (r[cUbi] || "") : "");
+        const priceRaw = cPriceAdq >= 0 ? String(r[cPriceAdq] || "").trim() : "";
+        const purchase_price = priceRaw !== "" ? (Number(priceRaw.replace(/[^\d.-]/g, "")) || null) : null;
         const row: Animal = {
           _uuid: "",
           id,
@@ -668,20 +688,21 @@ function ImportCSVModal({
             cPes >= 0
               ? Number(String(r[cPes] || "").replace(/[^\d.-]/g, "")) || 0
               : 0,
-          salud: (cSal >= 0
-            ? (r[cSal] || "Saludable").trim()
-            : "Saludable") as Animal["salud"],
-          ubicacion: cUbi >= 0 ? (r[cUbi] || "").trim() : "",
+          salud,
+          ubicacion,
+          purchase_price,
         };
-        if (!id || !nombre || !tipo)
-          invalid.push({
-            ...row,
-            _error: "Faltan campos requeridos",
-            _line: i + 2,
-          });
-        else if (seen.has(id))
-          invalid.push({ ...row, _error: "ID duplicado", _line: i + 2 });
-        else {
+        const rowErrors: string[] = [];
+        if (!id || !nombre || !tipo) {
+          rowErrors.push("Faltan campos requeridos");
+        } else {
+          if (seen.has(id)) rowErrors.push("ID duplicado");
+          if (!TIPOS.includes(tipo)) rowErrors.push(`Tipo inválido: "${tipo}"`);
+          if (!SALUDES.includes(salud)) rowErrors.push(`Salud inválida: "${salud}"`);
+        }
+        if (rowErrors.length > 0) {
+          invalid.push({ ...row, _error: rowErrors.join("; "), _line: i + 2 });
+        } else {
           seen.add(id);
           valid.push(row);
         }
@@ -694,7 +715,7 @@ function ImportCSVModal({
 
   const template =
     CSV_COLS.join(",") +
-    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte";
+    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000";
 
   return (
     <div
@@ -714,6 +735,25 @@ function ImportCSVModal({
             Descargar plantilla
           </button>
         </p>
+      </div>
+      <div className="px-6 pt-4 pb-0 shrink-0">
+        <details className="group">
+          <summary className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] list-none flex items-center gap-1.5">
+            <span className="group-open:rotate-90 transition-transform duration-[120ms] inline-block">▶</span>
+            Ver especificaciones de columnas
+          </summary>
+          <div className="mt-2 mb-1 bg-muted border border-border rounded-md px-3.5 py-3 text-xs space-y-1 text-muted-foreground">
+            <p><span className="font-semibold text-foreground">ID</span> — texto único (ej: BOV-001)</p>
+            <p><span className="font-semibold text-foreground">Nombre</span> — texto, sin caracteres especiales</p>
+            <p><span className="font-semibold text-foreground">Tipo</span> — {TIPOS.join(", ")}</p>
+            <p><span className="font-semibold text-foreground">Raza</span> — texto libre</p>
+            <p><span className="font-semibold text-foreground">Nacimiento</span> — formato YYYY-MM-DD (ej: 2024-03-21)</p>
+            <p><span className="font-semibold text-foreground">Peso</span> — número decimal en kg (ej: 445.50)</p>
+            <p><span className="font-semibold text-foreground">Salud</span> — {SALUDES.join(", ")} (guiones bajos aceptados: En_tratamiento)</p>
+            <p><span className="font-semibold text-foreground">Ubicacion</span> — texto libre (ej: Establo norte, Porqueriza)</p>
+            <p><span className="font-semibold text-foreground">Precio_adq</span> — número entero COP, opcional (ej: 5000000)</p>
+          </div>
+        </details>
       </div>
 
       <div className="px-6 py-5 overflow-y-auto flex-1">
@@ -833,6 +873,7 @@ function ImportCSVModal({
                         <td className="px-2.5 py-1.5">{r.peso}</td>
                         <td className="px-2.5 py-1.5">{r.salud}</td>
                         <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                        <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -944,29 +985,33 @@ function AnimalesContent() {
   } = useAnimales();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
-  const [tipoFilter, setTipo] = useState("all");
-  const [saludFilter, setSalud] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({});
   const [openFilter, setOpenFilt] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [costoMin, setCostoMin] = useState('');
-  const [costoMax, setCostoMax] = useState('');
   const [newMonthFilter, setNewMonthFilter] = useState(false);
   const [modal, setModal] = useState<ModalState | null>(null);
+  const ubicaciones = useMemo(
+    () => [...new Set(data.map((r) => r.ubicacion).filter(Boolean))].sort(),
+    [data],
+  );
+  const razas = useMemo(
+    () => [...new Set(data.map((r) => r.raza).filter(Boolean))].sort(),
+    [data],
+  );
   const [toast, setToast] = useState<{
     text: string;
     kind: "ok" | "error";
   } | null>(null);
 
   useEffect(() => {
-    if (searchParams.get('exclude_dead') === 'true') setSalud('Saludable')
+    if (searchParams.get('exclude_dead') === 'true') setCols(prev => ({ ...prev, salud: ['Saludable'] }))
     if (searchParams.get('new_month') === 'true') setNewMonthFilter(true)
   }, [])
 
-  useEffect(() => { setPage(1) }, [query, tipoFilter, saludFilter, colFilters, costoMin, costoMax])
+  useEffect(() => { setPage(1) }, [query, colFilters])
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
@@ -978,9 +1023,6 @@ function AnimalesContent() {
   const clearAll = () => {
     setCols({});
     setQuery("");
-    setTipo("all");
-    setSalud("all");
-    setCostoMin(''); setCostoMax('');
   };
 
   const filtered = useMemo(() => {
@@ -999,32 +1041,34 @@ function AnimalesContent() {
           `${r.peso} kg`,
         ].some((v) => v.toLowerCase().includes(q)),
       );
-    if (tipoFilter !== "all") rows = rows.filter((r) => r.tipo === tipoFilter);
-    if (saludFilter !== "all")
-      rows = rows.filter((r) => r.salud === saludFilter);
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return;
-      if (["id", "nombre", "raza", "nacimiento"].includes(col)) {
+      if (["id", "nombre"].includes(col)) {
         const v = String(val).toLowerCase();
         rows = rows.filter((r) =>
           String(r[col as keyof Animal])
             .toLowerCase()
             .includes(v),
         );
-      } else if (["tipo", "salud", "ubicacion"].includes(col)) {
+      } else if (col === "nacimiento") {
+        const rf = val as RangeFilter;
+        if (rf.min) rows = rows.filter((r) => r.nacimiento >= rf.min);
+        if (rf.max) rows = rows.filter((r) => r.nacimiento <= rf.max);
+      } else if (["tipo", "salud", "ubicacion", "raza"].includes(col)) {
         if (Array.isArray(val) && val.length)
           rows = rows.filter((r) =>
             val.includes(String(r[col as keyof Animal])),
           );
-      } else if (col === "peso") {
+      } else if (col === "peso" || col === "purchase_price") {
         const rf = val as RangeFilter;
         const lo = rf.min !== "" ? Number(rf.min) : -Infinity;
         const hi = rf.max !== "" ? Number(rf.max) : Infinity;
-        rows = rows.filter((r) => r.peso >= lo && r.peso <= hi);
+        rows = rows.filter((r) => {
+          const v = col === "peso" ? r.peso : (r.purchase_price ?? 0);
+          return v >= lo && v <= hi;
+        });
       }
     });
-    if (costoMin !== '') rows = rows.filter(r => (r.purchase_price ?? 0) >= Number(costoMin));
-    if (costoMax !== '') rows = rows.filter(r => (r.purchase_price ?? 0) <= Number(costoMax));
     if (newMonthFilter) {
       const now = new Date()
       rows = rows.filter(r => {
@@ -1048,7 +1092,7 @@ function AnimalesContent() {
       });
     }
     return rows;
-  }, [data, query, tipoFilter, saludFilter, colFilters, sortKey, sortDir, costoMin, costoMax, newMonthFilter]);
+  }, [data, query, colFilters, sortKey, sortDir, newMonthFilter]);
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -1060,21 +1104,26 @@ function AnimalesContent() {
     }
   };
 
-  const hasFilter = !!(
-    query ||
-    tipoFilter !== "all" ||
-    saludFilter !== "all" ||
-    costoMin !== '' || costoMax !== '' ||
-    Object.values(colFilters).some(
-      (v) =>
-        v &&
-        (Array.isArray(v)
-          ? v.length
-          : typeof v === "object"
-            ? (v as RangeFilter).min || (v as RangeFilter).max
-            : v),
-    )
-  );
+
+  const filterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (query) parts.push(`"${query}"`);
+    const fmtRange = (rf: RangeFilter, unit = "") =>
+      rf.min && rf.max ? `${rf.min} – ${rf.max}${unit}` : rf.min ? `desde ${rf.min}${unit}` : `hasta ${rf.max}${unit}`;
+    for (const [col, val] of Object.entries(colFilters)) {
+      if (!val || (Array.isArray(val) && !val.length)) continue;
+      if (col === "tipo") parts.push(`Tipo: ${(val as string[]).join(", ")}`);
+      else if (col === "salud") parts.push(`Salud: ${(val as string[]).join(", ")}`);
+      else if (col === "ubicacion") parts.push(`Ubicación: ${(val as string[]).join(", ")}`);
+      else if (col === "raza") parts.push(`Raza: ${(val as string[]).join(", ")}`);
+      else if (col === "id") parts.push(`ID: "${val}"`);
+      else if (col === "nombre") parts.push(`Nombre: "${val}"`);
+      else if (col === "peso") { const rf = val as RangeFilter; if (rf.min || rf.max) parts.push(`Peso: ${fmtRange(rf, " kg")}`); }
+      else if (col === "purchase_price") { const rf = val as RangeFilter; if (rf.min || rf.max) parts.push(`Precio adq.: ${fmtRange(rf)}`); }
+      else if (col === "nacimiento") { const rf = val as RangeFilter; if (rf.min || rf.max) parts.push(`Nacimiento: ${fmtRange(rf)}`); }
+    }
+    return parts;
+  }, [query, colFilters]);
 
   const thProps = {
     sortKey,
@@ -1099,41 +1148,49 @@ function AnimalesContent() {
     );
 
   return (
-    <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+    <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
       {/* Filter popover backdrop */}
       {openFilter && (
         <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />
       )}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Animales
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Registro y seguimiento del ganado de tu finca.
-          </p>
-        </div>
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">
+          Animales
+        </h1>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Registro y seguimiento del ganado de tu finca.
+        </p>
+      </div>
+
+      {/* ── Search + actions ────────────────────────────────────────────── */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Input
+          iconLeft={<Icon name="search" size={16} />}
+          placeholder="Buscar nombre, ID o raza…"
+          value={query}
+          onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+          className="sm:flex-[2] min-w-0"
+        />
+        <div className="flex items-center gap-2 sm:flex-1">
           {canWrite && (
-          <Button
-            variant="secondary"
-            size="md"
-            iconLeft={<Icon name="upload" size={15} />}
-            className="hidden sm:inline-flex"
-            onClick={() =>
-              setModal({ kind: 'import' })
-            }
-          >
-            Importar CSV
-          </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="upload" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => setModal({ kind: 'import' })}
+            >
+              <span className="hidden sm:inline">Importar CSV</span>
+            </Button>
           )}
           <Button
             variant="secondary"
             size="md"
             iconLeft={<Icon name="download" size={15} />}
-            className="hidden sm:inline-flex"
+            className="flex-1 sm:flex-none justify-center"
+            disabled={filtered.length === 0}
             onClick={() => {
               if (!canExport) {
                 showToast('Necesitás permiso del administrador para exportar datos.', 'error')
@@ -1146,114 +1203,45 @@ function AnimalesContent() {
               showToast(`Exportadas ${filtered.length} filas a CSV`);
             }}
           >
-            CSV
+            <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
-          {/* Mobile: import + export en 2 columnas */}
-          <div className="grid grid-cols-2 gap-2 sm:hidden">
-            {canWrite && (
-              <Button
-                variant="secondary"
-                size="md"
-                iconLeft={<Icon name="upload" size={15} />}
-                className="justify-center"
-                onClick={() => setModal({ kind: 'import' })}
-              >
-                Importar
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="md"
-              iconLeft={<Icon name="download" size={15} />}
-              className={cn("justify-center", !canWrite && "col-span-2")}
-              onClick={() => {
-                if (!canExport) {
-                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
-                  return
-                }
-                triggerDownload(
-                  `animales_${new Date().toISOString().slice(0, 10)}.csv`,
-                  toCSV(filtered),
-                );
-                showToast(`Exportadas ${filtered.length} filas a CSV`);
-              }}
-            >
-              Exportar
-            </Button>
-          </div>
           {canWrite && (
-          <Button
-            variant="primary"
-            size="md"
-            iconLeft={<Icon name="plus" size={15} />}
-            className="w-full sm:w-auto justify-center"
-            onClick={() => setModal({ kind: "new" })}
-          >
-            Nuevo animal
-          </Button>
+            <Button
+              variant="primary"
+              size="md"
+              iconLeft={<Icon name="plus" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => setModal({ kind: "new" })}
+            >
+              <span className="hidden sm:inline">Nuevo animal</span>
+            </Button>
           )}
         </div>
       </div>
-
-      {/* ── Filter bar ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_160px] md:grid-cols-[1fr_200px_200px] gap-3 md:gap-3.5">
-        <Input
-          iconLeft={<Icon name="search" size={16} />}
-          placeholder="Buscar nombre, ID o raza…"
-          value={query}
-          onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-        />
-        <SelectNative
-          value={tipoFilter}
-          onChange={setTipo}
-          className="h-9"
-          options={[
-            { value: "all", label: "Todos los tipos" },
-            ...TIPOS.map((t) => ({ value: t, label: t })),
-          ]}
-        />
-        <SelectNative
-          value={saludFilter}
-          onChange={setSalud}
-          className="h-9 hidden md:block"
-          options={[
-            { value: "all", label: "Toda salud" },
-            ...SALUDES.map((s) => ({ value: s, label: s })),
-          ]}
-        />
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
-        <input
-          type="number" min="0" placeholder="Mín"
-          value={costoMin}
-          onChange={e => { setCostoMin(e.target.value); setPage(1) }}
-          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
-        />
-        <span className="text-xs text-muted-foreground">—</span>
-        <input
-          type="number" min="0" placeholder="Máx"
-          value={costoMax}
-          onChange={e => { setCostoMax(e.target.value); setPage(1) }}
-          className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
-        />
-      </div>
-
-      {/* ── Mobile card list (< md) ──────────────────────────────────────── */}
-      <div className="md:hidden space-y-3">
+      {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
+      <div className="lg:hidden space-y-3">
         {filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            <p className="text-base font-semibold mb-1">Sin resultados</p>
-            <p>No hay animales que coincidan con los filtros.</p>
-            {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-3"
-                onClick={clearAll}
-              >
-                Limpiar filtros
-              </Button>
+          <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center gap-1.5">
+            {data.length === 0 ? (
+              <>
+                <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
+                <p>Agrega tu primer animal para comenzar.</p>
+                {canWrite && (
+                  <Button variant="primary" size="sm" className="mt-2" onClick={() => setModal({ kind: "new" })}>
+                    Nuevo animal
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-base font-semibold text-foreground">Sin resultados</p>
+                {filterSummary.length > 0 && (
+                  <p className="text-xs max-w-[260px]">{filterSummary.join(" · ")}</p>
+                )}
+                <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
+                  Limpiar filtros
+                </Button>
+              </>
             )}
           </div>
         ) : (
@@ -1277,11 +1265,38 @@ function AnimalesContent() {
         )}
       </div>
 
-      {/* ── Desktop / tablet table (md+) ─────────────────────────────────── */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
+      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
+            {data.length === 0 ? (
+              <>
+                <Icon name="rabbit" size={36} className="text-muted-foreground/40 mb-1" />
+                <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
+                <p>Agrega tu primer animal para comenzar.</p>
+                {canWrite && (
+                  <Button variant="primary" size="sm" className="mt-2" iconLeft={<Icon name="plus" size={14} />} onClick={() => setModal({ kind: "new" })}>
+                    Nuevo animal
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <Icon name="search-x" size={36} className="text-muted-foreground/40 mb-1" />
+                <p className="text-base font-semibold text-foreground">Sin resultados</p>
+                {filterSummary.length > 0 && (
+                  <p className="text-xs max-w-sm leading-relaxed">{filterSummary.join(" · ")}</p>
+                )}
+                <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
+                  Limpiar filtros
+                </Button>
+              </>
+            )}
+          </div>
+        ) : (
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr>
                 <ThSortable
                   col="id"
@@ -1309,13 +1324,15 @@ function AnimalesContent() {
                   col="raza"
                   label="Raza"
                   {...thProps}
+                  filterKind="multi"
+                  filterOpts={razas}
                   filterValue={colFilters["raza"] ?? null}
                 />
                 <ThSortable
                   col="nacimiento"
                   label="Nacimiento"
                   {...thProps}
-                  filterKind="text"
+                  filterKind="daterange"
                   filterValue={colFilters["nacimiento"] ?? null}
                   className="hidden lg:table-cell"
                 />
@@ -1330,11 +1347,12 @@ function AnimalesContent() {
                 />
                 <ThSortable
                   col="purchase_price"
-                  label="Costo adq."
+                  label="Precio adq."
                   {...thProps}
+                  filterKind="range"
+                  filterValue={colFilters["purchase_price"] ?? null}
                   numeric
                   className="hidden lg:table-cell"
-                  filterValue={null}
                 />
                 <ThSortable
                   col="salud"
@@ -1349,7 +1367,7 @@ function AnimalesContent() {
                   label="Ubicación"
                   {...thProps}
                   filterKind="multi"
-                  filterOpts={UBICACIONES}
+                  filterOpts={ubicaciones}
                   filterValue={colFilters["ubicacion"] ?? null}
                   className="hidden lg:table-cell"
                 />
@@ -1359,30 +1377,6 @@ function AnimalesContent() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={9}>
-                    <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                      <p className="text-base font-semibold text-muted-foreground mb-1">
-                        Sin resultados
-                      </p>
-                      <p>
-                        No hay animales que coincidan con los filtros actuales.
-                      </p>
-                      {hasFilter && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="mt-3"
-                          onClick={clearAll}
-                        >
-                          Limpiar filtros
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              )}
               {paginated.map((r) => (
                 <tr
                   key={r.id}
@@ -1440,15 +1434,16 @@ function AnimalesContent() {
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Table footer */}
-        <Pagination
+        {filtered.length > 0 && <Pagination
           total={filtered.length}
           pageSize={pageSize}
           page={page}
           onPage={setPage}
           onPageSize={setPageSize}
-        />
+        />}
       </div>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
@@ -1496,6 +1491,8 @@ function AnimalesContent() {
                       : "Modifica los campos y guarda los cambios."
                   }
                   initial={modal.kind === "edit" ? modal.row : undefined}
+                  ubicaciones={ubicaciones}
+                  razas={razas}
                   onCancel={() => setModal(null)}
                   onSave={async (row) => {
                     if (modal.kind === "new") {
@@ -1596,7 +1593,7 @@ function AnimalesContent() {
 // ── Export ─────────────────────────────────────────────────────────────────
 export function AnimalesPage() {
   return (
-    <AppLayout activeNav="animales">
+    <AppLayout activeNav="animales" fullHeight>
       <AnimalesContent />
     </AppLayout>
   );

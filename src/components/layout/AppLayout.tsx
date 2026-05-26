@@ -12,11 +12,13 @@ import { NotificationBell } from '@/components/shared/NotificationBell';
 export interface AppLayoutProps {
   children: React.ReactNode;
   activeNav?: string;
+  fullHeight?: boolean;
 }
 
 export function AppLayout({
   children,
   activeNav = "dashboard",
+  fullHeight = false,
 }: AppLayoutProps) {
   const isAdmin = (() => {
     try {
@@ -94,7 +96,7 @@ export function AppLayout({
           />
         )}
 
-        <main className="flex-1 overflow-y-auto relative">
+        <main className={`flex-1 relative${fullHeight ? ' overflow-hidden flex flex-col' : ' overflow-y-auto'}`}>
           {isAdmin && tenantStatus?.trial_expired && (
             <div className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm">
@@ -119,7 +121,9 @@ export function AppLayout({
           )}
           <div
             key={window.location.pathname}
-            className="max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"
+            className={fullHeight
+              ? "flex-1 min-h-0 flex flex-col animate-tc-fade-up"
+              : "max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"}
           >
             {children}
           </div>
