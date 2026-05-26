@@ -12,6 +12,8 @@ import type { Animal } from "@/features/animales/types";
 import { importAnimales } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
+import { useTrialGuard } from "@/hooks/useTrialGuard";
+import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 
 interface RangeFilter {
   min: string;
@@ -973,6 +975,9 @@ const fmtCOP = (v?: number | null) =>
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const { canWrite, canDelete, canExport } = useRole();
+  const { isBlocked } = useTrialGuard();
+  const [blockModal, setBlockModal] = useState(false);
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete;
   const {
     animals: data,
@@ -1180,7 +1185,7 @@ function AnimalesContent() {
               size="md"
               iconLeft={<Icon name="upload" size={15} />}
               className="flex-1 sm:flex-none justify-center"
-              onClick={() => setModal({ kind: 'import' })}
+              onClick={() => guard(() => setModal({ kind: 'import' }))}
             >
               <span className="hidden sm:inline">Importar CSV</span>
             </Button>
@@ -1192,6 +1197,7 @@ function AnimalesContent() {
             className="flex-1 sm:flex-none justify-center"
             disabled={filtered.length === 0}
             onClick={() => {
+              if (isBlocked) { setBlockModal(true); return }
               if (!canExport) {
                 showToast('Necesitás permiso del administrador para exportar datos.', 'error')
                 return
@@ -1211,7 +1217,7 @@ function AnimalesContent() {
               size="md"
               iconLeft={<Icon name="plus" size={15} />}
               className="flex-1 sm:flex-none justify-center"
-              onClick={() => setModal({ kind: "new" })}
+              onClick={() => guard(() => setModal({ kind: "new" }))}
             >
               <span className="hidden sm:inline">Nuevo animal</span>
             </Button>
@@ -1227,7 +1233,7 @@ function AnimalesContent() {
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
                 <p>Agrega tu primer animal para comenzar.</p>
                 {canWrite && (
-                  <Button variant="primary" size="sm" className="mt-2" onClick={() => setModal({ kind: "new" })}>
+                  <Button variant="primary" size="sm" className="mt-2" onClick={() => guard(() => setModal({ kind: "new" }))}>
                     Nuevo animal
                   </Button>
                 )}
@@ -1250,8 +1256,8 @@ function AnimalesContent() {
               <AnimalCard
                 key={r.id}
                 r={r}
-                onEdit={() => setModal({ kind: "edit", row: r })}
-                onDelete={() => setModal({ kind: "delete", row: r })}
+                onEdit={() => guard(() => setModal({ kind: "edit", row: r }))}
+                onDelete={() => guard(() => setModal({ kind: "delete", row: r }))}
                 canWrite={canWrite}
                 canDelete={canDelete}
               />
@@ -1275,7 +1281,7 @@ function AnimalesContent() {
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
                 <p>Agrega tu primer animal para comenzar.</p>
                 {canWrite && (
-                  <Button variant="primary" size="sm" className="mt-2" iconLeft={<Icon name="plus" size={14} />} onClick={() => setModal({ kind: "new" })}>
+                  <Button variant="primary" size="sm" className="mt-2" iconLeft={<Icon name="plus" size={14} />} onClick={() => guard(() => setModal({ kind: "new" }))}>
                     Nuevo animal
                   </Button>
                 )}
@@ -1412,8 +1418,8 @@ function AnimalesContent() {
                   {hasActions && <td className="px-4 py-4 text-right whitespace-nowrap">
                     {canWrite && (
                     <button
-                      title="Editar"
-                      onClick={() => setModal({ kind: "edit", row: r })}
+                      title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                      onClick={() => guard(() => setModal({ kind: "edit", row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
                     >
                       <Icon name="pencil" size={15} />
@@ -1421,8 +1427,8 @@ function AnimalesContent() {
                     )}
                     {canDelete && (
                     <button
-                      title="Eliminar"
-                      onClick={() => setModal({ kind: "delete", row: r })}
+                      title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                      onClick={() => guard(() => setModal({ kind: "delete", row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
                     >
                       <Icon name="trash-2" size={15} />
@@ -1568,6 +1574,8 @@ function AnimalesContent() {
           )}
         </div>
       , document.body)}
+
+      {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (

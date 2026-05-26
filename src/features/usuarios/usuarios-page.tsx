@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
+import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { useRole } from '@/hooks/useRole'
 
@@ -562,6 +564,9 @@ function SelectNative({ value, onChange, options, className }: {
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
   const { isAdmin } = useRole()
+  const { isBlocked } = useTrialGuard()
+  const [blockModal, setBlockModal] = useState(false)
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const { usuarios: data, loading, error: fetchError, invite, update, remove } = useUsuarios()
   const [query, setQuery]         = useState('')
   const [rolFilter, setRolFilter] = useState('all')
@@ -625,9 +630,9 @@ function UsuariosContent() {
   const clearAll  = () => { setQuery(''); setRolFilter('all'); setEstado('all') }
 
   const handleRowAction = async (kind: RowAction, row: Usuario) => {
-    if (kind === 'edit')   return setModal({ kind: 'edit', row })
-    if (kind === 'rol')    return setModal({ kind: 'rol', row })
-    if (kind === 'delete') return setModal({ kind: 'delete', row })
+    if (kind === 'edit')   return guard(() => setModal({ kind: 'edit', row }))
+    if (kind === 'rol')    return guard(() => setModal({ kind: 'rol', row }))
+    if (kind === 'delete') return guard(() => setModal({ kind: 'delete', row }))
     if (kind === 'toggle') {
       try {
         await update({ ...row, activo: !row.activo })
@@ -682,7 +687,7 @@ function UsuariosContent() {
           </Button>
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'new' })}>
+            onClick={() => guard(() => setModal({ kind: 'new' }))}>
             Invitar usuario
           </Button>
         </div>
@@ -996,6 +1001,8 @@ function UsuariosContent() {
           onSave={(msg, kind) => showToast(msg, kind)}
         />
       )}
+
+      {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 
       {/* Toast */}
       {toast && (

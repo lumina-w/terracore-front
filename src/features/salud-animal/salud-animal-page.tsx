@@ -10,6 +10,8 @@ import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
 import type { Usuario } from "@/features/usuarios/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
 import { useRole } from "@/hooks/useRole";
+import { useTrialGuard } from "@/hooks/useTrialGuard";
+import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Resultado = "exitoso" | "reacción" | "pendiente";
@@ -1276,6 +1278,9 @@ const fmtCOP = (v?: number | null) =>
 
 function SaludContent() {
   const { canWrite, canDelete } = useRole();
+  const { isBlocked } = useTrialGuard();
+  const [blockModal, setBlockModal] = useState(false);
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const {
     vacunas: data,
     animales,
@@ -1349,7 +1354,7 @@ function SaludContent() {
           size="md"
           className="w-full md:w-auto"
           iconLeft={<Icon name="plus" size={15} />}
-          onClick={() => setModal({ kind: "new" })}
+          onClick={() => guard(() => setModal({ kind: "new" }))}
         >
           Registrar vacuna
         </Button>
@@ -1397,8 +1402,8 @@ function SaludContent() {
           <HistorialTab
             historial={data}
             animals={animales}
-            onEdit={(r) => setModal({ kind: "edit", row: r })}
-            onDelete={(r) => setModal({ kind: "delete", row: r })}
+            onEdit={(r) => guard(() => setModal({ kind: "edit", row: r }))}
+            onDelete={(r) => guard(() => setModal({ kind: "delete", row: r }))}
             canWrite={canWrite}
             canDelete={canDelete}
           />
@@ -1502,6 +1507,8 @@ function SaludContent() {
           </div>
         </div>
       , document.body)}
+
+      {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 
       {/* Toast */}
       {toast && (

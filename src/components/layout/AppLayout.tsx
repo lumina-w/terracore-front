@@ -89,11 +89,8 @@ export function AppLayout({
           <NotificationBell />
         </header>
 
-        {isAdmin && tenantStatus && !tenantStatus.trial_expired && (
-          <TrialBanner
-            status={tenantStatus}
-            onActivate={() => setActivateOpen(true)}
-          />
+        {isAdmin && tenantStatus && (
+          <TrialBanner status={tenantStatus} />
         )}
 
         <main className={`flex-1 relative${fullHeight ? ' overflow-hidden flex flex-col' : ' overflow-y-auto'}`}>
@@ -106,16 +103,29 @@ export function AppLayout({
                   <Icon name="lock" size={28} className="text-orange-500" />
                 </div>
                 <h2 className="text-xl font-bold text-foreground mb-2">
-                  Tu prueba gratuita terminó
+                  ⏰ TRIAL EXPIRADO
                 </h2>
-                <p className="text-sm text-muted-foreground mb-5">
-                  Activá tu plan para seguir usando TerraCore.
-                  Contactá a soporte si no tenés tu código de licencia.
+                <p className="text-sm text-muted-foreground mb-2">
+                  Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
                 </p>
-                <Button variant="primary" onClick={() => setActivateOpen(true)}
-                  className="cursor-pointer">
-                  Ingresar código de licencia
-                </Button>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Te recomendamos: <strong>PROFESIONAL</strong>
+                </p>
+                <div className="flex flex-col gap-3">
+                  <a
+                    href="https://terracoreapp.co/#precios"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Button variant="primary" className="w-full cursor-pointer">
+                      Ver planes ($) →
+                    </Button>
+                  </a>
+                  <Button variant="secondary" onClick={() => setActivateOpen(true)}
+                    className="cursor-pointer">
+                    Ingresar código de licencia
+                  </Button>
+                </div>
               </div>
             </div>
           )}

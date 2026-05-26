@@ -3,15 +3,40 @@ import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
 
+const PRECIOS_URL = 'https://terracoreapp.co/#precios'
+
 interface Props {
   status: TenantStatus
-  onActivate: () => void
+  onActivate?: () => void
 }
 
-export function TrialBanner({ status, onActivate }: Props) {
+export function TrialBanner({ status }: Props) {
   const [dismissed, setDismissed] = useState(false)
 
-  if (!status.is_trial || status.trial_expired) return null
+  if (!status.is_trial) return null
+
+  if (status.trial_expired) {
+    return (
+      <div className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm bg-red-600 text-white">
+        <div className="flex items-center gap-2">
+          <Icon name="clock" size={15} />
+          <span>
+            🔴 Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
+            Te recomendamos: <strong>PROFESIONAL</strong>
+          </span>
+        </div>
+        <a
+          href={PRECIOS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-semibold underline underline-offset-2 hover:no-underline shrink-0 cursor-pointer"
+        >
+          Ver planes ($) →
+        </a>
+      </div>
+    )
+  }
+
   if (dismissed && (status.days_remaining ?? 0) > 7) return null
 
   const isUrgent = (status.days_remaining ?? 0) <= 7
@@ -33,13 +58,14 @@ export function TrialBanner({ status, onActivate }: Props) {
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <button
-          onClick={onActivate}
-          className="text-xs font-semibold underline underline-offset-2
-                     hover:no-underline cursor-pointer transition-all"
+        <a
+          href={PRECIOS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
         >
-          Activar mi plan →
-        </button>
+          Mejorar plan →
+        </a>
         {!isUrgent && (
           <button
             onClick={() => setDismissed(true)}

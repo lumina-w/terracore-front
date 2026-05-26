@@ -10,8 +10,16 @@ const TYPE_ICON: Record<string, string> = {
   tool_created:   '🔧', tool_updated:   '🔧', tool_deleted:   '🔧',
   batch_created:  '🌾', batch_updated:  '🌾', batch_deleted:  '🌾',
   vaccine_created:'💉', vaccine_updated:'💉', vaccine_deleted:'💉',
-  stock_low:      '⚠️',
+  stock_low:          '⚠️',
   csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
+  TRIAL_10_DAYS:      '⏰',
+  TRIAL_5_DAYS:       '⚠️',
+  TRIAL_EXPIRED:      '🔴',
+  PLAN_RECOMMENDED:   '💡',
+  trial_10_days:      '⏰',
+  trial_5_days:       '⚠️',
+  trial_expired:      '🔴',
+  plan_recommended:   '💡',
 }
 
 function fmtAgo(iso: string) {

@@ -13,6 +13,8 @@ import type { Insumo } from '@/features/insumos/types'
 import { importInsumos } from '@/features/insumos/insumosService'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
+import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 
 type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow  = Insumo & { _stock: StockLevel }
@@ -611,6 +613,9 @@ const fmtCOP = (v?: number | null) =>
 
 function InsumosContent() {
   const { canWrite, canDelete, canExport } = useRole()
+  const { isBlocked } = useTrialGuard()
+  const [blockModal, setBlockModal] = useState(false)
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch } = useInsumos()
   const [searchParams] = useSearchParams()
@@ -741,13 +746,14 @@ function InsumosContent() {
           {canWrite && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'import' })}>
+            onClick={() => guard(() => setModal({ kind: 'import' }))}>
             Importar CSV
           </Button>
           )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="w-full justify-center sm:w-auto"
             onClick={() => {
+              if (isBlocked) { setBlockModal(true); return }
               if (!canExport) {
                 showToast('Necesitás permiso del administrador para exportar datos.', 'error')
                 return
@@ -762,13 +768,14 @@ function InsumosContent() {
             {canWrite && (
               <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
                 className="justify-center"
-                onClick={() => setModal({ kind: 'import' })}>
+                onClick={() => guard(() => setModal({ kind: 'import' }))}>
                 Importar
               </Button>
             )}
             <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
               className={cn('justify-center', !canWrite && 'col-span-2')}
               onClick={() => {
+                if (isBlocked) { setBlockModal(true); return }
                 if (!canExport) {
                   showToast('Necesitás permiso del administrador para exportar datos.', 'error')
                   return
@@ -782,7 +789,7 @@ function InsumosContent() {
           {canWrite && (
           <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
             className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'new' })}>
+            onClick={() => guard(() => setModal({ kind: 'new' }))}>
             Nuevo insumo
           </Button>
           )}
@@ -921,7 +928,7 @@ function InsumosContent() {
             {hasActions && <div className="flex gap-2 border-t border-border pt-3">
               {canWrite && (
               <button
-                onClick={() => setModal({ kind: 'stock', row: r })}
+                onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="package-open" size={14} /> Ajustar
@@ -929,7 +936,7 @@ function InsumosContent() {
               )}
               {canWrite && (
               <button
-                onClick={() => setModal({ kind: 'edit', row: r })}
+                onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="pencil" size={14} /> Editar
@@ -937,7 +944,7 @@ function InsumosContent() {
               )}
               {canDelete && (
               <button
-                onClick={() => setModal({ kind: 'delete', row: r })}
+                onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="trash-2" size={14} /> Eliminar
@@ -1020,19 +1027,19 @@ function InsumosContent() {
                   </td>
                   {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
-                    <button title="Ajustar stock" onClick={() => setModal({ kind: 'stock', row: r })}
+                    <button title="Ajustar stock" onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="package-open" size={15} />
                     </button>
                     )}
                     {canWrite && (
-                    <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
+                    <button title="Editar" onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="pencil" size={15} />
                     </button>
                     )}
                     {canDelete && (
-                    <button title="Eliminar" onClick={() => setModal({ kind: 'delete', row: r })}
+                    <button title="Eliminar" onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="trash-2" size={15} />
                     </button>
@@ -1149,6 +1156,8 @@ function InsumosContent() {
           )}
         </div>
       , document.body)}
+
+      {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
 
       {/* Toast */}
       {toast && (
