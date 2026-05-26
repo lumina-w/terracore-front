@@ -7,7 +7,7 @@ import { importLotes, bulkDeleteLotes } from '@/features/produccion/produccionSe
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
-import { getInsumos } from '@/features/insumos/insumosService'
+import { getInsumos, adjustStock, StockReason } from '@/features/insumos/insumosService'
 import type { Insumo } from '@/features/insumos/types'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -20,6 +20,14 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+
+function getCurrentUserUuid(): string {
+  try {
+    const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+    if (!t) return ''
+    return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
+  } catch { return '' }
+}
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface BarBucket {
@@ -146,10 +154,6 @@ function fmtFecha(iso: string) {
   return `${d}/${m}/${y}`
 }
 
-function fmtMoney(v: number | null | undefined) {
-  if (v == null) return '—'
-  return '$' + v.toLocaleString('es-CO')
-}
 
 function fmtQty(v: number) {
   if (!isFinite(v)) return '0'
@@ -356,7 +360,7 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
 }
 
 // ── DonutChart (SVG) ───────────────────────────────────────────────────────────
-function DonutChart({ data, totalLabel = 'UNIDADES' }: { data: DonutSlice[]; totalLabel?: string }) {
+function DonutChart({ data, totalLabel = 'UNIDADES', stack = false }: { data: DonutSlice[]; totalLabel?: string; stack?: boolean }) {
   const [hoveredI, setHoveredI] = useState<number | null>(null)
   const size = 168, cx = size / 2, cy = size / 2, r = 64, r2 = 44
   const total = data.reduce((s, d) => s + d.value, 0) || 1
@@ -385,8 +389,9 @@ function DonutChart({ data, totalLabel = 'UNIDADES' }: { data: DonutSlice[]; tot
   const hovered = hoveredI !== null ? data[hoveredI] : null
 
   return (
-    <div className="flex items-center gap-4 mt-1">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
+    <div className={stack ? 'flex flex-col gap-2 mt-1' : 'grid grid-cols-2 gap-4 mt-1'}>
+      <div className={cn('w-full mx-auto', stack ? 'max-w-[240px]' : 'max-w-[280px]')}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
         {data.length === 0
           ? <circle cx={cx} cy={cy} r={(r + r2) / 2} fill="none" stroke="var(--color-border)" strokeWidth={r - r2} />
           : sliceData.map(({ i, d, midA, path }) => (
@@ -433,7 +438,8 @@ function DonutChart({ data, totalLabel = 'UNIDADES' }: { data: DonutSlice[]; tot
           )}
         </g>
       </svg>
-      <div className="flex-1 flex flex-col gap-1.5 min-w-0">
+      </div>
+      <div className="flex flex-col gap-1.5 min-w-0">
         {data.length === 0
           ? <span className="text-sm text-muted-foreground">Sin datos en el período.</span>
           : data.map((d, i) => (
@@ -496,6 +502,51 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
   )
 }
 
+// ── ExpandableSupplies ─────────────────────────────────────────────────────────
+function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (expanded) return
+    const id = requestAnimationFrame(() => {
+      const el = ref.current
+      if (!el) return
+      setOverflows(el.scrollHeight > el.clientHeight + 2)
+    })
+    return () => cancelAnimationFrame(id)
+  }, [supplies, expanded])
+
+  if (!supplies || supplies.length === 0)
+    return <span className="text-xs text-muted-foreground">—</span>
+
+  return (
+    <div>
+      <div
+        ref={ref}
+        className={cn('overflow-hidden transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}
+      >
+        {supplies.map((s, i) => (
+          <span key={i} className="text-xs text-muted-foreground">
+            {i > 0 && ', '}
+            {s.name}{' '}
+            <span className="text-primary font-semibold italic">
+              ({s.quantity} {s.unit})
+            </span>
+          </span>
+        ))}
+      </div>
+      {(overflows || expanded) && (
+        <button type="button" onClick={() => setExpanded(e => !e)}
+          className="text-xs text-primary hover:underline mt-0.5 cursor-pointer">
+          {expanded ? 'Ver menos' : 'Ver más'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 // ── ProductoPill ───────────────────────────────────────────────────────────────
 function ProductoPill({ value }: { value: string }) {
   return (
@@ -541,28 +592,6 @@ function PeriodBar({ period, setPeriod, customFrom, customTo, setCustomFrom, set
   )
 }
 
-// ── SelectNative ───────────────────────────────────────────────────────────────
-function SelectNative({ value, onChange, options, className }: {
-  value: string; onChange: (v: string) => void
-  options: Array<{ label: string; value: string }>; className?: string
-}) {
-  return (
-    <div className="relative">
-      <select value={value} onChange={e => onChange(e.target.value)}
-        className={cn(
-          'appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer',
-          'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
-          'transition-[border-color,box-shadow] duration-[120ms]',
-          className,
-        )}>
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
-  )
-}
 
 // ── CustomSelect ───────────────────────────────────────────────────────────────
 function CustomSelect({ value, onChange, options, placeholder, searchable, className }: {
@@ -896,25 +925,24 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
 }
 
 // ── LoteForm ───────────────────────────────────────────────────────────────────
-function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos }: {
+function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, isAdmin, currentUserId }: {
   initial?: LoteProd; onCancel: () => void; onSave: (l: LoteProd) => void
   title: string; sub: string; teamUsers: Usuario[]; insumos: Insumo[]
+  isAdmin: boolean; currentUserId: string
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [draft, setDraft] = useState<LoteDraft>(() => initial
     ? {
         id: initial.id, fecha: initial.fecha, producto: initial.producto,
         cantidad: String(initial.cantidad), unidad: initial.unidad,
-        supplies: initial.suppliesUsed.map(s => ({
-          name: s.name,
-          quantity: String(s.quantity),
-          unit: s.unit,
-        })),
+        supplies: initial.suppliesUsed.length > 0
+          ? initial.suppliesUsed.map(s => ({ name: s.name, quantity: String(s.quantity), unit: s.unit }))
+          : [{ name: '', quantity: '', unit: '' }],
         responsable: initial.responsable,
         horas: initial.horas != null ? String(initial.horas) : '',
         notas: initial.notas,
       }
-    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [], responsable: '', horas: '', notas: '' })
+    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [{ name: '', quantity: '', unit: '' }], responsable: isAdmin ? '' : currentUserId, horas: '', notas: '' })
   const initialRef = useRef(draft)
 
   const set = (k: keyof LoteDraft, v: string) => setDraft(d => ({ ...d, [k]: v }))
@@ -930,11 +958,19 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos }:
   }, [draft.producto, draft.fecha]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
+  const noOverStock = draft.supplies.every(s => {
+    if (!s.name || s.quantity === '') return true
+    const ins = insumos.find(x => x.nombre === s.name)
+    return !ins || Number(s.quantity) <= ins.cantidad
+  })
+  const hasValidInsumo = draft.supplies.some(s => s.name.trim() && s.quantity !== '')
   const valid = draft.id.trim() && draft.fecha && draft.producto.trim() && draft.cantidad !== '' && draft.unidad
+    && draft.responsable.trim() && draft.horas !== '' && hasValidInsumo && noOverStock
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const row = (lbl: string, children: React.ReactNode) => (
-    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
+  const req = <span className="text-destructive ml-0.5">*</span>
+  const row = (lbl: string, children: React.ReactNode, required = false) => (
+    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}{required && req}</label>{children}</div>
   )
 
   return (
@@ -945,77 +981,119 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos }:
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+          {/* Row 1: Lote ID | Responsable */}
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Lote (ID)</label>
             <div className="h-[38px] px-3 border border-border/50 rounded-md text-sm font-mono text-muted-foreground bg-muted flex items-center select-all overflow-hidden">
               {draft.id || <span className="italic font-sans opacity-40">Autogenerado…</span>}
             </div>
           </div>
-          {row('Fecha',
-            <DatePickerInput value={draft.fecha} onChange={v => set('fecha', v)} max={TODAY} className="w-full" />
+          {row('Responsable',
+            isAdmin
+              ? <CustomSelect
+                  value={draft.responsable}
+                  onChange={v => set('responsable', v)}
+                  options={[
+                    { label: '— Sin asignar —', value: '' },
+                    ...teamUsers.map(u => ({ label: u.nombre, value: u._uuid })),
+                  ]}
+                  placeholder="— Seleccionar responsable —"
+                />
+              : <div className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed flex items-center')}>
+                  {teamUsers.find(u => u._uuid === draft.responsable)?.nombre || '—'}
+                </div>,
+            true
           )}
+          {/* Row 2: Producto | Fecha */}
           {row('Producto',
             <CustomSelect
               value={draft.producto}
               onChange={onProdChange}
               options={PRODUCTOS_BASE.map(p => ({ label: p, value: p }))}
-            />
+            />, true
           )}
+          {row('Fecha',
+            <DatePickerInput value={draft.fecha} onChange={v => set('fecha', v)} max={TODAY} className="w-full" />, true
+          )}
+          {/* Row 3: Cantidad | Unidad */}
           {row('Cantidad',
             <input className={fldCls} type="number" min="0" step="0.01" placeholder="0"
-              value={draft.cantidad} onChange={e => set('cantidad', e.target.value)} />
+              value={draft.cantidad} onChange={e => set('cantidad', e.target.value)} />, true
           )}
           {row('Unidad',
             <CustomSelect
               value={draft.unidad}
               onChange={v => set('unidad', v)}
               options={UNIDADES_PROD.map(u => ({ label: u, value: u }))}
-            />
+            />, true
           )}
+          {/* Row 4: Insumos consumidos (full width) */}
           <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Insumos consumidos</label>
+            <label className={lblCls}>Insumos consumidos{req}</label>
             <div className="flex flex-col gap-2">
-              {draft.supplies.map((s, i) => (
-                <div key={i} className="flex gap-2 items-center">
-                  <div className="flex-1 min-w-0">
-                    <CustomSelect
-                      value={s.name}
-                      onChange={v => {
-                        const ins = insumos.find(x => x.nombre === v)
-                        const next = [...draft.supplies]
-                        next[i] = { ...next[i], name: v, unit: ins?.unidad ?? next[i].unit }
-                        set('supplies', next as unknown as string)
-                      }}
-                      options={insumos.map(x => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
-                      placeholder="Seleccionar insumo…"
-                      searchable
-                    />
+              {draft.supplies.map((s, i) => {
+                const ins = insumos.find(x => x.nombre === s.name)
+                const enteredQty = s.quantity !== '' ? Number(s.quantity) : null
+                const overStock = ins && enteredQty !== null && enteredQty > ins.cantidad
+                const usedNames = new Set(draft.supplies.filter((_, j) => j !== i && draft.supplies[j].name).map(x => x.name))
+                return (
+                  <div key={i} className="flex flex-col gap-1">
+                    <div className="flex gap-2 items-center">
+                      <div className="flex-1 min-w-0">
+                        <CustomSelect
+                          value={s.name}
+                          onChange={v => {
+                            const found = insumos.find(x => x.nombre === v)
+                            const next = [...draft.supplies]
+                            next[i] = { ...next[i], name: v, unit: found?.unidad ?? next[i].unit }
+                            set('supplies', next as unknown as string)
+                          }}
+                          options={insumos.filter(x => !usedNames.has(x.nombre)).map(x => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
+                          placeholder="Seleccionar insumo…"
+                          searchable
+                        />
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className={cn(fldCls, 'w-24', overStock && 'border-amber-400 ring-[3px] ring-amber-100')}
+                        placeholder="Cant."
+                        value={s.quantity}
+                        onChange={e => {
+                          const next = [...draft.supplies]
+                          next[i] = { ...next[i], quantity: e.target.value }
+                          set('supplies', next as unknown as string)
+                        }}
+                      />
+                      <div className="h-[38px] w-20 px-2 border border-border/50 rounded-md text-xs text-muted-foreground bg-muted flex items-center shrink-0">
+                        {s.unit || '—'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => set('supplies', draft.supplies.filter((_, j) => j !== i) as unknown as string)}
+                        className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
+                      >
+                        <Icon name="x" size={14} />
+                      </button>
+                    </div>
+                    {ins && (
+                      <div className="pl-1 flex items-center gap-2">
+                        <span className="text-[11px] text-muted-foreground">
+                          Stock disponible: <span className={cn('font-semibold', overStock ? 'text-amber-600' : 'text-foreground')}>
+                            {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
+                          </span>
+                        </span>
+                        {overStock && (
+                          <span className="text-[11px] font-semibold text-amber-600 flex items-center gap-1">
+                            <Icon name="triangle-alert" size={12} /> Supera el stock disponible
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className={cn(fldCls, 'w-24')}
-                    placeholder="Cant."
-                    value={s.quantity}
-                    onChange={e => {
-                      const next = [...draft.supplies]
-                      next[i] = { ...next[i], quantity: e.target.value }
-                      set('supplies', next as unknown as string)
-                    }}
-                  />
-                  <div className="h-[38px] w-20 px-2 border border-border/50 rounded-md text-xs text-muted-foreground bg-muted flex items-center shrink-0">
-                    {s.unit || '—'}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => set('supplies', draft.supplies.filter((_, j) => j !== i) as unknown as string)}
-                    className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
-                  >
-                    <Icon name="x" size={14} />
-                  </button>
-                </div>
-              ))}
+                )
+              })}
               <button
                 type="button"
                 onClick={() => set('supplies', [...draft.supplies, { name: '', quantity: '', unit: '' }] as unknown as string)}
@@ -1025,26 +1103,15 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos }:
               </button>
             </div>
           </div>
-          {row('Responsable',
-            <CustomSelect
-              value={draft.responsable}
-              onChange={v => set('responsable', v)}
-              options={[
-                { label: '— Sin asignar —', value: '' },
-                ...teamUsers.map(u => ({ label: u.nombre, value: u.nombre })),
-              ]}
-              placeholder="— Seleccionar responsable —"
-            />
-          )}
+          {/* Row 5: Horas de trabajo | Notas */}
           {row('Horas de trabajo',
             <input className={fldCls} type="number" min="0" step="0.5" placeholder="0"
-              value={draft.horas} onChange={e => set('horas', e.target.value)} />
+              value={draft.horas} onChange={e => set('horas', e.target.value)} />, true
           )}
-          <div className="col-span-2">
-            {row('Notas',
-              <input className={fldCls} placeholder="Observaciones, lote, condiciones…"
-                value={draft.notas} onChange={e => set('notas', e.target.value)} />
-            )}
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
+            <input className={fldCls} placeholder="Observaciones, lote, condiciones…"
+              value={draft.notas} onChange={e => set('notas', e.target.value)} />
           </div>
         </div>
       </div>
@@ -1320,11 +1387,9 @@ function KpiCard({
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
-const fmtCOP = (v?: number | null) =>
-  v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
-
 function ProduccionContent() {
-  const { canWrite, canDelete, canExport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport } = useRole()
+  const currentUserId = getCurrentUserUuid()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
@@ -1360,8 +1425,8 @@ function ProduccionContent() {
   const [pageSize, setPageSize]     = useState(25)
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
-  const [sortKey, setSortKey]       = useState<string | null>('fecha')
-  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('desc')
+  const [sortKey, setSortKey]       = useState<string | null>(null)
+  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('asc')
   const [modal, setModal]           = useState<ModalState | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
   const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
@@ -1659,7 +1724,7 @@ function ProduccionContent() {
       {/* Charts row: bar always + donut only at 1350px+ */}
       <div key={period} className="grid grid-cols-1 min-[1350px]:grid-cols-[2fr_1fr] gap-4 animate-tc-fade-up">
         {/* Bar chart */}
-        <div className="bg-card border border-border rounded-lg p-5 flex flex-col min-w-0">
+        <div className="bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
           <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
             <div>
               <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
@@ -1714,13 +1779,15 @@ function ProduccionContent() {
           )}
         </div>
         {/* Donut — only at 1350px+ (also shown in mid section below that breakpoint) */}
-        <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-lg p-5 min-w-0">
-          <div className="mb-2">
+        <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-lg p-5 min-w-0 h-[380px]">
+          <div className="mb-2 shrink-0">
             <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">Distribución por producto</h3>
             <p className="text-xs text-muted-foreground">Período visible · {fmtQty(totalRange)} unidades</p>
           </div>
-          <DonutChart data={donutData} totalLabel="UNIDADES" />
-          <MesVsMes rows={mvmRows} />
+          <div className="overflow-y-auto flex-1">
+            <DonutChart data={donutData} totalLabel="UNIDADES" stack />
+            <MesVsMes rows={mvmRows} />
+          </div>
         </div>
       </div>
 
@@ -1731,17 +1798,19 @@ function ProduccionContent() {
           1350px+ → donut hidden here (shown in charts row) */}
       <div className="grid grid-cols-1 gap-4">
         {/* Donut — hidden at 1350px+ */}
-        <div className="min-[1350px]:hidden bg-card border border-border rounded-lg p-5 flex flex-col min-w-0">
-          <div className="mb-2">
+        <div className="min-[1350px]:hidden bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
+          <div className="mb-2 shrink-0">
             <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">Distribución por producto</h3>
             <p className="text-xs text-muted-foreground">Período visible · {fmtQty(totalRange)} unidades</p>
           </div>
-          <DonutChart data={donutData} totalLabel="UNIDADES" />
-          <MesVsMes rows={mvmRows} />
+          <div className="overflow-y-auto flex-1">
+            <DonutChart data={donutData} totalLabel="UNIDADES" />
+            <MesVsMes rows={mvmRows} />
+          </div>
         </div>
 
         {/* Table area */}
-        <div className="flex flex-col gap-4 min-w-0">
+        <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
 
       {/* Search + actions bar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
@@ -1800,7 +1869,7 @@ function ProduccionContent() {
       {/* Mobile filters (< md) */}
       <div className="md:hidden space-y-2">
         <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Producto:</span>
+          <span className="text-xs text-primary font-bold mr-0.5">Producto:</span>
           {PRODUCTOS_BASE.map(p => {
             const active = (colFilters.producto as string[] | undefined)?.includes(p) ?? false
             return (
@@ -1824,7 +1893,7 @@ function ProduccionContent() {
         </div>
         {teamUsers.length > 0 && (
           <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-xs text-muted-foreground font-medium mr-0.5">Responsable:</span>
+            <span className="text-xs text-primary font-bold mr-0.5">Responsable:</span>
             {teamUsers.map(u => {
               const active = (colFilters.responsable as string | undefined) === u.nombre
               return (
@@ -1846,7 +1915,7 @@ function ProduccionContent() {
         )}
         <div className="flex flex-wrap gap-2 items-center">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground font-medium mr-0.5">Cantidad:</span>
+            <span className="text-xs text-primary font-bold mr-0.5">Cantidad:</span>
             <button
               onClick={() => {
                 if (sortKey === 'cantidad' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
@@ -1864,7 +1933,7 @@ function ProduccionContent() {
             </button>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground font-medium mr-0.5">Fecha:</span>
+            <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
             <button
               onClick={() => {
                 if (sortKey === 'fecha' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
@@ -1885,7 +1954,7 @@ function ProduccionContent() {
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden space-y-3">
+      <div className="md:hidden flex-1 min-h-0 overflow-auto space-y-3">
         {filtered.length === 0 && (
           <div className="py-12 px-5 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
@@ -1955,20 +2024,18 @@ function ProduccionContent() {
       </div>
 
       {/* Table — hidden on mobile */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
             <thead>
               {(() => {
                 const allPageUuids = paginated.map(r => r._uuid)
                 const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every(id => selectedIds.has(id))
-                const someSelectedOnPage = allPageUuids.some(id => selectedIds.has(id))
                 return (
                   <tr>
                     <th className="bg-muted border-b border-border w-10 px-4">
                       <Checkbox
                         checked={allSelectedOnPage}
-                        indeterminate={someSelectedOnPage && !allSelectedOnPage}
                         onCheckedChange={checked => {
                           if (checked) setSelectedIds(s => new Set([...s, ...allPageUuids]))
                           else setSelectedIds(s => { const n = new Set(s); allPageUuids.forEach(id => n.delete(id)); return n })
@@ -1978,7 +2045,7 @@ function ProduccionContent() {
                     <ThSortable col="id" label="Lote" {...thProps} filterKind="text" filterValue={colFilters['id'] ?? null} />
                     <ThSortable col="fecha" label="Fecha" {...thProps} filterKind="daterange" filterValue={colFilters['fecha'] ?? null} />
                     <ThSortable col="producto" label="Producto" {...thProps} filterKind="multi" filterOpts={productosDisponibles} filterValue={colFilters['producto'] ?? null} />
-                    <ThSortable col="cantidad" label="Cantidad" {...thProps} numeric filterKind="range" filterValue={colFilters['cantidad'] ?? null} />
+                    <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range" filterValue={colFilters['cantidad'] ?? null} />
                     <ThSortable col="responsable" label="Responsable" {...thProps} filterKind="text" filterValue={colFilters['responsable'] ?? null} className="hidden lg:table-cell" />
                     <ThSortable col="insumos" label="Insumos" {...thProps} filterKind="text" filterValue={colFilters['insumos'] ?? null} className="hidden lg:table-cell" />
                     <ThSortable col="horas" label="Horas" {...thProps} numeric filterKind="range" filterValue={colFilters['horas'] ?? null} className="hidden lg:table-cell" />
@@ -2025,13 +2092,13 @@ function ProduccionContent() {
                   </td>
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
                   <td className="px-4 py-3.5"><ProductoPill value={r.producto} /></td>
-                  <td className="px-4 py-3.5 text-sm text-right tabular-nums">
+                  <td className="px-4 py-3.5 text-sm tabular-nums">
                     <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
                     <span className="text-xs text-muted-foreground">{r.unidad}</span>
                   </td>
                   <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{r.responsable || '—'}</td>
-                  <td className="px-4 py-3.5 text-xs text-muted-foreground max-w-[260px] truncate hidden lg:table-cell" title={formatSupplies(r.suppliesUsed)}>
-                    {formatSupplies(r.suppliesUsed)}
+                  <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
+                    <ExpandableSupplies supplies={r.suppliesUsed} />
                   </td>
                   <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
                     {r.horas == null ? '—' : r.horas}
@@ -2139,10 +2206,28 @@ function ProduccionContent() {
                   sub="Registra un nuevo lote producido en tu finca."
                   teamUsers={teamUsers}
                   insumos={insumos}
+                  isAdmin={isAdmin}
+                  currentUserId={currentUserId}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
-                    try { await create(row); setModal(null); showToast(`Lote ${row.id || 'nuevo'} agregado`) }
-                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
+                    try { await create(row) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
+                    setModal(null)
+                    showToast(`Lote ${row.id || 'nuevo'} creado`)
+                    // Adjust stock after modal closed
+                    const suppliesWithQty = row.suppliesUsed.filter(s => Number(s.quantity) > 0)
+                    if (suppliesWithQty.length > 0) {
+                      const fresh = await getInsumos().catch(() => insumos)
+                      setInsumos(fresh)
+                      for (const s of suppliesWithQty) {
+                        const ins = fresh.find(x => x.nombre.trim() === s.name.trim())
+                        if (!ins) { showToast(`Insumo "${s.name}" no encontrado en inventario`, 'error'); continue }
+                        try {
+                          await adjustStock(ins._uuid, 'salida', Number(s.quantity), `Lote ${row.id || 'nuevo'}`, StockReason.PRODUCCION_REGISTRADA)
+                        } catch (e) { showToast(`Error stock ${s.name}: ${e instanceof Error ? e.message : String(e)}`, 'error') }
+                      }
+                      getInsumos().then(setInsumos).catch(() => {})
+                    }
                   }}
                 />
               )}
@@ -2153,10 +2238,34 @@ function ProduccionContent() {
                   initial={modal.row}
                   teamUsers={teamUsers}
                   insumos={insumos}
+                  isAdmin={isAdmin}
+                  currentUserId={currentUserId}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
-                    try { await update(row); setModal(null); showToast(`Lote ${row.id} actualizado`) }
-                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
+                    const prevSupplies = modal.row.suppliesUsed
+                    try { await update(row) }
+                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
+                    setModal(null)
+                    showToast(`Lote ${row.id} actualizado`)
+                    // Compute supply delta and adjust stock after modal closed
+                    const oldMap = new Map(prevSupplies.map(s => [s.name.trim(), Number(s.quantity)]))
+                    const newMap = new Map(row.suppliesUsed.map(s => [s.name.trim(), Number(s.quantity)]))
+                    const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])]
+                    const toAdjust = allNames.filter(n => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0))
+                    if (toAdjust.length > 0) {
+                      const fresh = await getInsumos().catch(() => insumos)
+                      setInsumos(fresh)
+                      for (const name of toAdjust) {
+                        const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
+                        const ins = fresh.find(x => x.nombre.trim() === name)
+                        if (!ins) { showToast(`Insumo "${name}" no encontrado en inventario`, 'error'); continue }
+                        try {
+                          if (delta > 0) await adjustStock(ins._uuid, 'salida', delta, `Lote ${row.id}`, StockReason.PRODUCCION_REGISTRADA)
+                          else await adjustStock(ins._uuid, 'entrada', -delta, `Corrección lote ${row.id}`, StockReason.AJUSTE_MANUAL)
+                        } catch (e) { showToast(`Error stock ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error') }
+                      }
+                      getInsumos().then(setInsumos).catch(() => {})
+                    }
                   }}
                 />
               )}

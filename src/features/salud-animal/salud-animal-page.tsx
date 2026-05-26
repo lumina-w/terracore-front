@@ -13,6 +13,15 @@ import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 
+// ── Helpers (auth) ────────────────────────────────────────────────────────
+function getCurrentUserUuid(): string {
+  try {
+    const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+    if (!t) return ''
+    return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
+  } catch { return '' }
+}
+
 // ── Types ──────────────────────────────────────────────────────────────────
 type Resultado = "exitoso" | "reacción" | "pendiente";
 type Tab = "alertas" | "historial" | "por-animal";
@@ -1051,6 +1060,8 @@ function VacunaForm({
   vets,
   onCancel,
   onSave,
+  isAdmin,
+  currentUserId,
 }: {
   initial?: VacunaRecord;
   records: VacunaRecord[];
@@ -1058,6 +1069,8 @@ function VacunaForm({
   vets: Usuario[];
   onCancel: () => void;
   onSave: (r: VacunaRecord) => void;
+  isAdmin: boolean;
+  currentUserId: string;
 }) {
   const [d, setD] = useState<VacunaDraft>(() =>
     initial
@@ -1070,7 +1083,7 @@ function VacunaForm({
           aplicada: TODAY_ISO,
           dosis: "5",
           unidad: "ml",
-          veterinario: vets[0]?.nombre ?? '',
+          veterinario: isAdmin ? '' : currentUserId,
           proxima: "",
           resultado: "pendiente",
           treatment_cost: "",
@@ -1200,19 +1213,23 @@ function VacunaForm({
               </div>
             </div>,
           )}
-          {row("Veterinario", (
+          {row("Veterinario", isAdmin ? (
             <div className="relative">
               <select value={d.veterinario}
                 onChange={e => set('veterinario', e.target.value)}
                 className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
                 <option value="">— Seleccionar —</option>
                 {vets.map(v => (
-                  <option key={v._uuid} value={v.nombre}>{v.nombre}</option>
+                  <option key={v._uuid} value={v._uuid}>{v.nombre}</option>
                 ))}
               </select>
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
                 <Icon name="chevron-down" size={14} />
               </span>
+            </div>
+          ) : (
+            <div className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed flex items-center')}>
+              {vets.find(v => v._uuid === d.veterinario)?.nombre || '—'}
             </div>
           ))}
           {row(
@@ -1277,7 +1294,8 @@ const fmtCOP = (v?: number | null) =>
   v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
 
 function SaludContent() {
-  const { canWrite, canDelete } = useRole();
+  const { isAdmin, canWrite, canDelete } = useRole();
+  const currentUserId = getCurrentUserUuid();
   const { isBlocked } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
@@ -1431,6 +1449,8 @@ function SaludContent() {
                 records={data}
                 animals={animales}
                 vets={vets}
+                isAdmin={isAdmin}
+                currentUserId={currentUserId}
                 onCancel={() => setModal(null)}
                 onSave={async (r) => {
                   if (modal.kind === "new") {

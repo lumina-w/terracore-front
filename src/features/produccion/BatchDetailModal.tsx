@@ -13,9 +13,6 @@ function fmtDateLong(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-function fmtCOP(v?: number | null): string {
-  return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
-}
 
 function Accordion({ title, defaultOpen, children }: {
   title: string; defaultOpen?: boolean; children: React.ReactNode
@@ -66,10 +63,6 @@ export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete }: B
   }, [isOpen, onClose])
 
   if (!isOpen) return null
-
-  // sale_price not shown for seed/semilla product types — no direct flag on type yet,
-  // hiding it when the field is null/undefined covers that case for now.
-  const showSalePrice = batch.sale_price != null
 
   return createPortal(
     <div
@@ -124,11 +117,6 @@ export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete }: B
               label="Horas trabajadas"
               value={batch.horas != null ? `${batch.horas} h` : '—'}
             />
-            <InfoRow label="Costo" value={fmtCOP(batch.costo)} />
-            {/* Precio/u. read-only. No mostrar cuando el producto es de tipo Semilla. */}
-            {showSalePrice && (
-              <InfoRow label="Precio/u." value={fmtCOP(batch.sale_price)} />
-            )}
             <InfoRow
               label="Notas"
               value={

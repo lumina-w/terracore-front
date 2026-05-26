@@ -642,9 +642,10 @@ function AnimalForm({
     "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
   const labelCls = "text-xs font-semibold text-muted-foreground";
 
-  const field = (lbl: string, children: React.ReactNode) => (
+  const req = <span className="text-destructive ml-0.5">*</span>
+  const field = (lbl: string, children: React.ReactNode, required = false) => (
     <div className="flex flex-col gap-1.5">
-      <label className={labelCls}>{lbl}</label>
+      <label className={labelCls}>{lbl}{required && req}</label>
       {children}
     </div>
   );
@@ -671,7 +672,7 @@ function AnimalForm({
               placeholder="POR-009"
               value={d.id}
               onChange={(e) => set("id", e.target.value.toUpperCase())}
-            />,
+            />, true
           )}
           {field(
             "Nombre",
@@ -680,9 +681,9 @@ function AnimalForm({
               placeholder="Ej. Gordo"
               value={d.nombre}
               onChange={(e) => set("nombre", e.target.value)}
-            />,
+            />, true
           )}
-          {field("Tipo", enumSelect("tipo", TIPOS))}
+          {field("Tipo", enumSelect("tipo", TIPOS), true)}
           {field(
             "Raza",
             <CustomSelect
@@ -690,7 +691,7 @@ function AnimalForm({
               options={razas}
               onChange={(v) => set("raza", v)}
               placeholder="Seleccionar raza…"
-            />,
+            />, true
           )}
           {field(
             "Fecha de nacimiento",
@@ -729,7 +730,7 @@ function AnimalForm({
             />,
           )}
           <div className="flex flex-col gap-1.5 col-span-2">
-            <label className={labelCls}>Notas</label>
+            <label className={labelCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
               className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
               rows={3}
@@ -1784,7 +1785,7 @@ function AnimalesContent() {
 
   if (loading)
     return (
-      <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
+      <div className="p-4 lg:p-6 space-y-4 lg:space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
@@ -1800,7 +1801,7 @@ function AnimalesContent() {
     );
 
   return (
-    <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
+    <div className="p-4 lg:p-6 space-y-4 lg:space-y-6">
       {/* Filter popover backdrop */}
       {openFilter && (
         <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />
@@ -1826,6 +1827,8 @@ function AnimalesContent() {
       {/* ── Summary cards ───────────────────────────────────────────────── */}
       <AnimalsSummaryCards animals={data} animalsLoading={false} refreshTrigger={refreshTrigger} />
 
+      {/* ── Sticky search + table ──────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 bg-background -mx-4 lg:-mx-6 px-4 lg:px-6 pb-4 lg:pb-6 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
       {/* ── Search + actions ────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -1906,7 +1909,7 @@ function AnimalesContent() {
       {/* ── Mobile filters (< lg) ───────────────────────────────────────── */}
       <div className="lg:hidden space-y-2">
         <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Tipo:</span>
+          <span className="text-xs text-primary font-bold mr-0.5">Tipo:</span>
           {TIPOS.map((t) => {
             const active = (colFilters.tipo as string[] | undefined)?.includes(t) ?? false;
             return (
@@ -1929,7 +1932,7 @@ function AnimalesContent() {
           })}
         </div>
         <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Salud:</span>
+          <span className="text-xs text-primary font-bold mr-0.5">Salud:</span>
           {SALUDES.map((s) => {
             const active = (colFilters.salud as string[] | undefined)?.includes(s) ?? false;
             return (
@@ -1951,23 +1954,61 @@ function AnimalesContent() {
             );
           })}
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Ordenar por nombre:</span>
-          <button
-            onClick={() => {
-              if (sortKey === "nombre" && sortDir === "desc") { setSortKey(null); setSortDir("asc"); }
-              else onSort("nombre");
-            }}
-            className={cn(
-              "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
-              sortKey === "nombre"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-muted text-muted-foreground border-border hover:border-primary/50",
-            )}
-          >
-            <Icon name="arrow-up-down" size={12} />
-            {sortKey === "nombre" ? (sortDir === "asc" ? "A → Z" : "Z → A") : "Sin orden"}
-          </button>
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-primary font-bold mr-0.5">Ordenar por nombre:</span>
+            <button
+              onClick={() => {
+                if (sortKey === "nombre" && sortDir === "desc") { setSortKey(null); setSortDir("asc"); }
+                else onSort("nombre");
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+                sortKey === "nombre"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+              )}
+            >
+              <Icon name="arrow-up-down" size={12} />
+              {sortKey === "nombre" ? (sortDir === "asc" ? "A → Z" : "Z → A") : "Sin orden"}
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-primary font-bold mr-0.5">Peso:</span>
+            <button
+              onClick={() => {
+                if (sortKey === "peso" && sortDir === "desc") { setSortKey(null); setSortDir("asc"); }
+                else onSort("peso");
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+                sortKey === "peso"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+              )}
+            >
+              <Icon name="arrow-up-down" size={12} />
+              {sortKey === "peso" ? (sortDir === "asc" ? "Menor → Mayor" : "Mayor → Menor") : "Sin orden"}
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
+            <button
+              onClick={() => {
+                if (sortKey === "nacimiento" && sortDir === "desc") { setSortKey(null); setSortDir("asc"); }
+                else onSort("nacimiento");
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
+                sortKey === "nacimiento"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-muted text-muted-foreground border-border hover:border-primary/50",
+              )}
+            >
+              <Icon name="calendar" size={12} />
+              {sortKey === "nacimiento" ? (sortDir === "asc" ? "Ant. → Rec." : "Rec. → Ant.") : "Sin orden"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2238,6 +2279,7 @@ function AnimalesContent() {
           onPageSize={setPageSize}
         />}
       </div>
+      </div>{/* end sticky section */}
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal && createPortal(

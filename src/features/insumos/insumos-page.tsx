@@ -478,8 +478,9 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const row    = (lbl: string, children: React.ReactNode) => (
-    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
+  const req    = <span className="text-destructive ml-0.5">*</span>
+  const row    = (lbl: string, children: React.ReactNode, required = false) => (
+    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}{required && req}</label>{children}</div>
   )
   const sel = (key: keyof InsumoDraft, opts: string[]) => (
     <CustomSelect value={d[key] as string} options={opts} onChange={v => set(key, v)} />
@@ -493,17 +494,17 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {row('ID',              <input className={fldCls} placeholder="INS-016" value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />)}
-          {row('Nombre',          <input className={fldCls} placeholder="Ej. Concentrado 18%" value={d.nombre} onChange={e => set('nombre', e.target.value)} />)}
-          {row('Categoría',       sel('categoria', CATEGORIAS))}
-          {row('Unidad',          sel('unidad', UNIDADES))}
-          {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => set('cantidad', e.target.value)} />)}
-          {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />)}
+          {row('ID',              <input className={fldCls} placeholder="INS-016" value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />, true)}
+          {row('Nombre',          <input className={fldCls} placeholder="Ej. Concentrado 18%" value={d.nombre} onChange={e => set('nombre', e.target.value)} />, true)}
+          {row('Categoría',       sel('categoria', CATEGORIAS), true)}
+          {row('Unidad',          sel('unidad', UNIDADES), true)}
+          {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => set('cantidad', e.target.value)} />, true)}
+          {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />, true)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />)}
           {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />)}
           {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />)}
           <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Notas</label>
+            <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
               className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none"
               rows={3} maxLength={500} placeholder="Observaciones sobre este insumo…"
@@ -912,8 +913,8 @@ function MovimientosTab() {
   const [error, setError]           = useState<string | null>(null)
   const [colFilters, setCols]       = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilt]   = useState<string | null>(null)
-  const [sortKey, setSortKey]       = useState<string | null>('fecha')
-  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('desc')
+  const [sortKey, setSortKey]       = useState<string | null>(null)
+  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('asc')
 
   useEffect(() => {
     getAllStockMovements()
@@ -1289,6 +1290,8 @@ function InsumosContent() {
       {activeTab === 'inventario' && <div key="inventario" className="animate-tc-fade-up flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
       {/* ── Summary cards ──────────────────────────────────────────────── */}
       <SuppliesSummaryCards insumos={data} loading={false} />
+      {/* ── Sticky search + table ─────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 bg-background -mx-4 lg:-mx-6 px-4 lg:px-6 pb-4 lg:pb-6 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
       {/* ── Search + actions ───────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -1344,7 +1347,7 @@ function InsumosContent() {
       {/* ── Mobile filters (< lg) ─────────────────────────────────────── */}
       <div className="lg:hidden space-y-2">
         <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Categoría:</span>
+          <span className="text-xs text-primary font-bold mr-0.5">Categoría:</span>
           {CATEGORIAS.map((c) => {
             const active = (colFilters.categoria as string[] | undefined)?.includes(c) ?? false
             return (
@@ -1367,7 +1370,7 @@ function InsumosContent() {
           })}
         </div>
         <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-muted-foreground font-medium mr-0.5">Stock:</span>
+          <span className="text-xs text-primary font-bold mr-0.5">Stock:</span>
           {STOCK_LEVELS.map((s) => {
             const active = (colFilters._stock as string[] | undefined)?.includes(s) ?? false
             return (
@@ -1391,7 +1394,7 @@ function InsumosContent() {
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground font-medium mr-0.5">Nombre:</span>
+            <span className="text-xs text-primary font-bold mr-0.5">Nombre:</span>
             <button
               onClick={() => {
                 if (sortKey === 'nombre' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
@@ -1409,7 +1412,7 @@ function InsumosContent() {
             </button>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground font-medium mr-0.5">Fecha:</span>
+            <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
             <button
               onClick={() => {
                 if (sortKey === 'ultimaCompra' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
@@ -1638,6 +1641,7 @@ function InsumosContent() {
           <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
         )}
       </div>
+      </div>{/* end sticky section */}
       </div>}
 
       {/* Detail modal */}

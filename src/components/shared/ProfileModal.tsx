@@ -109,6 +109,7 @@ export function ProfileModal({ onClose, onSave }: {
   const infoValid = profile.nombre.trim().length >= 2 && emailOk
   const isDirty = initialProfile !== null && (
     profile.nombre    !== initialProfile.nombre    ||
+    profile.correo    !== initialProfile.correo    ||
     profile.telefono  !== initialProfile.telefono  ||
     profile.cargo     !== initialProfile.cargo     ||
     profile.documento !== initialProfile.documento ||

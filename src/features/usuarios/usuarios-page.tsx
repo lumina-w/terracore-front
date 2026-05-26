@@ -333,6 +333,14 @@ function UsuarioForm({
     setD((p) => ({ ...p, [k]: v }));
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo);
   const valid = d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol;
+  const isDirty = !initial || (
+    d.nombre   !== initial.nombre   ||
+    d.correo   !== initial.correo   ||
+    d.telefono !== initial.telefono ||
+    d.rol      !== initial.rol      ||
+    d.activo   !== initial.activo   ||
+    d.ingreso  !== initial.ingreso
+  );
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null;
 
@@ -485,8 +493,8 @@ function UsuarioForm({
         </Button>
         <Button
           variant="primary"
-          disabled={!valid}
-          onClick={() => valid && onSave({ ...d, rol: d.rol as Rol })}
+          disabled={!valid || !isDirty}
+          onClick={() => valid && isDirty && onSave({ ...d, rol: d.rol as Rol })}
         >
           Guardar
         </Button>
