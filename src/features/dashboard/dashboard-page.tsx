@@ -235,7 +235,7 @@ export function DashboardPage() {
         setSupplies(unwrapList(s));
         setVaccines(unwrapList(v));
         setBatches(unwrapList(p));
-        if (meRes.ok) { const meData = await meRes.json(); setTenantName(meData.tenant_name ?? '') }
+        if (meRes.ok) { const meData = await meRes.json(); setTenantName(meData.farm_name ?? '') }
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import type { TenantStatus } from '@/hooks/useTenantStatus'
 
 vi.mock('@/hooks/useTenantStatus', () => ({
   useTenantStatus: vi.fn(),
@@ -8,9 +9,7 @@ vi.mock('@/hooks/useTenantStatus', () => ({
 
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 
-const BASE: Parameters<typeof useTenantStatus>[0] extends undefined
-  ? never
-  : ReturnType<typeof useTenantStatus> = {
+const BASE: TenantStatus = {
   plan: 'trial',
   is_trial: true,
   trial_ends_at: null,

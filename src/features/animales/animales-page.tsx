@@ -993,6 +993,7 @@ function AnimalesContent() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({});
+  const [debouncedFilters, setDebouncedFilters] = useState<Record<string, ColFilterVal>>({});
   const [openFilter, setOpenFilt] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -1018,6 +1019,14 @@ function AnimalesContent() {
 
   useEffect(() => { setPage(1) }, [query, colFilters])
 
+  useEffect(() => {
+    const RANGE_COLS = new Set(["peso", "purchase_price"]);
+    const hasRange = Object.keys(colFilters).some(k => RANGE_COLS.has(k));
+    if (!hasRange) { setDebouncedFilters(colFilters); return; }
+    const t = setTimeout(() => setDebouncedFilters(colFilters), 400);
+    return () => clearTimeout(t);
+  }, [colFilters]);
+
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
     setTimeout(() => setToast(null), 2400);
@@ -1025,9 +1034,21 @@ function AnimalesContent() {
 
   const setColFilter = (col: string, val: ColFilterVal) =>
     setCols((f) => ({ ...f, [col]: val }));
+  const hasActiveFilter =
+    query.trim() !== '' ||
+    newMonthFilter ||
+    Object.values(colFilters).some((v) => {
+      if (!v) return false;
+      if (Array.isArray(v)) return v.length > 0;
+      if (typeof v === 'object') return (v as RangeFilter).min !== '' || (v as RangeFilter).max !== '';
+      return String(v) !== '';
+    });
+
   const clearAll = () => {
     setCols({});
+    setDebouncedFilters({});
     setQuery("");
+    setNewMonthFilter(false);
   };
 
   const filtered = useMemo(() => {
@@ -1046,7 +1067,11 @@ function AnimalesContent() {
           `${r.peso} kg`,
         ].some((v) => v.toLowerCase().includes(q)),
       );
-    Object.entries(colFilters).forEach(([col, val]) => {
+    const effectiveFilters = { ...colFilters };
+    for (const rangeCol of ["peso", "purchase_price"]) {
+      if (rangeCol in debouncedFilters) effectiveFilters[rangeCol] = debouncedFilters[rangeCol];
+    }
+    Object.entries(effectiveFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return;
       if (["id", "nombre"].includes(col)) {
         const v = String(val).toLowerCase();
@@ -1057,9 +1082,13 @@ function AnimalesContent() {
         );
       } else if (col === "nacimiento") {
         const rf = val as RangeFilter;
-        if (rf.min) rows = rows.filter((r) => r.nacimiento >= rf.min);
-        if (rf.max) rows = rows.filter((r) => r.nacimiento <= rf.max);
-      } else if (["tipo", "salud", "ubicacion", "raza"].includes(col)) {
+        if (rf.min && rf.max && rf.min > rf.max) return;
+        if (rf.min) rows = rows.filter((r) => !r.nacimiento || r.nacimiento >= rf.min);
+        if (rf.max) rows = rows.filter((r) => !r.nacimiento || r.nacimiento <= rf.max);
+      } else if (col === "ubicacion") {
+        const v = String(val).toLowerCase();
+        if (v) rows = rows.filter((r) => r.ubicacion.toLowerCase().includes(v));
+      } else if (["tipo", "salud", "raza"].includes(col)) {
         if (Array.isArray(val) && val.length)
           rows = rows.filter((r) =>
             val.includes(String(r[col as keyof Animal])),
@@ -1068,6 +1097,7 @@ function AnimalesContent() {
         const rf = val as RangeFilter;
         const lo = rf.min !== "" ? Number(rf.min) : -Infinity;
         const hi = rf.max !== "" ? Number(rf.max) : Infinity;
+        if (lo > hi) return;
         rows = rows.filter((r) => {
           const v = col === "peso" ? r.peso : (r.purchase_price ?? 0);
           return v >= lo && v <= hi;
@@ -1097,7 +1127,7 @@ function AnimalesContent() {
       });
     }
     return rows;
-  }, [data, query, colFilters, sortKey, sortDir, newMonthFilter]);
+  }, [data, query, colFilters, debouncedFilters, sortKey, sortDir, newMonthFilter]);
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -1119,7 +1149,7 @@ function AnimalesContent() {
       if (!val || (Array.isArray(val) && !val.length)) continue;
       if (col === "tipo") parts.push(`Tipo: ${(val as string[]).join(", ")}`);
       else if (col === "salud") parts.push(`Salud: ${(val as string[]).join(", ")}`);
-      else if (col === "ubicacion") parts.push(`Ubicación: ${(val as string[]).join(", ")}`);
+      else if (col === "ubicacion") parts.push(`Ubicación: "${val}"`);
       else if (col === "raza") parts.push(`Raza: ${(val as string[]).join(", ")}`);
       else if (col === "id") parts.push(`ID: "${val}"`);
       else if (col === "nombre") parts.push(`Nombre: "${val}"`);
@@ -1176,9 +1206,19 @@ function AnimalesContent() {
           placeholder="Buscar nombre, ID o raza…"
           value={query}
           onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-          className="sm:flex-[2] min-w-0"
+          className="sm:flex-[4] min-w-0"
         />
         <div className="flex items-center gap-2 sm:flex-1">
+          <Button
+            variant="ghost"
+            size="md"
+            iconLeft={<Icon name="x" size={14} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={!hasActiveFilter}
+            onClick={clearAll}
+          >
+            <span className="hidden sm:inline">Limpiar filtros</span>
+          </Button>
           {canWrite && (
             <Button
               variant="secondary"
@@ -1302,7 +1342,7 @@ function AnimalesContent() {
         ) : (
         <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full border-collapse text-sm">
-            <thead className="sticky top-0 z-10">
+            <thead className="sticky top-0 z-[35]">
               <tr>
                 <ThSortable
                   col="id"
@@ -1372,8 +1412,7 @@ function AnimalesContent() {
                   col="ubicacion"
                   label="Ubicación"
                   {...thProps}
-                  filterKind="multi"
-                  filterOpts={ubicaciones}
+                  filterKind="text"
                   filterValue={colFilters["ubicacion"] ?? null}
                   className="hidden lg:table-cell"
                 />

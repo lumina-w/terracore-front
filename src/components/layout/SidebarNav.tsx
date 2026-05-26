@@ -124,7 +124,7 @@ export function SidebarNav({
   const [me, setMe] = useState<{
     full_name: string;
     role: string;
-    tenant_name?: string;
+    farm_name?: string;
     job_title?: string;
   } | null>(null);
 
@@ -244,14 +244,14 @@ export function SidebarNav({
             </span>
           </div>
         </button>
-        {me?.tenant_name && (
+        {me?.farm_name && (
           <p
             className={cn(
               "px-3 mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-sidebar-accent",
               !expanded && "md:hidden",
             )}
           >
-            {me.tenant_name}
+            {me.farm_name}
           </p>
         )}
         {/* Full footer: always on mobile; md+ only when expanded */}
