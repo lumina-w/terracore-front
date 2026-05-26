@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
 import { importAnimales } from "@/features/animales/animalesService";
+import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
@@ -28,7 +29,7 @@ type ModalState =
   | { kind: "import" };
 
 const TODAY = new Date().toISOString().split('T')[0]
-const TIPOS = ["Bovino", "Porcino", "Ovino", "Equino", "Aves", "Caprino"];
+const TIPOS = ["Bovino", "Porcino", "Ovino", "Caprino", "Equino", "Avícola", "Otro"];
 const SALUDES: Animal["salud"][] = [
   "Saludable",
   "En tratamiento",
@@ -630,14 +631,52 @@ function ImportCSVModal({
 }: {
   existingIds: string[];
   onCancel: () => void;
-  onImport: (rows: Animal[]) => void;
+  onImport: (rows: Animal[]) => Promise<ImportResult>;
 }) {
   const [stage, setStage] = useState<"drop" | "preview">("drop");
   const [parsed, setParsed] = useState<ParseResult | null>(null);
   const [drag, setDrag] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [backendErrors, setBackendErrors] = useState<{
+    error_count: number;
+    error_rows: number[];
+    errors: ImportValidationError[];
+  } | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
+  const handleImport = async () => {
+    if (!parsed || parsed.valid.length === 0) return;
+    setImporting(true);
+    try {
+      const result = await onImport(parsed.valid);
+      if (result.status === 'VALIDATION_FAILED') {
+        setBackendErrors({
+          error_count: result.error_count,
+          error_rows: result.error_rows,
+          errors: result.errors,
+        });
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadErrorCSV = () => {
+    if (!backendErrors) return;
+    const rows: string[] = ['Fila,Campo,Razón'];
+    backendErrors.errors.forEach((e) => {
+      Object.entries(e.fields).forEach(([field, msgs]) => {
+        rows.push(`${e.row},"${field}","${msgs.join('; ').replace(/"/g, '""')}"`);
+      });
+    });
+    triggerDownload(
+      `animales-errores-${new Date().toISOString().slice(0, 10)}.csv`,
+      rows.join('\n'),
+    );
+  };
+
   const handleFile = (file: File) => {
+    setBackendErrors(null);
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || "");
@@ -809,90 +848,119 @@ function ImportCSVModal({
 
         {stage === "preview" && parsed && (
           <>
-            <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
-              Archivo:{" "}
-              <strong className="text-accent-600">{parsed.filename}</strong> ·{" "}
-              <strong className="text-accent-600">{parsed.valid.length}</strong>{" "}
-              filas listas para importar ·{" "}
-              <strong className="text-accent-600">
-                {parsed.invalid.length}
-              </strong>{" "}
-              con errores
-              {parsed.errors.map((err, i) => (
-                <div key={i} className="mt-1 text-destructive-900">
-                  ⚠ {err}
+            {/* ── Backend validation errors ────────────────────────────── */}
+            {backendErrors ? (
+              <>
+                <div className="bg-destructive-50 border border-destructive-200 rounded-md px-3.5 py-3 mb-3.5">
+                  <p className="text-sm font-semibold text-destructive-700 mb-0.5">
+                    ❌ El archivo contiene {backendErrors.error_count} {backendErrors.error_count === 1 ? 'error' : 'errores'}
+                  </p>
+                  <p className="text-xs text-destructive-600">
+                    Filas afectadas: <span className="font-mono">{backendErrors.error_rows.join(', ')}</span>
+                  </p>
                 </div>
-              ))}
-            </div>
-            <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="bg-muted border-b border-border">
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                      #
-                    </th>
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                      Estado
-                    </th>
-                    {CSV_COLS.map((h) => (
-                      <th
-                        key={h}
-                        className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ...parsed.valid.map((r) => ({
-                      ...r,
-                      _ok: true,
-                      _error: "",
-                      _line: 0,
-                    })),
-                    ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                  ]
-                    .slice(0, 50)
-                    .map((r, i) => (
-                      <tr
-                        key={i}
-                        className={cn(
-                          "border-b border-border last:border-0",
-                          !r._ok && "bg-destructive-100 text-destructive-900",
-                        )}
-                      >
-                        <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                        <td className="px-2.5 py-1.5 whitespace-nowrap">
-                          {r._ok ? "✓ OK" : `✗ ${r._error}`}
-                        </td>
-                        <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                        <td className="px-2.5 py-1.5">{r.nombre}</td>
-                        <td className="px-2.5 py-1.5">{r.tipo}</td>
-                        <td className="px-2.5 py-1.5">{r.raza}</td>
-                        <td className="px-2.5 py-1.5">{r.nacimiento}</td>
-                        <td className="px-2.5 py-1.5">{r.peso}</td>
-                        <td className="px-2.5 py-1.5">{r.salud}</td>
-                        <td className="px-2.5 py-1.5">{r.ubicacion}</td>
-                        <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
+                <p className="text-xs font-semibold text-foreground mb-2">Errores encontrados:</p>
+                <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-64">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-muted border-b border-border">
+                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Fila</th>
+                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Campo</th>
+                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">Razón del error</th>
                       </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {backendErrors.errors.flatMap((e) =>
+                        Object.entries(e.fields).map(([field, msgs], fi) => (
+                          <tr key={`${e.row}-${field}-${fi}`} className="border-b border-border last:border-0 bg-destructive-50">
+                            <td className="px-2.5 py-1.5 tabular-nums text-destructive-700 font-semibold">{e.row}</td>
+                            <td className="px-2.5 py-1.5 font-mono text-destructive-700">{field}</td>
+                            <td className="px-2.5 py-1.5 text-destructive-900">{msgs.join('; ')}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* ── Client-side parse summary ─────────────────────────── */}
+                <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
+                  Archivo:{" "}
+                  <strong className="text-accent-600">{parsed.filename}</strong> ·{" "}
+                  <strong className="text-accent-600">{parsed.valid.length}</strong>{" "}
+                  filas listas ·{" "}
+                  <strong className="text-accent-600">{parsed.invalid.length}</strong>{" "}
+                  con errores
+                  {parsed.errors.map((err, i) => (
+                    <div key={i} className="mt-1 text-destructive-900">⚠ {err}</div>
+                  ))}
+                </div>
+                <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-72 overflow-y-auto">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-muted border-b border-border">
+                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">#</th>
+                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">Estado</th>
+                        {CSV_COLS.map((h) => (
+                          <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: "", _line: 0 })),
+                        ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
+                      ]
+                        .slice(0, 50)
+                        .map((r, i) => (
+                          <tr
+                            key={i}
+                            className={cn(
+                              "border-b border-border last:border-0",
+                              !r._ok && "bg-destructive-100 text-destructive-900",
+                            )}
+                          >
+                            <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
+                            <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? "✓ OK" : `✗ ${r._error}`}</td>
+                            <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
+                            <td className="px-2.5 py-1.5">{r.nombre}</td>
+                            <td className="px-2.5 py-1.5">{r.tipo}</td>
+                            <td className="px-2.5 py-1.5">{r.raza}</td>
+                            <td className="px-2.5 py-1.5">{r.nacimiento}</td>
+                            <td className="px-2.5 py-1.5">{r.peso}</td>
+                            <td className="px-2.5 py-1.5">{r.salud}</td>
+                            <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                            <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
 
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        {backendErrors && (
+          <Button variant="secondary" iconLeft={<Icon name="download" size={14} />} onClick={downloadErrorCSV}>
+            Descargar CSV de errores
+          </Button>
+        )}
         <Button variant="secondary" onClick={onCancel}>
-          Cancelar
+          {backendErrors ? 'Cerrar' : 'Cancelar'}
         </Button>
         {stage === "preview" && parsed && parsed.valid.length > 0 && (
-          <Button variant="primary" onClick={() => onImport(parsed.valid)}>
-            Importar {parsed.valid.length}{" "}
-            {parsed.valid.length === 1 ? "fila" : "filas"}
+          <Button
+            variant="primary"
+            disabled={!!backendErrors || importing}
+            title={backendErrors ? 'Corrige los errores para continuar' : undefined}
+            onClick={handleImport}
+          >
+            {importing ? 'Importando…' : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
           </Button>
         )}
       </div>
@@ -1200,25 +1268,16 @@ function AnimalesContent() {
       </div>
 
       {/* ── Search + actions ────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Input
-          iconLeft={<Icon name="search" size={16} />}
-          placeholder="Buscar nombre, ID o raza…"
-          value={query}
-          onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-          className="sm:flex-[4] min-w-0"
-        />
-        <div className="flex items-center gap-2 sm:flex-1">
-          <Button
-            variant="ghost"
-            size="md"
-            iconLeft={<Icon name="x" size={14} />}
-            className="flex-1 sm:flex-none justify-center"
-            disabled={!hasActiveFilter}
-            onClick={clearAll}
-          >
-            <span className="hidden sm:inline">Limpiar filtros</span>
-          </Button>
+      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
+        <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
+          <Input
+            iconLeft={<Icon name="search" size={16} />}
+            placeholder="Buscar nombre, ID o raza…"
+            value={query}
+            onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+          />
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
           {canWrite && (
             <Button
               variant="secondary"
@@ -1251,6 +1310,16 @@ function AnimalesContent() {
           >
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            iconLeft={<Icon name="x" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={!hasActiveFilter}
+            onClick={clearAll}
+          >
+            <span className="hidden sm:inline">Limpiar filtros</span>
+          </Button>
           {canWrite && (
             <Button
               variant="primary"
@@ -1273,7 +1342,7 @@ function AnimalesContent() {
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
                 <p>Agrega tu primer animal para comenzar.</p>
                 {canWrite && (
-                  <Button variant="primary" size="sm" className="mt-2" onClick={() => guard(() => setModal({ kind: "new" }))}>
+                  <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />} className="mt-2" onClick={() => guard(() => setModal({ kind: "new" }))}>
                     Nuevo animal
                   </Button>
                 )}
@@ -1321,7 +1390,7 @@ function AnimalesContent() {
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
                 <p>Agrega tu primer animal para comenzar.</p>
                 {canWrite && (
-                  <Button variant="primary" size="sm" className="mt-2" iconLeft={<Icon name="plus" size={14} />} onClick={() => guard(() => setModal({ kind: "new" }))}>
+                  <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />} className="mt-2" onClick={() => guard(() => setModal({ kind: "new" }))}>
                     Nuevo animal
                   </Button>
                 )}
@@ -1504,6 +1573,7 @@ function AnimalesContent() {
               onImport={async (rows) => {
                 try {
                   const result = await importAnimales(rows)
+                  if (result.status === 'VALIDATION_FAILED') return result
                   setModal(null)
                   refetch()
                   if (result.errors.length > 0) {
@@ -1511,8 +1581,10 @@ function AnimalesContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`)
                   }
+                  return result
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                  return { status: 'OK' as const, created: 0, errors: [], total: 0 }
                 }
               }}
             />
