@@ -115,9 +115,21 @@
   50%       { transform: translateY(-7px); }
 }
 
+@keyframes tc-slide-in-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes tc-slide-in-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
 @theme {
-  --animate-tc-fade-up: tc-fade-up 180ms ease-out both;
-  --animate-tc-float:   tc-float 3.6s ease-in-out infinite;
+  --animate-tc-fade-up:        tc-fade-up 180ms ease-out both;
+  --animate-tc-float:          tc-float 3.6s ease-in-out infinite;
+  --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out both;
+  --animate-tc-slide-in-left:  tc-slide-in-left  280ms ease-out both;
 }
 
 /* ── Global resets ── */

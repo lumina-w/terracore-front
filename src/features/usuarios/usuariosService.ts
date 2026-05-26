@@ -23,7 +23,7 @@ export function fromBackend(b: BackendUser): Usuario {
     rol:          ROLE_MAP[b.role],
     correo:       b.email,
     telefono:     b.phone,
-    cargo:        b.job_title ?? '',
+    cargo:        b.cargo ?? '',
     documento:    b.documento ?? '',
     direccion:    b.direccion ?? '',
     farm_name:    b.farm_name ?? '',
@@ -65,9 +65,8 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
     full_name: u.nombre,
     email:     u.correo,
     phone:     u.telefono,
-    job_title: u.cargo,
+    cargo:     u.cargo,
   }
-  if (u.cargo     !== undefined) body.cargo     = u.cargo
   if (u.documento !== undefined) body.documento = u.documento
   if (u.direccion !== undefined) body.direccion = u.direccion
   if (u.farm_name !== undefined) body.farm_name = u.farm_name
@@ -98,7 +97,7 @@ export async function inviteUsuario(u: Usuario): Promise<Usuario> {
       email:      u.correo,
       role:       ROLE_MAP_INV[u.rol],
       phone:      u.telefono,
-      job_title:  u.cargo ?? '',
+      cargo:      u.cargo ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -114,7 +113,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
       email:      u.correo,
       role:       ROLE_MAP_INV[u.rol],
       phone:      u.telefono,
-      job_title:  u.cargo ?? '',
+      cargo:      u.cargo ?? '',
       is_active:  u.activo,
     }),
   })
