@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
@@ -1408,7 +1409,7 @@ function SaludContent() {
       </div>
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}
@@ -1500,7 +1501,7 @@ function SaludContent() {
             )}
           </div>
         </div>
-      )}
+      , document.body)}
 
       {/* Toast */}
       {toast && (

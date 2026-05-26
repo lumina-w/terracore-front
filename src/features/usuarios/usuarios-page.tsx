@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -918,7 +919,7 @@ function UsuariosContent() {
       </div>
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}
@@ -986,7 +987,7 @@ function UsuariosContent() {
             )}
           </div>
         </div>
-      )}
+      , document.body)}
 
       {/* Profile modal */}
       {profileOpen && (

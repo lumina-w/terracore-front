@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
@@ -697,7 +698,7 @@ function ImportCSVModal({
 
   return (
     <div
-      className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up"
+      className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="px-6 py-5 border-b border-border shrink-0">
@@ -1451,7 +1452,7 @@ function AnimalesContent() {
       </div>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
-      {modal && (
+      {modal && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}
@@ -1479,7 +1480,7 @@ function AnimalesContent() {
 
           {modal.kind !== "import" && (
             <div
-              className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up"
+              className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
               onClick={(e) => e.stopPropagation()}
             >
               {(modal.kind === "new" || modal.kind === "edit") && (
@@ -1569,7 +1570,7 @@ function AnimalesContent() {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (

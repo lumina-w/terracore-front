@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
@@ -847,7 +848,7 @@ function HerramientasContent() {
       </div>
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' && (
@@ -922,7 +923,7 @@ function HerramientasContent() {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
 
       {/* Toast */}
       {toast && (

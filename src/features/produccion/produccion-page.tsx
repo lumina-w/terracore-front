@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
@@ -1675,7 +1676,7 @@ function ProduccionContent() {
       </div>
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' ? (
@@ -1754,7 +1755,7 @@ function ProduccionContent() {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
 
       {/* Toast */}
       {toast && (

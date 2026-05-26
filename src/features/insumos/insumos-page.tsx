@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@/components/shared/Pagination'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -1052,7 +1053,7 @@ function InsumosContent() {
       </div>
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' && (
@@ -1147,7 +1148,7 @@ function InsumosContent() {
             </div>
           )}
         </div>
-      )}
+      , document.body)}
 
       {/* Toast */}
       {toast && (
