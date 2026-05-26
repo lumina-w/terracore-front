@@ -2,6 +2,8 @@ import React, { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
+import { PlanRoute } from './components/layout/PlanRoute';
+import { PlanBlockedToast } from './components/shared/PlanBlockedToast';
 
 const LoginPage        = React.lazy(() => import('./features/auth/login-page').then(m => ({ default: m.LoginPage })));
 const DashboardPage    = React.lazy(() => import('./features/dashboard/dashboard-page').then(m => ({ default: m.DashboardPage })));
@@ -30,6 +32,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Suspense fallback={<PageLoader visible={true} />}>
+          <PlanBlockedToast />
           <Routes>
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route
@@ -67,9 +70,9 @@ export default function App() {
             <Route
               path="/herramientas"
               element={
-                <ProtectedRoute>
+                <PlanRoute requiredModule="tools">
                   <HerramientasPage />
-                </ProtectedRoute>
+                </PlanRoute>
               }
             />
             <Route
@@ -108,9 +111,9 @@ export default function App() {
             <Route
               path="/finance"
               element={
-                <ProtectedRoute>
+                <PlanRoute requiredModule="finance">
                   <FinancePage />
-                </ProtectedRoute>
+                </PlanRoute>
               }
             />
           </Routes>

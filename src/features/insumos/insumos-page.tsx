@@ -9,14 +9,16 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
-import type { Insumo } from '@/features/insumos/types'
-import { importInsumos } from '@/features/insumos/insumosService'
+import type { Insumo, StockMovement } from '@/features/insumos/types'
+import { importInsumos, adjustStock, getStockMovements, getAllStockMovements, StockReason } from '@/features/insumos/insumosService'
+import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards'
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
+import { ExpandableNote } from '@/components/shared/ExpandableNote'
 
 type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow  = Insumo & { _stock: StockLevel }
@@ -30,6 +32,7 @@ type ModalState =
   | { kind: 'edit';        row: Insumo }
   | { kind: 'delete';      row: Insumo }
   | { kind: 'stock';       row: Insumo }
+  | { kind: 'history';     row: Insumo }
   | { kind: 'import' }
   | { kind: 'detail';      row: Insumo }
   | { kind: 'note';        row: Insumo }
@@ -403,6 +406,62 @@ type InsumoDraft = {
   unidad: string; proveedor: string; ultimaCompra: string; unit_cost: string; nota: string
 }
 
+function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
+  value: string; options: string[]; onChange: (v: string) => void; triggerCls?: string; placeholder?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+
+  const openMenu = () => { setRect(triggerRef.current?.getBoundingClientRect() ?? null); setOpen(true) }
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-cs-drop]') && !(e.target as Element)?.closest('[data-cs-trigger]'))
+        setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  return (
+    <div className="relative">
+      <button type="button" ref={triggerRef} data-cs-trigger=""
+        onClick={open ? () => setOpen(false) : openMenu}
+        className={cn(
+          'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card text-left flex items-center justify-between',
+          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          open && 'border-primary ring-[3px] ring-ring',
+          triggerCls,
+        )}>
+        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>{value || placeholder || ''}</span>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} className="text-muted-foreground shrink-0 ml-2" />
+      </button>
+      {open && rect && createPortal(
+        <div data-cs-drop=""
+          style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, width: rect.width, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up">
+          <div className="overflow-y-auto max-h-[220px] py-1">
+            {options.map(opt => (
+              <button key={opt} type="button"
+                onMouseDown={() => { onChange(opt); setOpen(false) }}
+                className={cn(
+                  'w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]',
+                  opt === value ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted',
+                )}>
+                <span className="w-[14px] shrink-0">{opt === value && <Icon name="check" size={13} className="text-primary" />}</span>
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
 function InsumoForm({ title, sub, initial, onCancel, onSave }: {
   title: string; sub: string; initial?: Insumo
   onCancel: () => void; onSave: (a: Insumo) => void
@@ -423,15 +482,7 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
     <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
   )
   const sel = (key: keyof InsumoDraft, opts: string[]) => (
-    <div className="relative">
-      <select value={d[key]} onChange={e => set(key, e.target.value)}
-        className={cn(fldCls, 'appearance-none pr-8 cursor-pointer')}>
-        {opts.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
+    <CustomSelect value={d[key] as string} options={opts} onChange={v => set(key, v)} />
   )
 
   return (
@@ -477,11 +528,12 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
 function StockAdjustForm({ row, onCancel, onSave }: {
   row: Insumo
   onCancel: () => void
-  onSave: (updated: Insumo, mov: { tipo: string; cant: number; nota: string }) => void
+  onSave: (payload: { tipo: 'entrada' | 'salida'; cantidad: number; nota: string; reason: StockReason }) => void
 }) {
-  const [tipo, setTipo] = useState<'entrada' | 'salida'>('entrada')
-  const [cant, setCant] = useState('')
-  const [nota, setNota] = useState('')
+  const [tipo, setTipo]     = useState<'entrada' | 'salida'>('entrada')
+  const [cant, setCant]     = useState('')
+  const [nota, setNota]     = useState('')
+  const [reason, setReason] = useState<StockReason>(StockReason.AJUSTE_MANUAL)
   const n           = Number(cant) || 0
   const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
   const valid       = n > 0 && newCantidad >= 0
@@ -514,7 +566,15 @@ function StockAdjustForm({ row, onCancel, onSave }: {
             <label className={lblCls}>Resultado</label>
             <input className={cn(fldCls, 'bg-muted cursor-not-allowed')} disabled value={newCantidad < 0 ? '—' : `${newCantidad} ${row.unidad}`} />
           </div>
-          <div className="col-span-2 flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Motivo</label>
+            <CustomSelect
+              value={reason}
+              options={(Object.values(StockReason) as StockReason[]).filter(r => r !== StockReason.INVENTARIO_INICIAL)}
+              onChange={v => setReason(v as StockReason)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Nota (opcional)</label>
             <input className={fldCls} placeholder="Ej. Compra a Solla, factura #1234" value={nota} onChange={e => setNota(e.target.value)} />
           </div>
@@ -528,12 +588,112 @@ function StockAdjustForm({ row, onCancel, onSave }: {
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         <Button variant="primary" disabled={!valid}
-          onClick={() => valid && onSave(
-            { ...row, cantidad: newCantidad, ultimaCompra: tipo === 'entrada' ? new Date().toISOString().slice(0, 10) : row.ultimaCompra },
-            { tipo, cant: n, nota },
-          )}>
+          onClick={() => valid && onSave({ tipo, cantidad: n, nota, reason })}>
           Confirmar {tipo}
         </Button>
+      </div>
+    </>
+  )
+}
+
+// ── StockHistoryModal ──────────────────────────────────────────────────────
+function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void }) {
+  const [movements, setMovements] = useState<StockMovement[]>([])
+  const [loading, setLoading]     = useState(true)
+  const [error, setError]         = useState<string | null>(null)
+
+  useEffect(() => {
+    getStockMovements(row._uuid)
+      .then(setMovements)
+      .catch(e => setError(e instanceof Error ? e.message : 'Error al cargar historial'))
+      .finally(() => setLoading(false))
+  }, [row._uuid])
+
+  function fmtDateTime(iso: string) {
+    if (!iso) return '—'
+    const d = new Date(iso)
+    return d.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
+  }
+
+  return (
+    <>
+      <div className="px-6 py-5 border-b border-border shrink-0">
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Historial de stock — {row.nombre}</h2>
+        <p className="text-sm text-muted-foreground">Stock actual: <strong>{row.cantidad} {row.unidad}</strong></p>
+      </div>
+      <div className="px-6 py-4 overflow-y-auto flex-1">
+        {loading && <p className="text-sm text-muted-foreground">Cargando...</p>}
+        {error   && <p className="text-sm text-destructive">{error}</p>}
+        {!loading && !error && movements.length === 0 && (
+          <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
+        )}
+        {!loading && !error && movements.length > 0 && (
+          <>
+            {/* Desktop: tabla */}
+            <table className="hidden sm:table w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
+                  <th className="pb-2 pr-3">Fecha</th>
+                  <th className="pb-2 pr-3">Tipo</th>
+                  <th className="pb-2 pr-3 text-right">Cantidad</th>
+                  <th className="pb-2 pr-3 text-right">Anterior</th>
+                  <th className="pb-2 pr-3 text-right">Nuevo</th>
+                  <th className="pb-2 pr-3">Usuario</th>
+                  <th className="pb-2 pr-3">Motivo</th>
+                  <th className="pb-2">Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.map(m => (
+                  <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
+                    <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(m.createdAt)}</td>
+                    <td className="py-2.5 pr-3">
+                      <span className={cn(
+                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
+                        m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
+                      )}>
+                        {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
+                        {m.tipo === 'entrada' ? 'Entrada' : 'Salida'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-medium">{m.cantidad} {row.unidad}</td>
+                    <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadAnterior}</td>
+                    <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadNueva}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{m.reason ?? '—'}</td>
+                    <td className="py-2.5 text-muted-foreground max-w-[180px] truncate" title={m.nota}>{m.nota || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {/* Mobile: cards */}
+            <div className="flex sm:hidden flex-col gap-2">
+              {movements.map(m => (
+                <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn(
+                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
+                      m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
+                    )}>
+                      {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
+                      {m.tipo === 'entrada' ? 'Entrada' : 'Salida'} {m.cantidad} {row.unidad}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{fmtDateTime(m.createdAt)}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span>{m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}</span>
+                    {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
+                    {m.reason && <span>· {m.reason}</span>}
+                  </div>
+                  {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="flex justify-end px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button variant="secondary" onClick={onClose}>Cerrar</Button>
       </div>
     </>
   )
@@ -724,7 +884,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                       <td className="px-2.5 py-1.5">{r.proveedor}</td>
                       <td className="px-2.5 py-1.5">{r.ultimaCompra}</td>
                       <td className="px-2.5 py-1.5">{r.unit_cost != null ? r.unit_cost : '—'}</td>
-                      <td className="px-2.5 py-1.5 max-w-[180px] truncate">{r.nota || '—'}</td>
+                      <td className="px-2.5 py-1.5 break-words">{r.nota || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -745,6 +905,192 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   )
 }
 
+// ── MovimientosTab ─────────────────────────────────────────────────────────
+function MovimientosTab() {
+  const [movements, setMovements]   = useState<GlobalMovement[]>([])
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState<string | null>(null)
+  const [colFilters, setCols]       = useState<Record<string, ColFilterVal>>({})
+  const [openFilter, setOpenFilt]   = useState<string | null>(null)
+  const [sortKey, setSortKey]       = useState<string | null>('fecha')
+  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('desc')
+
+  useEffect(() => {
+    getAllStockMovements()
+      .then(setMovements)
+      .catch(e => setError(e instanceof Error ? e.message : 'Error al cargar movimientos'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
+
+  const onSort = (key: string) => {
+    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    else { setSortKey(key); setSortDir('asc') }
+  }
+
+  const filtered = useMemo(() => {
+    let rows = [...movements]
+
+    const tipoF = colFilters['tipo'] as string[] | undefined
+    if (tipoF?.length) rows = rows.filter(r => tipoF.includes(r.tipo))
+
+    const motivoF = colFilters['motivo'] as string[] | undefined
+    if (motivoF?.length) rows = rows.filter(r => motivoF.includes(r.reason ?? ''))
+
+    const insumoF = colFilters['insumo'] as string | undefined
+    if (insumoF?.trim()) rows = rows.filter(r => r.supplyName.toLowerCase().includes(insumoF.trim().toLowerCase()))
+
+    const usuarioF = colFilters['usuario'] as string | undefined
+    if (usuarioF?.trim()) {
+      const q = usuarioF.trim().toLowerCase()
+      rows = rows.filter(r => (r.userFullName ?? r.userName ?? '').toLowerCase().includes(q))
+    }
+
+    const fechaF = colFilters['fecha'] as RangeFilter | undefined
+    if (fechaF?.min) rows = rows.filter(r => r.createdAt >= fechaF.min)
+    if (fechaF?.max) rows = rows.filter(r => r.createdAt <= fechaF.max + 'T23:59:59')
+
+    if (sortKey) {
+      rows.sort((a, b) => {
+        let va: string | number = '', vb: string | number = ''
+        if (sortKey === 'fecha')    { va = a.createdAt;          vb = b.createdAt }
+        if (sortKey === 'insumo')   { va = a.supplyName;         vb = b.supplyName }
+        if (sortKey === 'tipo')     { va = a.tipo;               vb = b.tipo }
+        if (sortKey === 'cantidad') { va = a.cantidad;           vb = b.cantidad }
+        if (sortKey === 'motivo')   { va = a.reason ?? '';       vb = b.reason ?? '' }
+        if (sortKey === 'usuario')  { va = a.userFullName ?? a.userName ?? ''; vb = b.userFullName ?? b.userName ?? '' }
+        if (va < vb) return sortDir === 'asc' ? -1 : 1
+        if (va > vb) return sortDir === 'asc' ? 1 : -1
+        return 0
+      })
+    }
+    return rows
+  }, [movements, colFilters, sortKey, sortDir])
+
+  const hasFilter = Object.values(colFilters).some(v =>
+    v && (Array.isArray(v) ? v.length > 0 : typeof v === 'object' ? (v as RangeFilter).min || (v as RangeFilter).max : !!v)
+  )
+
+  function fmtDateTime(iso: string) {
+    if (!iso) return '—'
+    const d = new Date(iso)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const MO = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
+    return `${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
+
+  if (loading) return <p className="text-sm text-muted-foreground py-6 text-center">Cargando movimientos…</p>
+  if (error)   return <p className="text-sm text-destructive py-6">{error}</p>
+
+  return (
+    <div className="flex flex-col gap-3 flex-1 min-h-0">
+      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            Registro de todas las entradas y salidas de stock — ajustes manuales, consumos por producción y aplicación de vacunas.
+          </p>
+          <p className="text-xs text-muted-foreground/70 mt-0.5">
+            {filtered.length !== movements.length
+              ? `${filtered.length} de ${movements.length} movimientos`
+              : `${movements.length} movimiento${movements.length !== 1 ? 's' : ''} en total`}
+          </p>
+        </div>
+        <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
+          disabled={!hasFilter} onClick={() => setCols({})}>
+          <span className="hidden sm:inline">Limpiar filtros</span>
+        </Button>
+      </div>
+
+      {movements.length === 0
+        ? <p className="text-sm text-muted-foreground italic py-6 text-center">Sin movimientos registrados.</p>
+        : <>
+          {/* Desktop */}
+          <div className="hidden sm:block border border-border rounded-lg overflow-auto flex-1">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr>
+                  <ThSortable col="insumo"   label="Insumo"   {...thProps} filterKind="text"      filterValue={colFilters['insumo']   ?? null} />
+                  <ThSortable col="tipo"     label="Tipo"     {...thProps} filterKind="multi"     filterOpts={['entrada','salida']} filterValue={colFilters['tipo'] ?? null} />
+                  <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range"     filterValue={colFilters['cantidad'] ?? null} numeric />
+                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Anterior</th>
+                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nuevo</th>
+                  <ThSortable col="motivo"   label="Motivo"   {...thProps} filterKind="multi"     filterOpts={Object.values(StockReason)} filterValue={colFilters['motivo'] ?? null} />
+                  <ThSortable col="usuario"  label="Usuario"  {...thProps} filterKind="text"      filterValue={colFilters['usuario']  ?? null} />
+                  <ThSortable col="fecha"    label="Fecha"    {...thProps} filterKind="daterange" filterValue={colFilters['fecha']    ?? null} />
+                  <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0
+                  ? <tr><td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground italic">Sin resultados para los filtros aplicados.</td></tr>
+                  : filtered.map(m => (
+                    <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
+                      <td className="px-4 py-2.5">
+                        <span className="font-medium text-foreground">{m.supplyName}</span>
+                        <span className="ml-1.5 text-xs text-muted-foreground font-mono">{m.supplyCode}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className={cn(
+                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
+                          m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
+                        )}>
+                          {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
+                          {m.tipo === 'entrada' ? 'Entrada' : 'Salida'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium tabular-nums">{m.cantidad}</td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadAnterior}</td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadNueva}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{m.reason ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground text-xs">{fmtDateTime(m.createdAt)}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate" title={m.nota}>{m.nota || '—'}</td>
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile cards */}
+          <div className="flex sm:hidden flex-col gap-2">
+            {filtered.length === 0
+              ? <p className="text-sm text-muted-foreground italic text-center py-4">Sin resultados para los filtros aplicados.</p>
+              : filtered.map(m => (
+                <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={cn(
+                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium shrink-0',
+                        m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
+                      )}>
+                        {m.tipo === 'entrada' ? '+' : '−'}{m.cantidad}
+                      </span>
+                      <span className="text-sm font-medium text-foreground truncate">{m.supplyName}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground shrink-0">{fmtDateTime(m.createdAt)}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="font-mono text-muted-foreground/70">{m.supplyCode}</span>
+                    <span>{m.cantidadAnterior} → {m.cantidadNueva}</span>
+                    {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
+                    {m.reason && <span>· {m.reason}</span>}
+                  </div>
+                  {m.nota && <p className="text-xs text-foreground/80">{m.nota}</p>}
+                </div>
+              ))
+            }
+          </div>
+        </>
+      }
+    </div>
+  )
+}
+
 // ── InsumosContent ─────────────────────────────────────────────────────────
 const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
 
@@ -755,6 +1101,7 @@ function InsumosContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete, patchNote } = useInsumos()
+  const [activeTab, setActiveTab]     = useState<'inventario' | 'movimientos'>('inventario')
   const [searchParams] = useSearchParams()
   const [query, setQuery]             = useState('')
   const [page, setPage]               = useState(1)
@@ -784,7 +1131,7 @@ function InsumosContent() {
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
 
-  const hasActiveFilter = query.trim() !== '' || Object.values(colFilters).some(v => {
+  const hasActiveFilter = query.trim() !== '' || sortKey !== null || Object.values(colFilters).some(v => {
     if (!v) return false
     if (Array.isArray(v)) return v.length > 0
     if (typeof v === 'object') return (v as RangeFilter).min !== '' || (v as RangeFilter).max !== ''
@@ -802,7 +1149,7 @@ function InsumosContent() {
     )
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return
-      if (col === 'nombre' || col === 'proveedor') {
+      if (col === 'nombre' || col === 'proveedor' || col === 'id') {
         const v = String(val).toLowerCase()
         rows = rows.filter(r => String((r as unknown as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
       } else if (col === 'categoria' || col === '_stock') {
@@ -915,9 +1262,33 @@ function InsumosContent() {
         </p>
       </div>
 
+      {/* ── Tabs ───────────────────────────────────────────────────────── */}
+      <div className="flex gap-1 border-b border-border -mb-2">
+        {(['inventario', 'movimientos'] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              'px-4 py-2 text-sm font-medium border-b-2 transition-colors duration-[120ms] -mb-px cursor-pointer',
+              activeTab === tab
+                ? 'border-primary text-primary'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {tab === 'inventario' ? 'Inventario' : 'Movimientos'}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'movimientos' && (
+        <div key="movimientos" className="animate-tc-fade-up flex-1 min-h-0 flex flex-col">
+          <MovimientosTab />
+        </div>
+      )}
+
+      {activeTab === 'inventario' && <div key="inventario" className="animate-tc-fade-up flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
       {/* ── Summary cards ──────────────────────────────────────────────── */}
       <SuppliesSummaryCards insumos={data} loading={false} />
-
       {/* ── Search + actions ───────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -967,6 +1338,74 @@ function InsumosContent() {
               <span className="hidden sm:inline">Nuevo insumo</span>
             </Button>
           )}
+        </div>
+      </div>
+
+      {/* ── Mobile filters (< lg) ─────────────────────────────────────── */}
+      <div className="lg:hidden space-y-2">
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Categoría:</span>
+          {CATEGORIAS.map((c) => {
+            const active = (colFilters.categoria as string[] | undefined)?.includes(c) ?? false
+            return (
+              <button
+                key={c}
+                onClick={() => {
+                  const cur = (colFilters.categoria as string[]) ?? []
+                  setColFilter('categoria', active ? cur.filter(x => x !== c) : [...cur, c])
+                }}
+                className={cn(
+                  'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                  active
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+                )}
+              >
+                {c}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Stock:</span>
+          {STOCK_LEVELS.map((s) => {
+            const active = (colFilters._stock as string[] | undefined)?.includes(s) ?? false
+            return (
+              <button
+                key={s}
+                onClick={() => {
+                  const cur = (colFilters._stock as string[]) ?? []
+                  setColFilter('_stock', active ? cur.filter(x => x !== s) : [...cur, s])
+                }}
+                className={cn(
+                  'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                  active
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+                )}
+              >
+                {s}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground font-medium mr-0.5">Ordenar por nombre:</span>
+          <button
+            onClick={() => {
+              if (sortKey === 'nombre' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
+              else onSort('nombre')
+            }}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+              sortKey === 'nombre'
+                ? 'bg-primary text-primary-foreground border-primary'
+                : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+            )}
+          >
+            <Icon name="arrow-up-down" size={12} />
+            {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
+          </button>
         </div>
       </div>
 
@@ -1022,6 +1461,10 @@ function InsumosContent() {
                       <Icon name="package-open" size={13} /> Stock
                     </button>
                   )}
+                  <button onClick={() => setModal({ kind: 'history', row: r })}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer">
+                    <Icon name="history" size={13} /> Historial
+                  </button>
                   {canWrite && (
                     <button onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                       className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer">
@@ -1077,6 +1520,7 @@ function InsumosContent() {
                         checked={allSelectedOnPage} onChange={toggleSelectAll} />
                     </th>
                   )}
+                  <ThSortable col="id"           label="ID"            {...thProps} filterKind="text"      filterValue={colFilters['id']           ?? null} />
                   <ThSortable col="nombre"       label="Nombre"        {...thProps} filterKind="text"      filterValue={colFilters['nombre']       ?? null} />
                   <ThSortable col="categoria"    label="Categoría"     {...thProps} filterKind="multi"     filterOpts={CATEGORIAS} filterValue={colFilters['categoria'] ?? null} />
                   <ThSortable col="cantidad"     label="Cantidad"      {...thProps} filterKind="range"     filterValue={colFilters['cantidad']     ?? null} numeric />
@@ -1089,7 +1533,7 @@ function InsumosContent() {
                     Notas
                   </th>
                   {hasActions && (
-                    <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                    <th className="bg-muted border-b border-border text-center px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                       Acciones
                     </th>
                   )}
@@ -1108,6 +1552,7 @@ function InsumosContent() {
                           checked={selectedIds.has(r._uuid)} onChange={() => toggleSelect(r._uuid)} />
                       </td>
                     )}
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">{r.id}</td>
                     <td className="px-4 py-3.5">
                       <button type="button" onClick={() => setModal({ kind: 'detail', row: r })}
                         className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left">
@@ -1131,15 +1576,11 @@ function InsumosContent() {
                       {r.unit_cost != null && <p className="text-xs text-muted-foreground">Total: {fmtCOP(r.cantidad * r.unit_cost)}</p>}
                     </td>
                     <td className="px-4 py-3.5 max-w-[200px]">
-                      <button type="button"
-                        onClick={() => canWrite ? guard(() => { setNoteText(r.nota ?? ''); setModal({ kind: 'note', row: r }) }) : undefined}
-                        className={cn(
-                          'text-xs text-left w-full truncate transition-colors duration-[120ms]',
-                          r.nota ? 'text-gray-700 hover:text-primary' : 'text-gray-400 italic',
-                          canWrite ? 'cursor-pointer' : 'cursor-default',
-                        )}>
-                        {r.nota ? <span className="truncate">{r.nota}</span> : 'Agregar nota…'}
-                      </button>
+                      <ExpandableNote
+                        note={r.nota ?? null}
+                        onEdit={() => guard(() => { setNoteText(r.nota ?? ''); setModal({ kind: 'note', row: r }) })}
+                        canWrite={canWrite}
+                      />
                     </td>
                     {hasActions && (
                       <td className="px-4 py-4 text-right whitespace-nowrap">
@@ -1149,6 +1590,10 @@ function InsumosContent() {
                             <Icon name="package-open" size={15} />
                           </button>
                         )}
+                        <button title="Historial de stock" onClick={() => setModal({ kind: 'history', row: r })}
+                          className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
+                          <Icon name="history" size={15} />
+                        </button>
                         {canWrite && (
                           <button title="Editar" onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                             className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
@@ -1173,6 +1618,7 @@ function InsumosContent() {
           <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
         )}
       </div>
+      </div>}
 
       {/* Detail modal */}
       {modal?.kind === 'detail' && (
@@ -1210,7 +1656,7 @@ function InsumosContent() {
           )}
 
           {modal.kind !== 'import' && (
-            <div className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+            <div className={cn('bg-card rounded-xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up', modal.kind === 'history' ? 'max-w-3xl' : 'max-w-[560px]')}
               onClick={e => e.stopPropagation()}>
               {modal.kind === 'new' && (
                 <InsumoForm title="Nuevo insumo" sub="Completa los datos del insumo a registrar."
@@ -1232,12 +1678,17 @@ function InsumosContent() {
               )}
               {modal.kind === 'stock' && (
                 <StockAdjustForm row={modal.row} onCancel={() => setModal(null)}
-                  onSave={async (updated, mov) => {
+                  onSave={async ({ tipo, cantidad, nota, reason }) => {
+                    const { nombre, unidad, _uuid } = modal.row
                     try {
-                      await update(updated); setModal(null)
-                      showToast(`${mov.tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${mov.cant} ${updated.unidad} en ${updated.nombre}`)
+                      await adjustStock(_uuid, tipo, cantidad, nota, reason)
+                      await refetch(); setModal(null)
+                      showToast(`${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${cantidad} ${unidad} en ${nombre}`)
                     } catch (e) { showToast(e instanceof Error ? e.message : 'Error al ajustar stock', 'error') }
                   }} />
+              )}
+              {modal.kind === 'history' && (
+                <StockHistoryModal row={modal.row} onClose={() => setModal(null)} />
               )}
               {modal.kind === 'delete' && (
                 <>

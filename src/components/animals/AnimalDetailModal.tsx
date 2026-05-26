@@ -282,9 +282,6 @@ export function AnimalDetailModal({
               Eliminar
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>
-            Cerrar
-          </Button>
         </div>
       </div>
     </div>,

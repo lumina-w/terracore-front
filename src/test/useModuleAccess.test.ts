@@ -1,0 +1,66 @@
+import { describe, it, expect, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+
+vi.mock('@/hooks/useTenantStatus', () => ({
+  useTenantStatus: vi.fn(),
+}))
+
+import { useTenantStatus } from '@/hooks/useTenantStatus'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
+import type { TenantStatus } from '@/hooks/useTenantStatus'
+
+const BASE: TenantStatus = {
+  plan: 'SEMILLA',
+  is_trial: false,
+  trial_ends_at: null,
+  trial_expired: false,
+  days_remaining: null,
+  active: true,
+}
+
+describe('useModuleAccess', () => {
+  it('test_module_access_semilla: tools=false, finance=false', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(false)
+    expect(result.current.finance).toBe(false)
+  })
+
+  it('test_module_access_semilla: base modules always true', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.animals).toBe(true)
+    expect(result.current.supplies).toBe(true)
+    expect(result.current.healthAnimals).toBe(true)
+    expect(result.current.production).toBe(true)
+    expect(result.current.dashboard).toBe(true)
+  })
+
+  it('test_module_access_profesional: tools=true, finance=false', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(true)
+    expect(result.current.finance).toBe(false)
+  })
+
+  it('test_module_access_enterprise: tools=true, finance=true', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'ENTERPRISE' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(true)
+    expect(result.current.finance).toBe(true)
+  })
+
+  it('allows all when status is null (loading)', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(null)
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(true)
+    expect(result.current.finance).toBe(true)
+  })
+
+  it('TRIAL plan: tools=false, finance=false', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'TRIAL' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(false)
+    expect(result.current.finance).toBe(false)
+  })
+})

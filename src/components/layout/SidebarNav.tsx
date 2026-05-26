@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/context/auth-context";
 import { logoutUser, getAuthHeader } from "@/services/auth";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
 
 interface NavItem {
   key: string;
@@ -142,6 +143,7 @@ export function SidebarNav({
   const initials = displayName ? getInitials(displayName) : "?";
 
   const userRole = getRoleFromToken();
+  const moduleAccess = useModuleAccess();
   const { logout } = useAuth();
   async function handleLogout() {
     await logoutUser();
@@ -178,9 +180,12 @@ export function SidebarNav({
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-4">
         {navGroups.map((group) => {
-          const visibleItems = group.items.filter(
-            (item) => !(["usuarios", "finance"].includes(item.key) && userRole !== "admin"),
-          );
+          const visibleItems = group.items.filter((item) => {
+            if (["usuarios", "finance"].includes(item.key) && userRole !== "admin") return false;
+            if (item.key === "herramientas" && !moduleAccess.tools) return false;
+            if (item.key === "finance" && !moduleAccess.finance) return false;
+            return true;
+          });
           if (visibleItems.length === 0) return null;
           return (
             <div key={group.label}>

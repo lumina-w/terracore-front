@@ -1,4 +1,4 @@
-import type { BackendSupply, Insumo } from './types'
+import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth } from '@/services/auth'
 
 const BASE = '/api/v1/inventory/supplies'
@@ -43,7 +43,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     proveedor:    b.supplier,
     ultimaCompra: b.last_purchase ?? '',
     unit_cost:    b.unit_cost != null ? Number(b.unit_cost) : null,
-    nota:         b.note ?? null,
+    nota:         b.nota ?? null,
   }
 }
 
@@ -58,7 +58,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
     unit_cost:     i.unit_cost ?? null,
-    note:          i.nota ?? null,
+    nota:          i.nota ?? null,
   }
 }
 
@@ -122,10 +122,83 @@ export async function patchInsumoNote(uuid: string, nota: string): Promise<Insum
   const res = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note: nota }),
+    body: JSON.stringify({ nota: nota }),
   })
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
+}
+
+function formatDisplayName(raw: string | null): string | null {
+  if (!raw) return null
+  if (!raw.includes('@')) return raw
+  return raw.split('@')[0]
+}
+
+function movementFromBackend(m: BackendStockMovement): StockMovement {
+  return {
+    id:               m.id,
+    tipo:             m.tipo,
+    cantidad:         Number(m.cantidad),
+    cantidadAnterior: Number(m.cantidad_anterior),
+    cantidadNueva:    Number(m.cantidad_nueva),
+    nota:             m.nota,
+    reason:           m.reason,
+    userName:         formatDisplayName(m.user_name),
+    userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
+    createdAt:        m.created_at,
+  }
+}
+
+export type GlobalMovement = StockMovement & { supplyName: string; supplyCode: string }
+
+export const StockReason = {
+  INVENTARIO_INICIAL:    "Inventario inicial",
+  AJUSTE_MANUAL:         "Ajuste manual",
+  VACUNA_REGISTRADA:     "Vacuna registrada",
+  PRODUCCION_REGISTRADA: "Producción registrada",
+} as const
+export type StockReason = typeof StockReason[keyof typeof StockReason]
+
+export async function adjustStock(
+  uuid: string,
+  tipo: 'entrada' | 'salida',
+  cantidad: number,
+  nota: string,
+  reason: StockReason = StockReason.AJUSTE_MANUAL,
+): Promise<void> {
+  const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
+  const body = tipo === 'entrada'
+    ? { tipo, cantidad, nota, reason }
+    : { tipo, quantity: cantidad, nota, reason }
+  const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await throwApiError(res)
+}
+
+export async function getStockMovements(uuid: string): Promise<StockMovement[]> {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/movements/`)
+  if (!res.ok) await throwApiError(res)
+  const data = await res.json()
+  const raw: BackendStockMovement[] = data.results ?? data
+  return raw.map(movementFromBackend)
+}
+
+export async function getAllStockMovements(): Promise<GlobalMovement[]> {
+  const supplies = await getInsumos()
+  const results = await Promise.all(
+    supplies.map(async s => {
+      try {
+        const movs = await getStockMovements(s._uuid)
+        return movs.map(m => ({ ...m, supplyName: s.nombre, supplyCode: s.id }))
+      } catch {
+        return []
+      }
+    })
+  )
+  return results.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 export async function importInsumos(

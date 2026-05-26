@@ -1395,22 +1395,24 @@ function SaludContent() {
           </button>
         </div>
 
-        {tab === "alertas" && (
-          <AlertasTab historial={data} animals={animales} />
-        )}
-        {tab === "historial" && (
-          <HistorialTab
-            historial={data}
-            animals={animales}
-            onEdit={(r) => guard(() => setModal({ kind: "edit", row: r }))}
-            onDelete={(r) => guard(() => setModal({ kind: "delete", row: r }))}
-            canWrite={canWrite}
-            canDelete={canDelete}
-          />
-        )}
-        {tab === "por-animal" && (
-          <PorAnimalTab historial={data} animals={animales} />
-        )}
+        <div key={tab} className="animate-tc-fade-up">
+          {tab === "alertas" && (
+            <AlertasTab historial={data} animals={animales} />
+          )}
+          {tab === "historial" && (
+            <HistorialTab
+              historial={data}
+              animals={animales}
+              onEdit={(r) => guard(() => setModal({ kind: "edit", row: r }))}
+              onDelete={(r) => guard(() => setModal({ kind: "delete", row: r }))}
+              canWrite={canWrite}
+              canDelete={canDelete}
+            />
+          )}
+          {tab === "por-animal" && (
+            <PorAnimalTab historial={data} animals={animales} />
+          )}
+        </div>
       </div>
 
       {/* Modals */}

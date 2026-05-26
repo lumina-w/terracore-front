@@ -179,3 +179,20 @@ aside ::-webkit-scrollbar-thumb:hover {
 aside {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
+
+/* Summary card badge area — thumb color driven by --sb-thumb CSS var */
+.badges-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb, var(--color-primary)) rgba(0, 0, 0, 0.08);
+}
+.badges-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.badges-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+}
+.badges-scroll::-webkit-scrollbar-thumb {
+  background: var(--sb-thumb, var(--color-primary));
+  border-radius: 9999px;
+}

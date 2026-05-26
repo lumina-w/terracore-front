@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import type { Insumo } from '@/features/insumos/types'
+import type { Insumo, StockMovement } from '@/features/insumos/types'
+import { getStockMovements } from '@/features/insumos/insumosService'
 
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
 
@@ -85,13 +86,34 @@ export interface SupplyDetailModalProps {
   onDelete?: (supplyId: string) => void
 }
 
+function fmtDateTime(iso: string): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }: SupplyDetailModalProps) {
+  const [movements, setMovements]     = useState<StockMovement[]>([])
+  const [movLoading, setMovLoading]   = useState(false)
+  const [movError, setMovError]       = useState<string | null>(null)
+
   useEffect(() => {
     if (!isOpen) return
     const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onEsc)
     return () => document.removeEventListener('keydown', onEsc)
   }, [isOpen, onClose])
+
+  useEffect(() => {
+    if (!isOpen) return
+    setMovLoading(true)
+    setMovError(null)
+    getStockMovements(supply._uuid)
+      .then(setMovements)
+      .catch(e => setMovError(e instanceof Error ? e.message : 'Error al cargar historial'))
+      .finally(() => setMovLoading(false))
+  }, [isOpen, supply._uuid])
 
   if (!isOpen) return null
 
@@ -165,10 +187,42 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
             />
           </Accordion>
 
-          <Accordion title="Historial de movimientos">
-            <p className="text-sm text-muted-foreground italic">
-              Historial de movimientos próximamente disponible.
-            </p>
+          <Accordion title={`Historial de movimientos${movements.length > 0 ? ` (${movements.length})` : ''}`}>
+            {movLoading && (
+              <p className="text-sm text-muted-foreground">Cargando...</p>
+            )}
+            {movError && (
+              <p className="text-sm text-destructive">{movError}</p>
+            )}
+            {!movLoading && !movError && movements.length === 0 && (
+              <p className="text-sm text-muted-foreground italic">Sin movimientos registrados.</p>
+            )}
+            {!movLoading && !movError && movements.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                {movements.map(m => (
+                  <div key={m.id} className="flex items-start gap-3 py-2 border-b border-border/50 last:border-0">
+                    <span className={cn(
+                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium shrink-0 mt-0.5',
+                      m.tipo === 'entrada'
+                        ? 'bg-success-100 text-success-700 border border-success-300'
+                        : 'bg-destructive-100 text-destructive-700 border border-destructive-300',
+                    )}>
+                      {m.tipo === 'entrada' ? '+' : '−'}{m.cantidad}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{fmtDateTime(m.createdAt)}</span>
+                        {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
+                        <span className="text-muted-foreground/60">{m.cantidadAnterior} → {m.cantidadNueva} {supply.unidad}</span>
+                      </div>
+                      {m.nota && (
+                        <p className="text-xs text-foreground/80 mt-0.5 truncate">{m.nota}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </Accordion>
         </div>
 
@@ -184,7 +238,6 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
               Eliminar
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
         </div>
       </div>
     </div>,

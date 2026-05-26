@@ -15,6 +15,7 @@ import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
+import { ExpandableNote } from "@/components/shared/ExpandableNote";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 import { AnimalsSummaryCards } from "@/components/animals/AnimalsSummaryCards";
 
@@ -1265,7 +1266,7 @@ function ImportCSVModal({
                                 <td className="px-2.5 py-1.5">{r.salud}</td>
                                 <td className="px-2.5 py-1.5">{r.ubicacion}</td>
                                 <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_price ?? '—'}</td>
-                                <td className="px-2.5 py-1.5 max-w-[180px] truncate">{r.note || '—'}</td>
+                                <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -1589,6 +1590,7 @@ function AnimalesContent() {
   const hasActiveFilter =
     query.trim() !== '' ||
     newMonthFilter ||
+    sortKey !== null ||
     Object.values(colFilters).some((v) => {
       if (!v) return false;
       if (Array.isArray(v)) return v.length > 0;
@@ -1952,7 +1954,10 @@ function AnimalesContent() {
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground font-medium mr-0.5">Ordenar por nombre:</span>
           <button
-            onClick={() => onSort("nombre")}
+            onClick={() => {
+              if (sortKey === "nombre" && sortDir === "desc") { setSortKey(null); setSortDir("asc"); }
+              else onSort("nombre");
+            }}
             className={cn(
               "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]",
               sortKey === "nombre"
@@ -2191,20 +2196,11 @@ function AnimalesContent() {
                     {r.ubicacion}
                   </td>
                   <td className="px-4 py-3.5 max-w-[200px]">
-                    <button
-                      type="button"
-                      onClick={() => openNoteEditor(r)}
-                      className={cn(
-                        "text-xs text-left w-full truncate",
-                        r.note ? "text-gray-700 hover:text-primary" : "text-gray-400 italic",
-                      )}
-                    >
-                      {r.note ? (
-                        <span className="truncate">{r.note}</span>
-                      ) : (
-                        "Agregar nota…"
-                      )}
-                    </button>
+                    <ExpandableNote
+                      note={r.note ?? null}
+                      onEdit={() => openNoteEditor(r)}
+                      canWrite={canWrite}
+                    />
                   </td>
                   {hasActions && <td className="px-4 py-4 text-right whitespace-nowrap">
                     {canWrite && (

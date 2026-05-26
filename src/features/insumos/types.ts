@@ -21,7 +21,33 @@ export interface BackendSupply {
   last_purchase: string | null;
   is_low_stock: boolean;
   unit_cost?: string | null;
-  note?: string | null;
+  nota?: string | null;
+}
+
+export interface BackendStockMovement {
+  id: string;
+  tipo: 'entrada' | 'salida';
+  cantidad: string;
+  cantidad_anterior: string;
+  cantidad_nueva: string;
+  nota: string;
+  reason?: string;
+  user_name: string | null;
+  user_full_name?: string | null;
+  created_at: string;
+}
+
+export interface StockMovement {
+  id: string;
+  tipo: 'entrada' | 'salida';
+  cantidad: number;
+  cantidadAnterior: number;
+  cantidadNueva: number;
+  nota: string;
+  reason?: string;
+  userName: string | null;
+  userFullName: string | null;
+  createdAt: string;
 }
 
 export interface Insumo {
