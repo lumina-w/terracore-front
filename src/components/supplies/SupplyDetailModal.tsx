@@ -151,8 +151,9 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
           </button>
         </div>
 
-        {/* Body */}
-        <div className="overflow-y-auto flex-1 px-5 py-4 flex flex-col gap-3">
+        {/* Body — scroll container, inner div toma alto natural */}
+        <div className="overflow-y-auto flex-1 min-h-0">
+          <div className="px-5 py-4 flex flex-col gap-3">
           <Accordion title="Información Básica" defaultOpen>
             <InfoRow label="Categoría" value={supply.categoria} />
             <InfoRow label="Unidad" value={supply.unidad} />
@@ -198,25 +199,38 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
               <p className="text-sm text-muted-foreground italic">Sin movimientos registrados.</p>
             )}
             {!movLoading && !movError && movements.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                {movements.map(m => (
-                  <div key={m.id} className="flex items-start gap-3 py-2 border-b border-border/50 last:border-0">
-                    <span className={cn(
-                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium shrink-0 mt-0.5',
-                      m.tipo === 'entrada'
-                        ? 'bg-success-100 text-success-700 border border-success-300'
-                        : 'bg-destructive-100 text-destructive-700 border border-destructive-300',
-                    )}>
-                      {m.tipo === 'entrada' ? '+' : '−'}{m.cantidad}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>{fmtDateTime(m.createdAt)}</span>
-                        {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                        <span className="text-muted-foreground/60">{m.cantidadAnterior} → {m.cantidadNueva} {supply.unidad}</span>
+              <div className="overflow-y-auto max-h-[280px] flex flex-col -mx-1 px-1">
+                {movements.map((m, i) => (
+                  <div
+                    key={m.id}
+                    className={cn(
+                      'flex items-start justify-between gap-3 px-2 py-2.5 rounded-lg',
+                      i % 2 === 0 ? 'bg-muted/50' : '',
+                    )}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className={cn(
+                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shrink-0 mt-0.5 border',
+                        m.tipo === 'entrada'
+                          ? 'bg-success-100 text-success-700 border-success-300'
+                          : 'bg-destructive-100 text-destructive-700 border-destructive-300',
+                      )}>
+                        {m.tipo === 'entrada' ? '+' : '−'}{m.cantidad}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {m.cantidadAnterior} → {m.cantidadNueva}{' '}
+                          <span className="text-muted-foreground/60">{supply.unidad}</span>
+                        </p>
+                        {m.nota && (
+                          <p className="text-xs text-foreground/70 mt-0.5 leading-tight">{m.nota}</p>
+                        )}
                       </div>
-                      {m.nota && (
-                        <p className="text-xs text-foreground/80 mt-0.5 truncate">{m.nota}</p>
+                    </div>
+                    <div className="text-right shrink-0 ml-2">
+                      <p className="text-xs font-medium text-foreground tabular-nums">{fmtDateTime(m.createdAt)}</p>
+                      {(m.userFullName ?? m.userName) && (
+                        <p className="text-xs text-muted-foreground mt-0.5">{m.userFullName ?? m.userName}</p>
                       )}
                     </div>
                   </div>
@@ -224,6 +238,7 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
               </div>
             )}
           </Accordion>
+          </div>
         </div>
 
         {/* Footer */}

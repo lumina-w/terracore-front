@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
-import { importInsumos, adjustStock, getStockMovements, getAllStockMovements, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
@@ -39,7 +39,8 @@ type ModalState =
   | { kind: 'bulk-delete' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const TODAY      = new Date().toISOString().split('T')[0]
+const _todayLocal = new Date()
+const TODAY       = `${_todayLocal.getFullYear()}-${String(_todayLocal.getMonth()+1).padStart(2,'0')}-${String(_todayLocal.getDate()).padStart(2,'0')}`
 const CATEGORIAS = ['Alimento', 'Medicamento', 'Vacuna', 'Fertilizante', 'Pesticida', 'Combustible', 'Forraje', 'Semillas', 'Limpieza', 'Suplementos', 'Otro']
 const UNIDADES   = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
 const STOCK_LEVELS: StockLevel[] = ['OK', 'Bajo', 'Crítico']
@@ -171,8 +172,9 @@ function DatePickerInput({ value, onChange, max }: { value: string; onChange: (v
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
+  const canGoNext  = !maxDate || new Date(viewYear, viewMonth + 1, 1) <= maxDate
   const prevMonth = () => viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1)
-  const nextMonth = () => viewMonth === 11 ? (setVY(y => y + 1), setVM(0)) : setVM(m => m + 1)
+  const nextMonth = () => { if (!canGoNext) return; viewMonth === 11 ? (setVY(y => y + 1), setVM(0)) : setVM(m => m + 1) }
   const firstDow  = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
@@ -212,7 +214,7 @@ function DatePickerInput({ value, onChange, max }: { value: string; onChange: (v
               <Icon name="chevron-left" size={16} />
             </button>
             <span className="text-sm font-semibold text-foreground select-none">{MONTH_NAMES_ES[viewMonth]} {viewYear}</span>
-            <button type="button" onClick={nextMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={nextMonth} disabled={!canGoNext} className={cn('p-1 rounded transition-colors', canGoNext ? 'hover:bg-muted text-muted-foreground hover:text-foreground' : 'text-muted-foreground/20 cursor-not-allowed')}>
               <Icon name="chevron-right" size={16} />
             </button>
           </div>
@@ -292,11 +294,11 @@ function FilterPopover({ colLabel, kind, options = [], optionLabels, value, onCh
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput value={v.min} onChange={val => setPending({ ...v, min: val })} />
+            <DatePickerInput value={v.min} onChange={val => setPending({ ...v, min: val })} max={TODAY} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput value={v.max} onChange={val => setPending({ ...v, max: val })} />
+            <DatePickerInput value={v.max} onChange={val => setPending({ ...v, max: val })} max={TODAY} />
           </div>
         </div>
       </>
@@ -462,18 +464,34 @@ function CustomSelect({ value, options, onChange, triggerCls, placeholder, label
   )
 }
 
-function InsumoForm({ title, sub, initial, onCancel, onSave }: {
-  title: string; sub: string; initial?: Insumo
+function normalizeInsumoName(s: string): string {
+  return s.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+function nextInsumoId(existing: Insumo[]): string {
+  const re = /^INS-(\d+)$/
+  const max = existing.reduce((m, s) => {
+    const match = s.id.match(re)
+    return match ? Math.max(m, parseInt(match[1], 10)) : m
+  }, 0)
+  return `INS-${String(max + 1).padStart(3, '0')}`
+}
+
+function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSave }: {
+  title: string; sub: string; initial?: Insumo; existingInsumos?: Insumo[]
   onCancel: () => void; onSave: (a: Insumo) => void
 }) {
   const [d, setD] = useState<InsumoDraft>(() =>
     initial
       ? { ...initial, cantidad: String(initial.cantidad), minimo: String(initial.minimo), unit_cost: String(initial.unit_cost ?? ''), nota: initial.nota ?? '' }
-      : { _uuid: '', id: '', nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '', unit_cost: '', nota: '' },
+      : { _uuid: '', id: nextInsumoId(existingInsumos), nombre: '', categoria: 'Forraje', cantidad: '', minimo: '', unidad: 'kg', proveedor: '', ultimaCompra: '', unit_cost: '', nota: '' },
   )
   const initialRef = useRef(d)
   const set    = (k: keyof InsumoDraft, v: string) => setD(p => ({ ...p, [k]: v }))
-  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== ''
+  const isDuplicateName = d.nombre.trim().length > 0 && existingInsumos.some(s =>
+    s._uuid !== initial?._uuid && normalizeInsumoName(s.nombre) === normalizeInsumoName(d.nombre)
+  )
+  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== '' && !isDuplicateName
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
@@ -494,10 +512,25 @@ function InsumoForm({ title, sub, initial, onCancel, onSave }: {
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {row('ID',              <input className={fldCls} placeholder="INS-016" value={d.id} onChange={e => set('id', e.target.value.toUpperCase())} />, true)}
-          {row('Nombre',          <input className={fldCls} placeholder="Ej. Concentrado 18%" value={d.nombre} onChange={e => set('nombre', e.target.value)} />, true)}
-          {row('Cantidad',        <input className={fldCls} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => set('cantidad', e.target.value)} />, true)}
-          {row('Unidad',          sel('unidad', UNIDADES), true)}
+          {row('ID',              <input className={cn(fldCls, 'bg-muted cursor-not-allowed font-mono')} value={d.id} readOnly />, true)}
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Nombre<span className="text-destructive ml-0.5">*</span></label>
+            <input
+              className={cn(fldCls, isDuplicateName && 'border-destructive focus:border-destructive focus:ring-destructive/20')}
+              placeholder="Ej. Concentrado 18%"
+              value={d.nombre}
+              onChange={e => set('nombre', e.target.value)}
+            />
+            {isDuplicateName && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <Icon name="circle-alert" size={11} /> Ya existe un insumo con ese nombre.
+              </p>
+            )}
+          </div>
+          {row('Cantidad',        <input className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => !initial && set('cantidad', e.target.value)} readOnly={!!initial} />, true)}
+          {row('Unidad',          initial
+            ? <input className={cn(fldCls, 'bg-muted cursor-not-allowed')} value={d.unidad} readOnly />
+            : sel('unidad', UNIDADES), true)}
           {row('Categoría',       sel('categoria', CATEGORIAS), true)}
           {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />, true)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />)}
@@ -534,7 +567,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
   const [tipo, setTipo]     = useState<'entrada' | 'salida'>('entrada')
   const [cant, setCant]     = useState('')
   const [nota, setNota]     = useState('')
-  const [reason, setReason] = useState<StockReason>(StockReason.AJUSTE_MANUAL)
+  const reason = StockReason.AJUSTE_MANUAL
   const n           = Number(cant) || 0
   const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
   const valid       = n > 0 && newCantidad >= 0
@@ -569,12 +602,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
           </div>
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Motivo</label>
-            <CustomSelect
-              value={reason}
-              options={(Object.values(StockReason) as StockReason[]).filter(r => r !== StockReason.INVENTARIO_INICIAL)}
-              labelMap={STOCK_REASON_LABELS}
-              onChange={v => setReason(v as StockReason)}
-            />
+            <input className={cn(fldCls, 'bg-muted cursor-not-allowed')} disabled value={STOCK_REASON_LABELS[reason]} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Nota (opcional)</label>
@@ -617,81 +645,74 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
     return d.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
   }
 
+  const motivo = (m: StockMovement) => STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] || null
+  const userLabel = (m: StockMovement) => m.userFullName ?? m.userName ?? null
+
   return (
     <>
       <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Historial de stock — {row.nombre}</h2>
-        <p className="text-sm text-muted-foreground">Stock actual: <strong>{row.cantidad} {row.unidad}</strong></p>
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Historial de stock</h2>
+        <p className="text-sm text-muted-foreground">{row.nombre} · Stock actual: <strong>{row.cantidad} {row.unidad}</strong></p>
       </div>
-      <div className="px-6 py-4 overflow-y-auto flex-1">
-        {loading && <p className="text-sm text-muted-foreground">Cargando...</p>}
-        {error   && <p className="text-sm text-destructive">{error}</p>}
+      <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0">
+        {loading && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
+            <Icon name="loader-circle" size={15} className="animate-spin" /> Cargando historial...
+          </div>
+        )}
+        {error && <p className="text-sm text-destructive py-4">{error}</p>}
         {!loading && !error && movements.length === 0 && (
-          <p className="text-sm text-muted-foreground">Sin movimientos registrados.</p>
+          <div className="flex flex-col items-center gap-2 py-10 text-muted-foreground">
+            <Icon name="history" size={28} className="opacity-30" />
+            <p className="text-sm">Sin movimientos registrados.</p>
+          </div>
         )}
         {!loading && !error && movements.length > 0 && (
-          <>
-            {/* Desktop: tabla */}
-            <table className="hidden sm:table w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
-                  <th className="pb-2 pr-3">Fecha</th>
-                  <th className="pb-2 pr-3">Tipo</th>
-                  <th className="pb-2 pr-3 text-right">Cantidad</th>
-                  <th className="pb-2 pr-3 text-right">Anterior</th>
-                  <th className="pb-2 pr-3 text-right">Nuevo</th>
-                  <th className="pb-2 pr-3">Usuario</th>
-                  <th className="pb-2 pr-3">Motivo</th>
-                  <th className="pb-2">Nota</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.map(m => (
-                  <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
-                    <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(m.createdAt)}</td>
-                    <td className="py-2.5 pr-3">
-                      <span className={cn(
-                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-                        m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
-                      )}>
-                        {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
-                        {m.tipo === 'entrada' ? 'Entrada' : 'Salida'}
+          <div className="flex flex-col divide-y divide-border">
+            {movements.map(m => {
+              const mv = motivo(m)
+              const user = userLabel(m)
+              const nota = m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : null
+              const isEntrada = m.tipo === 'entrada'
+              return (
+                <div key={m.id} className="py-3 flex items-start gap-3">
+                  {/* Icon dot */}
+                  <div className={cn(
+                    'mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center',
+                    isEntrada ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
+                  )}>
+                    <Icon name={isEntrada ? 'arrow-down-to-line' : 'arrow-up-from-line'} size={13} />
+                  </div>
+                  {/* Main content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                      <span className={cn('text-sm font-semibold', isEntrada ? 'text-success-700' : 'text-destructive-700')}>
+                        {isEntrada ? '+' : '-'}{m.cantidad} {row.unidad}
                       </span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-right font-medium">{m.cantidad} {row.unidad}</td>
-                    <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadAnterior}</td>
-                    <td className="py-2.5 pr-3 text-right text-muted-foreground">{m.cantidadNueva}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] || '—'}</td>
-                    <td className="py-2.5 text-muted-foreground max-w-[180px] truncate" title={m.nota ?? undefined}>{(m.nota && !STOCK_REASON_LABELS[m.nota.trim()]) ? m.nota : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {/* Mobile: cards */}
-            <div className="flex sm:hidden flex-col gap-2">
-              {movements.map(m => (
-                <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={cn(
-                      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-                      m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
-                    )}>
-                      {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
-                      {m.tipo === 'entrada' ? 'Entrada' : 'Salida'} {m.cantidad} {row.unidad}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{fmtDateTime(m.createdAt)}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}
+                      </span>
+                      {mv && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">
+                          {mv}
+                        </span>
+                      )}
+                    </div>
+                    {nota && (
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span className="text-xs text-foreground/70 italic">"{nota}"</span>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}</span>
-                    {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()] && <span>· {STOCK_REASON_LABELS[(m.reason || m.nota || '').trim()]}</span>}
+                  {/* Date + User */}
+                  <div className="shrink-0 flex flex-col items-end gap-0.5">
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(m.createdAt)}</span>
+                    {user && <span className="text-xs text-muted-foreground whitespace-nowrap">{user}</span>}
                   </div>
-                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>
-              ))}
-            </div>
-          </>
+              )
+            })}
+          </div>
         )}
       </div>
       <div className="flex justify-end px-6 py-3.5 border-t border-border bg-muted shrink-0">
@@ -907,6 +928,60 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
   )
 }
 
+// ── DeleteInsumoModal ──────────────────────────────────────────────────────
+function DeleteInsumoModal({ row, onCancel, onConfirm }: {
+  row: Insumo
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const [movCount, setMovCount] = useState<number | null>(null)
+
+  useEffect(() => {
+    getStockMovements(row._uuid)
+      .then(m => setMovCount(m.length))
+      .catch(() => setMovCount(null))
+  }, [row._uuid])
+
+  return (
+    <>
+      <div className="px-6 py-5 border-b border-border shrink-0">
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar insumo</h2>
+        <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+      </div>
+      <div className="px-6 py-5 flex-1 flex flex-col gap-3">
+        <p className="text-sm">¿Seguro que quieres eliminar <strong>{row.nombre}</strong> ({row.id}) del inventario?</p>
+        {movCount === null && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <Icon name="loader-circle" size={12} className="animate-spin" /> Verificando referencias…
+          </p>
+        )}
+        {movCount !== null && movCount > 0 && (
+          <div className="flex items-start gap-2.5 bg-warning-100 border border-warning-300 rounded-md px-3.5 py-3">
+            <Icon name="triangle-alert" size={15} className="shrink-0 mt-0.5 text-warning-foreground" />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold text-warning-foreground">
+                Este insumo tiene {movCount} movimiento{movCount !== 1 ? 's' : ''} de stock registrado{movCount !== 1 ? 's' : ''}.
+              </span>
+              <span className="text-xs text-warning-foreground/80">
+                Se eliminarán todos sus movimientos. Los lotes de producción que lo referencien conservarán su historial.
+              </span>
+            </div>
+          </div>
+        )}
+        {movCount === 0 && (
+          <p className="text-xs text-muted-foreground">Sin movimientos de stock asociados.</p>
+        )}
+      </div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />} onClick={onConfirm}>
+          Eliminar
+        </Button>
+      </div>
+    </>
+  )
+}
+
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
   const [movements, setMovements]   = useState<GlobalMovement[]>([])
@@ -916,6 +991,8 @@ function MovimientosTab() {
   const [openFilter, setOpenFilt]   = useState<string | null>(null)
   const [sortKey, setSortKey]       = useState<string | null>(null)
   const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('asc')
+  const [page, setPage]               = useState(1)
+  const [pageSize, setPageSize]       = useState(25)
 
   useEffect(() => {
     getAllStockMovements()
@@ -923,6 +1000,8 @@ function MovimientosTab() {
       .catch(e => setError(e instanceof Error ? e.message : 'Error al cargar movimientos'))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => { setPage(1) }, [colFilters, sortKey, sortDir])
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols(f => ({ ...f, [col]: val }))
 
@@ -970,6 +1049,8 @@ function MovimientosTab() {
     return rows
   }, [movements, colFilters, sortKey, sortDir])
 
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
+
   const hasFilter = Object.values(colFilters).some(v =>
     v && (Array.isArray(v) ? v.length > 0 : typeof v === 'object' ? (v as RangeFilter).min || (v as RangeFilter).max : !!v)
   )
@@ -1011,7 +1092,8 @@ function MovimientosTab() {
         ? <p className="text-sm text-muted-foreground italic py-6 text-center">Sin movimientos registrados.</p>
         : <>
           {/* Desktop */}
-          <div className="hidden sm:block border border-border rounded-lg overflow-auto flex-1">
+          <div className="hidden sm:flex sm:flex-col border border-border rounded-lg overflow-hidden flex-1">
+            <div className="overflow-auto flex-1">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr>
@@ -1029,7 +1111,7 @@ function MovimientosTab() {
               <tbody>
                 {filtered.length === 0
                   ? <tr><td colSpan={9} className="px-4 py-8 text-center text-sm text-muted-foreground italic">Sin resultados para los filtros aplicados.</td></tr>
-                  : filtered.map(m => (
+                  : paginated.map(m => (
                     <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
                       <td className="px-4 py-2.5">
                         <span className="font-medium text-foreground">{m.supplyName}</span>
@@ -1056,13 +1138,18 @@ function MovimientosTab() {
                 }
               </tbody>
             </table>
+            </div>
+            {filtered.length > 0 && (
+              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+            )}
           </div>
 
           {/* Mobile cards */}
           <div className="flex sm:hidden flex-col gap-2">
             {filtered.length === 0
               ? <p className="text-sm text-muted-foreground italic text-center py-4">Sin resultados para los filtros aplicados.</p>
-              : filtered.map(m => (
+              : <>
+                {paginated.map(m => (
                 <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -1084,7 +1171,9 @@ function MovimientosTab() {
                   </div>
                   {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && <p className="text-xs text-foreground/80">{m.nota}</p>}
                 </div>
-              ))
+              ))}
+                <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+              </>
             }
           </div>
         </>
@@ -1666,7 +1755,18 @@ function InsumosContent() {
               onCancel={() => setModal(null)}
               onImport={async rows => {
                 try {
-                  const result = await importInsumos(rows)
+                  const originalQtys = new Map(rows.map(r => [r.id, r.cantidad]))
+                  const result = await importInsumos(rows.map(r => ({ ...r, cantidad: 0 })))
+                  if (result.created > 0) {
+                    const importedIds = new Set(rows.map(r => r.id))
+                    const fresh = await getInsumos()
+                    const created = fresh.filter(s => importedIds.has(s.id))
+                    await Promise.allSettled(
+                      created
+                        .filter(s => (originalQtys.get(s.id) ?? 0) > 0)
+                        .map(s => adjustStock(s._uuid, 'entrada', originalQtys.get(s.id)!, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL))
+                    )
+                  }
                   setModal(null); refetch()
                   if (result.errors.length > 0) {
                     showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
@@ -1685,18 +1785,17 @@ function InsumosContent() {
               onClick={e => e.stopPropagation()}>
               {modal.kind === 'new' && (
                 <InsumoForm title="Nuevo insumo" sub="Completa los datos del insumo a registrar."
+                  existingInsumos={data}
                   onCancel={() => setModal(null)}
                   onSave={async row => {
-                    if (data.some(r => r.id === row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
                     try { await create(row); setModal(null); showToast(`${row.nombre} agregado`) }
                     catch (e) { showToast(e instanceof Error ? e.message : 'Error al crear', 'error') }
                   }} />
               )}
               {modal.kind === 'edit' && (
                 <InsumoForm title={`Editar ${modal.row.nombre}`} sub="Modifica los campos y guarda los cambios."
-                  initial={modal.row} onCancel={() => setModal(null)}
+                  initial={modal.row} existingInsumos={data} onCancel={() => setModal(null)}
                   onSave={async row => {
-                    if (data.some(r => r.id === row.id && r.id !== modal.row.id)) { showToast(`El ID ${row.id} ya existe`, 'error'); return }
                     try { await update(row); setModal(null); showToast(`${row.nombre} actualizado`) }
                     catch (e) { showToast(e instanceof Error ? e.message : 'Error al actualizar', 'error') }
                   }} />
@@ -1716,26 +1815,15 @@ function InsumosContent() {
                 <StockHistoryModal row={modal.row} onClose={() => setModal(null)} />
               )}
               {modal.kind === 'delete' && (
-                <>
-                  <div className="px-6 py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar insumo</h2>
-                    <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-                  </div>
-                  <div className="px-6 py-5 flex-1">
-                    <p className="text-sm">¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del inventario?</p>
-                  </div>
-                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
-                    <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={async () => {
-                        const { nombre, _uuid } = modal.row
-                        try { await remove(_uuid); setModal(null); showToast(`${nombre} eliminado`) }
-                        catch (e) { showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error') }
-                      }}>
-                      Eliminar
-                    </Button>
-                  </div>
-                </>
+                <DeleteInsumoModal
+                  row={modal.row}
+                  onCancel={() => setModal(null)}
+                  onConfirm={async () => {
+                    const { nombre, _uuid } = modal.row
+                    try { await remove(_uuid); setModal(null); showToast(`${nombre} eliminado`) }
+                    catch (e) { showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error') }
+                  }}
+                />
               )}
               {modal.kind === 'bulk-delete' && (
                 <>
@@ -1745,8 +1833,14 @@ function InsumosContent() {
                     </h2>
                     <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
                   </div>
-                  <div className="px-6 py-5 flex-1">
+                  <div className="px-6 py-5 flex-1 flex flex-col gap-3">
                     <p className="text-sm">¿Seguro que querés eliminar <strong>{selectedIds.size}</strong> {selectedIds.size === 1 ? 'insumo' : 'insumos'} del inventario?</p>
+                    <div className="flex items-start gap-2.5 bg-warning-100 border border-warning-300 rounded-md px-3.5 py-3">
+                      <Icon name="triangle-alert" size={15} className="shrink-0 mt-0.5 text-warning-foreground" />
+                      <span className="text-xs text-warning-foreground/90">
+                        Se eliminarán todos los movimientos de stock asociados a {selectedIds.size === 1 ? 'este insumo' : 'estos insumos'}. Los lotes de producción que los referencien conservarán su historial.
+                      </span>
+                    </div>
                   </div>
                   <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
                     <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>

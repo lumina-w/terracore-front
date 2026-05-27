@@ -590,7 +590,7 @@ function PeriodBar({ period, setPeriod, customFrom, customTo, setCustomFrom, set
       </div>
       {period === 'custom' && (
         <div className="inline-flex items-center gap-2 flex-wrap">
-          <DatePickerInput value={customFrom} onChange={setCustomFrom} />
+          <DatePickerInput value={customFrom} onChange={setCustomFrom} max={TODAY} />
           <span className="text-sm text-muted-foreground">→</span>
           <DatePickerInput value={customTo} onChange={setCustomTo} max={TODAY} />
         </div>
@@ -851,11 +851,11 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput value={v.from} onChange={val => onChange({ ...v, from: val })} />
+            <DatePickerInput value={v.from} onChange={val => onChange({ ...v, from: val })} max={TODAY} />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput value={v.to} onChange={val => onChange({ ...v, to: val })} />
+            <DatePickerInput value={v.to} onChange={val => onChange({ ...v, to: val })} max={TODAY} />
           </div>
         </div>
         {foot(() => onChange({ from: '', to: '' }))}
@@ -1073,7 +1073,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                             next[i] = { ...next[i], name: v, unit: found?.unidad ?? next[i].unit }
                             set('supplies', next as unknown as string)
                           }}
-                          options={insumos.filter(x => !usedNames.has(x.nombre)).map(x => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
+                          options={insumos.filter(x => !usedNames.has(x.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
                           placeholder="Seleccionar insumo…"
                           searchable
                         />

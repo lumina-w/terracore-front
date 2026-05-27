@@ -136,9 +136,22 @@ function formatDisplayName(raw: string | null): string | null {
 
 const KNOWN_REASONS = ['inventario_inicial', 'ajuste_manual', 'vacuna_registrada', 'produccion_registrada']
 
+const REASON_HUMAN_TO_KEY: Record<string, string> = {
+  'Ajuste manual':         'ajuste_manual',
+  'Inventario inicial':    'inventario_inicial',
+  'Vacuna registrada':     'vacuna_registrada',
+  'Producción registrada': 'produccion_registrada',
+}
+
+function normalizeReason(r: string): string {
+  return REASON_HUMAN_TO_KEY[r] ?? r
+}
+
 function movementFromBackend(m: BackendStockMovement): StockMovement {
   const rawNota = m.nota ? m.nota.trim() : ''
   const notaIsReason = KNOWN_REASONS.includes(rawNota)
+  const rawReason = normalizeReason(typeof m.reason === 'string' ? m.reason.trim() : '')
+  const reasonIsKnown = KNOWN_REASONS.includes(rawReason)
   return {
     id:               m.id,
     tipo:             m.tipo,
@@ -146,7 +159,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     cantidadAnterior: Number(m.cantidad_anterior),
     cantidadNueva:    Number(m.cantidad_nueva),
     nota:             notaIsReason ? '' : rawNota,
-    reason:           m.reason || (notaIsReason ? rawNota : undefined),
+    reason:           notaIsReason ? rawNota : (reasonIsKnown ? rawReason : (rawReason || undefined)),
     userName:         formatDisplayName(m.user_name),
     userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
     createdAt:        m.created_at,

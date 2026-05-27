@@ -36,6 +36,16 @@ type ModalState =
 const TODAY = new Date().toISOString().split('T')[0]
 const TIPOS = ["Bovino", "Porcino", "Ovino", "Caprino", "Equino", "Avícola", "Otro"];
 
+const RAZAS_BY_TIPO: Record<string, string[]> = {
+  Bovino:  ["Holstein", "Normando", "Gyr", "Brahman", "Nelore", "Cebú", "Shorthorn"],
+  Porcino: ["Landrace", "Duroc", "Pietrain", "Yorkshire", "Hampshire", "Criollo Colombiano"],
+  Ovino:   ["Katahdin", "Santa Inés", "Dorper", "Pelibuey", "Charollais", "Corriedale", "Romney Marsh", "Merino Rambouillet", "Criolla"],
+  Caprino: ["Saanen", "Alpina", "Toggenburg", "Anglonubiana", "Boer", "Angora"],
+  Equino:  ["Paso Fino Colombiano", "Trocha Pura", "Trocha-Galope", "Trote-Galope", "Criollo Llanero Araucano", "Pura Sangre"],
+  Avícola: ["Leghorn", "Babcock Brown", "Lohmann Brown", "Dekalb Warren", "Hisex Brown", "Rhode Island Red", "Sussex", "Plymouth Rock", "Ross", "Hubbard", "Cornish"],
+  Otro:    [],
+};
+
 const TIPO_PREFIX: Record<string, string> = {
   'Bovino':  'BOV',
   'Porcino': 'POR',
@@ -657,7 +667,12 @@ function AnimalForm({
     setD((prev) => ({ ...prev, [k]: v }));
 
   const setTipo = (tipo: string) =>
-    setD((prev) => ({ ...prev, tipo, id: initial ? prev.id : nextAnimalId(tipo, existingAnimals) }))
+    setD((prev) => ({
+      ...prev,
+      tipo,
+      id: initial ? prev.id : nextAnimalId(tipo, existingAnimals),
+      raza: RAZAS_BY_TIPO[tipo]?.includes(prev.raza) ? prev.raza : "",
+    }))
 
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
   const valid = initial
@@ -713,12 +728,14 @@ function AnimalForm({
               onChange={(e) => set("nombre", e.target.value)}
             />, true
           )}
-          {field("Tipo", enumSelect("tipo", TIPOS), true)}
+          {field("Tipo", initial
+            ? <input className={cn(fieldCls, "bg-muted cursor-not-allowed text-muted-foreground")} value={d.tipo} readOnly />
+            : enumSelect("tipo", TIPOS), true)}
           {field(
             "Raza",
             <CustomSelect
               value={d.raza}
-              options={razas}
+              options={RAZAS_BY_TIPO[d.tipo] ?? []}
               onChange={(v) => set("raza", v)}
               placeholder="Seleccionar raza…"
             />, true
@@ -1070,7 +1087,13 @@ function ImportCSVModal({
                     col: "Raza", kind: "free" as const,
                     desc: "Raza o cruza",
                     ex: "Holstein",
-                    note: null,
+                    note: (
+                      <span className="text-xs leading-snug">
+                        {Object.entries(RAZAS_BY_TIPO).filter(([, rs]) => rs.length > 0).map(([tipo, rs]) => (
+                          <span key={tipo} className="block"><strong>{tipo}:</strong> {rs.join(", ")}</span>
+                        ))}
+                      </span>
+                    ),
                   },
                   {
                     col: "Nacimiento", kind: "exact" as const,

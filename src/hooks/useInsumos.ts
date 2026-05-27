@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Insumo } from '@/features/insumos/types'
-import { getInsumos, createInsumo, updateInsumo, deleteInsumo, bulkDeleteInsumos, patchInsumoNote, adjustStock } from '@/features/insumos/insumosService'
-import type { StockReason } from '@/features/insumos/insumosService'
+import { getInsumos, createInsumo, updateInsumo, deleteInsumo, bulkDeleteInsumos, patchInsumoNote, adjustStock, StockReason } from '@/features/insumos/insumosService'
 
 export function useInsumos() {
   const [insumos, setInsumos] = useState<Insumo[]>([])
@@ -28,7 +27,10 @@ export function useInsumos() {
 
   const create = async (i: Insumo) => {
     try {
-      await createInsumo(i)
+      const created = await createInsumo({ ...i, cantidad: 0 })
+      if (i.cantidad > 0) {
+        await adjustStock(created._uuid, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL)
+      }
       await refetch()
     } catch (e) {
       throw e
