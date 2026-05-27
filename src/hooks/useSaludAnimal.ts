@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
+import type { VacunaRecord } from '@/features/salud-animal/types'
 import {
-  getVacunas, getAnimalesSalud,
+  getVacunas,
   createVacuna, updateVacuna, deleteVacuna,
 } from '@/features/salud-animal/saludService'
 import { getAuthHeader } from '@/services/auth'
@@ -9,7 +9,6 @@ import type { Usuario } from '@/features/usuarios/types'
 
 export function useSaludAnimal() {
   const [vacunas, setVacunas] = useState<VacunaRecord[]>([])
-  const [animales, setAnimales] = useState<AnimalSimple[]>([])
   const [vets, setVets] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -18,19 +17,33 @@ export function useSaludAnimal() {
     setLoading(true)
     setError(null)
     try {
-      const [vacunasData, animalesData, vetsRaw] = await Promise.all([
+      const [vacunasData, vetsRaw] = await Promise.all([
         getVacunas(),
-        getAnimalesSalud(),
-        fetch('/api/v1/auth/users/?job_title=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
+        fetch('/api/v1/auth/users/?cargo=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
       ])
-      const vetsData: Usuario[] = Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? [])
+      const rawList: Record<string, unknown>[] = Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? [])
+      const roleMap: Record<string, Usuario['rol']> = { admin: 'Administrador', operator: 'Operario', readonly: 'Colaborador' }
+      const vetsData: Usuario[] = rawList.map(u => ({
+        _uuid: String(u.id ?? ''),
+        id: String(u.code ?? ''),
+        nombre: String(u.full_name ?? ''),
+        rol: roleMap[String(u.role ?? '')] ?? 'Operario',
+        correo: String(u.email ?? ''),
+        telefono: String(u.phone ?? ''),
+        cargo: String(u.cargo ?? ''),
+        documento: String(u.documento ?? ''),
+        direccion: String(u.direccion ?? ''),
+        farm_name: String(u.farm_name ?? ''),
+        avatar: (u.avatar as string | null) ?? null,
+        activo: Boolean(u.is_active ?? true),
+        ultimoAcceso: String(u.last_login ?? ''),
+        ingreso: String(u.date_joined ?? ''),
+      }))
       setVacunas(vacunasData)
-      setAnimales(animalesData)
       setVets(vetsData)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setVacunas([])
-      setAnimales([])
     } finally {
       setLoading(false)
     }
@@ -53,5 +66,5 @@ export function useSaludAnimal() {
     await refetch()
   }
 
-  return { vacunas, animales, vets, loading, error, refetch, create, update, remove }
+  return { vacunas, vets, loading, error, create, update, remove }
 }

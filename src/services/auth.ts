@@ -209,6 +209,30 @@ export async function resetPassword(
   return body;
 }
 
+export async function acceptInvitation(
+  token: string,
+  full_name: string,
+  password: string,
+): Promise<{ user: Record<string, unknown>; access: string; refresh: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/auth/accept-invitation/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, full_name, password }),
+    });
+  } catch {
+    throw new Error('Sin conexión. Verifica tu red.');
+  }
+  const body = await res.json().catch(() => ({}));
+  if (res.status !== 200) {
+    throw new Error(
+      typeof body?.detail === 'string' ? body.detail : 'Error al activar la cuenta.'
+    );
+  }
+  return body;
+}
+
 export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<Response> {
   const headers = { ...(init?.headers ?? {}), ...getAuthHeader() }
   let res = await fetch(input, { ...init, headers })

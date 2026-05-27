@@ -644,7 +644,7 @@ function AnimalForm({
   onCancel,
   onSave,
   ubicaciones = [],
-  razas = [],
+  razas: _razas = [],
 }: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
@@ -995,10 +995,8 @@ function ImportCSVModal({
           note: cNotas >= 0 ? (r[cNotas] || "").trim() || null : null,
         };
         const rowErrors: string[] = [];
-        if (!id) rowErrors.push('Columna ID: vacío — requerido (ej: BOV-001)');
         if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido');
         if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido');
-        if (id && seen.has(id)) rowErrors.push(`Columna ID: "${id}" ya existe o está duplicado en el archivo`);
         if (tipo && !TIPOS.includes(tipo)) rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`);
         if (salud && !SALUDES.includes(salud)) rowErrors.push(`Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`);
         if (rowErrors.length > 0) {
@@ -1018,7 +1016,7 @@ function ImportCSVModal({
 
   const template =
     CSV_COLS.join(",") +
-    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche";
+    "\n,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche";
 
   return (
     <div
@@ -1030,7 +1028,7 @@ function ImportCSVModal({
           Importar animales desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: ID, Nombre, Tipo · opcionales: {CSV_COLS.filter(c => !['ID','Nombre','Tipo'].includes(c)).join(", ")}.{" "}
+          Columnas requeridas: Nombre, Tipo · opcionales: {CSV_COLS.filter(c => !['Nombre','Tipo'].includes(c)).join(", ")}.{" "}
           <button
             onClick={() => triggerDownload("plantilla_animales.csv", template)}
             className="text-accent font-semibold hover:underline cursor-pointer"
@@ -1067,9 +1065,9 @@ function ImportCSVModal({
                 {([
                   {
                     col: "ID", kind: "exact" as const,
-                    desc: "Identificador único del animal",
-                    ex: "BOV-001",
-                    note: "No puede repetirse en el archivo ni en el sistema",
+                    desc: "Identificador del animal",
+                    ex: "",
+                    note: "El sistema lo genera automáticamente — dejar en blanco",
                   },
                   {
                     col: "Nombre", kind: "free" as const,
@@ -1881,7 +1879,7 @@ function AnimalesContent() {
       <AnimalsSummaryCards animals={data} animalsLoading={false} refreshTrigger={refreshTrigger} />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background -mx-4 lg:-mx-6 px-4 lg:px-6 pb-4 lg:pb-6 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      <div className="flex flex-col gap-4">
       {/* ── Search + actions ────────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -2116,7 +2114,7 @@ function AnimalesContent() {
       </div>
 
       {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         {filtered.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
             {data.length === 0 ? (
@@ -2144,7 +2142,7 @@ function AnimalesContent() {
             )}
           </div>
         ) : (
-        <div className="overflow-auto flex-1 min-h-0">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
               <tr>
@@ -2574,7 +2572,7 @@ function AnimalesContent() {
 // ── Export ─────────────────────────────────────────────────────────────────
 export function AnimalesPage() {
   return (
-    <AppLayout activeNav="animales" fullHeight>
+    <AppLayout activeNav="animales">
       <AnimalesContent />
     </AppLayout>
   );

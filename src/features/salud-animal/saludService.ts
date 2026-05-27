@@ -28,6 +28,7 @@ export function animalFromBackend(b: Record<string, unknown>): AnimalSimple {
     id:      String(b.code ?? ''),
     nombre:  String(b.name ?? ''),
     especie: TYPE_MAP[String(b.type ?? '').toLowerCase()] ?? String(b.type ?? ''),
+    raza:    String(b.breed ?? ''),
     estado:  HEALTH_MAP[String(b.health_status ?? '').toLowerCase()] ?? String(b.health_status ?? ''),
   }
 }
@@ -57,6 +58,10 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     proxima:        b.expires_at,
     resultado:      RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
     treatment_cost: b.treatment_cost != null ? Number(b.treatment_cost) : null,
+    supply_used:    b.supply_used ?? null,
+    quantity_used:  b.quantity_used != null ? Number(b.quantity_used) : null,
+    is_expired:     b.is_expired,
+    is_due_soon:    b.is_due_soon,
   }
 }
 
@@ -72,6 +77,8 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     dose:           v.dosis          != null ? String(v.dosis)          : null,
     unit:           v.unidad         ?? '',
     treatment_cost: v.treatment_cost != null ? String(v.treatment_cost) : null,
+    supply_used:    v.supply_used    ?? null,
+    quantity_used:  v.quantity_used  != null ? String(v.quantity_used)  : null,
   }
 }
 

@@ -13,7 +13,8 @@ const HerramientasPage = React.lazy(() => import('./features/herramientas/herram
 const ProduccionPage   = React.lazy(() => import('./features/produccion/produccion-page').then(m => ({ default: m.ProduccionPage })));
 const SaludAnimalPage  = React.lazy(() => import('./features/salud-animal/salud-animal-page').then(m => ({ default: m.SaludAnimalPage })));
 const UsuariosPage     = React.lazy(() => import('./features/usuarios/usuarios-page').then(m => ({ default: m.UsuariosPage })));
-const ResetPasswordPage = React.lazy(() => import('./features/auth/reset-password-page').then(m => ({ default: m.ResetPasswordPage })));
+const ResetPasswordPage       = React.lazy(() => import('./features/auth/reset-password-page').then(m => ({ default: m.ResetPasswordPage })));
+const AcceptInvitationPage    = React.lazy(() => import('./features/auth/AcceptInvitationPage').then(m => ({ default: m.AcceptInvitationPage })));
 const NotificationsPage = React.lazy(() => import('@/features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
 
@@ -100,6 +101,7 @@ export default function App() {
               }
             />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/accept-invitation" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
             <Route
               path="/notifications"
               element={

@@ -12,6 +12,8 @@ export type BackendVaccineRecord = {
   is_expired: boolean
   is_due_soon: boolean
   treatment_cost?: string | null
+  supply_used?: string | null
+  quantity_used?: string | null
 }
 
 export type AnimalSimple = {
@@ -19,6 +21,7 @@ export type AnimalSimple = {
   id: string               // code (BOV-043)
   nombre: string
   especie: string
+  raza: string
   estado: string           // health_status mapeado
 }
 
@@ -34,4 +37,8 @@ export type VacunaRecord = {
   proxima: string          // obligatorio, nunca "—"
   resultado: 'exitoso' | 'reacción' | 'pendiente'
   treatment_cost?: number | null
+  supply_used?: string | null
+  quantity_used?: number | null
+  is_expired: boolean
+  is_due_soon: boolean
 }
