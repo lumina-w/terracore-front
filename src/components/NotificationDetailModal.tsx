@@ -315,7 +315,6 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-border shrink-0">
-          <span className="text-2xl mt-0.5 shrink-0">{TYPE_ICON[notif.type] ?? '🔔'}</span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold text-foreground leading-snug">
               {TYPE_TITLE[notif.type] ?? notif.type}

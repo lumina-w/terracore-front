@@ -20,9 +20,10 @@ const NotificationsPage = React.lazy(() => import('@/features/notifications/Noti
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { token, mustChangePassword } = useAuth();
+  const { token, authReady, mustChangePassword } = useAuth();
   const location = useLocation();
   if (!token) return <Navigate to="/login" replace />;
+  if (!authReady) return <PageLoader visible={true} />;
   if (mustChangePassword && location.pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />;
   }

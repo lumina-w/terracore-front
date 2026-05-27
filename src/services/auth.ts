@@ -308,14 +308,13 @@ export async function fetchWithAuth(
 export async function changePassword(
   oldPassword: string,
   newPassword: string,
-): Promise<{ message: string }> {
-  const res = await fetchWithAuth('/api/v1/auth/change-password/', {
+): Promise<{ detail: string }> {
+  const res = await fetchWithAuth('/api/v1/auth/users/me/change-password/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      old_password:     oldPassword,
+      current_password: oldPassword,
       new_password:     newPassword,
-      confirm_password: newPassword,
     }),
   });
   const body = await res.json().catch(() => ({}));

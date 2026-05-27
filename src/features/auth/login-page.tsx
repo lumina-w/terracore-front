@@ -744,7 +744,7 @@ export function LoginPage() {
                         onClick={() => { setOnboardingStepDir('forward'); setOnboardingStep(2); }}
                         className={SUBMIT_BTN}
                       >
-                        Continuar →
+                        Continuar
                       </Button>
                     </div>
                   ) : (
@@ -804,12 +804,11 @@ export function LoginPage() {
                       <div className="flex gap-3 mt-1">
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="secondary"
                           fullWidth
                           onClick={() => { setOnboardingStepDir('back'); setOnboardingStep(1); }}
-                          className="text-background/70 hover:text-background border border-white/15 hover:border-white/30"
                         >
-                          ← Volver
+                          Volver
                         </Button>
                         <Button
                           type="button"
@@ -820,7 +819,7 @@ export function LoginPage() {
                           className={SUBMIT_BTN}
                           onClick={handleOnboardingSubmit}
                         >
-                          Empezar →
+                          Empezar
                         </Button>
                       </div>
                     </div>
@@ -1164,7 +1163,7 @@ export function LoginPage() {
                             }}
                             className={SUBMIT_BTN}
                           >
-                            Continuar →
+                            Continuar
                           </Button>
 
                           <SsoDivider />
@@ -1236,7 +1235,7 @@ export function LoginPage() {
                             }}
                             className={SUBMIT_BTN}
                           >
-                            Continuar →
+                            Continuar
                           </Button>
 
                           <button

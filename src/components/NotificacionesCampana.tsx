@@ -10,43 +10,53 @@ type Priority = 'critical' | 'operational' | 'info'
 const PRIORITY_MAP: Record<string, Priority> = {
   // critical
   vacuna_vencida: 'critical', animal_enfermo: 'critical',
+  vacuna_registro_deleted: 'critical', dosis_programada_deleted: 'critical',
   stock_low: 'critical', stock_critico: 'critical',
+  movimiento_deleted: 'critical', insumo_deleted: 'critical',
+  animal_deleted: 'critical', animal_critico_estado: 'critical',
+  lote_deleted: 'critical', lote_cancelado: 'critical',
+  herramienta_deleted: 'critical', herramienta_dañada: 'critical',
   trial_expired: 'critical', TRIAL_EXPIRED: 'critical',
   csv_import_rejected: 'critical',
+  usuario_permiso_eliminado: 'critical', sincronizacion_fallida: 'critical',
   // operational
   vacuna_hoy: 'operational',
-  TRIAL_5_DAYS: 'operational', trial_5_days: 'operational',
+  dosis_programada_created: 'operational', dosis_programada_updated: 'operational',
+  vacuna_registro_updated: 'operational',
+  movimiento_created: 'operational', insumo_created: 'operational',
+  insumo_updated: 'operational', stock_bajo: 'operational',
+  animal_created: 'operational', animal_updated_estado: 'operational',
+  animal_sanitario_actualizado: 'operational',
+  lote_created: 'operational', lote_updated: 'operational',
+  lote_estado_cambio: 'operational', lote_completado: 'operational',
+  herramienta_created: 'operational', herramienta_updated: 'operational',
+  herramienta_mantenimiento: 'operational',
+  trial_5_days: 'operational', TRIAL_5_DAYS: 'operational',
   csv_import_request: 'operational', csv_import_approved: 'operational',
+  csv_import_started: 'operational',
+  usuario_creado: 'operational', usuario_permiso_actualizado: 'operational',
+  sincronizacion_iniciada: 'operational',
   // info
-  dosis_completada: 'info',
-  TRIAL_10_DAYS: 'info', trial_10_days: 'info',
-  PLAN_RECOMMENDED: 'info', plan_recommended: 'info',
-}
-
-const TYPE_ICON: Record<string, string> = {
-  animal_created: '🐄', animal_updated: '🐄', animal_deleted: '🐄',
-  animal_enfermo: '🤒',
-  supply_created: '📦', supply_updated: '📦', supply_deleted: '📦',
-  tool_created: '🔧', tool_updated: '🔧', tool_deleted: '🔧',
-  batch_created: '🌾', batch_updated: '🌾', batch_deleted: '🌾',
-  vaccine_created: '💉', vaccine_updated: '💉', vaccine_deleted: '💉',
-  vacuna_vencida: '⚠️', vacuna_hoy: '💉', dosis_completada: '✅',
-  stock_low: '⚠️', stock_critico: '⚠️',
-  csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
-  TRIAL_10_DAYS: '⏰', trial_10_days: '⏰',
-  TRIAL_5_DAYS: '⚠️', trial_5_days: '⚠️',
-  TRIAL_EXPIRED: '❌', trial_expired: '❌',
-  PLAN_RECOMMENDED: '💡', plan_recommended: '💡',
-}
-
-const PRIORITY_STYLE: Record<Priority, { bar: string; bg: string; dot: string }> = {
-  critical:    { bar: 'bg-red-500',    bg: 'bg-red-50/50',    dot: 'bg-red-500' },
-  operational: { bar: 'bg-orange-400', bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info:        { bar: 'bg-slate-300',  bg: '',                dot: 'bg-slate-400' },
+  dosis_completada: 'info', vacuna_registro_created: 'info',
+  observaciones_actualizadas: 'info',
+  movimiento_auditado: 'info', insumo_observaciones_actualizadas: 'info',
+  animal_observaciones_actualizadas: 'info', animal_foto_actualizada: 'info',
+  lote_observaciones_actualizadas: 'info', lote_foto_actualizada: 'info',
+  herramienta_observaciones_actualizadas: 'info',
+  trial_10_days: 'info', TRIAL_10_DAYS: 'info',
+  plan_recommended: 'info', PLAN_RECOMMENDED: 'info',
+  csv_export_completado: 'info', sincronizacion_completada: 'info',
+  usuario_password_actualizado: 'info', reporte_generado: 'info',
 }
 
 function getPriority(type: string): Priority {
   return PRIORITY_MAP[type] ?? 'operational'
+}
+
+const PRIORITY_STYLE: Record<Priority, { bg: string; dot: string }> = {
+  critical:    { bg: 'bg-red-50/50',    dot: 'bg-red-400'    },
+  operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
+  info:        { bg: 'bg-muted/60',      dot: 'bg-slate-400'  },
 }
 
 function fmtAgo(iso: string) {
@@ -59,16 +69,22 @@ function fmtAgo(iso: string) {
 
 type PriorityFilter = 'all' | Priority
 
-const FILTER_LABELS: Record<PriorityFilter, string> = {
-  all:         'Todas',
-  critical:    'Críticas',
-  operational: 'Operacionales',
-  info:        'Informativas',
+type FilterDef = {
+  key: PriorityFilter
+  label: string
+  activeClass: string
 }
+
+const FILTERS: FilterDef[] = [
+  { key: 'all',         label: 'Todas',         activeClass: 'bg-primary-100 border-primary text-primary-800' },
+  { key: 'critical',    label: 'Críticas',      activeClass: 'bg-red-100 border-red-300 text-red-700' },
+  { key: 'operational', label: 'Operacionales', activeClass: 'bg-orange-100 border-orange-300 text-orange-700' },
+  { key: 'info',        label: 'Informativas',  activeClass: 'bg-muted border-border text-muted-foreground' },
+]
 
 export function NotificacionesCampana() {
   const { notifications, unreadCount, markRead } = useNotifications()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen]     = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
   const navigate = useNavigate()
@@ -80,6 +96,7 @@ export function NotificacionesCampana() {
     if (pd !== 0) return pd
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   })
+
   const visible = filter === 'all'
     ? sorted
     : sorted.filter(n => getPriority(n.type) === filter)
@@ -112,10 +129,7 @@ export function NotificacionesCampana() {
       </button>
 
       {open && !selected && (
-        <div
-          className="fixed inset-0 z-[290] bg-black/20"
-          onClick={() => setOpen(false)}
-        />
+        <div className="fixed inset-0 z-[290] bg-black/20" onClick={() => setOpen(false)} />
       )}
 
       <div
@@ -127,6 +141,7 @@ export function NotificacionesCampana() {
           open ? 'translate-x-0' : 'translate-x-full',
         )}
       >
+        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-base font-semibold text-foreground">Notificaciones</span>
@@ -161,27 +176,27 @@ export function NotificacionesCampana() {
 
         {/* Filter chips */}
         <div className="flex gap-1.5 px-4 py-2.5 border-b border-border shrink-0 overflow-x-auto">
-          {(Object.keys(FILTER_LABELS) as PriorityFilter[]).map(f => (
+          {FILTERS.map(f => (
             <button
-              key={f}
-              onClick={() => setFilter(f)}
+              key={f.key}
+              onClick={() => setFilter(f.key)}
               className={cn(
                 'px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap',
-                'border transition-colors duration-[120ms] cursor-pointer',
-                filter === f
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-card border-border text-muted-foreground hover:border-primary/50',
+                'border transition-colors duration-[120ms] cursor-pointer inline-flex items-center gap-1',
+                filter === f.key
+                  ? f.activeClass
+                  : 'bg-card border-border text-muted-foreground hover:border-border/80',
               )}
             >
-              {FILTER_LABELS[f]}
+              {f.label}
             </button>
           ))}
         </div>
 
+        {/* List */}
         <div className="flex-1 overflow-y-auto">
           {visible.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
-              <p className="text-3xl mb-3">🔔</p>
               <p className="font-semibold text-base text-foreground mb-1">
                 {filter === 'all' ? 'Sin notificaciones' : 'Sin notificaciones en esta categoría'}
               </p>
@@ -205,7 +220,7 @@ export function NotificacionesCampana() {
             className="w-full text-xs text-center text-primary font-medium
                        hover:underline cursor-pointer transition-colors"
           >
-            Ver todas las notificaciones →
+            Ver todas las notificaciones
           </button>
         </div>
       </div>
@@ -229,26 +244,17 @@ function NotifItem({
   onMarkRead: () => void
   onClick: () => void
 }) {
-  const priority = getPriority(n.type)
-  const style = PRIORITY_STYLE[priority]
+  const style = PRIORITY_STYLE[getPriority(n.type)]
 
   return (
     <div
       onClick={onClick}
       className={cn(
-        'relative flex gap-3 px-5 py-3.5 border-b border-border last:border-0',
+        'flex gap-3 px-5 py-3.5 border-b border-border last:border-0',
         'transition-colors duration-[120ms] cursor-pointer hover:bg-muted/30',
         !n.read && style.bg,
       )}
     >
-      {!n.read && (
-        <div className={cn('absolute left-0 top-0 bottom-0 w-[3px] rounded-r-sm', style.bar)} />
-      )}
-
-      <span className="text-lg shrink-0 mt-0.5">
-        {TYPE_ICON[n.type] ?? '🔔'}
-      </span>
-
       <div className="flex-1 min-w-0">
         <p className="text-xs text-foreground leading-snug">{n.message}</p>
         <p className="text-[11px] text-muted-foreground mt-0.5">{fmtAgo(n.created_at)}</p>
