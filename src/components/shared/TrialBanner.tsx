@@ -21,7 +21,7 @@ export function TrialBanner({ status }: Props) {
         <div className="flex items-center gap-2">
           <Icon name="clock" size={15} />
           <span>
-            🔴 Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
+            Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
             Te recomendamos: <strong>PROFESIONAL</strong>
           </span>
         </div>

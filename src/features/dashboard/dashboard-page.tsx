@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   XAxis,
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getAuthHeader } from "@/services/auth";
+import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 
@@ -209,7 +210,9 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
+    setLoading(true);
+    setError(null);
     const h = { "Content-Type": "application/json", ...getAuthHeader() };
     Promise.all([
       fetch(`${BASE_URL}/dashboard/`, { headers: h }),
@@ -245,8 +248,9 @@ export function DashboardPage() {
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));
+  }, [navigate]);
 
-  }, []);
+  useEffect(() => { loadData(); }, [loadData]);
 
   if (loading)
     return (
@@ -257,7 +261,7 @@ export function DashboardPage() {
   if (error)
     return (
       <AppLayout activeNav="dashboard">
-        <div className="p-8 text-sm text-destructive">{error}</div>
+        <ErrorScreen message={error} onRetry={loadData} />
       </AppLayout>
     );
 

@@ -67,5 +67,5 @@ export function useSaludAnimal() {
     await refetch()
   }
 
-  return { vacunas, vets, loading, error, create, update, remove }
+  return { vacunas, vets, loading, error, refetch, create, update, remove }
 }

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { Pagination } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,14 +70,30 @@ const UNIDADES = ["ml", "cc", "ui", "g"];
 // ── Helpers ───────────────────────────────────────────────────────────────
 function parseISO(s: string): Date | null {
   if (!s || s === "—") return null;
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
+  if (s.includes('T')) {
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const parts = s.split("-").map(Number);
+  if (parts.length < 3) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
 }
 
 function fmtDate(iso: string): string {
   if (!iso || iso === "—") return "—";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+  const d = parseISO(iso);
+  if (!d) return "—";
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+function fmtDateTime(iso: string): string {
+  if (!iso || iso === "—") return "—";
+  const d = parseISO(iso);
+  if (!d) return "—";
+  const date = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+  if (!iso.includes('T')) return date;
+  const time = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  return `${date} ${time}`;
 }
 
 function fmtShort(iso: string): string {
@@ -967,7 +984,7 @@ function HistorialTab({
                     </span>
                   </div>
                   <div className="text-xs space-y-1 pt-2 border-t border-border">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Aplicada</span><span>{fmtDate(r.aplicada)}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Aplicada</span><span>{fmtDateTime(r.aplicada)}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Próxima</span>
                       <span className={cn(proxRel?.kind === "overdue" && "text-destructive-700 font-semibold", (proxRel?.kind === "today" || proxRel?.kind === "tomorrow") && "text-warning-700 font-semibold")}>
                         {fmtDate(r.proxima)}
@@ -1031,7 +1048,7 @@ function HistorialTab({
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">{a?.id ?? '—'}</p>
                         </td>
                         <td className="px-4 py-3.5 font-medium">{r.vacuna}</td>
-                        <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtDate(r.aplicada)}</td>
+                        <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtDateTime(r.aplicada)}</td>
                         <td className="px-4 py-3.5 text-sm whitespace-nowrap">
                           <span className={cn(
                             proxRel?.kind === "overdue" && "text-destructive-700 font-semibold",
@@ -1841,6 +1858,7 @@ type VacunaDraft = {
   animalId: string;
   vacuna: string;
   aplicada: string;
+  aplicadaHora: string;
   dosis: string;
   unidad: string;
   veterinario: string;
@@ -1878,6 +1896,8 @@ function VacunaForm({
     initial
       ? {
           ...initial,
+          aplicada: initial.aplicada.includes('T') ? initial.aplicada.slice(0, 10) : initial.aplicada,
+          aplicadaHora: initial.aplicada.includes('T') ? initial.aplicada.slice(11, 16) : '',
           dosis: String(initial.dosis),
           treatment_cost: String(initial.treatment_cost ?? ''),
           supply_used: initial.supply_used ?? '',
@@ -1889,6 +1909,7 @@ function VacunaForm({
           animalId: defaultAnimalId ?? animals[0]?._uuid ?? "",
           vacuna: VACUNAS[0],
           aplicada: TODAY_ISO,
+          aplicadaHora: new Date().toTimeString().slice(0, 5),
           dosis: "5",
           unidad: "ml",
           veterinario: isAdmin ? '' : currentUserId,
@@ -2032,8 +2053,18 @@ function VacunaForm({
               </div>
             </div>, true)
 
-          const fFecha = row("Fecha aplicada",
-            <DatePickerInput value={d.aplicada} onChange={v => set('aplicada', v)} max={TODAY_ISO} className="w-full" />, true)
+          const fFecha = row("Fecha y hora aplicada",
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <DatePickerInput value={d.aplicada} onChange={v => set('aplicada', v)} max={TODAY_ISO} />
+              </div>
+              <input
+                type="time"
+                value={d.aplicadaHora}
+                onChange={e => set('aplicadaHora', e.target.value)}
+                className={cn(fldCls, 'w-28 shrink-0')}
+              />
+            </div>, true)
 
           const fProxima = row("Próxima dosis",
             <DatePickerInput value={d.proxima} onChange={v => set('proxima', v)} className="w-full" />, true)
@@ -2087,6 +2118,9 @@ function VacunaForm({
             valid &&
             onSave({
               ...d,
+              aplicada: d.aplicada
+                ? (d.aplicadaHora ? `${d.aplicada}T${d.aplicadaHora}:00` : `${d.aplicada}T00:00:00`)
+                : d.aplicada,
               dosis: Number(d.dosis),
               proxima: d.proxima || "—",
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
@@ -2116,6 +2150,7 @@ function SaludContent() {
     vets,
     loading,
     error: fetchError,
+    refetch,
     create,
     update,
     remove,
@@ -2147,11 +2182,7 @@ function SaludContent() {
       </div>
     );
   if (fetchError)
-    return (
-      <div className="p-6 text-sm text-destructive">
-        Error al cargar: {fetchError}
-      </div>
-    );
+    return <ErrorScreen message={fetchError} onRetry={refetch} />;
 
   function showToast(text: string, kind: "ok" | "error" = "ok") {
     setToast({ text, kind });
@@ -2327,7 +2358,7 @@ function SaludContent() {
                     <p className="text-xs text-muted-foreground mt-1">
                       {animalById(modal.row.animalId, animales).nombre} ·{" "}
                       {modal.row.animalId} · aplicada{" "}
-                      {fmtDate(modal.row.aplicada)}
+                      {fmtDateTime(modal.row.aplicada)}
                     </p>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1170,6 +1171,7 @@ function UsuariosContent() {
     usuarios: data,
     loading,
     error: fetchError,
+    refetch,
     invite,
     update,
     remove,
@@ -1292,11 +1294,7 @@ function UsuariosContent() {
       </div>
     );
   if (fetchError)
-    return (
-      <div className="p-6 text-sm text-destructive">
-        Error al cargar: {fetchError}
-      </div>
-    );
+    return <ErrorScreen message={fetchError} onRetry={refetch} />;
 
   const hasFilter = !!(
     query ||

@@ -21,8 +21,13 @@ export function useNotifications() {
       const res = await fetchWithAuth('/api/v1/notifications/')
       if (!res.ok) return
       const data = await res.json()
-      setNotifications(data.notifications)
-      setUnreadCount(data.count)
+      const notifs: AppNotification[] = Array.isArray(data)
+        ? data
+        : (Array.isArray(data?.notifications) ? data.notifications : [])
+      setNotifications(notifs)
+      setUnreadCount(typeof data?.count === 'number'
+        ? data.count
+        : notifs.filter(n => !n.read).length)
     } catch {}
   }, [])
 

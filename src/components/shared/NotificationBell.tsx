@@ -14,11 +14,11 @@ const TYPE_ICON: Record<string, string> = {
   csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
   TRIAL_10_DAYS:      '⏰',
   TRIAL_5_DAYS:       '⚠️',
-  TRIAL_EXPIRED:      '🔴',
+  TRIAL_EXPIRED:      '❌',
   PLAN_RECOMMENDED:   '💡',
   trial_10_days:      '⏰',
   trial_5_days:       '⚠️',
-  trial_expired:      '🔴',
+  trial_expired:      '❌',
   plan_recommended:   '💡',
 }
 

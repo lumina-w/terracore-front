@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Pagination } from "@/components/shared/Pagination";
+import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1845,11 +1846,7 @@ function AnimalesContent() {
       </div>
     );
   if (fetchError)
-    return (
-      <div className="p-6 text-sm text-destructive">
-        Error al cargar: {fetchError}
-      </div>
-    );
+    return <ErrorScreen message={fetchError} onRetry={refetch} />;
 
   return (
     <div className="p-4 lg:p-6 space-y-4 lg:space-y-6">

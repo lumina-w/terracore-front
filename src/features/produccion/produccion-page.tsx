@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes, bulkDeleteLotes } from '@/features/produccion/produccionService'
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
@@ -1674,7 +1675,7 @@ function ProduccionContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter }
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando producción…</div>
-  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+  if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">

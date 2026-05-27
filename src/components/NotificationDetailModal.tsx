@@ -1,0 +1,400 @@
+import { useEffect, useState } from 'react'
+import { X, ExternalLink, Clock, Loader2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+import { fetchWithAuth } from '@/services/auth'
+import type { AppNotification } from '@/hooks/useNotifications'
+
+// ── titles / icons / routes ───────────────────────────────────────────────────
+
+const TYPE_TITLE: Record<string, string> = {
+  animal_created: 'Animal registrado',      animal_updated: 'Animal actualizado',
+  animal_deleted: 'Animal eliminado',
+  supply_created: 'Insumo registrado',      supply_updated: 'Insumo actualizado',
+  supply_deleted: 'Insumo eliminado',       stock_low: 'Stock bajo',
+  tool_created:   'Herramienta registrada', tool_updated: 'Herramienta actualizada',
+  tool_deleted:   'Herramienta eliminada',
+  batch_created:  'Lote creado',            batch_updated: 'Lote actualizado',
+  batch_deleted:  'Lote eliminado',
+  vaccine_created:'Vacuna registrada',      vaccine_updated: 'Vacuna actualizada',
+  vaccine_deleted:'Vacuna eliminada',
+  csv_import_request:  'Solicitud de importación CSV',
+  csv_import_approved: 'Importación CSV aprobada',
+  csv_import_rejected: 'Importación CSV rechazada',
+  TRIAL_10_DAYS: 'Trial — 10 días restantes', trial_10_days: 'Trial — 10 días restantes',
+  TRIAL_5_DAYS:  'Trial — 5 días restantes',  trial_5_days:  'Trial — 5 días restantes',
+  TRIAL_EXPIRED: 'Trial expirado',            trial_expired: 'Trial expirado',
+  PLAN_RECOMMENDED: 'Plan recomendado',       plan_recommended: 'Plan recomendado',
+}
+
+const TYPE_ICON: Record<string, string> = {
+  animal_created: '🐄', animal_updated: '🐄', animal_deleted: '🐄',
+  supply_created: '📦', supply_updated: '📦', supply_deleted: '📦',
+  tool_created:   '🔧', tool_updated:   '🔧', tool_deleted:   '🔧',
+  batch_created:  '🌾', batch_updated:  '🌾', batch_deleted:  '🌾',
+  vaccine_created:'💉', vaccine_updated:'💉', vaccine_deleted:'💉',
+  stock_low: '⚠️', csv_import_request: '📥', csv_import_approved: '✅',
+  csv_import_rejected: '❌', TRIAL_10_DAYS: '⏰', trial_10_days: '⏰',
+  TRIAL_5_DAYS: '⚠️', trial_5_days: '⚠️', TRIAL_EXPIRED: '❌', trial_expired: '❌',
+  PLAN_RECOMMENDED: '💡', plan_recommended: '💡',
+}
+
+const MODULE_ROUTE: Record<string, string> = {
+  animal_created: '/animales',   animal_updated: '/animales',   animal_deleted: '/animales',
+  supply_created: '/insumos',    supply_updated: '/insumos',    supply_deleted: '/insumos',
+  stock_low:      '/insumos',
+  tool_created:   '/herramientas', tool_updated: '/herramientas', tool_deleted: '/herramientas',
+  batch_created:  '/produccion', batch_updated: '/produccion',  batch_deleted: '/produccion',
+  vaccine_created:'/salud-animal', vaccine_updated:'/salud-animal', vaccine_deleted:'/salud-animal',
+  csv_import_request: '/notifications', csv_import_approved: '/notifications',
+  csv_import_rejected: '/notifications',
+}
+
+// ── field schemas (ordered, no nombre/name/id) ────────────────────────────────
+
+type Fmt = 'currency' | 'date' | 'qty' | 'default'
+type FieldDef = { key: string; label: string; fmt?: Fmt }
+
+// Fields that should absorb the 'unidad' suffix when it exists in metadata
+const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso', 'horas'])
+
+// Fields never shown: already in message, meta-only, or handled separately
+const ALWAYS_EXCLUDE = new Set([
+  'model', 'id', 'nombre', 'name', 'changes', 'cambios', 'unidad',
+])
+
+const MODEL_FIELDS: Record<string, FieldDef[]> = {
+  animal: [
+    { key: 'codigo',           label: 'Código' },
+    { key: 'tipo',             label: 'Tipo' },
+    { key: 'raza',             label: 'Raza' },
+    { key: 'sexo',             label: 'Sexo' },
+    { key: 'peso',             label: 'Peso',               fmt: 'qty' },
+    { key: 'estado_salud',     label: 'Estado de salud' },
+    { key: 'ubicacion',        label: 'Ubicación' },
+    { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', fmt: 'date' },
+    { key: 'precio_compra',    label: 'Precio de compra',    fmt: 'currency' },
+  ],
+  supply: [
+    { key: 'codigo',          label: 'Código' },
+    { key: 'categoria',       label: 'Categoría' },
+    { key: 'cantidad',        label: 'Cantidad',        fmt: 'qty' },
+    { key: 'cantidad_minima', label: 'Stock mínimo',    fmt: 'qty' },
+    { key: 'proveedor',       label: 'Proveedor' },
+    { key: 'costo_unitario',  label: 'Costo unitario',  fmt: 'currency' },
+    { key: 'ultima_compra',   label: 'Última compra',   fmt: 'date' },
+  ],
+  tool: [
+    { key: 'codigo',               label: 'Código' },
+    { key: 'condicion',            label: 'Condición' },
+    { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
+    { key: 'costos',               label: 'Costos',               fmt: 'currency' },
+  ],
+  batch: [
+    { key: 'codigo_lote',   label: 'Código de lote' },
+    { key: 'fecha',         label: 'Fecha',            fmt: 'date' },
+    { key: 'tipo_producto', label: 'Tipo de producto' },
+    { key: 'cantidad',      label: 'Cantidad',         fmt: 'qty' },
+    { key: 'horas',         label: 'Horas de trabajo', fmt: 'qty' },
+    { key: 'costo',         label: 'Costo',            fmt: 'currency' },
+    { key: 'precio_venta',  label: 'Precio de venta',  fmt: 'currency' },
+  ],
+  vaccine_record: [
+    { key: 'vacuna',            label: 'Vacuna' },
+    { key: 'animal',            label: 'Animal' },
+    { key: 'fecha_aplicacion',  label: 'Fecha de aplicación',  fmt: 'date' },
+    { key: 'fecha_vencimiento', label: 'Fecha de vencimiento', fmt: 'date' },
+    { key: 'dosis',             label: 'Dosis',   fmt: 'qty' },
+    { key: 'resultado',         label: 'Resultado' },
+    { key: 'costo',             label: 'Costo',   fmt: 'currency' },
+  ],
+  vaccine_dose: [
+    { key: 'vacuna',           label: 'Vacuna' },
+    { key: 'animal',           label: 'Animal' },
+    { key: 'fecha_programada', label: 'Fecha programada', fmt: 'date' },
+    { key: 'tipo_dosis',       label: 'Tipo de dosis' },
+    { key: 'estado',           label: 'Estado' },
+  ],
+}
+
+const TYPE_TO_MODEL: Record<string, string> = {
+  animal_created: 'animal',         animal_updated: 'animal',         animal_deleted: 'animal',
+  supply_created: 'supply',         supply_updated: 'supply',         supply_deleted: 'supply',
+  stock_low:      'supply',
+  tool_created:   'tool',           tool_updated:   'tool',           tool_deleted:   'tool',
+  batch_created:  'batch',          batch_updated:  'batch',          batch_deleted:  'batch',
+  vaccine_created:'vaccine_record', vaccine_updated:'vaccine_record', vaccine_deleted:'vaccine_record',
+}
+
+// ── formatters ────────────────────────────────────────────────────────────────
+
+const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+
+function stripZeros(str: string): string {
+  const n = parseFloat(str)
+  if (isNaN(n)) return str
+  return n % 1 === 0 ? String(Math.round(n)) : str
+}
+
+function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
+  if (v === null || v === undefined || v === '') return '—'
+  if (typeof v === 'boolean') return v ? 'Sí' : 'No'
+  const str = String(v)
+  if (fmt === 'currency') {
+    const n = parseFloat(str)
+    return isNaN(n) ? str : COP.format(n)
+  }
+  if (fmt === 'date') {
+    if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+      return new Date(str).toLocaleString('es-CO', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      return new Date(`${str}T00:00:00`).toLocaleDateString('es-CO', {
+        day: '2-digit', month: 'long', year: 'numeric',
+      })
+    }
+    return str
+  }
+  if (fmt === 'qty') {
+    const num = stripZeros(str)
+    return unit ? `${num} ${unit}` : num
+  }
+  return stripZeros(str)
+}
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleString('es-CO', {
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
+}
+
+function fieldLabel(key: string): string {
+  const all = Object.values(MODEL_FIELDS).flat()
+  return all.find(f => f.key === key)?.label
+    ?? key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
+// ── sub-components ────────────────────────────────────────────────────────────
+
+type Change = {
+  field?: string; campo?: string
+  old_value?: unknown; anterior?: unknown
+  new_value?: unknown; nuevo?: unknown
+}
+
+function ChangesTable({ changes }: { changes: Change[] }) {
+  return (
+    <div className="rounded-lg border border-border overflow-hidden">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="bg-muted/60">
+            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Campo</th>
+            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Antes</th>
+            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Después</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {changes.map((c, i) => (
+            <tr key={i} className="bg-card">
+              <td className="px-3 py-2 font-medium text-foreground">
+                {fieldLabel(String(c.field ?? c.campo ?? `campo ${i + 1}`))}
+              </td>
+              <td className="px-3 py-2 text-muted-foreground line-through">
+                {fmtField(c.old_value ?? c.anterior)}
+              </td>
+              <td className="px-3 py-2 text-foreground font-medium">
+                {fmtField(c.new_value ?? c.nuevo)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: FieldDef[] }) {
+  const unit = meta.unidad ? String(meta.unidad) : undefined
+
+  // Build rows: schema-ordered known fields first, then any extra backend fields
+  const schemaKeys = new Set(schema.map(f => f.key))
+  const extra = Object.keys(meta).filter(k => !schemaKeys.has(k) && !ALWAYS_EXCLUDE.has(k))
+  const allDefs: FieldDef[] = [
+    ...schema,
+    ...extra.map(k => ({ key: k, label: fieldLabel(k) })),
+  ]
+
+  const rows: { label: string; value: string }[] = []
+  for (const def of allDefs) {
+    const v = meta[def.key]
+    if (v === undefined || v === null || v === '') continue
+    const isQty = QTY_FIELDS.has(def.key)
+    rows.push({
+      label: def.label,
+      value: fmtField(v, isQty ? 'qty' : def.fmt, isQty ? unit : undefined),
+    })
+  }
+
+  if (!rows.length) return null
+
+  return (
+    <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+      {rows.map(r => (
+        <div key={r.label} className="flex gap-3 px-4 py-2.5 bg-card">
+          <span className="text-xs font-semibold text-muted-foreground w-36 shrink-0 pt-px">
+            {r.label}
+          </span>
+          <span className="text-xs text-foreground flex-1 break-words">{r.value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── main component ────────────────────────────────────────────────────────────
+
+interface Props {
+  notification: AppNotification
+  onClose: () => void
+}
+
+export function NotificationDetailModal({ notification: initial, onClose }: Props) {
+  const navigate = useNavigate()
+  const [notif, setNotif] = useState<AppNotification>(initial)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) {
+          // merge: keep initial fields, overlay fresh metadata
+          setNotif(prev => ({
+            ...prev,
+            ...data,
+            metadata: {
+              ...(prev.metadata ?? {}),
+              ...(data.metadata ?? {}),
+            },
+          }))
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [initial.id])
+
+  const meta      = notif.metadata ?? {}
+  const modelKey  = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
+  const schema    = MODEL_FIELDS[modelKey] ?? []
+  const changes: Change[] = (
+    Array.isArray(meta.changes) ? meta.changes :
+    Array.isArray(meta.cambios) ? meta.cambios : []
+  ) as Change[]
+
+  const visibleKeys = Object.keys(meta).filter(k => !ALWAYS_EXCLUDE.has(k))
+  const hasDetail = visibleKeys.length > 0
+  const route = MODULE_ROUTE[notif.type]
+
+  return (
+    <div
+      className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/40"
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg
+                      flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+
+        {/* Header */}
+        <div className="flex items-start gap-3 px-5 py-4 border-b border-border shrink-0">
+          <span className="text-2xl mt-0.5 shrink-0">{TYPE_ICON[notif.type] ?? '🔔'}</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-foreground leading-snug">
+              {TYPE_TITLE[notif.type] ?? notif.type}
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{notif.message}</p>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {loading && <Loader2 size={14} className="text-muted-foreground animate-spin" />}
+            <button
+              onClick={onClose}
+              className="w-7 h-7 rounded-md flex items-center justify-center
+                         text-muted-foreground hover:bg-muted hover:text-foreground
+                         transition-colors cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+
+          {/* Datetime only (actor already in message) */}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock size={12} className="shrink-0" />
+            <span>{fmtDate(notif.created_at)}</span>
+          </div>
+
+          {/* Skeleton while fetching */}
+          {loading && !hasDetail && (
+            <div className="space-y-3">
+              <div className="h-3 w-16 bg-muted animate-pulse rounded" />
+              <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+                {[1,2,3,4].map(i => (
+                  <div key={i} className="flex gap-3 px-4 py-2.5 bg-card">
+                    <div className="h-3 w-28 bg-muted animate-pulse rounded shrink-0" />
+                    <div className="h-3 bg-muted animate-pulse rounded flex-1" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* All detail fields */}
+          {hasDetail && (
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                Detalles
+              </p>
+              <FieldsGrid meta={meta} schema={schema} />
+            </div>
+          )}
+
+          {/* Changes for *_updated types */}
+          {changes.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                Cambios realizados
+              </p>
+              <ChangesTable changes={changes} />
+            </div>
+          )}
+
+          {!hasDetail && !loading && (
+            <p className="text-xs text-muted-foreground italic">
+              Sin detalles adicionales para esta notificación.
+            </p>
+          )}
+        </div>
+
+        {/* Footer */}
+        {route && (
+          <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
+            <button
+              onClick={() => { onClose(); navigate(route) }}
+              className={cn(
+                'flex items-center gap-1.5 text-xs font-medium text-primary',
+                'hover:underline cursor-pointer transition-colors',
+              )}
+            >
+              <ExternalLink size={13} />
+              Ver en módulo
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

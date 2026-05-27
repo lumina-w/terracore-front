@@ -3,6 +3,7 @@ import { Bell, X, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
+import { NotificationDetailModal } from './NotificationDetailModal'
 
 type Priority = 'critical' | 'operational' | 'info'
 
@@ -26,20 +27,9 @@ const TYPE_ICON: Record<string, string> = {
   csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
   TRIAL_10_DAYS: '⏰', trial_10_days: '⏰',
   TRIAL_5_DAYS: '⚠️', trial_5_days: '⚠️',
-  TRIAL_EXPIRED: '🔴', trial_expired: '🔴',
+  TRIAL_EXPIRED: '❌', trial_expired: '❌',
   PLAN_RECOMMENDED: '💡', plan_recommended: '💡',
 }
-
-const MODULE_ROUTE: Record<string, string> = {
-  animal_created: '/animales', animal_updated: '/animales', animal_deleted: '/animales',
-  supply_created: '/insumos', supply_updated: '/insumos', supply_deleted: '/insumos',
-  stock_low: '/insumos',
-  tool_created: '/herramientas', tool_updated: '/herramientas', tool_deleted: '/herramientas',
-  batch_created: '/produccion', batch_updated: '/produccion', batch_deleted: '/produccion',
-  vaccine_created: '/salud-animal', vaccine_updated: '/salud-animal', vaccine_deleted: '/salud-animal',
-}
-
-const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
 
 const PRIORITY_STYLE: Record<Priority, { bar: string; bg: string; dot: string }> = {
   critical:    { bar: 'bg-red-500',    bg: 'bg-red-50/50',    dot: 'bg-red-500' },
@@ -59,22 +49,36 @@ function fmtAgo(iso: string) {
   return `hace ${Math.floor(diff / 1440)} d`
 }
 
-function sortedByPriority(list: AppNotification[]) {
-  return [...list].sort((a, b) => {
-    const diff = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
-    if (diff !== 0) return diff
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  })
+type PriorityFilter = 'all' | Priority
+
+const FILTER_LABELS: Record<PriorityFilter, string> = {
+  all:         'Todas',
+  critical:    'Críticas',
+  operational: 'Operacionales',
+  info:        'Informativas',
 }
 
 export function NotificacionesCampana() {
   const { notifications, unreadCount, markRead } = useNotifications()
   const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState<PriorityFilter>('all')
+  const [selected, setSelected] = useState<AppNotification | null>(null)
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const sorted = sortedByPriority(notifications)
+  const byDate = [...notifications].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  )
+  const visible = filter === 'all'
+    ? byDate
+    : byDate.filter(n => getPriority(n.type) === filter)
+
   const hasUnread = notifications.some(n => !n.read)
+
+  function handleItemClick(n: AppNotification) {
+    if (!n.read) markRead([n.id])
+    setSelected(n)
+  }
 
   return (
     <>
@@ -96,7 +100,7 @@ export function NotificacionesCampana() {
         )}
       </button>
 
-      {open && (
+      {open && !selected && (
         <div
           className="fixed inset-0 z-[290] bg-black/20"
           onClick={() => setOpen(false)}
@@ -144,23 +148,41 @@ export function NotificacionesCampana() {
           </div>
         </div>
 
+        {/* Filter chips */}
+        <div className="flex gap-1.5 px-4 py-2.5 border-b border-border shrink-0 overflow-x-auto">
+          {(Object.keys(FILTER_LABELS) as PriorityFilter[]).map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={cn(
+                'px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap',
+                'border transition-colors duration-[120ms] cursor-pointer',
+                filter === f
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-card border-border text-muted-foreground hover:border-primary/50',
+              )}
+            >
+              {FILTER_LABELS[f]}
+            </button>
+          ))}
+        </div>
+
         <div className="flex-1 overflow-y-auto">
-          {sorted.length === 0 ? (
+          {visible.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
               <p className="text-3xl mb-3">🔔</p>
-              <p className="font-semibold text-base text-foreground mb-1">Sin notificaciones</p>
-              <p>Cuando haya actividad, aparecerá aquí.</p>
+              <p className="font-semibold text-base text-foreground mb-1">
+                {filter === 'all' ? 'Sin notificaciones' : 'Sin notificaciones en esta categoría'}
+              </p>
+              <p>{filter === 'all' ? 'Cuando haya actividad, aparecerá aquí.' : 'Prueba con otro filtro.'}</p>
             </div>
           ) : (
-            sorted.map(n => (
+            visible.map(n => (
               <NotifItem
                 key={n.id}
                 n={n}
                 onMarkRead={() => markRead([n.id])}
-                onNavigate={() => {
-                  setOpen(false)
-                  navigate(MODULE_ROUTE[n.type] ?? '/notifications')
-                }}
+                onClick={() => handleItemClick(n)}
               />
             ))
           )}
@@ -176,6 +198,13 @@ export function NotificacionesCampana() {
           </button>
         </div>
       </div>
+
+      {selected && (
+        <NotificationDetailModal
+          notification={selected}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </>
   )
 }
@@ -183,33 +212,33 @@ export function NotificacionesCampana() {
 function NotifItem({
   n,
   onMarkRead,
-  onNavigate,
+  onClick,
 }: {
   n: AppNotification
   onMarkRead: () => void
-  onNavigate: () => void
+  onClick: () => void
 }) {
   const priority = getPriority(n.type)
   const style = PRIORITY_STYLE[priority]
 
   return (
-    <div className={cn(
-      'relative flex gap-3 px-5 py-3.5 border-b border-border last:border-0',
-      'transition-colors duration-[120ms]',
-      !n.read && style.bg,
-    )}>
+    <div
+      onClick={onClick}
+      className={cn(
+        'relative flex gap-3 px-5 py-3.5 border-b border-border last:border-0',
+        'transition-colors duration-[120ms] cursor-pointer hover:bg-muted/30',
+        !n.read && style.bg,
+      )}
+    >
       {!n.read && (
         <div className={cn('absolute left-0 top-0 bottom-0 w-[3px] rounded-r-sm', style.bar)} />
       )}
 
-      <span
-        className="text-lg shrink-0 mt-0.5 cursor-pointer"
-        onClick={onNavigate}
-      >
+      <span className="text-lg shrink-0 mt-0.5">
         {TYPE_ICON[n.type] ?? '🔔'}
       </span>
 
-      <div className="flex-1 min-w-0 cursor-pointer" onClick={onNavigate}>
+      <div className="flex-1 min-w-0">
         <p className="text-xs text-foreground leading-snug">{n.message}</p>
         <p className="text-[11px] text-muted-foreground mt-0.5">{fmtAgo(n.created_at)}</p>
       </div>

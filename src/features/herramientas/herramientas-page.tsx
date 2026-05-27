@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
@@ -588,7 +589,7 @@ function HerramientasContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando herramientas…</div>
-  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+  if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
