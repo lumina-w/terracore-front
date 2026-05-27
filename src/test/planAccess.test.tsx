@@ -37,7 +37,7 @@ function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof use
 
 describe('PlanRoute', () => {
   it('test_blocked_route_redirect: redirects /herramientas → /dashboard with SEMILLA', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
@@ -66,7 +66,7 @@ describe('PlanRoute', () => {
   })
 
   it('test_blocked_route_redirect: redirects /finance → /dashboard when finance=false', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, finance: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
@@ -94,7 +94,7 @@ describe('PlanRoute', () => {
   })
 
   it('renders children when module access granted', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: true })
 
     render(
@@ -116,7 +116,7 @@ describe('PlanRoute', () => {
   })
 
   it('redirects to /login when no token', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: null, login: vi.fn(), logout: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({ token: null, login: vi.fn(), logout: vi.fn(), mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
 
     render(

@@ -166,7 +166,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
   }
 }
 
-export type GlobalMovement = StockMovement & { supplyName: string; supplyCode: string }
+export type GlobalMovement = StockMovement & { supplyName: string; supplyCode: string; supplyUuid: string; supplyQty: number; supplyUnit: string }
 
 export const StockReason = {
   INVENTARIO_INICIAL:    "inventario_inicial",
@@ -216,13 +216,20 @@ export async function getAllStockMovements(): Promise<GlobalMovement[]> {
     supplies.map(async s => {
       try {
         const movs = await getStockMovements(s._uuid)
-        return movs.map(m => ({ ...m, supplyName: s.nombre, supplyCode: s.id }))
+        return movs.map(m => ({ ...m, supplyName: s.nombre, supplyCode: s.id, supplyUuid: s._uuid, supplyQty: s.cantidad, supplyUnit: s.unidad }))
       } catch {
         return []
       }
     })
   )
   return results.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function deleteStockMovement(supplyUuid: string, movId: string): Promise<void> {
+  const res = await fetchWithAuth(`${BASE}/${supplyUuid}/movements/${movId}/`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) await throwApiError(res)
 }
 
 export async function importInsumos(

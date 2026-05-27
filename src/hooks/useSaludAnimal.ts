@@ -22,7 +22,7 @@ export function useSaludAnimal() {
         fetch('/api/v1/auth/users/?job_title=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
       ])
       const rawList: Record<string, unknown>[] = (Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? []))
-        .filter(u => String(u.job_title ?? u.cargo ?? '').trim().toLowerCase() === 'veterinario')
+        .filter((u: Record<string, unknown>) => String(u.job_title ?? u.cargo ?? '').trim().toLowerCase() === 'veterinario')
       const roleMap: Record<string, Usuario['rol']> = { admin: 'Administrador', operator: 'Operario', readonly: 'Colaborador' }
       const vetsData: Usuario[] = rawList.map(u => ({
         _uuid: String(u.id ?? ''),

@@ -125,10 +125,9 @@ function VaccineRow({ v }: { v: VacunaRecord }) {
         <span className="text-muted-foreground font-normal"> · {fmtDateLong(v.aplicada)}</span>
       </p>
       <p className={cn(
-        'text-xs mt-0.5 flex items-center gap-1',
+        'text-xs mt-0.5',
         (overdue || urgent) ? 'text-red-600' : warn ? 'text-amber-600' : 'text-green-700',
       )}>
-        <span>{(overdue || urgent) ? '🔴' : warn ? '🟡' : '🟢'}</span>
         Próximo: {fmtDateLong(v.proxima)} ({daysLabel})
       </p>
     </div>
@@ -141,10 +140,11 @@ export interface AnimalDetailModalProps {
   onClose: () => void
   onEdit?: (animal: Animal) => void
   onDelete?: (animalId: string) => void
+  actions?: React.ReactNode
 }
 
 export function AnimalDetailModal({
-  animal, isOpen, onClose, onEdit, onDelete,
+  animal, isOpen, onClose, onEdit, onDelete, actions,
 }: AnimalDetailModalProps) {
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(false)
@@ -251,19 +251,17 @@ export function AnimalDetailModal({
               <p className="text-sm text-muted-foreground">Sin vacunas registradas.</p>
             )}
             {!vacLoading && !vacError && vaccines.length > 0 && (
-              <div>{vaccines.map(v => <VaccineRow key={v._uuid} v={v} />)}</div>
+              <div className={cn(vaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}>
+                {vaccines.map(v => <VaccineRow key={v._uuid} v={v} />)}
+              </div>
             )}
           </Accordion>
 
-          <Accordion title="Historial" badge={0}>
-            <p className="text-sm text-muted-foreground italic">
-              Historial de cambios próximamente disponible.
-            </p>
-          </Accordion>
         </div>
 
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
+          {actions}
           {onEdit && (
             <Button
               variant="secondary"
