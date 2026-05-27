@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
 import { PlanRoute } from './components/layout/PlanRoute';
@@ -15,12 +15,18 @@ const SaludAnimalPage  = React.lazy(() => import('./features/salud-animal/salud-
 const UsuariosPage     = React.lazy(() => import('./features/usuarios/usuarios-page').then(m => ({ default: m.UsuariosPage })));
 const ResetPasswordPage       = React.lazy(() => import('./features/auth/reset-password-page').then(m => ({ default: m.ResetPasswordPage })));
 const AcceptInvitationPage    = React.lazy(() => import('./features/auth/AcceptInvitationPage').then(m => ({ default: m.AcceptInvitationPage })));
+const ChangePasswordPage      = React.lazy(() => import('./features/auth/ChangePasswordPage').then(m => ({ default: m.ChangePasswordPage })));
 const NotificationsPage = React.lazy(() => import('@/features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { token } = useAuth();
-  return token ? <>{children}</> : <Navigate to="/login" replace />;
+  const { token, mustChangePassword } = useAuth();
+  const location = useLocation();
+  if (!token) return <Navigate to="/login" replace />;
+  if (mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
+  return <>{children}</>;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
@@ -101,6 +107,14 @@ export default function App() {
               }
             />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="/change-password"
+              element={
+                <ProtectedRoute>
+                  <ChangePasswordPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/accept-invitation" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
             <Route
               path="/notifications"

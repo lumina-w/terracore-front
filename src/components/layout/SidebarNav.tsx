@@ -284,7 +284,9 @@ export function SidebarNav({
                 {displayRole}
               </p>
               {me?.job_title && (
-                <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">{me.job_title}</p>
+                <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">
+                  {me.job_title.trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}
+                </p>
               )}
             </div>
           </button>

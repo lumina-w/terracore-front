@@ -284,8 +284,13 @@ export function ProfileModal({ onClose, onSave }: {
                     value={profile.nombre} onChange={e => setF('nombre', e.target.value)} />
                 </Field>
                 <Field label="Cargo">
-                  <input className={fldCls} placeholder="Capataz, Veterinario"
-                    value={profile.cargo} onChange={e => setF('cargo', e.target.value)} />
+                  <input
+                    className={cn(fldCls, !isAdmin && 'bg-muted text-muted-foreground cursor-not-allowed')}
+                    placeholder="Capataz, Veterinario"
+                    value={profile.cargo}
+                    onChange={e => isAdmin && setF('cargo', e.target.value)}
+                    disabled={!isAdmin}
+                  />
                 </Field>
                 <Field label="Correo electrónico">
                   <div className="flex flex-col gap-1">

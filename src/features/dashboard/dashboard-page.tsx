@@ -234,7 +234,14 @@ export function DashboardPage() {
         setSupplies(unwrapList(s));
         setVaccines(unwrapList(v));
         setBatches(unwrapList(p));
-        if (meRes.ok) { const meData = await meRes.json(); setTenantName(meData.farm_name ?? '') }
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          setTenantName(meData.farm_name ?? '');
+          if (meData.must_change_password) {
+            navigate('/change-password');
+            return;
+          }
+        }
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));

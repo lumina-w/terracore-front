@@ -27,7 +27,8 @@ type ModalState =
   | { kind: "new" }
   | { kind: "edit"; row: Usuario }
   | { kind: "rol"; row: Usuario }
-  | { kind: "delete"; row: Usuario };
+  | { kind: "delete"; row: Usuario }
+  | { kind: "creds"; email: string; temp_password: string };
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = new Date().toISOString().split("T")[0];
@@ -337,6 +338,7 @@ function UsuarioForm({
     d.nombre   !== initial.nombre   ||
     d.correo   !== initial.correo   ||
     d.telefono !== initial.telefono ||
+    d.cargo    !== initial.cargo    ||
     d.rol      !== initial.rol      ||
     d.activo   !== initial.activo   ||
     d.ingreso  !== initial.ingreso
@@ -406,7 +408,19 @@ function UsuarioForm({
             />
           </Field>
 
-          {/* Fila 3: Rol | Estado */}
+          {/* Fila 3: Cargo */}
+          <div className="col-span-2">
+            <Field label="Cargo en la finca">
+              <input
+                className={fldCls}
+                placeholder="Ej. Veterinario, Gerente General, Obrero"
+                value={d.cargo}
+                onChange={(e) => set("cargo", e.target.value)}
+              />
+            </Field>
+          </div>
+
+          {/* Fila 4: Rol | Estado */}
           <Field label="Rol">
             <div className="flex flex-col gap-1.5">
               <div className="relative">
@@ -580,7 +594,7 @@ function InviteForm({
             <Field label="Cargo en la finca">
               <input
                 className={fldCls}
-                placeholder="Ej. Veterinario, Capataz, Obrero"
+                placeholder="Ej. Veterinario, Gerente General, Obrero"
                 value={d.cargo}
                 onChange={(e) => set("cargo", e.target.value)}
               />
@@ -1003,6 +1017,140 @@ function ThSortable({
         )}
       </div>
     </th>
+  );
+}
+
+// ── CredentialsReveal ─────────────────────────────────────────────────────
+function CredentialsReveal({
+  email,
+  temp_password,
+  onClose,
+}: {
+  email: string;
+  temp_password: string;
+  onClose: () => void;
+}) {
+  const [copied,      setCopied]      = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedPass,  setCopiedPass]  = useState(false);
+
+  const flash = (set: (v: boolean) => void) => {
+    set(true);
+    setTimeout(() => set(false), 2000);
+  };
+
+  const copyAll = async () => {
+    await navigator.clipboard.writeText(
+      `Email: ${email}\nContraseña temporal: ${temp_password}`,
+    );
+    flash(setCopied);
+  };
+
+  return (
+    <>
+      <div className="px-6 py-5 border-b border-border shrink-0 bg-amber-50">
+        <div className="flex items-center gap-3 mb-1">
+          <Icon name="key-round" size={20} />
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
+            Usuario creado exitosamente
+          </h2>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Guarda estas credenciales antes de cerrar.
+        </p>
+      </div>
+      <div className="px-6 py-5 flex-1 space-y-4">
+        <div className="flex flex-col gap-1.5">
+          <label className={lblCls}>Correo electrónico</label>
+          <div className="relative">
+            <input
+              className={cn(fldCls, "pr-10 select-all cursor-text")}
+              value={email}
+              readOnly
+            />
+            <button
+              type="button"
+              title="Copiar correo"
+              onClick={() => { navigator.clipboard.writeText(email); flash(setCopiedEmail); }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 cursor-pointer"
+            >
+              <Icon
+                name="copy"
+                size={15}
+                className={cn(
+                  "absolute inset-0 m-auto transition-all duration-200",
+                  copiedEmail
+                    ? "opacity-0 scale-75 text-muted-foreground"
+                    : "opacity-100 scale-100 text-muted-foreground hover:text-foreground",
+                )}
+              />
+              <Icon
+                name="check"
+                size={15}
+                className={cn(
+                  "absolute inset-0 m-auto transition-all duration-200 text-green-600",
+                  copiedEmail ? "opacity-100 scale-100" : "opacity-0 scale-75",
+                )}
+              />
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className={lblCls}>Contraseña temporal</label>
+          <div className="relative">
+            <input
+              className={cn(fldCls, "pr-10 font-mono select-all cursor-text")}
+              value={temp_password}
+              readOnly
+            />
+            <button
+              type="button"
+              title="Copiar contraseña"
+              onClick={() => { navigator.clipboard.writeText(temp_password); flash(setCopiedPass); }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 cursor-pointer"
+            >
+              <Icon
+                name="copy"
+                size={15}
+                className={cn(
+                  "absolute inset-0 m-auto transition-all duration-200",
+                  copiedPass
+                    ? "opacity-0 scale-75 text-muted-foreground"
+                    : "opacity-100 scale-100 text-muted-foreground hover:text-foreground",
+                )}
+              />
+              <Icon
+                name="check"
+                size={15}
+                className={cn(
+                  "absolute inset-0 m-auto transition-all duration-200 text-green-600",
+                  copiedPass ? "opacity-100 scale-100" : "opacity-0 scale-75",
+                )}
+              />
+            </button>
+          </div>
+        </div>
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-700">
+          <Icon name="info" size={14} />
+          <span>
+            Comparte estas credenciales por WhatsApp o Telegram. El usuario debe
+            cambiar su contraseña al primer inicio de sesión.
+          </span>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+        <Button
+          variant="secondary"
+          iconLeft={<Icon name={copied ? "check" : "copy"} size={15} />}
+          onClick={copyAll}
+        >
+          {copied ? "¡Copiado!" : "Copiar credenciales"}
+        </Button>
+        <Button variant="primary" onClick={onClose}>
+          Entendido
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -1620,7 +1768,7 @@ function UsuariosContent() {
         createPortal(
           <div
             className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-            onClick={() => setModal(null)}
+            onClick={() => modal.kind !== "creds" && setModal(null)}
           >
             <div
               className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
@@ -1632,9 +1780,13 @@ function UsuariosContent() {
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {
-                      await invite(u);
-                      setModal(null);
-                      showToast(`${u.nombre} invitado — se le envió un email`);
+                      const result = await invite(u);
+                      setModal({
+                        kind: "creds",
+                        email: result.email,
+                        temp_password: result.temp_password,
+                      });
+                      showToast(`${u.nombre} creado`);
                     } catch (e) {
                       showToast(
                         e instanceof Error ? e.message : String(e),
@@ -1682,6 +1834,13 @@ function UsuariosContent() {
                       );
                     }
                   }}
+                />
+              )}
+              {modal.kind === "creds" && (
+                <CredentialsReveal
+                  email={modal.email}
+                  temp_password={modal.temp_password}
+                  onClose={() => setModal(null)}
                 />
               )}
               {modal.kind === "delete" && (

@@ -211,7 +211,6 @@ export async function resetPassword(
 
 export async function acceptInvitation(
   token: string,
-  full_name: string,
   password: string,
 ): Promise<{ user: Record<string, unknown>; access: string; refresh: string }> {
   let res: Response;
@@ -219,7 +218,7 @@ export async function acceptInvitation(
     res = await fetch(`${BASE_URL}/auth/accept-invitation/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, full_name, password }),
+      body: JSON.stringify({ token, new_password: password }),
     });
   } catch {
     throw new Error('Sin conexión. Verifica tu red.');
@@ -304,6 +303,24 @@ export async function fetchWithAuth(
   }
 
   return res
+}
+
+export async function changePassword(
+  oldPassword: string,
+  newPassword: string,
+): Promise<{ message: string }> {
+  const res = await fetchWithAuth('/api/v1/auth/change-password/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      old_password:     oldPassword,
+      new_password:     newPassword,
+      confirm_password: newPassword,
+    }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  return body;
 }
 
 export async function logoutUser(): Promise<void> {

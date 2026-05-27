@@ -19,7 +19,6 @@ export function AcceptInvitationPage() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
 
-  const [fullName,     setFullName]     = useState('')
   const [password,     setPassword]     = useState('')
   const [confirm,      setConfirm]      = useState('')
   const [showPass,     setShowPass]     = useState(false)
@@ -46,14 +45,14 @@ export function AcceptInvitationPage() {
     match:   password === confirm && confirm.length > 0,
   }
 
-  const isValid = fullName.trim().length > 0 && pwOk.length && pwOk.match
+  const isValid = pwOk.length && pwOk.match
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
     try {
-      await acceptInvitation(token, fullName.trim(), password)
+      await acceptInvitation(token, password)
       setDone(true)
       setTimeout(() => {
         sessionStorage.setItem('invitationSuccess', '1')
@@ -94,20 +93,6 @@ export function AcceptInvitationPage() {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-[12.5px] font-medium text-foreground">
-                Nombre completo <span className="text-orange-500">*</span>
-              </label>
-              <Input
-                type="text"
-                placeholder="Ej. Juan Pérez"
-                value={fullName}
-                onChange={e => setFullName(e.target.value)}
-                autoComplete="name"
-                autoFocus
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-medium text-foreground">
                 Contraseña <span className="text-orange-500">*</span>
               </label>
               <Input
@@ -116,6 +101,7 @@ export function AcceptInvitationPage() {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 autoComplete="new-password"
+                autoFocus
                 iconRight={
                   <button type="button" onClick={() => setShowPass(v => !v)}
                     className="text-muted-foreground hover:text-foreground transition-colors">

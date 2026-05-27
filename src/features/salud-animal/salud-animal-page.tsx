@@ -11,11 +11,11 @@ import type { Usuario } from "@/features/usuarios/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
+import { adjustStock, StockReason } from "@/features/insumos/insumosService";
 import type { Insumo } from "@/features/insumos/types";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
-import { patchAnimalNote } from "@/features/animales/animalesService";
 
 // ── Helpers (auth) ────────────────────────────────────────────────────────
 function getCurrentUserUuid(): string {
@@ -492,7 +492,7 @@ function HistorialTab({
                       <p className="font-semibold text-foreground text-sm">{r.vacuna}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">{a?.nombre ?? '—'} · <span className="font-mono">{a?.id ?? '—'}</span></p>
                     </div>
-                    <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap", RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente)}>
+                    <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize", RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente)}>
                       {r.resultado}
                     </span>
                   </div>
@@ -542,13 +542,12 @@ function HistorialTab({
                     <th className={thCls}>Dosis</th>
                     <th className={thCls}>Resultado</th>
                     <th className={thCls}>Veterinario</th>
-                    <th className={cn(thCls, "text-right")}>Costo</th>
                     {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Acciones</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.length === 0 ? (
-                    <tr><td colSpan={9} className="px-4 py-16 text-center text-sm text-muted-foreground">
+                    <tr><td colSpan={8} className="px-4 py-16 text-center text-sm text-muted-foreground">
                       <p className="font-semibold mb-1">Sin resultados</p>
                       <Button variant="ghost" size="sm" className="mt-2" onClick={() => setQ("")}>Limpiar</Button>
                     </td></tr>
@@ -574,12 +573,11 @@ function HistorialTab({
                         </td>
                         <td className="px-4 py-3.5 text-sm whitespace-nowrap">{r.dosis} {r.unidad}</td>
                         <td className="px-4 py-3.5">
-                          <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap", RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente)}>
+                          <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize", RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente)}>
                             {r.resultado}
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">{vetMap.get(r.veterinario) ?? '—'}</td>
-                        <td className="px-4 py-3.5 text-right text-sm tabular-nums text-muted-foreground whitespace-nowrap">{fmtCOP(r.treatment_cost)}</td>
                         {hasActions && (
                           <td className="px-4 py-3.5 text-right whitespace-nowrap">
                             {canWrite && (
@@ -653,7 +651,6 @@ function PorAnimalTab({
   showToast,
   canWrite,
   onDetail,
-  onNote,
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
@@ -661,7 +658,6 @@ function PorAnimalTab({
   showToast: (text: string, kind?: "ok" | "error") => void;
   canWrite?: boolean;
   onDetail: (a: AnimalSimple) => void;
-  onNote: (a: AnimalSimple) => void;
 }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -767,10 +763,6 @@ function PorAnimalTab({
                   className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer">
                   <Icon name="eye" size={13} /> Ver detalles
                 </button>
-                <button onClick={() => onNote(a)}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer">
-                  <Icon name="pencil" size={13} /> Nota
-                </button>
                 {canWrite && (
                   <button onClick={() => onNew(a._uuid)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-primary bg-primary-50 rounded-md hover:bg-primary-100 border border-primary-200 transition-colors cursor-pointer">
@@ -837,10 +829,6 @@ function PorAnimalTab({
                       <button onClick={() => onDetail(a)} title="Ver detalles"
                         className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                         <Icon name="eye" size={15} />
-                      </button>
-                      <button onClick={() => onNote(a)} title="Agregar nota"
-                        className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
-                        <Icon name="pencil" size={15} />
                       </button>
                       {canWrite && (
                         <button onClick={() => onNew(a._uuid)} title="Registrar vacuna"
@@ -1192,7 +1180,7 @@ function VacunaForm({
         {(() => {
           const sort = (arr: { label: string; value: string; sub?: string }[]) =>
             [...arr].sort((a, b) => a.label.localeCompare(b.label, 'es'))
-          const supplyInsumos = insumos.filter(i => i.categoria === 'Medicamento' || i.categoria === 'Vacuna')
+          const supplyInsumos = insumos.filter(i => i.categoria === 'Medicamento')
           const vacunaOptions = sort(
             vacunaInsumos.length > 0
               ? vacunaInsumos.map(i => ({ value: i.nombre, label: i.nombre, sub: `${i.cantidad} ${i.unidad}` }))
@@ -1358,7 +1346,7 @@ function SaludContent() {
   } = useSaludAnimal();
 
   const { animals: animalesRaw } = useAnimales();
-  const { insumos } = useInsumos();
+  const { insumos, refetch: refetchInsumos } = useInsumos();
   const animales: AnimalSimple[] = animalesRaw.map(a => ({
     _uuid: a._uuid,
     id: a.id,
@@ -1371,12 +1359,6 @@ function SaludContent() {
   const [tab, setTab] = useState<Tab>("alertas");
   const [modal, setModal] = useState<ModalState | null>(null);
   const [detailAnimal, setDetailAnimal] = useState<AnimalSimple | null>(null);
-  const [noteAnimal, setNoteAnimal] = useState<AnimalSimple | null>(null);
-  const [noteText, setNoteText] = useState("");
-  const [noteProximaFecha, setNoteProximaFecha] = useState("");
-  const [noteProximaDosis, setNoteProximaDosis] = useState("");
-  const [noteProximaUnidad, setNoteProximaUnidad] = useState("ml");
-  const [savingNote, setSavingNote] = useState(false);
   const [toast, setToast] = useState<{
     text: string;
     kind: "ok" | "error";
@@ -1482,18 +1464,6 @@ function SaludContent() {
               showToast={showToast}
               canWrite={canWrite}
               onDetail={(a) => setDetailAnimal(a)}
-              onNote={(a) => {
-                const full = animalesRaw.find(x => x._uuid === a._uuid);
-                const upcoming = data
-                  .filter(r => r.animalId === a._uuid)
-                  .filter(r => { const d = parseISO(r.proxima); return d && d >= TODAY })
-                  .sort((a2, b) => a2.proxima.localeCompare(b.proxima))[0];
-                setNoteText(full?.note ?? "");
-                setNoteProximaFecha(upcoming?.proxima ?? "");
-                setNoteProximaDosis(upcoming ? String(upcoming.dosis) : "");
-                setNoteProximaUnidad(upcoming?.unidad ?? "ml");
-                setNoteAnimal(a);
-              }}
             />
           )}
         </div>
@@ -1524,6 +1494,16 @@ function SaludContent() {
                   if (modal.kind === "new") {
                     try {
                       await create(r);
+                      // Descontar insumo medicamento si aplica
+                      if (r.supply_used && r.quantity_used && r.quantity_used > 0) {
+                        await adjustStock(r.supply_used, 'salida', r.quantity_used, '', StockReason.VACUNA_REGISTRADA);
+                      }
+                      // Descontar insumo vacuna por dosis
+                      const vacInsumo = insumos.find(i => i.categoria === 'Vacuna' && i.nombre === r.vacuna);
+                      if (vacInsumo && r.dosis > 0) {
+                        await adjustStock(vacInsumo._uuid, 'salida', r.dosis, '', StockReason.VACUNA_REGISTRADA);
+                      }
+                      await refetchInsumos();
                       setModal(null);
                       showToast(
                         `Vacunación de ${animalById(r.animalId, animales).nombre} registrada`,
@@ -1673,117 +1653,6 @@ function SaludContent() {
         document.body,
       )}
 
-      {/* ── Note modal ────────────────────────────────────────────────── */}
-      {noteAnimal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40" onClick={() => setNoteAnimal(null)}>
-          <div className="bg-card md:rounded-xl shadow-xl w-full md:max-w-[560px] h-full md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up" onClick={e => e.stopPropagation()}>
-            <div className="px-4 py-4 md:px-6 md:py-5 border-b border-border shrink-0">
-              <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Editar</h2>
-              <p className="text-sm text-muted-foreground">Nota clínica o de seguimiento del animal.</p>
-            </div>
-            <div className="px-4 py-4 md:px-6 md:py-5 overflow-y-auto flex-1 space-y-4">
-              {/* Animal header */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground leading-snug">{noteAnimal.nombre}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    <span className="font-mono">{noteAnimal.id}</span>
-                    {noteAnimal.especie && <> · {noteAnimal.especie}</>}
-                    {noteAnimal.raza && <> · {noteAnimal.raza}</>}
-                  </p>
-                </div>
-                <AnimalStateBadge estado={noteAnimal.estado} />
-              </div>
-              {/* Fields */}
-              {(() => {
-                const s = buildAnimalSummary(noteAnimal, data);
-                const iCls = "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
-                const lCls = "text-xs font-semibold text-muted-foreground";
-                return (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
-                    <div className="flex flex-col gap-1.5">
-                      <label className={lCls}>Total vacunas</label>
-                      <div className="h-[38px] px-3 border border-border/50 rounded-md text-sm font-semibold text-muted-foreground bg-muted flex items-center">
-                        {s.total}
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label className={lCls}>Próxima vacuna</label>
-                      <DatePickerInput value={noteProximaFecha} onChange={v => setNoteProximaFecha(v)} className="w-full" />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label className={lCls}>Dosis</label>
-                      <div className="flex gap-2">
-                        <input
-                          className={cn(iCls, 'flex-1')}
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          placeholder="Ej. 5"
-                          value={noteProximaDosis}
-                          onChange={e => setNoteProximaDosis(e.target.value)}
-                        />
-                        <div className="w-24 shrink-0">
-                          <CustomSelect
-                            value={noteProximaUnidad}
-                            onChange={v => setNoteProximaUnidad(v)}
-                            options={UNIDADES.map(u => ({ value: u, label: u }))}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label className={lCls}>Nota</label>
-                      <input
-                        autoFocus
-                        maxLength={500}
-                        className={iCls}
-                        value={noteText}
-                        onChange={e => setNoteText(e.target.value)}
-                        placeholder="Nota clínica o de seguimiento…"
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-            <div className="flex justify-end gap-2.5 px-4 py-3 md:px-6 md:py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={() => setNoteAnimal(null)}>Cancelar</Button>
-              <Button variant="primary" disabled={savingNote} onClick={async () => {
-                setSavingNote(true);
-                try {
-                  const upcomingRecord = data
-                    .filter(r => r.animalId === noteAnimal._uuid)
-                    .filter(r => { const d = parseISO(r.proxima); return d && d >= TODAY })
-                    .sort((a, b) => a.proxima.localeCompare(b.proxima))[0]
-                  if (upcomingRecord && (
-                    noteProximaFecha !== upcomingRecord.proxima ||
-                    Number(noteProximaDosis) !== upcomingRecord.dosis ||
-                    noteProximaUnidad !== upcomingRecord.unidad
-                  )) {
-                    await update({
-                      ...upcomingRecord,
-                      proxima:  noteProximaFecha  || upcomingRecord.proxima,
-                      dosis:    noteProximaDosis !== '' ? Number(noteProximaDosis) : upcomingRecord.dosis,
-                      unidad:   noteProximaUnidad || upcomingRecord.unidad,
-                    })
-                  }
-                  await patchAnimalNote(noteAnimal._uuid, noteText);
-                  setNoteAnimal(null);
-                  showToast("Cambios guardados");
-                } catch (e) {
-                  showToast(e instanceof Error ? e.message : "Error al guardar", "error");
-                } finally {
-                  setSavingNote(false);
-                }
-              }}>
-                {savingNote ? "Guardando…" : "Guardar"}
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
 
       {/* Toast */}
       {toast && (
