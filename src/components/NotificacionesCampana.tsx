@@ -8,22 +8,30 @@ import { NotificationDetailModal } from './NotificationDetailModal'
 type Priority = 'critical' | 'operational' | 'info'
 
 const PRIORITY_MAP: Record<string, Priority> = {
-  stock_low: 'critical',
+  // critical
+  vacuna_vencida: 'critical', animal_enfermo: 'critical',
+  stock_low: 'critical', stock_critico: 'critical',
   trial_expired: 'critical', TRIAL_EXPIRED: 'critical',
   csv_import_rejected: 'critical',
+  // operational
+  vacuna_hoy: 'operational',
   TRIAL_5_DAYS: 'operational', trial_5_days: 'operational',
   csv_import_request: 'operational', csv_import_approved: 'operational',
+  // info
+  dosis_completada: 'info',
   TRIAL_10_DAYS: 'info', trial_10_days: 'info',
   PLAN_RECOMMENDED: 'info', plan_recommended: 'info',
 }
 
 const TYPE_ICON: Record<string, string> = {
   animal_created: '🐄', animal_updated: '🐄', animal_deleted: '🐄',
+  animal_enfermo: '🤒',
   supply_created: '📦', supply_updated: '📦', supply_deleted: '📦',
   tool_created: '🔧', tool_updated: '🔧', tool_deleted: '🔧',
   batch_created: '🌾', batch_updated: '🌾', batch_deleted: '🌾',
   vaccine_created: '💉', vaccine_updated: '💉', vaccine_deleted: '💉',
-  stock_low: '⚠️',
+  vacuna_vencida: '⚠️', vacuna_hoy: '💉', dosis_completada: '✅',
+  stock_low: '⚠️', stock_critico: '⚠️',
   csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
   TRIAL_10_DAYS: '⏰', trial_10_days: '⏰',
   TRIAL_5_DAYS: '⚠️', trial_5_days: '⚠️',
@@ -66,12 +74,15 @@ export function NotificacionesCampana() {
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const byDate = [...notifications].sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  )
+  const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
+  const sorted = [...notifications].sort((a, b) => {
+    const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
+    if (pd !== 0) return pd
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
   const visible = filter === 'all'
-    ? byDate
-    : byDate.filter(n => getPriority(n.type) === filter)
+    ? sorted
+    : sorted.filter(n => getPriority(n.type) === filter)
 
   const hasUnread = notifications.some(n => !n.read)
 

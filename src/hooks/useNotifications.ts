@@ -33,11 +33,15 @@ export function useNotifications() {
 
   const markRead = useCallback(async (ids?: string[]) => {
     try {
-      await fetchWithAuth('/api/v1/notifications/read/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ids ? { ids } : {}),
-      })
+      if (ids && ids.length === 1) {
+        await fetchWithAuth(`/api/v1/notifications/${ids[0]}/marcar-leida/`, { method: 'PATCH' })
+      } else {
+        await fetchWithAuth('/api/v1/notifications/read/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ids ? { ids } : {}),
+        })
+      }
       setNotifications(prev => {
         const updated = prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
         setUnreadCount(updated.filter(n => !n.read).length)

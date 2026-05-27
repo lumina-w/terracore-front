@@ -11,8 +11,9 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
-import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, deleteStockMovement, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, deleteStockMovement, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
+import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -985,6 +986,7 @@ function DeleteInsumoModal({ row, onCancel, onConfirm }: {
 
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
+  const { isAdmin } = useRole()
   const [movements, setMovements]   = useState<GlobalMovement[]>([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
@@ -1004,8 +1006,11 @@ function MovimientosTab() {
     setActionMsg({ text, kind }); setTimeout(() => setActionMsg(null), 3000)
   }
 
-  const UNDO_WINDOW_MS = 5 * 60 * 1000
-  const isInUndoWindow = (m: GlobalMovement) => Date.now() - new Date(m.createdAt).getTime() < UNDO_WINDOW_MS
+  function permError(e: unknown): string {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg === '403' || msg.toLowerCase().includes('permis')) return 'No tienes permisos para esta acción'
+    return msg
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -1018,11 +1023,11 @@ function MovimientosTab() {
   const handleDelete = async (m: GlobalMovement) => {
     setDeletingId(m.id)
     try {
-      await deleteStockMovement(m.supplyUuid, m.id)
+      await deleteMovimiento(m.id)
       setMovements(prev => prev.filter(x => x.id !== m.id))
       showActionMsg('Movimiento eliminado')
     } catch (e) {
-      showActionMsg(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+      showActionMsg(permError(e), 'error')
     } finally {
       setDeletingId(null)
     }
@@ -1031,13 +1036,12 @@ function MovimientosTab() {
   const doInvert = async (m: GlobalMovement) => {
     setInvertBusy(true)
     try {
-      const opposite: 'entrada' | 'salida' = m.tipo === 'entrada' ? 'salida' : 'entrada'
-      await adjustStock(m.supplyUuid, opposite, m.cantidad, `Inversión mov. #${m.id}`, StockReason.AJUSTE_MANUAL)
+      await invertStockMovement(m.id)
       setConfirmInvert(null)
       setRefreshKey(k => k + 1)
-      showActionMsg(`Movimiento invertido — ${opposite} de ${m.cantidad} ${m.supplyUnit} creada`)
+      showActionMsg('Movimiento invertido correctamente')
     } catch (e) {
-      showActionMsg(e instanceof Error ? e.message : 'Error al invertir', 'error')
+      showActionMsg(permError(e), 'error')
     } finally {
       setInvertBusy(false)
     }
@@ -1136,77 +1140,31 @@ function MovimientosTab() {
           {/* Desktop */}
           <div className="hidden sm:flex sm:flex-col border border-border rounded-lg overflow-hidden flex-1">
             <div className="overflow-auto flex-1">
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr>
-                  <ThSortable col="insumo"   label="Insumo"   {...thProps} filterKind="text"      filterValue={colFilters['insumo']   ?? null} />
-                  <ThSortable col="tipo"     label="Tipo"     {...thProps} filterKind="multi"     filterOpts={['entrada','salida']} filterValue={colFilters['tipo'] ?? null} />
-                  <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range"     filterValue={colFilters['cantidad'] ?? null} numeric />
-                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Anterior</th>
-                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nuevo</th>
-                  <ThSortable col="motivo"   label="Motivo"   {...thProps} filterKind="multi"     filterOpts={Object.values(StockReason)} filterOptionLabels={STOCK_REASON_LABELS} filterValue={colFilters['motivo'] ?? null} />
-                  <ThSortable col="usuario"  label="Usuario"  {...thProps} filterKind="text"      filterValue={colFilters['usuario']  ?? null} />
-                  <ThSortable col="fecha"    label="Fecha"    {...thProps} filterKind="daterange" filterValue={colFilters['fecha']    ?? null} />
-                  <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nota</th>
-                  <th className="bg-muted border-b border-border text-center px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0
-                  ? <tr><td colSpan={10} className="px-4 py-8 text-center text-sm text-muted-foreground italic">Sin resultados para los filtros aplicados.</td></tr>
-                  : paginated.map(m => (
-                    <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
-                      <td className="px-4 py-2.5">
-                        <span className="font-medium text-foreground">{m.supplyName}</span>
-                        <span className="ml-1.5 text-xs text-muted-foreground font-mono">{m.supplyCode}</span>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span className={cn(
-                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-                          m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
-                        )}>
-                          {m.tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
-                          {m.tipo === 'entrada' ? 'Entrada' : 'Salida'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-medium tabular-nums">{m.cantidad}</td>
-                      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadAnterior}</td>
-                      <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{m.cantidadNueva}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '—'}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{m.userFullName ?? m.userName ?? '—'}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground text-xs">{fmtDateTime(m.createdAt)}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate" title={m.nota ?? undefined}>{(m.nota && !STOCK_REASON_LABELS[m.nota.trim()]) ? m.nota : '—'}</td>
-                      <td className="px-4 py-2.5 text-center whitespace-nowrap">
-                        <button
-                          title="Invertir movimiento"
-                          onClick={() => setConfirmInvert(m)}
-                          className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-                        >
-                          <Icon name="arrow-left-right" size={14} />
-                        </button>
-                        {isInUndoWindow(m) ? (
-                          <button
-                            title="Eliminar movimiento (disponible los primeros 5 min)"
-                            disabled={deletingId === m.id}
-                            onClick={() => handleDelete(m)}
-                            className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer disabled:opacity-40"
-                          >
-                            {deletingId === m.id
-                              ? <Icon name="loader-circle" size={13} className="animate-spin" />
-                              : <Icon name="trash-2" size={13} />}
-                          </button>
-                        ) : (
-                          <span title="Eliminación solo disponible en los primeros 5 minutos"
-                            className="w-[30px] h-[30px] inline-flex items-center justify-center text-muted-foreground/25 cursor-not-allowed">
-                            <Icon name="trash-2" size={13} />
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                }
-              </tbody>
-            </table>
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr>
+                    <ThSortable col="insumo"   label="Insumo"   {...thProps} filterKind="text"      filterValue={colFilters['insumo']   ?? null} />
+                    <ThSortable col="tipo"     label="Tipo"     {...thProps} filterKind="multi"     filterOpts={['entrada','salida']} filterValue={colFilters['tipo'] ?? null} />
+                    <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range"     filterValue={colFilters['cantidad'] ?? null} numeric />
+                    <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Anterior</th>
+                    <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nuevo</th>
+                    <ThSortable col="motivo"   label="Motivo"   {...thProps} filterKind="multi"     filterOpts={Object.values(StockReason)} filterOptionLabels={STOCK_REASON_LABELS} filterValue={colFilters['motivo'] ?? null} />
+                    <ThSortable col="usuario"  label="Usuario"  {...thProps} filterKind="text"      filterValue={colFilters['usuario']  ?? null} />
+                    <ThSortable col="fecha"    label="Fecha"    {...thProps} filterKind="daterange" filterValue={colFilters['fecha']    ?? null} />
+                    <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nota</th>
+                    <th className="bg-muted border-b border-border text-center px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Acciones</th>
+                  </tr>
+                </thead>
+                <MovimientosTable
+                  paginated={paginated}
+                  filteredCount={filtered.length}
+                  isAdmin={isAdmin}
+                  deletingId={deletingId}
+                  fmtDateTime={fmtDateTime}
+                  onInvert={setConfirmInvert}
+                  onDelete={handleDelete}
+                />
+              </table>
             </div>
             {filtered.length > 0 && (
               <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
@@ -1215,53 +1173,18 @@ function MovimientosTab() {
 
           {/* Mobile cards */}
           <div className="flex sm:hidden flex-col gap-2">
-            {filtered.length === 0
-              ? <p className="text-sm text-muted-foreground italic text-center py-4">Sin resultados para los filtros aplicados.</p>
-              : <>
-                {paginated.map(m => (
-                <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={cn(
-                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium shrink-0',
-                        m.tipo === 'entrada' ? 'bg-success-100 text-success-700' : 'bg-destructive-100 text-destructive-700',
-                      )}>
-                        {m.tipo === 'entrada' ? '+' : '−'}{m.cantidad}
-                      </span>
-                      <span className="text-sm font-medium text-foreground truncate">{m.supplyName}</span>
-                    </div>
-                    <span className="text-xs text-muted-foreground shrink-0">{fmtDateTime(m.createdAt)}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="font-mono text-muted-foreground/70">{m.supplyCode}</span>
-                    <span>{m.cantidadAnterior} → {m.cantidadNueva}</span>
-                    {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
-                    {m.reason && STOCK_REASON_LABELS[m.reason.trim()] && <span>· {STOCK_REASON_LABELS[m.reason.trim()]}</span>}
-                  </div>
-                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] && <p className="text-xs text-foreground/80">{m.nota}</p>}
-                  <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-border">
-                    <button
-                      onClick={() => setConfirmInvert(m)}
-                      className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
-                    >
-                      <Icon name="arrow-left-right" size={12} /> Invertir
-                    </button>
-                    {isInUndoWindow(m) && (
-                      <button
-                        disabled={deletingId === m.id}
-                        onClick={() => handleDelete(m)}
-                        className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-destructive bg-destructive-100 rounded hover:bg-destructive-200 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        {deletingId === m.id ? <Icon name="loader-circle" size={12} className="animate-spin" /> : <Icon name="trash-2" size={12} />}
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-                <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
-              </>
-            }
+            <MovimientosMobileCards
+              paginated={paginated}
+              filteredCount={filtered.length}
+              isAdmin={isAdmin}
+              deletingId={deletingId}
+              fmtDateTime={fmtDateTime}
+              onInvert={setConfirmInvert}
+              onDelete={handleDelete}
+            />
+            {filtered.length > 0 && (
+              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+            )}
           </div>
         </>
       }

@@ -136,13 +136,17 @@ function stripZeros(str: string): string {
   return n % 1 === 0 ? String(Math.round(n)) : str
 }
 
+function cap(str: string): string {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : str
+}
+
 function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
   if (v === null || v === undefined || v === '') return '—'
   if (typeof v === 'boolean') return v ? 'Sí' : 'No'
   const str = String(v)
   if (fmt === 'currency') {
     const n = parseFloat(str)
-    return isNaN(n) ? str : COP.format(n)
+    return isNaN(n) ? cap(str) : COP.format(n)
   }
   if (fmt === 'date') {
     if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
@@ -155,13 +159,16 @@ function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
         day: '2-digit', month: 'long', year: 'numeric',
       })
     }
-    return str
+    return cap(str)
   }
   if (fmt === 'qty') {
     const num = stripZeros(str)
     return unit ? `${num} ${unit}` : num
   }
-  return stripZeros(str)
+  // default: numeric → strip zeros, string → capitalize
+  const asNum = parseFloat(str)
+  if (!isNaN(asNum) && str.trim() !== '') return stripZeros(str)
+  return cap(str)
 }
 
 function fmtDate(iso: string) {
@@ -179,11 +186,7 @@ function fieldLabel(key: string): string {
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
-type Change = {
-  field?: string; campo?: string
-  old_value?: unknown; anterior?: unknown
-  new_value?: unknown; nuevo?: unknown
-}
+type Change = { field: string; old_value: unknown; new_value: unknown }
 
 function ChangesTable({ changes }: { changes: Change[] }) {
   return (
@@ -200,13 +203,13 @@ function ChangesTable({ changes }: { changes: Change[] }) {
           {changes.map((c, i) => (
             <tr key={i} className="bg-card">
               <td className="px-3 py-2 font-medium text-foreground">
-                {fieldLabel(String(c.field ?? c.campo ?? `campo ${i + 1}`))}
+                {fieldLabel(c.field)}
               </td>
               <td className="px-3 py-2 text-muted-foreground line-through">
-                {fmtField(c.old_value ?? c.anterior)}
+                {fmtField(c.old_value)}
               </td>
               <td className="px-3 py-2 text-foreground font-medium">
-                {fmtField(c.new_value ?? c.nuevo)}
+                {fmtField(c.new_value)}
               </td>
             </tr>
           ))}
@@ -289,11 +292,15 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
   const meta      = notif.metadata ?? {}
   const modelKey  = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
   const schema    = MODEL_FIELDS[modelKey] ?? []
-  const changes: Change[] = (
-    Array.isArray(meta.changes) ? meta.changes :
-    Array.isArray(meta.cambios) ? meta.cambios : []
-  ) as Change[]
+  // cambios = { campo: { antes, despues }, ... }
+  const cambiosRaw = meta.cambios
+  const changes: Change[] =
+    cambiosRaw && typeof cambiosRaw === 'object' && !Array.isArray(cambiosRaw)
+      ? Object.entries(cambiosRaw as Record<string, { antes: unknown; despues: unknown }>)
+          .map(([field, { antes, despues }]) => ({ field, old_value: antes, new_value: despues }))
+      : []
 
+  const isUpdate  = notif.type.endsWith('_updated')
   const visibleKeys = Object.keys(meta).filter(k => !ALWAYS_EXCLUDE.has(k))
   const hasDetail = visibleKeys.length > 0
   const route = MODULE_ROUTE[notif.type]
@@ -352,27 +359,37 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
             </div>
           )}
 
-          {/* All detail fields */}
-          {hasDetail && (
+          {/* ── UPDATE: cambios primero (solo si existen) ── */}
+          {isUpdate && !loading && changes.length > 0 && (
             <div className="space-y-3">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Detalles
-              </p>
-              <FieldsGrid meta={meta} schema={schema} />
-            </div>
-          )}
-
-          {/* Changes for *_updated types */}
-          {changes.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Cambios realizados
+                Qué cambió
               </p>
               <ChangesTable changes={changes} />
             </div>
           )}
 
-          {!hasDetail && !loading && (
+          {/* ── SNAPSHOT: estado del registro ── */}
+          {hasDetail && (
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                {isUpdate ? 'Estado actual del registro' : 'Detalles'}
+              </p>
+              <FieldsGrid meta={meta} schema={schema} />
+            </div>
+          )}
+
+          {/* ── NON-UPDATE: changes si existen (por si el backend los manda igualmente) ── */}
+          {!isUpdate && changes.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                Cambios registrados
+              </p>
+              <ChangesTable changes={changes} />
+            </div>
+          )}
+
+          {!hasDetail && !loading && !isUpdate && (
             <p className="text-xs text-muted-foreground italic">
               Sin detalles adicionales para esta notificación.
             </p>

@@ -19,6 +19,7 @@ import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
+import { CalendarioVacunaciones } from "@/components/SaludAnimal/CalendarioVacunaciones";
 
 // ── Helpers (auth) ────────────────────────────────────────────────────────
 function getCurrentUserUuid(): string {
@@ -163,34 +164,6 @@ function nextId(records: VacunaRecord[]): string {
   return `VAC-${String(next).padStart(3, "0")}`;
 }
 
-function getWeekStart(d: Date): Date {
-  const diff = (d.getDay() + 6) % 7
-  const start = new Date(d)
-  start.setDate(d.getDate() - diff)
-  start.setHours(0, 0, 0, 0)
-  return start
-}
-
-function addDays(d: Date, n: number): Date {
-  const r = new Date(d)
-  r.setDate(r.getDate() + n)
-  return r
-}
-
-function isoDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
-
-type CalBadge = "overdue" | "today" | "soon" | "future"
-function calBadge(iso: string): CalBadge {
-  const d = daysBetween(iso)
-  if (d === null) return "future"
-  if (d < 0) return "overdue"
-  if (d === 0) return "today"
-  if (d <= 3) return "soon"
-  return "future"
-}
-
 // ── AlertStrip ────────────────────────────────────────────────────────────
 function AlertStrip({ historial }: { historial: VacunaRecord[] }) {
   const expired = historial.filter((r) => r.is_expired);
@@ -226,423 +199,6 @@ function AlertStrip({ historial }: { historial: VacunaRecord[] }) {
         </div>
       )}
     </div>
-  );
-}
-
-// ── VacCalCard ────────────────────────────────────────────────────────────
-function VacCalCard({
-  record,
-  animal,
-  badge,
-  onClick,
-  compact,
-}: {
-  record: VacunaRecord
-  animal: AnimalSimple
-  badge: CalBadge
-  onClick: () => void
-  compact?: boolean
-}) {
-  const s = {
-    overdue: { bg: 'bg-destructive-100', chip: 'bg-destructive-200 text-destructive-900', label: 'Vencida' },
-    today:   { bg: 'bg-warning-100',     chip: 'bg-warning-200 text-warning-foreground',  label: 'Hoy' },
-    soon:    { bg: 'bg-orange-50',        chip: 'bg-orange-100 text-orange-700',           label: 'Próxima' },
-    future:  { bg: 'bg-card',             chip: 'bg-muted text-muted-foreground',          label: '' },
-  }[badge]
-  return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className={cn(
-        'text-left w-full rounded-md border border-border hover:opacity-75 transition-opacity cursor-pointer',
-        compact ? 'px-2 py-1.5' : 'px-3 py-2.5',
-        s.bg,
-      )}
-    >
-      <div className="flex items-start justify-between gap-1.5 min-w-0">
-        <p className={cn('font-bold text-foreground leading-snug truncate flex-1 min-w-0', compact ? 'text-xs' : 'text-sm')}>
-          {animal.nombre}
-        </p>
-        {s.label && (
-          <span className={cn('font-bold shrink-0 rounded-full leading-none', compact ? 'text-[9px] px-1 py-0.5' : 'text-[10px] px-1.5 py-0.5', s.chip)}>
-            {s.label}
-          </span>
-        )}
-      </div>
-      <p className={cn('text-muted-foreground truncate', compact ? 'text-[10px] mt-0.5' : 'text-xs mt-0.5')}>
-        {record.vacuna}
-      </p>
-    </button>
-  )
-}
-
-// ── CalendarioVacunaciones ────────────────────────────────────────────────
-type CalSubTab = "semanal" | "mensual";
-
-function CalendarioVacunaciones({
-  historial,
-  animals,
-  onAnimalDetail,
-}: {
-  historial: VacunaRecord[];
-  animals: AnimalSimple[];
-  onAnimalDetail: (a: AnimalSimple) => void;
-  onNew?: (animalId?: string) => void;
-  canWrite?: boolean;
-}) {
-  const [subTab, setSubTab] = useState<CalSubTab>("semanal");
-  const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY));
-  const [monthView, setMonthView] = useState({
-    year: TODAY.getFullYear(),
-    month: TODAY.getMonth(),
-  });
-  const [expandedDay, setExpandedDay] = useState<string | null>(null)
-  const byDate = useMemo(() => {
-    const map = new Map<string, VacunaRecord[]>();
-    historial.forEach((r) => {
-      if (!r.proxima || r.proxima === "—") return;
-      const key = r.proxima.slice(0, 10);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(r);
-    });
-    return map;
-  }, [historial]);
-
-  const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
-    [weekStart],
-  );
-
-  const CAL_DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-
-  const subTabCls = (t: CalSubTab) =>
-    cn(
-      "px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap",
-      subTab === t
-        ? "border-primary text-primary"
-        : "border-transparent text-muted-foreground hover:text-foreground hover:border-border",
-    );
-
-  return (
-    <section className="pt-6 border-t border-border">
-      <div className="flex items-center gap-2 mb-4">
-        <Icon name="calendar-days" size={15} className="text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-foreground">
-          Calendario de Vacunaciones
-        </h3>
-      </div>
-
-      {/* Sub-tabs */}
-      <div className="flex border-b border-border mb-4">
-        <button className={subTabCls("semanal")} onClick={() => setSubTab("semanal")}>
-          Semanal
-        </button>
-        <button className={subTabCls("mensual")} onClick={() => setSubTab("mensual")}>
-          Mensual
-        </button>
-      </div>
-
-      {/* ── SEMANAL ── */}
-      {subTab === "semanal" && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setWeekStart((d) => addDays(d, -7))}
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                <Icon name="chevron-left" size={15} />
-              </button>
-              <span className="text-xs font-semibold text-foreground min-w-[160px] text-center select-none">
-                {fmtShort(isoDateStr(weekStart))} –{" "}
-                {fmtShort(isoDateStr(addDays(weekStart, 6)))}{" "}
-                {weekStart.getFullYear()}
-              </span>
-              <button
-                onClick={() => setWeekStart((d) => addDays(d, 7))}
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                <Icon name="chevron-right" size={15} />
-              </button>
-            </div>
-            <button
-              onClick={() => setWeekStart(getWeekStart(TODAY))}
-              className="text-xs text-accent hover:underline px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
-            >
-              Semana actual
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-1 sm:gap-2">
-            {weekDays.map((day, i) => {
-              const iso = isoDateStr(day);
-              const recs = byDate.get(iso) ?? [];
-              const isToday = iso === TODAY_ISO;
-              const badge = recs.length > 0 ? calBadge(iso) : null;
-              return (
-                <div
-                  key={iso}
-                  onClick={() => recs.length > 0 && setExpandedDay(iso)}
-                  className={cn(
-                    "flex flex-col gap-1.5 rounded-lg border transition-colors",
-                    "p-1.5 sm:p-2.5 min-h-[80px] sm:min-h-[140px] lg:min-h-[160px]",
-                    isToday
-                      ? "border-primary bg-primary-50"
-                      : "border-border bg-card",
-                    recs.length > 0 && "cursor-pointer hover:border-primary/40",
-                  )}
-                >
-                  <div className="flex flex-col items-center gap-0.5 pb-1.5 sm:pb-2 border-b border-border shrink-0">
-                    <span className="text-[9px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                      {CAL_DAYS[i]}
-                    </span>
-                    <span
-                      className={cn(
-                        "font-bold rounded-full flex items-center justify-center",
-                        "text-xs w-6 h-6 sm:text-sm sm:w-7 sm:h-7",
-                        isToday
-                          ? "bg-primary text-primary-foreground"
-                          : "text-foreground",
-                      )}
-                    >
-                      {day.getDate()}
-                    </span>
-                  </div>
-                  {recs.length > 0 && (
-                    <div className="flex flex-wrap gap-0.5 justify-center sm:hidden mt-0.5">
-                      {recs.slice(0, 3).map(r => (
-                        <span key={r._uuid} className={cn(
-                          'w-1.5 h-1.5 rounded-full',
-                          badge === 'overdue' ? 'bg-destructive-300' :
-                          badge === 'today'   ? 'bg-warning-300' :
-                          badge === 'soon'    ? 'bg-orange-300' : 'bg-border',
-                        )} />
-                      ))}
-                      {recs.length > 3 && (
-                        <span className="text-[8px] text-muted-foreground leading-none self-center">+{recs.length - 3}</span>
-                      )}
-                    </div>
-                  )}
-                  {recs.length === 0 ? (
-                    <p className="text-[10px] text-muted-foreground/40 text-center pt-1 hidden sm:block">
-                      —
-                    </p>
-                  ) : (
-                    <div className="hidden sm:flex flex-col gap-1.5 overflow-y-auto max-h-[220px]">
-                      {recs.map((r) => {
-                        const a = animalById(r.animalId, animals);
-                        return (
-                          <VacCalCard
-                            key={r._uuid}
-                            record={r}
-                            animal={a}
-                            badge={badge!}
-                            onClick={() => onAnimalDetail(a)}
-                            compact
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── MENSUAL ── */}
-      {subTab === "mensual" && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() =>
-                  setMonthView(({ year, month }) =>
-                    month === 0
-                      ? { year: year - 1, month: 11 }
-                      : { year, month: month - 1 },
-                  )
-                }
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                <Icon name="chevron-left" size={15} />
-              </button>
-              <span className="text-xs font-semibold text-foreground min-w-[130px] text-center select-none">
-                {MONTH_NAMES_ES[monthView.month]} {monthView.year}
-              </span>
-              <button
-                onClick={() =>
-                  setMonthView(({ year, month }) =>
-                    month === 11
-                      ? { year: year + 1, month: 0 }
-                      : { year, month: month + 1 },
-                  )
-                }
-                className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                <Icon name="chevron-right" size={15} />
-              </button>
-            </div>
-            <button
-              onClick={() =>
-                setMonthView({
-                  year: TODAY.getFullYear(),
-                  month: TODAY.getMonth(),
-                })
-              }
-              className="text-xs text-accent hover:underline px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
-            >
-              Mes actual
-            </button>
-          </div>
-          {(() => {
-            const firstDow =
-              (new Date(monthView.year, monthView.month, 1).getDay() + 6) % 7;
-            const daysInMonth = new Date(
-              monthView.year,
-              monthView.month + 1,
-              0,
-            ).getDate();
-            const cells: (number | null)[] = [
-              ...Array(firstDow).fill(null),
-              ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-            ];
-            return (
-              <div>
-                <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-1">
-                  {CAL_DAYS.map((d) => (
-                    <div
-                      key={d}
-                      className="text-center text-[9px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wide py-1 select-none"
-                    >
-                      {d}
-                    </div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-1 sm:gap-2">
-                  {cells.map((day, i) => {
-                    if (day === null) return <div key={`e-${i}`} />;
-                    const mm = String(monthView.month + 1).padStart(2, "0");
-                    const dd = String(day).padStart(2, "0");
-                    const iso = `${monthView.year}-${mm}-${dd}`;
-                    const recs = byDate.get(iso) ?? [];
-                    const isToday = iso === TODAY_ISO;
-                    const badge = recs.length > 0 ? calBadge(iso) : null;
-                    return (
-                      <div
-                        key={iso}
-                        onClick={() => recs.length > 0 && setExpandedDay(iso)}
-                        className={cn(
-                          "flex flex-col rounded-lg border transition-colors",
-                          "p-1 sm:p-2.5 min-h-[44px] sm:min-h-[100px] lg:min-h-[140px]",
-                          "gap-1 sm:gap-2",
-                          isToday
-                            ? "border-primary bg-primary-50"
-                            : "border-border bg-card",
-                          recs.length > 0 && "cursor-pointer hover:border-primary/40",
-                        )}
-                      >
-                        <div className="flex items-center justify-between pb-1 sm:pb-2 sm:border-b sm:border-border shrink-0">
-                          <span
-                            className={cn(
-                              "font-bold rounded-full flex items-center justify-center",
-                              "text-xs w-6 h-6 sm:text-sm sm:w-7 sm:h-7",
-                              isToday
-                                ? "bg-primary text-primary-foreground"
-                                : "text-foreground",
-                            )}
-                          >
-                            {day}
-                          </span>
-                          {recs.length > 0 && (
-                            <span className="text-[10px] font-medium text-muted-foreground leading-none hidden sm:block">
-                              {recs.length}
-                            </span>
-                          )}
-                        </div>
-                        {recs.length > 0 && (
-                          <div className="flex flex-wrap gap-0.5 justify-center sm:hidden">
-                            {recs.slice(0, 3).map(r => (
-                              <span key={r._uuid} className={cn(
-                                'w-1.5 h-1.5 rounded-full',
-                                badge === 'overdue' ? 'bg-destructive-300' :
-                                badge === 'today'   ? 'bg-warning-300' :
-                                badge === 'soon'    ? 'bg-orange-300' : 'bg-border',
-                              )} />
-                            ))}
-                          </div>
-                        )}
-                        {recs.length === 0 ? (
-                          <p className="text-[10px] text-muted-foreground/40 text-center pt-1 hidden sm:block">
-                            —
-                          </p>
-                        ) : (
-                          <div className="hidden sm:flex flex-col gap-1.5 overflow-y-auto max-h-[220px]">
-                            {recs.map((r) => {
-                              const a = animalById(r.animalId, animals);
-                              return (
-                                <VacCalCard
-                                  key={r._uuid}
-                                  record={r}
-                                  animal={a}
-                                  badge={badge!}
-                                  onClick={() => onAnimalDetail(a)}
-                                  compact
-                                />
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-      {expandedDay && createPortal(
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-primary-900/40"
-          onClick={() => setExpandedDay(null)}
-        >
-          <div
-            className="bg-card rounded-xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
-              <div>
-                <h3 className="text-sm font-bold text-foreground">{fmtDate(expandedDay)}</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {(byDate.get(expandedDay) ?? []).length} vacunación{(byDate.get(expandedDay) ?? []).length !== 1 ? 'es' : ''} programada{(byDate.get(expandedDay) ?? []).length !== 1 ? 's' : ''}
-                </p>
-              </div>
-              <button
-                onClick={() => setExpandedDay(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
-              >
-                <Icon name="x" size={15} />
-              </button>
-            </div>
-            <div className="p-4 flex flex-col gap-2.5 overflow-y-auto flex-1">
-              {(byDate.get(expandedDay) ?? []).map(r => {
-                const a = animalById(r.animalId, animals)
-                return (
-                  <VacCalCard
-                    key={r._uuid}
-                    record={r}
-                    animal={a}
-                    badge={calBadge(expandedDay)}
-                    onClick={() => { setExpandedDay(null); onAnimalDetail(a) }}
-                  />
-                )
-              })}
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
-    </section>
   );
 }
 
@@ -720,12 +276,14 @@ function AlertasTab({
   onDetail,
   onNew,
   canWrite,
+  syncKey,
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
   onDetail: (a: AnimalSimple) => void;
   onNew?: (animalId?: string) => void;
   canWrite?: boolean;
+  syncKey?: number;
 }) {
   const overdue: AlertRow[] = [];
   const upcoming: AlertRow[] = [];
@@ -743,11 +301,9 @@ function AlertasTab({
 
   const calendario = (
     <CalendarioVacunaciones
-      historial={historial}
       animals={animals}
       onAnimalDetail={onDetail}
-      onNew={onNew}
-      canWrite={canWrite}
+      syncKey={syncKey}
     />
   );
 
@@ -996,7 +552,7 @@ function HistorialTab({
                   </div>
                   {hasActions && (
                     <div className="flex gap-2 pt-2 border-t border-border">
-                      {canWrite && (
+                      {canWrite && r.can_edit && (
                         <button onClick={() => onEdit(r)}
                           className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer">
                           <Icon name="pencil" size={13} /> Editar
@@ -1067,7 +623,7 @@ function HistorialTab({
                         <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">{vetMap.get(r.veterinario) ?? '—'}</td>
                         {hasActions && (
                           <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                            {canWrite && (
+                            {canWrite && r.can_edit && (
                               <button onClick={() => onEdit(r)} title="Editar"
                                 className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer">
                                 <Icon name="pencil" size={15} />
@@ -2168,6 +1724,7 @@ function SaludContent() {
   }));
 
   const [tab, setTab] = useState<Tab>("alertas");
+  const [calSyncKey, setCalSyncKey] = useState(0);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [detailAnimal, setDetailAnimal] = useState<AnimalSimple | null>(null);
   const [toast, setToast] = useState<{
@@ -2254,6 +1811,7 @@ function SaludContent() {
                 onDetail={(a) => setDetailAnimal(a)}
                 onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
                 canWrite={canWrite}
+                syncKey={calSyncKey}
               />
             </div>
           )}
@@ -2307,6 +1865,7 @@ function SaludContent() {
                   if (modal.kind === "new") {
                     try {
                       await create(r);
+                      setCalSyncKey((k) => k + 1);
                       // Descontar insumo medicamento si aplica
                       if (r.supply_used && r.quantity_used && r.quantity_used > 0) {
                         await adjustStock(r.supply_used, 'salida', r.quantity_used, '', StockReason.VACUNA_REGISTRADA);
