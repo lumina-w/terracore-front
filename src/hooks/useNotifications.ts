@@ -33,16 +33,17 @@ export function useNotifications() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(ids ? { ids } : {}),
       })
-      setNotifications(prev =>
-        prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
-      )
-      setUnreadCount(0)
+      setNotifications(prev => {
+        const updated = prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
+        setUnreadCount(updated.filter(n => !n.read).length)
+        return updated
+      })
     } catch {}
   }, [])
 
   useEffect(() => {
     fetch_()
-    intervalRef.current = setInterval(fetch_, 30_000)
+    intervalRef.current = setInterval(fetch_, 300_000)
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
     }

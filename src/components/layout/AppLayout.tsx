@@ -7,7 +7,7 @@ import { useTenantStatus } from "@/hooks/useTenantStatus";
 import { TrialBanner } from "@/components/shared/TrialBanner";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
-import { NotificationBell } from '@/components/shared/NotificationBell';
+import { NotificacionesCampana } from '@/components/NotificacionesCampana';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -92,7 +92,7 @@ export function AppLayout({
               Plataforma de gestión agropecuaria
             </p>
           </div>
-          <NotificationBell />
+          <NotificacionesCampana />
         </header>
 
         {isAdmin && tenantStatus && (

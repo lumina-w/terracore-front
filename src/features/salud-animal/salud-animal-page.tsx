@@ -1463,10 +1463,10 @@ function PorAnimalTab({
   function clearFilters() { setQ(""); setColFilters({}) }
 
   function handleExport() {
-    const head = "Código,Nombre,Especie,Estado,Total_vacunas,Última_vacuna,Próxima_dosis";
+    const head = "Código,Nombre,Tipo,Raza,Estado,Total_vacunas,Última_vacuna,Próxima_vacuna,Próxima_dosis";
     const body = filtered.map(a => {
       const s = buildAnimalSummary(a, historial);
-      return [a.id, a.nombre, a.especie, a.estado, s.total, s.ultima ?? "", s.proxima ?? ""].map(csvEsc).join(",");
+      return [a.id, a.nombre, a.especie, a.raza ?? "", a.estado, s.total, s.ultima ?? "", s.proximaVacuna ?? "", s.proxima ?? ""].map(csvEsc).join(",");
     }).join("\n");
     triggerDownload(`animales_salud_${new Date().toISOString().slice(0, 10)}.csv`, head + "\n" + body);
     showToast(`Exportados ${filtered.length} animales`);
@@ -1515,7 +1515,10 @@ function PorAnimalTab({
             <div key={a._uuid} className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-semibold text-foreground">{a.nombre}</p>
+                  <button type="button" onClick={() => onDetail(a)}
+                    className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left">
+                    {a.nombre}
+                  </button>
                   <p className="text-xs text-muted-foreground font-mono">{a.id} · {a.especie}</p>
                 </div>
                 <AnimalStateBadge estado={a.estado} />
@@ -1530,18 +1533,14 @@ function PorAnimalTab({
                   </span>
                 </div>
               </div>
-              <div className="flex gap-2 pt-2 border-t border-border">
-                <button onClick={() => onDetail(a)}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer">
-                  <Icon name="eye" size={13} /> Ver detalles
-                </button>
-                {canWrite && (
+              {canWrite && (
+                <div className="flex gap-2 pt-2 border-t border-border">
                   <button onClick={() => onNew(a._uuid)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-primary bg-primary-50 rounded-md hover:bg-primary-100 border border-primary-200 transition-colors cursor-pointer">
                     <Icon name="plus" size={13} /> Vacuna
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -1595,7 +1594,10 @@ function PorAnimalTab({
                 return (
                   <tr key={a._uuid} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]">
                     <td className="px-4 py-3.5">
-                      <p className="font-semibold text-foreground">{a.nombre}</p>
+                      <button type="button" onClick={() => onDetail(a)}
+                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left">
+                        {a.nombre}
+                      </button>
                     </td>
                     <td className="px-4 py-3.5 text-sm">
                       <p>{a.especie}</p>
@@ -1614,10 +1616,6 @@ function PorAnimalTab({
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <button onClick={() => onDetail(a)} title="Ver detalles"
-                        className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
-                        <Icon name="eye" size={15} />
-                      </button>
                       {canWrite && (
                         <button onClick={() => onNew(a._uuid)} title="Registrar vacuna"
                           className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-primary hover:bg-primary-50 transition-colors duration-[120ms] cursor-pointer">
