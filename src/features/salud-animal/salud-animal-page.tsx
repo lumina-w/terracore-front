@@ -1974,128 +1974,106 @@ function VacunaForm({
               ? vacunaInsumos.map(i => ({ value: i.nombre, label: i.nombre, sub: `${i.cantidad} ${i.unidad}` }))
               : VACUNAS.map(v => ({ value: v, label: v }))
           )
+
+          const fAnimal = !defaultAnimalId ? row("Animal",
+            <CustomSelect
+              value={d.animalId}
+              onChange={v => set('animalId', v)}
+              placeholder="— Seleccionar animal —"
+              searchable
+              options={sort(animals.map(a => ({ value: a._uuid, label: a.nombre, sub: `${a.id} · ${a.especie}` })))}
+            />, true) : null
+
+          const fVet = row("Veterinario", isAdmin ? (
+            <CustomSelect
+              value={d.veterinario}
+              onChange={v => set('veterinario', v)}
+              placeholder="— Seleccionar —"
+              searchable
+              options={sort(vets.map(v => ({ value: v._uuid, label: v.nombre })))}
+            />
+          ) : (
+            <input
+              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
+              type="text"
+              value={vets.find(v => v._uuid === d.veterinario)?.nombre || ''}
+              disabled
+              readOnly
+            />
+          ), true)
+
+          const fVacuna = row("Vacuna",
+            <div className="flex flex-col gap-1">
+              <CustomSelect
+                value={d.vacuna}
+                onChange={v => set('vacuna', v)}
+                placeholder="— Seleccionar vacuna —"
+                searchable
+                options={vacunaOptions}
+              />
+              {matchedVacInsumo && (
+                <p className={cn("text-xs", stockExceeded ? "text-destructive-700 font-semibold" : "text-muted-foreground")}>
+                  {stockExceeded
+                    ? `⚠ Dosis supera stock disponible (${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad})`
+                    : `Stock disponible: ${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad}`}
+                </p>
+              )}
+            </div>, true)
+
+          const fDosis = row("Dosis",
+            <div className="flex gap-2">
+              <input
+                className={cn(fldCls, stockExceeded && 'border-destructive-500 focus:border-destructive-500 focus:ring-destructive-200')}
+                type="number" min="0" step="0.5"
+                value={d.dosis} onChange={e => set('dosis', e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <div className="w-24 shrink-0">
+                <CustomSelect value={d.unidad} onChange={v => set('unidad', v)}
+                  options={UNIDADES.map(u => ({ value: u, label: u }))} />
+              </div>
+            </div>, true)
+
+          const fFecha = row("Fecha aplicada",
+            <DatePickerInput value={d.aplicada} onChange={v => set('aplicada', v)} max={TODAY_ISO} className="w-full" />, true)
+
+          const fProxima = row("Próxima dosis",
+            <DatePickerInput value={d.proxima} onChange={v => set('proxima', v)} className="w-full" />, true)
+
+          const fInsumo = row("Insumo usado",
+            <CustomSelect
+              value={d.supply_used}
+              onChange={v => set('supply_used', v)}
+              placeholder="— Sin descuento de insumo —"
+              searchable
+              options={[
+                { value: '', label: '— Sin descuento de insumo —' },
+                ...sort(supplyInsumos.map(i => ({ value: i._uuid, label: i.nombre, sub: `${i.cantidad} ${i.unidad}` }))),
+              ]}
+            />)
+
+          const fCantidad = row(`Cantidad a descontar${d.supply_used && !d.quantity_used ? ' *' : ''}`,
+            <input
+              className={cn(fldCls, !d.supply_used && 'opacity-50 cursor-not-allowed')}
+              type="number" min="0" step="0.01" placeholder="Ej. 5"
+              disabled={!d.supply_used}
+              value={d.quantity_used} onChange={e => set('quantity_used', e.target.value)}
+            />)
+
+          const fResultado = row("Resultado",
+            <CustomSelect
+              value={d.resultado}
+              onChange={v => set('resultado', v as Resultado)}
+              options={RESULTADOS.map(r => ({ value: r, label: r.charAt(0).toUpperCase() + r.slice(1) }))}
+            />, true)
+
+          const fields = defaultAnimalId
+            ? [fVacuna, fDosis, fVet, fResultado, fFecha, fProxima, fInsumo, fCantidad]
+            : [fAnimal, fVet, fVacuna, fDosis, fFecha, fProxima, fInsumo, fCantidad, fResultado]
+
           return (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
-              {/* Animal */}
-              {!defaultAnimalId && row("Animal",
-                <CustomSelect
-                  value={d.animalId}
-                  onChange={v => set('animalId', v)}
-                  placeholder="— Seleccionar animal —"
-                  searchable
-                  options={sort(animals.map(a => ({ value: a._uuid, label: a.nombre, sub: `${a.id} · ${a.especie}` })))}
-                />,
-                true,
-              )}
-              {/* Veterinario: editable when editing or admin; spans 2 cols when animal hidden */}
-              <div className={cn("flex flex-col gap-1.5", defaultAnimalId && "md:col-span-2")}>
-                <label className={lblCls}>Veterinario<span className="text-destructive ml-0.5">*</span></label>
-                {(initial || isAdmin) ? (
-                  <CustomSelect
-                    value={d.veterinario}
-                    onChange={v => set('veterinario', v)}
-                    placeholder="— Seleccionar —"
-                    searchable
-                    options={sort(vets.map(v => ({ value: v._uuid, label: v.nombre })))}
-                  />
-                ) : (
-                  <input
-                    className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
-                    type="text"
-                    value={vets.find(v => v._uuid === d.veterinario)?.nombre || ''}
-                    disabled
-                    readOnly
-                  />
-                )}
-              </div>
-              {/* Vacuna */}
-              {row("Vacuna",
-                <div className="flex flex-col gap-1">
-                  <CustomSelect
-                    value={d.vacuna}
-                    onChange={v => set('vacuna', v)}
-                    placeholder="— Seleccionar vacuna —"
-                    searchable
-                    options={vacunaOptions}
-                  />
-                  {matchedVacInsumo && (
-                    <p className={cn(
-                      "text-xs",
-                      stockExceeded ? "text-destructive-700 font-semibold" : "text-muted-foreground",
-                    )}>
-                      {stockExceeded
-                        ? `⚠ Dosis supera stock disponible (${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad})`
-                        : `Stock disponible: ${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad}`}
-                    </p>
-                  )}
-                </div>,
-                true,
-              )}
-              {/* Dosis */}
-              {row("Dosis",
-                <div className="flex gap-2">
-                  <input
-                    className={cn(fldCls, stockExceeded && 'border-destructive-500 focus:border-destructive-500 focus:ring-destructive-200')}
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={d.dosis}
-                    onChange={e => set('dosis', e.target.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <div className="w-24 shrink-0">
-                    <CustomSelect
-                      value={d.unidad}
-                      onChange={v => set('unidad', v)}
-                      options={UNIDADES.map(u => ({ value: u, label: u }))}
-                    />
-                  </div>
-                </div>,
-                true,
-              )}
-              {/* Fechas */}
-              {row("Fecha aplicada",
-                <DatePickerInput value={d.aplicada} onChange={v => set('aplicada', v)} max={TODAY_ISO} className="w-full" />,
-                true,
-              )}
-              {row("Próxima dosis",
-                <DatePickerInput value={d.proxima} onChange={v => set('proxima', v)} className="w-full" />,
-                true,
-              )}
-              {/* Insumo + Cantidad */}
-              {row("Insumo usado",
-                <CustomSelect
-                  value={d.supply_used}
-                  onChange={v => set('supply_used', v)}
-                  placeholder="— Sin descuento de insumo —"
-                  searchable
-                  options={[
-                    { value: '', label: '— Sin descuento de insumo —' },
-                    ...sort(supplyInsumos.map(i => ({ value: i._uuid, label: i.nombre, sub: `${i.cantidad} ${i.unidad}` }))),
-                  ]}
-                />,
-              )}
-              {row("Cantidad",
-                <input
-                  className={cn(fldCls, !d.supply_used && 'opacity-50 cursor-not-allowed')}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="Ej. 5"
-                  disabled={!d.supply_used}
-                  value={d.quantity_used}
-                  onChange={e => set('quantity_used', e.target.value)}
-                />,
-              )}
-              {/* Resultado */}
-              {row("Resultado",
-                <CustomSelect
-                  value={d.resultado}
-                  onChange={v => set('resultado', v as Resultado)}
-                  options={RESULTADOS.map(r => ({ value: r, label: r.charAt(0).toUpperCase() + r.slice(1) }))}
-                />,
-                true,
-              )}
+              {fields.map((f, i) => <React.Fragment key={i}>{f}</React.Fragment>)}
             </div>
           )
         })()}
