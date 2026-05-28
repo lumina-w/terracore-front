@@ -6,6 +6,7 @@ import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes, bulkDeleteLotes } from '@/features/produccion/produccionService'
+import { logCsvActivity } from '@/services/csvActivity'
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
@@ -1148,6 +1149,9 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
               value={draft.notas} onChange={e => set('notas', e.target.value)} />
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
@@ -1419,7 +1423,7 @@ function KpiCard({
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const { isAdmin, canWrite, canDelete, canExport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1876,7 +1880,7 @@ function ProduccionContent() {
               </span>
             </Button>
           )}
-          {canWrite && (
+          {canImport && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>
@@ -1891,6 +1895,7 @@ function ProduccionContent() {
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
               downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
+              logCsvActivity('exportacion', 'produccion', filtered.length)
             }}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
@@ -2200,6 +2205,7 @@ function ProduccionContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`)
                   }
+                  logCsvActivity('importacion', 'produccion', result.created)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                 }

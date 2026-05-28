@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TextAction } from '@/components/ui/text-action'
-import { ChevronLeft, ChevronRight, ChevronDown, Beef, Package, Wrench, TrendingUp, Stethoscope, FileUp, Bell, Search, Check, Calendar, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, Beef, Package, Wrench, TrendingUp, Stethoscope, FileUp, FileDown, Bell, Search, Check, Calendar, type LucideIcon } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { fetchWithAuth } from '@/services/auth'
@@ -94,7 +94,7 @@ const MODULE_MAP: Record<string, string> = {
   observaciones_actualizadas: 'salud',
   csv_import_request: 'importacion', csv_import_approved: 'importacion',
   csv_import_rejected: 'importacion', csv_import_started: 'importacion',
-  csv_export_completado: 'importacion',
+  csv_export_completado: 'exportacion',
 }
 
 type ModuleStyle = { icon: LucideIcon; bg: string; color: string }
@@ -105,7 +105,8 @@ const MODULE_STYLE: Record<string, ModuleStyle> = {
   herramientas: { icon: Wrench,      bg: 'bg-amber-100 dark:bg-amber-500/20',     color: 'text-amber-500 dark:text-amber-400'     },
   produccion:   { icon: TrendingUp,  bg: 'bg-violet-100 dark:bg-violet-500/20',   color: 'text-violet-500 dark:text-violet-400'   },
   salud:        { icon: Stethoscope, bg: 'bg-rose-100 dark:bg-rose-500/20',       color: 'text-rose-500 dark:text-rose-400'       },
-  importacion:  { icon: FileUp,      bg: 'bg-slate-100 dark:bg-slate-500/20',     color: 'text-slate-500 dark:text-slate-400'     },
+  importacion:  { icon: FileUp,       bg: 'bg-slate-100 dark:bg-slate-500/20',  color: 'text-slate-500 dark:text-slate-400'  },
+  exportacion:  { icon: FileDown,     bg: 'bg-cyan-100 dark:bg-cyan-500/20',    color: 'text-cyan-600 dark:text-cyan-400'    },
 }
 
 const DEFAULT_MODULE_STYLE: ModuleStyle = { icon: Bell, bg: 'bg-muted', color: 'text-muted-foreground' }
@@ -302,6 +303,7 @@ export function NotificationsPage() {
                     { value: 'produccion',   label: 'Producción' },
                     { value: 'salud',        label: 'Salud Animal' },
                     { value: 'importacion',  label: 'Importación CSV' },
+                    { value: 'exportacion',  label: 'Exportación CSV' },
                   ]}
                 />
                 <DateRangeSelect value={dateFilter} onChange={setDate} />
@@ -546,6 +548,14 @@ function DateRangeSelect({
     setOpen(false)
   }
 
+  const todayISO = new Date().toISOString().slice(0, 10)
+  const weekISO  = (() => { const d = new Date(); d.setDate(d.getDate() - 7);  return d.toISOString().slice(0, 10) })()
+  const monthISO = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) })()
+  const activePreset =
+    value.from === todayISO && value.to === todayISO ? 'today' :
+    value.from === weekISO  && value.to === todayISO ? 'week'  :
+    value.from === monthISO && value.to === todayISO ? 'month' : null
+
   return (
     <div className="relative" ref={dropRef}>
       <button
@@ -595,7 +605,12 @@ function DateRangeSelect({
                 key={p}
                 type="button"
                 onClick={() => setPreset(p)}
-                className="text-xs px-2.5 py-1 rounded-md bg-muted text-foreground hover:bg-muted/70 cursor-pointer transition-colors duration-[100ms]"
+                className={cn(
+                  'text-xs px-2.5 py-1 rounded-md cursor-pointer transition-colors duration-[100ms]',
+                  activePreset === p
+                    ? 'bg-primary-100 text-primary-800 font-semibold'
+                    : 'bg-muted text-foreground hover:bg-muted/70',
+                )}
               >
                 {['Hoy', '7 días', '30 días'][i]}
               </button>

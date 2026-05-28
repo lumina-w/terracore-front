@@ -5,6 +5,7 @@ import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
+import { logCsvActivity } from '@/services/csvActivity'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -423,13 +424,14 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
   )
   const initialRef = useRef(d)
   const set   = (k: keyof HerramientaDraft, v: string) => setD(p => ({ ...p, [k]: v }))
-  const valid = d.id.trim() && d.nombre.trim()
+  const valid = d.id.trim() && d.nombre.trim() && d.ultimoMantenimiento && d.purchase_cost !== '' && d.maintenance_cost !== ''
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const row    = (lbl: string, children: React.ReactNode) => (
-    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
+  const req    = <span className="text-destructive ml-0.5">*</span>
+  const row    = (lbl: string, children: React.ReactNode, required = false) => (
+    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}{required && req}</label>{children}</div>
   )
 
   return (
@@ -442,11 +444,13 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
           {row('ID',
             <input className={fldCls} placeholder="HER-016" value={d.id}
-              onChange={e => set('id', e.target.value.toUpperCase())} />
+              onChange={e => set('id', e.target.value.toUpperCase())} />,
+            true
           )}
           {row('Nombre',
             <input className={fldCls} placeholder="Ej. Tractor John Deere" value={d.nombre}
-              onChange={e => set('nombre', e.target.value)} />
+              onChange={e => set('nombre', e.target.value)} />,
+            true
           )}
           {row('Condición',
             <div className="relative">
@@ -457,22 +461,26 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
                 <Icon name="chevron-down" size={14} />
               </span>
-            </div>
+            </div>,
+            true
           )}
           {row('Último mantenimiento',
             <input className={fldCls} type="date" max={TODAY} value={d.ultimoMantenimiento}
-              onChange={e => set('ultimoMantenimiento', e.target.value)} />
+              onChange={e => set('ultimoMantenimiento', e.target.value)} />,
+            true
           )}
           {row('Costo de adquisición (COP)',
             <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 800000"
-              value={d.purchase_cost} onChange={e => set('purchase_cost', e.target.value)} />
+              value={d.purchase_cost} onChange={e => set('purchase_cost', e.target.value)} />,
+            true
           )}
           {row('Costo último mant. (COP)',
             <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 50000"
-              value={d.maintenance_cost} onChange={e => set('maintenance_cost', e.target.value)} />
+              value={d.maintenance_cost} onChange={e => set('maintenance_cost', e.target.value)} />,
+            true
           )}
           <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Notas</label>
+            <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
               className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card resize-none transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring field-sizing-content min-h-9.5"
               rows={1} placeholder="Observaciones opcionales…"
@@ -480,6 +488,9 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
             />
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
@@ -497,7 +508,7 @@ const fmtCOP = (v?: number | null) =>
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { canWrite, canDelete, canExport } = useRole()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
@@ -612,7 +623,7 @@ function HerramientasContent() {
           />
         </div>
         <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {canWrite && (
+          {canImport && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>
@@ -627,6 +638,7 @@ function HerramientasContent() {
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
               triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
+              logCsvActivity('exportacion', 'herramientas', filtered.length)
             }}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
@@ -837,6 +849,7 @@ function HerramientasContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`)
                   }
+                  logCsvActivity('importacion', 'herramientas', result.created)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                 }

@@ -20,5 +20,6 @@ export function useRole() {
     canWrite:  role === 'admin' || role === 'operator',
     canDelete: role === 'admin',
     canExport: role !== 'readonly',
+    canImport: role === 'admin',
   }
 }

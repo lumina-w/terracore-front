@@ -13,6 +13,7 @@ import { useSaludAnimal } from "@/hooks/useSaludAnimal";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
 import { adjustStock, StockReason } from "@/features/insumos/insumosService";
+import { logCsvActivity } from "@/services/csvActivity";
 import type { Insumo } from "@/features/insumos/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/useRole";
@@ -1043,6 +1044,7 @@ function PorAnimalTab({
     }).join("\n");
     triggerDownload(`animales_salud_${new Date().toISOString().slice(0, 10)}.csv`, head + "\n" + body);
     showToast(`Exportados ${filtered.length} animales`);
+    logCsvActivity('exportacion', 'salud', filtered.length);
   }
 
   return (
@@ -1657,9 +1659,14 @@ function VacunaForm({
             : [fAnimal, fVet, fVacuna, fDosis, fFecha, fProxima, fInsumo, fCantidad, fResultado]
 
           return (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
-              {fields.map((f, i) => <React.Fragment key={i}>{f}</React.Fragment>)}
-            </div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
+                {fields.map((f, i) => <React.Fragment key={i}>{f}</React.Fragment>)}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+                <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+              </p>
+            </>
           )
         })()}
       </div>

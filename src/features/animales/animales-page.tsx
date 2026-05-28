@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
 import { importAnimales, bulkDeleteAnimals, patchAnimalNote } from "@/features/animales/animalesService";
+import { logCsvActivity } from "@/services/csvActivity";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
@@ -274,6 +275,90 @@ function CustomSelect({ value, options, onChange, triggerCls, placeholder }: {
       )}
     </div>
   );
+}
+
+// ── ComboInput ────────────────────────────────────────────────────────────────
+function ComboInput({ value, options, onChange, placeholder, className }: {
+  value: string
+  options: string[]
+  onChange: (v: string) => void
+  placeholder?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const inputRef  = useRef<HTMLInputElement>(null)
+  const btnRef    = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+
+  const filtered = options.filter(o =>
+    !value.trim() || o.toLowerCase().includes(value.trim().toLowerCase())
+  )
+
+  const openDrop = () => {
+    setRect(inputRef.current?.closest<HTMLDivElement>('[data-combo-wrap]')?.getBoundingClientRect() ?? null)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-combo-drop]') && !(e.target as Element)?.closest('[data-combo-wrap]'))
+        setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const baseCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+
+  return (
+    <div className="relative" data-combo-wrap="">
+      <input
+        ref={inputRef}
+        className={cn(baseCls, 'pr-9', className)}
+        value={value}
+        placeholder={placeholder}
+        onChange={e => { onChange(e.target.value); setOpen(true) }}
+        onFocus={openDrop}
+      />
+      <button
+        ref={btnRef}
+        type="button"
+        data-combo-wrap=""
+        onClick={() => open ? setOpen(false) : openDrop()}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground cursor-pointer"
+      >
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={14} />
+      </button>
+      {open && rect && filtered.length > 0 && createPortal(
+        <div
+          data-combo-drop=""
+          style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, width: rect.width, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+        >
+          <div className="overflow-y-auto max-h-[200px] py-1">
+            {filtered.map(opt => (
+              <button
+                key={opt}
+                type="button"
+                onMouseDown={() => { onChange(opt); setOpen(false) }}
+                className={cn(
+                  'w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]',
+                  opt === value ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted',
+                )}
+              >
+                <span className="w-[14px] shrink-0">
+                  {opt === value && <Icon name="check" size={13} className="text-primary" />}
+                </span>
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
 }
 
 // ── DatePickerInput ───────────────────────────────────────────────────────────
@@ -679,9 +764,8 @@ function AnimalForm({
     }))
 
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
-  const valid = initial
-    ? isDirty
-    : !!(d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim());
+  const requiredFilled = !!(d.id.trim() && d.nombre.trim() && d.tipo && d.raza.trim() && d.nacimiento && d.peso !== '' && d.salud && d.ubicacion && d.purchase_price !== '')
+  const valid = requiredFilled && (initial ? isDirty : true)
 
   const fieldCls =
     "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring";
@@ -747,6 +831,7 @@ function AnimalForm({
           {field(
             "Fecha de nacimiento",
             <DatePickerInput value={d.nacimiento} onChange={(v) => set("nacimiento", v)} max={TODAY} />,
+            true
           )}
           {field(
             "Peso (kg)",
@@ -758,16 +843,18 @@ function AnimalForm({
               value={d.peso}
               onChange={(e) => set("peso", e.target.value)}
             />,
+            true
           )}
-          {field("Salud", enumSelect("salud", SALUDES))}
+          {field("Salud", enumSelect("salud", SALUDES), true)}
           {field(
             "Ubicación",
-            <CustomSelect
+            <ComboInput
               value={d.ubicacion}
               options={ubicaciones}
               onChange={(v) => set("ubicacion", v)}
-              placeholder="Seleccionar ubicación…"
+              placeholder="Seleccionar o escribir ubicación…"
             />,
+            true
           )}
           {field(
             "Precio de adquisición (COP)",
@@ -779,6 +866,7 @@ function AnimalForm({
               value={d.purchase_price ? Number(d.purchase_price).toLocaleString('es-CO') : ''}
               onChange={(e) => set("purchase_price", e.target.value.replace(/\D/g, ''))}
             />,
+            true
           )}
           <div className="flex flex-col gap-1.5">
             <label className={labelCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
@@ -793,6 +881,9 @@ function AnimalForm({
             <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
 
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
@@ -1590,7 +1681,7 @@ const fmtCOP = (v?: number | null) =>
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { canWrite, canDelete, canExport } = useRole();
+  const { canWrite, canDelete, canExport, canImport } = useRole();
   const { isBlocked } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
@@ -1917,7 +2008,7 @@ function AnimalesContent() {
               <span className="hidden sm:inline">Eliminar {selectedIds.size} {selectedIds.size === 1 ? "animal" : "animales"}</span>
             </Button>
           )}
-          {canWrite && (
+          {canImport && (
             <Button
               variant="secondary"
               size="md"
@@ -1945,6 +2036,7 @@ function AnimalesContent() {
                 toCSV(filtered),
               );
               showToast(`Exportadas ${filtered.length} filas a CSV`);
+              logCsvActivity('exportacion', 'animales', filtered.length);
             }}
           >
             <span className="hidden sm:inline">Exportar CSV</span>
@@ -2369,6 +2461,7 @@ function AnimalesContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`)
                   }
+                  logCsvActivity('importacion', 'animales', result.created)
                   return result
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')

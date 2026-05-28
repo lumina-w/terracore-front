@@ -280,13 +280,15 @@ const lblCls = "text-xs font-semibold text-muted-foreground";
 function Field({
   label,
   children,
+  required = false,
 }: {
   label: string;
   children: React.ReactNode;
+  required?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className={lblCls}>{label}</label>
+      <label className={lblCls}>{label}{required && <span className="text-destructive ml-0.5">*</span>}</label>
       {children}
     </div>
   );
@@ -358,7 +360,7 @@ function UsuarioForm({
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
           {/* Fila 1: ID | Nombre */}
-          <Field label="ID">
+          <Field label="ID" required>
             <input
               className={cn(
                 fldCls,
@@ -370,7 +372,7 @@ function UsuarioForm({
             />
           </Field>
 
-          <Field label="Nombre completo">
+          <Field label="Nombre completo" required>
             <input
               className={fldCls}
               placeholder="Ej. Carlos Mejía"
@@ -380,7 +382,7 @@ function UsuarioForm({
           </Field>
 
           {/* Fila 2: Correo | Teléfono */}
-          <Field label="Correo electrónico">
+          <Field label="Correo electrónico" required>
             <div className="flex flex-col gap-1">
               <input
                 className={cn(
@@ -422,7 +424,7 @@ function UsuarioForm({
           </div>
 
           {/* Fila 4: Rol | Estado */}
-          <Field label="Rol">
+          <Field label="Rol" required>
             <div className="flex flex-col gap-1.5">
               <div className="relative">
                 <select
@@ -455,7 +457,7 @@ function UsuarioForm({
             </div>
           </Field>
 
-          <Field label="Estado">
+          <Field label="Estado" required>
             <div className="relative">
               <select
                 value={d.activo ? "1" : "0"}
@@ -479,7 +481,7 @@ function UsuarioForm({
           </Field>
 
           {/* Fila 4: Fecha de ingreso | Último acceso */}
-          <Field label="Fecha de ingreso">
+          <Field label="Fecha de ingreso" required>
             <input
               className={fldCls}
               type="date"
@@ -501,6 +503,9 @@ function UsuarioForm({
             />
           </Field>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>
@@ -555,7 +560,7 @@ function InviteForm({
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          <Field label="ID">
+          <Field label="ID" required>
             <input
               className={cn(
                 fldCls,
@@ -566,7 +571,7 @@ function InviteForm({
               readOnly
             />
           </Field>
-          <Field label="Estado">
+          <Field label="Estado" required>
             <div className="relative">
               <select
                 value={d.activo ? "1" : "0"}
@@ -582,7 +587,7 @@ function InviteForm({
             </div>
           </Field>
           <div className="col-span-2">
-            <Field label="Nombre completo">
+            <Field label="Nombre completo" required>
               <input
                 className={fldCls}
                 placeholder="Ej. Carlos Mejía"
@@ -601,7 +606,7 @@ function InviteForm({
               />
             </Field>
           </div>
-          <Field label="Correo electrónico">
+          <Field label="Correo electrónico" required>
             <div className="flex flex-col gap-1">
               <input
                 className={cn(
@@ -629,7 +634,7 @@ function InviteForm({
             />
           </Field>
           <div className="col-span-2">
-            <Field label="Rol">
+            <Field label="Rol" required>
               <div className="flex flex-col gap-1.5">
                 <div className="relative">
                   <select
@@ -656,7 +661,7 @@ function InviteForm({
               </div>
             </Field>
           </div>
-          <Field label="Fecha de ingreso">
+          <Field label="Fecha de ingreso" required>
             <input
               className={fldCls}
               type="date"
@@ -677,6 +682,9 @@ function InviteForm({
             />
           </Field>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>

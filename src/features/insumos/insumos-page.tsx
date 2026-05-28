@@ -13,6 +13,7 @@ import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, deleteStockMovement, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { logCsvActivity } from '@/services/csvActivity'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
@@ -494,7 +495,7 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
   const isDuplicateName = d.nombre.trim().length > 0 && existingInsumos.some(s =>
     s._uuid !== initial?._uuid && normalizeInsumoName(s.nombre) === normalizeInsumoName(d.nombre)
   )
-  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== '' && !isDuplicateName
+  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== '' && d.proveedor.trim() && d.unit_cost !== '' && d.ultimaCompra && !isDuplicateName
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
@@ -536,9 +537,9 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
             : sel('unidad', UNIDADES), true)}
           {row('Categoría',       sel('categoria', CATEGORIAS), true)}
           {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />, true)}
-          {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />)}
-          {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />)}
-          {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />)}
+          {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />, true)}
+          {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />, true)}
+          {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />, true)}
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
@@ -549,6 +550,9 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
             <span className="text-xs text-muted-foreground text-right">{d.nota.length}/500</span>
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
@@ -577,6 +581,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
+  const req    = <span className="text-destructive ml-0.5">*</span>
 
   return (
     <>
@@ -596,7 +601,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
             </Segmented>
           </div>
           <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Cantidad ({row.unidad})</label>
+            <label className={lblCls}>Cantidad ({row.unidad}){req}</label>
             <input className={fldCls} type="number" min="0" placeholder="0" value={cant} onChange={e => setCant(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -617,6 +622,9 @@ function StockAdjustForm({ row, onCancel, onSave }: {
             <Icon name="triangle-alert" size={14} /> La salida supera el stock disponible.
           </div>
         )}
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
@@ -1238,7 +1246,7 @@ function MovimientosTab() {
 const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
 
 function InsumosContent() {
-  const { canWrite, canDelete, canExport } = useRole()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
@@ -1452,7 +1460,7 @@ function InsumosContent() {
               <span className="hidden sm:inline">Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'insumo' : 'insumos'}</span>
             </Button>
           )}
-          {canWrite && (
+          {canImport && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>
@@ -1467,6 +1475,7 @@ function InsumosContent() {
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
               triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
+              logCsvActivity('exportacion', 'insumos', filtered.length)
             }}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
@@ -1825,6 +1834,7 @@ function InsumosContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'insumo importado' : 'insumos importados'}`)
                   }
+                  logCsvActivity('importacion', 'insumos', result.created)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                 }
