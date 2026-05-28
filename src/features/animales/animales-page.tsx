@@ -1690,6 +1690,7 @@ function AnimalesContent() {
   const hasActions = canWrite || canDelete;
   const {
     animals: data,
+    total,
     loading,
     error: fetchError,
     create,
@@ -1897,10 +1898,10 @@ function AnimalesContent() {
   }, [headerIndeterminate]);
 
   const toggleSelectAll = () => {
-    if (allSelectedOnPage) {
-      setSelectedIds((prev) => { const next = new Set(prev); allPageUuids.forEach((uuid) => next.delete(uuid)); return next; });
+    if (selectedIds.size > 0) {
+      setSelectedIds(new Set());
     } else {
-      setSelectedIds((prev) => { const next = new Set(prev); allPageUuids.forEach((uuid) => next.add(uuid)); return next; });
+      setSelectedIds(new Set(filtered.map((r) => r._uuid)));
     }
   };
 
@@ -1985,7 +1986,7 @@ function AnimalesContent() {
       </div>
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
-      <AnimalsSummaryCards animals={data} animalsLoading={false} refreshTrigger={refreshTrigger} />
+      <AnimalsSummaryCards animals={data} totalAnimals={total} animalsLoading={false} refreshTrigger={refreshTrigger} />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}
       <div className="flex flex-col gap-4">
