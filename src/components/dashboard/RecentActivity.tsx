@@ -65,8 +65,22 @@ export function RecentActivity() {
 
   if (!items.length) {
     return (
-      <div className="px-5 py-6 text-sm text-muted-foreground">
-        Sin actividad reciente.
+      <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+        <Icon name="clock" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+        <div className="flex flex-col gap-2.5 w-full max-w-50">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3" style={{ opacity: 1 - i * 0.18 }}>
+              <div className="w-7 h-7 rounded-md bg-border/50 shrink-0" />
+              <div className="flex-1 flex flex-col gap-1">
+                <div className="h-2.5 rounded-full bg-border/60 w-4/5" />
+                <div className="h-2 rounded-full bg-border/40 w-1/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-45">
+          Registro de las últimas acciones realizadas en la plataforma
+        </p>
       </div>
     );
   }

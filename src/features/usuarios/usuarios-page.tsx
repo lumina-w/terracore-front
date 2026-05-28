@@ -374,13 +374,15 @@ function UsuarioForm({
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo);
   const valid = d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol;
   const isDirty = !initial || (
-    d.nombre   !== initial.nombre   ||
-    d.correo   !== initial.correo   ||
-    d.telefono !== initial.telefono ||
-    d.cargo    !== initial.cargo    ||
-    d.rol      !== initial.rol      ||
-    d.activo   !== initial.activo   ||
-    d.ingreso  !== initial.ingreso
+    d.nombre    !== initial.nombre    ||
+    d.correo    !== initial.correo    ||
+    d.telefono  !== initial.telefono  ||
+    d.cargo     !== initial.cargo     ||
+    d.rol       !== initial.rol       ||
+    d.activo    !== initial.activo    ||
+    d.ingreso   !== initial.ingreso   ||
+    d.documento !== initial.documento ||
+    d.direccion !== initial.direccion
   );
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null;
@@ -491,7 +493,25 @@ function UsuarioForm({
             />
           </Field>
 
-          {/* Row 5: Fecha ingreso | Último acceso */}
+          {/* Row 5: Documento | Dirección */}
+          <Field label="Documento de identidad">
+            <input
+              className={fldCls}
+              placeholder="Ej. 1.032.000.000"
+              value={d.documento}
+              onChange={(e) => set("documento", e.target.value)}
+            />
+          </Field>
+          <Field label="Dirección">
+            <input
+              className={fldCls}
+              placeholder="Calle, ciudad"
+              value={d.direccion}
+              onChange={(e) => set("direccion", e.target.value)}
+            />
+          </Field>
+
+          {/* Row 6: Fecha ingreso | Último acceso */}
           <Field label="Fecha de ingreso" required>
             <DatePickerInput
               value={d.ingreso}

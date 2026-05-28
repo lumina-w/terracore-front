@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Check, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
 import {
   BarChart,
   Bar,
@@ -225,8 +226,24 @@ export function SuppliesBarChart() {
       </div>
 
       {chartData.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground px-5">
-          {selectedLote === "todos" ? "Sin datos de inventario." : "Este lote no registra insumos consumidos."}
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-8">
+          <Icon name="package" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+          <svg width="220" height="80" viewBox="0 0 220 80">
+            <line x1="20" y1="8" x2="20" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
+            <line x1="20" y1="68" x2="215" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
+            <line x1="20" y1="28" x2="215" y2="28" stroke="var(--color-border)" strokeWidth="0.75" strokeDasharray="4 3" />
+            <line x1="20" y1="48" x2="215" y2="48" stroke="var(--color-border)" strokeWidth="0.75" strokeDasharray="4 3" />
+            <rect x="33" y="38" width="20" height="30" rx="2" fill="var(--color-border)" />
+            <rect x="66" y="20" width="20" height="48" rx="2" fill="var(--color-border)" />
+            <rect x="99" y="48" width="20" height="20" rx="2" fill="var(--color-border)" />
+            <rect x="132" y="30" width="20" height="38" rx="2" fill="var(--color-border)" />
+            <rect x="165" y="42" width="20" height="26" rx="2" fill="var(--color-border)" />
+          </svg>
+          <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-50">
+            {selectedLote === "todos"
+              ? "Distribución de insumos consumidos por categoría"
+              : "Este lote no registra insumos consumidos"}
+          </p>
         </div>
       ) : (
         <>

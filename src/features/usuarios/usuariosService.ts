@@ -130,6 +130,8 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     email:     u.correo,
     phone:     u.telefono,
     cargo:     (u.cargo ?? '').trim(),
+    documento: u.documento ?? '',
+    direccion: u.direccion ?? '',
   }
   if (!isSelf) {
     body.role      = ROLE_MAP_INV[u.rol]

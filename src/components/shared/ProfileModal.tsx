@@ -128,6 +128,8 @@ export function ProfileModal({
     }
   })();
 
+  const canEditInfo = isAdmin;
+
   useEffect(() => {
     fetchWithAuth("/api/v1/billing/status/")
       .then((r) => (r.ok ? r.json() : null))
@@ -354,7 +356,7 @@ export function ProfileModal({
                           Licencia activa
                         </span>
                       )}
-                      {(planStatus.is_trial ||
+                      {isAdmin && (planStatus.is_trial ||
                         planStatus.plan === "semilla") && (
                         <a
                           href="https://terracoreapp.co/#precios"
@@ -370,21 +372,32 @@ export function ProfileModal({
                 </div>
               )}
 
+              {!canEditInfo && (
+                <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground bg-muted rounded-lg px-3 py-2.5">
+                  <Icon name="lock" size={13} />
+                  Solo el administrador puede modificar estos datos. Puedes actualizar tu documento de identidad.
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
                 <Field label="Nombre completo">
                   <input
-                    className={fldCls}
+                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
                     placeholder="Tu nombre completo"
                     value={profile.nombre}
-                    onChange={(e) => setF("nombre", e.target.value)}
+                    disabled={!canEditInfo}
+                    readOnly={!canEditInfo}
+                    onChange={(e) => canEditInfo && setF("nombre", e.target.value)}
                   />
                 </Field>
                 <Field label="Cargo">
                   <input
-                    className={fldCls}
+                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
                     placeholder="Capataz, Veterinario"
                     value={profile.cargo}
-                    onChange={(e) => setF("cargo", e.target.value)}
+                    disabled={!canEditInfo}
+                    readOnly={!canEditInfo}
+                    onChange={(e) => canEditInfo && setF("cargo", e.target.value)}
                   />
                 </Field>
                 <Field label="Correo electrónico">
@@ -392,16 +405,17 @@ export function ProfileModal({
                     <input
                       className={cn(
                         fldCls,
-                        !emailOk &&
-                          profile.correo.length > 0 &&
-                          "border-destructive",
+                        !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed",
+                        canEditInfo && !emailOk && profile.correo.length > 0 && "border-destructive",
                       )}
                       type="email"
                       placeholder="correo@terracore.co"
                       value={profile.correo}
-                      onChange={(e) => setF("correo", e.target.value)}
+                      disabled={!canEditInfo}
+                      readOnly={!canEditInfo}
+                      onChange={(e) => canEditInfo && setF("correo", e.target.value)}
                     />
-                    {!emailOk && profile.correo.length > 0 && (
+                    {canEditInfo && !emailOk && profile.correo.length > 0 && (
                       <span className="text-xs text-destructive-700">
                         Correo inválido.
                       </span>
@@ -410,10 +424,12 @@ export function ProfileModal({
                 </Field>
                 <Field label="Teléfono">
                   <input
-                    className={fldCls}
+                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
                     placeholder="+57 300 000 0000"
                     value={profile.telefono}
-                    onChange={(e) => setF("telefono", e.target.value)}
+                    disabled={!canEditInfo}
+                    readOnly={!canEditInfo}
+                    onChange={(e) => canEditInfo && setF("telefono", e.target.value)}
                   />
                 </Field>
                 <Field label="Documento de identidad">
@@ -443,26 +459,30 @@ export function ProfileModal({
               </Button>
               <Button
                 variant="primary"
-                disabled={!profile.nombre.trim() || !isDirty}
+                disabled={canEditInfo ? (!profile.nombre.trim() || !isDirty) : profile.documento === initialProfile?.documento}
                 onClick={async () => {
-                  if (!infoValid) return;
                   try {
-                    if (avatarFile || removingAvatar) {
-                      const fd = new FormData();
-                      if (avatarFile) fd.append("avatar", avatarFile);
-                      else fd.append("avatar", "");
-                      await fetchWithAuth("/api/v1/auth/users/me/", {
-                        method: "PATCH",
-                        body: fd,
+                    if (canEditInfo) {
+                      if (!infoValid) return;
+                      if (avatarFile || removingAvatar) {
+                        const fd = new FormData();
+                        if (avatarFile) fd.append("avatar", avatarFile);
+                        else fd.append("avatar", "");
+                        await fetchWithAuth("/api/v1/auth/users/me/", {
+                          method: "PATCH",
+                          body: fd,
+                        });
+                      }
+                      await updateMe({
+                        nombre: profile.nombre,
+                        correo: profile.correo,
+                        telefono: profile.telefono,
+                        cargo: profile.cargo,
+                        documento: profile.documento,
                       });
+                    } else {
+                      await updateMe({ documento: profile.documento });
                     }
-                    await updateMe({
-                      nombre: profile.nombre,
-                      correo: profile.correo,
-                      telefono: profile.telefono,
-                      cargo: profile.cargo,
-                      documento: profile.documento,
-                    });
                     onSave("Perfil actualizado correctamente");
                     onClose();
                   } catch (e) {
