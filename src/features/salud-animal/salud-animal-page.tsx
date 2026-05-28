@@ -279,9 +279,9 @@ function AlertasTab({
   historial,
   animals,
   onDetail,
-  onNew,
-  canWrite,
-  syncKey,
+  onNew: _onNew,
+  canWrite: _canWrite,
+  syncKey: _syncKey,
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
@@ -1386,6 +1386,7 @@ function TimePickerInput({ value, onChange, max, className }: { value: string; o
       const btn = minRef.current.querySelector(`[data-m="${selM}"]`) as HTMLElement | null
       btn?.scrollIntoView({ block: 'center' })
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const pick = (h: number | null, m: number | null) => {
@@ -1836,6 +1837,7 @@ function VacunaForm({
               quantity_used:  d.quantity_used === '' ? null : Number(d.quantity_used),
               is_expired:  false,
               is_due_soon: false,
+              can_edit:    true,
             })
           }
         >

@@ -26,30 +26,18 @@ export function useHerramientas() {
   }, [refetch])
 
   const create = async (h: Herramienta) => {
-    try {
-      await createHerramienta(h)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await createHerramienta(h)
+    await refetch()
   }
 
   const update = async (h: Herramienta) => {
-    try {
-      await updateHerramienta(h)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await updateHerramienta(h)
+    await refetch()
   }
 
   const remove = async (uuid: string) => {
-    try {
-      await deleteHerramienta(uuid)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await deleteHerramienta(uuid)
+    await refetch()
   }
 
   return { herramientas, loading, error, refetch, create, update, remove }

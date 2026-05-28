@@ -35,6 +35,7 @@ export function useSaludAnimal() {
         documento: String(u.documento ?? ''),
         direccion: String(u.direccion ?? ''),
         farm_name: String(u.farm_name ?? ''),
+        nit: String(u.nit ?? ''),
         avatar: (u.avatar as string | null) ?? null,
         activo: Boolean(u.is_active ?? true),
         ultimoAcceso: String(u.last_login ?? ''),

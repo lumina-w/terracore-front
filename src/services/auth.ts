@@ -265,7 +265,7 @@ export async function refreshAccessToken(): Promise<boolean> {
   try {
     const refresh = getToken('tc_refresh')
     if (!refresh) return false
-    const res = await fetch('/api/v1/auth/refresh/', {
+    const res = await fetch(`${BASE_URL}/auth/refresh/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
@@ -309,7 +309,7 @@ export async function changePassword(
   oldPassword: string,
   newPassword: string,
 ): Promise<{ detail: string }> {
-  const res = await fetchWithAuth('/api/v1/auth/users/me/change-password/', {
+  const res = await fetchWithAuth(`${BASE_URL}/auth/users/me/change-password/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

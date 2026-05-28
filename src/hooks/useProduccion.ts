@@ -26,39 +26,23 @@ export function useProduccion() {
   }, [refetch])
 
   const create = async (l: LoteProd) => {
-    try {
-      await createLote(l)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await createLote(l)
+    await refetch()
   }
 
   const update = async (l: LoteProd) => {
-    try {
-      await updateLote(l)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await updateLote(l)
+    await refetch()
   }
 
   const remove = async (uuid: string) => {
-    try {
-      await deleteLote(uuid)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await deleteLote(uuid)
+    await refetch()
   }
 
   const bulkDelete = async (uuids: string[]) => {
-    try {
-      await bulkDeleteLotes(uuids)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await bulkDeleteLotes(uuids)
+    await refetch()
   }
 
   return { lotes, loading, error, refetch, create, update, remove, bulkDelete }

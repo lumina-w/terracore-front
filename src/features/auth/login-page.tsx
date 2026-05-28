@@ -153,11 +153,11 @@ function FieldError({ msg }: { msg: string | undefined }) {
 }
 
 // Input filter helpers
-const filterName    = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s'\-.]/g, '')
-const filterPhone   = (v: string) => v.replace(/[^\d\s+()\-]/g, '')
+const filterName    = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s'.-]/g, '')
+const filterPhone   = (v: string) => v.replace(/[^\d\s+()-]/g, '')
 const filterDocId   = (v: string) => v.replace(/\D/g, '')
-const filterNitStr  = (v: string) => v.replace(/[^\d\-]/g, '')
-const filterLegal   = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\d\s.,()\-&]/g, '')
+const filterNitStr  = (v: string) => v.replace(/[^\d-]/g, '')
+const filterLegal   = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\d\s.,()&-]/g, '')
 
 function SsoDivider() {
   return (
@@ -503,7 +503,7 @@ export function LoginPage() {
     onboardingCargo.trim().length >= 2 &&
     onboardingDoc.length >= 4
 
-  const isValidOnboardingNit = (v: string) => /^[\d\-]{8,12}$/.test(v.trim())
+  const isValidOnboardingNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
   const onboardingStep2Valid =
     onboardingNombreLegal.trim().length >= 2 &&
@@ -529,7 +529,7 @@ export function LoginPage() {
     cargo.trim().length >= 2 &&
     documento.trim().length >= 4
 
-  const isValidNit = (v: string) => /^[\d\-]{8,12}$/.test(v.trim())
+  const isValidNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
   const step3Valid =
     isValidNit(nit) &&

@@ -33,5 +33,5 @@ export async function checkExportApproval(module: string): Promise<{ approved: b
 export async function consumeExportApproval(id: string): Promise<void> {
   try {
     await fetchWithAuth(`/api/v1/exports/${id}/consume/`, { method: 'POST' })
-  } catch {}
+  } catch { /* best-effort consume, ignore failures */ }
 }

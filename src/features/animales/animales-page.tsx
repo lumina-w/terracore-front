@@ -623,6 +623,8 @@ function ThSortable({
 }: ThSortableProps) {
   const isActive = sortKey === col;
   const open = openFilter === col;
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [filterRect, setFilterRect] = useState<DOMRect | null>(null);
   const hasFilter =
     filterKind &&
     ((filterKind === "text" && !!filterValue) ||
@@ -660,43 +662,39 @@ function ThSortable({
           </span>
         </button>
 
-        {filterKind && (() => {
-          const btnRef = useRef<HTMLButtonElement>(null);
-          const [filterRect, setFilterRect] = useState<DOMRect | null>(null);
-          return (
-            <>
-              <button
-                ref={btnRef}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null);
-                  setOpenFilter(open ? null : col);
-                }}
-                aria-label={`Filtrar ${label}`}
-                className={cn(
-                  "w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer",
-                  "transition-colors duration-[120ms]",
-                  hasFilter
-                    ? "text-accent bg-accent-100"
-                    : "text-muted-foreground hover:bg-border hover:text-foreground",
-                )}
-              >
-                <Icon name="filter" size={13} strokeWidth={1.8} />
-              </button>
-              {open && (
-                <FilterPopover
-                  colLabel={label}
-                  kind={filterKind}
-                  options={filterOpts}
-                  value={filterValue}
-                  rect={filterRect}
-                  onChange={(v) => onFilterChange(col, v)}
-                  onClose={() => setOpenFilter(null)}
-                />
+        {filterKind && (
+          <>
+            <button
+              ref={btnRef}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null);
+                setOpenFilter(open ? null : col);
+              }}
+              aria-label={`Filtrar ${label}`}
+              className={cn(
+                "w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer",
+                "transition-colors duration-[120ms]",
+                hasFilter
+                  ? "text-accent bg-accent-100"
+                  : "text-muted-foreground hover:bg-border hover:text-foreground",
               )}
-            </>
-          );
-        })()}
+            >
+              <Icon name="filter" size={13} strokeWidth={1.8} />
+            </button>
+            {open && (
+              <FilterPopover
+                colLabel={label}
+                kind={filterKind}
+                options={filterOpts}
+                value={filterValue}
+                rect={filterRect}
+                onChange={(v) => onFilterChange(col, v)}
+                onClose={() => setOpenFilter(null)}
+              />
+            )}
+          </>
+        )}
       </div>
     </th>
   );
@@ -1734,6 +1732,7 @@ function AnimalesContent() {
   useEffect(() => {
     if (searchParams.get('exclude_dead') === 'true') setCols(prev => ({ ...prev, salud: ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] }))
     if (searchParams.get('new_month') === 'true') setNewMonthFilter(true)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => { setPage(1) }, [query, colFilters])
