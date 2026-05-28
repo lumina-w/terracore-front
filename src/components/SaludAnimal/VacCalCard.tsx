@@ -14,7 +14,7 @@ export function VacCalCard({ animalNombre, vacuna, badge, onClick, compact }: Va
     overdue: { bg: 'bg-destructive-100', chip: 'bg-destructive-200 text-destructive-900', label: 'Vencida' },
     today:   { bg: 'bg-warning-100',     chip: 'bg-warning-200 text-warning-foreground',  label: 'Hoy' },
     soon:    { bg: 'bg-orange-50',        chip: 'bg-orange-100 text-orange-700',           label: 'Próxima' },
-    future:  { bg: 'bg-card',             chip: 'bg-muted text-muted-foreground',          label: '' },
+    future:  { bg: 'bg-yellow-50',          chip: 'bg-yellow-200 text-yellow-800',          label: 'Futura' },
   }[badge]
 
   return (

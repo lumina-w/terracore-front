@@ -123,9 +123,9 @@ export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props)
   }
 
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-3.5
+    <div className="flex flex-col items-center gap-3 px-5 py-3.5
                     border-t border-border bg-muted text-xs text-muted-foreground
-                    flex-wrap">
+                    sm:flex-row sm:justify-between sm:gap-4">
       {/* Page size */}
       <div className="flex items-center gap-2">
         <span>Mostrar</span>

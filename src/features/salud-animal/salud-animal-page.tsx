@@ -48,8 +48,10 @@ type ModalState =
   | { kind: "delete"; row: VacunaRecord };
 
 // ── Constants ─────────────────────────────────────────────────────────────
-const TODAY_ISO = new Date().toISOString().slice(0, 10);
-const TODAY = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00");
+const _n = new Date()
+const _pad = (n: number) => String(n).padStart(2, '0')
+const TODAY_ISO = `${_n.getFullYear()}-${_pad(_n.getMonth() + 1)}-${_pad(_n.getDate())}`
+const TODAY = new Date(TODAY_ISO + "T00:00:00");
 
 const VACUNAS = [
   "Aftosa + Brucella",
@@ -306,7 +308,7 @@ function AlertasTab({
     <CalendarioVacunaciones
       animals={animals}
       onAnimalDetail={onDetail}
-      syncKey={syncKey}
+      vaccineRecords={historial}
     />
   );
 
@@ -477,7 +479,7 @@ function HistorialTab({
   const thCls = "bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap";
 
   return (
-    <div className="flex flex-col gap-4 h-full">
+    <div className="flex flex-col gap-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full shrink-0">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -522,7 +524,7 @@ function HistorialTab({
           </p>
 
           {/* Mobile cards */}
-          <div className="lg:hidden space-y-3 overflow-y-auto flex-1">
+          <div className="lg:hidden space-y-3">
             {filtered.length === 0 ? (
               <div className="py-16 text-center text-sm text-muted-foreground">
                 <p className="text-base font-semibold mb-1">Sin resultados</p>
@@ -1066,7 +1068,7 @@ function PorAnimalTab({
   }
 
   return (
-    <div className="flex flex-col gap-4 h-full">
+    <div className="flex flex-col gap-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full shrink-0">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -1095,7 +1097,7 @@ function PorAnimalTab({
         </div>
       </div>
       {/* Mobile cards */}
-      <div className="lg:hidden space-y-3 overflow-y-auto flex-1">
+      <div className="lg:hidden space-y-3">
         {filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
@@ -1141,8 +1143,8 @@ function PorAnimalTab({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-auto flex-1 min-h-0">
+      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
               <tr>
@@ -1334,6 +1336,115 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
                 </button>
               )
             )}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
+// ── TimePickerInput ───────────────────────────────────────────────────────
+function TimePickerInput({ value, onChange, max, className }: { value: string; onChange: (v: string) => void; max?: string; className?: string }) {
+  const [open, setOpen]   = useState(false)
+  const triggerRef        = useRef<HTMLButtonElement>(null)
+  const [rect, setRect]   = useState<DOMRect | null>(null)
+  const hourRef           = useRef<HTMLDivElement>(null)
+  const minRef            = useRef<HTMLDivElement>(null)
+
+  const [selH, selM] = value ? value.split(':').map(Number) : [null, null]
+  const display = value || ''
+
+  const maxH = max ? Number(max.split(':')[0]) : 23
+  const maxM = max ? Number(max.split(':')[1]) : 59
+
+  const isHourDisabled  = (h: number) => max != null && h > maxH
+  const isMinDisabled   = (h: number | null, m: number) => max != null && h != null && h === maxH && m > maxM
+
+  const openPicker = () => {
+    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-tp-drop]') && !(e.target as Element)?.closest('[data-tp-trigger]'))
+        setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    if (selH != null && hourRef.current) {
+      const btn = hourRef.current.querySelector(`[data-h="${selH}"]`) as HTMLElement | null
+      btn?.scrollIntoView({ block: 'center' })
+    }
+    if (selM != null && minRef.current) {
+      const btn = minRef.current.querySelector(`[data-m="${selM}"]`) as HTMLElement | null
+      btn?.scrollIntoView({ block: 'center' })
+    }
+  }, [open])
+
+  const pick = (h: number | null, m: number | null) => {
+    const newH = h ?? selH ?? 0
+    const newM = m ?? selM ?? 0
+    onChange(`${String(newH).padStart(2,'0')}:${String(newM).padStart(2,'0')}`)
+  }
+
+  const itemCls = (selected: boolean, disabled: boolean) => cn(
+    'w-full text-center text-xs py-1.5 rounded transition-colors duration-[80ms] select-none',
+    selected && 'bg-primary text-primary-foreground font-semibold',
+    !selected && !disabled && 'text-foreground hover:bg-muted cursor-pointer',
+    disabled && 'text-muted-foreground/30 cursor-not-allowed',
+  )
+
+  return (
+    <div className={cn("relative", className)}>
+      <button type="button" ref={triggerRef} data-tp-trigger=""
+        onClick={open ? () => setOpen(false) : openPicker}
+        className={cn(
+          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          open && 'border-primary ring-[3px] ring-ring',
+        )}
+      >
+        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>{display || 'HH:MM'}</span>
+        <Icon name="clock" size={15} className="text-muted-foreground shrink-0" />
+      </button>
+      {open && rect && createPortal(
+        <div data-tp-drop=""
+          style={{ position: 'fixed', top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - 168), width: 160, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up">
+          <div className="flex border-b border-border">
+            <div className="flex-1 text-center text-[11px] font-semibold text-muted-foreground py-1.5 border-r border-border select-none">HH</div>
+            <div className="flex-1 text-center text-[11px] font-semibold text-muted-foreground py-1.5 select-none">MM</div>
+          </div>
+          <div className="flex" style={{ height: 180 }}>
+            <div ref={hourRef} className="flex-1 overflow-y-auto border-r border-border px-1 py-1 scrollbar-thin">
+              {Array.from({ length: 24 }, (_, h) => (
+                <button key={h} type="button" data-h={h}
+                  disabled={isHourDisabled(h)}
+                  onMouseDown={() => !isHourDisabled(h) && pick(h, null)}
+                  className={itemCls(selH === h, isHourDisabled(h))}
+                >
+                  {String(h).padStart(2,'0')}
+                </button>
+              ))}
+            </div>
+            <div ref={minRef} className="flex-1 overflow-y-auto px-1 py-1 scrollbar-thin">
+              {Array.from({ length: 60 }, (_, m) => (
+                <button key={m} type="button" data-m={m}
+                  disabled={isMinDisabled(selH, m)}
+                  onMouseDown={() => !isMinDisabled(selH, m) && pick(null, m)}
+                  className={itemCls(selM === m, isMinDisabled(selH, m))}
+                >
+                  {String(m).padStart(2,'0')}
+                </button>
+              ))}
+            </div>
           </div>
         </div>,
         document.body,
@@ -1639,13 +1750,22 @@ function VacunaForm({
           const fFecha = row("Fecha y hora aplicada",
             <div className="flex gap-2">
               <div className="flex-1">
-                <DatePickerInput value={d.aplicada} onChange={v => set('aplicada', v)} max={TODAY_ISO} />
+                <DatePickerInput value={d.aplicada} onChange={v => {
+                  set('aplicada', v)
+                  if (v === TODAY_ISO) {
+                    const nowTime = new Date().toTimeString().slice(0, 5)
+                    if (d.aplicadaHora > nowTime) set('aplicadaHora', nowTime)
+                  }
+                }} max={TODAY_ISO} />
               </div>
-              <input
-                type="time"
+              <TimePickerInput
                 value={d.aplicadaHora}
-                onChange={e => set('aplicadaHora', e.target.value)}
-                className={cn(fldCls, 'w-28 shrink-0')}
+                max={d.aplicada === TODAY_ISO ? new Date().toTimeString().slice(0, 5) : undefined}
+                onChange={val => {
+                  const nowTime = new Date().toTimeString().slice(0, 5)
+                  set('aplicadaHora', d.aplicada === TODAY_ISO && val > nowTime ? nowTime : val)
+                }}
+                className="w-28 shrink-0"
               />
             </div>, true)
 
@@ -1807,8 +1927,8 @@ function SaludContent() {
       <AlertStrip historial={data} />
 
       {/* ── Sticky tabs + content ─────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-8 px-4 md:px-8 pb-4 md:pb-8 flex flex-col h-[calc(100svh-3.5rem)] overflow-hidden">
-        <div className="flex border-b border-border mb-6 overflow-x-auto shrink-0">
+      <div className="flex flex-col gap-4">
+        <div className="flex border-b border-border overflow-x-auto">
           <button
             className={tabCls("alertas")}
             onClick={() => setTab("alertas")}
@@ -1834,18 +1954,16 @@ function SaludContent() {
           </button>
         </div>
 
-        <div key={tab} className="animate-tc-fade-up flex-1 min-h-0 overflow-hidden">
+        <div key={tab} className="animate-tc-fade-up">
           {tab === "alertas" && (
-            <div className="h-full overflow-y-auto">
-              <AlertasTab
-                historial={data}
-                animals={animales}
-                onDetail={(a) => setDetailAnimal(a)}
-                onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
-                canWrite={canWrite}
-                syncKey={calSyncKey}
-              />
-            </div>
+            <AlertasTab
+              historial={data}
+              animals={animales}
+              onDetail={(a) => setDetailAnimal(a)}
+              onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
+              canWrite={canWrite}
+              syncKey={calSyncKey}
+            />
           )}
           {tab === "historial" && (
             <HistorialTab

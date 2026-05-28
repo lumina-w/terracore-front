@@ -621,7 +621,7 @@ function HerramientasContent() {
       </div>
 
       {/* ── Sticky search + table ──────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      <div className="flex flex-col gap-4">
       {/* Search + actions */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[400px]">
@@ -764,8 +764,8 @@ function HerramientasContent() {
       </div>
 
       {/* Table — hidden on mobile */}
-      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-auto flex-1 min-h-0">
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
               <tr>

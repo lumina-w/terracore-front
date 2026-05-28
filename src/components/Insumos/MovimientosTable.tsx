@@ -3,11 +3,11 @@
  *
  * Action column rules:
  *   Invertir  — always active for admin
- *             — active for operator only within the first 10 min
- *             — disabled (grayed, tooltip) for operator after 10 min
+ *             — active for operator only within the first 10 min AND if they created the movement
+ *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
  *   Borrar    — always active for admin
- *             — active for operator only within the first 10 min
- *             — disabled (grayed, tooltip) for operator after 10 min
+ *             — active for operator only within the first 10 min AND if they created the movement
+ *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
 import type { ReactNode } from 'react'
 import { Icon } from '@/components/ui/icon'
@@ -32,6 +32,12 @@ function isInEditWindow(m: GlobalMovement): boolean {
   return Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS
 }
 
+function isOwnMovement(m: GlobalMovement, currentUserName: string | null): boolean {
+  if (!currentUserName) return false
+  const movUser = m.userName ?? m.userFullName ?? ''
+  return movUser.toLowerCase() === currentUserName.toLowerCase()
+}
+
 // ── desktop td helpers ────────────────────────────────────────────────────────
 
 function TipoBadge({ tipo }: { tipo: 'entrada' | 'salida' }) {
@@ -51,18 +57,27 @@ function TipoBadge({ tipo }: { tipo: 'entrada' | 'salida' }) {
 interface ActionBtnsProps {
   m: GlobalMovement
   isAdmin: boolean
+  currentUserName: string | null
   deletingId: string | null
   onInvert: (m: GlobalMovement) => void
   onDelete: (m: GlobalMovement) => void
   size?: 'sm' | 'lg'
 }
 
-function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }: ActionBtnsProps) {
-  const canInvert    = isAdmin || isInEditWindow(m)
-  const canDelete    = isAdmin || isInEditWindow(m)
+function getDisabledTip(m: GlobalMovement, currentUserName: string | null): string {
+  if (!isOwnMovement(m, currentUserName)) return 'Solo el creador puede modificar este movimiento'
+  return 'Ventana de edición cerrada'
+}
+
+function ActionBtns({ m, isAdmin, currentUserName, deletingId, onInvert, onDelete, size = 'lg' }: ActionBtnsProps) {
+  const own          = isOwnMovement(m, currentUserName)
+  const inWindow     = isInEditWindow(m)
+  const canInvert    = isAdmin || (own && inWindow)
+  const canDelete    = isAdmin || (own && inWindow)
   const isDeleting   = deletingId === m.id
   const btnSize      = size === 'sm' ? 'w-[26px] h-[26px]' : 'w-[30px] h-[30px]'
   const iconSize     = size === 'sm' ? 12 : 14
+  const disabledTip  = getDisabledTip(m, currentUserName)
 
   return (
     <>
@@ -81,7 +96,7 @@ function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }:
           <Icon name="arrow-left-right" size={iconSize} />
         </button>
       ) : (
-        <TooltipWrap tip="Ventana de edición cerrada">
+        <TooltipWrap tip={disabledTip}>
           <span
             className={cn(
               btnSize,
@@ -113,7 +128,7 @@ function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }:
           }
         </button>
       ) : (
-        <TooltipWrap tip="Ventana de edición cerrada">
+        <TooltipWrap tip={disabledTip}>
           <span
             className={cn(
               btnSize,
@@ -137,6 +152,7 @@ export interface MovimientosTableProps {
   /** Total after filtering (used to show empty-state message) */
   filteredCount: number
   isAdmin: boolean
+  currentUserName: string | null
   deletingId: string | null
   fmtDateTime: (iso: string) => string
   onInvert: (m: GlobalMovement) => void
@@ -147,6 +163,7 @@ export function MovimientosTable({
   paginated,
   filteredCount,
   isAdmin,
+  currentUserName,
   deletingId,
   fmtDateTime,
   onInvert,
@@ -203,6 +220,7 @@ export function MovimientosTable({
                 <ActionBtns
                   m={m}
                   isAdmin={isAdmin}
+                  currentUserName={currentUserName}
                   deletingId={deletingId}
                   onInvert={onInvert}
                   onDelete={onDelete}
@@ -226,6 +244,7 @@ export function MovimientosMobileCards({
   paginated,
   filteredCount,
   isAdmin,
+  currentUserName,
   deletingId,
   fmtDateTime,
   onInvert,
@@ -275,7 +294,7 @@ export function MovimientosMobileCards({
           {/* Action buttons */}
           <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-border">
             {/* Invertir — conditional */}
-            {isAdmin || isInEditWindow(m) ? (
+            {isAdmin || (isOwnMovement(m, currentUserName) && isInEditWindow(m)) ? (
               <button
                 onClick={() => onInvert(m)}
                 className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
@@ -283,7 +302,7 @@ export function MovimientosMobileCards({
                 <Icon name="arrow-left-right" size={12} /> Invertir
               </button>
             ) : (
-              <TooltipWrap tip="Ventana de edición cerrada">
+              <TooltipWrap tip={getDisabledTip(m, currentUserName)}>
                 <span className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
                   <Icon name="arrow-left-right" size={12} /> Invertir
                 </span>
@@ -291,7 +310,7 @@ export function MovimientosMobileCards({
             )}
 
             {/* Borrar — conditional */}
-            {isAdmin || isInEditWindow(m) ? (
+            {isAdmin || (isOwnMovement(m, currentUserName) && isInEditWindow(m)) ? (
               <button
                 disabled={deletingId === m.id}
                 onClick={() => onDelete(m)}
@@ -304,7 +323,7 @@ export function MovimientosMobileCards({
                 Eliminar
               </button>
             ) : (
-              <TooltipWrap tip="Ventana de edición cerrada">
+              <TooltipWrap tip={getDisabledTip(m, currentUserName)}>
                 <span className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
                   <Icon name="trash-2" size={12} />
                   Eliminar

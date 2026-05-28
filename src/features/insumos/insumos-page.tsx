@@ -997,7 +997,7 @@ function DeleteInsumoModal({ row, onCancel, onConfirm }: {
 
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
-  const { isAdmin } = useRole()
+  const { isAdmin, currentUserName } = useRole()
   const [movements, setMovements]   = useState<GlobalMovement[]>([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
@@ -1126,7 +1126,7 @@ function MovimientosTab() {
   if (error)   return <p className="text-sm text-destructive py-6">{error}</p>
 
   return (
-    <div className="flex flex-col gap-3 flex-1 min-h-0">
+    <div className="flex flex-col gap-3">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
       <div className="flex items-center justify-between gap-3">
         <div>
@@ -1140,8 +1140,9 @@ function MovimientosTab() {
           </p>
         </div>
         <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
-          disabled={!hasFilter} onClick={() => setCols({})}>
-          <span className="hidden sm:inline">Limpiar filtros</span>
+          disabled={!hasFilter} onClick={() => setCols({})}
+          className="hidden sm:inline-flex">
+          <span>Limpiar filtros</span>
         </Button>
       </div>
 
@@ -1149,8 +1150,8 @@ function MovimientosTab() {
         ? <p className="text-sm text-muted-foreground italic py-6 text-center">Sin movimientos registrados.</p>
         : <>
           {/* Desktop */}
-          <div className="hidden sm:flex sm:flex-col border border-border rounded-lg overflow-hidden flex-1">
-            <div className="overflow-auto flex-1">
+          <div className="hidden sm:block border border-border rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr>
@@ -1170,6 +1171,7 @@ function MovimientosTab() {
                   paginated={paginated}
                   filteredCount={filtered.length}
                   isAdmin={isAdmin}
+                  currentUserName={currentUserName}
                   deletingId={deletingId}
                   fmtDateTime={fmtDateTime}
                   onInvert={setConfirmInvert}
@@ -1188,6 +1190,7 @@ function MovimientosTab() {
               paginated={paginated}
               filteredCount={filtered.length}
               isAdmin={isAdmin}
+              currentUserName={currentUserName}
               deletingId={deletingId}
               fmtDateTime={fmtDateTime}
               onInvert={setConfirmInvert}
@@ -1439,7 +1442,7 @@ function InsumosContent() {
       </div>
 
       {activeTab === 'movimientos' && (
-        <div key="movimientos" className="animate-tc-fade-up flex-1 min-h-0 flex flex-col">
+        <div key="movimientos" className="animate-tc-fade-up flex flex-col">
           <MovimientosTab />
         </div>
       )}
@@ -1448,7 +1451,7 @@ function InsumosContent() {
       {/* ── Summary cards ──────────────────────────────────────────────── */}
       <SuppliesSummaryCards insumos={data} loading={false} />
       {/* ── Sticky search + table ─────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background -mx-4 lg:-mx-6 px-4 lg:px-6 pb-4 lg:pb-6 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      <div className="flex flex-col gap-4">
       {/* ── Search + actions ───────────────────────────────────────────── */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
@@ -1678,7 +1681,7 @@ function InsumosContent() {
       </div>
 
       {/* ── Desktop table (lg+) ────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         {filtered.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
             {data.length === 0 ? (
@@ -1702,7 +1705,7 @@ function InsumosContent() {
             )}
           </div>
         ) : (
-          <div className="overflow-auto flex-1 min-h-0">
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 z-[35]">
                 <tr>

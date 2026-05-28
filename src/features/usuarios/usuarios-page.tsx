@@ -13,6 +13,7 @@ import { sendResetPassword } from "@/features/usuarios/usuariosService";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { useRole } from "@/hooks/useRole";
+import { useTenantStatus } from "@/hooks/useTenantStatus";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = "Administrador" | "Operario" | "Colaborador";
@@ -305,6 +306,7 @@ function UsuarioForm({
   onSave,
   now,
   isSelf = false,
+  noColaborador = false,
 }: {
   title: string;
   sub: string;
@@ -313,6 +315,7 @@ function UsuarioForm({
   onSave: (u: Usuario) => void;
   now: Date;
   isSelf?: boolean;
+  noColaborador?: boolean;
 }) {
   const [d, setD] = useState<UsuarioDraft>(
     () =>
@@ -359,49 +362,93 @@ function UsuarioForm({
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {/* Fila 1: ID | Nombre */}
+          {/* Row 1: ID | Cargo */}
           <Field label="ID" required>
             <input
-              className={cn(
-                fldCls,
-                "bg-muted text-muted-foreground cursor-not-allowed font-mono",
-              )}
+              className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed font-mono")}
               value={d.id}
               disabled
               readOnly
             />
           </Field>
-
-          <Field label="Nombre completo" required>
+          <Field label="Cargo en la finca">
             <input
               className={fldCls}
-              placeholder="Ej. Carlos Mejía"
-              value={d.nombre}
-              onChange={(e) => set("nombre", e.target.value)}
+              placeholder="Ej. Veterinario, Gerente General"
+              value={d.cargo}
+              onChange={(e) => set("cargo", e.target.value)}
             />
           </Field>
 
-          {/* Fila 2: Correo | Teléfono */}
+          {/* Row 2: Nombre completo (2 cols) */}
+          <div className="col-span-2">
+            <Field label="Nombre completo" required>
+              <input
+                className={fldCls}
+                placeholder="Ej. Carlos Mejía"
+                value={d.nombre}
+                onChange={(e) => set("nombre", e.target.value)}
+              />
+            </Field>
+          </div>
+
+          {/* Row 3: Rol | Estado */}
+          <Field label="Rol" required>
+            <div className="flex flex-col gap-1.5">
+              {isSelf ? (
+                <input
+                  className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed")}
+                  value={d.rol}
+                  disabled
+                  readOnly
+                />
+              ) : (
+                <DropSelect
+                  value={d.rol}
+                  onChange={(v) => set("rol", v as Rol)}
+                  options={ROLES.filter(r => !noColaborador || r !== 'Colaborador').map(r => ({ value: r, label: r }))}
+                />
+              )}
+              <span className="text-xs text-muted-foreground">
+                {isSelf ? "No puedes cambiar tu propio rol." : ROLE_DESCRIPTIONS[d.rol as Rol]}
+              </span>
+            </div>
+          </Field>
+          <Field label="Estado" required>
+            {isSelf ? (
+              <input
+                className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed")}
+                value={d.activo ? "Activo" : "Inactivo"}
+                disabled
+                readOnly
+              />
+            ) : (
+              <DropSelect
+                value={d.activo ? "1" : "0"}
+                onChange={(v) => set("activo", v === "1")}
+                options={[
+                  { value: "1", label: "Activo" },
+                  { value: "0", label: "Inactivo" },
+                ]}
+              />
+            )}
+          </Field>
+
+          {/* Row 4: Correo | Teléfono */}
           <Field label="Correo electrónico" required>
             <div className="flex flex-col gap-1">
               <input
-                className={cn(
-                  fldCls,
-                  !emailOk && d.correo.length > 0 && "border-destructive",
-                )}
+                className={cn(fldCls, !emailOk && d.correo.length > 0 && "border-destructive")}
                 type="email"
                 placeholder="usuario@terracore.co"
                 value={d.correo}
                 onChange={(e) => set("correo", e.target.value)}
               />
               {!emailOk && d.correo.length > 0 && (
-                <span className="text-xs text-destructive-700">
-                  Correo inválido.
-                </span>
+                <span className="text-xs text-destructive-700">Correo inválido.</span>
               )}
             </div>
           </Field>
-
           <Field label="Teléfono">
             <input
               className={fldCls}
@@ -411,76 +458,7 @@ function UsuarioForm({
             />
           </Field>
 
-          {/* Fila 3: Cargo */}
-          <div className="col-span-2">
-            <Field label="Cargo en la finca">
-              <input
-                className={fldCls}
-                placeholder="Ej. Veterinario, Gerente General, Obrero"
-                value={d.cargo}
-                onChange={(e) => set("cargo", e.target.value)}
-              />
-            </Field>
-          </div>
-
-          {/* Fila 4: Rol | Estado */}
-          <Field label="Rol" required>
-            <div className="flex flex-col gap-1.5">
-              <div className="relative">
-                <select
-                  value={d.rol}
-                  onChange={(e) => set("rol", e.target.value as Rol)}
-                  disabled={isSelf}
-                  className={cn(
-                    fldCls,
-                    "appearance-none pr-8",
-                    isSelf
-                      ? "bg-muted text-muted-foreground cursor-not-allowed"
-                      : "cursor-pointer",
-                  )}
-                >
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  <Icon name="chevron-down" size={14} />
-                </span>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {isSelf
-                  ? "No puedes cambiar tu propio rol."
-                  : ROLE_DESCRIPTIONS[d.rol]}
-              </span>
-            </div>
-          </Field>
-
-          <Field label="Estado" required>
-            <div className="relative">
-              <select
-                value={d.activo ? "1" : "0"}
-                onChange={(e) => set("activo", e.target.value === "1")}
-                disabled={isSelf}
-                className={cn(
-                  fldCls,
-                  "appearance-none pr-8",
-                  isSelf
-                    ? "bg-muted text-muted-foreground cursor-not-allowed"
-                    : "cursor-pointer",
-                )}
-              >
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-              </select>
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                <Icon name="chevron-down" size={14} />
-              </span>
-            </div>
-          </Field>
-
-          {/* Fila 4: Fecha de ingreso | Último acceso */}
+          {/* Row 5: Fecha ingreso | Último acceso */}
           <Field label="Fecha de ingreso" required>
             <input
               className={fldCls}
@@ -490,13 +468,9 @@ function UsuarioForm({
               onChange={(e) => set("ingreso", e.target.value)}
             />
           </Field>
-
           <Field label="Último acceso">
             <input
-              className={cn(
-                fldCls,
-                "bg-muted text-muted-foreground cursor-not-allowed",
-              )}
+              className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed")}
               disabled
               value={ua ? ua.abs : "—"}
               readOnly
@@ -528,10 +502,12 @@ function InviteForm({
   existingIds,
   onCancel,
   onSave,
+  noColaborador = false,
 }: {
   existingIds: string[];
   onCancel: () => void;
   onSave: (u: Usuario) => void;
+  noColaborador?: boolean;
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds]);
   const [d, setD] = useState({
@@ -560,32 +536,27 @@ function InviteForm({
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+          {/* Row 1: ID | Rol */}
           <Field label="ID" required>
             <input
-              className={cn(
-                fldCls,
-                "bg-muted text-muted-foreground cursor-not-allowed font-mono",
-              )}
+              className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed font-mono")}
               value={autoId}
               disabled
               readOnly
             />
           </Field>
-          <Field label="Estado" required>
-            <div className="relative">
-              <select
-                value={d.activo ? "1" : "0"}
-                onChange={(e) => set("activo", e.target.value === "1")}
-                className={cn(fldCls, "appearance-none pr-8 cursor-pointer")}
-              >
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-              </select>
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                <Icon name="chevron-down" size={14} />
-              </span>
+          <Field label="Rol" required>
+            <div className="flex flex-col gap-1.5">
+              <DropSelect
+                value={d.rol}
+                onChange={(v) => set("rol", v as Rol)}
+                options={ROLES.filter(r => !noColaborador || r !== 'Colaborador').map(r => ({ value: r, label: r }))}
+              />
+              <span className="text-xs text-muted-foreground">{INVITE_ROLE_DESCRIPTIONS[d.rol]}</span>
             </div>
           </Field>
+
+          {/* Row 2: Nombre completo (2 cols) */}
           <div className="col-span-2">
             <Field label="Nombre completo" required>
               <input
@@ -596,32 +567,39 @@ function InviteForm({
               />
             </Field>
           </div>
-          <div className="col-span-2">
-            <Field label="Cargo en la finca">
-              <input
-                className={fldCls}
-                placeholder="Ej. Veterinario, Gerente General, Obrero"
-                value={d.cargo}
-                onChange={(e) => set("cargo", e.target.value)}
-              />
-            </Field>
-          </div>
+
+          {/* Row 3: Cargo | Estado */}
+          <Field label="Cargo en la finca">
+            <input
+              className={fldCls}
+              placeholder="Ej. Veterinario, Gerente"
+              value={d.cargo}
+              onChange={(e) => set("cargo", e.target.value)}
+            />
+          </Field>
+          <Field label="Estado" required>
+            <DropSelect
+              value={d.activo ? "1" : "0"}
+              onChange={(v) => set("activo", v === "1")}
+              options={[
+                { value: "1", label: "Activo" },
+                { value: "0", label: "Inactivo" },
+              ]}
+            />
+          </Field>
+
+          {/* Row 4: Correo | Teléfono */}
           <Field label="Correo electrónico" required>
             <div className="flex flex-col gap-1">
               <input
-                className={cn(
-                  fldCls,
-                  !emailOk && d.correo.length > 0 && "border-destructive",
-                )}
+                className={cn(fldCls, !emailOk && d.correo.length > 0 && "border-destructive")}
                 type="email"
                 placeholder="usuario@terracore.co"
                 value={d.correo}
                 onChange={(e) => set("correo", e.target.value)}
               />
               {!emailOk && d.correo.length > 0 && (
-                <span className="text-xs text-destructive-700">
-                  Correo inválido.
-                </span>
+                <span className="text-xs text-destructive-700">Correo inválido.</span>
               )}
             </div>
           </Field>
@@ -633,34 +611,8 @@ function InviteForm({
               onChange={(e) => set("telefono", e.target.value)}
             />
           </Field>
-          <div className="col-span-2">
-            <Field label="Rol" required>
-              <div className="flex flex-col gap-1.5">
-                <div className="relative">
-                  <select
-                    value={d.rol}
-                    onChange={(e) => set("rol", e.target.value as Rol)}
-                    className={cn(
-                      fldCls,
-                      "appearance-none pr-8 cursor-pointer",
-                    )}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-                    <Icon name="chevron-down" size={14} />
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  {INVITE_ROLE_DESCRIPTIONS[d.rol]}
-                </span>
-              </div>
-            </Field>
-          </div>
+
+          {/* Row 5: Fecha de ingreso | Último acceso */}
           <Field label="Fecha de ingreso" required>
             <input
               className={fldCls}
@@ -672,10 +624,7 @@ function InviteForm({
           </Field>
           <Field label="Último acceso">
             <input
-              className={cn(
-                fldCls,
-                "bg-muted text-muted-foreground cursor-not-allowed",
-              )}
+              className={cn(fldCls, "bg-muted text-muted-foreground cursor-not-allowed")}
               disabled
               value="—"
               readOnly
@@ -725,10 +674,12 @@ function ChangeRoleForm({
   row,
   onCancel,
   onSave,
+  noColaborador = false,
 }: {
   row: Usuario;
   onCancel: () => void;
   onSave: (u: Usuario) => void;
+  noColaborador?: boolean;
 }) {
   const [rol, setRol] = useState<Rol>(row.rol);
   const changed = rol !== row.rol;
@@ -744,7 +695,7 @@ function ChangeRoleForm({
         </p>
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1 space-y-2.5">
-        {ROLES.map((r) => (
+        {ROLES.filter(r => !noColaborador || r !== 'Colaborador').map((r) => (
           <label
             key={r}
             className={cn(
@@ -789,41 +740,64 @@ function ChangeRoleForm({
   );
 }
 
-// ── SelectNative ───────────────────────────────────────────────────────────
-function SelectNative({
-  value,
-  onChange,
-  options,
-  className,
-}: {
+
+// ── DropSelect ─────────────────────────────────────────────────────────────
+function DropSelect({ value, onChange, options }: {
   value: string;
   onChange: (v: string) => void;
-  options: Array<{ label: string; value: string }>;
-  className?: string;
+  options: Array<{ value: string; label: string }>;
 }) {
+  const [open, setOpen] = useState(false)
+  const triggerRef      = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const selected        = options.find(o => o.value === value)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-ds-drop]') && !(e.target as Element)?.closest('[data-ds-trigger]'))
+        setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
   return (
     <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+      <button type="button" ref={triggerRef} data-ds-trigger=""
+        onClick={() => {
+          setRect(triggerRef.current?.getBoundingClientRect() ?? null)
+          setOpen(v => !v)
+        }}
         className={cn(
-          "appearance-none w-full pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer",
-          "focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring",
-          "transition-[border-color,box-shadow] duration-[120ms]",
-          className,
+          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          open && 'border-primary ring-[3px] ring-ring',
         )}
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
+        <span className="text-foreground">{selected?.label ?? '—'}</span>
+        <Icon name="chevron-down" size={14} className="text-muted-foreground shrink-0" />
+      </button>
+      {open && rect && createPortal(
+        <div data-ds-drop=""
+          style={{ position: 'fixed', top: rect.bottom + 4, left: Math.min(rect.left, window.innerWidth - rect.width - 8), width: rect.width, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up">
+          {options.map(o => (
+            <button key={o.value} type="button"
+              onMouseDown={() => { onChange(o.value); setOpen(false) }}
+              className={cn(
+                'w-full text-left px-3 py-2 text-sm transition-colors duration-[80ms]',
+                o.value === value ? 'bg-primary text-primary-foreground font-semibold' : 'text-foreground hover:bg-muted',
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
-  );
+  )
 }
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
@@ -1167,6 +1141,8 @@ function CredentialsReveal({
 function UsuariosContent() {
   const { isAdmin } = useRole();
   const { isBlocked } = useTrialGuard();
+  const planStatus = useTenantStatus();
+  const noColaborador = planStatus?.plan === 'trial' || planStatus?.plan === 'semilla';
   const [blockModal, setBlockModal] = useState(false);
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -1383,13 +1359,13 @@ function UsuariosContent() {
       onClick: () =>
         setRolFilter(rolFilter === "Operario" ? "all" : "Operario"),
     },
-    {
+    ...(!noColaborador ? [{
       label: "Colaborador(es)",
       count: kpis.lect,
       active: rolFilter === "Colaborador",
       onClick: () =>
         setRolFilter(rolFilter === "Colaborador" ? "all" : "Colaborador"),
-    },
+    }] : []),
   ];
 
   return (
@@ -1452,7 +1428,7 @@ function UsuariosContent() {
       </div>
 
       {/* ── Sticky search + table ─────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+      <div className="flex flex-col gap-4">
       {/* Search + actions */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[500px]">
@@ -1483,32 +1459,6 @@ function UsuariosContent() {
           >
             <span className="hidden sm:inline">Invitar usuario</span>
           </Button>
-        </div>
-      </div>
-      {/* Role + status filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-[200px]">
-          <SelectNative
-            value={rolFilter}
-            onChange={setRolFilter}
-            className="h-9"
-            options={[
-              { value: "all", label: "Todos los roles" },
-              ...ROLES.map((r) => ({ value: r, label: r })),
-            ]}
-          />
-        </div>
-        <div className="w-[200px]">
-          <SelectNative
-            value={estadoFilter}
-            onChange={setEstado}
-            className="h-9"
-            options={[
-              { value: "all", label: "Todos los estados" },
-              { value: "activo", label: "Activos" },
-              { value: "inactivo", label: "Inactivos" },
-            ]}
-          />
         </div>
       </div>
 
@@ -1595,8 +1545,8 @@ function UsuariosContent() {
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:flex md:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-auto flex-1 min-h-0">
+      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
               <tr>
@@ -1783,6 +1733,7 @@ function UsuariosContent() {
               {modal.kind === "new" && (
                 <InviteForm
                   existingIds={data.map((r) => r.id)}
+                  noColaborador={noColaborador}
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {
@@ -1808,6 +1759,7 @@ function UsuariosContent() {
                   sub="Modifica los datos del usuario."
                   initial={modal.row}
                   isSelf={modal.row._uuid === getCurrentUserUuid()}
+                  noColaborador={noColaborador}
                   onCancel={() => setModal(null)}
                   now={now}
                   onSave={async (u) => {
@@ -1827,6 +1779,7 @@ function UsuariosContent() {
               {modal.kind === "rol" && (
                 <ChangeRoleForm
                   row={modal.row}
+                  noColaborador={noColaborador}
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {

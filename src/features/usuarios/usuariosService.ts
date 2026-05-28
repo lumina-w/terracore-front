@@ -31,6 +31,7 @@ export function fromBackend(b: BackendUser): Usuario {
     documento:    b.documento ?? '',
     direccion:    b.direccion ?? '',
     farm_name:    b.farm_name ?? '',
+    nit:          b.nit ?? '',
     avatar:       b.avatar ?? null,
     activo:       b.is_active,
     ultimoAcceso: b.last_login ?? '',
@@ -75,6 +76,7 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
   if (u.documento !== undefined) body.documento = u.documento
   if (u.direccion !== undefined) body.direccion = u.direccion
   if (u.farm_name !== undefined) body.farm_name = u.farm_name
+  if (u.nit       !== undefined) body.nit       = u.nit
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

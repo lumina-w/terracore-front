@@ -1715,7 +1715,7 @@ function ProduccionContent() {
             <Icon name="chevron-down" size={13} className={cn('transition-transform duration-200', cardsOpen && 'rotate-180')} />
           </button>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <KpiCard
             headline={fmtQty(totalCurrentMonth)}
             description="Producción este mes"
@@ -1865,7 +1865,7 @@ function ProduccionContent() {
         </div>
 
         {/* Table area */}
-        <div className="sticky top-0 z-20 bg-background -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 pb-4 md:pb-6 lg:pb-8 flex flex-col gap-4 h-[calc(100svh-3.5rem)] overflow-hidden">
+        <div className="flex flex-col gap-4">
 
       {/* Search + actions bar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
@@ -2021,7 +2021,7 @@ function ProduccionContent() {
       </div>
 
       {/* Mobile card list */}
-      <div className="lg:hidden flex-1 min-h-0 overflow-auto grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
+      <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
         {filtered.length === 0 && (
           <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
@@ -2093,8 +2093,8 @@ function ProduccionContent() {
       </div>
 
       {/* Table — hidden on mobile/tablet */}
-      <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-auto flex-1 min-h-0">
+      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
               {(() => {

@@ -232,15 +232,15 @@ export async function deleteStockMovement(supplyUuid: string, movId: string): Pr
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_MOV = '/api/insumos/movimientos'
+const BASE_MOV = '/api/v1/inventory/movements'
 
-/** POST /insumos/movimientos/{id}/invertir/ — crea movimiento opuesto */
+/** POST /inventory/movements/{id}/invertir/ — crea movimiento opuesto */
 export async function invertStockMovement(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/invertir/`, { method: 'POST' })
   if (!res.ok) await throwApiError(res)
 }
 
-/** DELETE /insumos/movimientos/{id}/ — valida roles en backend */
+/** DELETE /inventory/movements/{id}/ — valida roles en backend */
 export async function deleteMovimiento(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, { method: 'DELETE' })
   if (!res.ok) await throwApiError(res)

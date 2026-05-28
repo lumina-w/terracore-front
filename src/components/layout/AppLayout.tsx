@@ -8,6 +8,7 @@ import { TrialBanner } from "@/components/shared/TrialBanner";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
+import { cn } from "@/lib/utils";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -30,6 +31,11 @@ export function AppLayout({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
+  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    setToast({ text, kind });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   useEffect(() => {
     const handler = () => setProfileOpen(true)
@@ -149,8 +155,20 @@ export function AppLayout({
       {profileOpen && (
         <ProfileModal
           onClose={() => setProfileOpen(false)}
-          onSave={() => setProfileOpen(false)}
+          onSave={(msg, kind) => { setProfileOpen(false); showToast(msg, kind); }}
         />
+      )}
+
+      {toast && (
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
+          <div className={cn(
+            "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up",
+            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+          )}>
+            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+            {toast.text}
+          </div>
+        </div>
       )}
 
       {activateOpen && (

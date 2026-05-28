@@ -116,9 +116,9 @@ export function VacunacionesSemanal({
                   {recs.slice(0, 3).map(r => (
                     <span key={r._uuid} className={cn(
                       'w-1.5 h-1.5 rounded-full',
-                      badge === 'overdue' ? 'bg-destructive-300' :
-                      badge === 'today'   ? 'bg-warning-300' :
-                      badge === 'soon'    ? 'bg-orange-300' : 'bg-border',
+                      badge === 'overdue' ? 'bg-destructive-600' :
+                      badge === 'today'   ? 'bg-warning-500' :
+                      badge === 'soon'    ? 'bg-orange-500' : 'bg-yellow-500',
                     )} />
                   ))}
                   {recs.length > 3 && (

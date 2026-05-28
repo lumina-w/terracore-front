@@ -138,18 +138,39 @@ export async function deleteVacuna(uuid: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_DOSIS = '/api/salud-animal/dosis'
+const BASE_DOSIS = '/api/v1/salud-animal/dosis'
+
+function fromBackendDosis(b: Record<string, unknown>): VacunaRecord {
+  return {
+    _uuid:          String(b.id ?? ''),
+    id:             '',
+    animalId:       String(b.animal ?? ''),
+    vacuna:         String(b.vacuna_nombre ?? ''),
+    aplicada:       '',
+    dosis:          0,
+    unidad:         'ml',
+    veterinario:    '',
+    proxima:        String(b.fecha_programada ?? ''),
+    resultado:      'pendiente',
+    treatment_cost: null,
+    supply_used:    null,
+    quantity_used:  null,
+    is_expired:     false,
+    is_due_soon:    false,
+    can_edit:       false,
+  }
+}
 
 export async function getDosisCalendario(
   fechaMin: string,
   fechaMax: string,
 ): Promise<VacunaRecord[]> {
-  const params = new URLSearchParams({ fecha_min: fechaMin, fecha_max: fechaMax })
+  const params = new URLSearchParams({ fecha_desde: fechaMin, fecha_hasta: fechaMax })
   const res = await fetchWithAuth(`${BASE_DOSIS}/?${params}`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
-  const raw: BackendVaccineRecord[] = data.results ?? data
-  return raw.map(fromBackend)
+  const raw = (data.results ?? data) as Record<string, unknown>[]
+  return raw.map(fromBackendDosis)
 }
 
 export async function importVacunas(

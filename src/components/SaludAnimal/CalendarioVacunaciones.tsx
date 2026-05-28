@@ -1,9 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
-import type { AnimalSimple } from '@/features/salud-animal/types'
-import type { VacunaRecord } from '@/features/salud-animal/types'
-import { getDosisCalendario } from '@/features/salud-animal/saludService'
+import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 import { VacunacionesSemanal } from './VacunacionesSemanal'
 import { VacunacionesMensual } from './VacunacionesMensual'
 import {
@@ -15,23 +13,20 @@ type CalSubTab = 'semanal' | 'mensual'
 interface CalendarioVacunacionesProps {
   animals: AnimalSimple[]
   onAnimalDetail: (a: AnimalSimple) => void
-  /** Increment to trigger a data re-fetch (e.g. after registering a vaccine) */
+  vaccineRecords?: VacunaRecord[]
   syncKey?: number
 }
 
 export function CalendarioVacunaciones({
   animals,
   onAnimalDetail,
-  syncKey = 0,
+  vaccineRecords = [],
 }: CalendarioVacunacionesProps) {
   const [subTab, setSubTab]       = useState<CalSubTab>('semanal')
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY))
   const [monthView, setMonthView] = useState({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
-  const [records, setRecords]     = useState<VacunaRecord[]>([])
-  const [loading, setLoading]     = useState(false)
 
-  /** Compute current view date range */
-  const getRange = useCallback((): { fechaMin: string; fechaMax: string } => {
+  const { fechaMin, fechaMax } = useMemo(() => {
     if (subTab === 'semanal') {
       return {
         fechaMin: isoDateStr(weekStart),
@@ -39,23 +34,20 @@ export function CalendarioVacunaciones({
       }
     }
     const { year, month } = monthView
-    const fechaMin = `${year}-${String(month + 1).padStart(2, '0')}-01`
-    const lastDay  = new Date(year, month + 1, 0).getDate()
-    const fechaMax = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-    return { fechaMin, fechaMax }
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return {
+      fechaMin: `${year}-${pad(month + 1)}-01`,
+      fechaMax: `${year}-${pad(month + 1)}-${pad(new Date(year, month + 1, 0).getDate())}`,
+    }
   }, [subTab, weekStart, monthView])
 
-  /** Fetch doses for the visible window */
-  useEffect(() => {
-    let cancelled = false
-    const { fechaMin, fechaMax } = getRange()
-    setLoading(true)
-    getDosisCalendario(fechaMin, fechaMax)
-      .then(data => { if (!cancelled) setRecords(data) })
-      .catch(() => { if (!cancelled) setRecords([]) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [getRange, syncKey])
+  const records = useMemo(() =>
+    vaccineRecords.filter(r => {
+      const p = r.proxima  && r.proxima  !== '—' ? r.proxima.slice(0, 10)  : null
+      const a = r.aplicada && r.aplicada !== '—' ? r.aplicada.slice(0, 10) : null
+      return (p && p >= fechaMin && p <= fechaMax) || (a && a >= fechaMin && a <= fechaMax)
+    }),
+  [vaccineRecords, fechaMin, fechaMax])
 
   // ── Navigation ────────────────────────────────────────────────────────────
   const prevWeek  = () => setWeekStart(d => addDays(d, -7))
@@ -82,9 +74,6 @@ export function CalendarioVacunaciones({
       <div className="flex items-center gap-2 mb-4">
         <Icon name="calendar-days" size={15} className="text-muted-foreground" />
         <h3 className="text-sm font-semibold text-foreground">Calendario de Vacunaciones</h3>
-        {loading && (
-          <span className="ml-auto text-[10px] text-muted-foreground animate-pulse">Actualizando…</span>
-        )}
       </div>
 
       {/* Sub-tabs */}
@@ -102,7 +91,6 @@ export function CalendarioVacunaciones({
           weekStart={weekStart}
           records={records}
           animals={animals}
-          loading={loading}
           onPrev={prevWeek}
           onNext={nextWeek}
           onToday={todayWeek}
@@ -115,7 +103,6 @@ export function CalendarioVacunaciones({
           monthView={monthView}
           records={records}
           animals={animals}
-          loading={loading}
           onPrev={prevMonth}
           onNext={nextMonth}
           onToday={todayMonth}
