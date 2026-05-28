@@ -117,7 +117,7 @@ export function NotificacionesCampana() {
   const filteredUnreadCount = sorted.filter(n => !n.read).length
 
   const visible = filter === 'all'
-    ? sorted
+    ? [...sorted].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     : sorted.filter(n => getPriority(n.type) === filter)
 
   const hasUnread = sorted.some(n => !n.read)

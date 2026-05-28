@@ -6,6 +6,8 @@ import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -360,7 +362,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
               Archivo: <strong className="text-accent-600">{parsed.filename}</strong>{' '}
               · <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas{' '}
               · <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900">⚠ {e}</div>)}
+              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{e}</div>)}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
@@ -380,7 +382,11 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                   ].slice(0, 50).map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? '✓ OK' : `✗ ${r._error}`}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                        {r._ok
+                          ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check" size={12} />OK</span>
+                          : <span className="text-destructive-700">{r._error}</span>}
+                      </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.nombre}</td>
                       <td className="px-2.5 py-1.5">{r.condicion}</td>
@@ -470,13 +476,15 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
             true
           )}
           {row('Costo de adquisición (COP)',
-            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 800000"
-              value={d.purchase_cost} onChange={e => set('purchase_cost', e.target.value)} />,
+            <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 800.000"
+              value={d.purchase_cost ? Number(d.purchase_cost).toLocaleString('es-CO') : ''}
+              onChange={e => set('purchase_cost', e.target.value.replace(/\D/g, ''))} />,
             true
           )}
           {row('Costo último mant. (COP)',
-            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 50000"
-              value={d.maintenance_cost} onChange={e => set('maintenance_cost', e.target.value)} />,
+            <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 50.000"
+              value={d.maintenance_cost ? Number(d.maintenance_cost).toLocaleString('es-CO') : ''}
+              onChange={e => set('maintenance_cost', e.target.value.replace(/\D/g, ''))} />,
             true
           )}
           <div className="col-span-2 flex flex-col gap-1.5">
@@ -508,9 +516,11 @@ const fmtCOP = (v?: number | null) =>
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
@@ -632,10 +642,21 @@ function HerramientasContent() {
           )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
             className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0}
-            onClick={() => {
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!isAdmin) {
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('herramientas')
+                setExportBusy(false)
+                if (!approved) { setShowExportReq(true); return }
+                triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'herramientas', filtered.length)
+                if (id) consumeExportApproval(id)
+                return
+              }
               triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
               logCsvActivity('exportacion', 'herramientas', filtered.length)
@@ -670,16 +691,16 @@ function HerramientasContent() {
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
           <input
-            type="number" min="0" placeholder="Mín"
-            value={costoMin}
-            onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+            type="text" inputMode="numeric" placeholder="Mín"
+            value={costoMin ? Number(costoMin).toLocaleString('es-CO') : ''}
+            onChange={e => { setCostoMin(e.target.value.replace(/\D/g, '')); setPage(1) }}
             className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
           <span className="text-xs text-muted-foreground">—</span>
           <input
-            type="number" min="0" placeholder="Máx"
-            value={costoMax}
-            onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+            type="text" inputMode="numeric" placeholder="Máx"
+            value={costoMax ? Number(costoMax).toLocaleString('es-CO') : ''}
+            onChange={e => { setCostoMax(e.target.value.replace(/\D/g, '')); setPage(1) }}
             className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
         </div>
@@ -911,6 +932,13 @@ function HerramientasContent() {
       , document.body)}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {showExportReq && (
+        <ExportRequestModal
+          module="herramientas"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
+      )}
 
       {/* Toast */}
       {toast && (

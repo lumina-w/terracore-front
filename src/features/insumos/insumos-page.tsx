@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, deleteStockMovement, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
@@ -285,8 +287,8 @@ function FilterPopover({ colLabel, kind, options = [], optionLabels, value, onCh
       <>
         <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <input type="number" placeholder="Mín" value={v.min} onChange={e => setPending({ ...v, min: e.target.value })} className={finputCls} />
-          <input type="number" placeholder="Máx" value={v.max} onChange={e => setPending({ ...v, max: e.target.value })} className={finputCls} />
+          <input type="text" inputMode="numeric" placeholder="Mín" value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''} onChange={e => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })} className={finputCls} />
+          <input type="text" inputMode="numeric" placeholder="Máx" value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''} onChange={e => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })} className={finputCls} />
         </div>
       </>
     )
@@ -531,14 +533,14 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
               </p>
             )}
           </div>
-          {row('Cantidad',        <input className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')} type="number" min="0" placeholder="100" value={d.cantidad} onChange={e => !initial && set('cantidad', e.target.value)} readOnly={!!initial} />, true)}
+          {row('Cantidad',        <input className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')} type="text" inputMode="numeric" placeholder="100" value={d.cantidad !== '' ? Number(d.cantidad).toLocaleString('es-CO') : ''} onChange={e => !initial && set('cantidad', e.target.value.replace(/\D/g, ''))} readOnly={!!initial} />, true)}
           {row('Unidad',          initial
             ? <input className={cn(fldCls, 'bg-muted cursor-not-allowed')} value={d.unidad} readOnly />
             : sel('unidad', UNIDADES), true)}
           {row('Categoría',       sel('categoria', CATEGORIAS), true)}
-          {row('Mínimo (alerta)', <input className={fldCls} type="number" min="0" placeholder="20"  value={d.minimo}   onChange={e => set('minimo', e.target.value)} />, true)}
+          {row('Mínimo (alerta)', <input className={fldCls} type="text" inputMode="numeric" placeholder="20" value={d.minimo !== '' ? Number(d.minimo).toLocaleString('es-CO') : ''} onChange={e => set('minimo', e.target.value.replace(/\D/g, ''))} />, true)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />, true)}
-          {row('Costo unitario (COP)', <input className={fldCls} type="number" min="0" step="100" placeholder="Ej. 15000" value={d.unit_cost} onChange={e => set('unit_cost', e.target.value)} />, true)}
+          {row('Costo unitario (COP)', <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 15.000" value={d.unit_cost ? Number(d.unit_cost).toLocaleString('es-CO') : ''} onChange={e => set('unit_cost', e.target.value.replace(/\D/g, ''))} />, true)}
           {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />, true)}
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
@@ -602,7 +604,7 @@ function StockAdjustForm({ row, onCancel, onSave }: {
           </div>
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Cantidad ({row.unidad}){req}</label>
-            <input className={fldCls} type="number" min="0" placeholder="0" value={cant} onChange={e => setCant(e.target.value)} />
+            <input className={fldCls} type="text" inputMode="numeric" placeholder="0" value={cant !== '' ? Number(cant).toLocaleString('es-CO') : ''} onChange={e => setCant(e.target.value.replace(/\D/g, ''))} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Resultado</label>
@@ -683,7 +685,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
             {movements.map(m => {
               const mv = motivo(m)
               const user = userLabel(m)
-              const nota = m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : null
+              const nota = m.nota || null
               const isEntrada = m.tipo === 'entrada'
               return (
                 <div key={m.id} className="py-3 flex items-start gap-3">
@@ -703,12 +705,14 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                       <span className="text-xs text-muted-foreground">
                         {m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}
                       </span>
-                      {mv && (
+                    </div>
+                    {mv && (
+                      <div className="mt-0.5">
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">
                           {mv}
                         </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     {nota && (
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <span className="text-xs text-foreground/70 italic">"{nota}"</span>
@@ -785,12 +789,13 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
           nota:         cNota  >= 0 ? (r[cNota]  || '').trim() || null : null,
         }
         const rowErrors: string[] = []
-        if (!id || !nombre || !categoria) rowErrors.push('Faltan campos requeridos (ID, Nombre, Categoria)')
+        if (!nombre || !categoria) rowErrors.push('Faltan campos requeridos (Nombre, Categoria)')
+        if (id && !/^INS-\d{3}$/.test(id)) rowErrors.push(`ID "${id}" inválido — debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
         if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
         if (categoria && !CATEGORIAS.includes(categoria)) rowErrors.push(`Categoría "${categoria}" no reconocida — esperado: ${CATEGORIAS.join(', ')}`)
         if (rowErrors.length > 0) {
           invalid.push({ ...insumo, _error: rowErrors.join('; '), _line: i + 2 })
-        } else { seen.add(id); valid.push(insumo) }
+        } else { if (id) seen.add(id); valid.push(insumo) }
       })
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
@@ -830,7 +835,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                 </thead>
                 <tbody>
                   {([
-                    { col: 'ID',          kind: 'exact' as const, desc: 'Identificador único del insumo',       ex: 'INS-001',           note: 'No puede repetirse en el archivo ni en el sistema' },
+                    { col: 'ID',          kind: 'exact' as const, desc: 'Identificador único del insumo',       ex: 'INS-001',           note: 'Formato exacto: INS-NNN (3 dígitos) · Dejar en blanco = sistema genera · Único e irrepetible en el sistema' },
                     { col: 'Nombre',      kind: 'free'  as const, desc: 'Nombre del insumo',                   ex: 'Concentrado 18%',   note: null },
                     { col: 'Categoria',   kind: 'exact' as const, desc: 'Categoría del insumo',                ex: 'Forraje',           note: `Exactamente uno de: ${CATEGORIAS.join(', ')}` },
                     { col: 'Cantidad',    kind: 'exact' as const, desc: 'Cantidad disponible en inventario',   ex: '1500',              note: 'Solo números — punto para decimales' },
@@ -884,7 +889,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
               Archivo: <strong className="text-accent-600">{parsed.filename}</strong>{' '}
               · <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas{' '}
               · <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900">⚠ {e}</div>)}
+              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{e}</div>)}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto overflow-x-auto">
               <table className="w-full text-xs border-collapse">
@@ -903,8 +908,8 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap max-w-xs">
-                        {r._ok ? <span className="text-green-700 font-semibold">✓ OK</span>
-                          : <div><span className="text-destructive-700 font-semibold">✗ Error</span><p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">{r._error}</p></div>}
+                        {r._ok ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check" size={12} />OK</span>
+                          : <div><span className="inline-flex items-center gap-1 text-destructive-700 font-semibold"><Icon name="x" size={12} />Error</span><p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">{r._error}</p></div>}
                       </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.nombre}</td>
@@ -1150,7 +1155,7 @@ function MovimientosTab() {
                 <thead>
                   <tr>
                     <ThSortable col="insumo"   label="Insumo"   {...thProps} filterKind="text"      filterValue={colFilters['insumo']   ?? null} />
-                    <ThSortable col="tipo"     label="Tipo"     {...thProps} filterKind="multi"     filterOpts={['entrada','salida']} filterValue={colFilters['tipo'] ?? null} />
+                    <ThSortable col="tipo"     label="Tipo"     {...thProps} filterKind="multi"     filterOpts={['entrada','salida']} filterOptionLabels={{ entrada: 'Entrada', salida: 'Salida' }} filterValue={colFilters['tipo'] ?? null} />
                     <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range"     filterValue={colFilters['cantidad'] ?? null} numeric />
                     <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Anterior</th>
                     <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Nuevo</th>
@@ -1246,9 +1251,11 @@ function MovimientosTab() {
 const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
 
 function InsumosContent() {
-  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete, patchNote } = useInsumos()
@@ -1469,10 +1476,21 @@ function InsumosContent() {
           )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0}
-            onClick={() => {
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!isAdmin) {
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('insumos')
+                setExportBusy(false)
+                if (!approved) { setShowExportReq(true); return }
+                triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'insumos', filtered.length)
+                if (id) consumeExportApproval(id)
+                return
+              }
               triggerDownload(`insumos_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
               logCsvActivity('exportacion', 'insumos', filtered.length)
@@ -1947,6 +1965,13 @@ function InsumosContent() {
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {showExportReq && (
+        <ExportRequestModal
+          module="insumos"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
+      )}
 
       {toast && (
         <div className="fixed right-6 top-6 z-[200] pointer-events-none">

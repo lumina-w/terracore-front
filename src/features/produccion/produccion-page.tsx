@@ -7,6 +7,8 @@ import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes, bulkDeleteLotes } from '@/features/produccion/produccionService'
 import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
@@ -843,10 +845,10 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
       <div className={box} style={pos}>
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
-          <input type="number" placeholder="Mín" value={v.min}
-            onChange={e => onChange({ ...v, min: e.target.value })} className={inputCls} />
-          <input type="number" placeholder="Máx" value={v.max}
-            onChange={e => onChange({ ...v, max: e.target.value })} className={inputCls} />
+          <input type="text" inputMode="numeric" placeholder="Mín" value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
+            onChange={e => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })} className={inputCls} />
+          <input type="text" inputMode="numeric" placeholder="Máx" value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
+            onChange={e => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })} className={inputCls} />
         </div>
         {foot(() => onChange({ min: '', max: '' }))}
       </div>
@@ -1052,7 +1054,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
           )}
           {/* Row 3: Cantidad | Unidad */}
           {row('Cantidad',
-            <input className={fldCls} type="number" min="0" step="0.01" placeholder="0"
+            <input className={fldCls} type="text" inputMode="decimal" placeholder="0"
               value={draft.cantidad} onChange={e => set('cantidad', e.target.value)} />, true
           )}
           {row('Unidad',
@@ -1089,9 +1091,8 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                         />
                       </div>
                       <input
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         className={cn(fldCls, 'w-24', overStock && 'border-amber-400 ring-[3px] ring-amber-100')}
                         placeholder="Cant."
                         value={s.quantity}
@@ -1140,7 +1141,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
           </div>
           {/* Row 5: Horas de trabajo | Notas */}
           {row('Horas de trabajo',
-            <input className={fldCls} type="number" min="0" step="0.5" placeholder="0"
+            <input className={fldCls} type="text" inputMode="decimal" placeholder="0"
               value={draft.horas} onChange={e => set('horas', e.target.value)} />, true
           )}
           <div className="flex flex-col gap-1.5">
@@ -1339,7 +1340,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
               Archivo: <strong className="text-foreground">{parsed.filename}</strong>{' '}
               · <strong className="text-foreground">{parsed.valid.length}</strong> filas listas{' '}
               · <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900">⚠ {e}</div>)}
+              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{e}</div>)}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
@@ -1359,7 +1360,11 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
                   ]).slice(0, 50).map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? '✓ OK' : `✗ ${r._error}`}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                        {r._ok
+                          ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check" size={12} />OK</span>
+                          : <span className="text-destructive-700">{r._error}</span>}
+                      </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.fecha}</td>
                       <td className="px-2.5 py-1.5">{r.producto}</td>
@@ -1427,6 +1432,8 @@ function ProduccionContent() {
   const currentUserId = getCurrentUserUuid()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { lotes: data, loading, error: fetchError, create, update, remove, refetch } = useProduccion()
@@ -1889,10 +1896,21 @@ function ProduccionContent() {
           )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0}
-            onClick={() => {
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!isAdmin) {
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('produccion')
+                setExportBusy(false)
+                if (!approved) { setShowExportReq(true); return }
+                downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'produccion', filtered.length)
+                if (id) consumeExportApproval(id)
+                return
+              }
               downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
               showToast(`Exportadas ${filtered.length} filas a CSV`)
               logCsvActivity('exportacion', 'produccion', filtered.length)
@@ -2374,6 +2392,13 @@ function ProduccionContent() {
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {showExportReq && (
+        <ExportRequestModal
+          module="produccion"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
+      )}
 
       {/* Toast */}
       {toast && (

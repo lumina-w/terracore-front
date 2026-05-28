@@ -31,7 +31,7 @@ export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
         <div className="bg-muted/60 rounded-lg px-4 py-3 mb-5">
           <p className="text-xs text-muted-foreground mb-1.5">Según tu uso, te recomendamos:</p>
           <div className="flex items-center gap-2.5">
-            <span className="text-lg">📊</span>
+            <Icon name="bar-chart-2" size={18} strokeWidth={1.75} className="text-orange-500" />
             <div>
               <p className="text-sm font-bold text-foreground">{plan}</p>
               <p className="text-xs text-muted-foreground">{details.sedes} · {details.usuarios}</p>

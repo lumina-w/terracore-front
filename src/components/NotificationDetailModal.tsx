@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { X, ExternalLink, Clock, Loader2 } from 'lucide-react'
+import { X, ExternalLink, Clock, Loader2, Check, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
 import type { AppNotification } from '@/hooks/useNotifications'
+import { useRole } from '@/hooks/useRole'
+import { approveExport, rejectExport } from '@/services/exportRequest'
+import { Button } from '@/components/ui/button'
 
 // ── titles / icons / routes ───────────────────────────────────────────────────
 
@@ -18,26 +21,18 @@ const TYPE_TITLE: Record<string, string> = {
   batch_deleted:  'Lote eliminado',
   vaccine_created:'Vacuna registrada',      vaccine_updated: 'Vacuna actualizada',
   vaccine_deleted:'Vacuna eliminada',
-  csv_import_request:  'Solicitud de importación CSV',
-  csv_import_approved: 'Importación CSV aprobada',
-  csv_import_rejected: 'Importación CSV rechazada',
+  csv_import_request:        'Solicitud de importación CSV',
+  csv_import_approved:       'Importación CSV aprobada',
+  csv_import_rejected:       'Importación CSV rechazada',
+  export_request_pending:    'Solicitud de exportación pendiente',
+  export_request_approved:   'Exportación aprobada',
+  export_request_rejected:   'Exportación rechazada',
   TRIAL_10_DAYS: 'Trial — 10 días restantes', trial_10_days: 'Trial — 10 días restantes',
   TRIAL_5_DAYS:  'Trial — 5 días restantes',  trial_5_days:  'Trial — 5 días restantes',
   TRIAL_EXPIRED: 'Trial expirado',            trial_expired: 'Trial expirado',
   PLAN_RECOMMENDED: 'Plan recomendado',       plan_recommended: 'Plan recomendado',
 }
 
-const TYPE_ICON: Record<string, string> = {
-  animal_created: '🐄', animal_updated: '🐄', animal_deleted: '🐄',
-  supply_created: '📦', supply_updated: '📦', supply_deleted: '📦',
-  tool_created:   '🔧', tool_updated:   '🔧', tool_deleted:   '🔧',
-  batch_created:  '🌾', batch_updated:  '🌾', batch_deleted:  '🌾',
-  vaccine_created:'💉', vaccine_updated:'💉', vaccine_deleted:'💉',
-  stock_low: '⚠️', csv_import_request: '📥', csv_import_approved: '✅',
-  csv_import_rejected: '❌', TRIAL_10_DAYS: '⏰', trial_10_days: '⏰',
-  TRIAL_5_DAYS: '⚠️', trial_5_days: '⚠️', TRIAL_EXPIRED: '❌', trial_expired: '❌',
-  PLAN_RECOMMENDED: '💡', plan_recommended: '💡',
-}
 
 const MODULE_ROUTE: Record<string, string> = {
   animal_created: '/animales',   animal_updated: '/animales',   animal_deleted: '/animales',
@@ -48,6 +43,8 @@ const MODULE_ROUTE: Record<string, string> = {
   vaccine_created:'/salud-animal', vaccine_updated:'/salud-animal', vaccine_deleted:'/salud-animal',
   csv_import_request: '/activity', csv_import_approved: '/activity',
   csv_import_rejected: '/activity',
+  export_request_pending: '/activity', export_request_approved: '/activity',
+  export_request_rejected: '/activity',
 }
 
 // ── field schemas (ordered, no nombre/name/id) ────────────────────────────────
@@ -60,7 +57,7 @@ const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso', 'hor
 
 // Fields never shown: already in message, meta-only, or handled separately
 const ALWAYS_EXCLUDE = new Set([
-  'model', 'id', 'nombre', 'name', 'changes', 'cambios', 'unidad',
+  'model', 'id', 'nombre', 'name', 'changes', 'cambios', 'unidad', 'export_id',
 ])
 
 const MODEL_FIELDS: Record<string, FieldDef[]> = {
@@ -115,6 +112,19 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'tipo_dosis',       label: 'Tipo de dosis' },
     { key: 'estado',           label: 'Estado' },
   ],
+  csv_export: [
+    { key: 'accion',     label: 'Acción' },
+    { key: 'action',     label: 'Acción' },
+    { key: 'modulo',     label: 'Módulo' },
+    { key: 'module',     label: 'Módulo' },
+    { key: 'row_count',  label: 'Registros exportados' },
+  ],
+  export_request: [
+    { key: 'modulo',     label: 'Módulo' },
+    { key: 'module',     label: 'Módulo' },
+    { key: 'row_count',  label: 'Registros' },
+    { key: 'requester',  label: 'Solicitado por' },
+  ],
 }
 
 const TYPE_TO_MODEL: Record<string, string> = {
@@ -124,11 +134,21 @@ const TYPE_TO_MODEL: Record<string, string> = {
   tool_created:   'tool',           tool_updated:   'tool',           tool_deleted:   'tool',
   batch_created:  'batch',          batch_updated:  'batch',          batch_deleted:  'batch',
   vaccine_created:'vaccine_record', vaccine_updated:'vaccine_record', vaccine_deleted:'vaccine_record',
+  csv_export_completado:    'csv_export',
+  export_request_pending:   'export_request',
+  export_request_approved:  'export_request',
+  export_request_rejected:  'export_request',
 }
 
 // ── formatters ────────────────────────────────────────────────────────────────
 
 const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+
+const MODULE_DISPLAY: Record<string, string> = {
+  animales: 'Animales', insumos: 'Insumos', herramientas: 'Herramientas',
+  produccion: 'Producción', salud: 'Salud animal',
+  exportacion: 'Exportación CSV', importacion: 'Importación CSV',
+}
 
 function stripZeros(str: string): string {
   const n = parseFloat(str)
@@ -235,10 +255,11 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
     const v = meta[def.key]
     if (v === undefined || v === null || v === '') continue
     const isQty = QTY_FIELDS.has(def.key)
-    rows.push({
-      label: def.label,
-      value: fmtField(v, isQty ? 'qty' : def.fmt, isQty ? unit : undefined),
-    })
+    const isModule = def.key === 'module' || def.key === 'modulo'
+    const value = isModule
+      ? (MODULE_DISPLAY[String(v)] ?? String(v))
+      : fmtField(v, isQty ? 'qty' : def.fmt, isQty ? unit : undefined)
+    rows.push({ label: def.label, value })
   }
 
   if (!rows.length) return null
@@ -266,8 +287,11 @@ interface Props {
 
 export function NotificationDetailModal({ notification: initial, onClose }: Props) {
   const navigate = useNavigate()
+  const { isAdmin } = useRole()
   const [notif, setNotif] = useState<AppNotification>(initial)
   const [loading, setLoading] = useState(true)
+  const [actionBusy, setActionBusy] = useState(false)
+  const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
 
   useEffect(() => {
     fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
@@ -289,6 +313,31 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
       .finally(() => setLoading(false))
   }, [initial.id])
 
+  const exportId = (notif.metadata?.export_id as string) ?? null
+  const isPendingExport = notif.type === 'export_request_pending'
+
+  async function handleApprove() {
+    if (!exportId) return
+    setActionBusy(true)
+    try {
+      await approveExport(exportId)
+      setActionDone('approved')
+    } catch {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleReject() {
+    if (!exportId) return
+    setActionBusy(true)
+    try {
+      await rejectExport(exportId)
+      setActionDone('rejected')
+    } catch {
+      setActionBusy(false)
+    }
+  }
+
   const meta      = notif.metadata ?? {}
   const modelKey  = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
   const schema    = MODEL_FIELDS[modelKey] ?? []
@@ -305,19 +354,32 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
   const hasDetail = visibleKeys.length > 0
   const route = MODULE_ROUTE[notif.type]
 
+  const MODULE_LABEL: Record<string, string> = {
+    animales: 'Animales', insumos: 'Insumos', herramientas: 'Herramientas',
+    produccion: 'Producción', salud: 'Salud animal',
+  }
+  function getTitle(): string {
+    if (notif.type === 'csv_export_completado') {
+      const mod = meta.module as string | undefined
+      const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
+      return label ? `${label} exportado` : 'CSV exportado'
+    }
+    return TYPE_TITLE[notif.type] ?? notif.type
+  }
+
   return (
     <div
-      className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/40"
+      className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg
-                      flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-card border border-border sm:rounded-2xl rounded-t-2xl shadow-2xl w-full max-w-lg
+                      flex flex-col h-[100dvh] sm:h-auto sm:max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
 
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-border shrink-0">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold text-foreground leading-snug">
-              {TYPE_TITLE[notif.type] ?? notif.type}
+              {getTitle()}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{notif.message}</p>
           </div>
@@ -342,6 +404,51 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
             <Clock size={12} className="shrink-0" />
             <span>{fmtDate(notif.created_at)}</span>
           </div>
+
+          {/* ── EXPORT APPROVAL (admin only, pending requests) ── */}
+          {isAdmin && isPendingExport && (
+            <div className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-3">
+              {actionDone ? (
+                <div className={cn(
+                  'flex items-center gap-2 text-sm font-semibold',
+                  actionDone === 'approved' ? 'text-green-600 dark:text-green-400' : 'text-destructive',
+                )}>
+                  {actionDone === 'approved'
+                    ? <><Check size={16} /> Exportación aprobada</>
+                    : <><XCircle size={16} /> Exportación rechazada</>
+                  }
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    El operador solicita exportar datos. Revisa y decide:
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleReject}
+                      disabled={actionBusy}
+                      iconLeft={actionBusy ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={13} />}
+                      className="flex-1"
+                    >
+                      Rechazar
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleApprove}
+                      disabled={actionBusy}
+                      iconLeft={actionBusy ? <Loader2 size={12} className="animate-spin" /> : <Check size={13} />}
+                      className="flex-1"
+                    >
+                      Aprobar
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (

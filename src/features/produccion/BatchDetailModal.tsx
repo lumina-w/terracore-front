@@ -77,7 +77,9 @@ export function BatchDetailModal({ batch, isOpen, onClose, onEdit, onDelete, res
         {/* Header */}
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-2xl select-none leading-none">🌾</span>
+            <div className="w-10 h-10 rounded-lg bg-success-100 flex items-center justify-center shrink-0">
+              <Icon name="layers" size={20} strokeWidth={1.75} className="text-success-foreground" />
+            </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
                 {batch.id}

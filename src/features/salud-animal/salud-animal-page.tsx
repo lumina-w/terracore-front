@@ -14,6 +14,8 @@ import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
 import { adjustStock, StockReason } from "@/features/insumos/insumosService";
 import { logCsvActivity } from "@/services/csvActivity";
+import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";
+import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { Insumo } from "@/features/insumos/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/useRole";
@@ -740,19 +742,19 @@ function FilterPopover({
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
           <input
-            type="number"
-            min="0"
+            type="text"
+            inputMode="numeric"
             placeholder="Mín"
-            value={v.min}
-            onChange={(e) => onChange({ ...v, min: e.target.value })}
+            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
+            onChange={(e) => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })}
             className={inputPopCls}
           />
           <input
-            type="number"
-            min="0"
+            type="text"
+            inputMode="numeric"
             placeholder="Máx"
-            value={v.max}
-            onChange={(e) => onChange({ ...v, max: e.target.value })}
+            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
+            onChange={(e) => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })}
             className={inputPopCls}
           />
         </div>
@@ -938,6 +940,7 @@ function PorAnimalTab({
   canWrite?: boolean;
   onDetail: (a: AnimalSimple) => void;
 }) {
+  const { isAdmin } = useRole()
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -945,6 +948,8 @@ function PorAnimalTab({
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
   const [openFilter, setOpenFilter] = useState<string | null>(null)
+  const [showExportReq, setShowExportReq] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
 
   useEffect(() => { setPage(1) }, [q])
 
@@ -1036,7 +1041,7 @@ function PorAnimalTab({
 
   function clearFilters() { setQ(""); setColFilters({}) }
 
-  function handleExport() {
+  function doExport() {
     const head = "Código,Nombre,Tipo,Raza,Estado,Total_vacunas,Última_vacuna,Próxima_vacuna,Próxima_dosis";
     const body = filtered.map(a => {
       const s = buildAnimalSummary(a, historial);
@@ -1045,6 +1050,19 @@ function PorAnimalTab({
     triggerDownload(`animales_salud_${new Date().toISOString().slice(0, 10)}.csv`, head + "\n" + body);
     showToast(`Exportados ${filtered.length} animales`);
     logCsvActivity('exportacion', 'salud', filtered.length);
+  }
+
+  async function handleExport() {
+    if (!isAdmin) {
+      setExportBusy(true)
+      const { approved, id } = await checkExportApproval('salud')
+      setExportBusy(false)
+      if (!approved) { setShowExportReq(true); return }
+      doExport()
+      if (id) consumeExportApproval(id)
+      return
+    }
+    doExport()
   }
 
   return (
@@ -1061,7 +1079,7 @@ function PorAnimalTab({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            disabled={filtered.length === 0} onClick={handleExport}>
+            disabled={filtered.length === 0 || exportBusy} onClick={handleExport}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
@@ -1206,6 +1224,13 @@ function PorAnimalTab({
         </div>
         <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
       </div>
+      {showExportReq && (
+        <ExportRequestModal
+          module="salud"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
+      )}
     </div>
   );
 }
@@ -1591,7 +1616,7 @@ function VacunaForm({
               {matchedVacInsumo && (
                 <p className={cn("text-xs", stockExceeded ? "text-destructive-700 font-semibold" : "text-muted-foreground")}>
                   {stockExceeded
-                    ? `⚠ Dosis supera stock disponible (${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad})`
+                    ? <span className="inline-flex items-center gap-1"><Icon name="alert-triangle" size={12} />Dosis supera stock disponible ({matchedVacInsumo.cantidad} {matchedVacInsumo.unidad})</span>
                     : `Stock disponible: ${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad}`}
                 </p>
               )}
@@ -1601,7 +1626,7 @@ function VacunaForm({
             <div className="flex gap-2">
               <input
                 className={cn(fldCls, stockExceeded && 'border-destructive-500 focus:border-destructive-500 focus:ring-destructive-200')}
-                type="number" min="0" step="0.5"
+                type="text" inputMode="decimal"
                 value={d.dosis} onChange={e => set('dosis', e.target.value)}
                 style={{ flex: 1 }}
               />
@@ -1642,7 +1667,7 @@ function VacunaForm({
           const fCantidad = row(`Cantidad a descontar${d.supply_used && !d.quantity_used ? ' *' : ''}`,
             <input
               className={cn(fldCls, !d.supply_used && 'opacity-50 cursor-not-allowed')}
-              type="number" min="0" step="0.01" placeholder="Ej. 5"
+              type="text" inputMode="decimal" placeholder="Ej. 5"
               disabled={!d.supply_used}
               value={d.quantity_used} onChange={e => set('quantity_used', e.target.value)}
             />)

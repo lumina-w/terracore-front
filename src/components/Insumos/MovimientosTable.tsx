@@ -2,17 +2,31 @@
  * MovimientosTable — tbody rows + mobile cards for the stock-movements list.
  *
  * Action column rules:
- *   Invertir  — always active for admin AND operator
+ *   Invertir  — always active for admin
+ *             — active for operator only within the first 10 min
+ *             — disabled (grayed, tooltip) for operator after 10 min
  *   Borrar    — always active for admin
  *             — active for operator only within the first 10 min
  *             — disabled (grayed, tooltip) for operator after 10 min
  */
+import type { ReactNode } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
 const EDIT_WINDOW_MS = 10 * 60 * 1000 // 10 minutes
+
+function TooltipWrap({ tip, children }: { tip: string; children: ReactNode }) {
+  return (
+    <span className="relative group/tip inline-flex">
+      {children}
+      <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-foreground px-2 py-1 text-2xs leading-tight text-background opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150 z-50">
+        {tip}
+      </span>
+    </span>
+  )
+}
 
 function isInEditWindow(m: GlobalMovement): boolean {
   return Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS
@@ -44,6 +58,7 @@ interface ActionBtnsProps {
 }
 
 function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }: ActionBtnsProps) {
+  const canInvert    = isAdmin || isInEditWindow(m)
   const canDelete    = isAdmin || isInEditWindow(m)
   const isDeleting   = deletingId === m.id
   const btnSize      = size === 'sm' ? 'w-[26px] h-[26px]' : 'w-[30px] h-[30px]'
@@ -51,19 +66,33 @@ function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }:
 
   return (
     <>
-      {/* ── Invertir — always active ────────────────────────────────── */}
-      <button
-        title="Crear movimiento opuesto"
-        onClick={() => onInvert(m)}
-        className={cn(
-          btnSize,
-          'rounded-md inline-flex items-center justify-center',
-          'text-muted-foreground hover:bg-muted hover:text-foreground',
-          'transition-colors duration-[120ms] cursor-pointer',
-        )}
-      >
-        <Icon name="arrow-left-right" size={iconSize} />
-      </button>
+      {/* ── Invertir — conditional ──────────────────────────────────── */}
+      {canInvert ? (
+        <button
+          title="Crear movimiento opuesto"
+          onClick={() => onInvert(m)}
+          className={cn(
+            btnSize,
+            'rounded-md inline-flex items-center justify-center',
+            'text-muted-foreground hover:bg-muted hover:text-foreground',
+            'transition-colors duration-[120ms] cursor-pointer',
+          )}
+        >
+          <Icon name="arrow-left-right" size={iconSize} />
+        </button>
+      ) : (
+        <TooltipWrap tip="Ventana de edición cerrada">
+          <span
+            className={cn(
+              btnSize,
+              'inline-flex items-center justify-center',
+              'text-muted-foreground/25 cursor-not-allowed',
+            )}
+          >
+            <Icon name="arrow-left-right" size={iconSize} />
+          </span>
+        </TooltipWrap>
+      )}
 
       {/* ── Borrar — conditional ────────────────────────────────────── */}
       {canDelete ? (
@@ -84,16 +113,17 @@ function ActionBtns({ m, isAdmin, deletingId, onInvert, onDelete, size = 'lg' }:
           }
         </button>
       ) : (
-        <span
-          title="Ventana de edición cerrada (solo editable en los primeros 10 minutos)"
-          className={cn(
-            btnSize,
-            'inline-flex items-center justify-center',
-            'text-muted-foreground/25 cursor-not-allowed',
-          )}
-        >
-          <Icon name="trash-2" size={iconSize} />
-        </span>
+        <TooltipWrap tip="Ventana de edición cerrada">
+          <span
+            className={cn(
+              btnSize,
+              'inline-flex items-center justify-center',
+              'text-muted-foreground/25 cursor-not-allowed',
+            )}
+          >
+            <Icon name="trash-2" size={iconSize} />
+          </span>
+        </TooltipWrap>
       )}
     </>
   )
@@ -244,13 +274,21 @@ export function MovimientosMobileCards({
 
           {/* Action buttons */}
           <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-border">
-            {/* Invertir — always active */}
-            <button
-              onClick={() => onInvert(m)}
-              className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
-            >
-              <Icon name="arrow-left-right" size={12} /> Invertir
-            </button>
+            {/* Invertir — conditional */}
+            {isAdmin || isInEditWindow(m) ? (
+              <button
+                onClick={() => onInvert(m)}
+                className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
+              >
+                <Icon name="arrow-left-right" size={12} /> Invertir
+              </button>
+            ) : (
+              <TooltipWrap tip="Ventana de edición cerrada">
+                <span className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
+                  <Icon name="arrow-left-right" size={12} /> Invertir
+                </span>
+              </TooltipWrap>
+            )}
 
             {/* Borrar — conditional */}
             {isAdmin || isInEditWindow(m) ? (
@@ -266,13 +304,12 @@ export function MovimientosMobileCards({
                 Eliminar
               </button>
             ) : (
-              <span
-                title="Ventana de edición cerrada (solo editable en los primeros 10 minutos)"
-                className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none"
-              >
-                <Icon name="trash-2" size={12} />
-                Eliminar
-              </span>
+              <TooltipWrap tip="Ventana de edición cerrada">
+                <span className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
+                  <Icon name="trash-2" size={12} />
+                  Eliminar
+                </span>
+              </TooltipWrap>
             )}
           </div>
         </div>

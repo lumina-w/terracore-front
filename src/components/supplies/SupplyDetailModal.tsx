@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
-import { getStockMovements } from '@/features/insumos/insumosService'
+import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
 
@@ -131,7 +131,9 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
         {/* Header */}
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-2xl select-none leading-none">📦</span>
+            <div className="w-10 h-10 rounded-lg bg-info-100 flex items-center justify-center shrink-0">
+              <Icon name="package" size={20} strokeWidth={1.75} className="text-info-foreground" />
+            </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
                 {supply.id}
@@ -222,6 +224,11 @@ export function SupplyDetailModal({ supply, isOpen, onClose, onEdit, onDelete }:
                           {m.cantidadAnterior} → {m.cantidadNueva}{' '}
                           <span className="text-muted-foreground/60">{supply.unidad}</span>
                         </p>
+                        {m.reason && STOCK_REASON_LABELS[m.reason] && (
+                          <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                            {STOCK_REASON_LABELS[m.reason]}
+                          </p>
+                        )}
                         {m.nota && (
                           <p className="text-xs text-foreground/70 mt-0.5 leading-tight">{m.nota}</p>
                         )}

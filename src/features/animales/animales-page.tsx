@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
 import { importAnimales, bulkDeleteAnimals, patchAnimalNote } from "@/features/animales/animalesService";
 import { logCsvActivity } from "@/services/csvActivity";
+import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";
+import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
@@ -537,8 +539,8 @@ function FilterPopover({
       <>
         <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <input type="number" placeholder="Mín" value={v.min} onChange={(e) => setPending({ ...v, min: e.target.value })} className={finputCls} />
-          <input type="number" placeholder="Máx" value={v.max} onChange={(e) => setPending({ ...v, max: e.target.value })} className={finputCls} />
+          <input type="text" inputMode="numeric" placeholder="Mín" value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''} onChange={(e) => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })} className={finputCls} />
+          <input type="text" inputMode="numeric" placeholder="Máx" value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''} onChange={(e) => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })} className={finputCls} />
         </div>
       </>
     );
@@ -837,11 +839,11 @@ function AnimalForm({
             "Peso (kg)",
             <input
               className={fieldCls}
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
               placeholder="120"
-              value={d.peso}
-              onChange={(e) => set("peso", e.target.value)}
+              value={d.peso !== '' ? Number(d.peso).toLocaleString('es-CO') : ''}
+              onChange={(e) => set("peso", e.target.value.replace(/\D/g, ''))}
             />,
             true
           )}
@@ -1324,7 +1326,7 @@ function ImportCSVModal({
               <>
                 <div className="bg-destructive-50 border border-destructive-200 rounded-md px-3.5 py-3 mb-3.5">
                   <p className="text-sm font-semibold text-destructive-700 mb-0.5">
-                    ❌ El archivo contiene {backendErrors.error_count} {backendErrors.error_count === 1 ? 'error' : 'errores'}
+                    <span className="inline-flex items-center gap-1.5"><Icon name="circle-x" size={14} />El archivo contiene {backendErrors.error_count} {backendErrors.error_count === 1 ? 'error' : 'errores'}</span>
                   </p>
                   <p className="text-xs text-destructive-600">
                     Filas afectadas: <span className="font-mono">{backendErrors.error_rows.join(', ')}</span>
@@ -1365,7 +1367,7 @@ function ImportCSVModal({
                   <strong className="text-accent-600">{parsed.invalid.length}</strong>{" "}
                   con errores
                   {parsed.errors.map((err, i) => (
-                    <div key={i} className="mt-1 text-destructive-900">⚠ {err}</div>
+                    <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{err}</div>
                   ))}
                 </div>
                 {parsed.invalid.length > 0 && (
@@ -1412,9 +1414,9 @@ function ImportCSVModal({
                                 <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">{r._line || ((page - 1) * IMPORT_PAGE_SIZE + i + 2)}</td>
                                 <td className="px-2.5 py-1.5 max-w-xs">
                                   {r._ok
-                                    ? <span className="text-green-700 font-semibold whitespace-nowrap">✓ OK</span>
+                                    ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold whitespace-nowrap"><Icon name="check" size={12} />OK</span>
                                     : <div>
-                                        <span className="text-destructive-700 font-semibold">✗ Error</span>
+                                        <span className="inline-flex items-center gap-1 text-destructive-700 font-semibold"><Icon name="x" size={12} />Error</span>
                                         <p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">{r._error}</p>
                                       </div>
                                   }
@@ -1480,13 +1482,13 @@ function ImportCSVModal({
               {errCount === 0 ? (
                 <div className="bg-green-50 border border-green-200 rounded-md px-3.5 py-3 mb-3.5">
                   <p className="text-sm font-semibold text-green-700">
-                    ✅ {okCount} {okCount === 1 ? 'fila importada' : 'filas importadas'}
+                    <span className="inline-flex items-center gap-1.5"><Icon name="check-circle" size={14} />{okCount} {okCount === 1 ? 'fila importada' : 'filas importadas'}</span>
                   </p>
                 </div>
               ) : (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-md px-3.5 py-3 mb-3.5">
                   <p className="text-sm font-semibold text-yellow-700">
-                    ⚠️ {okCount} importadas · {errCount} con error
+                    <span className="inline-flex items-center gap-1.5"><Icon name="alert-triangle" size={14} />{okCount} importadas · {errCount} con error</span>
                   </p>
                 </div>
               )}
@@ -1523,9 +1525,9 @@ function ImportCSVModal({
                         <td className="px-2.5 py-1.5">{animal.salud}</td>
                         <td className="px-2.5 py-1.5 whitespace-nowrap">
                           {ok ? (
-                            <span className="text-green-700 font-semibold">✅ Importado</span>
+                            <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check-circle" size={12} />Importado</span>
                           ) : (
-                            <span className="text-destructive-700 font-semibold" title={errorMsg}>❌ Error</span>
+                            <span className="inline-flex items-center gap-1 text-destructive-700 font-semibold" title={errorMsg}><Icon name="circle-x" size={12} />Error</span>
                           )}
                         </td>
                       </tr>
@@ -1681,9 +1683,11 @@ const fmtCOP = (v?: number | null) =>
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { canWrite, canDelete, canExport, canImport } = useRole();
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole();
   const { isBlocked } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
+  const [showExportReq, setShowExportReq] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete;
   const {
@@ -2024,11 +2028,22 @@ function AnimalesContent() {
             size="md"
             iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0}
-            onClick={() => {
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (!canExport) {
                 showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                return
+              }
+              if (!isAdmin) {
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('animales')
+                setExportBusy(false)
+                if (!approved) { setShowExportReq(true); return }
+                triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'animales', filtered.length)
+                if (id) consumeExportApproval(id)
                 return
               }
               triggerDownload(
@@ -2655,6 +2670,13 @@ function AnimalesContent() {
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {showExportReq && (
+        <ExportRequestModal
+          module="animales"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
+      )}
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (

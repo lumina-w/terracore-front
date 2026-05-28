@@ -1,4 +1,4 @@
-import { AlertCircle, Eye, EyeOff, KeyRound } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, KeyRound } from "lucide-react";
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -44,7 +44,7 @@ export function ResetPasswordPage() {
   const canSubmit = !!token && passwordValid && passwordsMatch;
 
   const confirmHelper = passwordsMatch
-    ? <span className="text-green-600 dark:text-green-400">✓ Las contraseñas coinciden</span>
+    ? <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400"><Check size={12} />Las contraseñas coinciden</span>
     : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -137,7 +137,7 @@ export function ResetPasswordPage() {
           <InputGroup
             label="Confirmar contraseña"
             helper={confirmHelper}
-            error={passwordsMismatch ? "❌ No coinciden" : undefined}
+            error={passwordsMismatch ? "No coinciden" : undefined}
           >
             <Input
               type={showConfirm ? "text" : "password"}

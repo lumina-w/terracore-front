@@ -8,9 +8,14 @@ import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
 
-const TIPO_EMOJI: Record<Animal['tipo'], string> = {
-  Bovino: '🐄', Porcino: '🐷', Ovino: '🐑',
-  Caprino: '🐐', Equino: '🐴', 'Avícola': '🐔', Otro: '🐾',
+const TIPO_ICON: Record<Animal['tipo'], { icon: string; bg: string; color: string }> = {
+  Bovino:    { icon: 'beef',      bg: 'bg-warning-100',  color: 'text-warning-foreground' },
+  Porcino:   { icon: 'paw-print', bg: 'bg-pink-100',     color: 'text-pink-700' },
+  Ovino:     { icon: 'paw-print', bg: 'bg-sky-100',      color: 'text-sky-700' },
+  Caprino:   { icon: 'paw-print', bg: 'bg-stone-100',    color: 'text-stone-700' },
+  Equino:    { icon: 'paw-print', bg: 'bg-amber-100',    color: 'text-amber-700' },
+  'Avícola': { icon: 'bird',      bg: 'bg-orange-100',   color: 'text-orange-700' },
+  Otro:      { icon: 'paw-print', bg: 'bg-muted',        color: 'text-muted-foreground' },
 }
 
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
@@ -180,7 +185,7 @@ export function AnimalDetailModal({
 
   if (!isOpen) return null
 
-  const emoji = TIPO_EMOJI[animal.tipo] ?? '🐾'
+  const tipoIcon = TIPO_ICON[animal.tipo] ?? TIPO_ICON.Otro
   const age = relativeAge(animal.nacimiento)
 
   return createPortal(
@@ -195,7 +200,9 @@ export function AnimalDetailModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-2xl select-none leading-none">{emoji}</span>
+            <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center shrink-0', tipoIcon.bg)}>
+              <Icon name={tipoIcon.icon} size={20} strokeWidth={1.75} className={tipoIcon.color} />
+            </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
                 {animal.id}

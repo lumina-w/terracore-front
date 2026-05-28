@@ -24,6 +24,7 @@ const PRIORITY_MAP: Record<string, Priority> = {
   herramienta_deleted: 'critical', herramienta_dañada: 'critical',
   trial_expired: 'critical', TRIAL_EXPIRED: 'critical',
   csv_import_rejected: 'critical',
+  export_request_rejected: 'critical',
   usuario_permiso_eliminado: 'critical', sincronizacion_fallida: 'critical',
   // operational
   vacuna_hoy: 'operational',
@@ -40,6 +41,7 @@ const PRIORITY_MAP: Record<string, Priority> = {
   trial_5_days: 'operational', TRIAL_5_DAYS: 'operational',
   csv_import_request: 'operational', csv_import_approved: 'operational',
   csv_import_started: 'operational',
+  export_request_pending: 'operational', export_request_approved: 'operational',
   usuario_creado: 'operational', usuario_permiso_actualizado: 'operational',
   sincronizacion_iniciada: 'operational',
   // info
@@ -95,6 +97,8 @@ const MODULE_MAP: Record<string, string> = {
   csv_import_request: 'importacion', csv_import_approved: 'importacion',
   csv_import_rejected: 'importacion', csv_import_started: 'importacion',
   csv_export_completado: 'exportacion',
+  export_request_pending: 'exportacion', export_request_approved: 'exportacion',
+  export_request_rejected: 'exportacion',
 }
 
 type ModuleStyle = { icon: LucideIcon; bg: string; color: string }

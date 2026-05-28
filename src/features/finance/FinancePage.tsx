@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { fetchWithAuth } from '@/services/auth'
 import { cn } from '@/lib/utils'
+import { Icon } from '@/components/ui/icon'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('es-CO', {
@@ -38,9 +39,9 @@ export function FinancePage() {
   )
 
   const cards = [
-    { label: 'Ingresos del mes',    value: data?.ingresos_mes ?? 0,    color: 'text-success-foreground', bg: 'bg-success-50',    icon: '📈' },
-    { label: 'Gastos salud animal', value: data?.gastos_salud_mes ?? 0, color: 'text-destructive-900',   bg: 'bg-destructive-50', icon: '💉' },
-    { label: 'Utilidad estimada',   value: data?.utilidad_estimada ?? 0, color: (data?.utilidad_estimada ?? 0) >= 0 ? 'text-success-foreground' : 'text-destructive-900', bg: 'bg-muted', icon: '💰' },
+    { label: 'Ingresos del mes',    value: data?.ingresos_mes ?? 0,    color: 'text-success-foreground', bg: 'bg-success-50',    icon: 'trending-up' },
+    { label: 'Gastos salud animal', value: data?.gastos_salud_mes ?? 0, color: 'text-destructive-900',   bg: 'bg-destructive-50', icon: 'syringe' },
+    { label: 'Utilidad estimada',   value: data?.utilidad_estimada ?? 0, color: (data?.utilidad_estimada ?? 0) >= 0 ? 'text-success-foreground' : 'text-destructive-900', bg: 'bg-muted', icon: 'circle-dollar-sign' },
   ]
 
   const patrimonials = [
@@ -70,7 +71,9 @@ export function FinancePage() {
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                   {c.label}
                 </span>
-                <span className="text-xl">{c.icon}</span>
+                <div className="w-8 h-8 rounded-md bg-black/5 flex items-center justify-center">
+                  <Icon name={c.icon} size={16} strokeWidth={1.75} className={c.color} />
+                </div>
               </div>
               <p className={cn('text-2xl font-bold', c.color)}>{fmt(c.value)}</p>
             </div>
