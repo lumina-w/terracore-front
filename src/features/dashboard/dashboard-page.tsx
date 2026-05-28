@@ -241,14 +241,12 @@ function AnimalDonut({ data, total, colors }: { data: { name: string; value: num
   if (data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
-        <Icon name="bar-chart-3" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
-        <div className="flex items-end gap-1.5 h-14 w-40">
-          {[45, 70, 55, 80, 40].map((h, i) => (
-            <div key={i} className="flex-1 rounded-sm bg-border/60" style={{ height: `${h}%` }} />
-          ))}
-        </div>
+        <Icon name="pie-chart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+        <svg width="84" height="84" viewBox="0 0 84 84">
+          <circle cx="42" cy="42" r="30" fill="none" stroke="var(--color-border)" strokeWidth="12" />
+        </svg>
         <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-50">
-          Distribución de animales por tipo de especie en tu finca
+          Distribución de animales activos por tipo de especie
         </p>
       </div>
     )
@@ -600,7 +598,7 @@ export function DashboardPage() {
                   <line x1="20" y1="42" x2="215" y2="42" stroke="var(--color-border)" strokeWidth="0.75" strokeDasharray="4 3" />
                 </svg>
                 <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-55">
-                  Volumen de producción registrado en los últimos 30 días
+                  Volumen de producción registrado en los últimos 6 meses
                 </p>
               </div>
             ) : (
@@ -713,12 +711,20 @@ export function DashboardPage() {
               {vacunas.length === 0 ? (
                 <li>
                   <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
-                    <Icon name="heart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
-                    <svg width="72" height="72" viewBox="0 0 72 72">
-                      <circle cx="36" cy="36" r="24" fill="none" stroke="var(--color-border)" strokeWidth="10" />
-                    </svg>
+                    <Icon name="calendar" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+                    <div className="flex flex-col gap-2.5 w-full max-w-50">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="flex items-center gap-3" style={{ opacity: 1 - i * 0.18 }}>
+                          <div className="flex-1 flex flex-col gap-1">
+                            <div className="h-2.5 rounded-full bg-border/60 w-3/4" />
+                            <div className="h-2 rounded-full bg-border/40 w-1/2" />
+                          </div>
+                          <div className="w-10 h-5 rounded bg-border/50 shrink-0" />
+                        </div>
+                      ))}
+                    </div>
                     <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-45">
-                      Estado de salud actual del ganado
+                      Próximas vacunas programadas para tus animales
                     </p>
                   </div>
                 </li>

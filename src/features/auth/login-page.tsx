@@ -337,9 +337,9 @@ export function LoginPage() {
     if (!email.trim() || !isValidEmail(email) || !password.trim()) return;
     setLoginLoading(true);
     try {
-      const { access, refresh } = await loginUser(email, password);
-      login(access, refresh, rememberMe);
-      navigate("/dashboard");
+      const { access, refresh, must_change_password } = await loginUser(email, password);
+      login(access, refresh, rememberMe, must_change_password);
+      navigate(must_change_password ? "/change-password" : "/dashboard");
     } catch (err) {
       setLoginError(
         err instanceof AuthError

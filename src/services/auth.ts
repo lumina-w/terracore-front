@@ -29,7 +29,7 @@ function parseErrorMessage(status: number, body: Record<string, unknown>): strin
 export async function loginUser(
   email: string,
   password: string,
-): Promise<{ access: string; refresh: string }> {
+): Promise<{ access: string; refresh: string; must_change_password?: boolean }> {
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}/auth/login/`, {

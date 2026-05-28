@@ -1,7 +1,7 @@
 {
   "name": "TerraCore",
   "short_name": "TerraCore",
-  "description": "Agricultural management for Colombian farms",
+  "description": "Gestión agropecuaria para fincas colombianas",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

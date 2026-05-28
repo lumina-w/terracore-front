@@ -172,6 +172,17 @@ function getCurrentUserUuid(): string {
   }
 }
 
+function getCurrentUserRole(): string {
+  try {
+    const t =
+      localStorage.getItem("tc_access") ?? sessionStorage.getItem("tc_access");
+    if (!t) return "";
+    return JSON.parse(atob(t.split(".")[1])).role ?? "";
+  } catch {
+    return "";
+  }
+}
+
 type RowAction = "edit" | "rol" | "password" | "toggle" | "delete";
 
 function RowMenu({
@@ -182,6 +193,7 @@ function RowMenu({
   onAction: (kind: RowAction, row: Usuario) => void;
 }) {
   const isSelf = row._uuid === getCurrentUserUuid();
+  const isOtherAdmin = !isSelf && row.rol === "Administrador" && getCurrentUserRole() === "admin";
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -218,6 +230,32 @@ function RowMenu({
   const itemCls =
     "flex items-center gap-2 w-full px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors duration-[120ms] cursor-pointer text-left";
 
+  if (isSelf) {
+    return (
+      <button
+        type="button"
+        title="Editar mi perfil"
+        onClick={() => onAction("edit", row)}
+        className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+      >
+        <Icon name="pencil" size={15} />
+      </button>
+    );
+  }
+
+  if (isOtherAdmin) {
+    return (
+      <button
+        type="button"
+        title="Restablecer contraseña"
+        onClick={() => onAction("password", row)}
+        className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+      >
+        <Icon name="key-round" size={15} />
+      </button>
+    );
+  }
+
   return (
     <>
       <button
@@ -239,34 +277,28 @@ function RowMenu({
           <button className={itemCls} onClick={() => fire("edit")}>
             <Icon name="pencil" size={15} /> Editar usuario
           </button>
-          {!isSelf && (
-            <button className={itemCls} onClick={() => fire("rol")}>
-              <Icon name="shield" size={15} /> Cambiar rol
-            </button>
-          )}
+          <button className={itemCls} onClick={() => fire("rol")}>
+            <Icon name="shield" size={15} /> Cambiar rol
+          </button>
           <button className={itemCls} onClick={() => fire("password")}>
             <Icon name="key-round" size={15} /> Restablecer contraseña
           </button>
-          {!isSelf && (
-            <button className={itemCls} onClick={() => fire("toggle")}>
-              <Icon name="power" size={15} />{" "}
-              {row.activo ? "Desactivar" : "Activar"}
+          <button className={itemCls} onClick={() => fire("toggle")}>
+            <Icon name="power" size={15} />{" "}
+            {row.activo ? "Desactivar" : "Activar"}
+          </button>
+          <>
+            <div className="my-1 border-t border-border" />
+            <button
+              className={cn(
+                itemCls,
+                "text-destructive-700 hover:bg-destructive-100",
+              )}
+              onClick={() => fire("delete")}
+            >
+              <Icon name="trash-2" size={15} /> Eliminar
             </button>
-          )}
-          {!isSelf && (
-            <>
-              <div className="my-1 border-t border-border" />
-              <button
-                className={cn(
-                  itemCls,
-                  "text-destructive-700 hover:bg-destructive-100",
-                )}
-                onClick={() => fire("delete")}
-              >
-                <Icon name="trash-2" size={15} /> Eliminar
-              </button>
-            </>
-          )}
+          </>
         </div>
       )}
     </>
@@ -461,12 +493,10 @@ function UsuarioForm({
 
           {/* Row 5: Fecha ingreso | Último acceso */}
           <Field label="Fecha de ingreso" required>
-            <input
-              className={fldCls}
-              type="date"
-              max={TODAY}
+            <DatePickerInput
               value={d.ingreso}
-              onChange={(e) => set("ingreso", e.target.value)}
+              onChange={(v) => set("ingreso", v)}
+              max={TODAY}
             />
           </Field>
           <Field label="Último acceso">
@@ -742,6 +772,126 @@ function ChangeRoleForm({
   );
 }
 
+
+// ── DatePickerInput ────────────────────────────────────────────────────────
+const MONTH_NAMES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DAY_NAMES_ES = ["Lu","Ma","Mi","Ju","Vi","Sa","Do"];
+
+function DatePickerInput({ value, onChange, max }: { value: string; onChange: (v: string) => void; max?: string }) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const parsed = value ? new Date(value + "T12:00:00") : null;
+  const today = new Date();
+  const maxDate = max ? new Date(max + "T12:00:00") : null;
+  const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth());
+
+  const openPicker = () => {
+    setRect(triggerRef.current?.getBoundingClientRect() ?? null);
+    if (parsed) { setViewYear(parsed.getFullYear()); setViewMonth(parsed.getMonth()); }
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!(e.target as Element)?.closest('[data-dp-drop]') && !(e.target as Element)?.closest('[data-dp-trigger]'))
+        setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+
+  const prevMonth = () => viewMonth === 0 ? (setViewYear(y => y - 1), setViewMonth(11)) : setViewMonth(m => m - 1);
+  const nextMonth = () => viewMonth === 11 ? (setViewYear(y => y + 1), setViewMonth(0)) : setViewMonth(m => m + 1);
+
+  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+
+  const selectDay = (day: number) => {
+    const mm = String(viewMonth + 1).padStart(2, "0");
+    const dd = String(day).padStart(2, "0");
+    onChange(`${viewYear}-${mm}-${dd}`);
+    setOpen(false);
+  };
+
+  const isSelected = (day: number) => parsed?.getFullYear() === viewYear && parsed?.getMonth() === viewMonth && parsed?.getDate() === day;
+  const isToday = (day: number) => today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day;
+  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate;
+
+  const display = parsed
+    ? `${String(parsed.getDate()).padStart(2,"0")}/${String(parsed.getMonth()+1).padStart(2,"0")}/${parsed.getFullYear()}`
+    : "";
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        ref={triggerRef}
+        data-dp-trigger=""
+        onClick={open ? () => setOpen(false) : openPicker}
+        className={cn(
+          "w-full h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between",
+          "transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer",
+          open && "border-primary ring-[3px] ring-ring",
+        )}
+      >
+        <span className={display ? "text-foreground" : "text-muted-foreground"}>{display || "DD/MM/AAAA"}</span>
+        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
+      </button>
+      {open && rect && createPortal(
+        <div
+          data-dp-drop=""
+          style={{ position: "fixed", top: rect.bottom + 4, left: rect.left, width: 280, zIndex: 9999 }}
+          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+        >
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+            <button type="button" onClick={prevMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <Icon name="chevron-left" size={16} />
+            </button>
+            <span className="text-sm font-semibold text-foreground select-none">
+              {MONTH_NAMES_ES[viewMonth]} {viewYear}
+            </span>
+            <button type="button" onClick={nextMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+              <Icon name="chevron-right" size={16} />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
+            {DAY_NAMES_ES.map((d) => (
+              <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
+            {cells.map((day, i) =>
+              day === null ? (
+                <div key={`e-${i}`} />
+              ) : (
+                <button
+                  key={day}
+                  type="button"
+                  disabled={isDisabled(day)}
+                  onMouseDown={() => !isDisabled(day) && selectDay(day)}
+                  className={cn(
+                    "w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none",
+                    isSelected(day) && "bg-primary text-primary-foreground",
+                    !isSelected(day) && isToday(day) && "border border-primary text-primary font-semibold",
+                    !isSelected(day) && !isToday(day) && !isDisabled(day) && "text-foreground hover:bg-muted cursor-pointer",
+                    isDisabled(day) && "text-muted-foreground/30 cursor-not-allowed",
+                  )}
+                >
+                  {day}
+                </button>
+              )
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
 
 // ── DropSelect ─────────────────────────────────────────────────────────────
 function DropSelect({ value, onChange, options }: {
@@ -1584,7 +1734,7 @@ function UsuariosContent() {
                   label="Rol"
                   {...thProps}
                   filterKind="multi"
-                  filterOpts={ROLES}
+                  filterOpts={noColaborador ? ROLES.filter(r => r !== "Colaborador") : ROLES}
                   filterValue={colFilters["rol"] ?? null}
                 />
                 <ThSortable

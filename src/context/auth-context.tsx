@@ -5,7 +5,7 @@ interface AuthContextValue {
   token: string | null;
   authReady: boolean;
   mustChangePassword: boolean;
-  login: (access: string, refresh: string, remember?: boolean) => void;
+  login: (access: string, refresh: string, remember?: boolean, mustChangePw?: boolean) => void;
   logout: () => Promise<void>;
   clearMustChangePassword: () => void;
 }
@@ -31,8 +31,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setAuthReady(true));
   }, [token]);
 
-  function login(access: string, refresh: string, remember = true) {
+  function login(access: string, refresh: string, remember = true, mustChangePw?: boolean) {
     saveTokens(access, refresh, remember);
+    if (mustChangePw) setMustChangePassword(true);
+    setAuthReady(false);
     setToken(access);
   }
 
