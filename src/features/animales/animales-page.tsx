@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { TextAction } from "@/components/ui/text-action";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -1030,12 +1031,7 @@ function ImportCSVModal({
         </h2>
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: Nombre, Tipo · opcionales: {CSV_COLS.filter(c => !['Nombre','Tipo'].includes(c)).join(", ")}.{" "}
-          <button
-            onClick={() => triggerDownload("plantilla_animales.csv", template)}
-            className="text-accent font-semibold hover:underline cursor-pointer"
-          >
-            Descargar plantilla
-          </button>
+          <TextAction onClick={() => triggerDownload("plantilla_animales.csv", template)}>Descargar plantilla</TextAction>
         </p>
       </div>
       <div className="px-6 pt-4 pb-0 shrink-0">
@@ -1619,7 +1615,7 @@ function AnimalesContent() {
   } | null>(null);
 
   useEffect(() => {
-    if (searchParams.get('exclude_dead') === 'true') setCols(prev => ({ ...prev, salud: ['Saludable'] }))
+    if (searchParams.get('exclude_dead') === 'true') setCols(prev => ({ ...prev, salud: ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] }))
     if (searchParams.get('new_month') === 'true') setNewMonthFilter(true)
   }, [])
 

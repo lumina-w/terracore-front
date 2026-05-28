@@ -1,7 +1,8 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Bell, X, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { fetchWithAuth } from '@/services/auth'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 import { NotificationDetailModal } from './NotificationDetailModal'
 
@@ -83,25 +84,43 @@ const FILTERS: FilterDef[] = [
 ]
 
 export function NotificacionesCampana() {
-  const { notifications, unreadCount, markRead } = useNotifications()
+  const { notifications, markRead } = useNotifications()
   const [open, setOpen]     = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
+  const [myActors, setMyActors] = useState<Set<string>>(new Set())
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
+  useEffect(() => {
+    fetchWithAuth('/api/v1/auth/users/me/')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return
+        const ids = new Set<string>()
+        if (data.username)  ids.add(data.username)
+        if (data.full_name) ids.add(data.full_name)
+        setMyActors(ids)
+      })
+      .catch(() => {})
+  }, [])
+
   const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
-  const sorted = [...notifications].sort((a, b) => {
-    const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
-    if (pd !== 0) return pd
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  })
+  const sorted = [...notifications]
+    .filter(n => !n.actor || !myActors.has(n.actor))
+    .sort((a, b) => {
+      const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
+      if (pd !== 0) return pd
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    })
+
+  const filteredUnreadCount = sorted.filter(n => !n.read).length
 
   const visible = filter === 'all'
     ? sorted
     : sorted.filter(n => getPriority(n.type) === filter)
 
-  const hasUnread = notifications.some(n => !n.read)
+  const hasUnread = sorted.some(n => !n.read)
 
   function handleItemClick(n: AppNotification) {
     if (!n.read) markRead([n.id])
@@ -119,11 +138,11 @@ export function NotificacionesCampana() {
         aria-label="Notificaciones"
       >
         <Bell size={18} strokeWidth={1.75} />
-        {unreadCount > 0 && (
+        {filteredUnreadCount > 0 && (
           <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
                            rounded-full bg-red-500 text-white text-[10px] font-bold
                            flex items-center justify-center ring-2 ring-background leading-none">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {filteredUnreadCount > 99 ? '99+' : filteredUnreadCount}
           </span>
         )}
       </button>
@@ -145,10 +164,10 @@ export function NotificacionesCampana() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-base font-semibold text-foreground">Notificaciones</span>
-            {unreadCount > 0 && (
+            {filteredUnreadCount > 0 && (
               <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white
                                text-[10px] font-bold flex items-center justify-center leading-none">
-                {unreadCount}
+                {filteredUnreadCount}
               </span>
             )}
           </div>
@@ -216,7 +235,7 @@ export function NotificacionesCampana() {
 
         <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
           <button
-            onClick={() => { setOpen(false); navigate('/notifications') }}
+            onClick={() => { setOpen(false); navigate('/activity') }}
             className="w-full text-xs text-center text-primary font-medium
                        hover:underline cursor-pointer transition-colors"
           >

@@ -6,12 +6,9 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Label,
   LineChart,
   Line,
+  LabelList,
   Legend,
 } from "recharts";
 import { cn } from "@/lib/utils";
@@ -21,6 +18,7 @@ import { getAuthHeader } from "@/services/auth";
 import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
+import { TextAction } from "@/components/ui/text-action";
 
 const BASE_URL = import.meta.env.VITE_API_URL as string;
 const MONTHS_ES = [
@@ -37,6 +35,11 @@ const MONTHS_ES = [
   "Nov",
   "Dic",
 ];
+const MONTHS_ES_FULL: Record<string, string> = {
+  Ene: 'Enero', Feb: 'Febrero', Mar: 'Marzo', Abr: 'Abril',
+  May: 'Mayo', Jun: 'Junio', Jul: 'Julio', Ago: 'Agosto',
+  Sep: 'Septiembre', Oct: 'Octubre', Nov: 'Noviembre', Dic: 'Diciembre',
+}
 const donutColors = [
   '#3B82F6', '#EF4444', '#22C55E', '#F97316',
   '#8B5CF6', '#14B8A6', '#EC4899', '#EAB308',
@@ -115,6 +118,35 @@ const CHART_COLORS = [
   '#BE185D', '#92400E', '#374151',
 ]
 
+function ProdTooltip({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) {
+  if (!active || !payload?.length) return null
+  const month = MONTHS_ES_FULL[label ?? ''] ?? label
+  const items = payload.filter(p => p.value > 0)
+  return (
+    <div style={{
+      background: '#0F3D2A',
+      borderRadius: 6,
+      padding: '8px 12px 10px',
+      minWidth: 170,
+      boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
+      pointerEvents: 'none',
+    }}>
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: '#fff', marginBottom: 6, fontFamily: 'var(--font-sans)' }}>
+        {month}
+      </div>
+      {items.map(p => (
+        <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: p.color, flexShrink: 0 }} />
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)', flex: 1, fontFamily: 'var(--font-sans)' }}>{capitalize(p.name)}</span>
+          <span style={{ fontSize: 11, color: '#fff', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>
+            {p.value.toLocaleString()} {UNIT_MAP[p.name] ?? ''}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function buildLineData(batches: ProductionBatch[]) {
   const months = getLast6Months();
   const productTypes = [...new Set(batches.map(b => b.product_type))];
@@ -149,16 +181,19 @@ function formatDateES(iso: string) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
+
 function SectionCard({
   title,
   action,
   children,
   className,
+  headerClassName,
 }: {
   title: string;
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  headerClassName?: string;
 }) {
   return (
     <div
@@ -167,7 +202,7 @@ function SectionCard({
         className,
       )}
     >
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+      <div className={cn("flex items-center justify-between px-5 py-4 border-b border-border shrink-0", headerClassName)}>
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {action}
       </div>
@@ -176,25 +211,105 @@ function SectionCard({
   );
 }
 
-function DonutCenterLabel({
-  viewBox,
-  total,
-}: {
-  viewBox?: { cx?: number; cy?: number };
-  total: number;
-}) {
-  const cx = viewBox?.cx ?? 0;
-  const cy = viewBox?.cy ?? 0;
+function AnimalDonut({ data, total, colors }: { data: { name: string; value: number }[]; total: number; colors: string[] }) {
+  const [hoveredI, setHoveredI] = useState<number | null>(null)
+  const size = 168, cx = size / 2, cy = size / 2, r = 64, r2 = 44
+  const sum = data.reduce((s, d) => s + d.value, 0) || 1
+
+  const arc = (startA: number, endA: number) => {
+    const [x1, y1] = [cx + r * Math.cos(startA), cy + r * Math.sin(startA)]
+    const [x2, y2] = [cx + r * Math.cos(endA), cy + r * Math.sin(endA)]
+    const [x3, y3] = [cx + r2 * Math.cos(endA), cy + r2 * Math.sin(endA)]
+    const [x4, y4] = [cx + r2 * Math.cos(startA), cy + r2 * Math.sin(startA)]
+    const large = endA - startA > Math.PI ? 1 : 0
+    return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r2} ${r2} 0 ${large} 0 ${x4} ${y4} Z`
+  }
+
+  let acc = 0
+  const slices = data.map((d, i) => {
+    if (d.value <= 0) return null
+    const start = (acc / sum) * Math.PI * 2 - Math.PI / 2
+    acc += d.value
+    const end = (acc / sum) * Math.PI * 2 - Math.PI / 2
+    if (end - start < 0.001) return null
+    const midA = (start + end) / 2
+    return { i, d, midA, path: arc(start, end) }
+  }).filter(Boolean) as Array<{ i: number; d: { name: string; value: number }; midA: number; path: string }>
+
+  const hovered = hoveredI !== null ? data[hoveredI] : null
+
   return (
-    <text textAnchor="middle" dominantBaseline="middle">
-      <tspan x={cx} y={cy - 7} fontSize="22" fontWeight="700" fill="#0F3D2A">
-        {total}
-      </tspan>
-      <tspan x={cx} y={cy + 12} fontSize="11" fill="#5A615C">
-        animales
-      </tspan>
-    </text>
-  );
+    <div className="flex flex-row md:flex-col lg:flex-row items-center justify-center gap-4 px-4 py-4">
+      <div className="w-1/2 md:w-full md:max-w-[180px] lg:w-[200px] lg:max-w-[220px]">
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
+          {data.length === 0
+            ? <circle cx={cx} cy={cy} r={(r + r2) / 2} fill="none" stroke="var(--color-border)" strokeWidth={r - r2} />
+            : slices.map(({ i, d, midA, path }) => (
+              <path
+                key={i}
+                d={path}
+                fill={colors[i % colors.length]}
+                onMouseEnter={() => setHoveredI(i)}
+                onMouseLeave={() => setHoveredI(null)}
+                style={{
+                  opacity: hoveredI !== null && hoveredI !== i ? 0.3 : 1,
+                  transform: hoveredI === i
+                    ? `translate(${(Math.cos(midA) * 5).toFixed(2)}px, ${(Math.sin(midA) * 5).toFixed(2)}px)`
+                    : 'none',
+                  transition: 'opacity 180ms ease, transform 180ms ease',
+                  cursor: 'default',
+                }}
+              />
+            ))
+          }
+          <g textAnchor="middle" style={{ pointerEvents: 'none' }}>
+            {hovered ? (
+              <>
+                <text x={cx} y={cy - 4} fontSize={20} fontWeight="700" fill="var(--color-foreground)" fontFamily="var(--font-sans)">
+                  {hovered.value}
+                </text>
+                <text x={cx} y={cy + 14} fontSize={9.5} fill="var(--color-muted-foreground)" fontFamily="var(--font-sans)">
+                  {capitalize(hovered.name.length > 10 ? hovered.name.slice(0, 9) + '…' : hovered.name)}
+                </text>
+              </>
+            ) : (
+              <>
+                <text x={cx} y={cy - 4} fontSize={22} fontWeight="700" fill="var(--color-foreground)" fontFamily="var(--font-sans)">
+                  {total}
+                </text>
+                <text x={cx} y={cy + 14} fontSize={10} fill="var(--color-muted-foreground)" fontFamily="var(--font-sans)">
+                  ANIMALES
+                </text>
+              </>
+            )}
+          </g>
+        </svg>
+      </div>
+      <div className="w-1/2 md:w-full lg:flex-1 lg:max-w-[190px] flex flex-col gap-1.5 px-1">
+        {data.length === 0
+          ? <span className="text-sm text-muted-foreground">Sin datos.</span>
+          : data.map((d, i) => (
+            <div
+              key={d.name}
+              className="flex items-center gap-2 text-[12.5px] text-foreground cursor-default"
+              style={{
+                opacity: hoveredI !== null && hoveredI !== i ? 0.35 : 1,
+                transition: 'opacity 180ms ease',
+              }}
+              onMouseEnter={() => setHoveredI(i)}
+              onMouseLeave={() => setHoveredI(null)}
+            >
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: colors[i % colors.length] }} />
+              <span className="flex-1 min-w-0 truncate">{capitalize(d.name)}</span>
+              <span className="font-semibold tabular-nums">{d.value}</span>
+              <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
+                {Math.round((d.value / sum) * 100)}%
+              </span>
+            </div>
+          ))}
+      </div>
+    </div>
+  )
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -209,6 +324,7 @@ export function DashboardPage() {
   const [tenantName, setTenantName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hoveredLine, setHoveredLine] = useState<string | null>(null);
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -285,7 +401,7 @@ export function DashboardPage() {
       key: "animales",
       label: "Animales activos",
       value: String(metrics?.animals_active ?? "—"),
-      sub: "en el sistema",
+      sub: "con buena salud",
       icon: "beef",
       iconColor: "text-primary",
       iconBg: "bg-primary-50",
@@ -317,7 +433,7 @@ export function DashboardPage() {
       key: "alertas",
       label: "Alertas stock crítico",
       value: String(metrics?.supplies_low_stock ?? "—"),
-      sub: "requieren atención",
+      sub: "insumos requieren atención",
       icon: "alert-triangle",
       iconColor: "text-destructive-900",
       iconBg: "bg-destructive-100",
@@ -325,7 +441,12 @@ export function DashboardPage() {
     },
   ];
 
-  const { data: lineData, productTypes } = buildLineData(batches);
+  const { data: lineData, productTypes: rawProductTypes } = buildLineData(batches);
+  const productTypes = [...rawProductTypes].sort((a, b) => {
+    const sumA = lineData.reduce((s, m) => s + (((m[a] as number) ?? 0)), 0);
+    const sumB = lineData.reduce((s, m) => s + (((m[b] as number) ?? 0)), 0);
+    return sumB - sumA;
+  });
   const donutData = buildDonutData(animals);
   const vacunas = vaccines
     .filter((v) => v.is_due_soon)
@@ -337,12 +458,17 @@ export function DashboardPage() {
     }));
 
   const stockBajo = supplies
-    .filter((s) => s.quantity === 0 || s.quantity <= Math.floor(s.min_quantity * 0.5))
-    .slice(0, 6)
+    .filter((s) => {
+      const c = Number(s.quantity) || 0
+      const m = Number(s.min_quantity) || 0
+      return m > 0 && c > m && c <= m * 1.5
+    })
+    .slice(0, 5)
     .map((s) => ({
       nombre: s.name,
       minimo: s.min_quantity,
       actual: s.quantity,
+      unidad: s.unit,
     }));
 
 
@@ -363,70 +489,90 @@ export function DashboardPage() {
 
         {/* KPI cards — 1 col mobile, 2 tablet, 4 desktop */}
         <div className="grid grid-cols-1 min-[700px]:grid-cols-2 lg:grid-cols-4 gap-4">
-          {kpiCards.map((kpi) => (
-            <div
-              key={kpi.key}
-              onClick={CARD_ROUTES[kpi.key] ?? undefined}
-              className={cn(
-                "bg-card rounded-lg border border-border shadow-sm px-5 py-4 min-h-[120px] flex flex-col justify-between",
-                "transition-transform duration-[150ms]",
-                kpi.destructive && "border-destructive-300/60",
-                CARD_ROUTES[kpi.key]
-                  ? "cursor-pointer hover:scale-[1.02] hover:shadow-md"
-                  : "cursor-default",
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground leading-snug">
-                  {kpi.label}
-                </p>
+          {kpiCards.map((kpi) => {
+            const prodEntries = kpi.key === 'produccion' && metrics
+              ? Object.entries(metrics.production_this_month).filter(([, v]) => v > 0)
+              : []
+            return (
+              <div key={kpi.key} className="relative group">
                 <div
+                  onClick={CARD_ROUTES[kpi.key] ?? undefined}
                   className={cn(
-                    "w-9 h-9 rounded-md flex items-center justify-center shrink-0",
-                    kpi.iconBg,
-                  )}
-                >
-                  <Icon
-                    name={kpi.icon}
-                    size={18}
-                    strokeWidth={1.75}
-                    className={kpi.iconColor}
-                  />
-                </div>
-              </div>
-              <div>
-                <p
-                  className={cn(
-                    "text-3xl font-bold tracking-tight",
+                    "rounded-lg border shadow-sm px-5 py-4 min-h-[120px] flex flex-col justify-between",
+                    "transition-transform duration-[150ms]",
                     kpi.destructive
-                      ? "text-destructive-900"
-                      : "text-foreground",
+                      ? "bg-destructive-100 border-destructive-300/70"
+                      : "bg-card border-border",
+                    CARD_ROUTES[kpi.key]
+                      ? "cursor-pointer hover:scale-[1.02] hover:shadow-md"
+                      : "cursor-default",
                   )}
                 >
-                  {kpi.value}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {kpi.sub}
-                </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground leading-snug">
+                      {kpi.label}
+                    </p>
+                    <div
+                      className={cn(
+                        "w-9 h-9 rounded-md flex items-center justify-center shrink-0",
+                        kpi.iconBg,
+                        kpi.destructive && "border border-destructive-300",
+                      )}
+                    >
+                      <Icon
+                        name={kpi.icon}
+                        size={18}
+                        strokeWidth={1.75}
+                        className={kpi.iconColor}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <p
+                      className={cn(
+                        "text-3xl font-bold tracking-tight",
+                        kpi.destructive
+                          ? "text-destructive-900"
+                          : "text-foreground",
+                      )}
+                    >
+                      {kpi.value}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {kpi.sub}
+                    </p>
+                  </div>
+                </div>
+                {prodEntries.length > 0 && (
+                  <div
+                    className="absolute z-20 top-0 left-full ml-3 w-52 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+                    style={{ borderRadius: 6, background: '#0F3D2A', padding: '8px 12px 10px', boxShadow: '0 4px 20px rgba(0,0,0,0.35)' }}
+                  >
+                    <p style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                      Desglose del mes
+                    </p>
+                    {prodEntries.map(([type, val]) => (
+                      <div key={type} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 2 }}>
+                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', fontFamily: 'var(--font-sans)' }}>{capitalize(type)}</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff', fontFamily: 'var(--font-sans)', fontVariantNumeric: 'tabular-nums' }}>
+                          {val.toLocaleString()} {UNIT_MAP[type] ?? ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Charts — 1 col mobile, 2 col desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-6">
           {/* Area — producción últimos 6 meses (full row on desktop) */}
           <SectionCard
             title="Producción últimos 6 meses"
             className="col-span-1 lg:col-span-2"
-            action={
-              <button
-                onClick={() => navigate('/produccion?period=6m')}
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
-              >
-                Ver detalles →
-              </button>
-            }
+            action={<TextAction onClick={() => navigate('/produccion?period=6m')}>Ver detalles</TextAction>}
           >
             {productTypes.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
@@ -437,7 +583,7 @@ export function DashboardPage() {
                 <ResponsiveContainer width="100%" height={248}>
                   <LineChart
                     data={lineData}
-                    margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+                    margin={{ top: 16, right: 48, left: 12, bottom: 0 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
                     <XAxis
@@ -445,6 +591,7 @@ export function DashboardPage() {
                       tick={{ fontSize: 12, fill: "#5A615C" }}
                       axisLine={false}
                       tickLine={false}
+                      padding={{ left: 40, right: 40 }}
                     />
                     <YAxis
                       tick={{ fontSize: 11, fill: "#5A615C" }}
@@ -453,15 +600,28 @@ export function DashboardPage() {
                       width={48}
                     />
                     <Tooltip
-                      contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E7E1", color: "#0F3D2A" }}
-                      formatter={(value, name) => [
-                        `${(value as number).toLocaleString()} ${UNIT_MAP[name as string] ?? ''}`,
-                        capitalize(String(name)),
-                      ]}
+                      wrapperStyle={{ zIndex: 9999 }}
+                      content={<ProdTooltip />}
                     />
                     <Legend
-                      wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
-                      formatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
+                      content={({ payload }) => (
+                        <div className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1.5 pt-2">
+                          {(payload ?? []).map((entry: { dataKey?: string; value?: string; color?: string }) => (
+                            <div
+                              key={entry.dataKey}
+                              onClick={() => setHoveredLine(hoveredLine === entry.dataKey ? null : (entry.dataKey ?? null))}
+                              className="flex items-center gap-1.5 cursor-pointer select-none"
+                              style={{ opacity: hoveredLine && hoveredLine !== entry.dataKey ? 0.35 : 1 }}
+                            >
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                              <span className="text-xs text-foreground/80">{capitalize(entry.value ?? '')}</span>
+                            </div>
+                          ))}
+                          {hoveredLine && (
+                            <TextAction onClick={() => setHoveredLine(null)}>Limpiar filtros</TextAction>
+                          )}
+                        </div>
+                      )}
                     />
                     {productTypes.map((type, i) => (
                       <Line
@@ -470,9 +630,24 @@ export function DashboardPage() {
                         dataKey={type}
                         stroke={CHART_COLORS[i % CHART_COLORS.length]}
                         strokeWidth={2}
+                        opacity={hoveredLine ? (hoveredLine === type ? 1 : 0.12) : 1}
                         dot={{ r: 3, strokeWidth: 1 }}
                         activeDot={{ r: 5 }}
-                      />
+                        connectNulls
+                        isAnimationActive={false}
+                      >
+                        <LabelList
+                          dataKey={type}
+                          position="top"
+                          isAnimationActive={false}
+                          style={{ fontSize: 11, fill: CHART_COLORS[i % CHART_COLORS.length], fontWeight: 600 }}
+                          formatter={(v: number) =>
+                            hoveredLine === type
+                              ? `${(v ?? 0).toLocaleString()}${UNIT_MAP[type] ? ` ${UNIT_MAP[type]}` : ''}`
+                              : ''
+                          }
+                        />
+                      </Line>
                     ))}
                   </LineChart>
                 </ResponsiveContainer>
@@ -480,81 +655,25 @@ export function DashboardPage() {
             )}
           </SectionCard>
 
-          {/* Donut — distribución de animales */}
-          <SectionCard
-            title="Distribución de animales"
-            action={
-              <button
-                onClick={() => navigate('/animales')}
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
-              >
-                Ver →
-              </button>
-            }
-          >
-            <div className="px-4 py-2 flex flex-col min-[700px]:flex-row min-[700px]:items-center min-[700px]:gap-4">
-              <div className="shrink-0 min-[700px]:w-[220px]">
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie
-                      data={donutData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={65}
-                      outerRadius={90}
-                      dataKey="value"
-                      paddingAngle={2}
-                    >
-                      {donutData.map((_entry, i) => (
-                        <Cell
-                          key={i}
-                          fill={donutColors[i % donutColors.length]}
-                        />
-                      ))}
-                      <Label
-                        content={
-                          <DonutCenterLabel
-                            total={metrics?.animals_active ?? 0}
-                          />
-                        }
-                        position="center"
-                      />
-                    </Pie>
-                    <Tooltip
-                      formatter={(value, name) => [
-                        `${value} animales`,
-                        capitalize(String(name)),
-                      ]}
-                      contentStyle={{
-                        fontSize: 12,
-                        borderRadius: 8,
-                        border: '1px solid #E5E7E1',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex-1 min-[700px]:max-w-[190px] grid grid-cols-2 min-[700px]:grid-cols-1 gap-x-3 gap-y-1.5 px-1 mt-2 min-[700px]:mt-0">
-                {donutData.map((entry, i) => (
-                  <div key={entry.name} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: donutColors[i % donutColors.length] }}
-                      />
-                      <span className="text-xs text-muted-foreground truncate">{capitalize(entry.name)}</span>
-                    </div>
-                    <span className="text-xs font-semibold text-foreground tabular-nums">{entry.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </SectionCard>
+          {/* Donut + Bar — fila inferior */}
+          <div className="col-span-1 lg:col-span-2 flex flex-col md:flex-row gap-6">
+            <SectionCard
+              title="Distribución de animales activos"
+              action={<TextAction onClick={() => navigate('/animales?exclude_dead=true')}>Ver detalles</TextAction>}
+              className="w-full md:w-[30%] md:shrink-0 lg:w-[480px]"
+              headerClassName="md:flex-col md:items-start md:gap-1 lg:flex-row lg:items-center"
+            >
+              <AnimalDonut
+                data={donutData}
+                total={metrics?.animals_active ?? 0}
+                colors={donutColors}
+              />
+            </SectionCard>
 
-          {/* Bar — consumo de insumos por categoría */}
-          <SectionCard title="Lotes con consumo de insumos">
-            <SuppliesBarChart />
-          </SectionCard>
+            <SectionCard title="Consumo de insumos" action={<TextAction onClick={() => navigate('/produccion')}>Ver detalles</TextAction>} className="flex-1 min-w-0">
+              <SuppliesBarChart />
+            </SectionCard>
+          </div>
         </div>
 
         {/* Widgets — 1 col mobile, 3 col desktop */}
@@ -562,14 +681,7 @@ export function DashboardPage() {
           {/* Próximas vacunas */}
           <SectionCard
             title="Próximas vacunas"
-            action={
-              <button
-                onClick={() => navigate('/salud-animal')}
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
-              >
-                Ver →
-              </button>
-            }
+            action={<TextAction onClick={() => navigate('/salud-animal')}>Ver detalles</TextAction>}
           >
             <ul className="divide-y divide-border">
               {vacunas.map((v, i) => (
@@ -596,38 +708,25 @@ export function DashboardPage() {
           {/* Stock bajo */}
           <SectionCard
             title="Stock bajo"
-            action={
-              <button
-                onClick={() => navigate('/insumos?filter=stock_bajo')}
-                className="text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer"
-              >
-                Ver →
-              </button>
-            }
+            action={<TextAction onClick={() => navigate('/insumos?filter=stock_bajo')}>Ver detalles</TextAction>}
           >
             <ul className="divide-y divide-border">
-              {stockBajo.map((s, i) => (
+              {stockBajo.length === 0 ? (
+                <li className="px-5 py-6 text-sm text-muted-foreground">Sin insumos en stock bajo.</li>
+              ) : stockBajo.map((s, i) => (
                 <li
                   key={i}
-                  className="flex items-center justify-between gap-2 px-5 py-2.5"
+                  className="flex items-center gap-3 px-5 py-2.5"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">
-                      {s.nombre}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Mín: {s.minimo}
-                    </p>
+                  <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-warning-100">
+                    <Icon name="package" size={13} strokeWidth={2} className="text-warning-foreground" />
                   </div>
-                  <span
-                    className={cn(
-                      "shrink-0 inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold tabular-nums",
-                      s.actual <= s.minimo * 0.6
-                        ? "bg-destructive-100 text-destructive-900"
-                        : "bg-warning-100 text-warning-foreground",
-                    )}
-                  >
-                    {s.actual}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground truncate">{s.nombre}</p>
+                    <p className="text-xs text-muted-foreground">Mín: {s.minimo} {s.unidad}</p>
+                  </div>
+                  <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold tabular-nums bg-warning-100 text-warning-foreground">
+                    {s.actual} {s.unidad}
                   </span>
                 </li>
               ))}
@@ -635,7 +734,10 @@ export function DashboardPage() {
           </SectionCard>
 
           {/* Actividad reciente */}
-          <SectionCard title="Actividad reciente">
+          <SectionCard
+            title="Actividad reciente"
+            action={<TextAction onClick={() => navigate('/activity')}>Ver detalles</TextAction>}
+          >
             <RecentActivity />
           </SectionCard>
         </div>

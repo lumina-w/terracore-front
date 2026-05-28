@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react'
+import { TextAction } from '@/components/ui/text-action'
+import { ChevronLeft, ChevronRight, ChevronDown, Beef, Package, Wrench, TrendingUp, Stethoscope, FileUp, Bell, type LucideIcon } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { fetchWithAuth } from '@/services/auth'
@@ -96,6 +97,24 @@ const MODULE_MAP: Record<string, string> = {
   csv_export_completado: 'importacion',
 }
 
+type ModuleStyle = { icon: LucideIcon; bg: string; color: string }
+
+const MODULE_STYLE: Record<string, ModuleStyle> = {
+  animales:     { icon: Beef,        bg: 'bg-emerald-100 dark:bg-emerald-500/20', color: 'text-emerald-500 dark:text-emerald-400' },
+  insumos:      { icon: Package,     bg: 'bg-blue-100 dark:bg-blue-500/20',       color: 'text-blue-500 dark:text-blue-400'       },
+  herramientas: { icon: Wrench,      bg: 'bg-amber-100 dark:bg-amber-500/20',     color: 'text-amber-500 dark:text-amber-400'     },
+  produccion:   { icon: TrendingUp,  bg: 'bg-violet-100 dark:bg-violet-500/20',   color: 'text-violet-500 dark:text-violet-400'   },
+  salud:        { icon: Stethoscope, bg: 'bg-rose-100 dark:bg-rose-500/20',       color: 'text-rose-500 dark:text-rose-400'       },
+  importacion:  { icon: FileUp,      bg: 'bg-slate-100 dark:bg-slate-500/20',     color: 'text-slate-500 dark:text-slate-400'     },
+}
+
+const DEFAULT_MODULE_STYLE: ModuleStyle = { icon: Bell, bg: 'bg-muted', color: 'text-muted-foreground' }
+
+function getModuleStyle(type: string): ModuleStyle {
+  const mod = MODULE_MAP[type]
+  return MODULE_STYLE[mod] ?? DEFAULT_MODULE_STYLE
+}
+
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString('es-CO', {
     day: '2-digit', month: 'short', year: 'numeric',
@@ -119,6 +138,7 @@ const PRIORITY_FILTERS: { key: PriorityFilter; label: string; activeClass: strin
 export function NotificationsPage() {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loading, setLoading]             = useState(true)
+  const [fetchError, setFetchError]       = useState<string | null>(null)
   const [readFilter,     setReadFilter]   = useState<'all' | 'unread'>('all')
   const [priorityFilter, setPriority]     = useState<PriorityFilter>('all')
   const [search,         setSearch]       = useState('')
@@ -130,9 +150,13 @@ export function NotificationsPage() {
   const [selected, setSelected]          = useState<AppNotification | null>(null)
 
   useEffect(() => {
-    fetchWithAuth('/api/v1/notifications/?all=true')
-      .then(r => r.json())
+    fetchWithAuth('/api/v1/notifications/?global=true')
+      .then(r => {
+        if (!r.ok) throw new Error(String(r.status))
+        return r.json()
+      })
       .then(d => setNotifications(d.notifications ?? []))
+      .catch((e: Error) => setFetchError(e.message === '403' ? 'sin_permiso' : 'error'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -200,8 +224,8 @@ export function NotificationsPage() {
         {/* Header */}
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Notificaciones</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Historial completo de actividad en TerraCore.</p>
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">Historial de actividad</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">Registro completo de notificaciones y movimientos en TerraCore.</p>
           </div>
           {notifications.some(n => !n.read) && (
             <button onClick={markAllRead} className="text-sm text-primary font-medium hover:underline cursor-pointer">
@@ -253,8 +277,8 @@ export function NotificationsPage() {
               </div>
 
               {(readFilter !== 'all' || priorityFilter !== 'all' || moduleFilter !== 'all' || dateFilter !== 'all' || actorFilter !== 'all' || search.trim()) && (
-                <button
-                  type="button"
+                <TextAction
+                  className="ml-auto pb-[7px]"
                   onClick={() => {
                     setReadFilter('all')
                     setPriority('all')
@@ -263,10 +287,9 @@ export function NotificationsPage() {
                     setActor('all')
                     setSearch('')
                   }}
-                  className="ml-auto text-xs font-medium text-orange-500 hover:text-orange-600 hover:underline cursor-pointer transition-colors pb-[7px]"
                 >
                   Limpiar filtros
-                </button>
+                </TextAction>
               )}
             </div>
 
@@ -318,6 +341,17 @@ export function NotificationsPage() {
         {/* Lista */}
         {loading ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
+        ) : fetchError ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">
+            <p className="font-semibold text-base text-foreground mb-1">
+              {fetchError === 'sin_permiso' ? 'Sin acceso' : 'Error al cargar'}
+            </p>
+            <p>
+              {fetchError === 'sin_permiso'
+                ? 'Tu rol no tiene permisos para ver el historial global.'
+                : 'No se pudo cargar el historial. Intenta de nuevo.'}
+            </p>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="font-semibold text-base text-foreground mb-1">Sin notificaciones</p>
@@ -328,16 +362,21 @@ export function NotificationsPage() {
             <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
               {paginated.map(n => {
                 const pStyle = PRIORITY_STYLE[getPriority(n.type)]
+                const mStyle = getModuleStyle(n.type)
+                const ModIcon = mStyle.icon
                 return (
                   <button
                     key={n.id}
                     type="button"
                     onClick={() => { setSelected(n); markOneRead(n) }}
                     className={cn(
-                      'w-full flex gap-4 px-5 py-4 text-left transition-colors cursor-pointer hover:bg-muted/50',
+                      'w-full flex items-start gap-3 px-5 py-4 text-left transition-colors cursor-pointer hover:bg-muted/50',
                       !n.read && pStyle.bg,
                     )}
                   >
+                    <div className={cn('shrink-0 mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center', mStyle.bg)}>
+                      <ModIcon size={15} strokeWidth={1.75} className={mStyle.color} />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-foreground leading-snug">{n.message}</p>
                       <p className="text-xs text-muted-foreground mt-1">{fmtDate(n.created_at)}</p>

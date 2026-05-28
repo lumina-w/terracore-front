@@ -228,3 +228,8 @@ aside {
   background: var(--sb-thumb, var(--color-primary));
   border-radius: 9999px;
 }
+
+/* Recharts line fade transition */
+.recharts-line {
+  transition: opacity 200ms ease;
+}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
@@ -222,7 +223,9 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
   const innerW = W - PAD_L - PAD_R
   const innerH = H - PAD_T - PAD_B
 
-  const [hover, setHover] = useState<{ i: number; x: number; y: number; data: BarBucket } | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [hover, setHover] = useState<{ i: number; data: BarBucket } | null>(null)
+  const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
   const max = Math.max(1, ...data.map(d => d.total))
   const niceMax = (() => {
@@ -248,7 +251,8 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
   const labelEvery = n > 24 ? Math.ceil(n / 12) : n > 12 ? 2 : 1
 
   return (
-    <div className="relative w-full">
+    <div ref={containerRef} className="relative w-full"
+      onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full" style={{ height }}>
         {/* Grid lines */}
         {yTicks.map((t, i) => (
@@ -277,7 +281,7 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
           return (
             <g key={i}
               style={{ opacity: hover && hover.i !== i ? 0.3 : 1, transition: 'opacity 180ms ease' }}
-              onMouseEnter={() => setHover({ i, x: xAt(i), y: yAt(d.total), data: d })}
+              onMouseEnter={(e) => { setHover({ i, data: d }); setMousePos({ x: e.clientX, y: e.clientY }) }}
               onMouseLeave={() => setHover(null)}>
               {productos.map(p => {
                 const v = d.segments[p] || 0
@@ -318,44 +322,48 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
           </g>
         )}
 
-        {/* Hover tooltip */}
-        {hover && (() => {
+      </svg>
+
+      {/* Hover tooltip — portal to body, follows mouse cursor directly */}
+      {hover && createPortal(
+        (() => {
           const tipW = 170
           const activeProds = productos.filter(p => (hover.data.segments[p] || 0) > 0)
           const tipH = 20 + activeProds.length * 16 + 22
-          let tx = hover.x + 10
-          if (tx + tipW > W - 4) tx = hover.x - tipW - 10
-          let ty = hover.y - tipH - 8
-          if (ty < PAD_T) ty = PAD_T + 4
+          const left = mousePos.x + 14 + tipW > window.innerWidth ? mousePos.x - tipW - 14 : mousePos.x + 14
+          const top = mousePos.y - tipH / 2
           return (
-            <g style={{ pointerEvents: 'none' }}>
-              <rect x={tx} y={ty} width={tipW} height={tipH} rx={6} fill="#0F3D2A" opacity={0.96} />
-              <text x={tx + 10} y={ty + 16} fontSize={11.5} fontWeight="600" fill="#fff" fontFamily="var(--font-sans)">
+            <div style={{
+              position: 'fixed',
+              left,
+              top,
+              width: tipW,
+              pointerEvents: 'none',
+              zIndex: 9999,
+              background: '#0F3D2A',
+              borderRadius: 6,
+              padding: '8px 10px 10px',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
+            }}>
+              <div style={{ fontSize: 11.5, fontWeight: 600, color: '#fff', marginBottom: 6, fontFamily: 'var(--font-sans)' }}>
                 {hover.data.label}
-              </text>
-              {activeProds.map((p, k) => (
-                <g key={p}>
-                  <rect x={tx + 10} y={ty + 26 + k * 16} width={8} height={8} rx={1.5} fill={prodColorFor(p)} />
-                  <text x={tx + 22} y={ty + 33 + k * 16} fontSize={11} fill="#fff" opacity={0.9}
-                    fontFamily="var(--font-sans)">{p}</text>
-                  <text x={tx + tipW - 10} y={ty + 33 + k * 16} fontSize={11} textAnchor="end"
-                    fill="#fff" fontWeight="600" fontFamily="var(--font-sans)">
-                    {fmt(hover.data.segments[p] || 0)}
-                  </text>
-                </g>
+              </div>
+              {activeProds.map(p => (
+                <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                  <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 1.5, background: prodColorFor(p), flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)', flex: 1, fontFamily: 'var(--font-sans)' }}>{p}</span>
+                  <span style={{ fontSize: 11, color: '#fff', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{fmt(hover.data.segments[p] || 0)}</span>
+                </div>
               ))}
-              <line x1={tx + 8} x2={tx + tipW - 8} y1={ty + tipH - 22} y2={ty + tipH - 22}
-                stroke="#fff" opacity={0.18} />
-              <text x={tx + 10} y={ty + tipH - 8} fontSize={11} fill="#fff" opacity={0.9}
-                fontFamily="var(--font-sans)">Total</text>
-              <text x={tx + tipW - 10} y={ty + tipH - 8} fontSize={11.5} textAnchor="end"
-                fill="#fff" fontWeight="700" fontFamily="var(--font-sans)">
-                {fmt(hover.data.total)}
-              </text>
-            </g>
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.18)', marginTop: 6, paddingTop: 6, display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)', fontFamily: 'var(--font-sans)' }}>Total</span>
+                <span style={{ fontSize: 11.5, color: '#fff', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>{fmt(hover.data.total)}</span>
+              </div>
+            </div>
           )
-        })()}
-      </svg>
+        })(),
+        document.body
+      )}
     </div>
   )
 }
@@ -454,7 +462,7 @@ function DonutChart({ data, totalLabel = 'UNIDADES', stack = false }: { data: Do
               onMouseEnter={() => setHoveredI(i)}
               onMouseLeave={() => setHoveredI(null)}
             >
-              <span className="w-[10px] h-[10px] rounded-[2px] shrink-0" style={{ background: prodColorFor(d.label) }} />
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(d.label) }} />
               <span className="flex-1 min-w-0 truncate">{d.label}</span>
               <span className="font-semibold tabular-nums">{fmt(d.value)}</span>
               <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
@@ -488,7 +496,7 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
           <div key={r.producto}
             className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] items-center text-[13px] px-1 py-2 border-t border-border tabular-nums">
             <div className="flex items-center gap-2 font-medium text-foreground">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: prodColorFor(r.producto) }} />
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(r.producto) }} />
               {r.producto}
             </div>
             <div className="text-right text-muted-foreground">{fmt(r.anterior)}</div>
@@ -1241,10 +1249,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad.
           Opcionales: Unidad, Insumos, Responsable, Horas, Notas.{' '}
-          <button onClick={() => downloadFile('plantilla_produccion.csv', template)}
-            className="text-accent font-semibold hover:underline cursor-pointer">
-            Descargar plantilla
-          </button>
+          <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
       <div className="px-6 pt-4 pb-0 shrink-0">
@@ -1809,7 +1814,7 @@ function ProduccionContent() {
               <div className="flex flex-wrap gap-3 mt-2 justify-center">
                 {productosEnRango.map(p => (
                   <span key={p} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="w-[10px] h-[10px] rounded-[2px] shrink-0" style={{ background: prodColorFor(p) }} />
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(p) }} />
                     {p}
                   </span>
                 ))}

@@ -118,7 +118,7 @@ export default function App() {
             />
             <Route path="/accept-invitation" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
             <Route
-              path="/notifications"
+              path="/activity"
               element={
                 <ProtectedRoute>
                   <NotificationsPage />

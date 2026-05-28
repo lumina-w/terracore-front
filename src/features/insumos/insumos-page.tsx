@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@/components/shared/Pagination'
@@ -798,10 +799,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar insumos desde CSV</h2>
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: ID, Nombre, Categoria · opcionales: {CSV_HEADERS.filter(c => !['ID','Nombre','Categoria'].includes(c)).join(', ')}.{' '}
-          <button onClick={() => triggerDownload('plantilla_insumos.csv', template)}
-            className="text-accent font-semibold hover:underline cursor-pointer">
-            Descargar plantilla
-          </button>
+          <TextAction onClick={() => triggerDownload('plantilla_insumos.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
       <div className="px-6 pt-4 pb-0 shrink-0">

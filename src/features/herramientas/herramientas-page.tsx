@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
@@ -327,10 +328,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar herramientas desde CSV</h2>
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: {CSV_HEADERS.join(', ')}.{' '}
-          <button onClick={() => triggerDownload('plantilla_herramientas.csv', template)}
-            className="text-accent font-semibold hover:underline cursor-pointer">
-            Descargar plantilla
-          </button>
+          <TextAction onClick={() => triggerDownload('plantilla_herramientas.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
