@@ -470,7 +470,7 @@ export function LoginPage() {
         nombre_legal: onboardingNombreLegal.trim(),
         nit:          onboardingNit.trim(),
         phone:        onboardingPhone,
-        cargo:        onboardingCargo,
+        job_title:    onboardingCargo,
         documento:    onboardingDoc,
         direccion:    onboardingDir,
       }

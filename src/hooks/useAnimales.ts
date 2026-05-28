@@ -9,6 +9,7 @@ import {
 
 export function useAnimales() {
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [total, setTotal] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,8 +17,9 @@ export function useAnimales() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getAnimales();
-      setAnimals(data);
+      const { animals: fetched, count } = await getAnimales();
+      setAnimals(fetched);
+      setTotal(count);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
@@ -45,5 +47,5 @@ export function useAnimales() {
     await refetch();
   };
 
-  return { animals, loading, error, refetch, create, update, remove };
+  return { animals, total, loading, error, refetch, create, update, remove };
 }

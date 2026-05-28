@@ -85,12 +85,13 @@ async function throwApiError(response: Response): Promise<never> {
   throw new Error(message)
 }
 
-export async function getAnimales(): Promise<Animal[]> {
+export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
   const response = await fetchWithAuth(`${BASE}/`);
   if (!response.ok) await throwApiError(response);
   const data = await response.json();
   const raw: BackendAnimal[] = data.results ?? data;
-  return raw.map(fromBackend);
+  const count = typeof data.count === 'number' ? data.count : raw.length;
+  return { animals: raw.map(fromBackend), count };
 }
 
 export async function createAnimal(a: Animal): Promise<Animal> {

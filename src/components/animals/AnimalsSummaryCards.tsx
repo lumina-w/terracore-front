@@ -148,6 +148,7 @@ function SkeletonCard({
 
 export interface AnimalsSummaryCardsProps {
   animals: Animal[];
+  totalAnimals?: number;
   animalsLoading: boolean;
   refreshTrigger?: number;
   tenantId?: string;
@@ -155,6 +156,7 @@ export interface AnimalsSummaryCardsProps {
 
 export function AnimalsSummaryCards({
   animals,
+  totalAnimals,
   animalsLoading,
   refreshTrigger,
 }: AnimalsSummaryCardsProps) {
@@ -175,7 +177,7 @@ export function AnimalsSummaryCards({
       .finally(() => setVacLoading(false));
   }, [refreshTrigger]);
 
-  const total = animals.length;
+  const total = totalAnimals ?? animals.length;
   const byTipo = TIPOS.reduce(
     (acc, t) => ({ ...acc, [t]: animals.filter((a) => a.tipo === t).length }),
     {} as Record<Animal["tipo"], number>,
