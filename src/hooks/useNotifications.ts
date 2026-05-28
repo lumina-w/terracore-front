@@ -21,28 +21,38 @@ export function useNotifications() {
       const res = await fetchWithAuth('/api/v1/notifications/')
       if (!res.ok) return
       const data = await res.json()
-      setNotifications(data.notifications)
-      setUnreadCount(data.count)
+      const notifs: AppNotification[] = Array.isArray(data)
+        ? data
+        : (Array.isArray(data?.notifications) ? data.notifications : [])
+      setNotifications(notifs)
+      setUnreadCount(typeof data?.count === 'number'
+        ? data.count
+        : notifs.filter(n => !n.read).length)
     } catch {}
   }, [])
 
   const markRead = useCallback(async (ids?: string[]) => {
     try {
-      await fetchWithAuth('/api/v1/notifications/read/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ids ? { ids } : {}),
+      if (ids && ids.length === 1) {
+        await fetchWithAuth(`/api/v1/notifications/${ids[0]}/marcar-leida/`, { method: 'PATCH' })
+      } else {
+        await fetchWithAuth('/api/v1/notifications/read/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ids ? { ids } : {}),
+        })
+      }
+      setNotifications(prev => {
+        const updated = prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
+        setUnreadCount(updated.filter(n => !n.read).length)
+        return updated
       })
-      setNotifications(prev =>
-        prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
-      )
-      setUnreadCount(0)
     } catch {}
   }, [])
 
   useEffect(() => {
     fetch_()
-    intervalRef.current = setInterval(fetch_, 30_000)
+    intervalRef.current = setInterval(fetch_, 300_000)
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
     }

@@ -1,15 +1,24 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { TextAction } from '@/components/ui/text-action'
+import { createPortal } from 'react-dom'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
+import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
+import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
+import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { ExpandableNote } from '@/components/shared/ExpandableNote'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter { from: string; to: string }
@@ -322,10 +331,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar herramientas desde CSV</h2>
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: {CSV_HEADERS.join(', ')}.{' '}
-          <button onClick={() => triggerDownload('plantilla_herramientas.csv', template)}
-            className="text-accent font-semibold hover:underline cursor-pointer">
-            Descargar plantilla
-          </button>
+          <TextAction onClick={() => triggerDownload('plantilla_herramientas.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
@@ -356,7 +362,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
               Archivo: <strong className="text-accent-600">{parsed.filename}</strong>{' '}
               · <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas{' '}
               · <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900">⚠ {e}</div>)}
+              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{e}</div>)}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
@@ -376,7 +382,11 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                   ].slice(0, 50).map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">{r._ok ? '✓ OK' : `✗ ${r._error}`}</td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                        {r._ok
+                          ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check" size={12} />OK</span>
+                          : <span className="text-destructive-700">{r._error}</span>}
+                      </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.nombre}</td>
                       <td className="px-2.5 py-1.5">{r.condicion}</td>
@@ -420,13 +430,14 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
   )
   const initialRef = useRef(d)
   const set   = (k: keyof HerramientaDraft, v: string) => setD(p => ({ ...p, [k]: v }))
-  const valid = d.id.trim() && d.nombre.trim()
+  const valid = d.id.trim() && d.nombre.trim() && d.ultimoMantenimiento && d.purchase_cost !== '' && d.maintenance_cost !== ''
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const row    = (lbl: string, children: React.ReactNode) => (
-    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}</label>{children}</div>
+  const req    = <span className="text-destructive ml-0.5">*</span>
+  const row    = (lbl: string, children: React.ReactNode, required = false) => (
+    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}{required && req}</label>{children}</div>
   )
 
   return (
@@ -439,11 +450,13 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
         <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
           {row('ID',
             <input className={fldCls} placeholder="HER-016" value={d.id}
-              onChange={e => set('id', e.target.value.toUpperCase())} />
+              onChange={e => set('id', e.target.value.toUpperCase())} />,
+            true
           )}
           {row('Nombre',
             <input className={fldCls} placeholder="Ej. Tractor John Deere" value={d.nombre}
-              onChange={e => set('nombre', e.target.value)} />
+              onChange={e => set('nombre', e.target.value)} />,
+            true
           )}
           {row('Condición',
             <div className="relative">
@@ -454,29 +467,38 @@ function HerramientaForm({ title, sub, initial, onCancel, onSave }: {
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
                 <Icon name="chevron-down" size={14} />
               </span>
-            </div>
+            </div>,
+            true
           )}
           {row('Último mantenimiento',
             <input className={fldCls} type="date" max={TODAY} value={d.ultimoMantenimiento}
-              onChange={e => set('ultimoMantenimiento', e.target.value)} />
+              onChange={e => set('ultimoMantenimiento', e.target.value)} />,
+            true
           )}
           {row('Costo de adquisición (COP)',
-            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 800000"
-              value={d.purchase_cost} onChange={e => set('purchase_cost', e.target.value)} />
+            <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 800.000"
+              value={d.purchase_cost ? Number(d.purchase_cost).toLocaleString('es-CO') : ''}
+              onChange={e => set('purchase_cost', e.target.value.replace(/\D/g, ''))} />,
+            true
           )}
           {row('Costo último mant. (COP)',
-            <input className={fldCls} type="number" min="0" step="1000" placeholder="Ej. 50000"
-              value={d.maintenance_cost} onChange={e => set('maintenance_cost', e.target.value)} />
+            <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 50.000"
+              value={d.maintenance_cost ? Number(d.maintenance_cost).toLocaleString('es-CO') : ''}
+              onChange={e => set('maintenance_cost', e.target.value.replace(/\D/g, ''))} />,
+            true
           )}
           <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Notas</label>
+            <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card resize-none transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
-              rows={3} placeholder="Observaciones opcionales…"
+              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card resize-none transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring field-sizing-content min-h-9.5"
+              rows={1} placeholder="Observaciones opcionales…"
               value={d.notas} onChange={e => set('notas', e.target.value)}
             />
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+        </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
@@ -494,7 +516,12 @@ const fmtCOP = (v?: number | null) =>
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { canWrite, canDelete, canExport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { isBlocked } = useTrialGuard()
+  const [blockModal, setBlockModal] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
   const [query, setQuery]             = useState('')
@@ -509,10 +536,9 @@ function HerramientasContent() {
   const [sortDir, setSortDir]         = useState<'asc' | 'desc'>('asc')
   const [modal, setModal]             = useState<ModalState | null>(null)
   const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind }); setTimeout(() => setToast(null), 2400)
+    setToast({ text, kind }); setTimeout(() => setToast(null), 3000)
   }
 
   useEffect(() => { setPage(1) }, [query, condFilter, costoMin, costoMax])
@@ -582,100 +608,79 @@ function HerramientasContent() {
   const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter: setOpenFilt }
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando herramientas…</div>
-  if (fetchError) return <div className="p-6 text-sm text-destructive">Error al cargar: {fetchError}</div>
+  if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* Page header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 sm:shrink-0">
-          {canWrite && (
-          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'import' })}>
-            Importar CSV
-          </Button>
-          )}
-          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => {
-              if (!canExport) {
-                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
-                return
-              }
-              triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-              showToast(`Exportadas ${filtered.length} filas a CSV`)
-            }}>
-            CSV
-          </Button>
-          {/* Mobile: import + export en 2 columnas */}
-          <div className="grid grid-cols-2 gap-2 sm:hidden">
-            {canWrite && (
-              <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-                className="justify-center"
-                onClick={() => setModal({ kind: 'import' })}>
-                Importar
-              </Button>
-            )}
-            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
-              className={cn('justify-center', !canWrite && 'col-span-2')}
-              onClick={() => {
-                if (!canExport) {
-                  showToast('Necesitás permiso del administrador para exportar datos.', 'error')
-                  return
-                }
-                triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-                showToast(`Exportadas ${filtered.length} filas a CSV`)
-              }}>
-              Exportar
-            </Button>
-          </div>
-          {canWrite && (
-          <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
-            className="w-full justify-center sm:w-auto"
-            onClick={() => setModal({ kind: 'new' })}>
-            Nueva herramienta
-          </Button>
-          )}
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
       </div>
 
-      {/* Filter bar */}
-      <div className="space-y-2 md:space-y-0">
-        {/* Mobile toggle */}
-        <div className="flex items-center justify-between md:hidden">
-          <span className="text-sm text-muted-foreground">{filtered.length} herramientas</span>
-          <button
-            onClick={() => setFiltersOpen(f => !f)}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-semibold border transition-colors duration-[120ms] cursor-pointer',
-              filtersOpen || hasFilter
-                ? 'bg-accent-50 border-accent-200 text-accent-700'
-                : 'bg-card border-border text-muted-foreground hover:bg-muted',
-            )}
-          >
-            <Icon name="filter" size={13} />
-            Filtros
-            {hasFilter && <span className="w-1.5 h-1.5 rounded-full bg-accent" />}
-          </button>
-        </div>
-        {/* Filter inputs */}
-        <div className={cn(
-          'gap-3.5 md:grid md:grid-cols-[1fr_240px]',
-          filtersOpen ? 'grid grid-cols-1' : 'hidden md:grid',
-        )}>
+      {/* ── Sticky search + table ──────────────────────────────────────────── */}
+      <div className="flex flex-col gap-4">
+      {/* Search + actions */}
+      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
+        <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[400px]">
           <Input
             iconLeft={<Icon name="search" size={16} />}
             placeholder="Buscar herramienta, condición o notas…"
             value={query}
             onChange={e => setQuery((e.target as HTMLInputElement).value)}
           />
+        </div>
+        <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+          {canImport && (
+            <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => guard(() => setModal({ kind: 'import' }))}>
+              <span className="hidden sm:inline">Importar CSV</span>
+            </Button>
+          )}
+          <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
+              if (isBlocked) { setBlockModal(true); return }
+              if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!isAdmin) {
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('herramientas')
+                setExportBusy(false)
+                if (!approved) { setShowExportReq(true); return }
+                triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'herramientas', filtered.length)
+                if (id) consumeExportApproval(id)
+                return
+              }
+              triggerDownload(`herramientas_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
+              showToast(`Exportadas ${filtered.length} filas a CSV`)
+              logCsvActivity('exportacion', 'herramientas', filtered.length)
+            }}>
+            <span className="hidden sm:inline">Exportar CSV</span>
+          </Button>
+          <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
+            className="flex-1 sm:flex-none justify-center"
+            disabled={!hasFilter}
+            onClick={clearAll}>
+            <span className="hidden sm:inline">Limpiar filtros</span>
+          </Button>
+          {canWrite && (
+            <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+              className="flex-1 sm:flex-none justify-center"
+              onClick={() => guard(() => setModal({ kind: 'new' }))}>
+              <span className="hidden sm:inline">Nueva herramienta</span>
+            </Button>
+          )}
+        </div>
+      </div>
+      {/* Condition + cost filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-[200px]">
           <SelectNative value={condFilter} onChange={setCond} className="h-9"
             options={[
               { value: 'all', label: 'Todas las condiciones' },
@@ -683,19 +688,19 @@ function HerramientasContent() {
             ]}
           />
         </div>
-        <div className="flex items-center gap-2 mt-2 md:mt-2">
+        <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
           <input
-            type="number" min="0" placeholder="Mín"
-            value={costoMin}
-            onChange={e => { setCostoMin(e.target.value); setPage(1) }}
+            type="text" inputMode="numeric" placeholder="Mín"
+            value={costoMin ? Number(costoMin).toLocaleString('es-CO') : ''}
+            onChange={e => { setCostoMin(e.target.value.replace(/\D/g, '')); setPage(1) }}
             className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
           <span className="text-xs text-muted-foreground">—</span>
           <input
-            type="number" min="0" placeholder="Máx"
-            value={costoMax}
-            onChange={e => { setCostoMax(e.target.value); setPage(1) }}
+            type="text" inputMode="numeric" placeholder="Máx"
+            value={costoMax ? Number(costoMax).toLocaleString('es-CO') : ''}
+            onChange={e => { setCostoMax(e.target.value.replace(/\D/g, '')); setPage(1) }}
             className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
           />
         </div>
@@ -732,7 +737,7 @@ function HerramientasContent() {
             {hasActions && <div className="flex gap-2 border-t border-border pt-3">
               {canWrite && (
               <button
-                onClick={() => setModal({ kind: 'edit', row: r })}
+                onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="pencil" size={14} /> Editar
@@ -740,7 +745,7 @@ function HerramientasContent() {
               )}
               {canDelete && (
               <button
-                onClick={() => setModal({ kind: 'delete', row: r })}
+                onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
                 className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
               >
                 <Icon name="trash-2" size={14} /> Eliminar
@@ -762,7 +767,7 @@ function HerramientasContent() {
       <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-[35]">
               <tr>
                 <ThSortable col="nombre"              label="Nombre"               {...thProps} filterKind="text"      filterValue={colFilters['nombre']             ?? null} />
                 <ThSortable col="condicion"           label="Condición"            {...thProps} filterKind="multi"     filterOpts={CONDICIONES} filterValue={colFilters['condicion']          ?? null} />
@@ -812,21 +817,21 @@ function HerramientasContent() {
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap hidden lg:table-cell">
                     {fmtDate(r.ultimoMantenimiento)}
                   </td>
-                  <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[320px] hidden lg:table-cell">
-                    <span className="line-clamp-2">{r.notas || '—'}</span>
+                  <td className="px-4 py-3.5 max-w-[320px] hidden lg:table-cell">
+                    <ExpandableNote note={r.notas || null} />
                   </td>
                   <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
                     {fmtCOP(r.purchase_cost)}
                   </td>
                   {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     {canWrite && (
-                    <button title="Editar" onClick={() => setModal({ kind: 'edit', row: r })}
+                    <button title="Editar" onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="pencil" size={15} />
                     </button>
                     )}
                     {canDelete && (
-                    <button title="Eliminar" onClick={() => setModal({ kind: 'delete', row: r })}
+                    <button title="Eliminar" onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
                       className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer">
                       <Icon name="trash-2" size={15} />
                     </button>
@@ -845,9 +850,10 @@ function HerramientasContent() {
           onPageSize={setPageSize}
         />
       </div>
+      </div>{/* end sticky section */}
 
       {/* Modals */}
-      {modal && (
+      {modal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
           onClick={() => setModal(null)}>
           {modal.kind === 'import' && (
@@ -864,6 +870,7 @@ function HerramientasContent() {
                   } else {
                     showToast(`${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`)
                   }
+                  logCsvActivity('importacion', 'herramientas', result.created)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                 }
@@ -922,11 +929,20 @@ function HerramientasContent() {
             </div>
           )}
         </div>
+      , document.body)}
+
+      {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {showExportReq && (
+        <ExportRequestModal
+          module="herramientas"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
       )}
 
       {/* Toast */}
       {toast && (
-        <div className="fixed right-6 bottom-6 z-[200] pointer-events-none">
+        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div className={cn(
             'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
             toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',

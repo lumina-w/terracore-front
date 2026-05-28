@@ -25,8 +25,9 @@ export function useUsuarios() {
   useEffect(() => { fetchData() }, [fetchData])
 
   const invite = async (u: Usuario) => {
-    const created = await inviteUsuario(u)
-    setUsuarios(prev => [created, ...prev])
+    const result = await inviteUsuario(u)
+    setUsuarios(prev => [result.user, ...prev])
+    return result
   }
 
   const update = async (u: Usuario) => {

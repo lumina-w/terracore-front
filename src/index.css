@@ -138,6 +138,38 @@ html { scroll-behavior: smooth; }
 body { margin: 0; }
 #root { min-height: 100svh; }
 
+/* ── Global interaction transitions ── */
+button, a, [role="button"], label[for] {
+  transition:
+    background-color 120ms ease,
+    color            120ms ease,
+    border-color     120ms ease,
+    box-shadow       120ms ease,
+    opacity          120ms ease,
+    transform        100ms ease;
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: scale(0.97);
+}
+
+input, textarea, select {
+  transition:
+    border-color  120ms ease,
+    box-shadow    120ms ease,
+    background    120ms ease;
+}
+
+/* Subtle lift on card-like clickable elements */
+[data-clickable], .hover\:shadow-md {
+  transition: box-shadow 150ms ease, transform 150ms ease;
+}
+[data-clickable]:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
 /* ── Scrollbar global ───────────────────────────────── */
 
 /* Webkit (Chrome, Edge, Safari) */
@@ -178,4 +210,26 @@ aside ::-webkit-scrollbar-thumb:hover {
 
 aside {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/* Summary card badge area — thumb color driven by --sb-thumb CSS var */
+.badges-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb, var(--color-primary)) rgba(0, 0, 0, 0.08);
+}
+.badges-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.badges-scroll::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+}
+.badges-scroll::-webkit-scrollbar-thumb {
+  background: var(--sb-thumb, var(--color-primary));
+  border-radius: 9999px;
+}
+
+/* Recharts line fade transition */
+.recharts-line {
+  transition: opacity 200ms ease;
 }

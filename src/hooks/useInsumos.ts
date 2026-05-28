@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Insumo } from '@/features/insumos/types'
-import { getInsumos, createInsumo, updateInsumo, deleteInsumo } from '@/features/insumos/insumosService'
+import { getInsumos, createInsumo, updateInsumo, deleteInsumo, bulkDeleteInsumos, patchInsumoNote, adjustStock, StockReason } from '@/features/insumos/insumosService'
 
 export function useInsumos() {
   const [insumos, setInsumos] = useState<Insumo[]>([])
@@ -27,7 +27,10 @@ export function useInsumos() {
 
   const create = async (i: Insumo) => {
     try {
-      await createInsumo(i)
+      const created = await createInsumo({ ...i, cantidad: 0 })
+      if (i.cantidad > 0) {
+        await adjustStock(created._uuid, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL)
+      }
       await refetch()
     } catch (e) {
       throw e
@@ -52,5 +55,32 @@ export function useInsumos() {
     }
   }
 
-  return { insumos, loading, error, refetch, create, update, remove }
+  const bulkDelete = async (uuids: string[]) => {
+    try {
+      await bulkDeleteInsumos(uuids)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  const patchNote = async (uuid: string, nota: string) => {
+    try {
+      await patchInsumoNote(uuid, nota)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  const adjust = async (uuid: string, tipo: 'entrada' | 'salida', cantidad: number, nota: string, reason?: StockReason) => {
+    try {
+      await adjustStock(uuid, tipo, cantidad, nota, reason)
+      await refetch()
+    } catch (e) {
+      throw e
+    }
+  }
+
+  return { insumos, loading, error, refetch, create, update, remove, bulkDelete, patchNote, adjust }
 }

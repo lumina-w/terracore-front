@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Check, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -9,15 +12,24 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { fetchWithAuth } from "@/services/auth";
+import type { LoteProd } from "@/features/produccion/types";
 
 interface BarEntry {
-  category: string;
+  label: string;
   quantity: number;
+  unit?: string;
 }
+
+const BAR_COLORS = [
+  "#059669", "#2563EB", "#D97706", "#7C3AED", "#DC2626",
+  "#0891B2", "#65A30D", "#DB2777", "#EA580C", "#4F46E5",
+  "#0D9488", "#B45309",
+];
+
 
 function SkeletonChart() {
   return (
-    <div className="px-4 py-4 flex items-end gap-2" style={{ height: 260 }}>
+    <div className="px-4 py-4 flex items-end gap-2" style={{ height: 300 }}>
       {[80, 120, 60, 140, 90, 110].map((h, i) => (
         <div
           key={i}
@@ -29,29 +41,101 @@ function SkeletonChart() {
   );
 }
 
+function BarTooltip({ active, payload }: { active?: boolean; payload?: { value?: number; payload: BarEntry }[] }) {
+  if (!active || !payload?.length) return null;
+  const entry = payload[0];
+  const unit = entry.payload.unit;
+  return (
+    <div style={{
+      background: "#0F3D2A",
+      borderRadius: 8,
+      padding: "8px 12px 10px",
+      boxShadow: "0 4px 20px rgba(0,0,0,0.35)",
+      fontFamily: "var(--font-sans)",
+    }}>
+      <p style={{ fontSize: 10, fontWeight: 600, color: "rgba(255,255,255,0.55)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
+        {entry.payload.label.charAt(0).toUpperCase() + entry.payload.label.slice(1)}
+      </p>
+      <p style={{ fontSize: 15, fontWeight: 700, color: "#fff", margin: 0 }}>
+        {entry.value?.toLocaleString()}{" "}
+        <span style={{ fontSize: 11, fontWeight: 400, color: "rgba(255,255,255,0.7)" }}>
+          {unit ?? "unidades"}
+        </span>
+      </p>
+    </div>
+  );
+}
+
 export function SuppliesBarChart() {
-  const [data, setData] = useState<BarEntry[] | null>(null);
+  const [statsData, setStatsData] = useState<BarEntry[] | null>(null);
+  const [lotes, setLotes] = useState<LoteProd[]>([]);
+  const [selectedLote, setSelectedLote] = useState<string>("todos");
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/inventory/supplies/stats/")
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((json) => {
-        const formatted: BarEntry[] = (json.categories as string[]).map(
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (dropRef.current && !dropRef.current.contains(e.target as Node)) { setOpen(false); setSearch(""); }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  useEffect(() => {
+    Promise.all([
+      fetchWithAuth("/api/v1/inventory/supplies/stats/").then(r => r.ok ? r.json() : Promise.reject()),
+      fetchWithAuth("/api/v1/production/batches/").then(r => r.ok ? r.json() : Promise.reject()),
+    ])
+      .then(([stats, batchesRaw]) => {
+        const formatted: BarEntry[] = (stats.categories as string[]).map(
           (cat: string, idx: number) => ({
-            category: cat,
-            quantity: (json.data as number[])[idx],
+            label: cat,
+            quantity: (stats.data as number[])[idx],
           })
         );
-        setData(formatted);
+        setStatsData(formatted);
+
+        const raw = batchesRaw.results ?? batchesRaw;
+        const mapped: LoteProd[] = raw.map((b: {
+          id: string; batch_code: string; date: string;
+          supplies_used: { name: string; quantity: number; unit: string }[];
+          product_type: string; quantity: string; unit: string;
+          responsible: string; hours_worked: string | null;
+          cost: string | null; notes: string; sale_price?: string | null;
+        }) => ({
+          _uuid: b.id,
+          id: b.batch_code,
+          fecha: b.date,
+          producto: b.product_type,
+          cantidad: Number(b.quantity ?? 0),
+          unidad: b.unit,
+          suppliesUsed: b.supplies_used ?? [],
+          responsable: b.responsible,
+          horas: b.hours_worked != null ? Number(b.hours_worked) : null,
+          costo: b.cost != null ? Number(b.cost) : null,
+          notas: b.notes,
+          sale_price: b.sale_price != null ? Number(b.sale_price) : null,
+        }));
+        setLotes(mapped.sort((a, b) => a.id.localeCompare(b.id)));
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  const chartData: BarEntry[] = (() => {
+    if (selectedLote === "todos") return statsData ?? [];
+    const lote = lotes.find(l => l._uuid === selectedLote);
+    if (!lote) return [];
+    return lote.suppliesUsed.map(s => ({
+      label: s.name,
+      quantity: s.quantity,
+      unit: s.unit,
+    }));
+  })();
 
   if (loading) return <SkeletonChart />;
 
@@ -63,43 +147,123 @@ export function SuppliesBarChart() {
     );
   }
 
-  if (!data || !data.length) {
-    return (
-      <div className="px-5 py-6 text-sm text-muted-foreground">
-        Sin datos de inventario.
-      </div>
-    );
-  }
-
   return (
-    <div className="px-4 py-4" style={{ height: 260 }}>
-      <ResponsiveContainer width="100%" height={228}>
-        <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
-          <XAxis
-            dataKey="category"
-            tick={{ fontSize: 12, fill: "#5A615C" }}
-            axisLine={false}
-            tickLine={false}
+    <div className="flex flex-col" style={{ height: 320 }}>
+      <div className="flex items-center justify-end px-4 pt-3 pb-1">
+        <div className="relative" ref={dropRef}>
+          <button
+            type="button"
+            onClick={() => setOpen(v => !v)}
+            className={cn(
+              "h-[30px] pl-3 pr-7 rounded-full border text-xs font-semibold cursor-pointer",
+              "focus:outline-none transition-[border-color,box-shadow] duration-[120ms]",
+              open
+                ? "bg-primary-100 border-primary text-primary-800"
+                : "bg-card border-border text-muted-foreground hover:border-border/80",
+            )}
+          >
+            {selectedLote === "todos"
+              ? "Todos los lotes"
+              : lotes.find(l => l._uuid === selectedLote)?.id ?? "Todos los lotes"}
+          </button>
+          <ChevronDown
+            size={11}
+            className={cn(
+              "pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]",
+              open ? "rotate-180 text-primary-700" : "text-muted-foreground",
+            )}
           />
-          <YAxis
-            tick={{ fontSize: 11, fill: "#5A615C" }}
-            axisLine={false}
-            tickLine={false}
-            width={40}
-          />
-          <Tooltip
-            contentStyle={{
-              fontSize: 12,
-              borderRadius: 8,
-              border: "1px solid #E5E7E1",
-              color: "#0F3D2A",
-            }}
-            formatter={(v) => [`${v as number} unidades`, "Cantidad"]}
-          />
-          <Bar dataKey="quantity" fill="#D97706" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
+
+          {open && (
+            <div className="absolute top-full right-0 mt-1.5 z-40 w-64 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+              <div className="p-2 border-b border-border">
+                <div className="relative">
+                  <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    autoFocus
+                    type="text"
+                    placeholder="Buscar lote…"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="w-full h-[28px] pl-7 pr-2.5 rounded-md border border-border bg-muted/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]"
+                  />
+                </div>
+              </div>
+              <div className="max-h-52 overflow-y-auto p-1.5 flex flex-col gap-0.5">
+                {(() => {
+                  const q = search.toLowerCase();
+                  const filtered = [
+                    { _uuid: "todos", id: "Todos los lotes", producto: "" },
+                    ...lotes.filter(l =>
+                      l.id.toLowerCase().includes(q) || l.producto.toLowerCase().includes(q)
+                    ),
+                  ];
+                  if (filtered.length === 1 && q) return (
+                    <p className="text-xs text-muted-foreground px-2.5 py-3 text-center">Sin resultados</p>
+                  );
+                  return filtered.map(l => (
+                    <button
+                      key={l._uuid}
+                      type="button"
+                      onClick={() => { setSelectedLote(l._uuid); setOpen(false); setSearch(""); }}
+                      className={cn(
+                        "flex items-center justify-between gap-2 w-full text-left px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors duration-[100ms]",
+                        selectedLote === l._uuid
+                          ? "bg-primary-100 text-primary-800 font-semibold"
+                          : "text-foreground hover:bg-muted",
+                      )}
+                    >
+                      <span className="truncate">{l.id}{l.producto ? ` — ${l.producto}` : ""}</span>
+                      {selectedLote === l._uuid && <Check size={12} className="shrink-0 text-primary-700" />}
+                    </button>
+                  ));
+                })()}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {chartData.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground px-5">
+          {selectedLote === "todos" ? "Sin datos de inventario." : "Este lote no registra insumos consumidos."}
+        </div>
+      ) : (
+        <>
+          <div className="flex-1 px-4 pt-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
+                <XAxis dataKey="label" tick={false} axisLine={false} tickLine={false} />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "#5A615C" }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={40}
+                />
+                <Tooltip content={<BarTooltip />} cursor={{ fill: "rgba(0,0,0,0.04)" }} />
+                <Bar dataKey="quantity" radius={[4, 4, 0, 0]}>
+                  {chartData.map((_, i) => (
+                    <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pb-3 justify-center">
+            {chartData.map((entry, i) => (
+              <div key={entry.label} className="flex items-center gap-1.5 text-xs text-foreground/75">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ background: BAR_COLORS[i % BAR_COLORS.length] }}
+                />
+                {entry.label.charAt(0).toUpperCase() + entry.label.slice(1)}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

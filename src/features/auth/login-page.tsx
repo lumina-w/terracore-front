@@ -1,10 +1,12 @@
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
   MailCheck,
   UserCheck,
+  X,
 } from "lucide-react";
 import { useGoogleLogin } from "@react-oauth/google";
 import React, { useEffect, useState } from "react";
@@ -239,9 +241,7 @@ function StatBadge({
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[11.5px]">
-      <span className={ok ? "text-green-400" : "text-white/30"}>
-        {ok ? "✓" : "×"}
-      </span>
+      {ok ? <Check size={12} className="text-green-400 shrink-0" /> : <X size={12} className="text-white/30 shrink-0" />}
       <span className={ok ? "text-green-400" : "text-white/40"}>{label}</span>
     </div>
   );
@@ -744,7 +744,7 @@ export function LoginPage() {
                         onClick={() => { setOnboardingStepDir('forward'); setOnboardingStep(2); }}
                         className={SUBMIT_BTN}
                       >
-                        Continuar →
+                        Continuar
                       </Button>
                     </div>
                   ) : (
@@ -804,12 +804,11 @@ export function LoginPage() {
                       <div className="flex gap-3 mt-1">
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="secondary"
                           fullWidth
                           onClick={() => { setOnboardingStepDir('back'); setOnboardingStep(1); }}
-                          className="text-background/70 hover:text-background border border-white/15 hover:border-white/30"
                         >
-                          ← Volver
+                          Volver
                         </Button>
                         <Button
                           type="button"
@@ -820,7 +819,7 @@ export function LoginPage() {
                           className={SUBMIT_BTN}
                           onClick={handleOnboardingSubmit}
                         >
-                          Empezar →
+                          Empezar
                         </Button>
                       </div>
                     </div>
@@ -1171,7 +1170,7 @@ export function LoginPage() {
                             }}
                             className={SUBMIT_BTN}
                           >
-                            Continuar →
+                            Continuar
                           </Button>
 
                           <SsoDivider />
@@ -1243,7 +1242,7 @@ export function LoginPage() {
                             }}
                             className={SUBMIT_BTN}
                           >
-                            Continuar →
+                            Continuar
                           </Button>
 
                           <button

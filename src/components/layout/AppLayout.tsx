@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
@@ -7,16 +7,19 @@ import { useTenantStatus } from "@/hooks/useTenantStatus";
 import { TrialBanner } from "@/components/shared/TrialBanner";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
-import { NotificationBell } from '@/components/shared/NotificationBell';
+import { NotificacionesCampana } from '@/components/NotificacionesCampana';
+import { cn } from "@/lib/utils";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
   activeNav?: string;
+  fullHeight?: boolean;
 }
 
 export function AppLayout({
   children,
   activeNav = "dashboard",
+  fullHeight = false,
 }: AppLayoutProps) {
   const isAdmin = (() => {
     try {
@@ -28,6 +31,17 @@ export function AppLayout({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null);
+  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    setToast({ text, kind });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  useEffect(() => {
+    const handler = () => setProfileOpen(true)
+    window.addEventListener('tc:open-profile', handler)
+    return () => window.removeEventListener('tc:open-profile', handler)
+  }, [])
   const tenantStatus = useTenantStatus();
   const [activateOpen, setActivateOpen] = useState(false);
   const [expanded, setExpanded] = useState(() => {
@@ -84,17 +98,14 @@ export function AppLayout({
               Plataforma de gestión agropecuaria
             </p>
           </div>
-          <NotificationBell />
+          <NotificacionesCampana />
         </header>
 
-        {isAdmin && tenantStatus && !tenantStatus.trial_expired && (
-          <TrialBanner
-            status={tenantStatus}
-            onActivate={() => setActivateOpen(true)}
-          />
+        {isAdmin && tenantStatus && (
+          <TrialBanner status={tenantStatus} />
         )}
 
-        <main className="flex-1 overflow-y-auto relative">
+        <main className={`flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}>
           {isAdmin && tenantStatus?.trial_expired && (
             <div className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm">
@@ -104,22 +115,37 @@ export function AppLayout({
                   <Icon name="lock" size={28} className="text-orange-500" />
                 </div>
                 <h2 className="text-xl font-bold text-foreground mb-2">
-                  Tu prueba gratuita terminó
+                  ⏰ TRIAL EXPIRADO
                 </h2>
-                <p className="text-sm text-muted-foreground mb-5">
-                  Activá tu plan para seguir usando TerraCore.
-                  Contactá a soporte si no tenés tu código de licencia.
+                <p className="text-sm text-muted-foreground mb-2">
+                  Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
                 </p>
-                <Button variant="primary" onClick={() => setActivateOpen(true)}
-                  className="cursor-pointer">
-                  Ingresar código de licencia
-                </Button>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Te recomendamos: <strong>PROFESIONAL</strong>
+                </p>
+                <div className="flex flex-col gap-3">
+                  <a
+                    href="https://terracoreapp.co/#precios"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Button variant="primary" className="w-full cursor-pointer">
+                      Ver planes ($) →
+                    </Button>
+                  </a>
+                  <Button variant="secondary" onClick={() => setActivateOpen(true)}
+                    className="cursor-pointer">
+                    Ingresar código de licencia
+                  </Button>
+                </div>
               </div>
             </div>
           )}
           <div
             key={window.location.pathname}
-            className="max-w-7xl mx-auto px-4 md:px-6 animate-tc-fade-up"
+            className={fullHeight
+              ? "max-w-[1600px] w-full mx-auto lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up"
+              : "max-w-[1600px] mx-auto px-4 md:px-6 animate-tc-fade-up"}
           >
             {children}
           </div>
@@ -129,8 +155,20 @@ export function AppLayout({
       {profileOpen && (
         <ProfileModal
           onClose={() => setProfileOpen(false)}
-          onSave={() => setProfileOpen(false)}
+          onSave={(msg, kind) => { setProfileOpen(false); showToast(msg, kind); }}
         />
+      )}
+
+      {toast && (
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
+          <div className={cn(
+            "flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up",
+            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+          )}>
+            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+            {toast.text}
+          </div>
+        </div>
       )}
 
       {activateOpen && (

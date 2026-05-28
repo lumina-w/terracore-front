@@ -10,6 +10,7 @@ export type BackendAnimal = {
   location: string;
   purchase_price?: string | null;
   created_at?: string;
+  note?: string | null;
 };
 
 export type Animal = {
@@ -24,4 +25,5 @@ export type Animal = {
   ubicacion: string;
   purchase_price?: number | null;
   created_at?: string;
+  note?: string | null;
 };

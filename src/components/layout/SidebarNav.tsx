@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/context/auth-context";
 import { logoutUser, getAuthHeader } from "@/services/auth";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
 
 interface NavItem {
   key: string;
@@ -124,7 +125,7 @@ export function SidebarNav({
   const [me, setMe] = useState<{
     full_name: string;
     role: string;
-    tenant_name?: string;
+    farm_name?: string;
     job_title?: string;
   } | null>(null);
 
@@ -142,6 +143,7 @@ export function SidebarNav({
   const initials = displayName ? getInitials(displayName) : "?";
 
   const userRole = getRoleFromToken();
+  const moduleAccess = useModuleAccess();
   const { logout } = useAuth();
   async function handleLogout() {
     await logoutUser();
@@ -178,9 +180,12 @@ export function SidebarNav({
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-4">
         {navGroups.map((group) => {
-          const visibleItems = group.items.filter(
-            (item) => !(["usuarios", "finance"].includes(item.key) && userRole !== "admin"),
-          );
+          const visibleItems = group.items.filter((item) => {
+            if (["usuarios", "finance"].includes(item.key) && userRole !== "admin") return false;
+            if (item.key === "herramientas" && !moduleAccess.tools) return false;
+            if (item.key === "finance" && !moduleAccess.finance) return false;
+            return true;
+          });
           if (visibleItems.length === 0) return null;
           return (
             <div key={group.label}>
@@ -244,14 +249,14 @@ export function SidebarNav({
             </span>
           </div>
         </button>
-        {me?.tenant_name && (
+        {me?.farm_name && (
           <p
             className={cn(
               "px-3 mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-sidebar-accent",
               !expanded && "md:hidden",
             )}
           >
-            {me.tenant_name}
+            {me.farm_name}
           </p>
         )}
         {/* Full footer: always on mobile; md+ only when expanded */}
@@ -279,7 +284,9 @@ export function SidebarNav({
                 {displayRole}
               </p>
               {me?.job_title && (
-                <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">{me.job_title}</p>
+                <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">
+                  {me.job_title.trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}
+                </p>
               )}
             </div>
           </button>

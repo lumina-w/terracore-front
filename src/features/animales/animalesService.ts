@@ -52,6 +52,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     ubicacion: b.location,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
     created_at: b.created_at ?? '',
+    note: b.note ?? null,
   };
 }
 
@@ -66,6 +67,7 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
     location: a.ubicacion,
     purchase_price: a.purchase_price ?? null,
+    note: a.note ?? null,
   };
 }
 
@@ -118,14 +120,45 @@ export async function deleteAnimal(uuid: string): Promise<void> {
   if (!response.ok) await throwApiError(response);
 }
 
-export async function importAnimales(
-  records: Animal[]
-): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
+export type ImportValidationError = {
+  row: number;
+  fields: Record<string, string[]>;
+}
+
+export type ImportResult =
+  | { status: 'OK'; created: number; errors: { row: number; detail: string }[]; total: number }
+  | { status: 'VALIDATION_FAILED'; error_count: number; error_rows: number[]; errors: ImportValidationError[]; total_rows: number }
+
+export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
+  const response = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: uuids }),
+  });
+  if (!response.ok) await throwApiError(response);
+}
+
+export async function patchAnimalNote(uuid: string, note: string): Promise<Animal> {
+  const response = await fetchWithAuth(`${BASE}/${uuid}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  });
+  if (!response.ok) await throwApiError(response);
+  return fromBackend(await response.json());
+}
+
+export async function importAnimales(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
   })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 400 && data?.status === 'VALIDATION_FAILED') return data as ImportResult
+  if (!res.ok) {
+    const first = data && typeof data === 'object' ? Object.values(data)[0] : null
+    throw new Error(Array.isArray(first) ? first[0] : String(first ?? res.status))
+  }
+  return { ...data, status: 'OK' }
 }

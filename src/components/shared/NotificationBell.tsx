@@ -2,17 +2,39 @@ import { useState, useRef, useEffect } from 'react'
 import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { Icon } from '@/components/ui/icon'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 
-const TYPE_ICON: Record<string, string> = {
-  animal_created: '🐄', animal_updated: '🐄', animal_deleted: '🐄',
-  supply_created: '📦', supply_updated: '📦', supply_deleted: '📦',
-  tool_created:   '🔧', tool_updated:   '🔧', tool_deleted:   '🔧',
-  batch_created:  '🌾', batch_updated:  '🌾', batch_deleted:  '🌾',
-  vaccine_created:'💉', vaccine_updated:'💉', vaccine_deleted:'💉',
-  stock_low:      '⚠️',
-  csv_import_request: '📥', csv_import_approved: '✅', csv_import_rejected: '❌',
+const TYPE_ICON_CFG: Record<string, { icon: string; bg: string; color: string }> = {
+  animal_created:      { icon: 'beef',           bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  animal_updated:      { icon: 'beef',           bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  animal_deleted:      { icon: 'beef',           bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  supply_created:      { icon: 'package',        bg: 'bg-info-100',        color: 'text-info-foreground' },
+  supply_updated:      { icon: 'package',        bg: 'bg-info-100',        color: 'text-info-foreground' },
+  supply_deleted:      { icon: 'package',        bg: 'bg-info-100',        color: 'text-info-foreground' },
+  tool_created:        { icon: 'wrench',         bg: 'bg-muted',           color: 'text-muted-foreground' },
+  tool_updated:        { icon: 'wrench',         bg: 'bg-muted',           color: 'text-muted-foreground' },
+  tool_deleted:        { icon: 'wrench',         bg: 'bg-muted',           color: 'text-muted-foreground' },
+  batch_created:       { icon: 'layers',         bg: 'bg-success-100',     color: 'text-success-foreground' },
+  batch_updated:       { icon: 'layers',         bg: 'bg-success-100',     color: 'text-success-foreground' },
+  batch_deleted:       { icon: 'layers',         bg: 'bg-success-100',     color: 'text-success-foreground' },
+  vaccine_created:     { icon: 'syringe',        bg: 'bg-primary-100',     color: 'text-primary' },
+  vaccine_updated:     { icon: 'syringe',        bg: 'bg-primary-100',     color: 'text-primary' },
+  vaccine_deleted:     { icon: 'syringe',        bg: 'bg-primary-100',     color: 'text-primary' },
+  stock_low:           { icon: 'alert-triangle', bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  csv_import_request:  { icon: 'file-up',        bg: 'bg-info-100',        color: 'text-info-foreground' },
+  csv_import_approved: { icon: 'check',          bg: 'bg-success-100',     color: 'text-success-foreground' },
+  csv_import_rejected: { icon: 'x-circle',       bg: 'bg-destructive-100', color: 'text-destructive-900' },
+  TRIAL_10_DAYS:       { icon: 'clock',          bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  TRIAL_5_DAYS:        { icon: 'clock',          bg: 'bg-orange-100',      color: 'text-orange-600' },
+  TRIAL_EXPIRED:       { icon: 'x-circle',       bg: 'bg-destructive-100', color: 'text-destructive-900' },
+  PLAN_RECOMMENDED:    { icon: 'lightbulb',      bg: 'bg-primary-100',     color: 'text-primary' },
+  trial_10_days:       { icon: 'clock',          bg: 'bg-warning-100',     color: 'text-warning-foreground' },
+  trial_5_days:        { icon: 'clock',          bg: 'bg-orange-100',      color: 'text-orange-600' },
+  trial_expired:       { icon: 'x-circle',       bg: 'bg-destructive-100', color: 'text-destructive-900' },
+  plan_recommended:    { icon: 'lightbulb',      bg: 'bg-primary-100',     color: 'text-primary' },
 }
+const FALLBACK_ICON_CFG = { icon: 'bell', bg: 'bg-muted', color: 'text-muted-foreground' }
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -87,7 +109,7 @@ export function NotificationBell() {
 
           <div className="px-4 py-2.5 border-t border-border bg-muted/50 shrink-0">
             <button
-              onClick={() => { setOpen(false); navigate('/notifications') }}
+              onClick={() => { setOpen(false); navigate('/activity') }}
               className="w-full text-xs text-center text-primary font-medium
                          hover:underline cursor-pointer transition-colors"
             >
@@ -101,15 +123,16 @@ export function NotificationBell() {
 }
 
 function NotifItem({ n }: { n: AppNotification }) {
+  const cfg = TYPE_ICON_CFG[n.type] ?? FALLBACK_ICON_CFG
   return (
     <div className={cn(
       'flex gap-3 px-4 py-3 border-b border-border last:border-0',
       'transition-colors duration-[120ms] hover:bg-muted/40',
       !n.read && 'bg-orange-50/40',
     )}>
-      <span className="text-lg shrink-0 mt-0.5">
-        {TYPE_ICON[n.type] ?? '🔔'}
-      </span>
+      <div className={cn('w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5', cfg.bg)}>
+        <Icon name={cfg.icon} size={15} strokeWidth={1.75} className={cfg.color} />
+      </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs text-foreground leading-snug">{n.message}</p>
         <p className="text-[11px] text-muted-foreground mt-1">{fmtAgo(n.created_at)}</p>

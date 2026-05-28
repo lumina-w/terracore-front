@@ -1,4 +1,4 @@
-import { Eye, EyeOff, CheckCircle2 } from 'lucide-react'
+import { Eye, EyeOff, CheckCircle2, Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -8,9 +8,7 @@ import { AuthError, resetPassword } from '@/services/auth'
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[12px]">
-      <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>
-        {ok ? '✓' : '×'}
-      </span>
+      {ok ? <Check size={12} className="text-green-600 shrink-0" /> : <X size={12} className="text-muted-foreground shrink-0" />}
       <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>
         {label}
       </span>
