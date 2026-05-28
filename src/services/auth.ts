@@ -68,7 +68,7 @@ export async function registerUser(
       farm_name: farmName,
     }
     if (phone)              body.phone         = phone
-    if (cargo)              body.cargo         = cargo
+    if (cargo)              body.job_title      = cargo
     if (documento)          body.documento     = documento
     if (direccion)          body.direccion     = direccion
     if (nit)                body.nit           = nit
