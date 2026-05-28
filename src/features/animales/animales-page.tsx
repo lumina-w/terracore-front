@@ -67,6 +67,8 @@ function nextAnimalId(tipo: string, existing: Animal[]): string {
   }, 0)
   return `${prefix}-${String(max + 1).padStart(3, '0')}`
 }
+const ID_RE = /^(BOV|POR|OVI|CAP|EQU|AVI|OTR)-\d{3}$/
+
 const SALUDES: Animal["salud"][] = [
   "Saludable",
   "En tratamiento",
@@ -1001,10 +1003,23 @@ function ImportCSVModal({
         if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido');
         if (tipo && !TIPOS.includes(tipo)) rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`);
         if (salud && !SALUDES.includes(salud)) rowErrors.push(`Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`);
+        if (id) {
+          if (!ID_RE.test(id)) {
+            rowErrors.push(`Columna ID: "${id}" formato inválido — debe ser PREFIJO-NNN (ej: BOV-001)`);
+          } else {
+            const prefix = id.split('-')[0];
+            const expectedPrefix = TIPO_PREFIX[tipo];
+            if (expectedPrefix && prefix !== expectedPrefix) {
+              rowErrors.push(`Columna ID: prefijo "${prefix}" no corresponde al tipo "${tipo}" — esperado "${expectedPrefix}"`);
+            } else if (seen.has(id)) {
+              rowErrors.push(`Columna ID: "${id}" duplicado — ya existe en el sistema o se repite en el archivo`);
+            }
+          }
+        }
         if (rowErrors.length > 0) {
           invalid.push({ ...row, _error: rowErrors.join("; "), _line: i + 2 });
         } else {
-          seen.add(id);
+          if (id) seen.add(id);
           valid.push(row);
         }
       });
@@ -1018,7 +1033,8 @@ function ImportCSVModal({
 
   const template =
     CSV_COLS.join(",") +
-    "\n,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche";
+    "\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche" +
+    "\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,,";
 
   return (
     <div
@@ -1062,9 +1078,15 @@ function ImportCSVModal({
                 {([
                   {
                     col: "ID", kind: "exact" as const,
-                    desc: "Identificador del animal",
-                    ex: "",
-                    note: "El sistema lo genera automáticamente — dejar en blanco",
+                    desc: "Identificador único del animal",
+                    ex: "BOV-001",
+                    note: (
+                      <span className="text-xs leading-snug">
+                        <span className="block">Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span> (3 dígitos). Dejar en blanco = sistema lo genera automáticamente.</span>
+                        <span className="block mt-0.5">Prefijos por tipo: <span className="font-mono">BOV</span>·Bovino · <span className="font-mono">POR</span>·Porcino · <span className="font-mono">OVI</span>·Ovino · <span className="font-mono">CAP</span>·Caprino · <span className="font-mono">EQU</span>·Equino · <span className="font-mono">AVI</span>·Avícola · <span className="font-mono">OTR</span>·Otro</span>
+                        <span className="block mt-0.5">El prefijo debe coincidir con la columna Tipo. Único e irrepetible en el sistema.</span>
+                      </span>
+                    ),
                   },
                   {
                     col: "Nombre", kind: "free" as const,

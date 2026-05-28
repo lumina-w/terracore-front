@@ -15,15 +15,20 @@ const TIPO_EMOJI: Record<Animal['tipo'], string> = {
 
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
 
+function parseDate(iso: string): Date {
+  return new Date(iso.slice(0, 10) + 'T12:00:00')
+}
+
 function fmtDateLong(iso: string): string {
   if (!iso) return '—'
-  const d = new Date(iso + 'T12:00:00')
+  const d = parseDate(iso)
+  if (isNaN(d.getTime())) return '—'
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
 function relativeAge(iso: string): string {
   if (!iso) return ''
-  const birth = new Date(iso + 'T12:00:00')
+  const birth = parseDate(iso)
   const now = new Date()
   const totalMonths =
     (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
@@ -36,7 +41,7 @@ function relativeAge(iso: string): string {
 }
 
 function daysUntil(iso: string): number {
-  const d = new Date(iso + 'T12:00:00')
+  const d = parseDate(iso)
   const now = new Date()
   now.setHours(12, 0, 0, 0)
   return Math.round((d.getTime() - now.getTime()) / 86400000)
