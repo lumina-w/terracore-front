@@ -126,7 +126,7 @@ export function SidebarNav({
     full_name: string;
     role: string;
     farm_name?: string;
-    job_title?: string;
+    cargo?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -283,9 +283,9 @@ export function SidebarNav({
               <p className="text-xs text-sidebar-muted leading-none truncate">
                 {displayRole}
               </p>
-              {me?.job_title && (
+              {me?.cargo && (
                 <p className="text-[10px] text-sidebar-accent leading-none truncate mt-[2px]">
-                  {me.job_title.trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}
+                  {me.cargo.trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}
                 </p>
               )}
             </div>

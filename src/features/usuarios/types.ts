@@ -5,7 +5,6 @@ export type BackendUser = {
   email: string
   role: 'admin' | 'operator' | 'readonly'
   phone: string
-  job_title?: string
   cargo?: string
   documento?: string
   direccion?: string

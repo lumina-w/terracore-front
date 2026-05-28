@@ -3,12 +3,17 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
-  getMe,
   updateMe,
   changePassword,
 } from "@/features/usuarios/usuariosService";
 import { fetchWithAuth } from "@/services/auth";
-import type { Usuario } from "@/features/usuarios/types";
+import type { BackendUser } from "@/features/usuarios/types";
+
+const ROLE_LABEL: Record<string, string> = {
+  admin: "Administrador",
+  operator: "Operario",
+  readonly: "Colaborador",
+};
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function initialsFrom(name: string) {
@@ -133,13 +138,15 @@ export function ProfileModal({
   }, []);
 
   useEffect(() => {
-    getMe()
-      .then((u: Usuario) => {
+    fetchWithAuth("/api/v1/auth/users/me/")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u: BackendUser | null) => {
+        if (!u) return;
         const mapped: ProfileDraft = {
-          nombre: u.nombre,
-          correo: u.correo,
-          telefono: u.telefono,
-          rol: u.rol,
+          nombre: u.full_name ?? "",
+          correo: u.email ?? "",
+          telefono: u.phone ?? "",
+          rol: ROLE_LABEL[u.role] ?? u.role ?? "",
           cargo: u.cargo ?? "",
           documento: u.documento ?? "",
           direccion: u.direccion ?? "",
