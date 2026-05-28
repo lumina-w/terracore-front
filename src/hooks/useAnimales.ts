@@ -31,30 +31,18 @@ export function useAnimales() {
   }, [refetch]);
 
   const create = async (a: Animal) => {
-    try {
-      await createAnimal(a);
-      await refetch();
-    } catch (e) {
-      throw e;
-    }
+    await createAnimal(a);
+    await refetch();
   };
 
   const update = async (a: Animal) => {
-    try {
-      await updateAnimal(a);
-      await refetch();
-    } catch (e) {
-      throw e;
-    }
+    await updateAnimal(a);
+    await refetch();
   };
 
   const remove = async (uuid: string) => {
-    try {
-      await deleteAnimal(uuid);
-      await refetch();
-    } catch (e) {
-      throw e;
-    }
+    await deleteAnimal(uuid);
+    await refetch();
   };
 
   return { animals, loading, error, refetch, create, update, remove };

@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
 import { PlanRoute } from './components/layout/PlanRoute';
 import { PlanBlockedToast } from './components/shared/PlanBlockedToast';
+import { ErrorBoundary } from './components/shared/ErrorBoundary';
+import { NotFound } from './pages/NotFound';
 
 const LoginPage        = React.lazy(() => import('./features/auth/login-page').then(m => ({ default: m.LoginPage })));
 const DashboardPage    = React.lazy(() => import('./features/dashboard/dashboard-page').then(m => ({ default: m.DashboardPage })));
@@ -37,6 +39,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
         <Suspense fallback={<PageLoader visible={true} />}>
@@ -133,9 +136,11 @@ export default function App() {
                 </PlanRoute>
               }
             />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }

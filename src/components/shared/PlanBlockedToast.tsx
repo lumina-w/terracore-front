@@ -15,6 +15,7 @@ export function PlanBlockedToast() {
       const t = setTimeout(() => setMsg(null), 3000)
       return () => clearTimeout(t)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state])
 
   if (!msg) return null

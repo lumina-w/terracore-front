@@ -244,7 +244,7 @@ function AnimalDonut({ data, total, colors }: { data: { name: string; value: num
         <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
           {data.length === 0
             ? <circle cx={cx} cy={cy} r={(r + r2) / 2} fill="none" stroke="var(--color-border)" strokeWidth={r - r2} />
-            : slices.map(({ i, d, midA, path }) => (
+            : slices.map(({ i, midA, path }) => (
               <path
                 key={i}
                 d={path}
@@ -606,17 +606,19 @@ export function DashboardPage() {
                     <Legend
                       content={({ payload }) => (
                         <div className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1.5 pt-2">
-                          {(payload ?? []).map((entry: { dataKey?: string; value?: string; color?: string }) => (
+                          {(payload ?? []).map((entry) => {
+                            const dk = typeof entry.dataKey === 'string' ? entry.dataKey : String(entry.dataKey ?? '')
+                            return (
                             <div
-                              key={entry.dataKey}
-                              onClick={() => setHoveredLine(hoveredLine === entry.dataKey ? null : (entry.dataKey ?? null))}
+                              key={dk}
+                              onClick={() => setHoveredLine(hoveredLine === dk ? null : dk)}
                               className="flex items-center gap-1.5 cursor-pointer select-none"
-                              style={{ opacity: hoveredLine && hoveredLine !== entry.dataKey ? 0.35 : 1 }}
+                              style={{ opacity: hoveredLine && hoveredLine !== dk ? 0.35 : 1 }}
                             >
                               <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
                               <span className="text-xs text-foreground/80">{capitalize(entry.value ?? '')}</span>
                             </div>
-                          ))}
+                          )})}
                           {hoveredLine && (
                             <TextAction onClick={() => setHoveredLine(null)}>Limpiar filtros</TextAction>
                           )}
@@ -639,11 +641,10 @@ export function DashboardPage() {
                         <LabelList
                           dataKey={type}
                           position="top"
-                          isAnimationActive={false}
                           style={{ fontSize: 11, fill: CHART_COLORS[i % CHART_COLORS.length], fontWeight: 600 }}
-                          formatter={(v: number) =>
+                          formatter={(v) =>
                             hoveredLine === type
-                              ? `${(v ?? 0).toLocaleString()}${UNIT_MAP[type] ? ` ${UNIT_MAP[type]}` : ''}`
+                              ? `${(Number(v) || 0).toLocaleString()}${UNIT_MAP[type] ? ` ${UNIT_MAP[type]}` : ''}`
                               : ''
                           }
                         />

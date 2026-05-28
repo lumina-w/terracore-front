@@ -79,12 +79,12 @@ function fmtDateTime(
   const hh = String(dt.getHours()).padStart(2, "0");
   const mm = String(dt.getMinutes()).padStart(2, "0");
   const abs = `${day}/${mo}/${yr} · ${hh}:${mm}`;
-  let rel = "";
-  if (diffMin < 1) rel = "ahora mismo";
-  else if (diffMin < 60) rel = `hace ${diffMin} min`;
-  else if (diffH < 24) rel = `hace ${Math.floor(diffH)} h`;
-  else if (diffH < 720) rel = `hace ${Math.floor(diffH / 24)} d`;
-  else rel = "hace meses";
+  const rel =
+    diffMin < 1 ? "ahora mismo" :
+    diffMin < 60 ? `hace ${diffMin} min` :
+    diffH < 24 ? `hace ${Math.floor(diffH)} h` :
+    diffH < 720 ? `hace ${Math.floor(diffH / 24)} d` :
+    "hace meses"
   return { abs, rel };
 }
 
@@ -331,6 +331,7 @@ function UsuarioForm({
         ultimoAcceso: "",
         ingreso: new Date().toISOString().slice(0, 10),
         farm_name: "",
+        nit: "",
         documento: "",
         direccion: "",
         avatar: null,
@@ -656,6 +657,7 @@ function InviteForm({
               ultimoAcceso: "",
               ingreso: d.ingreso,
               farm_name: "",
+              nit: "",
               documento: "",
               direccion: "",
               avatar: null,

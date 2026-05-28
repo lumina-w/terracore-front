@@ -57,6 +57,11 @@ Node ≥ 20. Backend must be running at the address set in `vite.config.ts` prox
 | `npm run build` | tsc type-check + vite build → `dist/` |
 | `npm run lint` | ESLint, zero-warnings target |
 | `npm run preview` | Serve production build locally |
+| `npm run test` | Vitest — run all tests once |
+| `npm run test:watch` | Vitest — watch mode |
+| `npm run test:coverage` | Vitest — coverage report (V8) |
+| `npm run type-check` | tsc sin emitir — verifica tipos |
+| `npm run format` | Prettier — formatea `src/` |
 
 ## Environment Variables
 
@@ -114,7 +119,12 @@ src/
 
 ### Auth
 
-Tokens stored in `localStorage` as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header automatically.
+Tokens stored in `localStorage` (or `sessionStorage` if "remember me" is off) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/login`.
+
+Three route guard types:
+- `ProtectedRoute` — requires `token`; also enforces `/change-password` redirect when `mustChangePassword` is set
+- `PublicRoute` — redirects to `/dashboard` if already authenticated
+- `PlanRoute` — extends `ProtectedRoute`, adds plan-tier check; redirects to upgrade screen if the user's plan does not include the required module
 
 ## Routes
 
@@ -125,13 +135,16 @@ Tokens stored in `localStorage` as `tc_access` (JWT) and `tc_refresh`. Use `getA
 | `/dashboard` | DashboardPage | Protected |
 | `/animales` | AnimalesPage | Protected |
 | `/insumos` | InsumosPage | Protected |
-| `/herramientas` | HerramientasPage | Protected |
+| `/herramientas` | HerramientasPage | PlanRoute (`tools`) |
 | `/produccion` | ProduccionPage | Protected |
 | `/salud-animal` | SaludAnimalPage | Protected |
 | `/usuarios` | UsuariosPage | Protected |
-| `/finance` | FinancePage | Protected |
-| `/notifications` | NotificationsPage | Protected |
-| `/reset-password` | ResetPasswordPage | Public |
+| `/finance` | FinancePage | PlanRoute (`finance`) |
+| `/activity` | NotificationsPage | Protected |
+| `/change-password` | ChangePasswordPage | Protected |
+| `/reset-password` | ResetPasswordPage | — |
+| `/accept-invitation` | AcceptInvitationPage | Public |
+| `/*` | NotFound | — |
 
 ## Deployment
 

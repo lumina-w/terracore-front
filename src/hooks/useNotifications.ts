@@ -28,7 +28,7 @@ export function useNotifications() {
       setUnreadCount(typeof data?.count === 'number'
         ? data.count
         : notifs.filter(n => !n.read).length)
-    } catch {}
+    } catch { /* notifications silently degraded on error */ }
   }, [])
 
   const markRead = useCallback(async (ids?: string[]) => {
@@ -47,7 +47,7 @@ export function useNotifications() {
         setUnreadCount(updated.filter(n => !n.read).length)
         return updated
       })
-    } catch {}
+    } catch { /* notifications silently degraded on error */ }
   }, [])
 
   useEffect(() => {

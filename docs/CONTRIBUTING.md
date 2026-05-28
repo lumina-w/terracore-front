@@ -1,0 +1,99 @@
+# Contribuir a TerraCore Frontend
+
+## Requisitos previos
+
+Ver [docs/SETUP.md](SETUP.md) para setup local.
+
+## Convenciones de código
+
+### TypeScript
+
+- Modo strict activado (`tsconfig.app.json`). No usar `any`.
+- Todas las interfaces en `types.ts` del feature correspondiente.
+- Alias `@/` para imports desde `src/`.
+
+### Componentes
+
+- Nombres en PascalCase: `AnimalesPage`, `SidebarNav`.
+- Archivos de componentes en kebab-case: `animales-page.tsx`, `sidebar-nav.tsx`.
+- Cada componente de página delega toda la lógica al hook del feature — no fetch directo en la página.
+
+### Estilos
+
+- Tailwind v4 — sin archivo `tailwind.config.js`.
+- Usar `cn()` de `src/lib/utils.ts` para clases condicionales.
+- No CSS-in-JS ni módulos CSS.
+
+### Linting
+
+```bash
+npm run lint    # Debe pasar con 0 errores y 0 warnings
+```
+
+No hay Prettier configurado. El estilo está forzado por ESLint.
+
+## Estructura de branches
+
+| Prefijo | Cuándo |
+|---------|--------|
+| `feature/<nombre>` | Nueva funcionalidad |
+| `fix/<nombre>` | Corrección de bug |
+| `docs/<nombre>` | Solo documentación |
+| `chore/<nombre>` | Dependencias, config, CI |
+
+Branch base: `dev`. PRs van a `dev`. `dev` → `main` solo para releases.
+
+## Flujo de trabajo
+
+1. Crear branch desde `dev`:
+   ```bash
+   git checkout dev && git pull
+   git checkout -b feature/mi-feature
+   ```
+2. Hacer cambios. Correr lint y tests antes del commit:
+   ```bash
+   npm run lint
+   npm run test
+   ```
+3. Abrir PR a `dev`. El CI (`ci.yml`) debe pasar.
+
+## Mensajes de commit
+
+Formato: `<tipo>(<scope>): <descripción en presente>`
+
+| Tipo | Cuándo |
+|------|--------|
+| `feat` | Nueva funcionalidad |
+| `fix` | Corrección de bug |
+| `docs` | Solo documentación |
+| `style` | Cambios de formato sin lógica |
+| `refactor` | Refactor sin nuevo feature ni fix |
+| `test` | Tests |
+| `chore` | Build, dependencias, CI |
+
+Ejemplo:
+```
+feat(animales): agregar filtro por especie en tabla
+fix(auth): corregir loop de redirect cuando mustChangePassword es true
+```
+
+## Agregar un nuevo módulo (feature)
+
+Seguir el patrón documentado en [docs/ARCHITECTURE.md](ARCHITECTURE.md#patrón-feature-module):
+
+1. Crear `src/features/<nombre>/` con page, service, types
+2. Crear `src/hooks/use<Nombre>.ts`
+3. Agregar ruta en `App.tsx` (con el guard correcto)
+4. Agregar enlace en `src/components/layout/SidebarNav.tsx`
+
+Si el módulo requiere un plan específico, usar `PlanRoute` en lugar de `ProtectedRoute`.
+
+## CI
+
+GitHub Actions (`ci.yml`) corre en cada push/PR a `main`:
+
+```
+npm ci → npm run lint → npm run build
+```
+
+Un PR no debe romperse si estos tres pasos pasan localmente.

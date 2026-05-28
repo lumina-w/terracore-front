@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/icon'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
-import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, deleteStockMovement, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -179,8 +179,8 @@ function DatePickerInput({ value, onChange, max }: { value: string; onChange: (v
   }, [open])
 
   const canGoNext  = !maxDate || new Date(viewYear, viewMonth + 1, 1) <= maxDate
-  const prevMonth = () => viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1)
-  const nextMonth = () => { if (!canGoNext) return; viewMonth === 11 ? (setVY(y => y + 1), setVM(0)) : setVM(m => m + 1) }
+  const prevMonth = () => { if (viewMonth === 0) { setVY(y => y - 1); setVM(11) } else setVM(m => m - 1) }
+  const nextMonth = () => { if (!canGoNext) return; if (viewMonth === 11) { setVY(y => y + 1); setVM(0) } else setVM(m => m + 1) }
   const firstDow  = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
@@ -350,6 +350,8 @@ interface ThSortableProps {
 function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOpts, filterOptionLabels, filterValue, onFilterChange, openFilter, setOpenFilter, numeric, className }: ThSortableProps) {
   const isActive = sortKey === col
   const open     = openFilter === col
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
   const hasFilter =
     filterKind && (
       (filterKind === 'text'  && !!filterValue) ||
@@ -375,34 +377,30 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
           </span>
         </button>
 
-        {filterKind && (() => {
-          const btnRef = useRef<HTMLButtonElement>(null)
-          const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
-          return (
-            <>
-              <button
-                ref={btnRef}
-                onClick={e => {
-                  e.stopPropagation()
-                  if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null)
-                  setOpenFilter(open ? null : col)
-                }}
-                aria-label={`Filtrar ${label}`}
-                className={cn(
-                  'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-                  hasFilter ? 'text-accent bg-accent-100' : 'text-muted-foreground hover:bg-border hover:text-foreground',
-                )}
-              >
-                <Icon name="filter" size={13} strokeWidth={1.8} />
-              </button>
-              {open && (
-                <FilterPopover colLabel={label} kind={filterKind} options={filterOpts} optionLabels={filterOptionLabels}
-                  value={filterValue} rect={filterRect}
-                  onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)} />
+        {filterKind && (
+          <>
+            <button
+              ref={btnRef}
+              onClick={e => {
+                e.stopPropagation()
+                if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null)
+                setOpenFilter(open ? null : col)
+              }}
+              aria-label={`Filtrar ${label}`}
+              className={cn(
+                'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
+                hasFilter ? 'text-accent bg-accent-100' : 'text-muted-foreground hover:bg-border hover:text-foreground',
               )}
-            </>
-          )
-        })()}
+            >
+              <Icon name="filter" size={13} strokeWidth={1.8} />
+            </button>
+            {open && (
+              <FilterPopover colLabel={label} kind={filterKind} options={filterOpts} optionLabels={filterOptionLabels}
+                value={filterValue} rect={filterRect}
+                onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)} />
+            )}
+          </>
+        )}
       </div>
     </th>
   )
@@ -1282,6 +1280,7 @@ function InsumosContent() {
     const f = searchParams.get('filter')
     if (f === 'stock_bajo') setCols(prev => ({ ...prev, _stock: ['Bajo'] }))
     else if (f === 'stock_low' || f === 'critico') setCols(prev => ({ ...prev, _stock: ['Crítico'] }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => { setPage(1) }, [query, colFilters])

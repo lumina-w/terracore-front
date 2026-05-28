@@ -26,60 +26,36 @@ export function useInsumos() {
   }, [refetch])
 
   const create = async (i: Insumo) => {
-    try {
-      const created = await createInsumo({ ...i, cantidad: 0 })
-      if (i.cantidad > 0) {
-        await adjustStock(created._uuid, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL)
-      }
-      await refetch()
-    } catch (e) {
-      throw e
+    const created = await createInsumo({ ...i, cantidad: 0 })
+    if (i.cantidad > 0) {
+      await adjustStock(created._uuid, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL)
     }
+    await refetch()
   }
 
   const update = async (i: Insumo) => {
-    try {
-      await updateInsumo(i)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await updateInsumo(i)
+    await refetch()
   }
 
   const remove = async (uuid: string) => {
-    try {
-      await deleteInsumo(uuid)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await deleteInsumo(uuid)
+    await refetch()
   }
 
   const bulkDelete = async (uuids: string[]) => {
-    try {
-      await bulkDeleteInsumos(uuids)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await bulkDeleteInsumos(uuids)
+    await refetch()
   }
 
   const patchNote = async (uuid: string, nota: string) => {
-    try {
-      await patchInsumoNote(uuid, nota)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await patchInsumoNote(uuid, nota)
+    await refetch()
   }
 
   const adjust = async (uuid: string, tipo: 'entrada' | 'salida', cantidad: number, nota: string, reason?: StockReason) => {
-    try {
-      await adjustStock(uuid, tipo, cantidad, nota, reason)
-      await refetch()
-    } catch (e) {
-      throw e
-    }
+    await adjustStock(uuid, tipo, cantidad, nota, reason)
+    await refetch()
   }
 
   return { insumos, loading, error, refetch, create, update, remove, bulkDelete, patchNote, adjust }

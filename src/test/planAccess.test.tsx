@@ -62,7 +62,7 @@ describe('PlanRoute', () => {
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(screen.queryByText('herramientas content')).toBeNull()
-    expect((captured as any)?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
   })
 
   it('test_blocked_route_redirect: redirects /finance → /dashboard when finance=false', () => {
@@ -90,7 +90,7 @@ describe('PlanRoute', () => {
     )
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
-    expect((captured as any)?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
   })
 
   it('renders children when module access granted', () => {

@@ -205,7 +205,6 @@ export function NotificationsPage() {
     setPage(1)
   }, [readFilter, priorityFilter, search, moduleFilter, actorFilter, dateFilter.from, dateFilter.to])
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const paginated  = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const CHIP = (active: boolean, activeClass: string) => cn(
@@ -433,8 +432,8 @@ function DatePickerInput({ value, onChange, min, max }: {
 
   const canGoPrev  = !minDate || new Date(viewYear, viewMonth - 1 + 1, 0) >= minDate
   const canGoNext  = !maxDate || new Date(viewYear, viewMonth + 1, 1) <= maxDate
-  const prevMonth  = () => { if (!canGoPrev) return; viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1) }
-  const nextMonth  = () => { if (!canGoNext) return; viewMonth === 11 ? (setVY(y => y + 1), setVM(0)) : setVM(m => m + 1) }
+  const prevMonth  = () => { if (!canGoPrev) return; if (viewMonth === 0) { setVY(y => y - 1); setVM(11) } else setVM(m => m - 1) }
+  const nextMonth  = () => { if (!canGoNext) return; if (viewMonth === 11) { setVY(y => y + 1); setVM(0) } else setVM(m => m + 1) }
   const firstDow   = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]

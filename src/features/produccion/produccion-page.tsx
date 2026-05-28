@@ -987,7 +987,7 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
   React.useEffect(() => {
     const prefix = PROD_PREFIX[draft.producto] ?? (draft.producto.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase() || 'LOT')
     set('id', draft.fecha ? `${prefix}-${draft.fecha}` : prefix)
-  }, [draft.producto, draft.fecha]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draft.producto, draft.fecha])  
 
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
@@ -1447,6 +1447,10 @@ function ProduccionContent() {
   useEffect(() => {
     getInsumos().then(setInsumos).catch(() => {})
   }, [])
+  const [searchParams] = useSearchParams()
+  const [period, setPeriod]         = useState('30d')
+  const [customFrom, setCustomFrom] = useState('2026-01-01')
+  const [customTo, setCustomTo]     = useState('2026-04-28')
   useEffect(() => {
     const p = searchParams.get('period')
     if (p === '6m') {
@@ -1458,6 +1462,7 @@ function ProduccionContent() {
     } else if (p) {
       setPeriod(p)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [query, setQuery]           = useState('')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -1475,10 +1480,6 @@ function ProduccionContent() {
   const toastTimerRef                 = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [chartMode, setChartMode]     = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
-  const [searchParams] = useSearchParams()
-  const [period, setPeriod]         = useState('30d')
-  const [customFrom, setCustomFrom] = useState('2026-01-01')
-  const [customTo, setCustomTo]     = useState('2026-04-28')
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -2040,7 +2041,7 @@ function ProduccionContent() {
                 <Checkbox
                   checked={selectedIds.has(r._uuid)}
                   onCheckedChange={checked => setSelectedIds(s => {
-                    const n = new Set(s); checked ? n.add(r._uuid) : n.delete(r._uuid); return n
+                    const n = new Set(s); if (checked) n.add(r._uuid); else n.delete(r._uuid); return n
                   })}
                 />
                 <p className="font-mono text-xs font-medium text-foreground">{r.id}</p>
@@ -2146,7 +2147,7 @@ function ProduccionContent() {
                     <Checkbox
                       checked={selectedIds.has(r._uuid)}
                       onCheckedChange={checked => setSelectedIds(s => {
-                        const n = new Set(s); checked ? n.add(r._uuid) : n.delete(r._uuid); return n
+                        const n = new Set(s); if (checked) n.add(r._uuid); else n.delete(r._uuid); return n
                       })}
                     />
                   </td>
