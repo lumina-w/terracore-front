@@ -19,10 +19,10 @@ export function useSaludAnimal() {
     try {
       const [vacunasData, vetsRaw] = await Promise.all([
         getVacunas(),
-        fetch('/api/v1/auth/users/?job_title=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
+        fetch('/api/v1/auth/users/?cargo=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
       ])
       const rawList: Record<string, unknown>[] = (Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? []))
-        .filter((u: Record<string, unknown>) => String(u.job_title ?? u.cargo ?? '').trim().toLowerCase() === 'veterinario')
+        .filter((u: Record<string, unknown>) => String(u.cargo ?? '').trim().toLowerCase() === 'veterinario')
       const roleMap: Record<string, Usuario['rol']> = { admin: 'Administrador', operator: 'Operario', readonly: 'Colaborador' }
       const vetsData: Usuario[] = rawList.map(u => ({
         _uuid: String(u.id ?? ''),
@@ -31,7 +31,7 @@ export function useSaludAnimal() {
         rol: roleMap[String(u.role ?? '')] ?? 'Operario',
         correo: String(u.email ?? ''),
         telefono: String(u.phone ?? ''),
-        cargo: (String(u.job_title ?? u.cargo ?? '')).trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
+        cargo: String(u.cargo ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
         documento: String(u.documento ?? ''),
         direccion: String(u.direccion ?? ''),
         farm_name: String(u.farm_name ?? ''),

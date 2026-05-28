@@ -27,7 +27,7 @@ export function fromBackend(b: BackendUser): Usuario {
     rol:          ROLE_MAP[b.role],
     correo:       b.email,
     telefono:     b.phone,
-    cargo:        normalizeCargo(b.job_title ?? b.cargo),
+    cargo:        normalizeCargo(b.cargo),
     documento:    b.documento ?? '',
     direccion:    b.direccion ?? '',
     farm_name:    b.farm_name ?? '',
@@ -70,8 +70,7 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
     full_name: u.nombre,
     email:     u.correo,
     phone:     u.telefono,
-    job_title: u.cargo !== undefined ? u.cargo.trim().toLowerCase() : undefined,
-    cargo:     u.cargo !== undefined ? u.cargo.trim().toLowerCase() : undefined,
+    cargo:     u.cargo !== undefined ? u.cargo.trim() : undefined,
   }
   if (u.documento !== undefined) body.documento = u.documento
   if (u.direccion !== undefined) body.direccion = u.direccion
@@ -104,8 +103,7 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
       email:      u.correo,
       role:       ROLE_MAP_INV[u.rol],
       phone:      u.telefono,
-      job_title:  (u.cargo ?? '').trim().toLowerCase(),
-      cargo:      (u.cargo ?? '').trim().toLowerCase(),
+      cargo:      (u.cargo ?? '').trim(),
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -131,8 +129,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     full_name: u.nombre,
     email:     u.correo,
     phone:     u.telefono,
-    job_title: (u.cargo ?? '').trim().toLowerCase(),
-    cargo:     (u.cargo ?? '').trim().toLowerCase(),
+    cargo:     (u.cargo ?? '').trim(),
   }
   if (!isSelf) {
     body.role      = ROLE_MAP_INV[u.rol]
