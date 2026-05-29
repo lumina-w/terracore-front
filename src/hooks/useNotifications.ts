@@ -25,8 +25,8 @@ export function useNotifications() {
         ? data
         : (Array.isArray(data?.notifications) ? data.notifications : [])
       setNotifications(notifs)
-      setUnreadCount(typeof data?.count === 'number'
-        ? data.count
+      setUnreadCount(typeof data?.unread_count === 'number'
+        ? data.unread_count
         : notifs.filter(n => !n.read).length)
     } catch { /* notifications silently degraded on error */ }
   }, [])
