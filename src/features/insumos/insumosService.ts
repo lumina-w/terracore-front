@@ -200,10 +200,7 @@ export async function adjustStock(
 }
 
 export async function getStockMovements(uuid: string): Promise<StockMovement[]> {
-  const res = await fetchWithAuth(`${BASE}/${uuid}/movements/`)
-  if (!res.ok) await throwApiError(res)
-  const data = await res.json()
-  const raw: BackendStockMovement[] = data.results ?? data
+  const raw = await fetchAllPages<BackendStockMovement>(`${BASE}/${uuid}/movements/`)
   return raw.map(movementFromBackend)
 }
 
