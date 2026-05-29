@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   XAxis,
   YAxis,
@@ -14,13 +14,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { getAuthHeader } from "@/services/auth";
+import { fetchWithAuth } from "@/services/auth";
 import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 import { TextAction } from "@/components/ui/text-action";
 
-const BASE_URL = import.meta.env.VITE_API_URL as string;
 const MONTHS_ES = [
   "Ene",
   "Feb",
@@ -331,6 +330,7 @@ function AnimalDonut({ data, total, colors }: { data: { name: string; value: num
 
 export function DashboardPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -344,14 +344,13 @@ export function DashboardPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setError(null);
-    const h = { "Content-Type": "application/json", ...getAuthHeader() };
     Promise.all([
-      fetch(`${BASE_URL}/dashboard/`, { headers: h }),
-      fetch(`${BASE_URL}/animals/?page_size=10000`, { headers: h }),
-      fetch(`${BASE_URL}/inventory/supplies/?page_size=10000`, { headers: h }),
-      fetch(`${BASE_URL}/health/vaccines/?page_size=10000`, { headers: h }),
-      fetch(`${BASE_URL}/production/batches/?page_size=10000`, { headers: h }),
-      fetch(`${BASE_URL}/auth/users/me/`, { headers: h }),
+      fetchWithAuth('/api/v1/dashboard/'),
+      fetchWithAuth('/api/v1/animals/?page_size=10000'),
+      fetchWithAuth('/api/v1/inventory/supplies/?page_size=10000'),
+      fetchWithAuth('/api/v1/health/vaccines/?page_size=10000'),
+      fetchWithAuth('/api/v1/production/batches/?page_size=10000'),
+      fetchWithAuth('/api/v1/auth/users/me/'),
     ])
       .then(async ([mR, aR, sR, vR, pR, meRes]) => {
         if (!mR.ok || !aR.ok || !sR.ok || !vR.ok || !pR.ok)
@@ -381,7 +380,7 @@ export function DashboardPage() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { loadData(); }, [loadData, location.key]);
 
   if (loading)
     return (
