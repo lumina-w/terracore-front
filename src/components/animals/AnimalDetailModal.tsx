@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import type { Animal } from '@/features/animales/types'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
-import { fetchWithAuth } from '@/services/auth'
+import { fetchAllPages } from '@/services/auth'
 
 const TIPO_ICON: Record<Animal['tipo'], { icon: string; bg: string; color: string }> = {
   Bovino:    { icon: 'beef',      bg: 'bg-warning-100',  color: 'text-warning-foreground' },
@@ -165,12 +165,11 @@ export function AnimalDetailModal({
     setVacLoading(true)
     setVacError(null)
     setVaccines([])
-    fetchWithAuth(`/api/v1/health/vaccines/?animal=${animal._uuid}`)
-      .then(async res => {
-        if (!res.ok) throw new Error(String(res.status))
-        const data = await res.json()
-        const raw: BackendVaccineRecord[] = data.results ?? data
-        setVaccines(raw.map(fromBackend))
+    fetchAllPages<BackendVaccineRecord>(`/api/v1/health/vaccines/?animal=${animal._uuid}&page_size=200`)
+      .then(raw => {
+        setVaccines(
+          raw.filter(v => String(v.animal) === String(animal._uuid)).map(fromBackend)
+        )
       })
       .catch(e => setVacError(e instanceof Error ? e.message : 'Error'))
       .finally(() => setVacLoading(false))
