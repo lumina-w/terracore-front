@@ -1,5 +1,5 @@
 import type { BackendUser, Usuario } from './types'
-import { fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE = '/api/v1/auth/users'
 
@@ -52,10 +52,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getUsuarios(): Promise<Usuario[]> {
-  const res = await fetchWithAuth(`${BASE}/?page_size=10000`)
-  if (!res.ok) await throwApiError(res)
-  const data = await res.json()
-  const raw: BackendUser[] = data.results ?? data
+  const raw = await fetchAllPages<BackendUser>(`${BASE}/?page_size=10000`)
   return raw.map(fromBackend)
 }
 

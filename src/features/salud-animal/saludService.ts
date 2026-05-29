@@ -1,5 +1,5 @@
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
-import { fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
@@ -96,18 +96,12 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
-  const res = await fetchWithAuth(`${BASE_ANI}/?page_size=10000`)
-  if (!res.ok) await throwApiError(res)
-  const data = await res.json()
-  const raw: Record<string, unknown>[] = data.results ?? data
+  const raw = await fetchAllPages<Record<string, unknown>>(`${BASE_ANI}/?page_size=10000`)
   return raw.map(animalFromBackend)
 }
 
 export async function getVacunas(): Promise<VacunaRecord[]> {
-  const res = await fetchWithAuth(`${BASE_VAC}/?page_size=10000`)
-  if (!res.ok) await throwApiError(res)
-  const data = await res.json()
-  const raw: BackendVaccineRecord[] = data.results ?? data
+  const raw = await fetchAllPages<BackendVaccineRecord>(`${BASE_VAC}/?page_size=10000`)
   return raw.map(fromBackend)
 }
 

@@ -1,5 +1,5 @@
 import type { BackendBatch, LoteProd } from './types'
-import { fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE = '/api/v1/production/batches'
 
@@ -77,10 +77,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getLotes(): Promise<LoteProd[]> {
-  const res = await fetchWithAuth(`${BASE}/?page_size=10000`)
-  if (!res.ok) await throwApiError(res)
-  const data = await res.json()
-  const raw: BackendBatch[] = data.results ?? data
+  const raw = await fetchAllPages<BackendBatch>(`${BASE}/?page_size=10000`)
   return raw.map(fromBackend)
 }
 

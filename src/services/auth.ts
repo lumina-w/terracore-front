@@ -280,6 +280,27 @@ export async function refreshAccessToken(): Promise<boolean> {
   }
 }
 
+export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
+  let all: T[] = []
+  let next: string | null = firstUrl
+  while (next) {
+    let url: string
+    try {
+      const parsed = new URL(next)
+      url = parsed.pathname + parsed.search
+    } catch {
+      url = next
+    }
+    const res = await fetchWithAuth(url)
+    if (!res.ok) throw new Error(String(res.status))
+    const data = await res.json()
+    const page: T[] = Array.isArray(data) ? data : (data.results ?? [])
+    all = all.concat(page)
+    next = typeof data.next === 'string' ? data.next : null
+  }
+  return all
+}
+
 export async function fetchWithAuth(
   url: string,
   options: RequestInit = {}

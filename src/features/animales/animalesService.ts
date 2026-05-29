@@ -1,5 +1,5 @@
 import type { BackendAnimal, Animal } from './types';
-import { fetchWithAuth } from '@/services/auth';
+import { fetchWithAuth, fetchAllPages } from '@/services/auth';
 
 const BASE = '/api/v1/animals';
 
@@ -86,12 +86,8 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const response = await fetchWithAuth(`${BASE}/?page_size=10000`);
-  if (!response.ok) await throwApiError(response);
-  const data = await response.json();
-  const raw: BackendAnimal[] = data.results ?? data;
-  const count = typeof data.count === 'number' ? data.count : raw.length;
-  return { animals: raw.map(fromBackend), count };
+  const raw = await fetchAllPages<BackendAnimal>(`${BASE}/?page_size=10000`);
+  return { animals: raw.map(fromBackend), count: raw.length };
 }
 
 export async function createAnimal(a: Animal): Promise<Animal> {
