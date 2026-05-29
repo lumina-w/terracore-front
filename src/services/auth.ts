@@ -42,7 +42,13 @@ export async function loginUser(
   }
 
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body));
+  if (!res.ok) {
+    const code = typeof body.code === 'string' ? body.code : undefined;
+    const message = code === 'no_active_account'
+      ? 'ACCOUNT_INACTIVE'
+      : parseErrorMessage(res.status, body);
+    throw new AuthError(res.status, message);
+  }
   return body;
 }
 

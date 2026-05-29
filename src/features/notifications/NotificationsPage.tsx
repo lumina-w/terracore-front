@@ -8,6 +8,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { Pagination } from '@/components/shared/Pagination'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 
 // ── Priority ──────────────────────────────────────────────────────────────────
 
@@ -141,6 +142,8 @@ const PRIORITY_FILTERS: { key: PriorityFilter; label: string; activeClass: strin
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function NotificationsPage() {
+  const planStatus = useTenantStatus()
+  const hideHerramientas = planStatus?.plan === 'trial' || planStatus?.plan === 'semilla'
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loading, setLoading]             = useState(true)
   const [fetchError, setFetchError]       = useState<string | null>(null)
@@ -302,7 +305,7 @@ export function NotificationsPage() {
                     { value: 'all',          label: 'Todos los módulos' },
                     { value: 'animales',     label: 'Animales' },
                     { value: 'insumos',      label: 'Insumos' },
-                    { value: 'herramientas', label: 'Herramientas' },
+                    ...(!hideHerramientas ? [{ value: 'herramientas', label: 'Herramientas' }] : []),
                     { value: 'produccion',   label: 'Producción' },
                     { value: 'salud',        label: 'Salud Animal' },
                     { value: 'importacion',  label: 'Importación CSV' },

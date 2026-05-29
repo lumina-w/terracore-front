@@ -94,6 +94,17 @@ function ErrorBanner({ message }: { message: string }) {
   );
 }
 
+function InactiveAccountBanner() {
+  return (
+    <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-500/30 bg-amber-500/[0.12] px-3.5 py-3 text-sm text-amber-300 mb-3.5">
+      <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0 shrink-0" />
+      <span>
+        Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de tu organización para que lo reactive.
+      </span>
+    </div>
+  );
+}
+
 function SuccessBanner({ message }: { message: string }) {
   return (
     <div className="flex items-start gap-2.5 rounded-[10px] border border-success/30 bg-success-100/[0.15] px-3.5 py-3 text-sm text-success-300 mb-3.5">
@@ -937,7 +948,9 @@ export function LoginPage() {
                   {tab === "login" ? (
                     <>
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
-                      {loginError && <ErrorBanner message={loginError} />}
+                      {loginError === 'ACCOUNT_INACTIVE'
+                        ? <InactiveAccountBanner />
+                        : loginError && <ErrorBanner message={loginError} />}
 
                       <form
                         onSubmit={handleLogin}

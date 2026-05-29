@@ -101,6 +101,7 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
       role:       ROLE_MAP_INV[u.rol],
       phone:      u.telefono,
       cargo:      (u.cargo ?? '').trim(),
+      documento:  u.documento ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -128,7 +129,6 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     phone:     u.telefono,
     cargo:     (u.cargo ?? '').trim(),
     documento: u.documento ?? '',
-    direccion: u.direccion ?? '',
   }
   if (!isSelf) {
     body.role      = ROLE_MAP_INV[u.rol]

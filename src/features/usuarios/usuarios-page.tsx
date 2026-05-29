@@ -30,6 +30,7 @@ type ModalState =
   | { kind: "edit"; row: Usuario }
   | { kind: "rol"; row: Usuario }
   | { kind: "delete"; row: Usuario }
+  | { kind: "deactivate"; row: Usuario }
   | { kind: "creds"; email: string; temp_password: string };
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -381,8 +382,7 @@ function UsuarioForm({
     d.rol       !== initial.rol       ||
     d.activo    !== initial.activo    ||
     d.ingreso   !== initial.ingreso   ||
-    d.documento !== initial.documento ||
-    d.direccion !== initial.direccion
+    d.documento !== initial.documento
   );
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null;
@@ -493,21 +493,13 @@ function UsuarioForm({
             />
           </Field>
 
-          {/* Row 5: Documento | Dirección */}
+          {/* Row 5: Documento | Fecha ingreso */}
           <Field label="Documento de identidad">
             <input
               className={fldCls}
               placeholder="Ej. 1.032.000.000"
               value={d.documento}
               onChange={(e) => set("documento", e.target.value)}
-            />
-          </Field>
-          <Field label="Dirección">
-            <input
-              className={fldCls}
-              placeholder="Calle, ciudad"
-              value={d.direccion}
-              onChange={(e) => set("direccion", e.target.value)}
             />
           </Field>
 
@@ -1479,11 +1471,12 @@ function UsuariosContent() {
     if (kind === "delete")
       return guard(() => setModal({ kind: "delete", row }));
     if (kind === "toggle") {
+      if (row.activo) {
+        return guard(() => setModal({ kind: "deactivate", row }));
+      }
       try {
-        await update({ ...row, activo: !row.activo });
-        showToast(
-          `${row.nombre} ${!row.activo ? "reactivado" : "desactivado"}`,
-        );
+        await update({ ...row, activo: true });
+        showToast(`${row.nombre} reactivado`);
       } catch (e) {
         showToast(e instanceof Error ? e.message : String(e), "error");
       }
@@ -1973,6 +1966,65 @@ function UsuariosContent() {
                   temp_password={modal.temp_password}
                   onClose={() => setModal(null)}
                 />
+              )}
+              {modal.kind === "deactivate" && (
+                <>
+                  <div className="px-6 py-5 border-b border-border shrink-0">
+                    <div className="flex items-center gap-3 mb-1">
+                      <span className="w-9 h-9 rounded-full bg-warning-100 flex items-center justify-center shrink-0">
+                        <Icon name="power" size={18} className="text-warning-700" />
+                      </span>
+                      <div>
+                        <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">
+                          Desactivar usuario
+                        </h2>
+                        <p className="text-sm text-muted-foreground">{modal.row.nombre}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-6 py-5 flex-1 space-y-4">
+                    <p className="text-sm text-foreground">
+                      ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
+                    </p>
+                    <div className="rounded-lg border border-border bg-muted p-4 space-y-2 text-sm text-muted-foreground">
+                      <p className="font-semibold text-foreground text-xs uppercase tracking-wide">¿Qué significa desactivar un usuario?</p>
+                      <ul className="space-y-1.5 list-none">
+                        <li className="flex items-start gap-2">
+                          <Icon name="x-circle" size={14} className="text-destructive-500 mt-0.5 shrink-0" />
+                          No podrá iniciar sesión ni acceder a TerraCore.
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Icon name="database" size={14} className="text-muted-foreground/70 mt-0.5 shrink-0" />
+                          Sus datos e historial se conservan en el sistema.
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Icon name="rotate-ccw" size={14} className="text-success-600 mt-0.5 shrink-0" />
+                          Puedes reactivarlo en cualquier momento.
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+                    <Button variant="secondary" onClick={() => setModal(null)}>
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      iconLeft={<Icon name="power" size={15} />}
+                      onClick={async () => {
+                        try {
+                          await update({ ...modal.row, activo: false });
+                          setModal(null);
+                          showToast(`${modal.row.nombre} desactivado`);
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : String(e), "error");
+                        }
+                      }}
+                    >
+                      Desactivar
+                    </Button>
+                  </div>
+                </>
               )}
               {modal.kind === "delete" && (
                 <>
