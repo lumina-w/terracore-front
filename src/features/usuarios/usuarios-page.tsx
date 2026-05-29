@@ -1367,7 +1367,7 @@ function UsuariosContent() {
       rows = rows.filter((r) => r.activo === (estadoFilter === "activo"));
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return;
-      if (col === "id" || col === "nombre" || col === "correo") {
+      if (col === "id" || col === "nombre" || col === "correo" || col === "cargo") {
         const v = String(val).toLowerCase();
         rows = rows.filter((r) =>
           String(r[col as keyof Usuario] ?? "")
@@ -1675,7 +1675,7 @@ function UsuariosContent() {
                       {r.nombre}
                     </p>
                     <p className="text-xs text-muted-foreground font-mono">
-                      {r.id}
+                      {r.id}{r.cargo ? ` · ${r.cargo}` : ''}
                     </p>
                   </div>
                 </div>
@@ -1742,6 +1742,13 @@ function UsuariosContent() {
                   filterValue={colFilters["nombre"] ?? null}
                 />
                 <ThSortable
+                  col="cargo"
+                  label="Cargo"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters["cargo"] ?? null}
+                />
+                <ThSortable
                   col="correo"
                   label="Correo"
                   {...thProps}
@@ -1794,7 +1801,7 @@ function UsuariosContent() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={10}>
                     <div className="py-16 px-5 text-center text-sm text-muted-foreground">
                       <p className="text-base font-semibold mb-1">
                         Sin resultados
@@ -1833,6 +1840,9 @@ function UsuariosContent() {
                     </td>
                     <td className="px-4 py-3.5 text-sm font-semibold text-foreground whitespace-nowrap">
                       {r.nombre}
+                    </td>
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
+                      {r.cargo || "—"}
                     </td>
                     <td className="px-4 py-3.5 text-sm text-foreground">
                       {r.correo}

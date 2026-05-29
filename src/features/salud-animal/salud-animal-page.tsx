@@ -214,34 +214,49 @@ function VacunaAlertCard({
   row,
   kind,
   animals,
+  onEdit,
+  canWrite,
 }: {
   row: AlertRow;
   kind: "overdue" | "upcoming";
   animals: AnimalSimple[];
+  onEdit?: (r: VacunaRecord) => void;
+  canWrite?: boolean;
 }) {
   const a = animalById(row.animalId, animals);
   if (kind === "overdue") {
     return (
       <div className={cn(
-        'rounded-lg border p-4 flex items-start gap-3',
+        'rounded-lg border p-4 flex flex-col gap-3',
         'bg-destructive-100 border-destructive-300',
       )}>
-        <div className="w-10 h-10 rounded-md flex items-center justify-center shrink-0 bg-destructive-200 text-destructive-900">
-          <Icon name="plus" size={20} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-foreground leading-snug">
-            {row.vacuna}
-          </p>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-            <span className="font-medium text-foreground">{a.nombre}</span>
-            <span>·</span>
-            <span className="font-mono">{a.id}</span>
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-md flex items-center justify-center shrink-0 bg-destructive-200 text-destructive-900">
+            <Icon name="plus" size={20} />
           </div>
-          <div className="text-xs font-semibold text-destructive-700 mt-1.5">
-            {row.rel.text}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground leading-snug">
+              {row.vacuna}
+            </p>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
+              <span className="font-medium text-foreground">{a.nombre}</span>
+              <span>·</span>
+              <span className="font-mono">{a.id}</span>
+            </div>
+            <div className="text-xs font-semibold text-destructive-700 mt-1.5">
+              {row.rel.text}
+            </div>
           </div>
         </div>
+        {canWrite && onEdit && (
+          <button
+            onClick={() => onEdit(row)}
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive-900 bg-destructive-200 hover:bg-destructive-300 rounded-md border border-destructive-400 transition-colors cursor-pointer"
+          >
+            <Icon name="check" size={13} />
+            Marcar como aplicada
+          </button>
+        )}
       </div>
     );
   }
@@ -280,23 +295,25 @@ function AlertasTab({
   animals,
   onDetail,
   onNew: _onNew,
-  canWrite: _canWrite,
+  onEdit,
+  canWrite,
   syncKey: _syncKey,
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
   onDetail: (a: AnimalSimple) => void;
   onNew?: (animalId?: string) => void;
+  onEdit?: (r: VacunaRecord) => void;
   canWrite?: boolean;
   syncKey?: number;
 }) {
   const overdue: AlertRow[] = [];
   const upcoming: AlertRow[] = [];
   historial.forEach((r) => {
-    if (r.is_expired) {
+    if (r.is_expired && r.resultado !== 'exitoso') {
       const rel = relDays(r.proxima) ?? { kind: "overdue" as const, text: "Vencida", days: -1 };
       overdue.push({ ...r, rel });
-    } else if (r.is_due_soon) {
+    } else if (r.is_due_soon && r.resultado !== 'exitoso') {
       const rel = relDays(r.proxima) ?? { kind: "future" as const, text: fmtDate(r.proxima), days: 999 };
       upcoming.push({ ...r, rel });
     }
@@ -342,7 +359,7 @@ function AlertasTab({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {overdue.map((r) => (
-              <VacunaAlertCard key={r._uuid} row={r} kind="overdue" animals={animals} />
+              <VacunaAlertCard key={r._uuid} row={r} kind="overdue" animals={animals} onEdit={onEdit} canWrite={canWrite} />
             ))}
           </div>
         </section>
@@ -1968,6 +1985,7 @@ function SaludContent() {
               animals={animales}
               onDetail={(a) => setDetailAnimal(a)}
               onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
+              onEdit={(row) => guard(() => setModal({ kind: "edit", row }))}
               canWrite={canWrite}
               syncKey={calSyncKey}
             />

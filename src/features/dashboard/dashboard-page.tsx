@@ -470,7 +470,8 @@ export function DashboardPage() {
     .slice(0, 6)
     .map((v) => ({
       vacuna: v.vaccine_name,
-      animal: animalById[v.animal]?.code ?? v.animal,
+      animalNombre: animalById[v.animal]?.name ?? '',
+      animalCodigo: animalById[v.animal]?.code ?? v.animal,
       fecha: formatDateES(v.expires_at),
     }));
 
@@ -741,7 +742,7 @@ export function DashboardPage() {
                       {v.vacuna}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {v.animal}
+                      {v.animalNombre ? `${v.animalNombre} · ${v.animalCodigo}` : v.animalCodigo}
                     </p>
                   </div>
                   <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-medium bg-info-100 text-info-foreground">
