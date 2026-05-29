@@ -20,7 +20,7 @@ export function useModuleAccess(): ModuleAccess {
     healthAnimals: true,
     production: true,
     dashboard: true,
-    tools: plan === null || ['PROFESIONAL', 'ENTERPRISE'].includes(plan),
+    tools: plan === null || (['PROFESIONAL', 'ENTERPRISE'].includes(plan) && !(status?.is_trial ?? false)),
     finance: plan === null || plan === 'ENTERPRISE',
   }
 }

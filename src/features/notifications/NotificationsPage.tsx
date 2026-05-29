@@ -316,7 +316,7 @@ export function NotificationsPage() {
                     onChange={setActor}
                     active={actorFilter !== 'all'}
                     options={[
-                      { value: 'all', label: 'Todos los operarios' },
+                      { value: 'all', label: 'Todos los usuarios' },
                       ...actors.map(a => ({ value: a, label: a })),
                     ]}
                   />

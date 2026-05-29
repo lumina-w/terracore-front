@@ -739,7 +739,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 function ImportCSVModal({ existingIds, onCancel, onImport }: {
   existingIds: string[]
   onCancel: () => void
-  onImport: (rows: Insumo[]) => void
+  onImport: (rows: Insumo[]) => Promise<void>
 }) {
   const [stage, setStage]   = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<{
@@ -747,8 +747,15 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
     invalid: Array<Insumo & { _error: string; _line: number }>; errors: string[]
   } | null>(null)
   const [drag, setDrag]     = useState(false)
+  const [importing, setImporting] = useState(false)
   const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef             = React.useRef<HTMLInputElement>(null)
+
+  const handleImport = async () => {
+    if (!parsed || parsed.valid.length === 0) return
+    setImporting(true)
+    try { await onImport(parsed.valid) } finally { setImporting(false) }
+  }
 
   const handleFile = (file: File) => {
     const reader = new FileReader()
@@ -930,8 +937,8 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
         {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-          <Button variant="primary" onClick={() => onImport(parsed.valid)}>
-            Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'fila' : 'filas'}
+          <Button variant="primary" disabled={importing} onClick={handleImport}>
+            {importing ? 'Importando…' : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
           </Button>
         )}
       </div>

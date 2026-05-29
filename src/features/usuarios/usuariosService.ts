@@ -52,7 +52,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getUsuarios(): Promise<Usuario[]> {
-  const res = await fetchWithAuth(`${BASE}/`)
+  const res = await fetchWithAuth(`${BASE}/?page_size=10000`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendUser[] = data.results ?? data

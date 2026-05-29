@@ -96,7 +96,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
-  const res = await fetchWithAuth(`${BASE_ANI}/`)
+  const res = await fetchWithAuth(`${BASE_ANI}/?page_size=10000`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: Record<string, unknown>[] = data.results ?? data
@@ -104,7 +104,7 @@ export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
 }
 
 export async function getVacunas(): Promise<VacunaRecord[]> {
-  const res = await fetchWithAuth(`${BASE_VAC}/`)
+  const res = await fetchWithAuth(`${BASE_VAC}/?page_size=10000`)
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const raw: BackendVaccineRecord[] = data.results ?? data

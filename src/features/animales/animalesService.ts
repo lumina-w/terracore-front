@@ -86,7 +86,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const response = await fetchWithAuth(`${BASE}/`);
+  const response = await fetchWithAuth(`${BASE}/?page_size=10000`);
   if (!response.ok) await throwApiError(response);
   const data = await response.json();
   const raw: BackendAnimal[] = data.results ?? data;
