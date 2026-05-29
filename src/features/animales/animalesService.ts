@@ -1,5 +1,5 @@
 import type { BackendAnimal, Animal } from './types';
-import { fetchWithAuth, fetchAllPages } from '@/services/auth';
+import { fetchWithAuth } from '@/services/auth';
 
 const BASE = '/api/v1/animals';
 
@@ -86,8 +86,33 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const raw = await fetchAllPages<BackendAnimal>(`${BASE}/?page_size=500`);
-  return { animals: raw.map(fromBackend), count: raw.length };
+  const firstRes = await fetchWithAuth(`${BASE}/?page_size=500`);
+  if (!firstRes.ok) throw new Error(String(firstRes.status));
+  const firstData = await firstRes.json();
+
+  if (Array.isArray(firstData)) {
+    return { animals: firstData.map(fromBackend), count: firstData.length };
+  }
+
+  const results: BackendAnimal[] = [...(firstData.results ?? [])];
+  const total: number = firstData.count ?? results.length;
+
+  if (firstData.next && results.length > 0 && results.length < total) {
+    const pageSize = results.length;
+    const totalPages = Math.ceil(total / pageSize);
+    const pagePromises = [];
+    for (let p = 2; p <= totalPages; p++) {
+      pagePromises.push(fetchWithAuth(`${BASE}/?page=${p}&page_size=${pageSize}`));
+    }
+    const responses = await Promise.all(pagePromises);
+    for (const res of responses) {
+      if (!res.ok) continue;
+      const data = await res.json();
+      results.push(...(data.results ?? (Array.isArray(data) ? data : [])));
+    }
+  }
+
+  return { animals: results.map(fromBackend), count: total };
 }
 
 export async function createAnimal(a: Animal): Promise<Animal> {
