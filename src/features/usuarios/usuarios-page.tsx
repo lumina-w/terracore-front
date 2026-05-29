@@ -382,7 +382,8 @@ function UsuarioForm({
     d.rol       !== initial.rol       ||
     d.activo    !== initial.activo    ||
     d.ingreso   !== initial.ingreso   ||
-    d.documento !== initial.documento
+    d.documento !== initial.documento ||
+    d.direccion !== initial.direccion
   );
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null;
@@ -1326,6 +1327,7 @@ function UsuariosContent() {
     update,
     remove,
   } = useUsuarios();
+  const atUserLimit = noColaborador && data.length >= 5;
   const [query, setQuery] = useState("");
   const [rolFilter, setRolFilter] = useState("all");
   const [estadoFilter, setEstado] = useState("all");
@@ -1617,15 +1619,23 @@ function UsuariosContent() {
           >
             <span className="hidden sm:inline">Limpiar filtros</span>
           </Button>
-          <Button
-            variant="primary"
-            size="md"
-            iconLeft={<Icon name="plus" size={15} />}
-            className="flex-1 sm:flex-none justify-center"
-            onClick={() => guard(() => setModal({ kind: "new" }))}
-          >
-            <span className="hidden sm:inline">Invitar usuario</span>
-          </Button>
+          <span className="relative group/tip inline-flex flex-1 sm:flex-none">
+            <Button
+              variant="primary"
+              size="md"
+              iconLeft={<Icon name="plus" size={15} />}
+              className="w-full justify-center"
+              onClick={() => !atUserLimit && guard(() => setModal({ kind: "new" }))}
+              disabled={atUserLimit}
+            >
+              <span className="hidden sm:inline">Invitar usuario</span>
+            </Button>
+            {atUserLimit && (
+              <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-foreground px-2 py-1 text-2xs leading-tight text-background opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150 z-50">
+                Mejora tu plan para invitar más usuarios
+              </span>
+            )}
+          </span>
         </div>
       </div>
 

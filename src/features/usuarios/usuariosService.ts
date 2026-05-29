@@ -70,7 +70,7 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
     cargo:     u.cargo !== undefined ? u.cargo.trim() : undefined,
   }
   if (u.documento !== undefined) body.documento = u.documento
-  if (u.direccion !== undefined) body.direccion = u.direccion
+  if (u.direccion !== undefined) body.company_direccion = u.direccion
   if (u.farm_name !== undefined) body.farm_name = u.farm_name
   if (u.nit       !== undefined) body.nit       = u.nit
   const res = await fetchWithAuth(`${BASE}/me/`, {
