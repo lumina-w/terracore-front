@@ -163,7 +163,7 @@ export function NotificationsPage() {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
       })
-      .then(d => setNotifications(d.notifications ?? []))
+      .then(d => setNotifications(d.results ?? d.notifications ?? []))
       .catch((e: Error) => setFetchError(e.message === '403' ? 'sin_permiso' : 'error'))
       .finally(() => setLoading(false))
   }, [])

@@ -1247,7 +1247,6 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
   const [rect, setRect]    = useState<DOMRect | null>(null)
   const parsed             = value ? new Date(value + 'T12:00:00') : null
   const today              = new Date()
-  const maxDate            = max ? new Date(max + 'T12:00:00') : null
   const [viewYear, setVY]  = useState(parsed?.getFullYear() ?? today.getFullYear())
   const [viewMonth, setVM] = useState(parsed?.getMonth() ?? today.getMonth())
 
@@ -1267,9 +1266,10 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const prevMonth = () => viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1)
-  const nextMonth = () => viewMonth === 11 ? (setVY(y => y + 1), setVM(0)) : setVM(m => m + 1)
-  const firstDow  = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
+  const canGoNext  = !max || viewYear < parseInt(max.slice(0, 4)) || (viewYear === parseInt(max.slice(0, 4)) && viewMonth < parseInt(max.slice(5, 7)) - 1)
+  const prevMonth  = () => viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1)
+  const nextMonth  = () => { if (!canGoNext) return; if (viewMonth === 11) { setVY(y => y + 1); setVM(0) } else { setVM(m => m + 1) } }
+  const firstDow   = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
   const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
@@ -1282,7 +1282,12 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
 
   const isSelected  = (day: number) => parsed?.getFullYear() === viewYear && parsed?.getMonth() === viewMonth && parsed?.getDate() === day
   const isToday     = (day: number) => today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled  = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
+  const isDisabled  = (day: number) => {
+    if (!max) return false
+    const mm = String(viewMonth + 1).padStart(2, '0')
+    const dd = String(day).padStart(2, '0')
+    return `${viewYear}-${mm}-${dd}` > max
+  }
   const display     = parsed ? `${String(parsed.getDate()).padStart(2,'0')}/${String(parsed.getMonth()+1).padStart(2,'0')}/${parsed.getFullYear()}` : ''
 
   return (
