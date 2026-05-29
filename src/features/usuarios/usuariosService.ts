@@ -102,6 +102,7 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
       phone:      u.telefono,
       cargo:      (u.cargo ?? '').trim(),
       documento:  u.documento ?? '',
+      direccion:  u.direccion ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)

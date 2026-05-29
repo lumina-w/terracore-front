@@ -546,11 +546,13 @@ function InviteForm({
   onCancel,
   onSave,
   noColaborador = false,
+  tenantDireccion = "",
 }: {
   existingIds: string[];
   onCancel: () => void;
   onSave: (u: Usuario) => void;
   noColaborador?: boolean;
+  tenantDireccion?: string;
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds]);
   const [d, setD] = useState({
@@ -701,7 +703,7 @@ function InviteForm({
               farm_name: "",
               nit: "",
               documento: "",
-              direccion: "",
+              direccion: tenantDireccion,
               avatar: null,
             })
           }
@@ -1899,6 +1901,7 @@ function UsuariosContent() {
                 <InviteForm
                   existingIds={data.map((r) => r.id)}
                   noColaborador={noColaborador}
+                  tenantDireccion={data.find(u => u._uuid === getCurrentUserUuid())?.direccion ?? ""}
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {
