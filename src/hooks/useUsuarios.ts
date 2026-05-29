@@ -26,7 +26,7 @@ export function useUsuarios() {
 
   const invite = async (u: Usuario) => {
     const result = await inviteUsuario(u)
-    setUsuarios(prev => [result.user, ...prev])
+    await fetchData()
     return result
   }
 
