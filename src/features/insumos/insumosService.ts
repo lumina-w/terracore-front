@@ -75,7 +75,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getInsumos(): Promise<Insumo[]> {
-  const raw = await fetchAllPages<BackendSupply>(`${BASE}/`)
+  const raw = await fetchAllPages<BackendSupply>(`${BASE}/?page_size=500`)
   return raw.map(fromBackend)
 }
 
@@ -200,7 +200,7 @@ export async function adjustStock(
 }
 
 export async function getStockMovements(uuid: string): Promise<StockMovement[]> {
-  const raw = await fetchAllPages<BackendStockMovement>(`${BASE}/${uuid}/movements/`)
+  const raw = await fetchAllPages<BackendStockMovement>(`${BASE}/${uuid}/movements/?page_size=500`)
   return raw.map(movementFromBackend)
 }
 

@@ -77,7 +77,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getLotes(): Promise<LoteProd[]> {
-  const raw = await fetchAllPages<BackendBatch>(`${BASE}/`)
+  const raw = await fetchAllPages<BackendBatch>(`${BASE}/?page_size=500`)
   return raw.map(fromBackend)
 }
 

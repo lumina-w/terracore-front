@@ -86,7 +86,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const raw = await fetchAllPages<BackendAnimal>(`${BASE}/`);
+  const raw = await fetchAllPages<BackendAnimal>(`${BASE}/?page_size=500`);
   return { animals: raw.map(fromBackend), count: raw.length };
 }
 
