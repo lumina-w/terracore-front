@@ -23,7 +23,7 @@ export function useNotifications() {
       const data = await res.json()
       const notifs: AppNotification[] = Array.isArray(data)
         ? data
-        : (Array.isArray(data?.notifications) ? data.notifications : [])
+        : (Array.isArray(data?.results) ? data.results : [])
       setNotifications(notifs)
       setUnreadCount(typeof data?.unread_count === 'number'
         ? data.unread_count
