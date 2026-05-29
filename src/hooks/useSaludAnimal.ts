@@ -64,8 +64,14 @@ export function useSaludAnimal() {
   }
 
   const remove = async (uuid: string) => {
-    await deleteVacuna(uuid)
-    await refetch()
+    setVacunas(prev => prev.filter(v => v._uuid !== uuid))
+    try {
+      await deleteVacuna(uuid)
+      await refetch()
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   return { vacunas, vets, loading, error, refetch, create, update, remove }

@@ -44,8 +44,15 @@ export function useAnimales() {
   };
 
   const remove = async (uuid: string) => {
-    await deleteAnimal(uuid);
-    await refetch();
+    setAnimals(prev => prev.filter(a => a._uuid !== uuid));
+    setTotal(prev => Math.max(0, prev - 1));
+    try {
+      await deleteAnimal(uuid);
+      await refetch();
+    } catch (e) {
+      await refetch();
+      throw e;
+    }
   };
 
   const bulkDelete = async (uuids: string[]) => {

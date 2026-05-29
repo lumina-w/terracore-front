@@ -75,7 +75,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getInsumos(): Promise<Insumo[]> {
-  const raw = await fetchAllPages<BackendSupply>(`${BASE}/?page_size=10000`)
+  const raw = await fetchAllPages<BackendSupply>(`${BASE}/?page_size=500`)
   return raw.map(fromBackend)
 }
 

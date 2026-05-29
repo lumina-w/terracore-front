@@ -36,8 +36,14 @@ export function useProduccion() {
   }
 
   const remove = async (uuid: string) => {
-    await deleteLote(uuid)
-    await refetch()
+    setLotes(prev => prev.filter(l => l._uuid !== uuid))
+    try {
+      await deleteLote(uuid)
+      await refetch()
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   const bulkDelete = async (uuids: string[]) => {

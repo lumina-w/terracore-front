@@ -39,8 +39,14 @@ export function useInsumos() {
   }
 
   const remove = async (uuid: string) => {
-    await deleteInsumo(uuid)
-    await refetch()
+    setInsumos(prev => prev.filter(i => i._uuid !== uuid))
+    try {
+      await deleteInsumo(uuid)
+      await refetch()
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   const bulkDelete = async (uuids: string[]) => {

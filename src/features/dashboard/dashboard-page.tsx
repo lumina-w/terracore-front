@@ -346,10 +346,10 @@ export function DashboardPage() {
     setError(null);
     Promise.all([
       fetchWithAuth('/api/v1/dashboard/'),
-      fetchWithAuth('/api/v1/animals/?page_size=10000'),
-      fetchWithAuth('/api/v1/inventory/supplies/?page_size=10000'),
-      fetchWithAuth('/api/v1/health/vaccines/?page_size=10000'),
-      fetchWithAuth('/api/v1/production/batches/?page_size=10000'),
+      fetchWithAuth('/api/v1/animals/?page_size=500'),
+      fetchWithAuth('/api/v1/inventory/supplies/?page_size=500'),
+      fetchWithAuth('/api/v1/health/vaccines/?page_size=500'),
+      fetchWithAuth('/api/v1/production/batches/?page_size=500'),
       fetchWithAuth('/api/v1/auth/users/me/'),
     ])
       .then(async ([mR, aR, sR, vR, pR, meRes]) => {

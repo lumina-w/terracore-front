@@ -36,8 +36,14 @@ export function useHerramientas() {
   }
 
   const remove = async (uuid: string) => {
-    await deleteHerramienta(uuid)
-    await refetch()
+    setHerramientas(prev => prev.filter(h => h._uuid !== uuid))
+    try {
+      await deleteHerramienta(uuid)
+      await refetch()
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   return { herramientas, loading, error, refetch, create, update, remove }

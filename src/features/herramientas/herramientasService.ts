@@ -55,7 +55,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getHerramientas(): Promise<Herramienta[]> {
-  const raw = await fetchAllPages<BackendTool>(`${BASE}/?page_size=10000`)
+  const raw = await fetchAllPages<BackendTool>(`${BASE}/?page_size=500`)
   return raw.map(fromBackend)
 }
 
