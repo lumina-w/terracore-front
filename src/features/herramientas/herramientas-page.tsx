@@ -305,6 +305,8 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       const errors: string[] = []
       if (cId  < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
+      if (cCond < 0) errors.push("Falta columna 'Condicion'.")
+      if (cMant < 0) errors.push("Falta columna 'UltimoMantenimiento'.")
       const seen = new Set(existingIds)
       const valid: Herramienta[] = []
       const invalid: Array<Herramienta & { _error: string; _line: number }> = []
@@ -312,15 +314,22 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         const id       = (r[cId]  || '').trim()
         const nombre   = (r[cNom] || '').trim()
         const rawCond  = cCond >= 0 ? (r[cCond] || '').trim() : ''
-        const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : 'Bueno') as Condicion
+        const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
+        const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
         const h: Herramienta = {
           _uuid: '',
           id, nombre, condicion,
-          ultimoMantenimiento: cMant >= 0 ? (r[cMant] || '').trim() : '',
-          notas:               cNot  >= 0 ? (r[cNot]  || '').trim() : '',
+          ultimoMantenimiento,
+          notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
         }
-        if (!id || !nombre) invalid.push({ ...h, _error: 'Faltan campos requeridos', _line: i + 2 })
-        else if (seen.has(id)) invalid.push({ ...h, _error: 'ID duplicado', _line: i + 2 })
+        const rowErrors: string[] = []
+        if (!id) rowErrors.push('Columna ID: vacío — requerido')
+        else if (seen.has(id)) rowErrors.push('ID duplicado')
+        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
+        if (!rawCond) rowErrors.push('Columna Condicion: vacío — requerido')
+        else if (!CONDICIONES.includes(rawCond as Condicion)) rowErrors.push(`Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`)
+        if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
+        if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
         else { seen.add(id); valid.push(h) }
       })
       setParsed({ filename: file.name, valid, invalid, errors })
@@ -337,7 +346,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       <div className="px-6 py-5 border-b border-border shrink-0">
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar herramientas desde CSV</h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: {CSV_HEADERS.join(', ')}.{' '}
+          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas.{' '}
           <TextAction onClick={() => triggerDownload('plantilla_herramientas.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
@@ -766,7 +775,7 @@ function HerramientasContent() {
           pageSize={pageSize}
           page={page}
           onPage={setPage}
-          onPageSize={setPageSize}
+          onPageSize={s => { setPageSize(s); setPage(1) }}
         />
       </div>
 
@@ -854,7 +863,7 @@ function HerramientasContent() {
           pageSize={pageSize}
           page={page}
           onPage={setPage}
-          onPageSize={setPageSize}
+          onPageSize={s => { setPageSize(s); setPage(1) }}
         />
       </div>
       </div>{/* end sticky section */}

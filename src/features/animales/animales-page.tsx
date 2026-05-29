@@ -1061,6 +1061,12 @@ function ImportCSVModal({
       if (cId < 0) errors.push("Falta columna 'ID'.");
       if (cNom < 0) errors.push("Falta columna 'Nombre'.");
       if (cTip < 0) errors.push("Falta columna 'Tipo'.");
+      if (cRaz < 0) errors.push("Falta columna 'Raza'.");
+      if (cNac < 0) errors.push("Falta columna 'Nacimiento'.");
+      if (cPes < 0) errors.push("Falta columna 'Peso'.");
+      if (cSal < 0) errors.push("Falta columna 'Salud'.");
+      if (cUbi < 0) errors.push("Falta columna 'Ubicacion'.");
+      if (cPriceAdq < 0) errors.push("Falta columna 'Precio_adq'.");
       const normalize = (s: string) => s.replace(/_/g, " ").trim();
       const seen: Set<string> = new Set(existingIds);
       const valid: Animal[] = [];
@@ -1069,21 +1075,21 @@ function ImportCSVModal({
         const id = (r[cId] || "").trim();
         const nombre = (r[cNom] || "").trim();
         const tipo = normalize(r[cTip] || "");
-        const salud = normalize(cSal >= 0 ? (r[cSal] || "Saludable") : "Saludable") as Animal["salud"];
+        const salud = normalize(cSal >= 0 ? (r[cSal] || "") : "") as Animal["salud"];
         const ubicacion = normalize(cUbi >= 0 ? (r[cUbi] || "") : "");
         const priceRaw = cPriceAdq >= 0 ? String(r[cPriceAdq] || "").trim() : "";
         const purchase_price = priceRaw !== "" ? (Number(priceRaw.replace(/[^\d.-]/g, "")) || null) : null;
+        const raza = cRaz >= 0 ? (r[cRaz] || "").trim() : "";
+        const nacimiento = cNac >= 0 ? (r[cNac] || "").trim() : "";
+        const rawPeso = cPes >= 0 ? String(r[cPes] || "").trim() : "";
         const row: Animal = {
           _uuid: "",
           id,
           nombre,
           tipo: tipo as Animal["tipo"],
-          raza: cRaz >= 0 ? (r[cRaz] || "").trim() : "",
-          nacimiento: cNac >= 0 ? (r[cNac] || "").trim() : "",
-          peso:
-            cPes >= 0
-              ? Number(String(r[cPes] || "").replace(/[^\d.-]/g, "")) || 0
-              : 0,
+          raza,
+          nacimiento,
+          peso: rawPeso !== "" ? Number(rawPeso.replace(/[^\d.-]/g, "")) || 0 : 0,
           salud,
           ubicacion,
           purchase_price,
@@ -1093,7 +1099,13 @@ function ImportCSVModal({
         if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido');
         if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido');
         if (tipo && !TIPOS.includes(tipo)) rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`);
-        if (salud && !SALUDES.includes(salud)) rowErrors.push(`Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`);
+        if (!raza) rowErrors.push('Columna Raza: vacío — requerido');
+        if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío — requerido');
+        if (!rawPeso) rowErrors.push('Columna Peso: vacío — requerido');
+        if (!salud) rowErrors.push('Columna Salud: vacío — requerido');
+        else if (!SALUDES.includes(salud)) rowErrors.push(`Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`);
+        if (!ubicacion) rowErrors.push('Columna Ubicacion: vacío — requerido');
+        if (purchase_price === null) rowErrors.push('Columna Precio_adq: vacío — requerido');
         if (id) {
           if (!ID_RE.test(id)) {
             rowErrors.push(`Columna ID: "${id}" formato inválido — debe ser PREFIJO-NNN (ej: BOV-001)`);
@@ -1137,7 +1149,7 @@ function ImportCSVModal({
           Importar animales desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: Nombre, Tipo · opcionales: {CSV_COLS.filter(c => !['Nombre','Tipo'].includes(c)).join(", ")}.{" "}
+          Columnas requeridas: todas excepto Notas · opcional: Notas.{" "}
           <TextAction onClick={() => triggerDownload("plantilla_animales.csv", template)}>Descargar plantilla</TextAction>
         </p>
       </div>
@@ -1738,6 +1750,7 @@ function AnimalesContent() {
   }, [])
 
   useEffect(() => { setPage(1) }, [query, colFilters])
+  useEffect(() => { setPage(1) }, [data.length])
 
   useEffect(() => {
     const RANGE_COLS = new Set(["peso", "purchase_price"]);
@@ -2229,7 +2242,7 @@ function AnimalesContent() {
               pageSize={pageSize}
               page={page}
               onPage={setPage}
-              onPageSize={setPageSize}
+              onPageSize={s => { setPageSize(s); setPage(1) }}
             />
           </>
         )}
@@ -2449,7 +2462,7 @@ function AnimalesContent() {
           pageSize={pageSize}
           page={page}
           onPage={setPage}
-          onPageSize={setPageSize}
+          onPageSize={s => { setPageSize(s); setPage(1) }}
         />}
       </div>
       </div>{/* end sticky section */}

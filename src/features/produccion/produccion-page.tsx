@@ -1208,7 +1208,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
       const hdr = rows[0].map(norm)
       const idx = (n: string) => hdr.indexOf(norm(n))
       const cId = idx('lote'), cFecha = idx('fecha'), cProd = idx('producto'), cCant = idx('cantidad')
-      const cUni = idx('unidad'), cResp = idx('responsable')
+      const cUni = idx('unidad'), cIns = idx('insumos'), cResp = idx('responsable')
       const cHor = idx('horas'), cNot = idx('notas')
 
       const errors: string[] = []
@@ -1216,6 +1216,10 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
       if (cFecha < 0) errors.push("Falta columna 'Fecha'.")
       if (cProd < 0) errors.push("Falta columna 'Producto'.")
       if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
+      if (cUni < 0) errors.push("Falta columna 'Unidad'.")
+      if (cIns < 0) errors.push("Falta columna 'Insumos'.")
+      if (cResp < 0) errors.push("Falta columna 'Responsable'.")
+      if (cHor < 0) errors.push("Falta columna 'Horas'.")
 
       const seen = new Set(existingIds)
       const valid: LoteProd[] = []
@@ -1226,15 +1230,25 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         const fecha = (r[cFecha] || '').trim()
         const producto = cProd >= 0 ? (r[cProd] || '').trim() : ''
         const cantidad = cCant >= 0 ? Number((r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0
-        const unidad = cUni >= 0 ? (r[cUni] || 'unidades').trim() : 'unidades'
+        const rawUni  = cUni  >= 0 ? String(r[cUni]  || '').trim() : ''
+        const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
+        const rawHor  = cHor  >= 0 ? String(r[cHor]  || '').trim() : ''
+        const unidad = rawUni || 'unidades'
         const responsable = cResp >= 0 ? (r[cResp] || '').trim() : ''
-        const horas = cHor >= 0 && r[cHor] !== '' ? Number(r[cHor]) || 0 : null
+        const horas = rawHor !== '' ? Number(rawHor) || 0 : null
         const notas = cNot >= 0 ? (r[cNot] || '').trim() : ''
         const row: LoteProd = { _uuid: '', id, fecha, producto, cantidad, unidad, suppliesUsed: [], responsable, horas, costo: null, sale_price: null, notas }
 
-        if (!id || !fecha || !producto) invalid.push({ ...row, _ok: false, _error: 'Faltan campos requeridos', _line: i + 2 })
-        else if (seen.has(id)) invalid.push({ ...row, _ok: false, _error: 'Lote duplicado', _line: i + 2 })
-        else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) invalid.push({ ...row, _ok: false, _error: 'Fecha debe ser YYYY-MM-DD', _line: i + 2 })
+        const rowErrors: string[] = []
+        if (!id) rowErrors.push('Columna Lote: vacío — requerido')
+        else if (seen.has(id)) rowErrors.push('Lote duplicado')
+        if (!fecha) rowErrors.push('Columna Fecha: vacío — requerido')
+        else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha debe ser YYYY-MM-DD')
+        if (!producto) rowErrors.push('Columna Producto: vacío — requerido')
+        if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
+        if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
+        if (!rawHor) rowErrors.push('Columna Horas: vacío — requerido')
+        if (rowErrors.length > 0) invalid.push({ ...row, _ok: false, _error: rowErrors.join('; '), _line: i + 2 })
         else { seen.add(id); valid.push(row) }
       })
       setParsed({ filename: file.name, valid, invalid, errors })
@@ -1252,8 +1266,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
       <div className="px-6 py-5 border-b border-border shrink-0">
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar lotes desde CSV</h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad.
-          Opcionales: Unidad, Insumos, Responsable, Horas, Notas.{' '}
+          Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · Insumos y Responsable: incluir columna pero dejar vacíos · opcional: Notas.{' '}
           <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
@@ -2088,7 +2101,7 @@ function ProduccionContent() {
             pageSize={pageSize}
             page={page}
             onPage={setPage}
-            onPageSize={setPageSize}
+            onPageSize={s => { setPageSize(s); setPage(1) }}
           />
         </div>
       </div>
@@ -2200,7 +2213,7 @@ function ProduccionContent() {
           pageSize={pageSize}
           page={page}
           onPage={setPage}
-          onPageSize={setPageSize}
+          onPageSize={s => { setPageSize(s); setPage(1) }}
         />
       </div>
         </div>{/* end table area */}

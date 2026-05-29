@@ -781,6 +781,12 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       if (cId  < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
       if (cCat < 0) errors.push("Falta columna 'Categoria'.")
+      if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
+      if (cMin < 0) errors.push("Falta columna 'Minimo'.")
+      if (cUni < 0) errors.push("Falta columna 'Unidad'.")
+      if (cProv < 0) errors.push("Falta columna 'Proveedor'.")
+      if (cFecha < 0) errors.push("Falta columna 'UltimaCompra'.")
+      if (cCosto < 0) errors.push("Falta columna 'CostoUnitario'.")
       const seen = new Set(existingIds)
       const valid: Insumo[] = []
       const invalid: Array<Insumo & { _error: string; _line: number }> = []
@@ -798,8 +804,18 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
           unit_cost:    cCosto >= 0 ? (Number(String(r[cCosto] || '').replace(/[^\d.-]/g, '')) || null) : null,
           nota:         cNota  >= 0 ? (r[cNota]  || '').trim() || null : null,
         }
+        const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
+        const rawMin  = cMin  >= 0 ? String(r[cMin]  || '').trim() : ''
+        const rawUni  = cUni  >= 0 ? String(r[cUni]  || '').trim() : ''
         const rowErrors: string[] = []
-        if (!nombre || !categoria) rowErrors.push('Faltan campos requeridos (Nombre, Categoria)')
+        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
+        if (!categoria) rowErrors.push('Columna Categoria: vacío — requerido')
+        if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
+        if (!rawMin) rowErrors.push('Columna Minimo: vacío — requerido')
+        if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
+        if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío — requerido')
+        if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío — requerido')
+        if (insumo.unit_cost === null) rowErrors.push('Columna CostoUnitario: vacío — requerido')
         if (id && !/^INS-\d{3}$/.test(id)) rowErrors.push(`ID "${id}" inválido — debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
         if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
         if (categoria && !CATEGORIAS.includes(categoria)) rowErrors.push(`Categoría "${categoria}" no reconocida — esperado: ${CATEGORIAS.join(', ')}`)
@@ -822,7 +838,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
       <div className="px-6 py-5 border-b border-border shrink-0">
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar insumos desde CSV</h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: ID, Nombre, Categoria · opcionales: {CSV_HEADERS.filter(c => !['ID','Nombre','Categoria'].includes(c)).join(', ')}.{' '}
+          Columnas requeridas: todas excepto Nota · opcional: Nota.{' '}
           <TextAction onClick={() => triggerDownload('plantilla_insumos.csv', template)}>Descargar plantilla</TextAction>
         </p>
       </div>
@@ -1191,7 +1207,7 @@ function MovimientosTab() {
               </table>
             </div>
             {filtered.length > 0 && (
-              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
             )}
           </div>
 
@@ -1208,7 +1224,7 @@ function MovimientosTab() {
               onDelete={handleDelete}
             />
             {filtered.length > 0 && (
-              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+              <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
             )}
           </div>
         </>
@@ -1687,7 +1703,7 @@ function InsumosContent() {
                 </div>}
               </div>
             ))}
-            <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+            <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
           </>
         )}
       </div>
@@ -1822,7 +1838,7 @@ function InsumosContent() {
           </div>
         )}
         {filtered.length > 0 && (
-          <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
+          <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={s => { setPageSize(s); setPage(1) }} />
         )}
       </div>
       </div>{/* end sticky section */}
