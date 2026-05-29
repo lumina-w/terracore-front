@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
-import { importLotes, bulkDeleteLotes } from '@/features/produccion/produccionService'
+import { importLotes } from '@/features/produccion/produccionService'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -1357,7 +1357,7 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
                   {([
                     ...parsed.valid.map(r => ({ ...r, _ok: true as const, _error: '', _line: 0 })),
                     ...parsed.invalid,
-                  ]).slice(0, 50).map((r, i) => (
+                  ]).map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap">
@@ -1436,7 +1436,7 @@ function ProduccionContent() {
   const [exportBusy, setExportBusy] = useState(false)
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
   const hasActions = canWrite || canDelete
-  const { lotes: data, loading, error: fetchError, create, update, remove, refetch } = useProduccion()
+  const { lotes: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete: bulkDeleteLotesHook } = useProduccion()
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
   const [insumos, setInsumos] = useState<Insumo[]>([])
   useEffect(() => {
@@ -2253,10 +2253,9 @@ function ProduccionContent() {
                     setBulkDeleting(true)
                     const ids = [...selectedIds]
                     try {
-                      await bulkDeleteLotes(ids)
+                      await bulkDeleteLotesHook(ids)
                       setSelectedIds(new Set())
                       setModal(null)
-                      refetch()
                       showToast(`${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`)
                     } catch (e) {
                       showToast(e instanceof Error ? e.message : String(e), 'error')

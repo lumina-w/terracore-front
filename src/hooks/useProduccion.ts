@@ -41,8 +41,14 @@ export function useProduccion() {
   }
 
   const bulkDelete = async (uuids: string[]) => {
-    await bulkDeleteLotes(uuids)
-    await refetch()
+    const idSet = new Set(uuids)
+    setLotes(prev => prev.filter(l => !idSet.has(l._uuid)))
+    try {
+      await bulkDeleteLotes(uuids)
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   return { lotes, loading, error, refetch, create, update, remove, bulkDelete }

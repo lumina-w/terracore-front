@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
-import { importAnimales, bulkDeleteAnimals, patchAnimalNote } from "@/features/animales/animalesService";
+import { importAnimales, patchAnimalNote } from "@/features/animales/animalesService";
 import { logCsvActivity } from "@/services/csvActivity";
 import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";
 import { ExportRequestModal } from "@/components/ExportRequestModal";
@@ -1697,6 +1697,7 @@ function AnimalesContent() {
     update,
     remove,
     refetch,
+    bulkDelete: bulkDeleteAnimalesHook,
   } = useAnimales();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
@@ -1913,10 +1914,9 @@ function AnimalesContent() {
     const ids = [...selectedIds];
     setBulkDeleting(true);
     try {
-      await bulkDeleteAnimals(ids);
+      await bulkDeleteAnimalesHook(ids);
       setSelectedIds(new Set());
       setModal(null);
-      refetch();
       setRefreshTrigger((n) => n + 1);
       showToast(`${ids.length} ${ids.length === 1 ? "animal eliminado" : "animales eliminados"}`);
     } catch (e) {

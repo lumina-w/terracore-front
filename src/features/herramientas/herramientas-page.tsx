@@ -386,7 +386,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                   {[
                     ...parsed.valid.map(r => ({ ...r, _ok: true,  _error: '', _line: 0 })),
                     ...parsed.invalid.map(r => ({ ...r, _ok: false })),
-                  ].slice(0, 50).map((r, i) => (
+                  ].map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap">

@@ -495,7 +495,8 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
   const isDuplicateName = d.nombre.trim().length > 0 && existingInsumos.some(s =>
     s._uuid !== initial?._uuid && normalizeInsumoName(s.nombre) === normalizeInsumoName(d.nombre)
   )
-  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== '' && d.proveedor.trim() && d.unit_cost !== '' && d.ultimaCompra && !isDuplicateName
+  const ultimaCompraFutura = !!d.ultimaCompra && d.ultimaCompra > TODAY
+  const valid  = d.id.trim() && d.nombre.trim() && d.categoria && d.unidad && d.cantidad !== '' && d.minimo !== '' && d.proveedor.trim() && d.unit_cost !== '' && d.ultimaCompra && !isDuplicateName && !ultimaCompraFutura
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
   const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
@@ -539,7 +540,11 @@ function InsumoForm({ title, sub, initial, existingInsumos = [], onCancel, onSav
           {row('Mínimo (alerta)', <input className={fldCls} type="text" inputMode="numeric" placeholder="20" value={d.minimo !== '' ? Number(d.minimo).toLocaleString('es-CO') : ''} onChange={e => set('minimo', e.target.value.replace(/\D/g, ''))} />, true)}
           {row('Proveedor',       <input className={fldCls} placeholder="Ej. Solla" value={d.proveedor} onChange={e => set('proveedor', e.target.value)} />, true)}
           {row('Costo unitario (COP)', <input className={fldCls} type="text" inputMode="numeric" placeholder="Ej. 15.000" value={d.unit_cost ? Number(d.unit_cost).toLocaleString('es-CO') : ''} onChange={e => set('unit_cost', e.target.value.replace(/\D/g, ''))} />, true)}
-          {row('Última compra',   <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />, true)}
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls}>Última compra<span className="text-destructive ml-0.5">*</span></label>
+            <DatePickerInput value={d.ultimaCompra} onChange={v => set('ultimaCompra', v)} max={TODAY} />
+            {ultimaCompraFutura && <p className="text-xs text-destructive">La fecha no puede ser futura.</p>}
+          </div>
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
             <textarea
@@ -798,6 +803,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
         if (id && !/^INS-\d{3}$/.test(id)) rowErrors.push(`ID "${id}" inválido — debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
         if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
         if (categoria && !CATEGORIAS.includes(categoria)) rowErrors.push(`Categoría "${categoria}" no reconocida — esperado: ${CATEGORIAS.join(', ')}`)
+        if (insumo.ultimaCompra && insumo.ultimaCompra > TODAY) rowErrors.push(`UltimaCompra "${insumo.ultimaCompra}" es fecha futura — debe ser hoy o anterior`)
         if (rowErrors.length > 0) {
           invalid.push({ ...insumo, _error: rowErrors.join('; '), _line: i + 2 })
         } else { if (id) seen.add(id); valid.push(insumo) }
@@ -808,7 +814,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
     reader.readAsText(file)
   }
 
-  const template = CSV_HEADERS.join(',') + '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2026-04-07,15000,Proveedor de confianza'
+  const template = CSV_HEADERS.join(',') + '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza'
 
   return (
     <div className="bg-card rounded-xl shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
@@ -847,7 +853,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                     { col: 'Minimo',      kind: 'exact' as const, desc: 'Cantidad mínima de alerta',           ex: '500',               note: 'Solo números — punto para decimales' },
                     { col: 'Unidad',      kind: 'free'  as const, desc: 'Unidad de medida',                   ex: 'kg',                note: null },
                     { col: 'Proveedor',   kind: 'free'  as const, desc: 'Nombre del proveedor',               ex: 'Solla',             note: null },
-                    { col: 'UltimaCompra',   kind: 'exact' as const, desc: 'Fecha de última compra',         ex: '2026-04-07',          note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato' },
+                    { col: 'UltimaCompra',   kind: 'exact' as const, desc: 'Fecha de última compra',         ex: '2025-01-15',          note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato. No fechas futuras.' },
                     { col: 'CostoUnitario',  kind: 'exact' as const, desc: 'Costo unitario del insumo (COP)', ex: '15000',               note: 'Solo números — punto para decimales, sin símbolos' },
                     { col: 'Nota',           kind: 'free'  as const, desc: 'Observaciones sobre el insumo',   ex: 'Proveedor confiable', note: null },
                   ]).map(({ col, kind, desc, ex, note }, i) => (
@@ -909,7 +915,7 @@ function ImportCSVModal({ existingIds, onCancel, onImport }: {
                   {[
                     ...parsed.valid.map(r => ({ ...r, _ok: true,  _error: '', _line: 0 })),
                     ...parsed.invalid.map(r => ({ ...r, _ok: false })),
-                  ].slice(0, 50).map((r, i) => (
+                  ].map((r, i) => (
                     <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
                       <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap max-w-xs">

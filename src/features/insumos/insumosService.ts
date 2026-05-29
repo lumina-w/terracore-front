@@ -58,7 +58,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
     unit_cost:     i.unit_cost ?? null,
-    nota:          i.nota ?? null,
+    nota:          i.nota ?? '',
   }
 }
 

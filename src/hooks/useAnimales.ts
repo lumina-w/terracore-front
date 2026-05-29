@@ -5,6 +5,7 @@ import {
   createAnimal,
   updateAnimal,
   deleteAnimal,
+  bulkDeleteAnimals,
 } from "@/features/animales/animalesService";
 
 export function useAnimales() {
@@ -47,5 +48,17 @@ export function useAnimales() {
     await refetch();
   };
 
-  return { animals, total, loading, error, refetch, create, update, remove };
+  const bulkDelete = async (uuids: string[]) => {
+    const idSet = new Set(uuids)
+    setAnimals(prev => prev.filter(a => !idSet.has(a._uuid)))
+    setTotal(prev => Math.max(0, prev - uuids.length))
+    try {
+      await bulkDeleteAnimals(uuids)
+    } catch (e) {
+      await refetch()
+      throw e
+    }
+  };
+
+  return { animals, total, loading, error, refetch, create, update, remove, bulkDelete };
 }

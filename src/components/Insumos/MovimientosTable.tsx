@@ -32,10 +32,18 @@ function isInEditWindow(m: GlobalMovement): boolean {
   return Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS
 }
 
+function normalize(s: string) {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
 function isOwnMovement(m: GlobalMovement, currentUserName: string | null): boolean {
   if (!currentUserName) return false
-  const movUser = m.userName ?? m.userFullName ?? ''
-  return movUser.toLowerCase() === currentUserName.toLowerCase()
+  const cur = normalize(currentUserName)
+  const candidates = [m.userName, m.userFullName].filter(Boolean) as string[]
+  return candidates.some(c => {
+    const n = normalize(c)
+    return n === cur || n.split(/\s+/)[0] === cur || n.includes(cur) || cur.includes(n)
+  })
 }
 
 // ── desktop td helpers ────────────────────────────────────────────────────────

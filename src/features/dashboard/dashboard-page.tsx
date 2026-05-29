@@ -61,6 +61,7 @@ interface Animal {
   code: string;
   name: string;
   type: string;
+  health_status: string;
 }
 interface Supply {
   id: string;
@@ -346,10 +347,10 @@ export function DashboardPage() {
     const h = { "Content-Type": "application/json", ...getAuthHeader() };
     Promise.all([
       fetch(`${BASE_URL}/dashboard/`, { headers: h }),
-      fetch(`${BASE_URL}/animals/`, { headers: h }),
-      fetch(`${BASE_URL}/inventory/supplies/`, { headers: h }),
-      fetch(`${BASE_URL}/health/vaccines/`, { headers: h }),
-      fetch(`${BASE_URL}/production/batches/`, { headers: h }),
+      fetch(`${BASE_URL}/animals/?page_size=10000`, { headers: h }),
+      fetch(`${BASE_URL}/inventory/supplies/?page_size=10000`, { headers: h }),
+      fetch(`${BASE_URL}/health/vaccines/?page_size=10000`, { headers: h }),
+      fetch(`${BASE_URL}/production/batches/?page_size=10000`, { headers: h }),
       fetch(`${BASE_URL}/auth/users/me/`, { headers: h }),
     ])
       .then(async ([mR, aR, sR, vR, pR, meRes]) => {
@@ -410,11 +411,14 @@ export function DashboardPage() {
     alertas:    () => navigate('/insumos?filter=critico'),
   };
 
+  const animalesActivos = animals.filter(a => a.health_status !== 'fallecido').length
+  const stockCritico = supplies.filter(s => Number(s.quantity) <= Number(s.min_quantity)).length
+
   const kpiCards = [
     {
       key: "animales",
       label: "Animales activos",
-      value: String(metrics?.animals_active ?? "—"),
+      value: String(animalesActivos || (metrics?.animals_active ?? "—")),
       sub: "con buena salud",
       icon: "beef",
       iconColor: "text-primary",
@@ -446,7 +450,7 @@ export function DashboardPage() {
     {
       key: "alertas",
       label: "Alertas stock crítico",
-      value: String(metrics?.supplies_low_stock ?? "—"),
+      value: String(stockCritico || (metrics?.supplies_low_stock ?? "—")),
       sub: "insumos requieren atención",
       icon: "alert-triangle",
       iconColor: "text-destructive-900",
@@ -689,7 +693,7 @@ export function DashboardPage() {
             >
               <AnimalDonut
                 data={donutData}
-                total={metrics?.animals_active ?? 0}
+                total={animalesActivos || (metrics?.animals_active ?? 0)}
                 colors={donutColors}
               />
             </SectionCard>

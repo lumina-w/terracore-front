@@ -44,8 +44,14 @@ export function useInsumos() {
   }
 
   const bulkDelete = async (uuids: string[]) => {
-    await bulkDeleteInsumos(uuids)
-    await refetch()
+    const idSet = new Set(uuids)
+    setInsumos(prev => prev.filter(i => !idSet.has(i._uuid)))
+    try {
+      await bulkDeleteInsumos(uuids)
+    } catch (e) {
+      await refetch()
+      throw e
+    }
   }
 
   const patchNote = async (uuid: string, nota: string) => {
