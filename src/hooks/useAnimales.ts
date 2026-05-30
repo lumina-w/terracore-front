@@ -10,7 +10,7 @@ function loadAllAnimals(): Promise<Animal[]> {
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((d: { results?: BackendAnimal[]; next?: string | null }) => {
         const all = [...acc, ...(d.results ?? [])];
-        console.log('[animals] page:', url, '| count:', all.length, '| next:', d.next);
+        console.error('[animals] page:', url, '| count:', all.length, '| next:', d.next);
         if (!d.next) return all.map(fromBackend);
         let next: string;
         try { const p = new URL(d.next); next = p.pathname + p.search; } catch { next = d.next; }
