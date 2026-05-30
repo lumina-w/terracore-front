@@ -86,8 +86,30 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const raw = await fetchAllPages<BackendAnimal>(`${BASE}/`);
-  return { animals: raw.map(fromBackend), count: raw.length };
+  const firstRes = await fetchWithAuth(`${BASE}/`);
+  if (!firstRes.ok) throw new Error(String(firstRes.status));
+  const firstData = await firstRes.json();
+
+  const total: number = firstData.count ?? 0;
+  const firstPage: BackendAnimal[] = firstData.results ?? [];
+
+  if (!firstData.next || firstPage.length >= total) {
+    return { animals: firstPage.map(fromBackend), count: total };
+  }
+
+  const pageSize = firstPage.length;
+  const totalPages = Math.ceil(total / pageSize);
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      fetchWithAuth(`${BASE}/?page=${i + 2}`)
+        .then(r => r.ok ? r.json() : { results: [] as BackendAnimal[] })
+        .then((d: { results?: BackendAnimal[] }) => d.results ?? [])
+    )
+  );
+
+  const allRaw = [...firstPage, ...rest.flat()];
+  return { animals: allRaw.map(fromBackend), count: total };
 }
 
 export async function createAnimal(a: Animal): Promise<Animal> {
