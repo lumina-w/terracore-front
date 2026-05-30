@@ -157,6 +157,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     cantidadNueva:    Number(m.cantidad_nueva),
     nota:             notaIsReason ? '' : rawNota,
     reason:           notaIsReason ? rawNota : (reasonIsKnown ? rawReason : (rawReason || undefined)),
+    userId:           m.user_id != null ? String(m.user_id) : null,
     userName:         formatDisplayName(m.user_name),
     userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
     createdAt:        m.created_at,

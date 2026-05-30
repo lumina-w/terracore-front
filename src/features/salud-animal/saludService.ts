@@ -115,11 +115,13 @@ export async function createVacuna(v: VacunaRecord): Promise<VacunaRecord> {
   return fromBackend(await res.json())
 }
 
-export async function updateVacuna(v: VacunaRecord): Promise<VacunaRecord> {
+export async function updateVacuna(v: VacunaRecord, isAdmin = true): Promise<VacunaRecord> {
+  const payload = toBackend(v)
+  if (!isAdmin) delete payload.responsible
   const res = await fetchWithAuth(`${BASE_VAC}/${v._uuid}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(toBackend(v)),
+    body: JSON.stringify(payload),
   })
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())

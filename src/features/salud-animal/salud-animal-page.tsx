@@ -2063,7 +2063,7 @@ function SaludContent() {
                     }
                   } else {
                     try {
-                      await update(r);
+                      await update(r, isAdmin);
                       setModal(null);
                       showToast("Registro actualizado");
                     } catch (e) {

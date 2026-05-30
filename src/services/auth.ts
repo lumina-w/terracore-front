@@ -76,7 +76,7 @@ export async function registerUser(
     if (phone)              body.phone         = phone
     if (cargo)              body.cargo          = cargo
     if (documento)          body.documento     = documento
-    if (direccion)          body.direccion     = direccion
+    if (direccion)          body.company_direccion = direccion
     if (nit)                body.nit           = nit
     if (nombreLegal)        body.nombre_legal  = nombreLegal
     if (licenseCode.trim()) body.license_code  = licenseCode.trim().toUpperCase()
@@ -287,22 +287,42 @@ export async function refreshAccessToken(): Promise<boolean> {
 }
 
 export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
-  let all: T[] = []
-  let next: string | null = firstUrl
-  while (next) {
-    let url: string
-    try {
-      const parsed = new URL(next)
-      url = parsed.pathname + parsed.search
-    } catch {
-      url = next
-    }
-    const res = await fetchWithAuth(url)
-    if (!res.ok) throw new Error(String(res.status))
+  const firstRes = await fetchWithAuth(firstUrl)
+  if (!firstRes.ok) throw new Error(String(firstRes.status))
+  const firstData = await firstRes.json()
+
+  const firstPage: T[] = Array.isArray(firstData) ? firstData : (firstData.results ?? [])
+  const total: number = typeof firstData.count === 'number' ? firstData.count : firstPage.length
+
+  if (firstPage.length === 0 || firstPage.length >= total) return firstPage
+
+  // Calculate remaining pages from count + actual page size returned
+  const pageSize = firstPage.length
+  const totalPages = Math.ceil(total / pageSize)
+
+  // Build base path from firstUrl (strip any existing page param)
+  let basePath: string
+  try {
+    const parsed = new URL(firstUrl, 'http://x')
+    parsed.searchParams.delete('page')
+    basePath = parsed.pathname + (parsed.search ? parsed.search : '')
+  } catch {
+    basePath = firstUrl
+  }
+  const sep = basePath.includes('?') ? '&' : '?'
+
+  const pageResponses = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      fetchWithAuth(`${basePath}${sep}page=${i + 2}`)
+    )
+  )
+
+  let all: T[] = [...firstPage]
+  for (const res of pageResponses) {
+    if (!res.ok) continue
     const data = await res.json()
-    const page: T[] = Array.isArray(data) ? data : (data.results ?? [])
-    all = all.concat(page)
-    next = typeof data.next === 'string' ? data.next : null
+    const items: T[] = Array.isArray(data) ? data : (data.results ?? [])
+    all = all.concat(items)
   }
   return all
 }

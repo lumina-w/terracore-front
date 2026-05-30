@@ -58,8 +58,8 @@ export function useSaludAnimal() {
     await refetch()
   }
 
-  const update = async (v: VacunaRecord) => {
-    await updateVacuna(v)
+  const update = async (v: VacunaRecord, isAdmin = true) => {
+    await updateVacuna(v, isAdmin)
     await refetch()
   }
 

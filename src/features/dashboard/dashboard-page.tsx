@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { fetchWithAuth } from "@/services/auth";
+import { fetchWithAuth, fetchAllPages } from "@/services/auth";
 import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
@@ -346,27 +346,21 @@ export function DashboardPage() {
     setError(null);
     Promise.all([
       fetchWithAuth('/api/v1/dashboard/'),
-      fetchWithAuth('/api/v1/animals/?page_size=500'),
-      fetchWithAuth('/api/v1/inventory/supplies/?page_size=500'),
-      fetchWithAuth('/api/v1/health/vaccines/?page_size=500'),
-      fetchWithAuth('/api/v1/production/batches/?page_size=500'),
+      fetchAllPages<Animal>('/api/v1/animals/?page_size=500'),
+      fetchAllPages<Supply>('/api/v1/inventory/supplies/?page_size=500'),
+      fetchAllPages<VaccineRecord>('/api/v1/health/vaccines/?page_size=500'),
+      fetchAllPages<ProductionBatch>('/api/v1/production/batches/?page_size=500'),
       fetchWithAuth('/api/v1/auth/users/me/'),
     ])
-      .then(async ([mR, aR, sR, vR, pR, meRes]) => {
-        if (!mR.ok || !aR.ok || !sR.ok || !vR.ok || !pR.ok)
+      .then(async ([mR, a, s, v, p, meRes]) => {
+        if (!mR.ok)
           throw new Error("fetch failed");
-        const [m, a, s, v, p] = await Promise.all([
-          mR.json(),
-          aR.json(),
-          sR.json(),
-          vR.json(),
-          pR.json(),
-        ]);
+        const m = await mR.json();
         setMetrics(m);
-        setAnimals(unwrapList(a));
-        setSupplies(unwrapList(s));
-        setVaccines(unwrapList(v));
-        setBatches(unwrapList(p));
+        setAnimals(a);
+        setSupplies(s);
+        setVaccines(v);
+        setBatches(p);
         if (meRes.ok) {
           const meData = await meRes.json();
           setTenantName(meData.farm_name ?? '');

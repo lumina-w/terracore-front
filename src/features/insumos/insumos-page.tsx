@@ -1024,7 +1024,7 @@ function DeleteInsumoModal({ row, onCancel, onConfirm }: {
 
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
-  const { isAdmin, currentUserName } = useRole()
+  const { isAdmin, currentUserId, currentUserName } = useRole()
   const [movements, setMovements]   = useState<GlobalMovement[]>([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
@@ -1198,6 +1198,7 @@ function MovimientosTab() {
                   paginated={paginated}
                   filteredCount={filtered.length}
                   isAdmin={isAdmin}
+                  currentUserId={currentUserId}
                   currentUserName={currentUserName}
                   deletingId={deletingId}
                   fmtDateTime={fmtDateTime}
@@ -1217,6 +1218,7 @@ function MovimientosTab() {
               paginated={paginated}
               filteredCount={filtered.length}
               isAdmin={isAdmin}
+              currentUserId={currentUserId}
               currentUserName={currentUserName}
               deletingId={deletingId}
               fmtDateTime={fmtDateTime}

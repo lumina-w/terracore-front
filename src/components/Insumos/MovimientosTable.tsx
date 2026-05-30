@@ -36,7 +36,12 @@ function normalize(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
-function isOwnMovement(m: GlobalMovement, currentUserName: string | null): boolean {
+function isOwnMovement(m: GlobalMovement, currentUserId: string | null, currentUserName: string | null): boolean {
+  // ID comparison is definitive — prefer it when available
+  if (currentUserId && m.userId) {
+    return String(m.userId) === String(currentUserId)
+  }
+  // Fallback: username/display-name fuzzy match
   if (!currentUserName) return false
   const cur = normalize(currentUserName)
   const candidates = [m.userName, m.userFullName].filter(Boolean) as string[]
@@ -65,6 +70,7 @@ function TipoBadge({ tipo }: { tipo: 'entrada' | 'salida' }) {
 interface ActionBtnsProps {
   m: GlobalMovement
   isAdmin: boolean
+  currentUserId: string | null
   currentUserName: string | null
   deletingId: string | null
   onInvert: (m: GlobalMovement) => void
@@ -72,20 +78,20 @@ interface ActionBtnsProps {
   size?: 'sm' | 'lg'
 }
 
-function getDisabledTip(m: GlobalMovement, currentUserName: string | null): string {
-  if (!isOwnMovement(m, currentUserName)) return 'Solo el creador puede modificar este movimiento'
+function getDisabledTip(m: GlobalMovement, currentUserId: string | null, currentUserName: string | null): string {
+  if (!isOwnMovement(m, currentUserId, currentUserName)) return 'Solo el creador puede modificar este movimiento'
   return 'Ventana de edición cerrada'
 }
 
-function ActionBtns({ m, isAdmin, currentUserName, deletingId, onInvert, onDelete, size = 'lg' }: ActionBtnsProps) {
-  const own          = isOwnMovement(m, currentUserName)
+function ActionBtns({ m, isAdmin, currentUserId, currentUserName, deletingId, onInvert, onDelete, size = 'lg' }: ActionBtnsProps) {
+  const own          = isOwnMovement(m, currentUserId, currentUserName)
   const inWindow     = isInEditWindow(m)
   const canInvert    = isAdmin || (own && inWindow)
   const canDelete    = isAdmin || (own && inWindow)
   const isDeleting   = deletingId === m.id
   const btnSize      = size === 'sm' ? 'w-[26px] h-[26px]' : 'w-[30px] h-[30px]'
   const iconSize     = size === 'sm' ? 12 : 14
-  const disabledTip  = getDisabledTip(m, currentUserName)
+  const disabledTip  = getDisabledTip(m, currentUserId, currentUserName)
 
   return (
     <>
@@ -160,6 +166,7 @@ export interface MovimientosTableProps {
   /** Total after filtering (used to show empty-state message) */
   filteredCount: number
   isAdmin: boolean
+  currentUserId: string | null
   currentUserName: string | null
   deletingId: string | null
   fmtDateTime: (iso: string) => string
@@ -171,6 +178,7 @@ export function MovimientosTable({
   paginated,
   filteredCount,
   isAdmin,
+  currentUserId,
   currentUserName,
   deletingId,
   fmtDateTime,
@@ -228,6 +236,7 @@ export function MovimientosTable({
                 <ActionBtns
                   m={m}
                   isAdmin={isAdmin}
+                  currentUserId={currentUserId}
                   currentUserName={currentUserName}
                   deletingId={deletingId}
                   onInvert={onInvert}
@@ -252,6 +261,7 @@ export function MovimientosMobileCards({
   paginated,
   filteredCount,
   isAdmin,
+  currentUserId,
   currentUserName,
   deletingId,
   fmtDateTime,
@@ -302,7 +312,7 @@ export function MovimientosMobileCards({
           {/* Action buttons */}
           <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-border">
             {/* Invertir — conditional */}
-            {isAdmin || (isOwnMovement(m, currentUserName) && isInEditWindow(m)) ? (
+            {isAdmin || (isOwnMovement(m, currentUserId, currentUserName) && isInEditWindow(m)) ? (
               <button
                 onClick={() => onInvert(m)}
                 className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
@@ -310,7 +320,7 @@ export function MovimientosMobileCards({
                 <Icon name="arrow-left-right" size={12} /> Invertir
               </button>
             ) : (
-              <TooltipWrap tip={getDisabledTip(m, currentUserName)}>
+              <TooltipWrap tip={getDisabledTip(m, currentUserId, currentUserName)}>
                 <span className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
                   <Icon name="arrow-left-right" size={12} /> Invertir
                 </span>
@@ -318,7 +328,7 @@ export function MovimientosMobileCards({
             )}
 
             {/* Borrar — conditional */}
-            {isAdmin || (isOwnMovement(m, currentUserName) && isInEditWindow(m)) ? (
+            {isAdmin || (isOwnMovement(m, currentUserId, currentUserName) && isInEditWindow(m)) ? (
               <button
                 disabled={deletingId === m.id}
                 onClick={() => onDelete(m)}
@@ -331,7 +341,7 @@ export function MovimientosMobileCards({
                 Eliminar
               </button>
             ) : (
-              <TooltipWrap tip={getDisabledTip(m, currentUserName)}>
+              <TooltipWrap tip={getDisabledTip(m, currentUserId, currentUserName)}>
                 <span className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
                   <Icon name="trash-2" size={12} />
                   Eliminar

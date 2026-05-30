@@ -32,6 +32,7 @@ export interface BackendStockMovement {
   cantidad_nueva: string;
   nota: string;
   reason?: string;
+  user_id?: number | string | null;
   user_name: string | null;
   user_full_name?: string | null;
   created_at: string;
@@ -45,6 +46,7 @@ export interface StockMovement {
   cantidadNueva: number;
   nota: string;
   reason?: string;
+  userId: string | null;
   userName: string | null;
   userFullName: string | null;
   createdAt: string;
