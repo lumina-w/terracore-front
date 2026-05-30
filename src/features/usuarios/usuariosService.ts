@@ -57,7 +57,7 @@ export async function getUsuarios(): Promise<Usuario[]> {
 }
 
 export async function getMe(): Promise<Usuario> {
-  const res = await fetchWithAuth(`${BASE}/me/`)
+  const res = await fetchWithAuth(`${BASE}/perfil/`)
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
 }
@@ -73,7 +73,7 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
   if (u.direccion !== undefined) body.company_direccion = u.direccion
   if (u.farm_name !== undefined) body.farm_name = u.farm_name
   if (u.nit       !== undefined) body.nit       = u.nit
-  const res = await fetchWithAuth(`${BASE}/me/`, {
+  const res = await fetchWithAuth(`${BASE}/perfil/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -83,8 +83,8 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/me/change-password/`, {
-    method: 'POST',
+  const res = await fetchWithAuth(`${BASE}/perfil/cambiar-contrasena/`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   })
@@ -152,7 +152,7 @@ export async function deleteUsuario(uuid: string): Promise<void> {
 }
 
 export async function sendResetPassword(uuid: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/${uuid}/reset-password/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/restablecer-contrasena/`, {
     method: 'POST',
   })
   if (!res.ok) await throwApiError(res)

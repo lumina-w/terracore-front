@@ -24,17 +24,17 @@ const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token, authReady, mustChangePassword } = useAuth();
   const location = useLocation();
-  if (!token) return <Navigate to="/login" replace />;
+  if (!token) return <Navigate to="/iniciar-sesion" replace />;
   if (!authReady) return <PageLoader visible={true} />;
-  if (mustChangePassword && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
+  if (mustChangePassword && location.pathname !== '/cambiar-contrasena') {
+    return <Navigate to="/cambiar-contrasena" replace />;
   }
   return <>{children}</>;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
-  return token ? <Navigate to="/dashboard" replace /> : <>{children}</>;
+  return token ? <Navigate to="/panel" replace /> : <>{children}</>;
 }
 
 export default function App() {
@@ -45,9 +45,9 @@ export default function App() {
         <Suspense fallback={<PageLoader visible={true} />}>
           <PlanBlockedToast />
           <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/" element={<Navigate to="/iniciar-sesion" replace />} />
             <Route
-              path="/login"
+              path="/iniciar-sesion"
               element={
                 <PublicRoute>
                   <LoginPage />
@@ -55,7 +55,7 @@ export default function App() {
               }
             />
             <Route
-              path="/dashboard"
+              path="/panel"
               element={
                 <ProtectedRoute>
                   <DashboardPage />
@@ -110,18 +110,18 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
             <Route
-              path="/change-password"
+              path="/cambiar-contrasena"
               element={
                 <ProtectedRoute>
                   <ChangePasswordPage />
                 </ProtectedRoute>
               }
             />
-            <Route path="/accept-invitation" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
+            <Route path="/aceptar-invitacion" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
             <Route
-              path="/activity"
+              path="/actividad"
               element={
                 <ProtectedRoute>
                   <NotificationsPage />
@@ -129,7 +129,7 @@ export default function App() {
               }
             />
             <Route
-              path="/finance"
+              path="/finanzas"
               element={
                 <PlanRoute requiredModule="finance">
                   <FinancePage />

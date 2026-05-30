@@ -149,7 +149,7 @@ export type ImportResult =
   | { status: 'VALIDATION_FAILED'; error_count: number; error_rows: number[]; errors: ImportValidationError[]; total_rows: number }
 
 export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
-  const response = await fetchWithAuth(`${BASE}/bulk-delete/`, {
+  const response = await fetchWithAuth(`${BASE}/eliminacion-masiva/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids: uuids }),

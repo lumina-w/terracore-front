@@ -191,8 +191,8 @@ export async function adjustStock(
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
   const notaVal = nota || null
   const body = tipo === 'entrada'
-    ? { tipo, cantidad, nota: notaVal, reason }
-    : { tipo, quantity: cantidad, nota: notaVal, reason }
+    ? { tipo, cantidad, nota: notaVal }
+    : { quantity: cantidad, reason }
   const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -221,8 +221,8 @@ export async function getAllStockMovements(): Promise<GlobalMovement[]> {
   return results.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export async function deleteStockMovement(supplyUuid: string, movId: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/${supplyUuid}/movements/${movId}/`, {
+export async function deleteStockMovement(_supplyUuid: string, movId: string): Promise<void> {
+  const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, {
     method: 'DELETE',
   })
   if (!res.ok) await throwApiError(res)
