@@ -84,12 +84,6 @@ interface ProductionBatch {
   quantity: number;
 }
 
-function unwrapList<T>(data: unknown): T[] {
-  if (Array.isArray(data)) return data as T[];
-  if (data && typeof data === "object" && "results" in data)
-    return (data as { results: T[] }).results;
-  return [];
-}
 function sumRecord(r: Record<string, number>) {
   return Object.values(r).reduce((a, b) => a + b, 0);
 }

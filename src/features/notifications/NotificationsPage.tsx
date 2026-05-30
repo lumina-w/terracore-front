@@ -8,7 +8,6 @@ import { fetchWithAuth } from '@/services/auth'
 import { Pagination } from '@/components/shared/Pagination'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
-import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 
 // ── Priority ──────────────────────────────────────────────────────────────────
@@ -143,7 +142,6 @@ const PRIORITY_FILTERS: { key: PriorityFilter; label: string; activeClass: strin
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function NotificationsPage() {
-  const planStatus = useTenantStatus()
   const { tools: canAccessTools } = useModuleAccess()
   const hideHerramientas = !canAccessTools
   const [notifications, setNotifications] = useState<AppNotification[]>([])

@@ -58,7 +58,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
     unit_cost:     i.unit_cost ?? null,
-    nota:          i.nota ?? '',
+    nota:          i.nota || null,
   }
 }
 
@@ -189,9 +189,10 @@ export async function adjustStock(
   reason: StockReason = StockReason.AJUSTE_MANUAL,
 ): Promise<void> {
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
+  const notaVal = nota || null
   const body = tipo === 'entrada'
-    ? { tipo, cantidad, nota, reason }
-    : { tipo, quantity: cantidad, nota, reason }
+    ? { tipo, cantidad, nota: notaVal, reason }
+    : { tipo, quantity: cantidad, nota: notaVal, reason }
   const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -1743,11 +1743,25 @@ function AnimalesContent() {
     kind: "ok" | "error";
   } | null>(null);
 
+  const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
   useEffect(() => {
-    if (searchParams.get('exclude_dead') === 'true') setCols(prev => ({ ...prev, salud: ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] }))
-    if (searchParams.get('new_month') === 'true') setNewMonthFilter(true)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    const excludeDead = searchParams.get('exclude_dead') === 'true'
+    const newMonth   = searchParams.get('new_month')    === 'true'
+    setCols(prev => {
+      const next = { ...prev }
+      if (excludeDead) {
+        next.salud = [...EXCLUDE_DEAD_SALUD]
+      } else if (
+        Array.isArray(prev.salud) &&
+        EXCLUDE_DEAD_SALUD.every(v => (prev.salud as string[]).includes(v)) &&
+        (prev.salud as string[]).length === EXCLUDE_DEAD_SALUD.length
+      ) {
+        delete next.salud
+      }
+      return next
+    })
+    setNewMonthFilter(newMonth)
+  }, [searchParams])
 
   useEffect(() => { setPage(1) }, [query, colFilters])
   useEffect(() => { setPage(1) }, [data.length])
