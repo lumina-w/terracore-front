@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
 import { PlanRoute } from './components/layout/PlanRoute';
@@ -40,7 +40,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <ErrorBoundary>
-    <BrowserRouter>
+    <HashRouter>
       <AuthProvider>
         <Suspense fallback={<PageLoader visible={true} />}>
           <PlanBlockedToast />
@@ -140,7 +140,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </AuthProvider>
-    </BrowserRouter>
+    </HashRouter>
     </ErrorBoundary>
   );
 }

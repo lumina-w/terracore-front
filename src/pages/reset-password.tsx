@@ -180,7 +180,7 @@ export function ResetPasswordPage() {
           © 2026 TerraCore
           {" · "}
           <a
-            href="/iniciar-sesion"
+            href="/#/iniciar-sesion"
             className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
           >
             Volver al inicio

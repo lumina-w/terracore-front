@@ -148,7 +148,7 @@ export function SidebarNav({
   async function handleLogout() {
     await logoutUser();
     logout();
-    window.location.href = "/iniciar-sesion";
+    window.location.href = "/#/iniciar-sesion";
   }
 
   return (
