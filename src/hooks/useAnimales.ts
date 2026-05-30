@@ -2,22 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { Animal } from "@/features/animales/types";
 import type { BackendAnimal } from "@/features/animales/types";
 import { fromBackend, createAnimal, updateAnimal, deleteAnimal, bulkDeleteAnimals } from "@/features/animales/animalesService";
-import { fetchWithAuth } from "@/services/auth";
-
-function loadAllAnimals(): Promise<Animal[]> {
-  const go = (url: string, acc: BackendAnimal[]): Promise<Animal[]> =>
-    fetchWithAuth(url)
-      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then((d: { results?: BackendAnimal[]; next?: string | null }) => {
-        const all = [...acc, ...(d.results ?? [])];
-        console.error('[animals] page:', url, '| count:', all.length, '| next:', d.next);
-        if (!d.next) return all.map(fromBackend);
-        let next: string;
-        try { const p = new URL(d.next); next = p.pathname + p.search; } catch { next = d.next; }
-        return go(next, all);
-      });
-  return go('/api/v1/animals/', []);
-}
+import { fetchAllPages } from "@/services/auth";
 
 export function useAnimales() {
   const [animals, setAnimals] = useState<Animal[]>([]);
@@ -28,8 +13,8 @@ export function useAnimales() {
   const refetch = useCallback(() => {
     setLoading(true);
     setError(null);
-    loadAllAnimals()
-      .then(all => { setAnimals(all); setTotal(all.length); })
+    fetchAllPages<BackendAnimal>('/api/v1/animals/')
+      .then(all => { const mapped = all.map(fromBackend); setAnimals(mapped); setTotal(mapped.length); })
       .catch(e => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
   }, []);
