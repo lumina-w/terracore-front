@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show dd410d8 --name-only --stat)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show b988c2c --name-only --stat)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend log --oneline --follow src/services/auth.ts)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show fc8ab3b:src/services/auth.ts)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show d4304dd -- src/services/auth.ts)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show HEAD:src/hooks/useAnimales.ts)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show HEAD:src/features/animales/animalesService.ts)"
+    ]
+  }
+}
