@@ -7,7 +7,8 @@
       "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show fc8ab3b:src/services/auth.ts)",
       "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show d4304dd -- src/services/auth.ts)",
       "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show HEAD:src/hooks/useAnimales.ts)",
-      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show HEAD:src/features/animales/animalesService.ts)"
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend show HEAD:src/features/animales/animalesService.ts)",
+      "Bash(git -C /home/wavival/lumina-w/TerraCore-App-Frontend diff src/hooks/useAnimales.ts)"
     ]
   }
 }
