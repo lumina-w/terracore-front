@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
 import { PlanRoute } from './components/layout/PlanRoute';
@@ -24,30 +24,30 @@ const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token, authReady, mustChangePassword } = useAuth();
   const location = useLocation();
-  if (!token) return <Navigate to="/iniciar-sesion" replace />;
+  if (!token) return <Navigate to="/login" replace />;
   if (!authReady) return <PageLoader visible={true} />;
-  if (mustChangePassword && location.pathname !== '/cambiar-contrasena') {
-    return <Navigate to="/cambiar-contrasena" replace />;
+  if (mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
   }
   return <>{children}</>;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
-  return token ? <Navigate to="/panel" replace /> : <>{children}</>;
+  return token ? <Navigate to="/dashboard" replace /> : <>{children}</>;
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
-    <HashRouter>
+    <BrowserRouter>
       <AuthProvider>
         <Suspense fallback={<PageLoader visible={true} />}>
           <PlanBlockedToast />
           <Routes>
-            <Route path="/" element={<Navigate to="/iniciar-sesion" replace />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route
-              path="/iniciar-sesion"
+              path="/login"
               element={
                 <PublicRoute>
                   <LoginPage />
@@ -55,7 +55,7 @@ export default function App() {
               }
             />
             <Route
-              path="/panel"
+              path="/dashboard"
               element={
                 <ProtectedRoute>
                   <DashboardPage />
@@ -110,18 +110,18 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route
-              path="/cambiar-contrasena"
+              path="/change-password"
               element={
                 <ProtectedRoute>
                   <ChangePasswordPage />
                 </ProtectedRoute>
               }
             />
-            <Route path="/aceptar-invitacion" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
+            <Route path="/accept-invitation" element={<PublicRoute><AcceptInvitationPage /></PublicRoute>} />
             <Route
-              path="/actividad"
+              path="/activity"
               element={
                 <ProtectedRoute>
                   <NotificationsPage />
@@ -129,7 +129,7 @@ export default function App() {
               }
             />
             <Route
-              path="/finanzas"
+              path="/finance"
               element={
                 <PlanRoute requiredModule="finance">
                   <FinancePage />
@@ -140,7 +140,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </AuthProvider>
-    </HashRouter>
+    </BrowserRouter>
     </ErrorBoundary>
   );
 }
