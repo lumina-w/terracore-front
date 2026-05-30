@@ -23,8 +23,8 @@ import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { ExpandableNote } from "@/components/shared/ExpandableNote";
-import { AnimalDetailModal } from "@/components/animales/AnimalDetailModal";
-import { AnimalsSummaryCards } from "@/components/animales/AnimalsSummaryCards";
+import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
+import { AnimalsSummaryCards } from "@/components/animals/AnimalsSummaryCards";
 
 interface RangeFilter {
   min: string;
@@ -1870,7 +1870,6 @@ function AnimalesContent() {
 
   const clearAll = () => {
     setCols({});
-    setDebouncedFilters({});
     setQuery("");
     setNewMonthFilter(false);
     setSortKey(null);
@@ -1982,7 +1981,7 @@ function AnimalesContent() {
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
         </div>
-        <AnimalsSummaryCards animals={[]} animalsLoading refreshTrigger={refreshTrigger} />
+        <AnimalsSummaryCards animalsLoading refreshTrigger={refreshTrigger} />
       </div>
     );
   if (fetchError)
@@ -2661,8 +2660,8 @@ function AnimalesContent() {
           animal={modal.row}
           isOpen
           onClose={() => setModal(null)}
-          onEdit={(row) => { setModal({ kind: "edit", row }) }}
-          onDelete={(uuid) => {
+          onEdit={(row: Animal) => { setModal({ kind: "edit", row }) }}
+          onDelete={(uuid: string) => {
             const row = data.find(a => a._uuid === uuid)
             if (row) setModal({ kind: "delete", row })
           }}
@@ -2712,7 +2711,7 @@ function AnimalesContent() {
       {showExportReq && (
         <ExportRequestModal
           module="animales"
-          rowCount={filtered.length}
+          rowCount={total}
           onClose={() => setShowExportReq(false)}
         />
       )}

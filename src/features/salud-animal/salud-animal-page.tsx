@@ -21,7 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
-import { AnimalDetailModal } from "@/components/animales/AnimalDetailModal";
+import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 import { CalendarioVacunaciones } from "@/components/SaludAnimal/CalendarioVacunaciones";
 
 // ── Helpers (auth) ────────────────────────────────────────────────────────

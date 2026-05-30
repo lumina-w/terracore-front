@@ -18,7 +18,7 @@ const UsuariosPage     = React.lazy(() => import('./features/usuarios/usuarios-p
 const ResetPasswordPage       = React.lazy(() => import('./features/auth/reset-password-page').then(m => ({ default: m.ResetPasswordPage })));
 const AcceptInvitationPage    = React.lazy(() => import('./features/auth/AcceptInvitationPage').then(m => ({ default: m.AcceptInvitationPage })));
 const ChangePasswordPage      = React.lazy(() => import('./features/auth/ChangePasswordPage').then(m => ({ default: m.ChangePasswordPage })));
-const NotificationsPage = React.lazy(() => import('@/features/notificaciones/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
+const NotificationsPage = React.lazy(() => import('@/features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
