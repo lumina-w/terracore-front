@@ -251,22 +251,27 @@ export function AnimalDetailModal({
             />
           </Accordion>
 
-          <Accordion title="Salud Animal" defaultOpen>
-            {vacLoading && (
-              <p className="text-sm text-muted-foreground">Cargando vacunas…</p>
-            )}
-            {!vacLoading && vacError && (
-              <p className="text-sm text-destructive">Error al cargar: {vacError}</p>
-            )}
-            {!vacLoading && !vacError && vaccines.length === 0 && (
-              <p className="text-sm text-muted-foreground">Sin vacunas registradas.</p>
-            )}
-            {!vacLoading && !vacError && vaccines.length > 0 && (
-              <div className={cn(vaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}>
-                {vaccines.map(v => <VaccineRow key={v._uuid} v={v} />)}
-              </div>
-            )}
-          </Accordion>
+          {(() => {
+            const alertVaccines = vaccines.filter(v => daysUntil(v.proxima) <= 30)
+            return (
+              <Accordion title="Salud Animal" badge={vacLoading ? undefined : alertVaccines.length || undefined} defaultOpen>
+                {vacLoading && (
+                  <p className="text-sm text-muted-foreground">Cargando vacunas…</p>
+                )}
+                {!vacLoading && vacError && (
+                  <p className="text-sm text-destructive">Error al cargar: {vacError}</p>
+                )}
+                {!vacLoading && !vacError && alertVaccines.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Sin vacunas próximas o vencidas.</p>
+                )}
+                {!vacLoading && !vacError && alertVaccines.length > 0 && (
+                  <div className={cn(alertVaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}>
+                    {alertVaccines.map(v => <VaccineRow key={v._uuid} v={v} />)}
+                  </div>
+                )}
+              </Accordion>
+            )
+          })()}
 
         </div>
 

@@ -110,14 +110,13 @@ const SORT_FIELD_MAP: Record<string, string> = {
 }
 
 function buildQueryString(
-  page: number, pageSize: number, search: string,
+  search: string,
   colFilters: Record<string, ColFilterVal>,
   sortKey: string | null, sortDir: 'asc' | 'desc',
   newMonthFilter: boolean,
 ): string {
   const p = new URLSearchParams()
-  p.set('page', String(page))
-  p.set('page_size', String(pageSize))
+  p.set('page_size', '500')
 
   const searchTerms: string[] = []
   if (search.trim()) searchTerms.push(search.trim())
@@ -1836,12 +1835,12 @@ function AnimalesContent() {
 
   useEffect(() => { setPage(1) }, [query, colFilters, newMonthFilter])
 
-  // Load current page from server whenever filter/sort/page state changes
+  // Load all matching animals from server; client handles pagination
   useEffect(() => {
-    const qs = buildQueryString(page, pageSize, query, colFilters, sortKey, sortDir, newMonthFilter)
+    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter)
     const t = setTimeout(() => load(qs), 300)
     return () => clearTimeout(t)
-  }, [page, pageSize, query, colFilters, sortKey, sortDir, newMonthFilter, load])
+  }, [query, colFilters, sortKey, sortDir, newMonthFilter, load])
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
@@ -1915,7 +1914,9 @@ function AnimalesContent() {
     setOpenFilter: setOpenFilt,
   };
 
-  const allPageUuids = data.map((r) => r._uuid);
+  const displayData = data.slice((page - 1) * pageSize, page * pageSize);
+
+  const allPageUuids = displayData.map((r) => r._uuid);
   const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every((uuid) => selectedIds.has(uuid));
   const someSelectedOnPage = allPageUuids.some((uuid) => selectedIds.has(uuid));
   const headerIndeterminate = someSelectedOnPage && !allSelectedOnPage;
@@ -1928,7 +1929,7 @@ function AnimalesContent() {
     if (selectedIds.size > 0) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(data.map((r) => r._uuid)));
+      setSelectedIds(new Set(displayData.map((r) => r._uuid)));
     }
   };
 
@@ -2016,7 +2017,7 @@ function AnimalesContent() {
         totalAnimals={total}
         animalsLoading={loading}
         refreshTrigger={refreshTrigger}
-        filterQuery={buildQueryString(1, 1, query, colFilters, null, 'asc', newMonthFilter)}
+        filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter)}
       />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}
@@ -2069,13 +2070,9 @@ function AnimalesContent() {
               const doExport = async () => {
                 setExportBusy(true)
                 try {
-                  const exportQs = buildQueryString(1, 500, query, colFilters, sortKey, sortDir, newMonthFilter)
-                  const res = await fetchWithAuth(`/api/v1/animales/?${exportQs}`)
-                  const d = await res.json()
-                  const rows = ((d.results ?? []) as BackendAnimal[]).map(fromBackend)
-                  triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows))
-                  showToast(`Exportadas ${rows.length} filas a CSV`)
-                  logCsvActivity('exportacion', 'animales', rows.length)
+                  triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(data))
+                  showToast(`Exportadas ${data.length} filas a CSV`)
+                  logCsvActivity('exportacion', 'animales', data.length)
                 } finally {
                   setExportBusy(false)
                 }
@@ -2251,7 +2248,7 @@ function AnimalesContent() {
           </div>
         ) : (
           <>
-            {data.map((r) => (
+            {displayData.map((r) => (
               <AnimalCard
                 key={r.id}
                 r={r}
@@ -2399,7 +2396,7 @@ function AnimalesContent() {
               </tr>
             </thead>
             <tbody>
-              {data.map((r) => (
+              {displayData.map((r) => (
                 <tr
                   key={r.id}
                   className={cn("border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]", selectedIds.has(r._uuid) && "bg-blue-50")}
