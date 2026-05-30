@@ -13,7 +13,7 @@ export function useAnimales() {
   const refetch = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchAllPages<BackendAnimal>('/api/v1/animals/')
+    fetchAllPages<BackendAnimal>('/api/v1/animals/?page_size=500')
       .then(all => { const mapped = all.map(fromBackend); setAnimals(mapped); setTotal(mapped.length); })
       .catch(e => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
