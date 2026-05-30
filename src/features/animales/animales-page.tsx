@@ -12,7 +12,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
 import { importAnimales, patchAnimalNote, fromBackend } from "@/features/animales/animalesService";
-import { fetchAllPages, fetchWithAuth } from "@/services/auth";
+import { fetchAllPages } from "@/services/auth";
 import type { BackendAnimal } from "@/features/animales/types";
 import { logCsvActivity } from "@/services/csvActivity";
 import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";

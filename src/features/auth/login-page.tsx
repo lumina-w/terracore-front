@@ -7,37 +7,32 @@ import {
   MailCheck,
   UserCheck,
   X,
-} from "lucide-react";
-import { useGoogleLogin } from "@react-oauth/google";
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+} from 'lucide-react'
+import { useGoogleLogin } from '@react-oauth/google'
+import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
-import { cn } from "@/lib/utils";
-import { ForgotPasswordForm } from "@/features/auth/forgot-password-form";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { useAuth } from "@/context/auth-context";
-import {
-  AuthError,
-  confirmEmail,
-  loginUser,
-  registerUser,
-} from "@/services/auth";
+import { cn } from '@/lib/utils'
+import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { useAuth } from '@/context/auth-context'
+import { AuthError, confirmEmail, loginUser, registerUser } from '@/services/auth'
 
 // ────────────────────────────────────────────────────────────────────
 
 function useLiveClock() {
   const fmt = () => {
-    const n = new Date();
-    return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
-  };
-  const [time, setTime] = useState(fmt);
+    const n = new Date()
+    return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
+  }
+  const [time, setTime] = useState(fmt)
   useEffect(() => {
-    const id = setInterval(() => setTime(fmt()), 30000);
-    return () => clearInterval(id);
-  }, []);
-  return time;
+    const id = setInterval(() => setTime(fmt()), 30000)
+    return () => clearInterval(id)
+  }, [])
+  return time
 }
 
 function GoogleIcon() {
@@ -60,30 +55,31 @@ function GoogleIcon() {
         d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.3 5.6l6.5 5.5C42 35.2 43.5 30 43.5 24c0-1.2-.1-2.4-.3-3.5z"
       />
     </svg>
-  );
+  )
 }
-
 
 const TermsLabel = () => (
   <>
-    Acepto los{" "}
+    Acepto los{' '}
     <a
-      target="_blank" href="https://terracoreapp.co/terminos/"
+      target="_blank"
+      href="https://terracoreapp.co/terminos/"
       className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
       onClick={(e) => e.stopPropagation()}
     >
       Términos
-    </a>{" "}
-    y la{" "}
+    </a>{' '}
+    y la{' '}
     <a
-      target="_blank" href="https://terracoreapp.co/privacidad/"
+      target="_blank"
+      href="https://terracoreapp.co/privacidad/"
       className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
       onClick={(e) => e.stopPropagation()}
     >
       Política de privacidad
     </a>
   </>
-);
+)
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -91,7 +87,7 @@ function ErrorBanner({ message }: { message: string }) {
       <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
     </div>
-  );
+  )
 }
 
 function InactiveAccountBanner() {
@@ -99,23 +95,20 @@ function InactiveAccountBanner() {
     <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-500/30 bg-amber-500/[0.12] px-3.5 py-3 text-sm text-amber-300 mb-3.5">
       <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0 shrink-0" />
       <span>
-        Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de tu organización para que lo reactive.
+        Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de tu
+        organización para que lo reactive.
       </span>
     </div>
-  );
+  )
 }
 
 function SuccessBanner({ message }: { message: string }) {
   return (
     <div className="flex items-start gap-2.5 rounded-[10px] border border-success/30 bg-success-100/[0.15] px-3.5 py-3 text-sm text-success-300 mb-3.5">
-      <CheckCircle2
-        size={15}
-        strokeWidth={2}
-        className="mt-0.5 flex-shrink-0"
-      />
+      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
     </div>
-  );
+  )
 }
 
 function DarkField({
@@ -123,9 +116,9 @@ function DarkField({
   children,
   required = true,
 }: {
-  label: string;
-  children: React.ReactNode;
-  required?: boolean;
+  label: string
+  children: React.ReactNode
+  required?: boolean
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -135,40 +128,40 @@ function DarkField({
       </label>
       {children}
     </div>
-  );
+  )
 }
 
 const DARK_INPUT =
-  "h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background " +
-  "placeholder:text-background/30 text-[14.5px] group-hover:border-white/[0.18] " +
-  "focus:border-accent/65 focus:ring-accent/[0.12]";
+  'h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background ' +
+  'placeholder:text-background/30 text-[14.5px] group-hover:border-white/[0.18] ' +
+  'focus:border-accent/65 focus:ring-accent/[0.12]'
 
 const SSO_BTN =
-  "h-[46px] rounded-[11px] border border-white/10 bg-white/[0.03] text-background " +
-  "inline-flex items-center justify-center gap-2.5 text-[13.5px] font-medium " +
-  "hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200 " +
-  "cursor-pointer active:scale-[0.98]";
+  'h-[46px] rounded-[11px] border border-white/10 bg-white/[0.03] text-background ' +
+  'inline-flex items-center justify-center gap-2.5 text-[13.5px] font-medium ' +
+  'hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200 ' +
+  'cursor-pointer active:scale-[0.98]'
 
 const SUBMIT_BTN =
-  "mt-1 h-[50px] rounded-xl bg-[linear-gradient(180deg,#ffffff_0%,#f0e9da_100%)] " +
-  "text-foreground border-0 shadow-[0_8px_22px_rgba(0,0,0,0.2),inset_0_-1px_0_rgba(0,0,0,0.08)] " +
-  "hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] " +
-  "transition-all duration-150 text-[14.5px] font-semibold " +
-  "cursor-pointer active:scale-[0.98]";
+  'mt-1 h-[50px] rounded-xl bg-[linear-gradient(180deg,#ffffff_0%,#f0e9da_100%)] ' +
+  'text-foreground border-0 shadow-[0_8px_22px_rgba(0,0,0,0.2),inset_0_-1px_0_rgba(0,0,0,0.08)] ' +
+  'hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] ' +
+  'transition-all duration-150 text-[14.5px] font-semibold ' +
+  'cursor-pointer active:scale-[0.98]'
 
-const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
 function FieldError({ msg }: { msg: string | undefined }) {
-  if (!msg) return null;
-  return <p className="text-[11.5px] text-red-400 mt-0.5">{msg}</p>;
+  if (!msg) return null
+  return <p className="text-[11.5px] text-red-400 mt-0.5">{msg}</p>
 }
 
 // Input filter helpers
-const filterName    = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s'.-]/g, '')
-const filterPhone   = (v: string) => v.replace(/[^\d\s+()-]/g, '')
-const filterDocId   = (v: string) => v.replace(/\D/g, '')
-const filterNitStr  = (v: string) => v.replace(/[^\d-]/g, '')
-const filterLegal   = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\d\s.,()&-]/g, '')
+const filterName = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s'.-]/g, '')
+const filterPhone = (v: string) => v.replace(/[^\d\s+()-]/g, '')
+const filterDocId = (v: string) => v.replace(/\D/g, '')
+const filterNitStr = (v: string) => v.replace(/[^\d-]/g, '')
+const filterLegal = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\d\s.,()&-]/g, '')
 
 function SsoDivider() {
   return (
@@ -179,7 +172,7 @@ function SsoDivider() {
       </span>
       <span className="flex-1 h-px bg-white/10" />
     </div>
-  );
+  )
 }
 
 function SsoButtons({ onGoogleClick }: { onGoogleClick: () => void }) {
@@ -188,7 +181,7 @@ function SsoButtons({ onGoogleClick }: { onGoogleClick: () => void }) {
       <GoogleIcon />
       Google
     </button>
-  );
+  )
 }
 
 function MosaicTile({
@@ -196,9 +189,9 @@ function MosaicTile({
   caption,
   className,
 }: {
-  src: string;
-  caption: string;
-  className: string;
+  src: string
+  caption: string
+  className: string
 }) {
   return (
     <div
@@ -216,7 +209,7 @@ function MosaicTile({
         {caption}
       </span>
     </div>
-  );
+  )
 }
 
 function StatBadge({
@@ -226,11 +219,11 @@ function StatBadge({
   position,
   delay = '0s',
 }: {
-  label: string;
-  value: React.ReactNode;
-  sub: string;
-  position: string;
-  delay?: string;
+  label: string
+  value: React.ReactNode
+  sub: string
+  position: string
+  delay?: string
 }) {
   return (
     <div
@@ -241,56 +234,58 @@ function StatBadge({
         <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.18)] flex-shrink-0" />
         {label}
       </div>
-      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">
-        {value}
-      </div>
+      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">{value}</div>
       <div className="text-background/62 text-[11.5px] mt-1">{sub}</div>
     </div>
-  );
+  )
 }
 
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[11.5px]">
-      {ok ? <Check size={12} className="text-green-400 shrink-0" /> : <X size={12} className="text-white/30 shrink-0" />}
-      <span className={ok ? "text-green-400" : "text-white/40"}>{label}</span>
+      {ok ? (
+        <Check size={12} className="text-green-400 shrink-0" />
+      ) : (
+        <X size={12} className="text-white/30 shrink-0" />
+      )}
+      <span className={ok ? 'text-green-400' : 'text-white/40'}>{label}</span>
     </div>
-  );
+  )
 }
 
 export function LoginPage() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const clock = useLiveClock();
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const clock = useLiveClock()
 
-  const [tab, setTab] = useState<"login" | "signup">("login");
+  const [tab, setTab] = useState<'login' | 'signup'>('login')
 
   // Login
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
+  const [loginLoading, setLoginLoading] = useState(false)
+  const [loginError, setLoginError] = useState<string | null>(null)
   const [loginSuccess, setLoginSuccess] = useState<string | null>(() => {
-    const flag = sessionStorage.getItem("resetSuccess");
+    const flag = sessionStorage.getItem('resetSuccess')
     if (flag) {
-      sessionStorage.removeItem("resetSuccess");
-      return "Contraseña actualizada. Inicia sesión para continuar.";
+      sessionStorage.removeItem('resetSuccess')
+      return 'Contraseña actualizada. Inicia sesión para continuar.'
     }
-    return null;
-  });
+    return null
+  })
 
   // Signup
   const [signupStep, setSignupStep] = useState<1 | 2 | 3>(1)
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
-  const [fullName, setFullName] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [signupShowPassword, setSignupShowPassword] = useState(false);
-  const [signupAcceptTerms, setSignupAcceptTerms] = useState(false);
-  const [licenseCode, setLicenseCode] = useState('');
+  const [fullName, setFullName] = useState('')
+  const [signupEmail, setSignupEmail] = useState('')
+  const [signupPassword, setSignupPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [signupShowPassword, setSignupShowPassword] = useState(false)
+  const [signupAcceptTerms, setSignupAcceptTerms] = useState(false)
+  const [licenseCode, setLicenseCode] = useState('')
   const [phone, setPhone] = useState('')
   const [cargo, setCargo] = useState('')
   const [documento, setDocumento] = useState('')
@@ -298,40 +293,40 @@ export function LoginPage() {
   const [nit, setNit] = useState('')
   const [nombreLegal, setNombreLegal] = useState('')
   const [direccion, setDireccion] = useState('')
-  const [signupLoading, setSignupLoading] = useState(false);
-  const [signupError, setSignupError] = useState<string | null>(null);
-  const [nitError, setNitError] = useState<string | null>(null);
+  const [signupLoading, setSignupLoading] = useState(false)
+  const [signupError, setSignupError] = useState<string | null>(null)
+  const [nitError, setNitError] = useState<string | null>(null)
 
   // Email confirmation
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
-  const [confirmationEmail, setConfirmationEmail] = useState("");
-  const [confirmCode, setConfirmCode] = useState("");
-  const [confirmLoading, setConfirmLoading] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [resending, setResending] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
-  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
-  const [countdown, setCountdown] = useState(0);
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
+  const [confirmationEmail, setConfirmationEmail] = useState('')
+  const [confirmCode, setConfirmCode] = useState('')
+  const [confirmLoading, setConfirmLoading] = useState(false)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
+  const [resendError, setResendError] = useState<string | null>(null)
+  const [resendSuccess, setResendSuccess] = useState<string | null>(null)
+  const [countdown, setCountdown] = useState(0)
 
   // Forgot password
-  const [forgotPassword, setForgotPassword] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState(false)
 
   // Google onboarding
-  const [pendingAccess,       setPendingAccess]       = useState('')
-  const [pendingRefresh,      setPendingRefresh]      = useState('')
-  const [googleOnboarding,    setGoogleOnboarding]    = useState(false)
-  const [onboardingStep,      setOnboardingStep]      = useState<1 | 2>(1)
-  const [onboardingStepDir,   setOnboardingStepDir]   = useState<'forward' | 'back'>('forward')
-  const [onboardingName,      setOnboardingName]      = useState('')
-  const [onboardingPhone,     setOnboardingPhone]     = useState('')
-  const [onboardingCargo,     setOnboardingCargo]     = useState('')
-  const [onboardingDoc,       setOnboardingDoc]       = useState('')
+  const [pendingAccess, setPendingAccess] = useState('')
+  const [pendingRefresh, setPendingRefresh] = useState('')
+  const [googleOnboarding, setGoogleOnboarding] = useState(false)
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1)
+  const [onboardingStepDir, setOnboardingStepDir] = useState<'forward' | 'back'>('forward')
+  const [onboardingName, setOnboardingName] = useState('')
+  const [onboardingPhone, setOnboardingPhone] = useState('')
+  const [onboardingCargo, setOnboardingCargo] = useState('')
+  const [onboardingDoc, setOnboardingDoc] = useState('')
   const [onboardingNombreLegal, setOnboardingNombreLegal] = useState('')
-  const [onboardingNit,       setOnboardingNit]       = useState('')
-  const [onboardingDir,       setOnboardingDir]       = useState('')
-  const [onboardingLicense,   setOnboardingLicense]   = useState('')
-  const [onboardingLoading,   setOnboardingLoading]   = useState(false)
-  const [onboardingError,     setOnboardingError]     = useState<string | null>(null)
+  const [onboardingNit, setOnboardingNit] = useState('')
+  const [onboardingDir, setOnboardingDir] = useState('')
+  const [onboardingLicense, setOnboardingLicense] = useState('')
+  const [onboardingLoading, setOnboardingLoading] = useState(false)
+  const [onboardingError, setOnboardingError] = useState<string | null>(null)
 
   // Duplicate document view
   const [duplicateAccount, setDuplicateAccount] = useState(false)
@@ -341,105 +336,110 @@ export function LoginPage() {
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginTouched({ email: true, password: true });
-    setLoginError(null);
-    setLoginSuccess(null);
-    if (!email.trim() || !isValidEmail(email) || !password.trim()) return;
-    setLoginLoading(true);
+    e.preventDefault()
+    setLoginTouched({ email: true, password: true })
+    setLoginError(null)
+    setLoginSuccess(null)
+    if (!email.trim() || !isValidEmail(email) || !password.trim()) return
+    setLoginLoading(true)
     try {
-      const { access, refresh, must_change_password } = await loginUser(email, password);
-      login(access, refresh, rememberMe, must_change_password);
-      navigate(must_change_password ? "/change-password" : "/dashboard");
+      const { access, refresh, must_change_password } = await loginUser(email, password)
+      login(access, refresh, rememberMe, must_change_password)
+      navigate(must_change_password ? '/change-password' : '/dashboard')
     } catch (err) {
-      setLoginError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
     } finally {
-      setLoginLoading(false);
+      setLoginLoading(false)
     }
-  };
+  }
 
   const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSignupError(null);
-    setNitError(null);
+    e.preventDefault()
+    setSignupError(null)
+    setNitError(null)
     if (!step3Valid || !signupAcceptTerms) {
-      if (!signupAcceptTerms) setSignupError('Debes aceptar los Términos y la Política de privacidad.');
-      return;
+      if (!signupAcceptTerms)
+        setSignupError('Debes aceptar los Términos y la Política de privacidad.')
+      return
     }
-    setSignupLoading(true);
+    setSignupLoading(true)
     try {
-      await registerUser(fullName, signupEmail, signupPassword, nombreLegal, licenseCode, phone, cargo, documento, direccion, nit, nombreLegal);
-      setConfirmationEmail(signupEmail);
-      setAwaitingConfirmation(true);
+      await registerUser(
+        fullName,
+        signupEmail,
+        signupPassword,
+        nombreLegal,
+        licenseCode,
+        phone,
+        cargo,
+        documento,
+        direccion,
+        nit,
+        nombreLegal,
+      )
+      setConfirmationEmail(signupEmail)
+      setAwaitingConfirmation(true)
     } catch (err) {
       if (err instanceof AuthError && err.fields?.nit) {
-        setNitError(err.fields.nit);
+        setNitError(err.fields.nit)
       } else {
         setSignupError(
-          err instanceof AuthError
-            ? err.message
-            : "Error inesperado. Intenta de nuevo.",
-        );
+          err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.',
+        )
       }
     } finally {
-      setSignupLoading(false);
+      setSignupLoading(false)
     }
-  };
+  }
 
   const handleConfirmEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setConfirmError(null);
-    setConfirmLoading(true);
+    e.preventDefault()
+    setConfirmError(null)
+    setConfirmLoading(true)
     try {
-      await confirmEmail(confirmationEmail, confirmCode);
-      setAwaitingConfirmation(false);
-      setConfirmCode("");
-      setConfirmationEmail("");
-      setTab("login");
-      setLoginSuccess("¡Cuenta activada! Inicia sesión para continuar.");
+      await confirmEmail(confirmationEmail, confirmCode)
+      setAwaitingConfirmation(false)
+      setConfirmCode('')
+      setConfirmationEmail('')
+      setTab('login')
+      setLoginSuccess('¡Cuenta activada! Inicia sesión para continuar.')
     } catch (err) {
       setConfirmError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+        err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.',
+      )
     } finally {
-      setConfirmLoading(false);
+      setConfirmLoading(false)
     }
-  };
+  }
 
   useEffect(() => {
-    if (countdown <= 0) return;
-    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(id);
-  }, [countdown]);
+    if (countdown <= 0) return
+    const id = setTimeout(() => setCountdown((c) => c - 1), 1000)
+    return () => clearTimeout(id)
+  }, [countdown])
 
   const handleResend = async () => {
-    setResendError(null);
-    setResendSuccess(null);
-    setResending(true);
+    setResendError(null)
+    setResendSuccess(null)
+    setResending(true)
     try {
-      const res = await fetch("/api/v1/auth/reenviar-confirmacion/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/v1/auth/reenviar-confirmacion/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: confirmationEmail }),
-      });
+      })
       if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.detail || "Error al reenviar el código.");
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.detail || 'Error al reenviar el código.')
       }
-      setResendSuccess("Código reenviado a tu correo.");
-      setCountdown(60);
+      setResendSuccess('Código reenviado a tu correo.')
+      setCountdown(60)
     } catch (err) {
-      setResendError(err instanceof Error ? err.message : "Error inesperado.");
+      setResendError(err instanceof Error ? err.message : 'Error inesperado.')
     } finally {
-      setResending(false);
+      setResending(false)
     }
-  };
+  }
 
   const handleGoogleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
@@ -477,20 +477,20 @@ export function LoginPage() {
     setOnboardingLoading(true)
     try {
       const body: Record<string, string> = {
-        farm_name:    onboardingNombreLegal.trim(),
+        farm_name: onboardingNombreLegal.trim(),
         nombre_legal: onboardingNombreLegal.trim(),
-        nit:          onboardingNit.trim(),
-        phone:        onboardingPhone,
-        cargo:        onboardingCargo,
-        documento:    onboardingDoc,
-        direccion:    onboardingDir,
+        nit: onboardingNit.trim(),
+        phone: onboardingPhone,
+        cargo: onboardingCargo,
+        documento: onboardingDoc,
+        direccion: onboardingDir,
       }
-      if (onboardingName.trim())    body.full_name     = onboardingName.trim()
-      if (onboardingLicense.trim()) body.license_code  = onboardingLicense.trim().toUpperCase()
+      if (onboardingName.trim()) body.full_name = onboardingName.trim()
+      if (onboardingLicense.trim()) body.license_code = onboardingLicense.trim().toUpperCase()
       const res = await fetch('/api/v1/auth/usuarios/perfil/', {
         method: 'PATCH',
         headers: {
-          'Authorization': `Bearer ${pendingAccess}`,
+          Authorization: `Bearer ${pendingAccess}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
@@ -525,33 +525,29 @@ export function LoginPage() {
     signupPassword.length >= 10 &&
     /[A-Z]/.test(signupPassword) &&
     /[a-z]/.test(signupPassword) &&
-    /[^A-Za-z0-9]/.test(signupPassword);
+    /[^A-Za-z0-9]/.test(signupPassword)
 
   const passwordsMatch = signupPassword === confirmPassword && confirmPassword.length > 0
 
   const step1Valid =
-    fullName.trim().length >= 2 &&
-    isValidEmail(signupEmail) &&
-    isPasswordValid &&
-    passwordsMatch
+    fullName.trim().length >= 2 && isValidEmail(signupEmail) && isPasswordValid && passwordsMatch
 
   const step2Valid =
-    phone.trim().length >= 6 &&
-    cargo.trim().length >= 2 &&
-    documento.trim().length >= 4
+    phone.trim().length >= 6 && cargo.trim().length >= 2 && documento.trim().length >= 4
 
   const isValidNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
   const step3Valid =
-    isValidNit(nit) &&
-    nombreLegal.trim().length >= 2 &&
-    direccion.trim().length >= 5
+    isValidNit(nit) && nombreLegal.trim().length >= 2 && direccion.trim().length >= 5
 
   const loginErrors = {
-    email: !email.trim() ? 'El correo es requerido.' : !isValidEmail(email) ? 'Correo electrónico no válido.' : undefined,
+    email: !email.trim()
+      ? 'El correo es requerido.'
+      : !isValidEmail(email)
+        ? 'Correo electrónico no válido.'
+        : undefined,
     password: !password.trim() ? 'La contraseña es requerida.' : undefined,
   }
-
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
@@ -589,17 +585,11 @@ export function LoginPage() {
                     Confirma tu correo
                   </h2>
                   <p className="text-sm text-background/62">
-                    Ingresa el código que enviamos a{" "}
-                    <span className="font-medium text-background">
-                      {confirmationEmail}
-                    </span>
+                    Ingresa el código que enviamos a{' '}
+                    <span className="font-medium text-background">{confirmationEmail}</span>
                   </p>
                 </div>
-                <form
-                  onSubmit={handleConfirmEmail}
-                  className="space-y-4"
-                  noValidate
-                >
+                <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
                   {confirmError && <ErrorBanner message={confirmError} />}
                   <DarkField label="Código de confirmación">
                     <Input
@@ -609,9 +599,7 @@ export function LoginPage() {
                       maxLength={6}
                       value={confirmCode}
                       onChange={(e) =>
-                        setConfirmCode(
-                          e.target.value.replace(/\D/g, "").slice(0, 6),
-                        )
+                        setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                       }
                       autoComplete="one-time-code"
                       className={DARK_INPUT}
@@ -634,9 +622,7 @@ export function LoginPage() {
 
                 <div className="mt-4 flex items-center justify-center gap-4 text-[13px]">
                   {countdown > 0 ? (
-                    <span className="text-background/45">
-                      Reenviar en {countdown}s
-                    </span>
+                    <span className="text-background/45">Reenviar en {countdown}s</span>
                   ) : (
                     <button
                       type="button"
@@ -644,7 +630,7 @@ export function LoginPage() {
                       onClick={handleResend}
                       className="text-accent-400 hover:underline hover:text-accent-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      {resending ? "Enviando…" : "¿No recibiste el código? Reenviar"}
+                      {resending ? 'Enviando…' : '¿No recibiste el código? Reenviar'}
                     </button>
                   )}
                   <span className="text-white/20">|</span>
@@ -652,12 +638,12 @@ export function LoginPage() {
                     type="button"
                     className="text-white/55 hover:text-accent-400 hover:underline transition-colors cursor-pointer"
                     onClick={() => {
-                      setAwaitingConfirmation(false);
-                      setConfirmCode("");
-                      setConfirmError(null);
-                      setResendError(null);
-                      setResendSuccess(null);
-                      setCountdown(0);
+                      setAwaitingConfirmation(false)
+                      setConfirmCode('')
+                      setConfirmError(null)
+                      setResendError(null)
+                      setResendSuccess(null)
+                      setCountdown(0)
                     }}
                   >
                     Volver al registro
@@ -685,9 +671,11 @@ export function LoginPage() {
 
                 <div
                   key={onboardingStep}
-                  className={onboardingStepDir === 'forward'
-                    ? "animate-tc-slide-in-right"
-                    : "animate-tc-slide-in-left"}
+                  className={
+                    onboardingStepDir === 'forward'
+                      ? 'animate-tc-slide-in-right'
+                      : 'animate-tc-slide-in-left'
+                  }
                 >
                   {onboardingStep === 1 ? (
                     <div className="space-y-3.5">
@@ -700,7 +688,10 @@ export function LoginPage() {
                         />
                         {onboardingName.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingName.trim().length >= 2} label="Al menos 2 caracteres" />
+                            <PwRule
+                              ok={onboardingName.trim().length >= 2}
+                              label="Al menos 2 caracteres"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -714,7 +705,10 @@ export function LoginPage() {
                         />
                         {onboardingPhone.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingPhone.replace(/\D/g, '').length >= 6} label="Al menos 6 dígitos" />
+                            <PwRule
+                              ok={onboardingPhone.replace(/\D/g, '').length >= 6}
+                              label="Al menos 6 dígitos"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -742,7 +736,10 @@ export function LoginPage() {
                         />
                         {onboardingCargo.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingCargo.trim().length >= 2} label="Al menos 2 caracteres" />
+                            <PwRule
+                              ok={onboardingCargo.trim().length >= 2}
+                              label="Al menos 2 caracteres"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -752,7 +749,10 @@ export function LoginPage() {
                         variant="primary"
                         fullWidth
                         disabled={!onboardingStep1Valid}
-                        onClick={() => { setOnboardingStepDir('forward'); setOnboardingStep(2); }}
+                        onClick={() => {
+                          setOnboardingStepDir('forward')
+                          setOnboardingStep(2)
+                        }}
                         className={SUBMIT_BTN}
                       >
                         Continuar
@@ -769,7 +769,10 @@ export function LoginPage() {
                         />
                         {onboardingNombreLegal.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingNombreLegal.trim().length >= 2} label="Al menos 2 caracteres" />
+                            <PwRule
+                              ok={onboardingNombreLegal.trim().length >= 2}
+                              label="Al menos 2 caracteres"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -783,8 +786,14 @@ export function LoginPage() {
                         />
                         {onboardingNit.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingNit.replace('-', '').length >= 8} label="Al menos 8 dígitos" />
-                            <PwRule ok={onboardingNit.replace('-', '').length <= 12} label="Máximo 12 dígitos" />
+                            <PwRule
+                              ok={onboardingNit.replace('-', '').length >= 8}
+                              label="Al menos 8 dígitos"
+                            />
+                            <PwRule
+                              ok={onboardingNit.replace('-', '').length <= 12}
+                              label="Máximo 12 dígitos"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -798,7 +807,10 @@ export function LoginPage() {
                         />
                         {onboardingDir.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingDir.trim().length >= 5} label="Al menos 5 caracteres" />
+                            <PwRule
+                              ok={onboardingDir.trim().length >= 5}
+                              label="Al menos 5 caracteres"
+                            />
                           </div>
                         )}
                       </DarkField>
@@ -817,7 +829,10 @@ export function LoginPage() {
                           type="button"
                           variant="secondary"
                           fullWidth
-                          onClick={() => { setOnboardingStepDir('back'); setOnboardingStep(1); }}
+                          onClick={() => {
+                            setOnboardingStepDir('back')
+                            setOnboardingStep(1)
+                          }}
                         >
                           Volver
                         </Button>
@@ -847,25 +862,19 @@ export function LoginPage() {
                     Ya tienes una cuenta
                   </h2>
                   <p className="text-sm text-background/62 mt-2 leading-relaxed">
-                    El número de identificación{" "}
-                    <span className="font-semibold text-background">
-                      {duplicateDoc}
-                    </span>{" "}
-                    ya está asociado a{" "}
-                    <span className="font-semibold text-background">
-                      {duplicateEmpresa}
-                    </span>
-                    .
+                    El número de identificación{' '}
+                    <span className="font-semibold text-background">{duplicateDoc}</span> ya está
+                    asociado a{' '}
+                    <span className="font-semibold text-background">{duplicateEmpresa}</span>.
                   </p>
                   <p className="text-sm text-background/55 mt-3 leading-relaxed max-w-[360px] mx-auto">
-                    Si quieres crear otra cuenta para otra empresa, contáctanos
-                    en{" "}
+                    Si quieres crear otra cuenta para otra empresa, contáctanos en{' '}
                     <a
                       href="mailto:contact@luminaw.co"
                       className="text-accent-400 hover:text-accent-300 transition-colors"
                     >
                       contact@luminaw.co
-                    </a>{" "}
+                    </a>{' '}
                     para evaluar tu caso.
                   </p>
                 </div>
@@ -873,7 +882,7 @@ export function LoginPage() {
                 <div className="flex flex-col gap-2.5 mt-6">
                   <a
                     href="mailto:contact@luminaw.co"
-                    className={cn(SUBMIT_BTN, "flex items-center justify-center no-underline")}
+                    className={cn(SUBMIT_BTN, 'flex items-center justify-center no-underline')}
                   >
                     Contáctanos
                   </a>
@@ -901,17 +910,12 @@ export function LoginPage() {
 
                 {/* Hero title */}
                 <h1 className="font-sans font-bold text-[46px] leading-[1.05] tracking-[-0.025em] mt-[22px] mb-3 text-background">
-                  Gestión{" "}
-                  <em className="not-italic text-accent-400 font-bold">
-                    inteligente
-                  </em>
-                  <br />
-                  para tu finca.
+                  Campo <em className="not-italic text-accent-400 font-bold">inteligente</em>
                 </h1>
 
                 <p className="text-background/66 text-base leading-[1.55] mb-7 max-w-[380px]">
-                  Controla inventario, producción y salud animal en una sola
-                  plataforma diseñada para el campo moderno.
+                  Controla inventario, producción y salud animal en una sola plataforma diseñada
+                  para el campo moderno.
                 </p>
 
                 {/* Glass tabs */}
@@ -920,24 +924,24 @@ export function LoginPage() {
                   role="tablist"
                 >
                   <span
-                    className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-background rounded-[9px] shadow-[0_2px_8px_rgba(0,0,0,0.18)] z-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.6,0.05,0.2,1)] ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+                    className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-background rounded-[9px] shadow-[0_2px_8px_rgba(0,0,0,0.18)] z-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.6,0.05,0.2,1)] ${tab === 'signup' ? 'translate-x-full' : 'translate-x-0'}`}
                     aria-hidden="true"
                   />
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={tab === "login"}
-                    onClick={() => setTab("login")}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === "login" ? "text-foreground" : "text-background/62"}`}
+                    aria-selected={tab === 'login'}
+                    onClick={() => setTab('login')}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === 'login' ? 'text-foreground' : 'text-background/62'}`}
                   >
                     Iniciar sesión
                   </button>
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={tab === "signup"}
-                    onClick={() => setTab("signup")}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === "signup" ? "text-foreground" : "text-background/62"}`}
+                    aria-selected={tab === 'signup'}
+                    onClick={() => setTab('signup')}
+                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === 'signup' ? 'text-foreground' : 'text-background/62'}`}
                   >
                     Crear cuenta
                   </button>
@@ -945,46 +949,36 @@ export function LoginPage() {
 
                 {/* Tab content */}
                 <div key={tab} className="animate-tc-fade-up">
-                  {tab === "login" ? (
+                  {tab === 'login' ? (
                     <>
                       {loginSuccess && <SuccessBanner message={loginSuccess} />}
-                      {loginError === 'ACCOUNT_INACTIVE'
-                        ? <InactiveAccountBanner />
-                        : loginError && <ErrorBanner message={loginError} />}
+                      {loginError === 'ACCOUNT_INACTIVE' ? (
+                        <InactiveAccountBanner />
+                      ) : (
+                        loginError && <ErrorBanner message={loginError} />
+                      )}
 
-                      <form
-                        onSubmit={handleLogin}
-                        className="space-y-3.5"
-                        noValidate
-                      >
+                      <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
                         <DarkField label="Correo electrónico">
                           <Input
                             type="email"
                             placeholder="tu@finca.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            onBlur={() =>
-                              setLoginTouched((t) => ({ ...t, email: true }))
-                            }
+                            onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
                             autoComplete="email"
                             className={DARK_INPUT}
                           />
-                          <FieldError
-                            msg={
-                              loginTouched.email ? loginErrors.email : undefined
-                            }
-                          />
+                          <FieldError msg={loginTouched.email ? loginErrors.email : undefined} />
                         </DarkField>
 
                         <DarkField label="Contraseña">
                           <Input
-                            type={showPassword ? "text" : "password"}
+                            type={showPassword ? 'text' : 'password'}
                             placeholder="Mínimo 10 caracteres"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            onBlur={() =>
-                              setLoginTouched((t) => ({ ...t, password: true }))
-                            }
+                            onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
                             autoComplete="current-password"
                             className={DARK_INPUT}
                             iconRight={
@@ -992,9 +986,7 @@ export function LoginPage() {
                                 type="button"
                                 onClick={() => setShowPassword((v) => !v)}
                                 aria-label={
-                                  showPassword
-                                    ? "Ocultar contraseña"
-                                    : "Mostrar contraseña"
+                                  showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                                 }
                                 className="text-background/60 hover:text-background transition-colors"
                               >
@@ -1007,11 +999,7 @@ export function LoginPage() {
                             }
                           />
                           <FieldError
-                            msg={
-                              loginTouched.password
-                                ? loginErrors.password
-                                : undefined
-                            }
+                            msg={loginTouched.password ? loginErrors.password : undefined}
                           />
                         </DarkField>
 
@@ -1031,8 +1019,7 @@ export function LoginPage() {
                           </button>
                         </div>
                         <p className="text-[11.5px] text-white/40 -mt-1">
-                          <span className="text-accent-400">*</span> Campos
-                          obligatorios
+                          <span className="text-accent-400">*</span> Campos obligatorios
                         </p>
 
                         <Button
@@ -1051,10 +1038,10 @@ export function LoginPage() {
                       </form>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
-                        ¿Primera vez en TerraCore?{" "}
+                        ¿Primera vez en TerraCore?{' '}
                         <button
                           type="button"
-                          onClick={() => setTab("signup")}
+                          onClick={() => setTab('signup')}
                           className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                         >
                           Crea tu cuenta
@@ -1067,322 +1054,366 @@ export function LoginPage() {
                         key={signupStep}
                         className={
                           stepDir === 'forward'
-                            ? "animate-tc-slide-in-right"
-                            : "animate-tc-slide-in-left"
+                            ? 'animate-tc-slide-in-right'
+                            : 'animate-tc-slide-in-left'
                         }
                       >
-                      {signupStep === 1 ? (
-                        <div className="space-y-3.5">
-                          <DarkField label="Nombre completo">
-                            <Input
-                              type="text"
-                              placeholder="María González"
-                              value={fullName}
-                              onChange={(e) => setFullName(filterName(e.target.value))}
-                              autoComplete="name"
-                              className={DARK_INPUT}
-                            />
-                            {fullName.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={fullName.trim().length >= 2} label="Al menos 2 caracteres" />
+                        {signupStep === 1 ? (
+                          <div className="space-y-3.5">
+                            <DarkField label="Nombre completo">
+                              <Input
+                                type="text"
+                                placeholder="María González"
+                                value={fullName}
+                                onChange={(e) => setFullName(filterName(e.target.value))}
+                                autoComplete="name"
+                                className={DARK_INPUT}
+                              />
+                              {fullName.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={fullName.trim().length >= 2}
+                                    label="Al menos 2 caracteres"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="Correo electrónico">
+                              <Input
+                                type="email"
+                                placeholder="tu@finca.com"
+                                value={signupEmail}
+                                onChange={(e) => setSignupEmail(e.target.value)}
+                                autoComplete="email"
+                                className={DARK_INPUT}
+                              />
+                              {signupEmail.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={isValidEmail(signupEmail)}
+                                    label="Correo electrónico válido"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="Contraseña">
+                              <Input
+                                type={signupShowPassword ? 'text' : 'password'}
+                                placeholder="Mínimo 10 caracteres"
+                                value={signupPassword}
+                                onChange={(e) => setSignupPassword(e.target.value)}
+                                autoComplete="new-password"
+                                className={DARK_INPUT}
+                                iconRight={
+                                  <button
+                                    type="button"
+                                    onClick={() => setSignupShowPassword((v) => !v)}
+                                    aria-label={
+                                      signupShowPassword
+                                        ? 'Ocultar contraseña'
+                                        : 'Mostrar contraseña'
+                                    }
+                                    className="text-background/60 hover:text-background transition-colors"
+                                  >
+                                    {signupShowPassword ? (
+                                      <EyeOff size={16} strokeWidth={1.75} />
+                                    ) : (
+                                      <Eye size={16} strokeWidth={1.75} />
+                                    )}
+                                  </button>
+                                }
+                              />
+                            </DarkField>
+
+                            <DarkField label="Confirmar contraseña">
+                              <Input
+                                type={signupShowPassword ? 'text' : 'password'}
+                                placeholder="Repetí la contraseña"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                autoComplete="new-password"
+                                className={DARK_INPUT}
+                                iconRight={
+                                  <button
+                                    type="button"
+                                    onClick={() => setSignupShowPassword((v) => !v)}
+                                    aria-label={
+                                      signupShowPassword
+                                        ? 'Ocultar contraseña'
+                                        : 'Mostrar contraseña'
+                                    }
+                                    className="text-background/60 hover:text-background transition-colors"
+                                  >
+                                    {signupShowPassword ? (
+                                      <EyeOff size={16} strokeWidth={1.75} />
+                                    ) : (
+                                      <Eye size={16} strokeWidth={1.75} />
+                                    )}
+                                  </button>
+                                }
+                              />
+                              {confirmPassword.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule ok={passwordsMatch} label="Las contraseñas coinciden" />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            {signupPassword.length > 0 && (
+                              <div className="flex flex-col gap-1 px-0.5">
+                                <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
+                                <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
+                                <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
+                                <PwRule
+                                  ok={/[^A-Za-z0-9]/.test(signupPassword)}
+                                  label="Un símbolo"
+                                />
                               </div>
                             )}
-                          </DarkField>
 
-                          <DarkField label="Correo electrónico">
-                            <Input
-                              type="email"
-                              placeholder="tu@finca.com"
-                              value={signupEmail}
-                              onChange={(e) => setSignupEmail(e.target.value)}
-                              autoComplete="email"
-                              className={DARK_INPUT}
-                            />
-                            {signupEmail.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={isValidEmail(signupEmail)} label="Correo electrónico válido" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="Contraseña">
-                            <Input
-                              type={signupShowPassword ? "text" : "password"}
-                              placeholder="Mínimo 10 caracteres"
-                              value={signupPassword}
-                              onChange={(e) => setSignupPassword(e.target.value)}
-                              autoComplete="new-password"
-                              className={DARK_INPUT}
-                              iconRight={
-                                <button
-                                  type="button"
-                                  onClick={() => setSignupShowPassword((v) => !v)}
-                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                                  className="text-background/60 hover:text-background transition-colors"
-                                >
-                                  {signupShowPassword ? (
-                                    <EyeOff size={16} strokeWidth={1.75} />
-                                  ) : (
-                                    <Eye size={16} strokeWidth={1.75} />
-                                  )}
-                                </button>
-                              }
-                            />
-                          </DarkField>
-
-                          <DarkField label="Confirmar contraseña">
-                            <Input
-                              type={signupShowPassword ? "text" : "password"}
-                              placeholder="Repetí la contraseña"
-                              value={confirmPassword}
-                              onChange={(e) => setConfirmPassword(e.target.value)}
-                              autoComplete="new-password"
-                              className={DARK_INPUT}
-                              iconRight={
-                                <button
-                                  type="button"
-                                  onClick={() => setSignupShowPassword((v) => !v)}
-                                  aria-label={signupShowPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                                  className="text-background/60 hover:text-background transition-colors"
-                                >
-                                  {signupShowPassword ? (
-                                    <EyeOff size={16} strokeWidth={1.75} />
-                                  ) : (
-                                    <Eye size={16} strokeWidth={1.75} />
-                                  )}
-                                </button>
-                              }
-                            />
-                            {confirmPassword.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={passwordsMatch} label="Las contraseñas coinciden" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          {signupPassword.length > 0 && (
-                            <div className="flex flex-col gap-1 px-0.5">
-                              <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
-                              <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
-                              <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
-                              <PwRule ok={/[^A-Za-z0-9]/.test(signupPassword)} label="Un símbolo" />
-                            </div>
-                          )}
-
-                          <p className="text-[11.5px] text-white/40">
-                            <span className="text-accent-400">*</span> Campos obligatorios
-                          </p>
-
-                          <Button
-                            type="button"
-                            variant="primary"
-                            fullWidth
-                            disabled={!step1Valid}
-                            onClick={() => {
-                              if (step1Valid) { setStepDir('forward'); setSignupStep(2); }
-                            }}
-                            className={SUBMIT_BTN}
-                          >
-                            Continuar
-                          </Button>
-
-                          <SsoDivider />
-                          <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
-                        </div>
-                      ) : signupStep === 2 ? (
-                        <div className="space-y-3.5">
-                          <p className="text-[11.5px] text-white/50">
-                            Paso 2 de 3 — Datos de perfil
-                          </p>
-
-                          <DarkField label="Teléfono">
-                            <Input
-                              type="tel"
-                              placeholder="+57 300 000 0000"
-                              value={phone}
-                              onChange={(e) => setPhone(filterPhone(e.target.value))}
-                              autoComplete="tel"
-                              className={DARK_INPUT}
-                            />
-                            {phone.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={phone.replace(/\D/g, '').length >= 6} label="Al menos 6 dígitos" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="Documento de identidad">
-                            <Input
-                              type="text"
-                              placeholder="CC, Pasaporte…"
-                              value={documento}
-                              onChange={(e) => setDocumento(filterDocId(e.target.value))}
-                              className={DARK_INPUT}
-                            />
-                            {documento.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={documento.trim().length >= 4} label="Al menos 4 caracteres" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="Cargo">
-                            <Input
-                              type="text"
-                              placeholder="Administrador, Capataz…"
-                              value={cargo}
-                              onChange={(e) => setCargo(filterName(e.target.value))}
-                              className={DARK_INPUT}
-                            />
-                            {cargo.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={cargo.trim().length >= 2} label="Al menos 2 caracteres" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <p className="text-[11.5px] text-white/40">
-                            <span className="text-accent-400">*</span> Campos obligatorios
-                          </p>
-
-                          <Button
-                            type="button"
-                            variant="primary"
-                            fullWidth
-                            disabled={!step2Valid}
-                            onClick={() => {
-                              if (step2Valid) { setStepDir('forward'); setSignupStep(3); }
-                            }}
-                            className={SUBMIT_BTN}
-                          >
-                            Continuar
-                          </Button>
-
-                          <button
-                            type="button"
-                            onClick={() => { setStepDir('back'); setSignupStep(1); }}
-                            className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                          >
-                            Volver al paso anterior
-                          </button>
-                        </div>
-                      ) : signupStep === 3 ? (
-                        <form
-                          onSubmit={handleSignup}
-                          className="space-y-3.5"
-                          noValidate
-                        >
-                          <p className="text-[11.5px] text-white/50">
-                            Paso 3 de 3 — Datos de empresa / finca
-                          </p>
-
-                          {signupError && <ErrorBanner message={signupError} />}
-
-                          <DarkField label="Nombre legal de la empresa">
-                            <Input
-                              type="text"
-                              placeholder="Agropecuaria La Esperanza S.A.S."
-                              value={nombreLegal}
-                              onChange={(e) => setNombreLegal(filterLegal(e.target.value))}
-                              className={DARK_INPUT}
-                            />
-                            {nombreLegal.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={nombreLegal.trim().length >= 2} label="Al menos 2 caracteres" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="NIT">
-                            <Input
-                              type="text"
-                              placeholder="900123456-7"
-                              value={nit}
-                              onChange={(e) => {
-                                setNit(filterNitStr(e.target.value));
-                                setNitError(null);
-                              }}
-                              className={DARK_INPUT}
-                            />
-                            {nit.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={nit.replace('-', '').length >= 8} label="Al menos 8 dígitos" />
-                                <PwRule ok={nit.replace('-', '').length <= 12} label="Máximo 12 dígitos" />
-                              </div>
-                            )}
-                            {nitError && (
-                              <p className="text-[11.5px] text-red-400 mt-1">{nitError}</p>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="Dirección">
-                            <Input
-                              type="text"
-                              placeholder="Vereda El Progreso, km 3"
-                              value={direccion}
-                              onChange={(e) => setDireccion(e.target.value)}
-                              className={DARK_INPUT}
-                            />
-                            {direccion.length > 0 && (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <PwRule ok={direccion.trim().length >= 5} label="Al menos 5 caracteres" />
-                              </div>
-                            )}
-                          </DarkField>
-
-                          <DarkField label="Código de licencia" required={false}>
-                            <Input
-                              type="text"
-                              placeholder="Opcional — si ya compraste un plan"
-                              value={licenseCode}
-                              onChange={(e) =>
-                                setLicenseCode(e.target.value.toUpperCase())
-                              }
-                              className={DARK_INPUT}
-                            />
-                            <p className="text-[11.5px] text-white/45 mt-1">
-                              Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                            <p className="text-[11.5px] text-white/40">
+                              <span className="text-accent-400">*</span> Campos obligatorios
                             </p>
-                          </DarkField>
 
-                          <Checkbox
-                            checked={signupAcceptTerms}
-                            onCheckedChange={setSignupAcceptTerms}
-                            label={<TermsLabel />}
-                            className="[&>span:last-child>span]:text-white"
-                          />
+                            <Button
+                              type="button"
+                              variant="primary"
+                              fullWidth
+                              disabled={!step1Valid}
+                              onClick={() => {
+                                if (step1Valid) {
+                                  setStepDir('forward')
+                                  setSignupStep(2)
+                                }
+                              }}
+                              className={SUBMIT_BTN}
+                            >
+                              Continuar
+                            </Button>
 
-                          <p className="text-[11.5px] text-white/40">
-                            <span className="text-accent-400">*</span> Campos obligatorios
-                          </p>
+                            <SsoDivider />
+                            <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
+                          </div>
+                        ) : signupStep === 2 ? (
+                          <div className="space-y-3.5">
+                            <p className="text-[11.5px] text-white/50">
+                              Paso 2 de 3 — Datos de perfil
+                            </p>
 
-                          <Button
-                            type="submit"
-                            variant="primary"
-                            fullWidth
-                            loading={signupLoading}
-                            disabled={!step3Valid || !signupAcceptTerms || signupLoading}
-                            className={SUBMIT_BTN}
-                          >
-                            Crear mi cuenta
-                          </Button>
+                            <DarkField label="Teléfono">
+                              <Input
+                                type="tel"
+                                placeholder="+57 300 000 0000"
+                                value={phone}
+                                onChange={(e) => setPhone(filterPhone(e.target.value))}
+                                autoComplete="tel"
+                                className={DARK_INPUT}
+                              />
+                              {phone.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={phone.replace(/\D/g, '').length >= 6}
+                                    label="Al menos 6 dígitos"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
 
-                          <button
-                            type="button"
-                            onClick={() => { setStepDir('back'); setSignupStep(2); }}
-                            className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                          >
-                            Volver al paso anterior
-                          </button>
-                        </form>
-                      ) : null}
+                            <DarkField label="Documento de identidad">
+                              <Input
+                                type="text"
+                                placeholder="CC, Pasaporte…"
+                                value={documento}
+                                onChange={(e) => setDocumento(filterDocId(e.target.value))}
+                                className={DARK_INPUT}
+                              />
+                              {documento.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={documento.trim().length >= 4}
+                                    label="Al menos 4 caracteres"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="Cargo">
+                              <Input
+                                type="text"
+                                placeholder="Administrador, Capataz…"
+                                value={cargo}
+                                onChange={(e) => setCargo(filterName(e.target.value))}
+                                className={DARK_INPUT}
+                              />
+                              {cargo.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={cargo.trim().length >= 2}
+                                    label="Al menos 2 caracteres"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <p className="text-[11.5px] text-white/40">
+                              <span className="text-accent-400">*</span> Campos obligatorios
+                            </p>
+
+                            <Button
+                              type="button"
+                              variant="primary"
+                              fullWidth
+                              disabled={!step2Valid}
+                              onClick={() => {
+                                if (step2Valid) {
+                                  setStepDir('forward')
+                                  setSignupStep(3)
+                                }
+                              }}
+                              className={SUBMIT_BTN}
+                            >
+                              Continuar
+                            </Button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStepDir('back')
+                                setSignupStep(1)
+                              }}
+                              className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
+                            >
+                              Volver al paso anterior
+                            </button>
+                          </div>
+                        ) : signupStep === 3 ? (
+                          <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
+                            <p className="text-[11.5px] text-white/50">
+                              Paso 3 de 3 — Datos de empresa / finca
+                            </p>
+
+                            {signupError && <ErrorBanner message={signupError} />}
+
+                            <DarkField label="Nombre legal de la empresa">
+                              <Input
+                                type="text"
+                                placeholder="Agropecuaria La Esperanza S.A.S."
+                                value={nombreLegal}
+                                onChange={(e) => setNombreLegal(filterLegal(e.target.value))}
+                                className={DARK_INPUT}
+                              />
+                              {nombreLegal.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={nombreLegal.trim().length >= 2}
+                                    label="Al menos 2 caracteres"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="NIT">
+                              <Input
+                                type="text"
+                                placeholder="900123456-7"
+                                value={nit}
+                                onChange={(e) => {
+                                  setNit(filterNitStr(e.target.value))
+                                  setNitError(null)
+                                }}
+                                className={DARK_INPUT}
+                              />
+                              {nit.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={nit.replace('-', '').length >= 8}
+                                    label="Al menos 8 dígitos"
+                                  />
+                                  <PwRule
+                                    ok={nit.replace('-', '').length <= 12}
+                                    label="Máximo 12 dígitos"
+                                  />
+                                </div>
+                              )}
+                              {nitError && (
+                                <p className="text-[11.5px] text-red-400 mt-1">{nitError}</p>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="Dirección">
+                              <Input
+                                type="text"
+                                placeholder="Vereda El Progreso, km 3"
+                                value={direccion}
+                                onChange={(e) => setDireccion(e.target.value)}
+                                className={DARK_INPUT}
+                              />
+                              {direccion.length > 0 && (
+                                <div className="mt-1.5 flex flex-col gap-1">
+                                  <PwRule
+                                    ok={direccion.trim().length >= 5}
+                                    label="Al menos 5 caracteres"
+                                  />
+                                </div>
+                              )}
+                            </DarkField>
+
+                            <DarkField label="Código de licencia" required={false}>
+                              <Input
+                                type="text"
+                                placeholder="Opcional — si ya compraste un plan"
+                                value={licenseCode}
+                                onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                                className={DARK_INPUT}
+                              />
+                              <p className="text-[11.5px] text-white/45 mt-1">
+                                Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                              </p>
+                            </DarkField>
+
+                            <Checkbox
+                              checked={signupAcceptTerms}
+                              onCheckedChange={setSignupAcceptTerms}
+                              label={<TermsLabel />}
+                              className="[&>span:last-child>span]:text-white"
+                            />
+
+                            <p className="text-[11.5px] text-white/40">
+                              <span className="text-accent-400">*</span> Campos obligatorios
+                            </p>
+
+                            <Button
+                              type="submit"
+                              variant="primary"
+                              fullWidth
+                              loading={signupLoading}
+                              disabled={!step3Valid || !signupAcceptTerms || signupLoading}
+                              className={SUBMIT_BTN}
+                            >
+                              Crear mi cuenta
+                            </Button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStepDir('back')
+                                setSignupStep(2)
+                              }}
+                              className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
+                            >
+                              Volver al paso anterior
+                            </button>
+                          </form>
+                        ) : null}
                       </div>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
-                        ¿Ya tienes cuenta?{" "}
+                        ¿Ya tienes cuenta?{' '}
                         <button
                           type="button"
-                          onClick={() => setTab("login")}
+                          onClick={() => setTab('login')}
                           className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
                         >
                           Inicia sesión
@@ -1473,10 +1504,7 @@ export function LoginPage() {
           value={
             <>
               8.4
-              <span className="text-[13px] text-background/62 font-normal">
-                {" "}
-                % del PIB
-              </span>
+              <span className="text-[13px] text-background/62 font-normal"> % del PIB</span>
             </>
           }
           sub="crecimiento 2024 · DANE"
@@ -1494,9 +1522,7 @@ export function LoginPage() {
           value={
             <>
               7.300
-              <span className="text-[13px] text-background/62 font-normal">
-                M L
-              </span>
+              <span className="text-[13px] text-background/62 font-normal">M L</span>
             </>
           }
           sub="litros anuales · Fedegán"
@@ -1513,5 +1539,5 @@ export function LoginPage() {
         </div>
       </aside>
     </div>
-  );
+  )
 }
