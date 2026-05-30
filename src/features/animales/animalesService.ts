@@ -1,5 +1,5 @@
 import type { BackendAnimal, Animal } from './types';
-import { fetchWithAuth, fetchAllPages } from '@/services/auth';
+import { fetchWithAuth } from '@/services/auth';
 
 const BASE = '/api/v1/animals';
 
