@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component<
               Recargar
             </button>
             <a
-              href="/#/panel"
+              href="/dashboard"
               className="inline-flex items-center gap-2 border border-border text-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-muted transition-colors"
             >
               Ir al Dashboard

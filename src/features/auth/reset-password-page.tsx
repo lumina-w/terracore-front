@@ -46,7 +46,7 @@ export function ResetPasswordPage() {
       setDone(true)
       setTimeout(() => {
         sessionStorage.setItem('resetSuccess', '1')
-        navigate('/iniciar-sesion')
+        navigate('/login')
       }, 2000)
     } catch (err) {
       setError(err instanceof AuthError ? err.message : 'Error inesperado.')

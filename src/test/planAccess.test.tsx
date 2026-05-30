@@ -30,13 +30,13 @@ const ALL_ACCESS: ModuleAccess = {
 function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof useLocation>) => void }) {
   const loc = useLocation()
   React.useEffect(() => { onCapture(loc) })
-  return <div>panel</div>
+  return <div>dashboard</div>
 }
 
 // ── PlanRoute ─────────────────────────────────────────────────────────────────
 
 describe('PlanRoute', () => {
-  it('test_blocked_route_redirect: redirects /herramientas → /panel with SEMILLA', () => {
+  it('test_blocked_route_redirect: redirects /herramientas → /dashboard with SEMILLA', () => {
     vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: false })
 
@@ -53,28 +53,28 @@ describe('PlanRoute', () => {
             }
           />
           <Route
-            path="/panel"
+            path="/dashboard"
             element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
           />
         </Routes>
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('panel')).toBeInTheDocument()
+    expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(screen.queryByText('herramientas content')).toBeNull()
     expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
   })
 
-  it('test_blocked_route_redirect: redirects /finanzas → /panel when finance=false', () => {
+  it('test_blocked_route_redirect: redirects /finance → /dashboard when finance=false', () => {
     vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, finance: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
     render(
-      <MemoryRouter initialEntries={['/finanzas']}>
+      <MemoryRouter initialEntries={['/finance']}>
         <Routes>
           <Route
-            path="/finanzas"
+            path="/finance"
             element={
               <PlanRoute requiredModule="finance">
                 <div>finance content</div>
@@ -82,14 +82,14 @@ describe('PlanRoute', () => {
             }
           />
           <Route
-            path="/panel"
+            path="/dashboard"
             element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
           />
         </Routes>
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('panel')).toBeInTheDocument()
+    expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
   })
 
@@ -115,7 +115,7 @@ describe('PlanRoute', () => {
     expect(screen.getByText('herramientas content')).toBeInTheDocument()
   })
 
-  it('redirects to /iniciar-sesion when no token', () => {
+  it('redirects to /login when no token', () => {
     vi.mocked(useAuth).mockReturnValue({ token: null, login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
 
@@ -130,7 +130,7 @@ describe('PlanRoute', () => {
               </PlanRoute>
             }
           />
-          <Route path="/iniciar-sesion" element={<div>login page</div>} />
+          <Route path="/login" element={<div>login page</div>} />
         </Routes>
       </MemoryRouter>,
     )
@@ -145,10 +145,10 @@ describe('PlanBlockedToast', () => {
   it('test_blocked_route_toast: shows message when planBlockedMsg in router state', () => {
     render(
       <MemoryRouter
-        initialEntries={[{ pathname: '/panel', state: { planBlockedMsg: PLAN_BLOCKED_MSG } }]}
+        initialEntries={[{ pathname: '/dashboard', state: { planBlockedMsg: PLAN_BLOCKED_MSG } }]}
       >
         <Routes>
-          <Route path="/panel" element={<PlanBlockedToast />} />
+          <Route path="/dashboard" element={<PlanBlockedToast />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -159,9 +159,9 @@ describe('PlanBlockedToast', () => {
 
   it('renders nothing when no planBlockedMsg in state', () => {
     render(
-      <MemoryRouter initialEntries={['/panel']}>
+      <MemoryRouter initialEntries={['/dashboard']}>
         <Routes>
-          <Route path="/panel" element={<PlanBlockedToast />} />
+          <Route path="/dashboard" element={<PlanBlockedToast />} />
         </Routes>
       </MemoryRouter>,
     )

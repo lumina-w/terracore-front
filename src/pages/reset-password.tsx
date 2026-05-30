@@ -54,7 +54,7 @@ export function ResetPasswordPage() {
     try {
       await resetPassword(token, newPassword);
       sessionStorage.setItem("resetSuccess", "true");
-      navigate("/iniciar-sesion");
+      navigate("/login");
     } catch (err) {
       setError(
         err instanceof AuthError
@@ -82,7 +82,7 @@ export function ResetPasswordPage() {
               la pantalla de inicio de sesión.
             </p>
           </div>
-          <Button variant="secondary" fullWidth onClick={() => navigate("/iniciar-sesion")}>
+          <Button variant="secondary" fullWidth onClick={() => navigate("/login")}>
             Volver al inicio de sesión
           </Button>
         </div>
@@ -180,7 +180,7 @@ export function ResetPasswordPage() {
           © 2026 TerraCore
           {" · "}
           <a
-            href="/#/iniciar-sesion"
+            href="/login"
             className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
           >
             Volver al inicio

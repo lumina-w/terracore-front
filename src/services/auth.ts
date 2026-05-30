@@ -257,11 +257,11 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
         res = await fetch(input, { ...init, headers: retryHeaders })
       } else {
         clearTokens()
-        window.location.href = '/#/iniciar-sesion'
+        window.location.href = '/login'
       }
     } else {
       clearTokens()
-      window.location.href = '/#/iniciar-sesion'
+      window.location.href = '/login'
     }
   }
   return res
@@ -332,7 +332,7 @@ export async function fetchWithAuth(
       res = await fetch(url, { ...options, headers: makeHeaders() })
     } else {
       clearTokens()
-      window.location.href = '/#/iniciar-sesion'
+      window.location.href = '/login'
       return res
     }
   }

@@ -63,7 +63,7 @@ const navGroups: NavGroup[] = [
         key: "dashboard",
         label: "Dashboard",
         icon: "layout-dashboard",
-        href: "/panel",
+        href: "/dashboard",
       },
     ],
   },
@@ -101,7 +101,7 @@ const navGroups: NavGroup[] = [
     label: "Administración",
     items: [
       { key: "usuarios", label: "Usuarios", icon: "users", href: "/usuarios" },
-      { key: "finance", label: "Finanzas", icon: "dollar-sign", href: "/finanzas" },
+      { key: "finance", label: "Finanzas", icon: "dollar-sign", href: "/finance" },
     ],
   },
 ];
@@ -148,7 +148,7 @@ export function SidebarNav({
   async function handleLogout() {
     await logoutUser();
     logout();
-    window.location.href = "/#/iniciar-sesion";
+    window.location.href = "/login";
   }
 
   return (

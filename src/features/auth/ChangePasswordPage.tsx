@@ -47,7 +47,7 @@ export function ChangePasswordPage() {
       await changePassword(oldPassword, newPassword)
       clearMustChangePassword()
       setDone(true)
-      setTimeout(() => navigate('/panel'), 2000)
+      setTimeout(() => navigate('/dashboard'), 2000)
     } catch (err) {
       setError(err instanceof AuthError ? err.message : 'Error inesperado.')
     } finally {
