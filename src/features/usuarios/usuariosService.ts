@@ -52,7 +52,7 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getUsuarios(): Promise<Usuario[]> {
-  const raw = await fetchAllPages<BackendUser>(`${BASE}/?page_size=500`)
+  const raw = await fetchAllPages<BackendUser>(`${BASE}/`)
   return raw.map(fromBackend)
 }
 

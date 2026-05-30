@@ -96,12 +96,12 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
-  const raw = await fetchAllPages<Record<string, unknown>>(`${BASE_ANI}/?page_size=500`)
+  const raw = await fetchAllPages<Record<string, unknown>>(`${BASE_ANI}/`)
   return raw.map(animalFromBackend)
 }
 
 export async function getVacunas(): Promise<VacunaRecord[]> {
-  const raw = await fetchAllPages<BackendVaccineRecord>(`${BASE_VAC}/?page_size=500`)
+  const raw = await fetchAllPages<BackendVaccineRecord>(`${BASE_VAC}/`)
   return raw.map(fromBackend)
 }
 

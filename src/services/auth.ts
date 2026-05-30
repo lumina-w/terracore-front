@@ -292,38 +292,26 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   const firstData = await firstRes.json()
 
   const firstPage: T[] = Array.isArray(firstData) ? firstData : (firstData.results ?? [])
-  const total: number = typeof firstData.count === 'number' ? firstData.count : firstPage.length
+  const all: T[] = [...firstPage]
 
-  if (firstPage.length === 0 || firstPage.length >= total) return firstPage
-
-  // Calculate remaining pages from count + actual page size returned
-  const pageSize = firstPage.length
-  const totalPages = Math.ceil(total / pageSize)
-
-  // Build base path from firstUrl (strip any existing page param)
-  let basePath: string
-  try {
-    const parsed = new URL(firstUrl, 'http://x')
-    parsed.searchParams.delete('page')
-    basePath = parsed.pathname + (parsed.search ? parsed.search : '')
-  } catch {
-    basePath = firstUrl
-  }
-  const sep = basePath.includes('?') ? '&' : '?'
-
-  const pageResponses = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, i) =>
-      fetchWithAuth(`${basePath}${sep}page=${i + 2}`)
-    )
-  )
-
-  let all: T[] = [...firstPage]
-  for (const res of pageResponses) {
-    if (!res.ok) continue
+  let nextRaw: string | null = firstData.next ?? null
+  while (nextRaw) {
+    // Backend returns absolute URLs — convert to relative path so the dev proxy works
+    let nextUrl: string
+    try {
+      const parsed = new URL(nextRaw)
+      nextUrl = parsed.pathname + parsed.search
+    } catch {
+      nextUrl = nextRaw
+    }
+    const res = await fetchWithAuth(nextUrl)
+    if (!res.ok) break
     const data = await res.json()
     const items: T[] = Array.isArray(data) ? data : (data.results ?? [])
-    all = all.concat(items)
+    all.push(...items)
+    nextRaw = data.next ?? null
   }
+
   return all
 }
 
