@@ -1309,7 +1309,8 @@ function UsuariosContent() {
   const { isAdmin } = useRole();
   const { isBlocked } = useTrialGuard();
   const planStatus = useTenantStatus();
-  const noColaborador = planStatus?.plan === 'trial' || planStatus?.plan === 'semilla';
+  const _plan = (planStatus?.plan ?? '').toUpperCase();
+  const noColaborador = _plan === 'TRIAL' || _plan === 'SEMILLA';
   const [blockModal, setBlockModal] = useState(false);
   const guard = (action: () => void) => {
     if (isBlocked) {

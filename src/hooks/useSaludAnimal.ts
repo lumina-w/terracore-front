@@ -19,7 +19,7 @@ export function useSaludAnimal() {
     try {
       const [vacunasData, vetsRaw] = await Promise.all([
         getVacunas(),
-        fetch('/api/v1/auth/users/?cargo=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
+        fetch('/api/v1/auth/usuarios/?cargo=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
       ])
       const rawList: Record<string, unknown>[] = (Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? []))
         .filter((u: Record<string, unknown>) => String(u.cargo ?? '').trim().toLowerCase() === 'veterinario')

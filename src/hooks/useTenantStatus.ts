@@ -14,7 +14,7 @@ export function useTenantStatus() {
   const [status, setStatus] = useState<TenantStatus | null>(null)
 
   useEffect(() => {
-    fetchWithAuth('/api/v1/billing/status/')
+    fetchWithAuth('/api/v1/facturacion/estado/')
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (data) setStatus(data) })
       .catch(() => {})

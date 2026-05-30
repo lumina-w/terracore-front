@@ -423,7 +423,7 @@ export function LoginPage() {
     setResendSuccess(null);
     setResending(true);
     try {
-      const res = await fetch("/api/v1/auth/resend-confirmation/", {
+      const res = await fetch("/api/v1/auth/reenviar-confirmacion/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: confirmationEmail }),
@@ -487,7 +487,7 @@ export function LoginPage() {
       }
       if (onboardingName.trim())    body.full_name     = onboardingName.trim()
       if (onboardingLicense.trim()) body.license_code  = onboardingLicense.trim().toUpperCase()
-      const res = await fetch('/api/v1/auth/users/me/', {
+      const res = await fetch('/api/v1/auth/usuarios/perfil/', {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${pendingAccess}`,

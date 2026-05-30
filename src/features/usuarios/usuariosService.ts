@@ -1,7 +1,7 @@
 import type { BackendUser, Usuario } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/auth/users'
+const BASE = '/api/v1/auth/usuarios'
 
 function normalizeCargo(s: string | undefined | null): string {
   return (s ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())

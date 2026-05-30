@@ -1,7 +1,7 @@
 import type { BackendBatch, LoteProd } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/production/batches'
+const BASE = '/api/v1/produccion/lotes'
 
 const TYPE_MAP: Record<BackendBatch['product_type'], string> = {
   leche:      'Leche',

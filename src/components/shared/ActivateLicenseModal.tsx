@@ -17,7 +17,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
     setError(null)
     setLoading(true)
     try {
-      const res = await fetchWithAuth('/api/v1/billing/activate/', {
+      const res = await fetchWithAuth('/api/v1/facturacion/activar/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ license_code: code.trim().toUpperCase() }),

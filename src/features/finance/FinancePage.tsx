@@ -26,7 +26,7 @@ export function FinancePage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchWithAuth('/api/v1/finance/summary/')
+    fetchWithAuth('/api/v1/finanzas/resumen/')
       .then(r => r.json())
       .then(setData)
       .finally(() => setLoading(false))

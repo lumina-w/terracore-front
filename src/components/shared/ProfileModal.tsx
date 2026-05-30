@@ -131,7 +131,7 @@ export function ProfileModal({
   const canEditInfo = isAdmin;
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/billing/status/")
+    fetchWithAuth("/api/v1/facturacion/estado/")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setPlanStatus(data);
@@ -140,7 +140,7 @@ export function ProfileModal({
   }, []);
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/auth/users/me/")
+    fetchWithAuth("/api/v1/auth/usuarios/perfil/")
       .then((r) => (r.ok ? r.json() : null))
       .then((u: BackendUser | null) => {
         if (!u) return;
@@ -468,7 +468,7 @@ export function ProfileModal({
                         const fd = new FormData();
                         if (avatarFile) fd.append("avatar", avatarFile);
                         else fd.append("avatar", "");
-                        await fetchWithAuth("/api/v1/auth/users/me/", {
+                        await fetchWithAuth("/api/v1/auth/usuarios/perfil/", {
                           method: "PATCH",
                           body: fd,
                         });

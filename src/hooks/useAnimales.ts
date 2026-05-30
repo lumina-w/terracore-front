@@ -1,25 +1,30 @@
-import { useState, useEffect, useCallback } from "react";
-import type { Animal } from "@/features/animales/types";
-import type { BackendAnimal } from "@/features/animales/types";
+import { useState, useCallback, useRef } from "react";
+import type { Animal, BackendAnimal } from "@/features/animales/types";
 import { fromBackend, createAnimal, updateAnimal, deleteAnimal, bulkDeleteAnimals } from "@/features/animales/animalesService";
-import { fetchAllPages } from "@/services/auth";
+import { fetchWithAuth } from "@/services/auth";
 
 export function useAnimales() {
   const [animals, setAnimals] = useState<Animal[]>([]);
-  const [total, setTotal] = useState<number>(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const lastQuery = useRef('');
 
-  const refetch = useCallback(() => {
+  const load = useCallback((query: string) => {
+    lastQuery.current = query;
     setLoading(true);
     setError(null);
-    fetchAllPages<BackendAnimal>('/api/v1/animals/?page_size=500')
-      .then(all => { const mapped = all.map(fromBackend); setAnimals(mapped); setTotal(mapped.length); })
+    fetchWithAuth(`/api/v1/animales/?${query}`)
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((d: { results?: BackendAnimal[]; count?: number }) => {
+        setAnimals((d.results ?? []).map(fromBackend));
+        setTotal(d.count ?? 0);
+      })
       .catch(e => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { refetch(); }, [refetch]);
+  const refetch = useCallback(() => load(lastQuery.current), [load]);
 
   const create = async (a: Animal) => { await createAnimal(a); refetch(); };
   const update = async (a: Animal) => { await updateAnimal(a); refetch(); };
@@ -39,5 +44,5 @@ export function useAnimales() {
     catch (e) { refetch(); throw e; }
   };
 
-  return { animals, total, loading, error, refetch, create, update, remove, bulkDelete };
+  return { animals, total, loading, error, load, refetch, create, update, remove, bulkDelete };
 }

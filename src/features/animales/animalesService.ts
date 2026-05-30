@@ -1,7 +1,7 @@
 import type { BackendAnimal, Animal } from './types';
 import { fetchWithAuth } from '@/services/auth';
 
-const BASE = '/api/v1/animals';
+const BASE = '/api/v1/animales';
 
 const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   bovino: 'Bovino',

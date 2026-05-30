@@ -158,7 +158,7 @@ export function NotificationsPage() {
   const [selected, setSelected]          = useState<AppNotification | null>(null)
 
   useEffect(() => {
-    fetchWithAuth('/api/v1/notifications/?global=true')
+    fetchWithAuth('/api/v1/notificaciones/?global=true')
       .then(r => {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
@@ -169,7 +169,7 @@ export function NotificationsPage() {
   }, [])
 
   const markAllRead = async () => {
-    await fetchWithAuth('/api/v1/notifications/read/', {
+    await fetchWithAuth('/api/v1/notificaciones/marcar-leidas/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
@@ -179,7 +179,7 @@ export function NotificationsPage() {
 
   const markOneRead = (notif: AppNotification) => {
     if (notif.read) return
-    fetchWithAuth(`/api/v1/notifications/${notif.id}/marcar-leida/`, { method: 'PATCH' }).catch(() => {})
+    fetchWithAuth(`/api/v1/notificaciones/${notif.id}/marcar-leida/`, { method: 'PATCH' }).catch(() => {})
     setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n))
   }
 

@@ -1,7 +1,7 @@
 import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/inventory/supplies'
+const BASE = '/api/v1/inventario/insumos'
 
 const CAT_MAP: Record<BackendSupply['category'], Insumo['categoria']> = {
   alimento:     'Alimento',
@@ -228,15 +228,15 @@ export async function deleteStockMovement(supplyUuid: string, movId: string): Pr
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_MOV = '/api/v1/inventory/movements'
+const BASE_MOV = '/api/v1/inventario/movimientos'
 
-/** POST /inventory/movements/{id}/invertir/ — crea movimiento opuesto */
+/** POST /inventario/movimientos/{id}/invertir/ — crea movimiento opuesto */
 export async function invertStockMovement(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/invertir/`, { method: 'POST' })
   if (!res.ok) await throwApiError(res)
 }
 
-/** DELETE /inventory/movements/{id}/ — valida roles en backend */
+/** DELETE /inventario/movimientos/{id}/ — valida roles en backend */
 export async function deleteMovimiento(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, { method: 'DELETE' })
   if (!res.ok) await throwApiError(res)

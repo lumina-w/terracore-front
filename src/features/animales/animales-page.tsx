@@ -11,7 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import type { Animal } from "@/features/animales/types";
-import { importAnimales, patchAnimalNote } from "@/features/animales/animalesService";
+import { importAnimales, patchAnimalNote, fromBackend } from "@/features/animales/animalesService";
+import { fetchAllPages, fetchWithAuth } from "@/services/auth";
+import type { BackendAnimal } from "@/features/animales/types";
 import { logCsvActivity } from "@/services/csvActivity";
 import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";
 import { ExportRequestModal } from "@/components/ExportRequestModal";
@@ -21,8 +23,8 @@ import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { ExpandableNote } from "@/components/shared/ExpandableNote";
-import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
-import { AnimalsSummaryCards } from "@/components/animals/AnimalsSummaryCards";
+import { AnimalDetailModal } from "@/components/animales/AnimalDetailModal";
+import { AnimalsSummaryCards } from "@/components/animales/AnimalsSummaryCards";
 
 interface RangeFilter {
   min: string;
@@ -91,6 +93,74 @@ const CSV_COLS = [
   "Precio_adq",
   "Notas",
 ];
+
+// ── Server-side query builder ─────────────────────────────────────────────
+const TIPO_TO_API: Record<string, string> = {
+  Bovino: 'bovino', Porcino: 'porcino', Ovino: 'ovino',
+  Caprino: 'caprino', Equino: 'equino', 'Avícola': 'avicola', Otro: 'otro',
+}
+const SALUD_TO_API: Record<string, string> = {
+  Saludable: 'sano', Enfermo: 'enfermo', 'En tratamiento': 'en_tratamiento',
+  Cuarentena: 'cuarentena', Fallecido: 'fallecido',
+}
+const SORT_FIELD_MAP: Record<string, string> = {
+  id: 'code', nombre: 'name', tipo: 'type', raza: 'breed',
+  nacimiento: 'birth_date', peso: 'weight_kg', purchase_price: 'purchase_price',
+  salud: 'health_status', ubicacion: 'location',
+}
+
+function buildQueryString(
+  page: number, pageSize: number, search: string,
+  colFilters: Record<string, ColFilterVal>,
+  sortKey: string | null, sortDir: 'asc' | 'desc',
+  newMonthFilter: boolean,
+): string {
+  const p = new URLSearchParams()
+  p.set('page', String(page))
+  p.set('page_size', String(pageSize))
+
+  const searchTerms: string[] = []
+  if (search.trim()) searchTerms.push(search.trim())
+  if (typeof colFilters.id === 'string' && colFilters.id) searchTerms.push(colFilters.id)
+  if (typeof colFilters.nombre === 'string' && colFilters.nombre) searchTerms.push(colFilters.nombre)
+  if (searchTerms.length > 0) p.set('search', searchTerms.join(' '))
+
+  const multiMap: [string, string, Record<string, string>][] = [
+    ['tipo',     'type',          TIPO_TO_API],
+    ['salud',    'health_status', SALUD_TO_API],
+    ['ubicacion','location',      {}],
+    ['raza',     'breed',         {}],
+  ]
+  for (const [col, apiParam, valMap] of multiMap) {
+    const val = colFilters[col]
+    if (Array.isArray(val) && val.length > 0)
+      val.forEach(v => p.append(apiParam, valMap[v] ?? v))
+  }
+
+  const peso = colFilters.peso as RangeFilter | undefined
+  if (peso?.min) p.set('weight_min', peso.min)
+  if (peso?.max) p.set('weight_max', peso.max)
+
+  const price = colFilters.purchase_price as RangeFilter | undefined
+  if (price?.min) p.set('purchase_price_min', price.min)
+  if (price?.max) p.set('purchase_price_max', price.max)
+
+  const nac = colFilters.nacimiento as RangeFilter | undefined
+  if (nac?.min) p.set('birth_date_min', nac.min)
+  if (nac?.max) p.set('birth_date_max', nac.max)
+
+  if (newMonthFilter) {
+    const now = new Date()
+    p.set('created_month', `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+  }
+
+  if (sortKey) {
+    const field = SORT_FIELD_MAP[sortKey]
+    if (field) p.set('ordering', sortDir === 'desc' ? `-${field}` : field)
+  }
+
+  return p.toString()
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -1705,6 +1775,7 @@ function AnimalesContent() {
     total,
     loading,
     error: fetchError,
+    load,
     create,
     update,
     remove,
@@ -1716,11 +1787,11 @@ function AnimalesContent() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({});
-  const [debouncedFilters, setDebouncedFilters] = useState<Record<string, ColFilterVal>>({});
   const [openFilter, setOpenFilt] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [newMonthFilter, setNewMonthFilter] = useState(false);
+  const [metaAnimals, setMetaAnimals] = useState<Animal[]>([]);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -1731,12 +1802,12 @@ function AnimalesContent() {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const headerCheckRef = useRef<HTMLInputElement>(null);
   const ubicaciones = useMemo(
-    () => [...new Set(data.map((r) => r.ubicacion).filter(Boolean))].sort(),
-    [data],
+    () => [...new Set(metaAnimals.map((r) => r.ubicacion).filter(Boolean))].sort(),
+    [metaAnimals],
   );
   const razas = useMemo(
-    () => [...new Set(data.map((r) => r.raza).filter(Boolean))].sort(),
-    [data],
+    () => [...new Set(metaAnimals.map((r) => r.raza).filter(Boolean))].sort(),
+    [metaAnimals],
   );
   const [toast, setToast] = useState<{
     text: string;
@@ -1763,16 +1834,21 @@ function AnimalesContent() {
     setNewMonthFilter(newMonth)
   }, [searchParams])
 
-  useEffect(() => { setPage(1) }, [query, colFilters])
-  useEffect(() => { setPage(1) }, [data.length])
+  useEffect(() => { setPage(1) }, [query, colFilters, newMonthFilter])
 
+  // Load current page from server whenever filter/sort/page state changes
   useEffect(() => {
-    const RANGE_COLS = new Set(["peso", "purchase_price"]);
-    const hasRange = Object.keys(colFilters).some(k => RANGE_COLS.has(k));
-    if (!hasRange) { setDebouncedFilters(colFilters); return; }
-    const t = setTimeout(() => setDebouncedFilters(colFilters), 400);
-    return () => clearTimeout(t);
-  }, [colFilters]);
+    const qs = buildQueryString(page, pageSize, query, colFilters, sortKey, sortDir, newMonthFilter)
+    const t = setTimeout(() => load(qs), 300)
+    return () => clearTimeout(t)
+  }, [page, pageSize, query, colFilters, sortKey, sortDir, newMonthFilter, load])
+
+  // Metadata fetch: all animals for summary cards + dropdown options
+  useEffect(() => {
+    fetchAllPages<BackendAnimal>('/api/v1/animales/?page_size=500')
+      .then(all => setMetaAnimals(all.map(fromBackend)))
+      .catch(() => setMetaAnimals([]))
+  }, [refreshTrigger])
 
   const showToast = (text: string, kind: "ok" | "error" = "ok") => {
     setToast({ text, kind });
@@ -1801,82 +1877,6 @@ function AnimalesContent() {
     setSortDir("asc");
   };
 
-  const filtered = useMemo(() => {
-    let rows = data;
-    const q = query.trim().toLowerCase();
-    if (q)
-      rows = rows.filter((r) =>
-        [
-          r.id,
-          r.nombre,
-          r.tipo,
-          r.raza,
-          r.salud,
-          r.ubicacion,
-          fmtDate(r.nacimiento),
-          `${r.peso} kg`,
-        ].some((v) => v.toLowerCase().includes(q)),
-      );
-    const effectiveFilters = { ...colFilters };
-    for (const rangeCol of ["peso", "purchase_price"]) {
-      if (rangeCol in debouncedFilters) effectiveFilters[rangeCol] = debouncedFilters[rangeCol];
-    }
-    Object.entries(effectiveFilters).forEach(([col, val]) => {
-      if (!val || (Array.isArray(val) && !val.length)) return;
-      if (["id", "nombre"].includes(col)) {
-        const v = String(val).toLowerCase();
-        rows = rows.filter((r) =>
-          String(r[col as keyof Animal])
-            .toLowerCase()
-            .includes(v),
-        );
-      } else if (col === "nacimiento") {
-        const rf = val as RangeFilter;
-        if (rf.min && rf.max && rf.min > rf.max) return;
-        if (rf.min) rows = rows.filter((r) => !r.nacimiento || r.nacimiento >= rf.min);
-        if (rf.max) rows = rows.filter((r) => !r.nacimiento || r.nacimiento <= rf.max);
-      } else if (["ubicacion", "tipo", "salud", "raza"].includes(col)) {
-        if (Array.isArray(val) && val.length)
-          rows = rows.filter((r) =>
-            val.includes(String(r[col as keyof Animal])),
-          );
-      } else if (col === "peso" || col === "purchase_price") {
-        const rf = val as RangeFilter;
-        const lo = rf.min !== "" ? Number(rf.min) : -Infinity;
-        const hi = rf.max !== "" ? Number(rf.max) : Infinity;
-        if (lo > hi) return;
-        rows = rows.filter((r) => {
-          const v = col === "peso" ? r.peso : (r.purchase_price ?? 0);
-          return v >= lo && v <= hi;
-        });
-      }
-    });
-    if (newMonthFilter) {
-      const now = new Date()
-      rows = rows.filter(r => {
-        const d = new Date(r.created_at ?? '')
-        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
-      })
-    }
-    if (sortKey) {
-      rows = [...rows].sort((a, b) => {
-        const av =
-          ["peso", "purchase_price"].includes(sortKey)
-            ? Number(a[sortKey as keyof Animal] ?? 0)
-            : String(a[sortKey as keyof Animal] ?? "").toLowerCase();
-        const bv =
-          ["peso", "purchase_price"].includes(sortKey)
-            ? Number(b[sortKey as keyof Animal] ?? 0)
-            : String(b[sortKey as keyof Animal] ?? "").toLowerCase();
-        if (av < bv) return sortDir === "asc" ? -1 : 1;
-        if (av > bv) return sortDir === "asc" ? 1 : -1;
-        return 0;
-      });
-    }
-    return rows;
-  }, [data, query, colFilters, debouncedFilters, sortKey, sortDir, newMonthFilter]);
-
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const onSort = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -1916,7 +1916,7 @@ function AnimalesContent() {
     setOpenFilter: setOpenFilt,
   };
 
-  const allPageUuids = paginated.map((r) => r._uuid);
+  const allPageUuids = data.map((r) => r._uuid);
   const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every((uuid) => selectedIds.has(uuid));
   const someSelectedOnPage = allPageUuids.some((uuid) => selectedIds.has(uuid));
   const headerIndeterminate = someSelectedOnPage && !allSelectedOnPage;
@@ -1929,7 +1929,7 @@ function AnimalesContent() {
     if (selectedIds.size > 0) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filtered.map((r) => r._uuid)));
+      setSelectedIds(new Set(data.map((r) => r._uuid)));
     }
   };
 
@@ -2013,7 +2013,12 @@ function AnimalesContent() {
       </div>
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
-      <AnimalsSummaryCards animals={data} totalAnimals={total} animalsLoading={false} refreshTrigger={refreshTrigger} />
+      <AnimalsSummaryCards
+        totalAnimals={total}
+        animalsLoading={loading}
+        refreshTrigger={refreshTrigger}
+        filterQuery={buildQueryString(1, 1, query, colFilters, null, 'asc', newMonthFilter)}
+      />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}
       <div className="flex flex-col gap-4">
@@ -2055,30 +2060,37 @@ function AnimalesContent() {
             size="md"
             iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0 || exportBusy}
+            disabled={total === 0 || exportBusy}
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (!canExport) {
                 showToast('Necesitás permiso del administrador para exportar datos.', 'error')
                 return
               }
+              const doExport = async () => {
+                setExportBusy(true)
+                try {
+                  const exportQs = buildQueryString(1, 500, query, colFilters, sortKey, sortDir, newMonthFilter)
+                  const res = await fetchWithAuth(`/api/v1/animales/?${exportQs}`)
+                  const d = await res.json()
+                  const rows = ((d.results ?? []) as BackendAnimal[]).map(fromBackend)
+                  triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows))
+                  showToast(`Exportadas ${rows.length} filas a CSV`)
+                  logCsvActivity('exportacion', 'animales', rows.length)
+                } finally {
+                  setExportBusy(false)
+                }
+              }
               if (!isAdmin) {
                 setExportBusy(true)
                 const { approved, id } = await checkExportApproval('animales')
                 setExportBusy(false)
                 if (!approved) { setShowExportReq(true); return }
-                triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(filtered))
-                showToast(`Exportadas ${filtered.length} filas a CSV`)
-                logCsvActivity('exportacion', 'animales', filtered.length)
+                await doExport()
                 if (id) consumeExportApproval(id)
                 return
               }
-              triggerDownload(
-                `animales_${new Date().toISOString().slice(0, 10)}.csv`,
-                toCSV(filtered),
-              );
-              showToast(`Exportadas ${filtered.length} filas a CSV`);
-              logCsvActivity('exportacion', 'animales', filtered.length);
+              await doExport()
             }}
           >
             <span className="hidden sm:inline">Exportar CSV</span>
@@ -2214,9 +2226,9 @@ function AnimalesContent() {
 
       {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
       <div className="lg:hidden space-y-3">
-        {filtered.length === 0 ? (
+        {data.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center gap-1.5">
-            {data.length === 0 ? (
+            {total === 0 && !hasActiveFilter ? (
               <>
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
                 <p>Agrega tu primer animal para comenzar.</p>
@@ -2240,7 +2252,7 @@ function AnimalesContent() {
           </div>
         ) : (
           <>
-            {paginated.map((r) => (
+            {data.map((r) => (
               <AnimalCard
                 key={r.id}
                 r={r}
@@ -2252,7 +2264,7 @@ function AnimalesContent() {
               />
             ))}
             <Pagination
-              total={filtered.length}
+              total={total}
               pageSize={pageSize}
               page={page}
               onPage={setPage}
@@ -2264,9 +2276,9 @@ function AnimalesContent() {
 
       {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
       <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        {filtered.length === 0 ? (
+        {data.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
-            {data.length === 0 ? (
+            {total === 0 && !hasActiveFilter ? (
               <>
                 <Icon name="rabbit" size={36} className="text-muted-foreground/40 mb-1" />
                 <p className="text-base font-semibold text-foreground">Sin animales registrados</p>
@@ -2388,7 +2400,7 @@ function AnimalesContent() {
               </tr>
             </thead>
             <tbody>
-              {paginated.map((r) => (
+              {data.map((r) => (
                 <tr
                   key={r.id}
                   className={cn("border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]", selectedIds.has(r._uuid) && "bg-blue-50")}
@@ -2471,8 +2483,8 @@ function AnimalesContent() {
         )}
 
         {/* Table footer */}
-        {filtered.length > 0 && <Pagination
-          total={filtered.length}
+        {total > 0 && <Pagination
+          total={total}
           pageSize={pageSize}
           page={page}
           onPage={setPage}
