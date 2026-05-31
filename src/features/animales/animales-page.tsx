@@ -115,12 +115,9 @@ function buildQueryString(
   colFilters: Record<string, ColFilterVal>,
   sortKey: string | null, sortDir: 'asc' | 'desc',
   newMonthFilter: boolean,
-  page = 1,
-  pageSize = 50,
 ): string {
   const p = new URLSearchParams()
-  p.set('page_size', String(pageSize))
-  if (page > 1) p.set('page', String(page))
+  p.set('page_size', '500')
 
   const searchTerms: string[] = []
   if (search.trim()) searchTerms.push(search.trim())
@@ -1841,10 +1838,10 @@ function AnimalesContent() {
   useEffect(() => { setPage(1) }, [query, colFilters, newMonthFilter])
 
   useEffect(() => {
-    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter, page, pageSize)
+    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter)
     const t = setTimeout(() => load(qs), 300)
     return () => clearTimeout(t)
-  }, [query, colFilters, sortKey, sortDir, newMonthFilter, page, pageSize, load])
+  }, [query, colFilters, sortKey, sortDir, newMonthFilter, load])
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
@@ -1918,7 +1915,7 @@ function AnimalesContent() {
     setOpenFilter: setOpenFilt,
   };
 
-  const displayData = data;
+  const displayData = data.slice((page - 1) * pageSize, page * pageSize);
 
   const allPageUuids = displayData.map((r) => r._uuid);
   const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every((uuid) => selectedIds.has(uuid));
@@ -2074,13 +2071,9 @@ function AnimalesContent() {
               const doExport = async () => {
                 setExportBusy(true)
                 try {
-                  const allRows = await fetchAllPages<BackendAnimal>(
-                    `/api/v1/animals/?${buildQueryString(query, colFilters, null, 'asc', newMonthFilter)}`
-                  )
-                  const exportData = allRows.map(fromBackend)
-                  triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(exportData))
-                  showToast(`Exportadas ${exportData.length} filas a CSV`)
-                  logCsvActivity('exportacion', 'animales', exportData.length)
+                  triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(data))
+                  showToast(`Exportadas ${data.length} filas a CSV`)
+                  logCsvActivity('exportacion', 'animales', data.length)
                 } finally {
                   setExportBusy(false)
                 }

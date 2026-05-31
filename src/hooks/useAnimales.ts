@@ -10,18 +10,42 @@ export function useAnimales() {
   const [error, setError] = useState<string | null>(null);
   const lastQuery = useRef('');
 
-  const load = useCallback((query: string) => {
+  const load = useCallback(async (query: string) => {
     lastQuery.current = query;
     setLoading(true);
     setError(null);
-    fetchWithAuth(`/api/v1/animals/?${query}`)
-      .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
-      .then((d: { results?: BackendAnimal[]; count?: number }) => {
-        setAnimals((d.results ?? []).map(fromBackend));
-        setTotal(d.count ?? 0);
-      })
-      .catch(e => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setLoading(false));
+    try {
+      const res = await fetchWithAuth(`/api/v1/animals/?${query}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const first = await res.json();
+      const firstPage: BackendAnimal[] = first.results ?? [];
+      const count: number = first.count ?? firstPage.length;
+
+      if (!first.next || firstPage.length >= count) {
+        setAnimals(firstPage.map(fromBackend));
+        setTotal(count);
+        return;
+      }
+
+      const pageSize = firstPage.length;
+      const totalPages = Math.ceil(count / pageSize);
+
+      const rest = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, i) =>
+          fetchWithAuth(`/api/v1/animals/?${query}&page=${i + 2}`)
+            .then(r => r.ok ? r.json() : { results: [] as BackendAnimal[] })
+            .then((d: { results?: BackendAnimal[] }) => d.results ?? [])
+        )
+      );
+
+      const all = [...firstPage, ...rest.flat()];
+      setAnimals(all.map(fromBackend));
+      setTotal(count);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const refetch = useCallback(() => load(lastQuery.current), [load]);
