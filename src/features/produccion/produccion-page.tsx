@@ -1034,15 +1034,15 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                   options={[
                     { label: '— Sin asignar —', value: '' },
                     ...teamUsers
-                      .filter(u => u.cargo.toLowerCase() !== 'veterinario')
-                      .map(u => ({ label: u.cargo ? `${u.nombre} - ${u.cargo}` : u.nombre, value: u._uuid })),
+                      .filter(u => u.position.toLowerCase() !== 'veterinario')
+                      .map(u => ({ label: u.position ? `${u.nombre} - ${u.position}` : u.nombre, value: u._uuid })),
                   ]}
                   placeholder="— Seleccionar responsable —"
                 />
               : <input
                   className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
                   type="text"
-                  value={(() => { const u = teamUsers.find(u => u._uuid === draft.responsable); return u ? (u.cargo ? `${u.nombre} - ${u.cargo}` : u.nombre) : draft.responsable })()}
+                  value={(() => { const u = teamUsers.find(u => u._uuid === draft.responsable); return u ? (u.position ? `${u.nombre} - ${u.position}` : u.nombre) : draft.responsable })()}
                   disabled
                   readOnly
                 />,
