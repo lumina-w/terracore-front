@@ -20,6 +20,7 @@ import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useRole } from "@/hooks/useRole";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { ExpandableNote } from "@/components/shared/ExpandableNote";
@@ -1763,6 +1764,7 @@ const fmtCOP = (v?: number | null) =>
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole();
+  const { csvImport: canImportCsv } = useModuleAccess();
   const { isBlocked } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
   const [showExportReq, setShowExportReq] = useState(false);
@@ -1844,7 +1846,7 @@ function AnimalesContent() {
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
-    fetchAllPages<BackendAnimal>('/api/v1/animales/?page_size=500')
+    fetchAllPages<BackendAnimal>('/api/v1/animals/?page_size=500')
       .then(all => setMetaAnimals(all.map(fromBackend)))
       .catch(() => setMetaAnimals([]))
   }, [refreshTrigger])
@@ -2044,7 +2046,7 @@ function AnimalesContent() {
               <span className="hidden sm:inline">Eliminar {selectedIds.size} {selectedIds.size === 1 ? "animal" : "animales"}</span>
             </Button>
           )}
-          {canImport && (
+          {canImport && canImportCsv && (
             <Button
               variant="secondary"
               size="md"

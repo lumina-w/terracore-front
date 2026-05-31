@@ -229,6 +229,99 @@ aside {
   border-radius: 9999px;
 }
 
+/* ── Intro.js tour — TerraCore theme ───────────────────── */
+@import 'intro.js/introjs.css';
+
+.tc-tour-tooltip.introjs-tooltip {
+  background-color: #1B4332;
+  color: #F9F7F4;
+  border: 1px solid #285A44;
+  border-radius: 10px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 320px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  padding: 20px 24px;
+}
+
+.tc-tour-tooltip .introjs-tooltip-title {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.tc-tour-tooltip .introjs-tooltiptext {
+  color: rgba(249, 247, 244, 0.9);
+}
+
+.tc-tour-tooltip .introjs-button {
+  background-color: #D97706;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  cursor: pointer;
+  text-shadow: none;
+  transition: background-color 120ms ease;
+}
+
+.tc-tour-tooltip .introjs-button:hover {
+  background-color: #B36110;
+}
+
+.tc-tour-tooltip .introjs-prevbutton {
+  background-color: transparent;
+  color: rgba(249, 247, 244, 0.7);
+  border: 1px solid rgba(249, 247, 244, 0.25);
+}
+
+.tc-tour-tooltip .introjs-prevbutton:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #F9F7F4;
+}
+
+.tc-tour-tooltip .introjs-skipbutton {
+  color: rgba(249, 247, 244, 0.5);
+  font-size: 20px;
+  top: 12px;
+  right: 14px;
+}
+
+.tc-tour-tooltip .introjs-skipbutton:hover {
+  color: #F9F7F4;
+}
+
+.tc-tour-tooltip .introjs-bullets ul li a {
+  background: rgba(249, 247, 244, 0.3);
+}
+
+.tc-tour-tooltip .introjs-bullets ul li a.active,
+.tc-tour-tooltip .introjs-bullets ul li a:hover {
+  background: #D97706;
+}
+
+.tc-tour-tooltip .introjs-tooltipbuttons {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 14px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.introjs-overlay {
+  background-color: rgba(13, 42, 31, 0.6) !important;
+}
+
+.introjs-helperLayer {
+  border-radius: 8px;
+  box-shadow: rgba(13, 42, 31, 0.7) 0 0 0 9999px, 0 0 0 3px #1B4332 !important;
+}
+
 /* Recharts line fade transition */
 .recharts-line {
   transition: opacity 200ms ease;

@@ -8,6 +8,7 @@ export type ModuleAccess = {
   dashboard: boolean
   tools: boolean
   finance: boolean
+  csvImport: boolean
 }
 
 export function useModuleAccess(): ModuleAccess {
@@ -20,8 +21,9 @@ export function useModuleAccess(): ModuleAccess {
     healthAnimals: true,
     production: true,
     dashboard: true,
-    tools: plan === null || (['PROFESIONAL', 'ENTERPRISE'].includes(plan) && !(status?.is_trial ?? false)),
-    finance: plan === null || plan === 'ENTERPRISE',
+    tools: plan !== null && ['PROFESIONAL', 'ENTERPRISE'].includes(plan) && !(status?.is_trial ?? false),
+    finance: plan !== null && ['PROFESIONAL', 'ENTERPRISE'].includes(plan),
+    csvImport: plan !== null && !status?.is_trial && ['PROFESIONAL', 'ENTERPRISE'].includes(plan),
   }
 }
 

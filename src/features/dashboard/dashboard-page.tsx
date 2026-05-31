@@ -19,6 +19,7 @@ import { ErrorScreen } from "@/components/shared/ErrorScreen";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 import { TextAction } from "@/components/ui/text-action";
+import { useTour } from "@/hooks/useTour";
 
 const MONTHS_ES = [
   "Ene",
@@ -334,6 +335,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoveredLine, setHoveredLine] = useState<string | null>(null);
+  const { startTour, resetAndStart } = useTour();
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -369,6 +371,20 @@ export function DashboardPage() {
   }, [navigate]);
 
   useEffect(() => { loadData(); }, [loadData, location.key]);
+
+  useEffect(() => {
+    if (!loading) {
+      const t = setTimeout(() => startTour(), 600)
+      return () => clearTimeout(t)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
+  useEffect(() => {
+    const handler = () => resetAndStart()
+    window.addEventListener('tc:start-tour', handler)
+    return () => window.removeEventListener('tc:start-tour', handler)
+  }, [resetAndStart]);
 
   if (loading)
     return (
@@ -500,7 +516,7 @@ export function DashboardPage() {
               ? Object.entries(metrics.production_this_month).filter(([, v]) => v > 0)
               : []
             return (
-              <div key={kpi.key} className="relative group">
+              <div key={kpi.key} data-tour={`kpi-${kpi.key}`} className="relative group">
                 <div
                   onClick={CARD_ROUTES[kpi.key] ?? undefined}
                   className={cn(

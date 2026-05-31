@@ -20,6 +20,7 @@ import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
 import { useRole } from '@/hooks/useRole'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards'
@@ -1284,6 +1285,7 @@ const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('
 
 function InsumosContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -1500,7 +1502,7 @@ function InsumosContent() {
               <span className="hidden sm:inline">Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'insumo' : 'insumos'}</span>
             </Button>
           )}
-          {canImport && (
+          {canImport && canImportCsv && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>

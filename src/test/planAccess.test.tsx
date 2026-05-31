@@ -25,6 +25,7 @@ const ALL_ACCESS: ModuleAccess = {
   dashboard: true,
   tools: true,
   finance: true,
+  csvImport: true,
 }
 
 function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof useLocation>) => void }) {

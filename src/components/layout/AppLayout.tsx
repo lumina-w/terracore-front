@@ -98,7 +98,18 @@ export function AppLayout({
               Plataforma de gestión agropecuaria
             </p>
           </div>
-          <NotificacionesCampana />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Iniciar tour"
+              onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
+              className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+              title="Iniciar tour de la plataforma"
+            >
+              <Icon name="circle-help" size={18} strokeWidth={1.75} />
+            </button>
+            <NotificacionesCampana />
+          </div>
         </header>
 
         {isAdmin && tenantStatus && (

@@ -292,27 +292,39 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   const firstData = await firstRes.json()
 
   const firstPage: T[] = Array.isArray(firstData) ? firstData : (firstData.results ?? [])
-  const all: T[] = [...firstPage]
+  const total: number = firstData.count ?? firstPage.length
 
-  let nextRaw: string | null = firstData.next ?? null
-  while (nextRaw) {
-    // Backend returns absolute URLs — convert to relative path so the dev proxy works
-    let nextUrl: string
-    try {
-      const parsed = new URL(nextRaw)
-      nextUrl = parsed.pathname + parsed.search
-    } catch {
-      nextUrl = nextRaw
-    }
-    const res = await fetchWithAuth(nextUrl)
-    if (!res.ok) break
-    const data = await res.json()
-    const items: T[] = Array.isArray(data) ? data : (data.results ?? [])
-    all.push(...items)
-    nextRaw = data.next ?? null
+  if (!firstData.next || firstPage.length >= total) {
+    return firstPage
   }
 
-  return all
+  const pageSize = firstPage.length
+  const totalPages = Math.ceil(total / pageSize)
+
+  // Convert backend's absolute next URL to a relative base path (strips page param)
+  let basePath: string
+  try {
+    const parsed = new URL(firstData.next as string)
+    const params = new URLSearchParams(parsed.search)
+    params.delete('page')
+    basePath = parsed.pathname + (params.toString() ? `?${params.toString()}&` : '?')
+  } catch {
+    // Fallback: derive from firstUrl
+    const u = new URL(firstUrl, 'http://x')
+    const params = new URLSearchParams(u.search)
+    params.delete('page')
+    basePath = u.pathname + (params.toString() ? `?${params.toString()}&` : '?')
+  }
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      fetchWithAuth(`${basePath}page=${i + 2}`)
+        .then(r => r.ok ? r.json() : { results: [] as T[] })
+        .then((d: { results?: T[] }) => (Array.isArray(d) ? d : (d.results ?? [])) as T[])
+    )
+  )
+
+  return [...firstPage, ...rest.flat()]
 }
 
 export async function fetchWithAuth(
