@@ -3,7 +3,7 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE = '/api/v1/auth/usuarios'
 
-function normalizeCargo(s: string | undefined | null): string {
+function normalizePosition(s: string | undefined | null): string {
   return (s ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
 }
 
@@ -21,21 +21,21 @@ const ROLE_MAP_INV: Record<Usuario['rol'], BackendUser['role']> = {
 
 export function fromBackend(b: BackendUser): Usuario {
   return {
-    _uuid:        b.id,
-    id:           b.code,
-    nombre:       b.full_name,
-    rol:          ROLE_MAP[b.role],
-    correo:       b.email,
-    telefono:     b.phone,
-    cargo:        normalizeCargo(b.cargo),
-    documento:    b.documento ?? '',
-    direccion:    b.direccion ?? '',
-    farm_name:    b.farm_name ?? '',
-    nit:          b.nit ?? '',
-    avatar:       b.avatar ?? null,
-    activo:       b.is_active,
-    ultimoAcceso: b.last_login ?? '',
-    ingreso:      b.date_joined ? b.date_joined.slice(0, 10) : '',
+    _uuid:             b.id,
+    id:                b.code,
+    nombre:            b.full_name,
+    rol:               ROLE_MAP[b.role],
+    correo:            b.email,
+    telefono:          b.phone,
+    position:          normalizePosition(b.position),
+    documento:         b.documento ?? '',
+    company_direction: b.company_direction ?? '',
+    farm_name:         b.farm_name ?? '',
+    nit:               b.nit ?? '',
+    avatar:            b.avatar ?? null,
+    activo:            b.is_active,
+    ultimoAcceso:      b.last_login ?? '',
+    ingreso:           b.date_joined ? b.date_joined.slice(0, 10) : '',
   }
 }
 
@@ -67,12 +67,12 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
     full_name: u.nombre,
     email:     u.correo,
     phone:     u.telefono,
-    cargo:     u.cargo !== undefined ? u.cargo.trim() : undefined,
+    position:  u.position !== undefined ? u.position.trim() : undefined,
   }
-  if (u.documento !== undefined) body.documento = u.documento
-  if (u.direccion !== undefined) body.company_direccion = u.direccion
-  if (u.farm_name !== undefined) body.farm_name = u.farm_name
-  if (u.nit       !== undefined) body.nit       = u.nit
+  if (u.documento          !== undefined) body.documento          = u.documento
+  if (u.company_direction  !== undefined) body.company_direction  = u.company_direction
+  if (u.farm_name          !== undefined) body.farm_name          = u.farm_name
+  if (u.nit                !== undefined) body.nit                = u.nit
   const res = await fetchWithAuth(`${BASE}/perfil/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -96,13 +96,13 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      full_name:  u.nombre,
-      email:      u.correo,
-      role:       ROLE_MAP_INV[u.rol],
-      phone:      u.telefono,
-      cargo:      (u.cargo ?? '').trim(),
-      documento:  u.documento ?? '',
-      direccion:  u.direccion ?? '',
+      full_name:         u.nombre,
+      email:             u.correo,
+      role:              ROLE_MAP_INV[u.rol],
+      phone:             u.telefono,
+      position:          (u.position ?? '').trim(),
+      documento:         u.documento ?? '',
+      company_direction: u.company_direction ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)
@@ -128,7 +128,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     full_name: u.nombre,
     email:     u.correo,
     phone:     u.telefono,
-    cargo:     (u.cargo ?? '').trim(),
+    position:  (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
   if (!isSelf) {

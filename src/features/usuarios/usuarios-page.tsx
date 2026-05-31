@@ -359,14 +359,14 @@ function UsuarioForm({
         rol: "Operario",
         correo: "",
         telefono: "",
-        cargo: "",
+        position: "",
         activo: true,
         ultimoAcceso: "",
         ingreso: new Date().toISOString().slice(0, 10),
         farm_name: "",
         nit: "",
         documento: "",
-        direccion: "",
+        company_direction: "",
         avatar: null,
       },
   );
@@ -378,12 +378,12 @@ function UsuarioForm({
     d.nombre    !== initial.nombre    ||
     d.correo    !== initial.correo    ||
     d.telefono  !== initial.telefono  ||
-    d.cargo     !== initial.cargo     ||
+    d.position     !== initial.position     ||
     d.rol       !== initial.rol       ||
     d.activo    !== initial.activo    ||
     d.ingreso   !== initial.ingreso   ||
     d.documento !== initial.documento ||
-    d.direccion !== initial.direccion
+    d.company_direction !== initial.company_direction
   );
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null;
@@ -411,8 +411,8 @@ function UsuarioForm({
             <input
               className={fldCls}
               placeholder="Ej. Veterinario, Gerente General"
-              value={d.cargo}
-              onChange={(e) => set("cargo", e.target.value)}
+              value={d.position}
+              onChange={(e) => set("position", e.target.value)}
             />
           </Field>
 
@@ -547,13 +547,13 @@ function InviteForm({
   onCancel,
   onSave,
   noColaborador = false,
-  tenantDireccion = "",
+  tenantCompanyDirection = "",
 }: {
   existingIds: string[];
   onCancel: () => void;
   onSave: (u: Usuario) => void;
   noColaborador?: boolean;
-  tenantDireccion?: string;
+  tenantCompanyDirection?: string;
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds]);
   const [d, setD] = useState({
@@ -561,7 +561,7 @@ function InviteForm({
     rol: "Operario" as Rol,
     correo: "",
     telefono: "",
-    cargo: "",
+    position: "",
     activo: true,
     ingreso: new Date().toISOString().slice(0, 10),
   });
@@ -619,8 +619,8 @@ function InviteForm({
             <input
               className={fldCls}
               placeholder="Ej. Veterinario, Gerente"
-              value={d.cargo}
-              onChange={(e) => set("cargo", e.target.value)}
+              value={d.position}
+              onChange={(e) => set("position", e.target.value)}
             />
           </Field>
           <Field label="Estado" required>
@@ -697,14 +697,14 @@ function InviteForm({
               rol: d.rol,
               correo: d.correo,
               telefono: d.telefono,
-              cargo: d.cargo,
+              position: d.position,
               activo: d.activo,
               ultimoAcceso: "",
               ingreso: d.ingreso,
               farm_name: "",
               nit: "",
               documento: "",
-              direccion: tenantDireccion,
+              company_direction: tenantCompanyDirection,
               avatar: null,
             })
           }
@@ -1367,7 +1367,7 @@ function UsuariosContent() {
       rows = rows.filter((r) => r.activo === (estadoFilter === "activo"));
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return;
-      if (col === "id" || col === "nombre" || col === "correo" || col === "cargo") {
+      if (col === "id" || col === "nombre" || col === "correo" || col === "position") {
         const v = String(val).toLowerCase();
         rows = rows.filter((r) =>
           String(r[col as keyof Usuario] ?? "")
@@ -1675,7 +1675,7 @@ function UsuariosContent() {
                       {r.nombre}
                     </p>
                     <p className="text-xs text-muted-foreground font-mono">
-                      {r.id}{r.cargo ? ` · ${r.cargo}` : ''}
+                      {r.id}{r.position ? ` · ${r.position}` : ''}
                     </p>
                   </div>
                 </div>
@@ -1742,11 +1742,11 @@ function UsuariosContent() {
                   filterValue={colFilters["nombre"] ?? null}
                 />
                 <ThSortable
-                  col="cargo"
+                  col="position"
                   label="Cargo"
                   {...thProps}
                   filterKind="text"
-                  filterValue={colFilters["cargo"] ?? null}
+                  filterValue={colFilters["position"] ?? null}
                 />
                 <ThSortable
                   col="correo"
@@ -1842,7 +1842,7 @@ function UsuariosContent() {
                       {r.nombre}
                     </td>
                     <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
-                      {r.cargo || "—"}
+                      {r.position || "—"}
                     </td>
                     <td className="px-4 py-3.5 text-sm text-foreground">
                       {r.correo}
@@ -1921,7 +1921,7 @@ function UsuariosContent() {
                 <InviteForm
                   existingIds={data.map((r) => r.id)}
                   noColaborador={noColaborador}
-                  tenantDireccion={data.find(u => u._uuid === getCurrentUserUuid())?.direccion ?? ""}
+                  tenantCompanyDirection={data.find(u => u._uuid === getCurrentUserUuid())?.company_direction ?? ""}
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {

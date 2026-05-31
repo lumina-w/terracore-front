@@ -5,9 +5,9 @@ export type BackendUser = {
   email: string
   role: 'admin' | 'operator' | 'readonly'
   phone: string
-  cargo?: string
+  position?: string
   documento?: string
-  direccion?: string
+  company_direction?: string
   farm_name?: string
   nit?: string
   avatar?: string | null
@@ -23,9 +23,9 @@ export type Usuario = {
   rol: 'Administrador' | 'Operario' | 'Colaborador'
   correo: string
   telefono: string
-  cargo: string
+  position: string
   documento: string
-  direccion: string
+  company_direction: string
   farm_name: string
   nit: string
   avatar: string | null

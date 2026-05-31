@@ -287,12 +287,12 @@ export function LoginPage() {
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false)
   const [licenseCode, setLicenseCode] = useState('')
   const [phone, setPhone] = useState('')
-  const [cargo, setCargo] = useState('')
+  const [position, setPosition] = useState('')
   const [documento, setDocumento] = useState('')
   // empresa (step 3)
   const [nit, setNit] = useState('')
   const [nombreLegal, setNombreLegal] = useState('')
-  const [direccion, setDireccion] = useState('')
+  const [company_direction, setCompanyDirection] = useState('')
   const [signupLoading, setSignupLoading] = useState(false)
   const [signupError, setSignupError] = useState<string | null>(null)
   const [nitError, setNitError] = useState<string | null>(null)
@@ -323,7 +323,7 @@ export function LoginPage() {
   const [onboardingDoc, setOnboardingDoc] = useState('')
   const [onboardingNombreLegal, setOnboardingNombreLegal] = useState('')
   const [onboardingNit, setOnboardingNit] = useState('')
-  const [onboardingDir, setOnboardingDir] = useState('')
+  const [onboardingCompanyDir, setOnboardingCompanyDir] = useState('')
   const [onboardingLicense, setOnboardingLicense] = useState('')
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
@@ -371,9 +371,9 @@ export function LoginPage() {
         nombreLegal,
         licenseCode,
         phone,
-        cargo,
+        position,
         documento,
-        direccion,
+        company_direction,
         nit,
         nombreLegal,
       )
@@ -481,9 +481,9 @@ export function LoginPage() {
         nombre_legal: onboardingNombreLegal.trim(),
         nit: onboardingNit.trim(),
         phone: onboardingPhone,
-        cargo: onboardingCargo,
+        position: onboardingCargo,
         documento: onboardingDoc,
-        direccion: onboardingDir,
+        company_direction: onboardingCompanyDir,
       }
       if (onboardingName.trim()) body.full_name = onboardingName.trim()
       if (onboardingLicense.trim()) body.license_code = onboardingLicense.trim().toUpperCase()
@@ -519,7 +519,7 @@ export function LoginPage() {
   const onboardingStep2Valid =
     onboardingNombreLegal.trim().length >= 2 &&
     isValidOnboardingNit(onboardingNit) &&
-    onboardingDir.trim().length >= 5
+    onboardingCompanyDir.trim().length >= 5
 
   const isPasswordValid =
     signupPassword.length >= 10 &&
@@ -533,12 +533,12 @@ export function LoginPage() {
     fullName.trim().length >= 2 && isValidEmail(signupEmail) && isPasswordValid && passwordsMatch
 
   const step2Valid =
-    phone.trim().length >= 6 && cargo.trim().length >= 2 && documento.trim().length >= 4
+    phone.trim().length >= 6 && position.trim().length >= 2 && documento.trim().length >= 4
 
   const isValidNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
   const step3Valid =
-    isValidNit(nit) && nombreLegal.trim().length >= 2 && direccion.trim().length >= 5
+    isValidNit(nit) && nombreLegal.trim().length >= 2 && company_direction.trim().length >= 5
 
   const loginErrors = {
     email: !email.trim()
@@ -801,14 +801,14 @@ export function LoginPage() {
                       <DarkField label="Dirección">
                         <Input
                           placeholder="Calle, ciudad"
-                          value={onboardingDir}
-                          onChange={(e) => setOnboardingDir(e.target.value)}
+                          value={onboardingCompanyDir}
+                          onChange={(e) => setOnboardingCompanyDir(e.target.value)}
                           className={DARK_INPUT}
                         />
-                        {onboardingDir.length > 0 && (
+                        {onboardingCompanyDir.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
                             <PwRule
-                              ok={onboardingDir.trim().length >= 5}
+                              ok={onboardingCompanyDir.trim().length >= 5}
                               label="Al menos 5 caracteres"
                             />
                           </div>
@@ -1243,14 +1243,14 @@ export function LoginPage() {
                               <Input
                                 type="text"
                                 placeholder="Administrador, Capataz…"
-                                value={cargo}
-                                onChange={(e) => setCargo(filterName(e.target.value))}
+                                value={position}
+                                onChange={(e) => setPosition(filterName(e.target.value))}
                                 className={DARK_INPUT}
                               />
-                              {cargo.length > 0 && (
+                              {position.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={cargo.trim().length >= 2}
+                                    ok={position.trim().length >= 2}
                                     label="Al menos 2 caracteres"
                                   />
                                 </div>
@@ -1346,14 +1346,14 @@ export function LoginPage() {
                               <Input
                                 type="text"
                                 placeholder="Vereda El Progreso, km 3"
-                                value={direccion}
-                                onChange={(e) => setDireccion(e.target.value)}
+                                value={company_direction}
+                                onChange={(e) => setCompanyDirection(e.target.value)}
                                 className={DARK_INPUT}
                               />
-                              {direccion.length > 0 && (
+                              {company_direction.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={direccion.trim().length >= 5}
+                                    ok={company_direction.trim().length >= 5}
                                     label="Al menos 5 caracteres"
                                   />
                                 </div>

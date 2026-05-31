@@ -67,9 +67,9 @@ interface ProfileDraft {
   nombre: string;
   correo: string;
   telefono: string;
-  cargo: string;
+  position: string;
   documento: string;
-  direccion: string;
+  company_direction: string;
   farm_name: string;
   nit: string;
   rol: string;
@@ -94,9 +94,9 @@ export function ProfileModal({
     nombre: "",
     correo: "",
     telefono: "",
-    cargo: "",
+    position: "",
     documento: "",
-    direccion: "",
+    company_direction: "",
     farm_name: "",
     nit: "",
     rol: "",
@@ -149,9 +149,9 @@ export function ProfileModal({
           correo: u.email ?? "",
           telefono: u.phone ?? "",
           rol: ROLE_LABEL[u.role] ?? u.role ?? "",
-          cargo: u.cargo ?? "",
+          position: u.position ?? "",
           documento: u.documento ?? "",
-          direccion: u.direccion ?? "",
+          company_direction: u.company_direction ?? "",
           farm_name: u.farm_name ?? "",
           nit: u.nit ?? "",
         };
@@ -169,9 +169,9 @@ export function ProfileModal({
     (profile.nombre !== initialProfile.nombre ||
       profile.correo !== initialProfile.correo ||
       profile.telefono !== initialProfile.telefono ||
-      profile.cargo !== initialProfile.cargo ||
+      profile.position !== initialProfile.position ||
       profile.documento !== initialProfile.documento ||
-      profile.direccion !== initialProfile.direccion ||
+      profile.company_direction !== initialProfile.company_direction ||
       profile.farm_name !== initialProfile.farm_name ||
       profile.nit !== initialProfile.nit ||
       avatarFile !== null ||
@@ -394,10 +394,10 @@ export function ProfileModal({
                   <input
                     className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
                     placeholder="Capataz, Veterinario"
-                    value={profile.cargo}
+                    value={profile.position}
                     disabled={!canEditInfo}
                     readOnly={!canEditInfo}
-                    onChange={(e) => canEditInfo && setF("cargo", e.target.value)}
+                    onChange={(e) => canEditInfo && setF("position", e.target.value)}
                   />
                 </Field>
                 <Field label="Correo electrónico">
@@ -477,7 +477,7 @@ export function ProfileModal({
                         nombre: profile.nombre,
                         correo: profile.correo,
                         telefono: profile.telefono,
-                        cargo: profile.cargo,
+                        position: profile.position,
                         documento: profile.documento,
                       });
                     } else {
@@ -548,9 +548,9 @@ export function ProfileModal({
                         "bg-muted text-muted-foreground cursor-not-allowed",
                     )}
                     placeholder="Calle, ciudad"
-                    value={profile.direccion}
+                    value={profile.company_direction}
                     onChange={(e) =>
-                      isAdmin && setF("direccion", e.target.value)
+                      isAdmin && setF("company_direction", e.target.value)
                     }
                     disabled={!isAdmin}
                   />
@@ -568,7 +568,7 @@ export function ProfileModal({
                   onClick={async () => {
                     try {
                       await updateMe({
-                        direccion: profile.direccion,
+                        company_direction: profile.company_direction,
                         farm_name: profile.farm_name,
                         nit: profile.nit,
                       });

@@ -59,9 +59,9 @@ export async function registerUser(
   farmName: string,
   licenseCode = '',
   phone = '',
-  cargo = '',
+  position = '',
   documento = '',
-  direccion = '',
+  company_direction = '',
   nit = '',
   nombreLegal = '',
 ): Promise<{ detail: string }> {
@@ -74,9 +74,9 @@ export async function registerUser(
       farm_name: farmName,
     }
     if (phone)              body.phone         = phone
-    if (cargo)              body.cargo          = cargo
-    if (documento)          body.documento     = documento
-    if (direccion)          body.company_direccion = direccion
+    if (position)           body.position           = position
+    if (documento)          body.documento          = documento
+    if (company_direction)  body.company_direction  = company_direction
     if (nit)                body.nit           = nit
     if (nombreLegal)        body.nombre_legal  = nombreLegal
     if (licenseCode.trim()) body.license_code  = licenseCode.trim().toUpperCase()

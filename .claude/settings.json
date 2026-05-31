@@ -14,7 +14,14 @@
       "Bash(xargs sed -i -e 's|/exports/request/|/exportaciones/solicitar/|g' -e 's|/exports/check/|/exportaciones/verificar/|g' -e 's|/exports/\\\\${id}/approve/|/exportaciones/\\\\${id}/aprobar/|g' -e 's|/exports/\\\\${id}/reject/|/exportaciones/\\\\${id}/rechazar/|g' -e 's|/exports/\\\\${id}/consume/|/exportaciones/\\\\${id}/consumir/|g' -e 's|/notifications/read/|/notificaciones/marcar-leidas/|g' -e 's|/notifications/log-csv/|/notificaciones/registrar-csv/|g' -e 's|/notifications/recent/|/notificaciones/recientes/|g' -e 's|/notifications/|/notificaciones/|g')",
       "Bash(grep -oP '\"[^\"]*api/v1[^\"]*\"|`[^`]*api/v1[^`]*`')",
       "Bash(grep -oP \"\\(?:fetchWithAuth|fetchAllPages\\)\\\\\\(['\\\\`][^'\\\\`]+['\\\\`]\")",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(sed -i 's/cargo: \"\",/position: \"\",/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/direccion: \"\",/company_direction: \"\",/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/d\\\\.cargo\\\\b/d.position/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/d\\\\.direccion\\\\b/d.company_direction/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/initial\\\\.cargo\\\\b/initial.position/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/\"cargo\"/\"position\"/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)",
+      "Bash(sed -i 's/r\\\\.cargo/r.position/g' /home/wavival/lumina-w/TerraCore-App-Frontend/src/features/usuarios/usuarios-page.tsx)"
     ]
   }
 }
