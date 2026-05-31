@@ -70,7 +70,7 @@ export function ProfileModal({
   onClose: () => void;
   onSave: (msg: string, kind?: "ok" | "error") => void;
 }) {
-  const [tab, setTab] = useState<"info" | "empresa" | "password">("info");
+  const [tab, setTab] = useState<"info" | "password">("info");
   const [planStatus, setPlanStatus] = useState<{
     plan: string;
     is_trial: boolean;
@@ -81,21 +81,15 @@ export function ProfileModal({
   const [profile, setP] = useState<ProfileDraft>({
     nombre: "",
     correo: "",
-    telefono: "",
-    position: "",
-    documento: "",
-    company_direction: "",
-    farm_name: "",
-    nit: "",
     rol: "",
+    position: "",
+    company_direction: "",
   });
   const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(
     null,
   );
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [avatarFile] = useState<File | null>(null);
-  const [removingAvatar] = useState(false);
-  const setF = (k: keyof ProfileDraft, v: string) =>
+  const setF = (k: keyof Pick<ProfileDraft, 'position' | 'company_direction'>, v: string) =>
     setP((p) => ({ ...p, [k]: v }));
 
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
@@ -116,8 +110,6 @@ export function ProfileModal({
     }
   })();
 
-  const canEditInfo = isAdmin;
-
   useEffect(() => {
     fetchWithAuth("/api/v1/facturacion/estado/")
       .then((r) => (r.ok ? r.json() : null))
@@ -133,15 +125,11 @@ export function ProfileModal({
       .then((u: BackendUser | null) => {
         if (!u) return;
         const mapped: ProfileDraft = {
-          nombre: u.full_name ?? "",
-          correo: u.email ?? "",
-          telefono: u.phone ?? "",
-          rol: ROLE_LABEL[u.role] ?? u.role ?? "",
-          position: u.position ?? "",
-          documento: u.documento ?? "",
+          nombre:            u.full_name ?? "",
+          correo:            u.email ?? "",
+          rol:               ROLE_LABEL[u.role] ?? u.role ?? "",
+          position:          u.position ?? "",
           company_direction: u.company_direction ?? "",
-          farm_name: u.farm_name ?? "",
-          nit: u.nit ?? "",
         };
         setP(mapped);
         setInitialProfile({ ...mapped });
@@ -150,20 +138,10 @@ export function ProfileModal({
       .catch(() => {});
   }, []);
 
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.correo);
-  const infoValid = profile.nombre.trim().length >= 2 && emailOk;
   const isDirty =
     initialProfile !== null &&
-    (profile.nombre !== initialProfile.nombre ||
-      profile.correo !== initialProfile.correo ||
-      profile.telefono !== initialProfile.telefono ||
-      profile.position !== initialProfile.position ||
-      profile.documento !== initialProfile.documento ||
-      profile.company_direction !== initialProfile.company_direction ||
-      profile.farm_name !== initialProfile.farm_name ||
-      profile.nit !== initialProfile.nit ||
-      avatarFile !== null ||
-      removingAvatar);
+    (profile.position !== initialProfile.position ||
+      profile.company_direction !== initialProfile.company_direction);
 
   const pwLong = pw.next.length >= 8;
   const pwNum = /\d/.test(pw.next);
@@ -230,14 +208,7 @@ export function ProfileModal({
               className={tabCls(tab === "info")}
               onClick={() => setTab("info")}
             >
-              Personal
-            </button>
-            <button
-              type="button"
-              className={tabCls(tab === "empresa")}
-              onClick={() => setTab("empresa")}
-            >
-              Empresarial
+              Perfil
             </button>
             <button
               type="button"
@@ -249,50 +220,38 @@ export function ProfileModal({
           </div>
         </div>
 
-        {/* Tab: Información personal */}
+        {/* Tab: Perfil */}
         {tab === "info" && (
           <div
             key="info"
             className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up"
           >
             <div className="px-6 py-5 overflow-y-auto flex-1">
+              {/* Avatar + nombre + rol (display) */}
               <div className="flex flex-col items-center gap-3 mb-6">
-                {/* Avatar */}
-                <div className="relative group">
-                  {avatarUrl && !removingAvatar ? (
+                <div>
+                  {avatarUrl ? (
                     <img
-                      src={
-                        avatarUrl.startsWith("data:")
-                          ? avatarUrl
-                          : `/media/${avatarUrl}`
-                      }
+                      src={avatarUrl.startsWith("data:") ? avatarUrl : `/media/${avatarUrl}`}
                       alt="Avatar"
                       className="w-20 h-20 rounded-full object-cover border-2 border-border"
                     />
                   ) : (
-                    <div
-                      className="w-20 h-20 rounded-full bg-primary-600 flex items-center
-                                    justify-center text-2xl font-bold text-white select-none"
-                    >
+                    <div className="w-20 h-20 rounded-full bg-primary-600 flex items-center justify-center text-2xl font-bold text-white select-none">
                       {initialsFrom(profile.nombre)}
                     </div>
                   )}
                 </div>
-
                 <div className="text-center">
-                  <p className="font-semibold text-foreground text-sm">
-                    {profile.nombre || "—"}
-                  </p>
+                  <p className="font-semibold text-foreground text-sm">{profile.nombre || "—"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{profile.correo || "—"}</p>
                   {profile.rol && <RoleBadge role={profile.rol} />}
                 </div>
               </div>
 
               {planStatus && (
                 <div className="mb-5 p-3.5 rounded-lg border border-border bg-muted">
-                  <p
-                    className="text-[11px] font-semibold uppercase tracking-[0.06em]
-                               text-muted-foreground mb-2"
-                  >
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">
                     Plan actual
                   </p>
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -300,52 +259,29 @@ export function ProfileModal({
                       <span
                         className={cn(
                           "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border",
-                          planStatus.plan === "semilla" &&
-                            "bg-success-100 text-success-foreground border-success-300",
-                          planStatus.plan === "profesional" &&
-                            "bg-primary-100 text-primary-800 border-primary-200",
-                          planStatus.plan === "enterprise" &&
-                            "bg-orange-100 text-orange-700 border-orange-300",
+                          planStatus.plan === "semilla"     && "bg-success-100 text-success-foreground border-success-300",
+                          planStatus.plan === "profesional" && "bg-primary-100 text-primary-800 border-primary-200",
+                          planStatus.plan === "enterprise"  && "bg-orange-100 text-orange-700 border-orange-300",
                         )}
                       >
-                        {planStatus.plan.charAt(0).toUpperCase() +
-                          planStatus.plan.slice(1)}
+                        {planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
                       </span>
                       {planStatus.is_trial && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          · Prueba gratuita
-                        </span>
+                        <span className="ml-2 text-xs text-muted-foreground">· Prueba gratuita</span>
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground text-right flex flex-col items-end gap-1">
                       {planStatus.is_trial && planStatus.trial_ends_at && (
-                        <span
-                          className={
-                            planStatus.days_remaining !== null &&
-                            planStatus.days_remaining <= 7
-                              ? "text-orange-600 font-semibold"
-                              : ""
-                          }
-                        >
+                        <span className={planStatus.days_remaining !== null && planStatus.days_remaining <= 7 ? "text-orange-600 font-semibold" : ""}>
                           Vence el{" "}
-                          {new Date(
-                            planStatus.trial_ends_at,
-                          ).toLocaleDateString("es-CO", {
-                            day: "2-digit",
-                            month: "long",
-                            year: "numeric",
-                          })}
-                          {planStatus.days_remaining !== null &&
-                            ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? "s" : ""}`}
+                          {new Date(planStatus.trial_ends_at).toLocaleDateString("es-CO", { day: "2-digit", month: "long", year: "numeric" })}
+                          {planStatus.days_remaining !== null && ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? "s" : ""}`}
                         </span>
                       )}
                       {!planStatus.is_trial && (
-                        <span className="text-success-foreground font-medium">
-                          Licencia activa
-                        </span>
+                        <span className="text-success-foreground font-medium">Licencia activa</span>
                       )}
-                      {isAdmin && (planStatus.is_trial ||
-                        planStatus.plan === "semilla") && (
+                      {isAdmin && (planStatus.is_trial || planStatus.plan === "semilla") && (
                         <a
                           href="https://terracoreapp.co/#precios"
                           target="_blank"
@@ -360,83 +296,22 @@ export function ProfileModal({
                 </div>
               )}
 
-              {!canEditInfo && (
-                <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground bg-muted rounded-lg px-3 py-2.5">
-                  <Icon name="lock" size={13} />
-                  Solo el administrador puede modificar estos datos. Puedes actualizar tu documento de identidad.
-                </div>
-              )}
-
+              {/* Campos editables */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-                <Field label="Nombre completo">
-                  <input
-                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
-                    placeholder="Tu nombre completo"
-                    value={profile.nombre}
-                    disabled={!canEditInfo}
-                    readOnly={!canEditInfo}
-                    onChange={(e) => canEditInfo && setF("nombre", e.target.value)}
-                  />
-                </Field>
                 <Field label="Cargo">
                   <input
-                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
-                    placeholder="Capataz, Veterinario"
+                    className={fldCls}
+                    placeholder="Capataz, Veterinario…"
                     value={profile.position}
-                    disabled={!canEditInfo}
-                    readOnly={!canEditInfo}
-                    onChange={(e) => canEditInfo && setF("position", e.target.value)}
+                    onChange={(e) => setF("position", e.target.value)}
                   />
                 </Field>
-                <Field label="Correo electrónico">
-                  <div className="flex flex-col gap-1">
-                    <input
-                      className={cn(
-                        fldCls,
-                        !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed",
-                        canEditInfo && !emailOk && profile.correo.length > 0 && "border-destructive",
-                      )}
-                      type="email"
-                      placeholder="correo@terracore.co"
-                      value={profile.correo}
-                      disabled={!canEditInfo}
-                      readOnly={!canEditInfo}
-                      onChange={(e) => canEditInfo && setF("correo", e.target.value)}
-                    />
-                    {canEditInfo && !emailOk && profile.correo.length > 0 && (
-                      <span className="text-xs text-destructive-700">
-                        Correo inválido.
-                      </span>
-                    )}
-                  </div>
-                </Field>
-                <Field label="Teléfono">
-                  <input
-                    className={cn(fldCls, !canEditInfo && "bg-muted text-muted-foreground cursor-not-allowed")}
-                    placeholder="+57 300 000 0000"
-                    value={profile.telefono}
-                    disabled={!canEditInfo}
-                    readOnly={!canEditInfo}
-                    onChange={(e) => canEditInfo && setF("telefono", e.target.value)}
-                  />
-                </Field>
-                <Field label="Documento de identidad">
+                <Field label="Dirección empresa">
                   <input
                     className={fldCls}
-                    placeholder="Ej. 1.032.000.000"
-                    value={profile.documento}
-                    onChange={(e) => setF("documento", e.target.value)}
-                  />
-                </Field>
-                <Field label="Rol">
-                  <input
-                    className={cn(
-                      fldCls,
-                      "bg-muted text-muted-foreground cursor-not-allowed",
-                    )}
-                    value={profile.rol || "—"}
-                    disabled
-                    readOnly
+                    placeholder="Calle, ciudad"
+                    value={profile.company_direction}
+                    onChange={(e) => setF("company_direction", e.target.value)}
                   />
                 </Field>
               </div>
@@ -447,30 +322,13 @@ export function ProfileModal({
               </Button>
               <Button
                 variant="primary"
-                disabled={canEditInfo ? (!profile.nombre.trim() || !isDirty) : profile.documento === initialProfile?.documento}
+                disabled={!isDirty}
                 onClick={async () => {
                   try {
-                    if (canEditInfo) {
-                      if (!infoValid) return;
-                      if (avatarFile || removingAvatar) {
-                        const fd = new FormData();
-                        if (avatarFile) fd.append("avatar", avatarFile);
-                        else fd.append("avatar", "");
-                        await fetchWithAuth("/api/v1/auth/users/me/", {
-                          method: "PATCH",
-                          body: fd,
-                        });
-                      }
-                      await updateMe({
-                        full_name: profile.nombre,
-                        email:     profile.correo,
-                        phone:     profile.telefono,
-                        position:  profile.position,
-                        documento: profile.documento,
-                      });
-                    } else {
-                      await updateMe({ documento: profile.documento });
-                    }
+                    await updateMe({
+                      position:          profile.position,
+                      company_direction: profile.company_direction,
+                    });
                     onSave("Perfil actualizado correctamente");
                     onClose();
                   } catch (e) {
@@ -484,98 +342,6 @@ export function ProfileModal({
           </div>
         )}
 
-        {/* Tab: Información empresarial */}
-        {tab === "empresa" && (
-          <div
-            key="empresa"
-            className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up"
-          >
-            <div className="px-6 py-5 overflow-y-auto flex-1">
-              {!isAdmin && (
-                <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground bg-muted rounded-lg px-3 py-2.5">
-                  <Icon name="lock" size={13} />
-                  Solo el administrador puede editar esta información.
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-                <div className="col-span-2">
-                  <Field label="Nombre legal de empresa / finca">
-                    <input
-                      className={cn(
-                        fldCls,
-                        !isAdmin &&
-                          "bg-muted text-muted-foreground cursor-not-allowed",
-                      )}
-                      placeholder="Nombre legal registrado"
-                      value={profile.farm_name}
-                      onChange={(e) =>
-                        isAdmin && setF("farm_name", e.target.value)
-                      }
-                      disabled={!isAdmin}
-                    />
-                  </Field>
-                </div>
-                <Field label="NIT">
-                  <input
-                    className={cn(
-                      fldCls,
-                      !isAdmin &&
-                        "bg-muted text-muted-foreground cursor-not-allowed",
-                    )}
-                    placeholder="Ej. 900.123.456-7"
-                    value={profile.nit}
-                    onChange={(e) => isAdmin && setF("nit", e.target.value)}
-                    disabled={!isAdmin}
-                  />
-                </Field>
-                <Field label="Dirección">
-                  <input
-                    className={cn(
-                      fldCls,
-                      !isAdmin &&
-                        "bg-muted text-muted-foreground cursor-not-allowed",
-                    )}
-                    placeholder="Calle, ciudad"
-                    value={profile.company_direction}
-                    onChange={(e) =>
-                      isAdmin && setF("company_direction", e.target.value)
-                    }
-                    disabled={!isAdmin}
-                  />
-                </Field>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>
-                Cancelar
-              </Button>
-              {isAdmin && (
-                <Button
-                  variant="primary"
-                  disabled={!isDirty}
-                  onClick={async () => {
-                    try {
-                      await updateMe({
-                        company_direction: profile.company_direction,
-                        farm_name:         profile.farm_name,
-                        nit:               profile.nit,
-                      });
-                      onSave("Información empresarial actualizada");
-                      onClose();
-                    } catch (e) {
-                      onSave(
-                        e instanceof Error ? e.message : String(e),
-                        "error",
-                      );
-                    }
-                  }}
-                >
-                  Guardar cambios
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
 
         {/* Tab: Contraseña */}
         {tab === "password" && (

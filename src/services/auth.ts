@@ -292,7 +292,7 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   const firstData = await firstRes.json()
 
   const firstPage: T[] = Array.isArray(firstData) ? firstData : (firstData.results ?? [])
-  console.log('[fetchAllPages] p1:', firstPage.length, 'total:', firstData.count, 'next:', firstData.next, 'url:', firstUrl)
+
   const all: T[] = [...firstPage]
 
   let nextRaw: string | null = firstData.next ?? null
@@ -305,18 +305,12 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
       nextUrl = nextRaw
     }
     const res = await fetchWithAuth(nextUrl)
-    if (!res.ok) {
-      console.error('[fetchAllPages] FAILED page:', nextUrl, 'status:', res.status)
-      break
-    }
+    if (!res.ok) break
     const data = await res.json()
     const items: T[] = Array.isArray(data) ? data : (data.results ?? [])
-    console.log('[fetchAllPages] page ok:', nextUrl, 'items:', items.length, 'next:', data.next)
     all.push(...items)
     nextRaw = data.next ?? null
   }
-
-  console.log('[fetchAllPages] DONE total:', all.length)
   return all
 }
 

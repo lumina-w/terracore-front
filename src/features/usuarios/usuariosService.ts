@@ -63,15 +63,9 @@ export async function getMe(): Promise<Usuario> {
 }
 
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
-  const body: Partial<UpdateMePayload> = {}
-  if (payload.full_name         !== undefined) body.full_name         = payload.full_name
-  if (payload.email             !== undefined) body.email             = payload.email
-  if (payload.phone             !== undefined) body.phone             = payload.phone
+  const body: UpdateMePayload = {}
   if (payload.position          !== undefined) body.position          = payload.position.trim()
-  if (payload.documento         !== undefined) body.documento         = payload.documento
   if (payload.company_direction !== undefined) body.company_direction = payload.company_direction
-  if (payload.farm_name         !== undefined) body.farm_name         = payload.farm_name
-  if (payload.nit               !== undefined) body.nit               = payload.nit
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

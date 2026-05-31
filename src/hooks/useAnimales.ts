@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from "react";
 import type { Animal, BackendAnimal } from "@/features/animales/types";
 import { fromBackend, createAnimal, updateAnimal, deleteAnimal, bulkDeleteAnimals } from "@/features/animales/animalesService";
-import { fetchAllPages } from "@/services/auth";
+import { fetchWithAuth } from "@/services/auth";
 
 export function useAnimales() {
   const [animals, setAnimals] = useState<Animal[]>([]);
@@ -14,10 +14,11 @@ export function useAnimales() {
     lastQuery.current = query;
     setLoading(true);
     setError(null);
-    fetchAllPages<BackendAnimal>(`/api/v1/animals/?${query}`)
-      .then(all => {
-        setAnimals(all.map(fromBackend));
-        setTotal(all.length);
+    fetchWithAuth(`/api/v1/animals/?${query}`)
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+      .then((d: { results?: BackendAnimal[]; count?: number }) => {
+        setAnimals((d.results ?? []).map(fromBackend));
+        setTotal(d.count ?? 0);
       })
       .catch(e => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
