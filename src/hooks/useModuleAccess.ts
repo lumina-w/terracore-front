@@ -13,7 +13,22 @@ export type ModuleAccess = {
 
 export function useModuleAccess(): ModuleAccess {
   const status = useTenantStatus()
-  const plan = status?.plan ?? null
+
+  if (status === null) {
+    return {
+      animals: true,
+      supplies: true,
+      healthAnimals: true,
+      production: true,
+      dashboard: true,
+      tools: true,
+      finance: true,
+      csvImport: true,
+    }
+  }
+
+  const plan = status.plan
+  const isProfOrEnterprise = ['PROFESIONAL', 'ENTERPRISE'].includes(plan)
 
   return {
     animals: true,
@@ -21,9 +36,9 @@ export function useModuleAccess(): ModuleAccess {
     healthAnimals: true,
     production: true,
     dashboard: true,
-    tools: plan !== null && ['PROFESIONAL', 'ENTERPRISE'].includes(plan) && !(status?.is_trial ?? false),
-    finance: plan !== null && ['PROFESIONAL', 'ENTERPRISE'].includes(plan),
-    csvImport: plan !== null && !status?.is_trial && ['PROFESIONAL', 'ENTERPRISE'].includes(plan),
+    tools: isProfOrEnterprise && !status.is_trial,
+    finance: isProfOrEnterprise,
+    csvImport: isProfOrEnterprise && !status.is_trial,
   }
 }
 

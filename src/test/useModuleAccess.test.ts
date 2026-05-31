@@ -36,11 +36,11 @@ describe('useModuleAccess', () => {
     expect(result.current.dashboard).toBe(true)
   })
 
-  it('test_module_access_profesional: tools=true, finance=false', () => {
+  it('test_module_access_profesional: tools=true, finance=true', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(true)
-    expect(result.current.finance).toBe(false)
+    expect(result.current.finance).toBe(true)
   })
 
   it('test_module_access_enterprise: tools=true, finance=true', () => {
