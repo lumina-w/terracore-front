@@ -487,7 +487,7 @@ export function LoginPage() {
       }
       if (onboardingName.trim()) body.full_name = onboardingName.trim()
       if (onboardingLicense.trim()) body.license_code = onboardingLicense.trim().toUpperCase()
-      const res = await fetch('/api/v1/auth/usuarios/perfil/', {
+      const res = await fetch('/api/v1/auth/users/me/', {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${pendingAccess}`,

@@ -1,7 +1,7 @@
 import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/inventario/insumos'
+const BASE = '/api/v1/inventory/supplies'
 
 const CAT_MAP: Record<BackendSupply['category'], Insumo['categoria']> = {
   alimento:     'Alimento',
@@ -228,7 +228,7 @@ export async function deleteStockMovement(_supplyUuid: string, movId: string): P
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_MOV = '/api/v1/inventario/movimientos'
+const BASE_MOV = '/api/v1/inventory/movements'
 
 /** POST /inventario/movimientos/{id}/invertir/ — crea movimiento opuesto */
 export async function invertStockMovement(movId: string): Promise<void> {

@@ -1,7 +1,7 @@
 import type { BackendUser, Usuario } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/auth/usuarios'
+const BASE = '/api/v1/auth/users'
 
 function normalizePosition(s: string | undefined | null): string {
   return (s ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
@@ -57,7 +57,7 @@ export async function getUsuarios(): Promise<Usuario[]> {
 }
 
 export async function getMe(): Promise<Usuario> {
-  const res = await fetchWithAuth(`${BASE}/perfil/`)
+  const res = await fetchWithAuth(`${BASE}/me/`)
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
 }
@@ -71,9 +71,9 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
   }
   if (u.documento          !== undefined) body.documento          = u.documento
   if (u.company_direction  !== undefined) body.company_direction  = u.company_direction
-  if (u.farm_name          !== undefined) body.farm_name          = u.farm_name
-  if (u.nit                !== undefined) body.nit                = u.nit
-  const res = await fetchWithAuth(`${BASE}/perfil/`, {
+  if (u.farm_name          !== undefined) body.farm_name = u.farm_name
+  if (u.nit                !== undefined) body.nit       = u.nit
+  const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -83,7 +83,7 @@ export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/perfil/cambiar-contrasena/`, {
+  const res = await fetchWithAuth(`${BASE}/me/change-password/`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
@@ -96,10 +96,10 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      full_name:         u.nombre,
-      email:             u.correo,
-      role:              ROLE_MAP_INV[u.rol],
-      phone:             u.telefono,
+      full_name:  u.nombre,
+      email:      u.correo,
+      role:       ROLE_MAP_INV[u.rol],
+      phone:      u.telefono,
       position:          (u.position ?? '').trim(),
       documento:         u.documento ?? '',
       company_direction: u.company_direction ?? '',
@@ -152,7 +152,7 @@ export async function deleteUsuario(uuid: string): Promise<void> {
 }
 
 export async function sendResetPassword(uuid: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/${uuid}/restablecer-contrasena/`, {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/reset-password/`, {
     method: 'POST',
   })
   if (!res.ok) await throwApiError(res)

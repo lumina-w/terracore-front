@@ -93,7 +93,7 @@ export function NotificacionesCampana() {
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    fetchWithAuth('/api/v1/auth/usuarios/perfil/')
+    fetchWithAuth('/api/v1/auth/users/me/')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (!data) return

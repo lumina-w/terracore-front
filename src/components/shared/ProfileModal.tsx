@@ -140,7 +140,7 @@ export function ProfileModal({
   }, []);
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/auth/usuarios/perfil/")
+    fetchWithAuth("/api/v1/auth/users/me/")
       .then((r) => (r.ok ? r.json() : null))
       .then((u: BackendUser | null) => {
         if (!u) return;
@@ -468,7 +468,7 @@ export function ProfileModal({
                         const fd = new FormData();
                         if (avatarFile) fd.append("avatar", avatarFile);
                         else fd.append("avatar", "");
-                        await fetchWithAuth("/api/v1/auth/usuarios/perfil/", {
+                        await fetchWithAuth("/api/v1/auth/users/me/", {
                           method: "PATCH",
                           body: fd,
                         });

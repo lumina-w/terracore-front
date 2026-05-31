@@ -94,7 +94,7 @@ export function AnimalsSummaryCards({ totalAnimals, animalsLoading, refreshTrigg
     params.delete("page");
     params.delete("page_size");
     params.delete("ordering");
-    fetchWithAuth(`/api/v1/animales/stats/?${params.toString()}`)
+    fetchWithAuth(`/api/v1/animals/stats/?${params.toString()}`)
       .then(r => r.ok ? r.json() : null)
       .then((d: StatsResponse | null) => setStats(d))
       .catch(() => setStats(null))
@@ -103,7 +103,7 @@ export function AnimalsSummaryCards({ totalAnimals, animalsLoading, refreshTrigg
 
   useEffect(() => {
     setVacLoading(true);
-    fetchWithAuth("/api/v1/salud/registros-vacunacion/")
+    fetchWithAuth("/api/v1/health/vaccines/")
       .then(async res => {
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();

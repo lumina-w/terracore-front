@@ -24,7 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setAuthReady(false);
-    fetchWithAuth('/api/v1/auth/usuarios/perfil/')
+    fetchWithAuth('/api/v1/auth/users/me/')
       .then(res => res.ok ? res.json() : null)
       .then(data => { if (data?.must_change_password) setMustChangePassword(true); })
       .catch(() => {})

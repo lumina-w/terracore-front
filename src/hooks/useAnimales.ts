@@ -14,7 +14,7 @@ export function useAnimales() {
     lastQuery.current = query;
     setLoading(true);
     setError(null);
-    fetchAllPages<BackendAnimal>(`/api/v1/animales/?${query}`)
+    fetchAllPages<BackendAnimal>(`/api/v1/animals/?${query}`)
       .then(all => {
         setAnimals(all.map(fromBackend));
         setTotal(all.length);

@@ -339,12 +339,12 @@ export function DashboardPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      fetchWithAuth('/api/v1/panel/'),
-      fetchAllPages<Animal>('/api/v1/animales/'),
-      fetchAllPages<Supply>('/api/v1/inventario/insumos/'),
-      fetchAllPages<VaccineRecord>('/api/v1/salud/registros-vacunacion/'),
-      fetchAllPages<ProductionBatch>('/api/v1/produccion/lotes/'),
-      fetchWithAuth('/api/v1/auth/usuarios/perfil/'),
+      fetchWithAuth('/api/v1/dashboard/'),
+      fetchAllPages<Animal>('/api/v1/animals/'),
+      fetchAllPages<Supply>('/api/v1/inventory/supplies/'),
+      fetchAllPages<VaccineRecord>('/api/v1/health/vaccines/'),
+      fetchAllPages<ProductionBatch>('/api/v1/production/batches/'),
+      fetchWithAuth('/api/v1/auth/users/me/'),
     ])
       .then(async ([mR, a, s, v, p, meRes]) => {
         if (!mR.ok)

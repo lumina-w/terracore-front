@@ -130,7 +130,7 @@ export function SidebarNav({
   } | null>(null);
 
   useEffect(() => {
-    fetch("/api/v1/auth/usuarios/perfil/", { headers: getAuthHeader() })
+    fetch("/api/v1/auth/users/me/", { headers: getAuthHeader() })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setMe(data);

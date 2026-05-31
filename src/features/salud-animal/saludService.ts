@@ -1,8 +1,8 @@
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE_VAC = '/api/v1/salud/registros-vacunacion'
-const BASE_ANI = '/api/v1/animales'
+const BASE_VAC = '/api/v1/health/vaccines'
+const BASE_ANI = '/api/v1/animals'
 
 const HEALTH_MAP: Record<string, string> = {
   sano:           'Saludable',
@@ -134,7 +134,7 @@ export async function deleteVacuna(uuid: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_DOSIS = '/api/v1/salud/dosis'
+const BASE_DOSIS = '/api/v1/salud-animal/dosis'
 
 function fromBackendDosis(b: Record<string, unknown>): VacunaRecord {
   return {

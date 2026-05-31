@@ -32,7 +32,7 @@ export async function loginUser(
 ): Promise<{ access: string; refresh: string; must_change_password?: boolean }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/auth/iniciar-sesion/`, {
+    res = await fetch(`${BASE_URL}/auth/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -80,7 +80,7 @@ export async function registerUser(
     if (nit)                body.nit           = nit
     if (nombreLegal)        body.nombre_legal  = nombreLegal
     if (licenseCode.trim()) body.license_code  = licenseCode.trim().toUpperCase()
-    res = await fetch(`${BASE_URL}/auth/registro/`, {
+    res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -110,7 +110,7 @@ export async function confirmEmail(
 ): Promise<{ access: string; refresh: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/auth/confirmar-correo/`, {
+    res = await fetch(`${BASE_URL}/auth/confirm-email/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, code }),
@@ -181,7 +181,7 @@ export async function forgotPasswordUser(
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/auth/olvide-contrasena/`, {
+    res = await fetch(`${BASE_URL}/auth/forgot-password/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
@@ -201,7 +201,7 @@ export async function resetPassword(
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/auth/restablecer-contrasena/`, {
+    res = await fetch(`${BASE_URL}/auth/reset-password/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, new_password: newPassword }),
@@ -221,7 +221,7 @@ export async function acceptInvitation(
 ): Promise<{ user: Record<string, unknown>; access: string; refresh: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}/auth/aceptar-invitacion/`, {
+    res = await fetch(`${BASE_URL}/auth/accept-invitation/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, new_password: password }),
@@ -244,7 +244,7 @@ export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<
   if (res.status === 401) {
     const refresh = getToken('tc_refresh')
     if (refresh) {
-      const refreshRes = await fetch(`${BASE_URL}/auth/renovar-token/`, {
+      const refreshRes = await fetch(`${BASE_URL}/auth/refresh/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh }),
@@ -271,7 +271,7 @@ export async function refreshAccessToken(): Promise<boolean> {
   try {
     const refresh = getToken('tc_refresh')
     if (!refresh) return false
-    const res = await fetch(`${BASE_URL}/auth/renovar-token/`, {
+    const res = await fetch(`${BASE_URL}/auth/refresh/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
@@ -344,7 +344,7 @@ export async function changePassword(
   oldPassword: string,
   newPassword: string,
 ): Promise<{ detail: string }> {
-  const res = await fetchWithAuth(`${BASE_URL}/auth/usuarios/perfil/cambiar-contrasena/`, {
+  const res = await fetchWithAuth(`${BASE_URL}/auth/users/me/change-password/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -361,7 +361,7 @@ export async function logoutUser(): Promise<void> {
   const refresh = getToken("tc_refresh");
   const headers = { "Content-Type": "application/json", ...getAuthHeader() };
   if (refresh) {
-    await fetch(`${BASE_URL}/auth/cerrar-sesion/`, {
+    await fetch(`${BASE_URL}/auth/logout/`, {
       method: "POST",
       headers,
       body: JSON.stringify({ refresh }),

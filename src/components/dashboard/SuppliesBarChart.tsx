@@ -88,8 +88,8 @@ export function SuppliesBarChart() {
 
   useEffect(() => {
     Promise.all([
-      fetchWithAuth("/api/v1/inventario/insumos/stats/").then(r => r.ok ? r.json() : Promise.reject()),
-      fetchWithAuth("/api/v1/produccion/lotes/").then(r => r.ok ? r.json() : Promise.reject()),
+      fetchWithAuth("/api/v1/inventory/supplies/stats/").then(r => r.ok ? r.json() : Promise.reject()),
+      fetchWithAuth("/api/v1/production/batches/").then(r => r.ok ? r.json() : Promise.reject()),
     ])
       .then(([stats, batchesRaw]) => {
         const formatted: BarEntry[] = (stats.categories as string[]).map(

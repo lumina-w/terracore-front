@@ -1,7 +1,7 @@
 import type { BackendTool, Herramienta } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
-const BASE = '/api/v1/inventario/herramientas'
+const BASE = '/api/v1/inventory/tools'
 
 const COND_MAP: Record<BackendTool['condition'], Herramienta['condicion']> = {
   bueno:             'Bueno',
