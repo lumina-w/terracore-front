@@ -14,6 +14,32 @@ export type BackendUser = {
   is_active: boolean
   date_joined: string
   last_login: string | null
+  must_change_password?: boolean
+}
+
+/** Payload enviado a PATCH /auth/users/me/ */
+export type UpdateMePayload = {
+  full_name?: string
+  email?: string
+  phone?: string
+  position?: string
+  documento?: string
+  company_direction?: string
+  farm_name?: string
+  nit?: string
+}
+
+/** Estado del formulario en ProfileModal */
+export type ProfileDraft = {
+  nombre: string
+  correo: string
+  telefono: string
+  position: string
+  documento: string
+  company_direction: string
+  farm_name: string
+  nit: string
+  rol: string
 }
 
 export type Usuario = {

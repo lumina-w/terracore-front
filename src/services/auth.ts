@@ -292,7 +292,7 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   const firstData = await firstRes.json()
 
   const firstPage: T[] = Array.isArray(firstData) ? firstData : (firstData.results ?? [])
-  console.debug('[fetchAllPages] p1:', firstPage.length, 'total:', firstData.count, 'next:', firstData.next, 'url:', firstUrl)
+  console.log('[fetchAllPages] p1:', firstPage.length, 'total:', firstData.count, 'next:', firstData.next, 'url:', firstUrl)
   const all: T[] = [...firstPage]
 
   let nextRaw: string | null = firstData.next ?? null
@@ -311,12 +311,12 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
     }
     const data = await res.json()
     const items: T[] = Array.isArray(data) ? data : (data.results ?? [])
-    console.debug('[fetchAllPages] page ok:', nextUrl, 'items:', items.length, 'next:', data.next)
+    console.log('[fetchAllPages] page ok:', nextUrl, 'items:', items.length, 'next:', data.next)
     all.push(...items)
     nextRaw = data.next ?? null
   }
 
-  console.debug('[fetchAllPages] DONE total:', all.length)
+  console.log('[fetchAllPages] DONE total:', all.length)
   return all
 }
 

@@ -7,7 +7,7 @@ import {
   changePassword,
 } from "@/features/usuarios/usuariosService";
 import { fetchWithAuth } from "@/services/auth";
-import type { BackendUser } from "@/features/usuarios/types";
+import type { BackendUser, ProfileDraft } from "@/features/usuarios/types";
 
 const ROLE_LABEL: Record<string, string> = {
   admin: "Administrador",
@@ -63,18 +63,6 @@ function RoleBadge({ role }: { role: string }) {
 }
 
 // ── ProfileModal ───────────────────────────────────────────────────────────
-interface ProfileDraft {
-  nombre: string;
-  correo: string;
-  telefono: string;
-  position: string;
-  documento: string;
-  company_direction: string;
-  farm_name: string;
-  nit: string;
-  rol: string;
-}
-
 export function ProfileModal({
   onClose,
   onSave,
@@ -474,10 +462,10 @@ export function ProfileModal({
                         });
                       }
                       await updateMe({
-                        nombre: profile.nombre,
-                        correo: profile.correo,
-                        telefono: profile.telefono,
-                        position: profile.position,
+                        full_name: profile.nombre,
+                        email:     profile.correo,
+                        phone:     profile.telefono,
+                        position:  profile.position,
                         documento: profile.documento,
                       });
                     } else {
@@ -569,8 +557,8 @@ export function ProfileModal({
                     try {
                       await updateMe({
                         company_direction: profile.company_direction,
-                        farm_name: profile.farm_name,
-                        nit: profile.nit,
+                        farm_name:         profile.farm_name,
+                        nit:               profile.nit,
                       });
                       onSave("Información empresarial actualizada");
                       onClose();

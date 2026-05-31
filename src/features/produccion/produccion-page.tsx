@@ -15,6 +15,7 @@ import type { Usuario } from '@/features/usuarios/types'
 import { getInsumos, adjustStock, StockReason } from '@/features/insumos/insumosService'
 import type { Insumo } from '@/features/insumos/types'
 import { useRole } from '@/hooks/useRole'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -1449,6 +1450,7 @@ function KpiCard({
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1908,7 +1910,7 @@ function ProduccionContent() {
               </span>
             </Button>
           )}
-          {canImport && (
+          {canImport && canImportCsv && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>

@@ -10,6 +10,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useRole } from '@/hooks/useRole'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -533,6 +534,7 @@ const fmtCOP = (v?: number | null) =>
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -649,7 +651,7 @@ function HerramientasContent() {
           />
         </div>
         <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-          {canImport && (
+          {canImport && canImportCsv && (
             <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
               className="flex-1 sm:flex-none justify-center"
               onClick={() => guard(() => setModal({ kind: 'import' }))}>

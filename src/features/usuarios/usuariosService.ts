@@ -1,4 +1,4 @@
-import type { BackendUser, Usuario } from './types'
+import type { BackendUser, Usuario, UpdateMePayload } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE = '/api/v1/auth/users'
@@ -62,17 +62,16 @@ export async function getMe(): Promise<Usuario> {
   return fromBackend(await res.json())
 }
 
-export async function updateMe(u: Partial<Usuario>): Promise<Usuario> {
-  const body: Record<string, unknown> = {
-    full_name: u.nombre,
-    email:     u.correo,
-    phone:     u.telefono,
-    position:  u.position !== undefined ? u.position.trim() : undefined,
-  }
-  if (u.documento          !== undefined) body.documento          = u.documento
-  if (u.company_direction  !== undefined) body.company_direction  = u.company_direction
-  if (u.farm_name          !== undefined) body.farm_name = u.farm_name
-  if (u.nit                !== undefined) body.nit       = u.nit
+export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
+  const body: Partial<UpdateMePayload> = {}
+  if (payload.full_name         !== undefined) body.full_name         = payload.full_name
+  if (payload.email             !== undefined) body.email             = payload.email
+  if (payload.phone             !== undefined) body.phone             = payload.phone
+  if (payload.position          !== undefined) body.position          = payload.position.trim()
+  if (payload.documento         !== undefined) body.documento         = payload.documento
+  if (payload.company_direction !== undefined) body.company_direction = payload.company_direction
+  if (payload.farm_name         !== undefined) body.farm_name         = payload.farm_name
+  if (payload.nit               !== undefined) body.nit               = payload.nit
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
