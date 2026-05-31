@@ -8,10 +8,10 @@ export function useTour() {
   const startTour = useCallback((force = false) => {
     if (!force && tourService.hasSeenTour()) return
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const steps = tourService.steps().map(step => ({
       ...step,
       element: step.element ? (document.querySelector(step.element) ?? undefined) : undefined,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     })) as any[]
 
     const instance = introJs()

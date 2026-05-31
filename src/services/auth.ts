@@ -317,11 +317,15 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   }
 
   const rest = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, i) =>
-      fetchWithAuth(`${basePath}page=${i + 2}`)
-        .then(r => r.ok ? r.json() : { results: [] as T[] })
+    Array.from({ length: totalPages - 1 }, (_, i) => {
+      const url = `${basePath}page=${i + 2}`
+      return fetchWithAuth(url)
+        .then(r => {
+          if (!r.ok) console.error(`[fetchAllPages] page ${i + 2} failed: ${r.status} ${url}`)
+          return r.ok ? r.json() : { results: [] as T[] }
+        })
         .then((d: { results?: T[] }) => (Array.isArray(d) ? d : (d.results ?? [])) as T[])
-    )
+    })
   )
 
   return [...firstPage, ...rest.flat()]
