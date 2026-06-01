@@ -20,17 +20,26 @@ export type BackendUser = {
 
 /** Payload enviado a PATCH /auth/users/me/ */
 export type UpdateMePayload = {
+  full_name?: string
+  phone?: string
   position?: string
+  documento?: string
   company_direction?: string
+  nit?: string
+  farm_name?: string
 }
 
-/** Estado del formulario en ProfileModal (solo campos editables + display) */
+/** Estado del formulario en ProfileModal */
 export type ProfileDraft = {
   nombre: string
   correo: string
   rol: string
+  phone: string
   position: string
+  documento: string
   company_direction: string
+  nit: string
+  farm_name: string
 }
 
 export type Usuario = {

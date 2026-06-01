@@ -64,8 +64,13 @@ export async function getMe(): Promise<Usuario> {
 
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   const body: Record<string, string> = {}
-  if (payload.position          !== undefined) body.position  = payload.position.trim()
-  if (payload.company_direction !== undefined) body.direccion = payload.company_direction
+  if (payload.full_name         !== undefined) body.full_name  = payload.full_name.trim()
+  if (payload.phone             !== undefined) body.phone      = payload.phone.trim()
+  if (payload.position          !== undefined) body.position   = payload.position.trim()
+  if (payload.documento         !== undefined) body.documento  = payload.documento.trim()
+  if (payload.company_direction !== undefined) body.direccion  = payload.company_direction.trim()
+  if (payload.nit               !== undefined) body.nit        = payload.nit.trim()
+  if (payload.farm_name         !== undefined) body.farm_name  = payload.farm_name.trim()
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
