@@ -948,6 +948,7 @@ function AnimalStateBadge({ estado }: { estado: string }) {
 function PorAnimalTab({
   historial,
   animals,
+  animalesLoading,
   onNew,
   showToast,
   canWrite,
@@ -955,6 +956,7 @@ function PorAnimalTab({
 }: {
   historial: VacunaRecord[];
   animals: AnimalSimple[];
+  animalesLoading?: boolean;
   onNew: (animalId?: string) => void;
   showToast: (text: string, kind?: "ok" | "error") => void;
   canWrite?: boolean;
@@ -1116,7 +1118,12 @@ function PorAnimalTab({
       </div>
       {/* Mobile cards */}
       <div className="lg:hidden space-y-3">
-        {filtered.length === 0 ? (
+        {animalesLoading && animals.length === 0 ? (
+          <div className="py-16 text-center text-sm text-muted-foreground">
+            <Icon name="loader-circle" size={20} className="animate-spin mx-auto mb-2" />
+            <p>Cargando animales…</p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
             <p>Ajustá los filtros para ver animales.</p>
@@ -1193,7 +1200,14 @@ function PorAnimalTab({
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
+              {animalesLoading && animals.length === 0 ? (
+                <tr><td colSpan={8}>
+                  <div className="py-16 text-center text-sm text-muted-foreground">
+                    <Icon name="loader-circle" size={20} className="animate-spin mx-auto mb-2" />
+                    <p>Cargando animales…</p>
+                  </div>
+                </td></tr>
+              ) : filtered.length === 0 && (
                 <tr><td colSpan={8}>
                   <div className="py-16 text-center text-sm text-muted-foreground">
                     <p className="text-base font-semibold mb-1">Sin resultados</p>
@@ -1890,7 +1904,7 @@ function SaludContent() {
     remove,
   } = useSaludAnimal();
 
-  const { animals: animalesRaw, load: loadAnimales } = useAnimales();
+  const { animals: animalesRaw, load: loadAnimales, loading: animalesLoading } = useAnimales();
   useEffect(() => { loadAnimales('') }, [loadAnimales]);
   const { insumos, refetch: refetchInsumos } = useInsumos();
   const animales: AnimalSimple[] = animalesRaw.map(a => ({
@@ -2009,6 +2023,7 @@ function SaludContent() {
             <PorAnimalTab
               historial={data}
               animals={animales}
+              animalesLoading={animalesLoading}
               onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
               showToast={showToast}
               canWrite={canWrite}

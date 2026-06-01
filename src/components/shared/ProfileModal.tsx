@@ -330,6 +330,7 @@ export function ProfileModal({
                       documento: profile.documento,
                     });
                     setInitialProfile({ ...profile });
+                    window.dispatchEvent(new CustomEvent('tc:profile-updated'));
                     onSave("Perfil actualizado correctamente");
                     onClose();
                   } catch (e) {
@@ -389,6 +390,7 @@ export function ProfileModal({
                       farm_name:         profile.farm_name,
                     });
                     setInitialProfile({ ...profile });
+                    window.dispatchEvent(new CustomEvent('tc:profile-updated'));
                     onSave("Información empresarial actualizada");
                     onClose();
                   } catch (e) {

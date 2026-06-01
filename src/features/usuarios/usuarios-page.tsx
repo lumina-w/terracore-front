@@ -1470,7 +1470,13 @@ function UsuariosContent() {
   };
 
   const handleRowAction = async (kind: RowAction, row: Usuario) => {
-    if (kind === "edit") return guard(() => setModal({ kind: "edit", row }));
+    if (kind === "edit") {
+      if (row._uuid === getCurrentUserUuid()) {
+        window.dispatchEvent(new CustomEvent("tc:open-profile"));
+        return;
+      }
+      return guard(() => setModal({ kind: "edit", row }));
+    }
     if (kind === "rol") return guard(() => setModal({ kind: "rol", row }));
     if (kind === "delete")
       return guard(() => setModal({ kind: "delete", row }));

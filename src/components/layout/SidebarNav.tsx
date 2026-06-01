@@ -132,13 +132,18 @@ export function SidebarNav({
     position?: string;
   } | null>(null);
 
-  useEffect(() => {
+  const fetchMe = () => {
     fetch("/api/v1/auth/users/me/", { headers: getAuthHeader() })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data) setMe(data);
-      })
+      .then((data) => { if (data) setMe(data); })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetchMe();
+    window.addEventListener('tc:profile-updated', fetchMe);
+    return () => window.removeEventListener('tc:profile-updated', fetchMe);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const displayName = me?.full_name || "";
