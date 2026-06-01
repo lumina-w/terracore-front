@@ -335,7 +335,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoveredLine, setHoveredLine] = useState<string | null>(null);
-  const { startTour, resetAndStart } = useTour();
+  const { startTour } = useTour();
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -380,11 +380,6 @@ export function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
-  useEffect(() => {
-    const handler = () => resetAndStart()
-    window.addEventListener('tc:start-tour', handler)
-    return () => window.removeEventListener('tc:start-tour', handler)
-  }, [resetAndStart]);
 
   if (loading)
     return (

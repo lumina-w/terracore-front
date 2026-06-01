@@ -672,7 +672,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
         <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Historial de stock</h2>
         <p className="text-sm text-muted-foreground">{row.nombre} · Stock actual: <strong>{row.cantidad} {row.unidad}</strong></p>
       </div>
-      <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0">
+      <div className="px-5 py-4 overflow-y-auto max-h-[520px]">
         {loading && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
             <Icon name="loader-circle" size={15} className="animate-spin" /> Cargando historial...

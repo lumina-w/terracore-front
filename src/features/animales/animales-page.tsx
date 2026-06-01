@@ -2021,7 +2021,7 @@ function AnimalesContent() {
         animalsLoading={loading}
         refreshTrigger={refreshTrigger}
         filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter)}
-        animals={metaAnimals}
+        animals={data}
       />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}

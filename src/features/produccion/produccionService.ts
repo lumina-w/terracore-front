@@ -59,7 +59,7 @@ export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
     responsible:   l.responsable,
     hours_worked:  l.horas      != null ? String(l.horas)      : null,
     cost:          l.costo      != null ? String(l.costo)      : null,
-    notes:         l.notas || null,
+    notes:         l.notas || '',
     sale_price:    l.sale_price != null ? String(l.sale_price) : null,
   }
 }

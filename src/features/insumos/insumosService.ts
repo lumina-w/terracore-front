@@ -58,7 +58,7 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     supplier:      i.proveedor,
     last_purchase: i.ultimaCompra || null,
     unit_cost:     i.unit_cost ?? null,
-    nota:          i.nota || null,
+    nota:          i.nota || '',
   }
 }
 
@@ -189,7 +189,7 @@ export async function adjustStock(
   reason: StockReason = StockReason.AJUSTE_MANUAL,
 ): Promise<void> {
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
-  const notaVal = nota || null
+  const notaVal = nota || ''
   const body = tipo === 'entrada'
     ? { tipo, cantidad, nota: notaVal }
     : { quantity: cantidad, reason }

@@ -67,7 +67,7 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
     location: a.ubicacion,
     purchase_price: a.purchase_price ?? null,
-    note: a.note ?? null,
+    note: a.note ?? '',
   };
 }
 

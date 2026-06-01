@@ -36,7 +36,7 @@ export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
     name:             h.nombre,
     condition:        h.condicion != null ? COND_MAP_INV[h.condicion] : undefined,
     last_maintenance: h.ultimoMantenimiento || null,
-    notes:            h.notas || null,
+    notes:            h.notas || '',
     purchase_cost:    h.purchase_cost    ?? null,
     maintenance_cost: h.maintenance_cost ?? null,
   }

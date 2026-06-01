@@ -12,6 +12,7 @@ import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
 import { cn } from "@/lib/utils";
+import { useTour } from "@/hooks/useTour";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -40,11 +41,19 @@ export function AppLayout({
     setTimeout(() => setToast(null), 3500);
   };
 
+  const { resetAndStart } = useTour();
+
   useEffect(() => {
     const handler = () => setProfileOpen(true)
     window.addEventListener('tc:open-profile', handler)
     return () => window.removeEventListener('tc:open-profile', handler)
   }, [])
+
+  useEffect(() => {
+    const handler = () => resetAndStart()
+    window.addEventListener('tc:start-tour', handler)
+    return () => window.removeEventListener('tc:start-tour', handler)
+  }, [resetAndStart])
   const { data: tenantStatus } = useBilling();
 
   const moduleAccess = useMemo((): ModuleAccess => {
