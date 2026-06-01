@@ -17,13 +17,12 @@ export function useNotifications() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const fetch_ = useCallback(async () => {
     try {
-      const res = await fetchWithAuth('/api/v1/notifications/?global=true&limit=50')
+      const res = await fetchWithAuth('/api/v1/notifications/recent/')
       if (!res.ok) return
       const data = await res.json()
-      const all: AppNotification[] = Array.isArray(data)
+      const notifs: AppNotification[] = Array.isArray(data)
         ? data
         : (Array.isArray(data?.results) ? data.results : (Array.isArray(data?.notifications) ? data.notifications : []))
-      const notifs = all.slice(0, 50)
       setNotifications(notifs)
       setUnreadCount(typeof data?.unread_count === 'number'
         ? data.unread_count
