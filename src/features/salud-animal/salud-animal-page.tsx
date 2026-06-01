@@ -358,7 +358,7 @@ function AlertasTab({
               Vacunas vencidas ({overdue.length})
             </h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
             {overdue.map((r) => (
               <VacunaAlertCard key={r._uuid} row={r} kind="overdue" animals={animals} onEdit={onEdit} canWrite={canWrite} />
             ))}
@@ -1890,7 +1890,8 @@ function SaludContent() {
     remove,
   } = useSaludAnimal();
 
-  const { animals: animalesRaw } = useAnimales();
+  const { animals: animalesRaw, load: loadAnimales } = useAnimales();
+  useEffect(() => { loadAnimales('') }, [loadAnimales]);
   const { insumos, refetch: refetchInsumos } = useInsumos();
   const animales: AnimalSimple[] = animalesRaw.map(a => ({
     _uuid: a._uuid,

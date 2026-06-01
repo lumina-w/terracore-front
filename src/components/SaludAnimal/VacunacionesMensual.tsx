@@ -109,7 +109,7 @@ export function VacunacionesMensual({
               onClick={() => recs.length > 0 && setExpandedDay(iso)}
               className={cn(
                 'flex flex-col rounded-lg border transition-colors',
-                'p-1 sm:p-2.5 min-h-[44px] sm:min-h-[100px] lg:min-h-[130px]',
+                'p-1 sm:p-2.5',
                 'gap-1 sm:gap-1.5',
                 isToday ? 'border-primary bg-primary-50' : 'border-border bg-card',
                 recs.length > 0 && 'cursor-pointer hover:border-primary/40',
