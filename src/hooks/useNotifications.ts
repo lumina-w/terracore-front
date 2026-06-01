@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { fetchWithAuth } from '@/services/auth'
-import { useRole } from '@/hooks/useRole'
 
 export type AppNotification = {
   id: string
@@ -16,25 +15,20 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [unreadCount,   setUnreadCount]   = useState(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const { currentUserName } = useRole()
-
   const fetch_ = useCallback(async () => {
     try {
       const res = await fetchWithAuth('/api/v1/notifications/?global=true')
       if (!res.ok) return
       const data = await res.json()
-      const all: AppNotification[] = Array.isArray(data)
+      const notifs: AppNotification[] = Array.isArray(data)
         ? data
         : (Array.isArray(data?.results) ? data.results : (Array.isArray(data?.notifications) ? data.notifications : []))
-      const notifs = currentUserName
-        ? all.filter(n => n.actor !== currentUserName)
-        : all
       setNotifications(notifs)
       setUnreadCount(typeof data?.unread_count === 'number'
         ? data.unread_count
         : notifs.filter(n => !n.read).length)
     } catch { /* notifications silently degraded on error */ }
-  }, [currentUserName])
+  }, [])
 
   const markRead = useCallback(async (ids?: string[]) => {
     try {

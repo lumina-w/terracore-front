@@ -15,6 +15,16 @@ import {
 import { fetchWithAuth } from "@/services/auth";
 import type { LoteProd } from "@/features/produccion/types";
 
+function dateToday(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function dateMonthAgo(): string {
+  const d = new Date()
+  d.setMonth(d.getMonth() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
 interface BarEntry {
   label: string;
   quantity: number;
@@ -89,7 +99,7 @@ export function SuppliesBarChart() {
   useEffect(() => {
     Promise.all([
       fetchWithAuth("/api/v1/inventory/supplies/stats/").then(r => r.ok ? r.json() : Promise.reject()),
-      fetchWithAuth("/api/v1/production/batches/").then(r => r.ok ? r.json() : Promise.reject()),
+      fetchWithAuth(`/api/v1/production/batches/?date__gte=${dateMonthAgo()}&date__lte=${dateToday()}`).then(r => r.ok ? r.json() : Promise.reject()),
     ])
       .then(([stats, batchesRaw]) => {
         const formatted: BarEntry[] = (stats.categories as string[]).map(

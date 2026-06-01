@@ -20,30 +20,6 @@ export const tourService = {
       position: 'right',
     },
     {
-      element: 'a[href="/dashboard"]',
-      title: 'Panel Central',
-      intro: 'Aquí ves el resumen ejecutivo de tu finca: animales, producción, inventario y alertas en tiempo real.',
-      position: 'right',
-    },
-    {
-      element: '[data-tour="kpi-animales"]',
-      title: 'Animales activos',
-      intro: 'Total de animales con buena salud en tu hato. Haz clic para ver el listado completo.',
-      position: 'bottom',
-    },
-    {
-      element: '[data-tour="kpi-produccion"]',
-      title: 'Producción mensual',
-      intro: 'Volumen total registrado este mes comparado con el mes anterior.',
-      position: 'bottom',
-    },
-    {
-      element: '[data-tour="kpi-alertas"]',
-      title: 'Alertas de stock',
-      intro: 'Insumos que están en nivel crítico y necesitan reorden urgente.',
-      position: 'bottom',
-    },
-    {
       element: 'a[href="/animales"]',
       title: 'Módulo Animales',
       intro: 'Registra, edita y consulta cada animal de tu finca con código, raza, peso y estado sanitario.',
