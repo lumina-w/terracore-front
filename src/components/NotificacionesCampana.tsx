@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react'
 import { Bell, X, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
-import { fetchWithAuth } from '@/services/auth'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 import { NotificationDetailModal } from './NotificationDetailModal'
 
@@ -88,26 +87,11 @@ export function NotificacionesCampana() {
   const [open, setOpen]     = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
-  const [myActors, setMyActors] = useState<Set<string>>(new Set())
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    fetchWithAuth('/api/v1/auth/users/me/')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (!data) return
-        const ids = new Set<string>()
-        if (data.username)  ids.add(data.username)
-        if (data.full_name) ids.add(data.full_name)
-        setMyActors(ids)
-      })
-      .catch(() => {})
-  }, [])
-
   const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
   const sorted = [...notifications]
-    .filter(n => !n.actor || !myActors.has(n.actor))
     .sort((a, b) => {
       const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
       if (pd !== 0) return pd

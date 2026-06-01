@@ -253,10 +253,11 @@ export function SuppliesBarChart() {
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
                 <XAxis dataKey="label" tick={false} axisLine={false} tickLine={false} />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "#5A615C" }}
+                  tick={{ fontSize: 11, fill: "#5A615C", dx: 4 }}
                   axisLine={false}
                   tickLine={false}
-                  width={40}
+                  width={72}
+                  tickFormatter={(v: number) => v.toLocaleString('es-CO')}
                 />
                 <Tooltip content={<BarTooltip />} cursor={{ fill: "rgba(0,0,0,0.04)" }} />
                 <Bar dataKey="quantity" radius={[4, 4, 0, 0]}>
