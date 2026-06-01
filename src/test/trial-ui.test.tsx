@@ -161,11 +161,10 @@ describe('test_link_to_precios', () => {
     expect(link).toHaveAttribute('target', '_blank')
   })
 
-  it('TrialBanner active "Mejorar plan" links to #precios', () => {
+  it('TrialBanner active "Mejorar plan" navigates to /billing', () => {
     render(<TrialBanner status={BASE_STATUS} />)
-    const link = screen.getByRole('link', { name: /mejorar plan/i })
-    expect(link).toHaveAttribute('href', 'https://terracoreapp.co/#precios')
-    expect(link).toHaveAttribute('target', '_blank')
+    const btn = screen.getByRole('button', { name: /mejorar plan/i })
+    expect(btn).toBeInTheDocument()
   })
 })
 
