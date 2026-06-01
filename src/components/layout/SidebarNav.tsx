@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/context/auth-context";
 import { logoutUser, getAuthHeader } from "@/services/auth";
-import { useModuleAccess } from "@/hooks/useModuleAccess";
+import { type ModuleAccess } from "@/hooks/useModuleAccess";
 
 interface NavItem {
   key: string;
@@ -113,6 +113,7 @@ export interface SidebarNavProps {
   expanded?: boolean;
   onToggleExpanded?: () => void;
   onProfileClick?: () => void;
+  moduleAccess: ModuleAccess;
 }
 
 export function SidebarNav({
@@ -121,6 +122,7 @@ export function SidebarNav({
   onMobileClose: _onMobileClose,
   expanded = true,
   onProfileClick,
+  moduleAccess,
 }: SidebarNavProps) {
   const [me, setMe] = useState<{
     full_name: string;
@@ -143,7 +145,6 @@ export function SidebarNav({
   const initials = displayName ? getInitials(displayName) : "?";
 
   const userRole = getRoleFromToken();
-  const moduleAccess = useModuleAccess();
   const { logout } = useAuth();
   async function handleLogout() {
     await logoutUser();

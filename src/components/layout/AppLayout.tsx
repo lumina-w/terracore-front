@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
 import { ProfileModal } from "@/components/shared/ProfileModal";
 import { useTenantStatus } from "@/hooks/useTenantStatus";
+import { type ModuleAccess } from "@/hooks/useModuleAccess";
 import { TrialBanner } from "@/components/shared/TrialBanner";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,23 @@ export function AppLayout({
     return () => window.removeEventListener('tc:open-profile', handler)
   }, [])
   const tenantStatus = useTenantStatus();
+
+  const moduleAccess = useMemo((): ModuleAccess => {
+    if (!tenantStatus) return {
+      animals: true, supplies: true, healthAnimals: true, production: true,
+      dashboard: true, tools: true, finance: true, csvImport: true,
+    }
+    const plan = tenantStatus.plan
+    const isProfOrEnterprise = ['PROFESIONAL', 'ENTERPRISE'].includes(plan)
+    return {
+      animals: true, supplies: true, healthAnimals: true, production: true,
+      dashboard: true,
+      tools: isProfOrEnterprise && !tenantStatus.is_trial,
+      finance: isProfOrEnterprise,
+      csvImport: isProfOrEnterprise && !tenantStatus.is_trial,
+    }
+  }, [tenantStatus])
+
   const [activateOpen, setActivateOpen] = useState(false);
   const [expanded, setExpanded] = useState(() => {
     if (typeof window === 'undefined') return true
@@ -73,6 +91,7 @@ export function AppLayout({
         expanded={expanded}
         onToggleExpanded={toggleExpanded}
         onProfileClick={() => setProfileOpen(true)}
+        moduleAccess={moduleAccess}
       />
 
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">

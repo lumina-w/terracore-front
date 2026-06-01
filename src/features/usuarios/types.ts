@@ -8,6 +8,7 @@ export type BackendUser = {
   position?: string
   documento?: string
   company_direction?: string
+  direccion?: string
   farm_name?: string
   nit?: string
   avatar?: string | null

@@ -29,7 +29,7 @@ export function fromBackend(b: BackendUser): Usuario {
     telefono:          b.phone,
     position:          normalizePosition(b.position),
     documento:         b.documento ?? '',
-    company_direction: b.company_direction ?? '',
+    company_direction: b.company_direction || b.direccion || '',
     farm_name:         b.farm_name ?? '',
     nit:               b.nit ?? '',
     avatar:            b.avatar ?? null,
@@ -65,7 +65,7 @@ export async function getMe(): Promise<Usuario> {
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   const body: UpdateMePayload = {}
   if (payload.position          !== undefined) body.position          = payload.position.trim()
-  if (payload.company_direction !== undefined) body.company_direction = payload.company_direction
+  if (payload.company_direction !== undefined) body.direccion = payload.company_direction
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -95,7 +95,7 @@ export async function inviteUsuario(u: Usuario): Promise<{ user: Usuario; temp_p
       phone:      u.telefono,
       position:          (u.position ?? '').trim(),
       documento:         u.documento ?? '',
-      company_direction: u.company_direction ?? '',
+      direccion: u.company_direction ?? '',
     }),
   })
   if (!res.ok) await throwApiError(res)

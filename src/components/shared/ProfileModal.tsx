@@ -129,7 +129,7 @@ export function ProfileModal({
           correo:            u.email ?? "",
           rol:               ROLE_LABEL[u.role] ?? u.role ?? "",
           position:          u.position ?? "",
-          company_direction: u.company_direction ?? "",
+          company_direction: u.company_direction || u.direccion || "",
         };
         setP(mapped);
         setInitialProfile({ ...mapped });

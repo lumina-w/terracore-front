@@ -34,10 +34,11 @@ export function RecentActivity() {
   useEffect(() => {
     fetchWithAuth("/api/v1/notificaciones/?global=true")
       .then((res) => {
-        if (!res.ok) throw new Error();
+        if (!res.ok) return null;
         return res.json();
       })
       .then((data) => {
+        if (!data) return;
         const all: AppNotification[] = Array.isArray(data)
           ? data
           : (Array.isArray(data?.notifications) ? data.notifications : []);
