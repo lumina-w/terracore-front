@@ -289,6 +289,7 @@ export function ProfileModal({
                     placeholder="Capataz, Veterinario…"
                     value={profile.position}
                     onChange={(e) => setF("position", e.target.value)}
+                    disabled={!isAdmin}
                   />
                 </Field>
                 <Field label="Correo electrónico">
@@ -300,6 +301,7 @@ export function ProfileModal({
                     placeholder="+57 300 000 0000"
                     value={profile.phone}
                     onChange={(e) => setF("phone", e.target.value)}
+                    disabled={!isAdmin}
                   />
                 </Field>
                 <Field label="Documento de identidad">
@@ -355,6 +357,7 @@ export function ProfileModal({
                     placeholder="Hacienda El Encanto"
                     value={profile.farm_name}
                     onChange={(e) => setF("farm_name", e.target.value)}
+                    disabled={!isAdmin}
                   />
                 </Field>
                 <Field label="NIT">
@@ -363,6 +366,7 @@ export function ProfileModal({
                     placeholder="900.000.000-0"
                     value={profile.nit}
                     onChange={(e) => setF("nit", e.target.value)}
+                    disabled={!isAdmin}
                   />
                 </Field>
                 <div className="col-span-2">
@@ -372,6 +376,7 @@ export function ProfileModal({
                       placeholder="Calle, ciudad, departamento"
                       value={profile.company_direction}
                       onChange={(e) => setF("company_direction", e.target.value)}
+                      disabled={!isAdmin}
                     />
                   </Field>
                 </div>
