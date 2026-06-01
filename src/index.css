@@ -232,6 +232,7 @@ aside {
 /* ── Intro.js tour — TerraCore theme ───────────────────── */
 @import 'intro.js/introjs.css';
 
+/* ── Tour tooltip ────────────────────────────────────────────── */
 .tc-tour-tooltip.introjs-tooltip {
   background-color: #1B4332;
   color: #F9F7F4;
@@ -240,31 +241,63 @@ aside {
   font-family: 'Inter', sans-serif;
   font-size: 14px;
   line-height: 1.55;
+  min-width: 280px;
   max-width: 320px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-  padding: 20px 24px;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Header: title only (skip is moved out by JS) */
+.tc-tour-tooltip .introjs-tooltip-header {
+  padding: 20px 20px 0;
 }
 
 .tc-tour-tooltip .introjs-tooltip-title {
   color: #ffffff;
   font-size: 15px;
   font-weight: 700;
-  margin-bottom: 8px;
+  width: 100%;
 }
 
+/* Body text */
 .tc-tour-tooltip .introjs-tooltiptext {
-  color: rgba(249, 247, 244, 0.9);
+  color: rgba(249, 247, 244, 0.88);
+  padding: 8px 20px 0;
+  font-size: 13.5px;
 }
 
+/* Bullets */
+.tc-tour-tooltip .introjs-bullets {
+  padding: 10px 20px 0;
+}
+
+.tc-tour-tooltip .introjs-bullets ul li a {
+  background: rgba(249, 247, 244, 0.3);
+}
+
+.tc-tour-tooltip .introjs-bullets ul li a.active,
+.tc-tour-tooltip .introjs-bullets ul li a:hover {
+  background: #D97706;
+}
+
+/* Buttons row: 3 centered */
 .tc-tour-tooltip .introjs-tooltipbuttons {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 14px;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  display: flex;
+  justify-content: center;
   gap: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 14px 20px 18px;
+  margin-top: 14px;
+  white-space: normal;
 }
 
+/* Base button — reset inline + float from introjs defaults */
 .tc-tour-tooltip .introjs-button {
+  display: block;
+  float: none;
+  box-sizing: border-box;
+  min-width: 80px;
   background-color: #D97706;
   color: #ffffff;
   border: none;
@@ -272,21 +305,25 @@ aside {
   font-family: 'Inter', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 8px 6px;
   cursor: pointer;
   text-shadow: none;
   text-align: center;
-  transition: background-color 120ms ease;
+  text-decoration: none;
+  line-height: 1.3;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .tc-tour-tooltip .introjs-button:hover {
   background-color: #B36110;
+  color: #ffffff;
 }
 
+/* Anterior: ghost */
 .tc-tour-tooltip .introjs-prevbutton {
   background-color: transparent;
   color: rgba(249, 247, 244, 0.7);
-  border: 1px solid rgba(249, 247, 244, 0.25);
+  border: 1px solid rgba(249, 247, 244, 0.22);
 }
 
 .tc-tour-tooltip .introjs-prevbutton:hover {
@@ -294,21 +331,38 @@ aside {
   color: #F9F7F4;
 }
 
-/* skip moved into tooltipbuttons by JS — style as ghost button */
+/* Disabled prev (first step) — keep grid slot but invisible */
+.tc-tour-tooltip .introjs-disabled,
+.tc-tour-tooltip .introjs-disabled:hover {
+  background-color: transparent;
+  border-color: transparent;
+  color: transparent;
+  cursor: default;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+/* Skip button (moved into grid by JS) — reset absolute defaults */
 .tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton {
   position: static;
   top: auto;
   right: auto;
+  min-width: 80px;
+  height: auto;
+  line-height: 1.3;
+  display: block;
+  float: none;
   background-color: transparent;
   color: rgba(249, 247, 244, 0.55);
   font-family: 'Inter', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid rgba(249, 247, 244, 0.25);
+  border: 1px solid rgba(249, 247, 244, 0.22);
   border-radius: 6px;
-  padding: 7px 14px;
+  padding: 8px 6px;
   text-align: center;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -317,7 +371,7 @@ aside {
   color: #F9F7F4;
 }
 
-/* hide skip if still in header (fallback for first frame) */
+/* Hide skip while still in header (before JS moves it) */
 .tc-tour-tooltip .introjs-tooltip-header .introjs-skipbutton {
   display: none;
 }

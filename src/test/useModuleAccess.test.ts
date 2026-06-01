@@ -11,11 +11,14 @@ import type { TenantStatus } from '@/hooks/useTenantStatus'
 
 const BASE: TenantStatus = {
   plan: 'SEMILLA',
+  billing_status: 'active',
   is_trial: false,
   trial_ends_at: null,
   trial_expired: false,
   days_remaining: null,
   active: true,
+  has_payment_method: true,
+  next_billing_date: null,
 }
 
 describe('useModuleAccess', () => {

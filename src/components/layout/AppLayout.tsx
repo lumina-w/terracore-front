@@ -3,9 +3,11 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
 import { ProfileModal } from "@/components/shared/ProfileModal";
-import { useTenantStatus } from "@/hooks/useTenantStatus";
+import { useBilling } from "@/hooks/useBilling";
 import { type ModuleAccess } from "@/hooks/useModuleAccess";
 import { TrialBanner } from "@/components/shared/TrialBanner";
+import { BillingTrialBanner } from "@/components/billing/TrialBanner";
+import { BlockedScreen } from "@/components/billing/BlockedScreen";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
@@ -43,7 +45,7 @@ export function AppLayout({
     window.addEventListener('tc:open-profile', handler)
     return () => window.removeEventListener('tc:open-profile', handler)
   }, [])
-  const tenantStatus = useTenantStatus();
+  const { data: tenantStatus } = useBilling();
 
   const moduleAccess = useMemo((): ModuleAccess => {
     if (!tenantStatus) return {
@@ -133,6 +135,33 @@ export function AppLayout({
 
         {isAdmin && tenantStatus && (
           <TrialBanner status={tenantStatus} />
+        )}
+        {isAdmin && tenantStatus?.is_trial &&
+          (tenantStatus.days_remaining ?? 0) <= 7 &&
+          !tenantStatus.trial_expired && (
+          <BillingTrialBanner daysRemaining={tenantStatus.days_remaining ?? 0} />
+        )}
+
+        {isAdmin && tenantStatus?.billing_status === 'past_due' && (
+          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-sm text-red-900">
+            <Icon name="credit-card" size={15} strokeWidth={1.75} className="shrink-0 text-red-600" />
+            <span className="flex-1">Tu último cobro falló. Tienes acceso de solo lectura hasta que actualices tu tarjeta.</span>
+            <a href="/billing" className="font-semibold underline underline-offset-2 shrink-0">Actualizar tarjeta →</a>
+          </div>
+        )}
+
+        {isAdmin && tenantStatus?.billing_status === 'trial' && !tenantStatus.has_payment_method && !tenantStatus.trial_ends_at && (
+          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-sm text-blue-900">
+            <Icon name="credit-card" size={15} strokeWidth={1.75} className="shrink-0 text-blue-600" />
+            <span className="flex-1">Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.</span>
+            <a href="/billing" className="font-semibold underline underline-offset-2 shrink-0">Agregar tarjeta →</a>
+          </div>
+        )}
+
+        {isAdmin && tenantStatus && (
+          tenantStatus.billing_status === 'cancelled' || !tenantStatus.active
+        ) && !tenantStatus.trial_expired && (
+          <BlockedScreen />
         )}
 
         <main className={`flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}>

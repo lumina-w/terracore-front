@@ -13,6 +13,7 @@ import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
+import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -535,11 +536,12 @@ const fmtCOP = (v?: number | null) =>
 function HerramientasContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv } = useModuleAccess()
-  const { isBlocked } = useTrialGuard()
+  const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
+  const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
-  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
   const [query, setQuery]             = useState('')
@@ -663,6 +665,7 @@ function HerramientasContent() {
             disabled={filtered.length === 0 || exportBusy}
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
+              if (isReadOnly) { setPastDueModal(true); return }
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
               if (!isAdmin) {
                 setExportBusy(true)
@@ -950,6 +953,7 @@ function HerramientasContent() {
       , document.body)}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
       {showExportReq && (
         <ExportRequestModal
           module="herramientas"

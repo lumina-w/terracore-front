@@ -286,6 +286,7 @@ export function LoginPage() {
   const [signupShowPassword, setSignupShowPassword] = useState(false)
   const [signupAcceptTerms, setSignupAcceptTerms] = useState(false)
   const [licenseCode, setLicenseCode] = useState('')
+  const [referralCode, setReferralCode] = useState('')
   const [phone, setPhone] = useState('')
   const [position, setPosition] = useState('')
   const [documento, setDocumento] = useState('')
@@ -376,6 +377,7 @@ export function LoginPage() {
         company_direction,
         nit,
         nombreLegal,
+        referralCode,
       )
       setConfirmationEmail(signupEmail)
       setAwaitingConfirmation(true)
@@ -423,7 +425,7 @@ export function LoginPage() {
     setResendSuccess(null)
     setResending(true)
     try {
-      const res = await fetch('/api/v1/auth/reenviar-confirmacion/', {
+      const res = await fetch('/api/v1/auth/resend-confirmation/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: confirmationEmail }),
@@ -1371,6 +1373,16 @@ export function LoginPage() {
                               <p className="text-[11.5px] text-white/45 mt-1">
                                 Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
                               </p>
+                            </DarkField>
+
+                            <DarkField label="Código de referido (opcional)" required={false}>
+                              <Input
+                                type="text"
+                                placeholder="Ej: DANI"
+                                value={referralCode}
+                                onChange={(e) => setReferralCode(e.target.value)}
+                                className={DARK_INPUT}
+                              />
                             </DarkField>
 
                             <Checkbox

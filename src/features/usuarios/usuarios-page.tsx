@@ -12,6 +12,7 @@ import { useUsuarios } from "@/hooks/useUsuarios";
 import { sendResetPassword } from "@/features/usuarios/usuariosService";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
+import { PastDueModal } from "@/components/shared/PastDueModal";
 import { useRole } from "@/hooks/useRole";
 import { useTenantStatus } from "@/hooks/useTenantStatus";
 
@@ -1307,15 +1308,14 @@ function CredentialsReveal({
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
   const { isAdmin } = useRole();
-  const { isBlocked } = useTrialGuard();
+  const { isBlocked, isReadOnly } = useTrialGuard();
   const planStatus = useTenantStatus();
   const noColaborador = !!(planStatus?.is_trial || planStatus?.plan === 'semilla');
   const [blockModal, setBlockModal] = useState(false);
+  const [pastDueModal, setPastDueModal] = useState(false);
   const guard = (action: () => void) => {
-    if (isBlocked) {
-      setBlockModal(true);
-      return;
-    }
+    if (isBlocked) { setBlockModal(true); return; }
+    if (isReadOnly) { setPastDueModal(true); return; }
     action();
   };
   const {
@@ -2097,6 +2097,7 @@ function UsuariosContent() {
         )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
 
       {/* Toast */}
       {toast && (

@@ -21,6 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/useRole";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
+import { PastDueModal } from "@/components/shared/PastDueModal";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 import { CalendarioVacunaciones } from "@/components/SaludAnimal/CalendarioVacunaciones";
 
@@ -1874,9 +1875,10 @@ function VacunaForm({
 function SaludContent() {
   const { isAdmin, canWrite, canDelete } = useRole();
   const currentUserId = getCurrentUserUuid();
-  const { isBlocked } = useTrialGuard();
+  const { isBlocked, isReadOnly } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
-  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
+  const [pastDueModal, setPastDueModal] = useState(false);
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const {
     vacunas: data,
     vets,
@@ -2126,6 +2128,7 @@ function SaludContent() {
       , document.body)}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
 
       {/* ── Detail modal ──────────────────────────────────────────────── */}
       {detailAnimal && (() => {

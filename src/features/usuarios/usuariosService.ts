@@ -63,8 +63,8 @@ export async function getMe(): Promise<Usuario> {
 }
 
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
-  const body: UpdateMePayload = {}
-  if (payload.position          !== undefined) body.position          = payload.position.trim()
+  const body: Record<string, string> = {}
+  if (payload.position          !== undefined) body.position  = payload.position.trim()
   if (payload.company_direction !== undefined) body.direccion = payload.company_direction
   const res = await fetchWithAuth(`${BASE}/me/`, {
     method: 'PATCH',

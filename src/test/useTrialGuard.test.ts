@@ -11,11 +11,14 @@ import { useTenantStatus } from '@/hooks/useTenantStatus'
 
 const BASE: TenantStatus = {
   plan: 'trial',
+  billing_status: 'trial',
   is_trial: true,
   trial_ends_at: null,
   trial_expired: false,
   days_remaining: 10,
   active: false,
+  has_payment_method: false,
+  next_billing_date: null,
 }
 
 describe('useTrialGuard', () => {

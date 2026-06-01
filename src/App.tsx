@@ -20,6 +20,7 @@ const AcceptInvitationPage    = React.lazy(() => import('./features/auth/AcceptI
 const ChangePasswordPage      = React.lazy(() => import('./features/auth/ChangePasswordPage').then(m => ({ default: m.ChangePasswordPage })));
 const NotificationsPage = React.lazy(() => import('@/features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
+const BillingPage      = React.lazy(() => import('@/features/billing/billing-page').then(m => ({ default: m.BillingPage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token, authReady, mustChangePassword } = useAuth();
@@ -134,6 +135,14 @@ export default function App() {
                 <PlanRoute requiredModule="finance">
                   <FinancePage />
                 </PlanRoute>
+              }
+            />
+            <Route
+              path="/billing"
+              element={
+                <ProtectedRoute>
+                  <BillingPage />
+                </ProtectedRoute>
               }
             />
             <Route path="*" element={<NotFound />} />

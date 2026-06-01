@@ -294,7 +294,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
   const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
 
   useEffect(() => {
-    fetchWithAuth(`/api/v1/notificaciones/${initial.id}/`)
+    fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data) {

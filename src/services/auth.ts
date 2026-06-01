@@ -64,6 +64,7 @@ export async function registerUser(
   company_direction = '',
   nit = '',
   nombreLegal = '',
+  referralCode = '',
 ): Promise<{ detail: string }> {
   let res: Response;
   try {
@@ -73,13 +74,14 @@ export async function registerUser(
       password,
       farm_name: farmName,
     }
-    if (phone)              body.phone         = phone
-    if (position)           body.position           = position
-    if (documento)          body.documento          = documento
-    if (company_direction)  body.company_direction  = company_direction
-    if (nit)                body.nit           = nit
-    if (nombreLegal)        body.nombre_legal  = nombreLegal
-    if (licenseCode.trim()) body.license_code  = licenseCode.trim().toUpperCase()
+    if (phone)               body.phone             = phone
+    if (position)            body.position          = position
+    if (documento)           body.documento         = documento
+    if (company_direction)   body.company_direction = company_direction
+    if (nit)                 body.nit               = nit
+    if (nombreLegal)         body.nombre_legal      = nombreLegal
+    if (licenseCode.trim())  body.license_code      = licenseCode.trim().toUpperCase()
+    if (referralCode.trim()) body.referral_code     = referralCode.trim().toUpperCase()
     res = await fetch(`${BASE_URL}/auth/register/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -111,7 +111,7 @@ export function ProfileModal({
   })();
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/facturacion/estado/")
+    fetchWithAuth("/api/v1/billing/status/")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setPlanStatus(data);

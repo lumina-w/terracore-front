@@ -23,6 +23,7 @@ import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
+import { PastDueModal } from '@/components/shared/PastDueModal'
 import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards'
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
@@ -1286,11 +1287,12 @@ const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('
 function InsumosContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv } = useModuleAccess()
-  const { isBlocked } = useTrialGuard()
+  const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
+  const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
-  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } action() }
+  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete, patchNote } = useInsumos()
   const [activeTab, setActiveTab]     = useState<'inventario' | 'movimientos'>('inventario')
@@ -1514,6 +1516,7 @@ function InsumosContent() {
             disabled={filtered.length === 0 || exportBusy}
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
+              if (isReadOnly) { setPastDueModal(true); return }
               if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
               if (!isAdmin) {
                 setExportBusy(true)
@@ -2000,6 +2003,7 @@ function InsumosContent() {
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
+      {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
       {showExportReq && (
         <ExportRequestModal
           module="insumos"

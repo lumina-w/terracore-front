@@ -32,7 +32,7 @@ export function RecentActivity() {
   const [error, setError]   = useState(false);
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/notificaciones/?global=true")
+    fetchWithAuth("/api/v1/notifications/?global=true")
       .then((res) => {
         if (!res.ok) return null;
         return res.json();

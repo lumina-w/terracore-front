@@ -1,9 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
-
-const PRECIOS_URL = 'https://terracoreapp.co/#precios'
 
 interface Props {
   status: TenantStatus
@@ -12,6 +11,7 @@ interface Props {
 
 export function TrialBanner({ status }: Props) {
   const [dismissed, setDismissed] = useState(false)
+  const navigate = useNavigate()
 
   if (!status.is_trial) return null
 
@@ -25,14 +25,13 @@ export function TrialBanner({ status }: Props) {
             Te recomendamos: <strong>PROFESIONAL</strong>
           </span>
         </div>
-        <a
-          href={PRECIOS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => navigate('/billing')}
           className="text-xs font-semibold underline underline-offset-2 hover:no-underline shrink-0 cursor-pointer"
         >
-          Ver planes ($) →
-        </a>
+          Ir a Suscripción →
+        </button>
       </div>
     )
   }
@@ -58,14 +57,13 @@ export function TrialBanner({ status }: Props) {
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <a
-          href={PRECIOS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => navigate('/billing')}
           className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
         >
           Mejorar plan →
-        </a>
+        </button>
         {!isUrgent && (
           <button
             onClick={() => setDismissed(true)}

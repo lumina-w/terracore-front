@@ -18,7 +18,7 @@ export function useNotifications() {
 
   const fetch_ = useCallback(async () => {
     try {
-      const res = await fetchWithAuth('/api/v1/notificaciones/')
+      const res = await fetchWithAuth('/api/v1/notifications/')
       if (!res.ok) return
       const data = await res.json()
       const notifs: AppNotification[] = Array.isArray(data)
@@ -34,9 +34,9 @@ export function useNotifications() {
   const markRead = useCallback(async (ids?: string[]) => {
     try {
       if (ids && ids.length === 1) {
-        await fetchWithAuth(`/api/v1/notificaciones/${ids[0]}/marcar-leida/`, { method: 'PATCH' })
+        await fetchWithAuth(`/api/v1/notifications/${ids[0]}/`, { method: 'PATCH' })
       } else {
-        await fetchWithAuth('/api/v1/notificaciones/marcar-leidas/', {
+        await fetchWithAuth('/api/v1/notifications/read/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(ids ? { ids } : {}),
