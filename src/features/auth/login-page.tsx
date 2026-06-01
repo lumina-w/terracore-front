@@ -1371,7 +1371,7 @@ export function LoginPage() {
                                 className={DARK_INPUT}
                               />
                               <p className="text-[11.5px] text-white/45 mt-1">
-                                Sin código comenzás con 30 días de prueba gratis en el plan Semilla.
+                                Sin código comenzás con 14 días de prueba gratis en el plan Semilla.
                               </p>
                             </DarkField>
 
