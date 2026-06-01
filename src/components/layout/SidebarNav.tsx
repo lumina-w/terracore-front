@@ -61,7 +61,7 @@ const navGroups: NavGroup[] = [
     items: [
       {
         key: "dashboard",
-        label: "Dashboard",
+        label: "Panel Central",
         icon: "layout-dashboard",
         href: "/dashboard",
       },

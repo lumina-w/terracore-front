@@ -245,7 +245,10 @@ export function ProfileModal({
                 <div className="text-center">
                   <p className="font-semibold text-foreground text-sm">{profile.nombre || "—"}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{profile.correo || "—"}</p>
-                  {profile.rol && <RoleBadge role={profile.rol} />}
+                  {profile.position && (
+                    <p className="text-xs text-muted-foreground mt-0.5">{profile.position}</p>
+                  )}
+                  {profile.rol && <div className="mt-1"><RoleBadge role={profile.rol} /></div>}
                 </div>
               </div>
 
@@ -259,12 +262,13 @@ export function ProfileModal({
                       <span
                         className={cn(
                           "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border",
-                          planStatus.plan === "semilla"     && "bg-success-100 text-success-foreground border-success-300",
-                          planStatus.plan === "profesional" && "bg-primary-100 text-primary-800 border-primary-200",
-                          planStatus.plan === "enterprise"  && "bg-orange-100 text-orange-700 border-orange-300",
+                          planStatus.is_trial                && "bg-blue-100 text-blue-700 border-blue-200",
+                          !planStatus.is_trial && planStatus.plan === "semilla"     && "bg-success-100 text-success-foreground border-success-300",
+                          !planStatus.is_trial && planStatus.plan === "profesional" && "bg-primary-100 text-primary-800 border-primary-200",
+                          !planStatus.is_trial && planStatus.plan === "enterprise"  && "bg-orange-100 text-orange-700 border-orange-300",
                         )}
                       >
-                        {planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
+                        {planStatus.is_trial ? "Trial" : planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
                       </span>
                       {planStatus.is_trial && (
                         <span className="ml-2 text-xs text-muted-foreground">· Prueba gratuita</span>

@@ -20,10 +20,10 @@ export const tourService = {
       position: 'right',
     },
     {
-      element: 'h1',
+      element: 'a[href="/dashboard"]',
       title: 'Panel Central',
       intro: 'Aquí ves el resumen ejecutivo de tu finca: animales, producción, inventario y alertas en tiempo real.',
-      position: 'bottom',
+      position: 'right',
     },
     {
       element: '[data-tour="kpi-animales"]',

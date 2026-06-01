@@ -19,8 +19,8 @@ export function useTour() {
 
     instance.setOptions({
       steps,
-      nextLabel: 'Siguiente →',
-      prevLabel: '← Anterior',
+      nextLabel: 'Siguiente',
+      prevLabel: 'Anterior',
       doneLabel: '¡Empezar!',
       skipLabel: 'Saltar tour',
       tooltipClass: 'tc-tour-tooltip',
@@ -34,10 +34,20 @@ export function useTour() {
       autoPosition: true,
     })
 
+    const moveSkipBtn = () => {
+      const skip = document.querySelector('.tc-tour-tooltip .introjs-skipbutton') as HTMLElement | null
+      const buttons = document.querySelector('.tc-tour-tooltip .introjs-tooltipbuttons') as HTMLElement | null
+      if (skip && buttons && skip.parentElement !== buttons) {
+        buttons.insertBefore(skip, buttons.firstChild)
+      }
+    }
+
+    instance.onafterchange(moveSkipBtn)
     instance.oncomplete(() => tourService.markTourSeen())
     instance.onexit(() => tourService.markTourSeen())
 
     instance.start()
+    requestAnimationFrame(moveSkipBtn)
   }, [])
 
   const resetAndStart = useCallback(() => {
