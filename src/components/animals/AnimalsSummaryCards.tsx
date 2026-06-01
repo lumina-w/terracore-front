@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import type { BackendVaccineRecord, VacunaRecord } from "@/features/salud-animal/types";
 import { fromBackend } from "@/features/salud-animal/saludService";
 import { fetchWithAuth } from "@/services/auth";
+import type { Animal } from "@/features/animales/types";
 
 const TIPOS = ["bovino","porcino","ovino","caprino","equino","avicola","otro"] as const;
 const TIPOS_LABEL: Record<string, string> = {
@@ -74,32 +75,40 @@ function SkeletonCard({ bg, border, rowCls }: { bg: string; border: string; rowC
   );
 }
 
+const TIPO_KEY: Record<string, string> = {
+  'Bovino': 'bovino', 'Porcino': 'porcino', 'Ovino': 'ovino',
+  'Caprino': 'caprino', 'Equino': 'equino', 'Avícola': 'avicola', 'Otro': 'otro',
+};
+const SALUD_KEY: Record<string, string> = {
+  'Saludable': 'sano', 'Enfermo': 'enfermo', 'En tratamiento': 'en_tratamiento',
+  'Cuarentena': 'cuarentena', 'Fallecido': 'fallecido',
+};
+
 export interface AnimalsSummaryCardsProps {
   totalAnimals?: number;
   animalsLoading: boolean;
   refreshTrigger?: number;
   filterQuery?: string;
+  animals?: Animal[];
 }
 
-export function AnimalsSummaryCards({ totalAnimals, animalsLoading, refreshTrigger, filterQuery }: AnimalsSummaryCardsProps) {
+export function AnimalsSummaryCards({ totalAnimals, animalsLoading, refreshTrigger, animals }: AnimalsSummaryCardsProps) {
   const [open, setOpen] = useState(true);
-  const [stats, setStats] = useState<StatsResponse | null>(null);
-  const [statsLoading, setStatsLoading] = useState(true);
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([]);
   const [vacLoading, setVacLoading] = useState(true);
 
-  useEffect(() => {
-    setStatsLoading(true);
-    const params = new URLSearchParams(filterQuery ?? "");
-    params.delete("page");
-    params.delete("page_size");
-    params.delete("ordering");
-    fetchWithAuth(`/api/v1/animals/stats/?${params.toString()}`)
-      .then(r => r.ok ? r.json() : null)
-      .then((d: StatsResponse | null) => setStats(d))
-      .catch(() => setStats(null))
-      .finally(() => setStatsLoading(false));
-  }, [refreshTrigger, filterQuery]);
+  const stats = useMemo<StatsResponse | null>(() => {
+    if (!animals) return null;
+    const by_type: Record<string, number> = {};
+    const by_health: Record<string, number> = {};
+    for (const a of animals) {
+      const tk = TIPO_KEY[a.tipo] ?? 'otro';
+      const sk = SALUD_KEY[a.salud] ?? 'sano';
+      by_type[tk]   = (by_type[tk]   ?? 0) + 1;
+      by_health[sk] = (by_health[sk] ?? 0) + 1;
+    }
+    return { total: animals.length, by_type, by_health };
+  }, [animals]);
 
   useEffect(() => {
     setVacLoading(true);
@@ -115,7 +124,7 @@ export function AnimalsSummaryCards({ totalAnimals, animalsLoading, refreshTrigg
   }, [refreshTrigger]);
 
   const total = totalAnimals ?? stats?.total ?? 0;
-  const isLoading = animalsLoading || statsLoading;
+  const isLoading = animalsLoading;
 
   const upcoming = vaccines.filter(v => { const d = daysUntil(v.proxima); return d >= 0 && d <= 30; });
   const critical  = vaccines.filter(v => { const d = daysUntil(v.proxima); return d >= 0 && d < 5; });

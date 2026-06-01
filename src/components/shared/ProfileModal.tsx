@@ -135,7 +135,7 @@ export function ProfileModal({
           phone:             u.phone ?? "",
           position:          u.position ?? "",
           documento:         u.documento ?? "",
-          company_direction: u.company_direction || u.direccion || "",
+          company_direction: u.company_direction ?? "",
           nit:               u.nit ?? "",
           farm_name:         u.farm_name ?? "",
         };

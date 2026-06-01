@@ -29,7 +29,7 @@ export function fromBackend(b: BackendUser): Usuario {
     telefono:          b.phone,
     position:          normalizePosition(b.position),
     documento:         b.documento ?? '',
-    company_direction: b.company_direction || b.direccion || '',
+    company_direction: b.company_direction ?? '',
     farm_name:         b.farm_name ?? '',
     nit:               b.nit ?? '',
     avatar:            b.avatar ?? null,
@@ -68,7 +68,7 @@ export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   if (payload.phone             !== undefined) body.phone      = payload.phone.trim()
   if (payload.position          !== undefined) body.position   = payload.position.trim()
   if (payload.documento         !== undefined) body.documento  = payload.documento.trim()
-  if (payload.company_direction !== undefined) body.direccion  = payload.company_direction.trim()
+  if (payload.company_direction !== undefined) body.company_direction = payload.company_direction.trim()
   if (payload.nit               !== undefined) body.nit        = payload.nit.trim()
   if (payload.farm_name         !== undefined) body.farm_name  = payload.farm_name.trim()
   const res = await fetchWithAuth(`${BASE}/me/`, {

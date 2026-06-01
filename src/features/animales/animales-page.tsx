@@ -1985,7 +1985,7 @@ function AnimalesContent() {
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Registro y seguimiento del ganado de tu finca.</p>
         </div>
-        <AnimalsSummaryCards animalsLoading refreshTrigger={refreshTrigger} />
+        <AnimalsSummaryCards animalsLoading refreshTrigger={refreshTrigger} animals={[]} />
       </div>
     );
   if (fetchError)
@@ -2021,6 +2021,7 @@ function AnimalesContent() {
         animalsLoading={loading}
         refreshTrigger={refreshTrigger}
         filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter)}
+        animals={metaAnimals}
       />
 
       {/* ── Sticky search + table ──────────────────────────────────────── */}
