@@ -28,6 +28,22 @@ export default defineConfig({
         theme_color: '#1f2937',
         background_color: '#ffffff',
         lang: 'es',
+        screenshots: [
+          {
+            src: '/screenshot-mobile.png',
+            sizes: '390x844',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: 'TerraCore — Panel principal',
+          },
+          {
+            src: '/screenshot-desktop.png',
+            sizes: '1280x800',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: 'TerraCore — Dashboard',
+          },
+        ],
         icons: [
           {
             src: '/icon-192.png',
