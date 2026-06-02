@@ -15,6 +15,7 @@ export interface Herramienta {
   _uuid: string;
   id: string;
   nombre: string;
+  _dirty?: boolean;
   condicion: Condicion;
   ultimoMantenimiento: string;
   notas: string;

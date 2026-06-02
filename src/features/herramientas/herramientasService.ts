@@ -27,6 +27,7 @@ export function fromBackend(b: BackendTool): Herramienta {
     notas:               b.notes,
     purchase_cost:    b.purchase_cost    != null ? Number(b.purchase_cost)    : null,
     maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
+    _dirty:           (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 

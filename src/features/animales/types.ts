@@ -17,6 +17,7 @@ export type Animal = {
   _uuid: string;
   id: string;
   nombre: string;
+  _dirty?: boolean;
   tipo: 'Bovino' | 'Porcino' | 'Ovino' | 'Caprino' | 'Equino' | 'Avícola' | 'Otro';
   raza: string;
   nacimiento: string;

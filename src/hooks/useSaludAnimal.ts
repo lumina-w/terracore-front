@@ -1,78 +1,139 @@
-import { useState, useEffect, useCallback } from 'react'
-import type { VacunaRecord } from '@/features/salud-animal/types'
-import {
-  getVacunas,
-  createVacuna, updateVacuna, deleteVacuna,
-} from '@/features/salud-animal/saludService'
-import { getAuthHeader } from '@/services/auth'
-import type { Usuario } from '@/features/usuarios/types'
+import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types';
+import { fromBackend, toBackend } from '@/features/salud-animal/saludService';
+import { getAuthHeader, fetchWithAuth } from '@/services/auth';
+import type { Usuario } from '@/features/usuarios/types';
+import { db } from '@/lib/db';
+import { offlineMutation } from '@/lib/offlineMutation';
+import { useOnlineStatus } from './useOnlineStatus';
+
+const VETS_CACHE_KEY = 'terracore_vets_cache';
+
+function parseVetList(raw: unknown): Usuario[] {
+  const arr: Record<string, unknown>[] = Array.isArray(raw)
+    ? (raw as Record<string, unknown>[])
+    : (((raw as Record<string, unknown>)?.results as Record<string, unknown>[] | undefined) ?? []);
+  const list = arr.filter(u =>
+    String(u.position ?? '').trim().toLowerCase() === 'veterinario',
+  );
+  const roleMap: Record<string, Usuario['rol']> = {
+    admin: 'Administrador',
+    operator: 'Operario',
+    readonly: 'Colaborador',
+  };
+  return list.map(u => ({
+    _uuid:             String(u.id ?? ''),
+    id:                String(u.code ?? ''),
+    nombre:            String(u.full_name ?? ''),
+    rol:               roleMap[String(u.role ?? '')] ?? 'Operario',
+    correo:            String(u.email ?? ''),
+    telefono:          String(u.phone ?? ''),
+    position:          String(u.position ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
+    documento:         String(u.documento ?? ''),
+    company_direction: String(u.company_direction ?? ''),
+    farm_name:         String(u.farm_name ?? ''),
+    nit:               String(u.nit ?? ''),
+    avatar:            (u.avatar as string | null) ?? null,
+    activo:            Boolean(u.is_active ?? true),
+    ultimoAcceso:      String(u.last_login ?? ''),
+    ingreso:           String(u.date_joined ?? ''),
+  }));
+}
 
 export function useSaludAnimal() {
-  const [vacunas, setVacunas] = useState<VacunaRecord[]>([])
-  const [vets, setVets] = useState<Usuario[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const isOnline = useOnlineStatus();
+  const [vets, setVets] = useState<Usuario[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const rawRecords = useLiveQuery(
+    () => db.vaccine_records.filter(r => !r.deleted_at).toArray(),
+    [],
+  );
+
+  const vacunas = useMemo(
+    () => rawRecords
+      ? (rawRecords as unknown as BackendVaccineRecord[]).map(fromBackend)
+      : [] as VacunaRecord[],
+    [rawRecords],
+  );
+
+  const loading = rawRecords === undefined;
+
+  const loadVets = useCallback(async () => {
+    if (isOnline) {
+      try {
+        const raw = await fetch('/api/v1/auth/users/?position=veterinario', {
+          headers: getAuthHeader(),
+        }).then(r => r.ok ? r.json() : null);
+        if (raw) {
+          const mapped = parseVetList(raw);
+          localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped));
+          setVets(mapped);
+          return;
+        }
+      } catch { /* fall through to cache */ }
+    }
+    try {
+      const cached = localStorage.getItem(VETS_CACHE_KEY);
+      if (cached) setVets(JSON.parse(cached) as Usuario[]);
+    } catch { /* no vets available offline */ }
+  }, [isOnline]);
+
+  useEffect(() => {
+    loadVets().catch(() => {
+      setError('No se pudieron cargar los veterinarios');
+    });
+  }, [loadVets]);
 
   const refetch = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [vacunasData, vetsRaw] = await Promise.all([
-        getVacunas(),
-        fetch('/api/v1/auth/users/?position=veterinario', { headers: getAuthHeader() }).then(r => r.ok ? r.json() : []),
-      ])
-      const rawList: Record<string, unknown>[] = (Array.isArray(vetsRaw) ? vetsRaw : (vetsRaw?.results ?? []))
-        .filter((u: Record<string, unknown>) => String(u.position ?? '').trim().toLowerCase() === 'veterinario')
-      const roleMap: Record<string, Usuario['rol']> = { admin: 'Administrador', operator: 'Operario', readonly: 'Colaborador' }
-      const vetsData: Usuario[] = rawList.map(u => ({
-        _uuid: String(u.id ?? ''),
-        id: String(u.code ?? ''),
-        nombre: String(u.full_name ?? ''),
-        rol: roleMap[String(u.role ?? '')] ?? 'Operario',
-        correo: String(u.email ?? ''),
-        telefono: String(u.phone ?? ''),
-        position: String(u.position ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
-        documento: String(u.documento ?? ''),
-        company_direction: String(u.company_direction ?? ''),
-        farm_name: String(u.farm_name ?? ''),
-        nit: String(u.nit ?? ''),
-        avatar: (u.avatar as string | null) ?? null,
-        activo: Boolean(u.is_active ?? true),
-        ultimoAcceso: String(u.last_login ?? ''),
-        ingreso: String(u.date_joined ?? ''),
-      }))
-      setVacunas(vacunasData)
-      setVets(vetsData)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-      setVacunas([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => { refetch() }, [refetch])
+    await loadVets();
+  }, [loadVets]);
 
   const create = async (v: VacunaRecord) => {
-    await createVacuna(v)
-    await refetch()
-  }
+    const record_id = v._uuid || crypto.randomUUID();
+    const payload = toBackend(v) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'vaccine_records',
+      operation: 'create',
+      record_id,
+      payload: { ...payload, id: record_id },
+      apiCall: () => fetchWithAuth('/api/v1/health/vaccines/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const update = async (v: VacunaRecord, isAdmin = true) => {
-    await updateVacuna(v, isAdmin)
-    await refetch()
-  }
+    const payload = toBackend(v) as Record<string, unknown>;
+    if (!isAdmin) delete payload.responsible;
+    await offlineMutation({
+      model: 'vaccine_records',
+      operation: 'update',
+      record_id: v._uuid,
+      payload: { ...payload, id: v._uuid },
+      apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${v._uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const remove = async (uuid: string) => {
-    setVacunas(prev => prev.filter(v => v._uuid !== uuid))
-    try {
-      await deleteVacuna(uuid)
-      await refetch()
-    } catch (e) {
-      await refetch()
-      throw e
-    }
-  }
+    await offlineMutation({
+      model: 'vaccine_records',
+      operation: 'delete',
+      record_id: uuid,
+      payload: { id: uuid, deleted_at: new Date().toISOString() },
+      apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${uuid}/`, { method: 'DELETE' }),
+      isOnline,
+    });
+  };
 
-  return { vacunas, vets, loading, error, refetch, create, update, remove }
+  return { vacunas, vets, loading, error, refetch, create, update, remove };
 }

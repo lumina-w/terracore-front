@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Loader2, CloudUpload, CloudOff, CloudCheck } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
 import { ProfileModal } from "@/components/shared/ProfileModal";
@@ -13,6 +13,48 @@ import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
 import { cn } from "@/lib/utils";
 import { useTour } from "@/hooks/useTour";
+import { OfflineBanner } from "@/components/shared/OfflineBanner";
+import { useSyncContext } from "@/context/SyncContext";
+
+function SyncIndicator() {
+  const { isSyncing, pendingCount, isOnline, lastSync } = useSyncContext();
+
+  let icon: React.ReactNode;
+  let title: string;
+
+  if (isSyncing) {
+    icon = <Loader2 size={18} strokeWidth={1.75} className="animate-spin text-muted-foreground" />;
+    title = 'Sincronizando...';
+  } else if (!isOnline) {
+    icon = <CloudOff size={18} strokeWidth={1.75} className="text-red-500" />;
+    title = 'Sin conexión';
+  } else if (pendingCount > 0) {
+    icon = (
+      <span className="relative inline-flex">
+        <CloudUpload size={18} strokeWidth={1.75} className="text-amber-500" />
+        <span className="absolute -top-1 -right-1 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
+          {pendingCount > 9 ? '9+' : pendingCount}
+        </span>
+      </span>
+    );
+    title = `${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} pendiente${pendingCount !== 1 ? 's' : ''} de sincronizar`;
+  } else if (isOnline && lastSync) {
+    icon = <CloudCheck size={18} strokeWidth={1.75} className="text-green-500" />;
+    title = 'Todo sincronizado';
+  } else {
+    return null;
+  }
+
+  return (
+    <div
+      className="flex items-center justify-center w-9 h-9 rounded-md cursor-default"
+      title={title}
+      aria-label={title}
+    >
+      {icon}
+    </div>
+  );
+}
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -106,6 +148,7 @@ export function AppLayout({
       />
 
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        <OfflineBanner />
         <header className="h-14 shrink-0 flex items-center justify-between gap-4 px-4 md:px-6 bg-card border-b border-border">
           <div className="flex items-center gap-2">
             <button
@@ -129,6 +172,7 @@ export function AppLayout({
             </p>
           </div>
           <div className="flex items-center gap-1">
+            <SyncIndicator />
             <button
               type="button"
               aria-label="Iniciar tour"

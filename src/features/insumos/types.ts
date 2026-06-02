@@ -57,6 +57,7 @@ export interface Insumo {
   _uuid: string;
   id: string;
   nombre: string;
+  _dirty?: boolean;
   categoria:
     | 'Alimento'
     | 'Medicamento'

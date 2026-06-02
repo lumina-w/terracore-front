@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 function getCurrentUserUuid(): string {
   try {
@@ -2069,7 +2070,7 @@ function ProduccionContent() {
                     const n = new Set(s); if (checked) n.add(r._uuid); else n.delete(r._uuid); return n
                   })}
                 />
-                <p className="font-mono text-xs font-medium text-foreground">{r.id}</p>
+                <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">{r.id}<DirtyIndicator isDirty={r._dirty} /></p>
               </div>
               <div className="mt-1.5">
                 <ProductoPill value={r.producto} />
@@ -2177,13 +2178,16 @@ function ProduccionContent() {
                     />
                   </td>
                   <td className="px-4 py-3.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBatch(r)}
-                      className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                    >
-                      {r.id}
-                    </button>
+                    <span className="inline-flex items-center gap-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBatch(r)}
+                        className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                      >
+                        {r.id}
+                      </button>
+                      <DirtyIndicator isDirty={r._dirty} />
+                    </span>
                   </td>
                   <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
                   <td className="px-4 py-3.5"><ProductoPill value={r.producto} /></td>

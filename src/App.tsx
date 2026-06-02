@@ -6,6 +6,9 @@ import { PlanRoute } from './components/layout/PlanRoute';
 import { PlanBlockedToast } from './components/shared/PlanBlockedToast';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { NotFound } from './pages/NotFound';
+import { useDBInit } from './hooks/useDBInit';
+import { SyncProvider } from './context/SyncContext';
+import { WifiOff, Loader2 } from 'lucide-react';
 
 const LoginPage        = React.lazy(() => import('./features/auth/login-page').then(m => ({ default: m.LoginPage })));
 const DashboardPage    = React.lazy(() => import('./features/dashboard/dashboard-page').then(m => ({ default: m.DashboardPage })));
@@ -38,11 +41,52 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return token ? <Navigate to="/dashboard" replace /> : <>{children}</>;
 }
 
+function DBInitGate({ children }: { children: React.ReactNode }) {
+  const { token, authReady } = useAuth();
+  const { status } = useDBInit(!!token && authReady);
+
+  if (status === 'offline-no-data') {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-background">
+        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+          <WifiOff size={32} strokeWidth={1.5} className="text-muted-foreground" />
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xl font-semibold text-foreground">Sin conexión</p>
+          <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
+            Necesitás conectarte a internet la primera vez para configurar TerraCore en este dispositivo.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const inner = (status === 'ready' && !!token && authReady)
+    ? <SyncProvider>{children}</SyncProvider>
+    : <>{children}</>;
+
+  return (
+    <>
+      {status === 'seeding' && (
+        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-background/90 backdrop-blur-sm">
+          <Loader2 size={40} strokeWidth={1.5} className="animate-spin text-primary" />
+          <div className="space-y-1 text-center">
+            <p className="text-base font-semibold text-foreground">Preparando TerraCore para uso offline...</p>
+            <p className="text-sm text-muted-foreground">Esto solo ocurre la primera vez.</p>
+          </div>
+        </div>
+      )}
+      {inner}
+    </>
+  );
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
+        <DBInitGate>
         <Suspense fallback={<PageLoader visible={true} />}>
           <PlanBlockedToast />
           <Routes>
@@ -148,6 +192,7 @@ export default function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
+        </DBInitGate>
       </AuthProvider>
     </BrowserRouter>
     </ErrorBoundary>

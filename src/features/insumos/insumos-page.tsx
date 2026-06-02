@@ -28,6 +28,7 @@ import { PastDueModal } from '@/components/shared/PastDueModal'
 import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards'
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow  = Insumo & { _stock: StockLevel }
@@ -1682,8 +1683,8 @@ function InsumosContent() {
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="min-w-0">
                     <button type="button" onClick={() => setModal({ kind: 'detail', row: r })}
-                      className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 truncate cursor-pointer transition-colors duration-[120ms] text-left block w-full">
-                      {r.nombre}
+                      className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 truncate cursor-pointer transition-colors duration-[120ms] text-left inline-flex items-center gap-0">
+                      {r.nombre}<DirtyIndicator isDirty={r._dirty} />
                     </button>
                     <p className="text-xs text-muted-foreground">{r.categoria} · {r.unidad}</p>
                   </div>
@@ -1796,8 +1797,8 @@ function InsumosContent() {
                     <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">{r.id}</td>
                     <td className="px-4 py-3.5">
                       <button type="button" onClick={() => setModal({ kind: 'detail', row: r })}
-                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left">
-                        {r.nombre}
+                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left inline-flex items-center gap-0">
+                        {r.nombre}<DirtyIndicator isDirty={r._dirty} />
                       </button>
                     </td>
                     <td className="px-4 py-3.5"><CategoryPill value={r.categoria} /></td>

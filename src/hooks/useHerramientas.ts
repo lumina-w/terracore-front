@@ -1,50 +1,72 @@
-import { useState, useEffect, useCallback } from 'react'
-import type { Herramienta } from '@/features/herramientas/types'
-import { getHerramientas, createHerramienta, updateHerramienta, deleteHerramienta } from '@/features/herramientas/herramientasService'
+import { useMemo, useCallback } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Herramienta, BackendTool } from '@/features/herramientas/types';
+import { fromBackend, toBackend } from '@/features/herramientas/herramientasService';
+import { fetchWithAuth } from '@/services/auth';
+import { db } from '@/lib/db';
+import { offlineMutation } from '@/lib/offlineMutation';
+import { useOnlineStatus } from './useOnlineStatus';
 
 export function useHerramientas() {
-  const [herramientas, setHerramientas] = useState<Herramienta[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const isOnline = useOnlineStatus();
 
-  const refetch = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await getHerramientas()
-      setHerramientas(data)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const rawTools = useLiveQuery(
+    () => db.tools.filter(r => !r.deleted_at).toArray(),
+    [],
+  );
 
-  useEffect(() => {
-    refetch()
-  }, [refetch])
+  const herramientas = useMemo(
+    () => rawTools ? (rawTools as unknown as BackendTool[]).map(fromBackend) : [] as Herramienta[],
+    [rawTools],
+  );
+
+  const loading = rawTools === undefined;
+
+  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
 
   const create = async (h: Herramienta) => {
-    await createHerramienta(h)
-    await refetch()
-  }
+    const record_id = h._uuid || crypto.randomUUID();
+    const payload = toBackend(h) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'tools',
+      operation: 'create',
+      record_id,
+      payload: { ...payload, id: record_id },
+      apiCall: () => fetchWithAuth('/api/v1/inventory/tools/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const update = async (h: Herramienta) => {
-    await updateHerramienta(h)
-    await refetch()
-  }
+    const payload = toBackend(h) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'tools',
+      operation: 'update',
+      record_id: h._uuid,
+      payload: { ...payload, id: h._uuid },
+      apiCall: () => fetchWithAuth(`/api/v1/inventory/tools/${h._uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const remove = async (uuid: string) => {
-    setHerramientas(prev => prev.filter(h => h._uuid !== uuid))
-    try {
-      await deleteHerramienta(uuid)
-      await refetch()
-    } catch (e) {
-      await refetch()
-      throw e
-    }
-  }
+    await offlineMutation({
+      model: 'tools',
+      operation: 'delete',
+      record_id: uuid,
+      payload: { id: uuid, deleted_at: new Date().toISOString() },
+      apiCall: () => fetchWithAuth(`/api/v1/inventory/tools/${uuid}/`, { method: 'DELETE' }),
+      isOnline,
+    });
+  };
 
-  return { herramientas, loading, error, refetch, create, update, remove }
+  return { herramientas, loading, error: null as string | null, refetch, create, update, remove };
 }

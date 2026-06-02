@@ -24,6 +24,7 @@ import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { PastDueModal } from "@/components/shared/PastDueModal";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 import { CalendarioVacunaciones } from "@/components/SaludAnimal/CalendarioVacunaciones";
+import { DirtyIndicator } from "@/components/shared/DirtyIndicator";
 
 // ── Helpers (auth) ────────────────────────────────────────────────────────
 function getCurrentUserUuid(): string {
@@ -555,7 +556,7 @@ function HistorialTab({
                 <div key={r._uuid} className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-foreground text-sm">{r.vacuna}</p>
+                      <p className="font-semibold text-foreground text-sm inline-flex items-center gap-0">{r.vacuna}<DirtyIndicator isDirty={r._dirty} /></p>
                       <p className="text-xs text-muted-foreground mt-0.5">{a?.nombre ?? '—'} · <span className="font-mono">{a?.id ?? '—'}</span></p>
                     </div>
                     <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize", RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente)}>
@@ -626,7 +627,7 @@ function HistorialTab({
                           <p className="font-semibold text-foreground">{a?.nombre ?? '—'}</p>
                           <p className="text-xs text-muted-foreground font-mono mt-0.5">{a?.id ?? '—'}</p>
                         </td>
-                        <td className="px-4 py-3.5 font-medium">{r.vacuna}</td>
+                        <td className="px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-0">{r.vacuna}<DirtyIndicator isDirty={r._dirty} /></span></td>
                         <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtDateTime(r.aplicada)}</td>
                         <td className="px-4 py-3.5 text-sm whitespace-nowrap">
                           <span className={cn(

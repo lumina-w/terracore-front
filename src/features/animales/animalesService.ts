@@ -53,6 +53,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
     created_at: b.created_at ?? '',
     note: b.note ?? null,
+    _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
   };
 }
 

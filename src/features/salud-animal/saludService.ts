@@ -63,6 +63,7 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     is_expired:     b.is_expired,
     is_due_soon:    b.is_due_soon,
     can_edit:       b.can_edit ?? true,
+    _dirty:         (b as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 

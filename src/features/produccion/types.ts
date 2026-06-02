@@ -23,6 +23,7 @@ export type BackendBatch = {
 export type LoteProd = {
   _uuid: string
   id: string              // batch_code
+  _dirty?: boolean
   fecha: string           // date
   producto: string        // display name del product_type
   cantidad: number

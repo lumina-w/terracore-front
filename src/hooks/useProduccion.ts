@@ -1,61 +1,92 @@
-import { useState, useEffect, useCallback } from 'react'
-import type { LoteProd } from '@/features/produccion/types'
-import { getLotes, createLote, updateLote, deleteLote, bulkDeleteLotes } from '@/features/produccion/produccionService'
+import { useMemo, useCallback } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { LoteProd, BackendBatch } from '@/features/produccion/types';
+import { fromBackend, toBackend } from '@/features/produccion/produccionService';
+import { fetchWithAuth } from '@/services/auth';
+import { db } from '@/lib/db';
+import { offlineMutation } from '@/lib/offlineMutation';
+import { addToOutbox } from '@/lib/outbox';
+import { useOnlineStatus } from './useOnlineStatus';
 
 export function useProduccion() {
-  const [lotes, setLotes] = useState<LoteProd[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const isOnline = useOnlineStatus();
 
-  const refetch = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await getLotes()
-      setLotes(data)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const rawBatches = useLiveQuery(
+    () => db.production_batches.filter(r => !r.deleted_at).toArray(),
+    [],
+  );
 
-  useEffect(() => {
-    refetch()
-  }, [refetch])
+  const lotes = useMemo(
+    () => rawBatches ? (rawBatches as unknown as BackendBatch[]).map(fromBackend) : [] as LoteProd[],
+    [rawBatches],
+  );
+
+  const loading = rawBatches === undefined;
+
+  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
 
   const create = async (l: LoteProd) => {
-    await createLote(l)
-    await refetch()
-  }
+    const record_id = l._uuid || crypto.randomUUID();
+    const payload = toBackend(l) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'production_batches',
+      operation: 'create',
+      record_id,
+      payload: { ...payload, id: record_id },
+      apiCall: () => fetchWithAuth('/api/v1/production/batches/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const update = async (l: LoteProd) => {
-    await updateLote(l)
-    await refetch()
-  }
+    const payload = toBackend(l) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'production_batches',
+      operation: 'update',
+      record_id: l._uuid,
+      payload: { ...payload, id: l._uuid },
+      apiCall: () => fetchWithAuth(`/api/v1/production/batches/${l._uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const remove = async (uuid: string) => {
-    setLotes(prev => prev.filter(l => l._uuid !== uuid))
-    try {
-      await deleteLote(uuid)
-      await refetch()
-    } catch (e) {
-      await refetch()
-      throw e
-    }
-  }
+    await offlineMutation({
+      model: 'production_batches',
+      operation: 'delete',
+      record_id: uuid,
+      payload: { id: uuid, deleted_at: new Date().toISOString() },
+      apiCall: () => fetchWithAuth(`/api/v1/production/batches/${uuid}/`, { method: 'DELETE' }),
+      isOnline,
+    });
+  };
 
   const bulkDelete = async (uuids: string[]) => {
-    const idSet = new Set(uuids)
-    setLotes(prev => prev.filter(l => !idSet.has(l._uuid)))
-    try {
-      await bulkDeleteLotes(uuids)
-    } catch (e) {
-      await refetch()
-      throw e
+    if (isOnline) {
+      const res = await fetchWithAuth('/api/v1/production/batches/bulk-delete/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: uuids }),
+      });
+      if (res.ok) {
+        await db.production_batches.bulkDelete(uuids);
+        return;
+      }
     }
-  }
+    const now = new Date().toISOString();
+    for (const uuid of uuids) {
+      await addToOutbox('production_batches', 'delete', uuid, { id: uuid, deleted_at: now });
+      await db.production_batches.delete(uuid);
+    }
+  };
 
-  return { lotes, loading, error, refetch, create, update, remove, bulkDelete }
+  return { lotes, loading, error: null as string | null, refetch, create, update, remove, bulkDelete };
 }

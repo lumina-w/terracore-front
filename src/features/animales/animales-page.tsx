@@ -27,6 +27,7 @@ import { PastDueModal } from "@/components/shared/PastDueModal";
 import { ExpandableNote } from "@/components/shared/ExpandableNote";
 import { AnimalDetailModal } from "@/components/animals/AnimalDetailModal";
 import { AnimalsSummaryCards } from "@/components/animals/AnimalsSummaryCards";
+import { DirtyIndicator } from "@/components/shared/DirtyIndicator";
 
 interface RangeFilter {
   min: string;
@@ -2420,13 +2421,16 @@ function AnimalesContent() {
                     {r.id}
                   </td>
                   <td className="px-4 py-4 font-semibold text-foreground">
-                    <button
-                      type="button"
-                      onClick={() => setModal({ kind: "detail", row: r })}
-                      className="hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                    >
-                      {r.nombre}
-                    </button>
+                    <span className="flex items-center gap-0">
+                      <button
+                        type="button"
+                        onClick={() => setModal({ kind: "detail", row: r })}
+                        className="hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                      >
+                        {r.nombre}
+                      </button>
+                      <DirtyIndicator isDirty={r._dirty} />
+                    </span>
                   </td>
                   <td className="px-4 py-3.5">
                     <span className="text-sm text-foreground capitalize">{r.tipo}</span>

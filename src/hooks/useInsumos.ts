@@ -1,74 +1,166 @@
-import { useState, useEffect, useCallback } from 'react'
-import type { Insumo } from '@/features/insumos/types'
-import { getInsumos, createInsumo, updateInsumo, deleteInsumo, bulkDeleteInsumos, patchInsumoNote, adjustStock, StockReason } from '@/features/insumos/insumosService'
+import { useMemo, useCallback } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Insumo, BackendSupply } from '@/features/insumos/types';
+import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService';
+import { fetchWithAuth } from '@/services/auth';
+import { db } from '@/lib/db';
+import { offlineMutation } from '@/lib/offlineMutation';
+import { addToOutbox } from '@/lib/outbox';
+import { useOnlineStatus } from './useOnlineStatus';
 
 export function useInsumos() {
-  const [insumos, setInsumos] = useState<Insumo[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const isOnline = useOnlineStatus();
 
-  const refetch = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await getInsumos()
-      setInsumos(data)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const rawSupplies = useLiveQuery(
+    () => db.supplies.filter(r => !r.deleted_at).toArray(),
+    [],
+  );
 
-  useEffect(() => {
-    refetch()
-  }, [refetch])
+  const insumos = useMemo(
+    () => rawSupplies ? (rawSupplies as unknown as BackendSupply[]).map(fromBackend) : [] as Insumo[],
+    [rawSupplies],
+  );
+
+  const loading = rawSupplies === undefined;
+
+  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
 
   const create = async (i: Insumo) => {
-    const created = await createInsumo({ ...i, cantidad: 0 })
-    if (i.cantidad > 0) {
-      await adjustStock(created._uuid, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL)
+    const now = new Date().toISOString();
+
+    if (isOnline) {
+      try {
+        // Original pattern: create with qty=0, then adjust stock
+        const createRes = await fetchWithAuth('/api/v1/inventory/supplies/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(toBackend({ ...i, cantidad: 0 })),
+        });
+        if (!createRes.ok) throw new Error(String(createRes.status));
+        const serverRecord = await createRes.json();
+        await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now });
+
+        if (i.cantidad > 0) {
+          await adjustStock(serverRecord.id, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL);
+          await db.supplies.update(serverRecord.id, { quantity: i.cantidad });
+        }
+        return;
+      } catch { /* fall through */ }
     }
-    await refetch()
-  }
+
+    // Offline: store with full quantity so sync sends the right value
+    const tempId = i._uuid || crypto.randomUUID();
+    const payload = toBackend(i) as Record<string, unknown>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (db.supplies as any).put({
+      ...payload,
+      id: tempId,
+      _dirty: true,
+      _synced_at: null,
+      updated_at: now,
+      deleted_at: null,
+      version: 1,
+    });
+    await addToOutbox('supplies', 'create', tempId, { ...payload, id: tempId });
+  };
 
   const update = async (i: Insumo) => {
-    await updateInsumo(i)
-    await refetch()
-  }
+    const payload = toBackend(i) as Record<string, unknown>;
+    await offlineMutation({
+      model: 'supplies',
+      operation: 'update',
+      record_id: i._uuid,
+      payload: { ...payload, id: i._uuid },
+      apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+      isOnline,
+    });
+  };
 
   const remove = async (uuid: string) => {
-    setInsumos(prev => prev.filter(i => i._uuid !== uuid))
-    try {
-      await deleteInsumo(uuid)
-      await refetch()
-    } catch (e) {
-      await refetch()
-      throw e
-    }
-  }
+    await offlineMutation({
+      model: 'supplies',
+      operation: 'delete',
+      record_id: uuid,
+      payload: { id: uuid, deleted_at: new Date().toISOString() },
+      apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${uuid}/`, { method: 'DELETE' }),
+      isOnline,
+    });
+  };
 
   const bulkDelete = async (uuids: string[]) => {
-    const idSet = new Set(uuids)
-    setInsumos(prev => prev.filter(i => !idSet.has(i._uuid)))
-    try {
-      await bulkDeleteInsumos(uuids)
-    } catch (e) {
-      await refetch()
-      throw e
+    if (isOnline) {
+      const res = await fetchWithAuth('/api/v1/inventory/supplies/bulk-delete/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: uuids }),
+      });
+      if (res.ok) {
+        await db.supplies.bulkDelete(uuids);
+        return;
+      }
     }
-  }
+    const now = new Date().toISOString();
+    for (const uuid of uuids) {
+      await addToOutbox('supplies', 'delete', uuid, { id: uuid, deleted_at: now });
+      await db.supplies.delete(uuid);
+    }
+  };
 
   const patchNote = async (uuid: string, nota: string) => {
-    await patchInsumoNote(uuid, nota)
-    await refetch()
-  }
+    const supply = await db.supplies.get(uuid);
+    const payload: Record<string, unknown> = {
+      ...(supply as unknown as Record<string, unknown> ?? {}),
+      nota,
+      id: uuid,
+    };
+    await offlineMutation({
+      model: 'supplies',
+      operation: 'update',
+      record_id: uuid,
+      payload,
+      apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nota }),
+      }),
+      isOnline,
+    });
+  };
 
-  const adjust = async (uuid: string, tipo: 'entrada' | 'salida', cantidad: number, nota: string, reason?: StockReason) => {
-    await adjustStock(uuid, tipo, cantidad, nota, reason)
-    await refetch()
-  }
+  const adjust = async (
+    uuid: string,
+    tipo: 'entrada' | 'salida',
+    cantidad: number,
+    nota: string,
+    reason?: StockReason,
+  ) => {
+    const supply = await db.supplies.get(uuid);
+    const currentQty = Number((supply as unknown as Record<string, unknown>)?.quantity ?? 0);
+    const newQty = tipo === 'entrada' ? currentQty + cantidad : Math.max(0, currentQty - cantidad);
 
-  return { insumos, loading, error, refetch, create, update, remove, bulkDelete, patchNote, adjust }
+    if (isOnline) {
+      try {
+        await adjustStock(uuid, tipo, cantidad, nota, reason);
+        // Optimistically update Dexie with computed quantity
+        await db.supplies.update(uuid, { quantity: newQty });
+        return;
+      } catch { /* fall through to offline path */ }
+    }
+
+    // Offline: update quantity locally + outbox
+    await db.supplies.update(uuid, { quantity: newQty, _dirty: true });
+    if (supply) {
+      await addToOutbox('supplies', 'update', uuid, {
+        ...(supply as unknown as Record<string, unknown>),
+        quantity: newQty,
+        id: uuid,
+      });
+    }
+  };
+
+  return { insumos, loading, error: null as string | null, refetch, create, update, remove, bulkDelete, patchNote, adjust };
 }

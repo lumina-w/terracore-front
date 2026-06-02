@@ -21,6 +21,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter { from: string; to: string }
@@ -749,7 +750,7 @@ function HerramientasContent() {
             )}
           >
             <div className="mb-3">
-              <p className="font-semibold text-foreground text-sm leading-snug">{r.nombre}</p>
+              <p className="font-semibold text-foreground text-sm leading-snug inline-flex items-center gap-0">{r.nombre}<DirtyIndicator isDirty={r._dirty} /></p>
               <p className="text-xs text-muted-foreground font-mono mt-0.5">{r.id}</p>
             </div>
             <div className="mb-3">
@@ -829,7 +830,7 @@ function HerramientasContent() {
                   )}
                 >
                   <td className="px-4 py-3.5">
-                    <p className="text-sm font-semibold text-foreground">{r.nombre}</p>
+                    <p className="text-sm font-semibold text-foreground inline-flex items-center gap-0">{r.nombre}<DirtyIndicator isDirty={r._dirty} /></p>
                     <p className="text-xs text-muted-foreground font-mono mt-0.5">{r.id}</p>
                   </td>
                   <td className="px-4 py-3.5">

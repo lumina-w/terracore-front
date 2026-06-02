@@ -29,6 +29,7 @@ export type AnimalSimple = {
 export type VacunaRecord = {
   _uuid: string            // UUID del vaccine record
   id: string               // code (VAC-001)
+  _dirty?: boolean
   animalId: string         // UUID del animal
   vacuna: string
   aplicada: string

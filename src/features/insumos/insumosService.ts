@@ -44,6 +44,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     ultimaCompra: b.last_purchase ?? '',
     unit_cost:    b.unit_cost != null ? Number(b.unit_cost) : null,
     nota:         b.nota ?? null,
+    _dirty:       (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 
