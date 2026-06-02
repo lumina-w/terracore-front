@@ -13,6 +13,7 @@ import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { importInsumos, adjustStock, getInsumos, getStockMovements, getAllStockMovements, invertStockMovement, deleteMovimiento, StockReason, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -1027,6 +1028,7 @@ function DeleteInsumoModal({ row, onCancel, onConfirm }: {
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
   const { isAdmin, currentUserId, currentUserName } = useRole()
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null)
   const [movements, setMovements]   = useState<GlobalMovement[]>([])
   const [loading, setLoading]       = useState(true)
   const [error, setError]           = useState<string | null>(null)
@@ -1051,6 +1053,13 @@ function MovimientosTab() {
     if (msg === '403' || msg.toLowerCase().includes('permis')) return 'No tienes permisos para esta acción'
     return msg
   }
+
+  useEffect(() => {
+    fetchWithAuth('/api/v1/auth/users/me/')
+      .then(r => r.ok ? r.json() : null)
+      .then((u: { email?: string } | null) => { if (u?.email) setCurrentUserEmail(u.email) })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -1202,6 +1211,7 @@ function MovimientosTab() {
                   isAdmin={isAdmin}
                   currentUserId={currentUserId}
                   currentUserName={currentUserName}
+                  currentUserEmail={currentUserEmail}
                   deletingId={deletingId}
                   fmtDateTime={fmtDateTime}
                   onInvert={setConfirmInvert}
@@ -1222,6 +1232,7 @@ function MovimientosTab() {
               isAdmin={isAdmin}
               currentUserId={currentUserId}
               currentUserName={currentUserName}
+              currentUserEmail={currentUserEmail}
               deletingId={deletingId}
               fmtDateTime={fmtDateTime}
               onInvert={setConfirmInvert}

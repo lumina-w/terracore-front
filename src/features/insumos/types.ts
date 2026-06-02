@@ -47,6 +47,7 @@ export interface StockMovement {
   nota: string;
   reason?: string;
   userId: string | null;
+  userEmail: string | null;
   userName: string | null;
   userFullName: string | null;
   createdAt: string;

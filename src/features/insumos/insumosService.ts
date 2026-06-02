@@ -158,6 +158,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     nota:             notaIsReason ? '' : rawNota,
     reason:           notaIsReason ? rawNota : (reasonIsKnown ? rawReason : (rawReason || undefined)),
     userId:           m.user_id != null ? String(m.user_id) : null,
+    userEmail:        m.user_name ?? null,
     userName:         formatDisplayName(m.user_name),
     userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
     createdAt:        m.created_at,
