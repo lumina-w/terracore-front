@@ -40,6 +40,33 @@ All protected routes render inside `AppLayout` (sidebar + header).
 
 Auth tokens stored in localStorage as `tc_access` and `tc_refresh`. `getAuthHeader()` from `src/services/auth.ts` returns the `Authorization: Bearer` header — use it in every fetch call.
 
+### URL paths are always in Spanish
+
+Every path the user can see in the address bar is written in Spanish, even when
+the backend names the same resource in English. The app is Spanish-facing, so a
+mix of languages in the URL is a user-visible inconsistency: use `/finanzas`,
+never `/finance`.
+
+This rule covers the route strings in `App.tsx` and everything that points at
+them: `Link`/`NavLink` targets, `Navigate` redirects, `navigate()` calls and the
+entries in `SidebarNav.tsx`. Translate the segment when adding a route
+(`facilities` becomes `/sedes`, `billing` becomes `/facturacion`).
+
+Two things it deliberately does not cover:
+
+- **API endpoints.** `/api/v1/health/vaccines/` keeps the backend's English
+  naming. Those URLs belong to Django and never show up in the address bar;
+  translating them breaks the request.
+- **Code identifiers.** Components, files, hooks, types and variables stay in
+  English (`useFacilities`, `FinancePage`, `facilitiesService.ts`). Only the
+  route string is Spanish, so the `fromBackend()`/`toBackend()` boundary is
+  unchanged.
+
+Routes still in English, inherited from before this rule and pending a rename:
+`/dashboard`, `/login`, `/reset-password`, `/change-password`,
+`/accept-invitation`, `/activity`, `/finance` and `/billing`. New routes must
+not grow that list.
+
 ### Feature Module Pattern
 
 Each feature lives in `src/features/<name>/`:
@@ -58,7 +85,7 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 
 1. Create `src/features/<name>/` with page, service, types
 2. Add `src/hooks/use<Name>.ts` for state + CRUD
-3. Add route in `App.tsx` wrapped in `ProtectedRoute`
+3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
 4. Add nav link in `src/components/layout/SidebarNav.tsx`
 
 ### Styling
