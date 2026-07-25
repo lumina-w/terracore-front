@@ -10,6 +10,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // .claude holds agent worktrees: running their copy of the suite against
+    // this checkout's sources reports failures that belong to another branch.
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
   },
   plugins: [
     react(),
