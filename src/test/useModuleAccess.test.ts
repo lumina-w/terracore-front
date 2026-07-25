@@ -22,11 +22,20 @@ const BASE: TenantStatus = {
 }
 
 describe('useModuleAccess', () => {
-  it('test_module_access_semilla: tools=false, finance=false', () => {
+  it('test_module_access_semilla: tools=false, finance=true', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(false)
-    expect(result.current.finance).toBe(false)
+    expect(result.current.finance).toBe(true)
+  })
+
+  it('finance and csvImport are open to every plan', () => {
+    for (const plan of ['SEMILLA', 'TRIAL', 'PROFESIONAL', 'ENTERPRISE']) {
+      vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan })
+      const { result } = renderHook(() => useModuleAccess())
+      expect(result.current.finance).toBe(true)
+      expect(result.current.csvImport).toBe(true)
+    }
   })
 
   it('test_module_access_semilla: base modules always true', () => {
@@ -39,18 +48,34 @@ describe('useModuleAccess', () => {
     expect(result.current.dashboard).toBe(true)
   })
 
-  it('test_module_access_profesional: tools=true, finance=true', () => {
+  it('test_module_access_profesional: tools=true', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(true)
     expect(result.current.finance).toBe(true)
   })
 
-  it('test_module_access_enterprise: tools=true, finance=true', () => {
+  it('test_module_access_enterprise: tools=true', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'ENTERPRISE' })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(true)
-    expect(result.current.finance).toBe(true)
+  })
+
+  it('tools: matches the lowercase plan the API actually returns', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'enterprise' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(false)
+  })
+
+  it('tools: false during the trial even on profesional', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(false)
   })
 
   it('allows all when status is null (loading)', () => {
@@ -60,10 +85,9 @@ describe('useModuleAccess', () => {
     expect(result.current.finance).toBe(true)
   })
 
-  it('TRIAL plan: tools=false, finance=false', () => {
+  it('TRIAL plan: tools=false', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'TRIAL' })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(false)
-    expect(result.current.finance).toBe(false)
   })
 })

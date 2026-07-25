@@ -12,6 +12,7 @@ import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
 import { cn } from "@/lib/utils";
+import { isProfessionalOrEnterprise } from "@/lib/plan";
 import { useTour } from "@/hooks/useTour";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";
 import { useSyncContext } from "@/context/SyncContext";
@@ -103,14 +104,15 @@ export function AppLayout({
       animals: true, supplies: true, healthAnimals: true, production: true,
       dashboard: true, tools: true, finance: true, csvImport: true,
     }
-    const plan = tenantStatus.plan
-    const isProfOrEnterprise = ['PROFESIONAL', 'ENTERPRISE'].includes(plan)
+    const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
     return {
       animals: true, supplies: true, healthAnimals: true, production: true,
       dashboard: true,
       tools: isProfOrEnterprise && !tenantStatus.is_trial,
-      finance: isProfOrEnterprise,
-      csvImport: isProfOrEnterprise && !tenantStatus.is_trial,
+      // Kept in sync with useModuleAccess: finance and CSV import are open to
+      // every plan, the backend decides what each one actually gets.
+      finance: true,
+      csvImport: true,
     }
   }, [tenantStatus])
 
