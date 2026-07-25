@@ -169,15 +169,3 @@ export async function getDosisCalendario(
   const raw = (data.results ?? data) as Record<string, unknown>[]
   return raw.map(fromBackendDosis)
 }
-
-export async function importVacunas(
-  records: VacunaRecord[]
-): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetchWithAuth(`${BASE_VAC}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
-}
