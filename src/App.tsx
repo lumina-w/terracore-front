@@ -24,6 +24,8 @@ const ChangePasswordPage      = React.lazy(() => import('./features/auth/ChangeP
 const NotificationsPage = React.lazy(() => import('@/features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const FinancePage      = React.lazy(() => import('@/features/finance/FinancePage').then(m => ({ default: m.FinancePage })));
 const BillingPage      = React.lazy(() => import('@/features/billing/billing-page').then(m => ({ default: m.BillingPage })));
+const FacilitiesPage   = React.lazy(() => import('@/features/facilities/facilities-page').then(m => ({ default: m.FacilitiesPage })));
+const FacilityPermissionsPage = React.lazy(() => import('@/features/facilities/facility-permissions-page').then(m => ({ default: m.FacilityPermissionsPage })));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token, authReady, mustChangePassword } = useAuth();
@@ -179,6 +181,22 @@ export default function App() {
                 <PlanRoute requiredModule="finance">
                   <FinancePage />
                 </PlanRoute>
+              }
+            />
+            <Route
+              path="/facilities"
+              element={
+                <ProtectedRoute>
+                  <FacilitiesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/facilities/permissions"
+              element={
+                <ProtectedRoute>
+                  <FacilityPermissionsPage />
+                </ProtectedRoute>
               }
             />
             <Route
