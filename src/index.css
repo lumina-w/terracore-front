@@ -1,5 +1,6 @@
-@import "tailwindcss";
 @import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap");
+@import "tailwindcss";
+@import 'intro.js/introjs.css';
 
 @theme {
   /* ── Brand: forest green ── */
@@ -230,8 +231,6 @@ aside {
 }
 
 /* ── Intro.js tour — TerraCore theme ───────────────────── */
-@import 'intro.js/introjs.css';
-
 /* ── Tour tooltip ────────────────────────────────────────────── */
 .tc-tour-tooltip.introjs-tooltip {
   background-color: #1B4332;
