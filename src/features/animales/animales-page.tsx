@@ -1763,6 +1763,8 @@ function AnimalCard({
 const fmtCOP = (v?: number | null) =>
   v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—';
 
+const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
+
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole();
@@ -1818,7 +1820,6 @@ function AnimalesContent() {
     kind: "ok" | "error";
   } | null>(null);
 
-  const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
   useEffect(() => {
     const excludeDead = searchParams.get('exclude_dead') === 'true'
     const newMonth   = searchParams.get('new_month')    === 'true'
