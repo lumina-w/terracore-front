@@ -1,0 +1,234 @@
+export type FinancePlanLevel = 'semilla' | 'profesional' | 'enterprise'
+
+/**
+ * GET /finance/summary/ payload. It is already numeric and named for the UI, so
+ * it is consumed as-is: the optional blocks are the plan gate (`gastos` from
+ * profesional, `costos_*`/`perdidas` from enterprise).
+ */
+export interface ExpenseBreakdown {
+  salud: number
+  insumos: number
+  produccion: number
+  herramientas: number
+  total: number
+}
+
+export interface FinanceSummary {
+  mes: string
+  period_start: string
+  period_end: string
+  plan_level: FinancePlanLevel
+  ingresos_mes: number
+  ingresos_detalle: Record<string, number>
+  gastos_salud_mes: number
+  utilidad_estimada: number
+  valor_inventario: number
+  valor_herramientas: number
+  valor_hato: number
+  patrimonio_estimado: number
+  gastos?: ExpenseBreakdown
+  costos_fijos?: number
+  costos_variables?: number
+  perdidas?: number
+}
+
+export type StatementPeriodType = 'mensual' | 'trimestral' | 'anual' | 'personalizado'
+
+export interface BackendStatement {
+  id: string
+  period_start: string
+  period_end: string
+  period_type: StatementPeriodType
+  plan_level: FinancePlanLevel
+  revenue_total: string
+  revenue_by_product: Record<string, string>
+  health_expenses: string
+  expenses_total: string
+  net_profit: string
+  inventory_value: string
+  tools_value: string
+  livestock_value: string
+  estimated_equity: string
+  supply_expenses?: string
+  production_costs?: string
+  tool_expenses?: string
+  fixed_costs?: string
+  variable_costs?: string
+  loss_total?: string
+  cost_structure?: Record<string, string>
+  is_closed: boolean
+  generated_at: string
+}
+
+/** Fields the caller's plan does not include arrive absent and stay `null`. */
+export interface Statement {
+  id: string
+  periodStart: string
+  periodEnd: string
+  periodType: StatementPeriodType
+  planLevel: FinancePlanLevel
+  revenueTotal: number
+  revenueByProduct: Record<string, number>
+  healthExpenses: number
+  expensesTotal: number
+  netProfit: number
+  inventoryValue: number
+  toolsValue: number
+  livestockValue: number
+  estimatedEquity: number
+  supplyExpenses: number | null
+  productionCosts: number | null
+  toolExpenses: number | null
+  fixedCosts: number | null
+  variableCosts: number | null
+  lossTotal: number | null
+  isClosed: boolean
+  generatedAt: string
+}
+
+export interface BackendLoteCost {
+  id: string
+  batch: string
+  batch_code: string
+  product_type: string
+  supplies_cost: string
+  labor_cost: string
+  health_cost: string
+  other_cost: string
+  total_cost: string
+  revenue: string
+  margin: string
+  margin_pct: string | null
+  is_over_budget: boolean
+  computed_at: string
+}
+
+export interface LoteCost {
+  id: string
+  batch: string
+  batchCode: string
+  productType: string
+  suppliesCost: number
+  laborCost: number
+  healthCost: number
+  otherCost: number
+  totalCost: number
+  revenue: number
+  margin: number
+  marginPct: number | null
+  isOverBudget: boolean
+  computedAt: string
+}
+
+export interface BackendSupplier {
+  id: string
+  name: string
+  nit: string
+  contact_name: string
+  phone: string
+  email: string
+  address: string
+  notes: string
+  is_active: boolean
+  created_at: string
+}
+
+export interface Supplier {
+  id: string
+  name: string
+  nit: string
+  contactName: string
+  phone: string
+  email: string
+  address: string
+  notes: string
+  isActive: boolean
+  createdAt: string
+}
+
+export type SupplierDraft = Omit<Supplier, 'id' | 'createdAt'>
+
+export type PurchaseStatus = 'pendiente' | 'recibida' | 'pagada' | 'cancelada'
+
+export interface BackendPurchaseItem {
+  id: string
+  supply: string | null
+  description: string
+  quantity: string
+  unit_cost: string
+  subtotal: string
+}
+
+export interface BackendPurchase {
+  id: string
+  supplier: string
+  supplier_name: string
+  date: string
+  invoice_number: string
+  status: PurchaseStatus
+  total_amount: string
+  notes: string
+  items: BackendPurchaseItem[]
+}
+
+export interface PurchaseItem {
+  supply: string | null
+  description: string
+  quantity: number
+  unitCost: number
+  subtotal: number
+}
+
+export interface Purchase {
+  id: string
+  supplier: string
+  supplierName: string
+  date: string
+  invoiceNumber: string
+  status: PurchaseStatus
+  totalAmount: number
+  notes: string
+  items: PurchaseItem[]
+}
+
+/** `total_amount` is derived by the backend from the items, never sent. */
+export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount'>
+
+export type LossCause =
+  | 'enfermedad'
+  | 'mortalidad'
+  | 'desperdicio'
+  | 'robo'
+  | 'clima'
+  | 'otro'
+
+export interface BackendLossRecord {
+  id: string
+  cause: LossCause
+  description: string
+  estimated_value: string
+  occurred_at: string
+  animal: string | null
+  batch: string | null
+  supply: string | null
+  quantity: string | null
+  recorded_by: string | null
+  recorded_by_name: string | null
+  created_at: string
+}
+
+export interface LossRecord {
+  id: string
+  cause: LossCause
+  description: string
+  estimatedValue: number
+  occurredAt: string
+  animal: string | null
+  batch: string | null
+  supply: string | null
+  quantity: number | null
+  recordedByName: string
+  createdAt: string
+}
+
+export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt'>
