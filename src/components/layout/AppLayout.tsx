@@ -12,6 +12,7 @@ import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
 import { cn } from "@/lib/utils";
+import { isProfessionalOrEnterprise } from "@/lib/plan";
 import { useTour } from "@/hooks/useTour";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";
 import { useSyncContext } from "@/context/SyncContext";
@@ -103,8 +104,7 @@ export function AppLayout({
       animals: true, supplies: true, healthAnimals: true, production: true,
       dashboard: true, tools: true, finance: true, csvImport: true,
     }
-    const plan = tenantStatus.plan
-    const isProfOrEnterprise = ['PROFESIONAL', 'ENTERPRISE'].includes(plan)
+    const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
     return {
       animals: true, supplies: true, healthAnimals: true, production: true,
       dashboard: true,
