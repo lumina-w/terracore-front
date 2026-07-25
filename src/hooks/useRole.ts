@@ -1,3 +1,7 @@
+import { useTenantStatus } from './useTenantStatus'
+
+const EXPORT_PLANS = ['PROFESIONAL', 'ENTERPRISE']
+
 function decodeToken(): { role: 'admin' | 'operator' | 'readonly'; username: string | null; userId: string | null } {
   try {
     const token = localStorage.getItem('tc_access')
@@ -22,6 +26,15 @@ function decodeToken(): { role: 'admin' | 'operator' | 'readonly'; username: str
 
 export function useRole() {
   const { role, username: currentUserName, userId: currentUserId } = decodeToken()
+  const status = useTenantStatus()
+  // Exports are gated by plan on the backend (IsProfessionalOrEnterprise on
+  // ExportRequest/Check/Consume), so the role alone is not enough: a Semilla
+  // user used to see the button and get a 403. While the status is unknown we
+  // stay optimistic, same as useModuleAccess.
+  const planAllowsExport =
+    status === null ||
+    (EXPORT_PLANS.includes(status.plan.toUpperCase()) && !status.is_trial)
+
   return {
     role,
     currentUserName,
@@ -29,7 +42,7 @@ export function useRole() {
     isAdmin:   role === 'admin',
     canWrite:  role === 'admin' || role === 'operator',
     canDelete: role === 'admin',
-    canExport: role !== 'readonly',
+    canExport: role !== 'readonly' && planAllowsExport,
     canImport: role === 'admin',
   }
 }

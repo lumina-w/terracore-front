@@ -37,8 +37,11 @@ export function useModuleAccess(): ModuleAccess {
     production: true,
     dashboard: true,
     tools: isProfOrEnterprise && !status.is_trial,
-    finance: isProfOrEnterprise,
-    csvImport: isProfOrEnterprise && !status.is_trial,
+    // Finance and CSV import are open to every plan: the backend gates them by
+    // role (IsAdminRole) and trims the payload by plan_level, so the frontend
+    // hiding them only removed the part each plan is entitled to see.
+    finance: true,
+    csvImport: true,
   }
 }
 

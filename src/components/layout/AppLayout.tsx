@@ -109,8 +109,10 @@ export function AppLayout({
       animals: true, supplies: true, healthAnimals: true, production: true,
       dashboard: true,
       tools: isProfOrEnterprise && !tenantStatus.is_trial,
-      finance: isProfOrEnterprise,
-      csvImport: isProfOrEnterprise && !tenantStatus.is_trial,
+      // Kept in sync with useModuleAccess: finance and CSV import are open to
+      // every plan, the backend decides what each one actually gets.
+      finance: true,
+      csvImport: true,
     }
   }, [tenantStatus])
 
