@@ -1,6 +1,5 @@
+import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { useTenantStatus } from './useTenantStatus'
-
-const EXPORT_PLANS = ['PROFESIONAL', 'ENTERPRISE']
 
 function decodeToken(): { role: 'admin' | 'operator' | 'readonly'; username: string | null; userId: string | null } {
   try {
@@ -33,7 +32,7 @@ export function useRole() {
   // stay optimistic, same as useModuleAccess.
   const planAllowsExport =
     status === null ||
-    (EXPORT_PLANS.includes(status.plan.toUpperCase()) && !status.is_trial)
+    (isProfessionalOrEnterprise(status.plan) && !status.is_trial)
 
   return {
     role,

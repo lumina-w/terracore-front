@@ -61,6 +61,23 @@ describe('useModuleAccess', () => {
     expect(result.current.tools).toBe(true)
   })
 
+  it('tools: matches the lowercase plan the API actually returns', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'enterprise' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
+    expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(false)
+  })
+
+  it('tools: false during the trial even on profesional', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(false)
+  })
+
   it('allows all when status is null (loading)', () => {
     vi.mocked(useTenantStatus).mockReturnValue(null)
     const { result } = renderHook(() => useModuleAccess())

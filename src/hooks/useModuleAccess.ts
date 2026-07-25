@@ -1,3 +1,4 @@
+import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { useTenantStatus } from './useTenantStatus'
 
 export type ModuleAccess = {
@@ -27,8 +28,7 @@ export function useModuleAccess(): ModuleAccess {
     }
   }
 
-  const plan = status.plan
-  const isProfOrEnterprise = ['PROFESIONAL', 'ENTERPRISE'].includes(plan)
+  const isProfOrEnterprise = isProfessionalOrEnterprise(status.plan)
 
   return {
     animals: true,
