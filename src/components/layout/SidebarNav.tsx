@@ -143,7 +143,6 @@ export function SidebarNav({
     fetchMe();
     window.addEventListener('tc:profile-updated', fetchMe);
     return () => window.removeEventListener('tc:profile-updated', fetchMe);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const displayName = me?.full_name || "";
