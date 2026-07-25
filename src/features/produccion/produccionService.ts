@@ -3,7 +3,7 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 
 const BASE = '/api/v1/production/batches'
 
-const TYPE_MAP: Record<BackendBatch['product_type'], string> = {
+export const PRODUCT_TYPE_LABELS: Record<BackendBatch['product_type'], string> = {
   leche:      'Leche',
   huevo:      'Huevos',
   cultivo:    'Cultivo',
@@ -36,7 +36,7 @@ export function fromBackend(b: BackendBatch): LoteProd {
     _uuid:        b.id,
     id:           b.batch_code,
     fecha:        b.date,
-    producto:     TYPE_MAP[b.product_type.toLowerCase() as BackendBatch['product_type']] ?? b.product_type,
+    producto:     PRODUCT_TYPE_LABELS[b.product_type.toLowerCase() as BackendBatch['product_type']] ?? b.product_type,
     cantidad:     Number(b.quantity ?? 0),
     unidad:       b.unit,
     suppliesUsed: b.supplies_used ?? [],

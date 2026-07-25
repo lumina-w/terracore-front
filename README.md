@@ -96,7 +96,7 @@ src/
 │   ├── animales/              # page + service + types
 │   ├── auth/                  # login, forgot-password, reset-password
 │   ├── dashboard/             # page only
-│   ├── finance/               # page only (read-only)
+│   ├── finance/               # tabbed page + service + types (depth by plan)
 │   ├── herramientas/          # page + service + types
 │   ├── insumos/               # page + service + types
 │   ├── notifications/         # page only

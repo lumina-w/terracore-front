@@ -41,7 +41,7 @@ src/
 │   ├── auth/                      # login, forgot-password, reset-password,
 │   │                              # AcceptInvitationPage, ChangePasswordPage
 │   ├── dashboard/                 # DashboardPage
-│   ├── finance/                   # FinancePage (plan-gated)
+│   ├── finance/                   # page + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
 │   ├── notifications/             # NotificationsPage (ruta: /activity)
@@ -51,6 +51,7 @@ src/
 │
 ├── hooks/                         # Hooks de estado + CRUD por feature
 │   ├── useAnimales.ts
+│   ├── useFinance.ts              # Resumen, histórico, proveedores, compras, pérdidas
 │   ├── useHerramientas.ts
 │   ├── useInsumos.ts
 │   ├── useModuleAccess.ts         # Verifica acceso a módulos según plan
