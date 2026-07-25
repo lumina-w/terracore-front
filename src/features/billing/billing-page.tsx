@@ -4,17 +4,12 @@ import { useBilling } from '@/hooks/useBilling'
 import { CardForm } from '@/components/billing/CardForm'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { CancelSubscriptionSection } from '@/components/billing/CancelSubscriptionSection'
 import { cn } from '@/lib/utils'
+import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
-
-function fmtDate(iso: string | null): string {
-  if (!iso) return '—'
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  }).format(new Date(iso))
-}
 
 function fmtCOP(amount: number): string {
   return new Intl.NumberFormat('es-CO', {
@@ -167,7 +162,11 @@ export function BillingPage() {
                   <span className="font-medium text-foreground">{fmtDate(data.trial_ends_at)}</span>
                 </p>
               )}
-              {data.billing_status === 'active' && data.next_billing_date && (
+              {/* A scheduled cancellation stops the charges but leaves
+                  next_billing_date set, so announcing it would be a lie. */}
+              {data.billing_status === 'active'
+                && data.next_billing_date
+                && !data.cancellation_effective_at && (
                 <p className="text-sm text-muted-foreground">
                   Próximo cobro:{' '}
                   <span className="font-medium text-foreground">{fmtDate(data.next_billing_date)}</span>
@@ -234,6 +233,9 @@ export function BillingPage() {
                 </div>
               )}
             </section>
+
+            {/* ── Cancellation ─────────────────────────────────────────── */}
+            <CancelSubscriptionSection status={data} onChange={refetch} />
           </div>
         )}
       </div>

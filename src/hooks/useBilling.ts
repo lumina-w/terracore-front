@@ -23,6 +23,8 @@ export type BillingStatus = {
   recent_payments: Payment[]
   next_billing_date: string | null
   active: boolean
+  cancellation_requested_at: string | null
+  cancellation_effective_at: string | null
 }
 
 export function useBilling() {
