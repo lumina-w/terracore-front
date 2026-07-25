@@ -2,20 +2,33 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Read the global CLAUDE.md first
+
+Before starting any work here, read the user's global instructions at
+`~/.claude/CLAUDE.md`. They cover branching, commit and PR format, language,
+testing and documentation rules that apply to this repository too. This file
+only adds what is specific to this codebase; where the two overlap, this file
+wins.
+
 ## Commands
 
 ```bash
-npm run dev        # Vite dev server (http://localhost:5173)
-npm run build      # tsc -b && vite build
-npm run lint       # ESLint flat config
-npm run preview    # Preview built dist/
+npm run dev          # Vite dev server (http://localhost:5173)
+npm run build        # tsc -b && vite build
+npm run lint         # ESLint flat config
+npm run test         # vitest run
+npm run type-check   # tsc --noEmit
+npm run preview      # Preview built dist/
 ```
+
+CI (`.github/workflows/ci.yml`) runs `lint`, `test` and `build` on every pull
+request against `main`. Run all three locally before pushing.
 
 ## Architecture
 
 **Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7
 
-**API proxy:** Dev `/api` → `http://192.168.25.239:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+**API proxy:** Dev `/api` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
 
 ### Routing & Auth
 
