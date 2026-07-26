@@ -9,7 +9,6 @@ import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
-import { useActiveFacility } from '@/context/facility-context'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -547,7 +546,6 @@ function HerramientasContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
-  const { activeFacility } = useActiveFacility()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
   const [costoMin, setCostoMin]       = useState('')
@@ -644,7 +642,7 @@ function HerramientasContent() {
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
         </div>
-        <ScopeBadge facility={activeFacility} />
+        <ScopeBadge />
       </div>
 
       {/* ── Sticky search + table ──────────────────────────────────────────── */}

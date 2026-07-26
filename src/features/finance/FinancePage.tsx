@@ -71,7 +71,7 @@ export function FinancePage() {
               {activeFacility && tabIsScoped && ' Los registros sin sede asignada solo cuentan en el consolidado.'}
             </p>
           </div>
-          <ScopeBadge facility={tabIsScoped ? activeFacility : null} />
+          <ScopeBadge scoped={tabIsScoped} />
         </div>
 
         {activeFacility && !tabIsScoped && (

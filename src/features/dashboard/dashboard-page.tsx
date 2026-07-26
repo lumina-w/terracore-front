@@ -329,7 +329,7 @@ function AnimalDonut({ data, total, colors }: { data: { name: string; value: num
 export function DashboardPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { facilityId, activeFacility } = useActiveFacility()
+  const { facilityId } = useActiveFacility()
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -509,7 +509,7 @@ export function DashboardPage() {
               {new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
-          <ScopeBadge facility={activeFacility} />
+          <ScopeBadge />
         </div>
 
         {/* KPI cards — 1 col mobile, 2 tablet, 4 desktop */}
