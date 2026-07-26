@@ -15,6 +15,7 @@ import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { PastDueModal } from "@/components/shared/PastDueModal";
 import { useRole } from "@/hooks/useRole";
 import { useTenantStatus } from "@/hooks/useTenantStatus";
+import { allowsCollaboratorRole } from "@/lib/plan";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = "Administrador" | "Operario" | "Colaborador";
@@ -1310,7 +1311,7 @@ function UsuariosContent() {
   const { isAdmin } = useRole();
   const { isBlocked, isReadOnly } = useTrialGuard();
   const planStatus = useTenantStatus();
-  const noColaborador = !!(planStatus?.is_trial || planStatus?.plan === 'semilla');
+  const noColaborador = !allowsCollaboratorRole(planStatus);
   const [blockModal, setBlockModal] = useState(false);
   const [pastDueModal, setPastDueModal] = useState(false);
   const guard = (action: () => void) => {
