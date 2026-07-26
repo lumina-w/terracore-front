@@ -216,7 +216,7 @@ function FacilitiesContent() {
             variant="secondary"
             size="md"
             iconLeft={<Icon name="users" size={15} />}
-            onClick={() => navigate('/facilities/permissions')}
+            onClick={() => navigate('/sedes/permisos')}
           >
             Accesos por sede
           </Button>

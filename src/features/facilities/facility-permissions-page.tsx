@@ -85,7 +85,7 @@ function PermissionsContent() {
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       <div>
         <button
-          onClick={() => navigate('/facilities')}
+          onClick={() => navigate('/sedes')}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors duration-[120ms] cursor-pointer mb-2"
         >
           <Icon name="arrow-left" size={14} /> Volver a sedes
@@ -103,7 +103,7 @@ function PermissionsContent() {
           <p className="text-sm text-muted-foreground mb-4">
             Necesitás al menos una sede registrada para asignar accesos.
           </p>
-          <Button variant="primary" size="md" onClick={() => navigate('/facilities')}>
+          <Button variant="primary" size="md" onClick={() => navigate('/sedes')}>
             Ir a sedes
           </Button>
         </div>
@@ -191,7 +191,7 @@ export function FacilityPermissionsPage() {
   const { isAdmin } = useRole()
   // The endpoint is admin-only (403 for anyone else), so non-admins never see
   // the screen instead of hitting a wall of failed requests.
-  if (!isAdmin) return <Navigate to="/facilities" replace />
+  if (!isAdmin) return <Navigate to="/sedes" replace />
 
   return (
     <AppLayout activeNav="facilities">
