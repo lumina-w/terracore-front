@@ -6,7 +6,7 @@
 VITE_API_URL=https://terracoreapp.co/api/v1   # producción
 ```
 
-En desarrollo, Vite hace proxy de `/api/*` → `http://192.168.25.239:8000` (ver `vite.config.ts`). No se usa `VITE_API_URL` en dev.
+En desarrollo, Vite hace proxy de `/api/*` → `http://127.0.0.1:8000` (ver `vite.config.ts`). No se usa `VITE_API_URL` en dev.
 
 ## Autenticación
 
@@ -48,11 +48,17 @@ JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no m
 
 Todos los servicios de features siguen el mismo patrón (sin Axios — `fetch` puro):
 
+El `BASE` es una ruta relativa con el prefijo `/api/v1`, no `VITE_API_URL`: en dev la
+resuelve el proxy de Vite y en producción el reverse proxy, así que el mismo string
+sirve en ambos entornos. El segmento conserva el nombre del backend en inglés
+(`/animals`, `/facilities`), que no tiene relación con la ruta en español que se ve en
+la barra de direcciones.
+
 ```ts
 // src/features/animales/animalesService.ts
 import { fetchWithAuth } from '@/services/auth'
 
-const BASE = `${import.meta.env.VITE_API_URL}/animales`
+const BASE = '/api/v1/animals'
 
 export async function getAnimales(): Promise<Animal[]> {
   const res = await fetchWithAuth(`${BASE}/`)
@@ -71,6 +77,26 @@ export async function createAnimal(payload: AnimalForm): Promise<Animal> {
   return fromBackend(await res.json())
 }
 ```
+
+## Filtrado por sede
+
+Los endpoints que el backend sabe acotar a una sede aceptan `?facility=<id>`. Se añade
+con `withFacility()` de `src/features/facilities/facilitiesService.ts`, que deja la url
+intacta cuando no hay sede activa, y eso es justamente lo que pide la vista consolidada:
+
+```ts
+fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId))
+```
+
+No todos los endpoints lo aceptan, y mandarlo donde no corresponde falla de dos formas
+distintas: `/finance/statements/` responde 400, mientras que los viewsets de
+proveedores, compras y pérdidas lo ignoran y devuelven todas las sedes, que es el caso
+peligroso porque parece haber funcionado. Antes de añadir el parámetro a una llamada,
+comprueba en el backend que su `get_queryset` filtra por `facility`.
+
+Las listas offline (animales, insumos, herramientas, producción) no pasan por aquí:
+se pintan desde Dexie y recortan las filas con `scopedToFacility()`. El detalle está en
+la sección "Active facility" de `CLAUDE.md`.
 
 ## Mapeo snake_case ↔ camelCase
 

@@ -71,8 +71,10 @@ All client-exposed vars must be `VITE_`-prefixed (Vite-enforced).
 |----------|----------|---------|-------|
 | `VITE_API_URL` | Yes | `https://terracoreapp.co/api/v1` | Backend base URL (prod) |
 | `VITE_GOOGLE_OAUTH_CLIENT_ID` | Yes | `664259589527-...` | Google Cloud Console OAuth client |
+| `VITE_WOMPI_PUBLIC_KEY` | Yes | `pub_test_...` | Wompi key for card tokenization (`pub_prod_*` in production) |
+| `VITE_WOMPI_BASE_URL` | Yes | `https://sandbox.wompi.co/v1` | Wompi API base URL |
 
-Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests are proxied by Vite to `http://192.168.25.239:8000` (see `vite.config.ts`).
+Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests are proxied by Vite to `http://127.0.0.1:8000` (see `vite.config.ts`).
 
 ## Architecture
 
@@ -83,19 +85,24 @@ src/
 ├── App.tsx                    # BrowserRouter + route guards (ProtectedRoute / PublicRoute)
 ├── main.tsx
 ├── components/
+│   ├── billing/               # Trial banner, blocked screen, subscription cancel
 │   ├── dashboard/             # Dashboard-specific charts / widgets
 │   ├── layout/
 │   │   ├── AppLayout.tsx      # Shell: sidebar + header + trial banner
+│   │   ├── FacilitySelector.tsx # Active facility picker (header)
+│   │   ├── PlanRoute.tsx      # Plan guard, extends ProtectedRoute
 │   │   └── SidebarNav.tsx     # Collapsible nav sidebar
 │   ├── molecules/             # input-group, segmented control
-│   ├── shared/                # Modals, pagination, notification bell, trial banner
+│   ├── shared/                # Modals, pagination, ScopeBadge, offline banner
 │   └── ui/                    # button, checkbox, input, label, icon
 ├── context/
 │   ├── auth-context.tsx       # AuthProvider + useAuth
-│   └── facility-context.tsx   # Active facility + useActiveFacility
+│   ├── facility-context.tsx   # Active facility + useActiveFacility
+│   └── SyncContext.tsx        # Offline sync state
 ├── features/
 │   ├── animales/              # page + service + types
 │   ├── auth/                  # login, forgot-password, reset-password
+│   ├── billing/               # subscription page + service
 │   ├── dashboard/             # page only
 │   ├── facilities/            # sedes: page + permissions page + service + types
 │   ├── finance/               # tabbed page + service + types (depth by plan)
@@ -107,7 +114,10 @@ src/
 │   └── usuarios/              # page + service + types
 ├── hooks/                     # useAnimales, useInsumos, useHerramientas, ...
 ├── lib/
-│   └── utils.ts               # cn() helper
+│   ├── utils.ts               # cn() helper
+│   ├── plan.ts                # Plan entitlement checks (case-insensitive)
+│   ├── db.ts, outbox.ts, sync.ts, offlineMutation.ts, seed.ts  # Offline layer (Dexie)
+│   └── wompi.ts               # Payment gateway integration
 └── services/
     └── auth.ts                # getAuthHeader(), fetchWithAuth(), token storage
 ```

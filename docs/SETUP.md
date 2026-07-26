@@ -6,7 +6,7 @@
 |-------------|----------------|
 | Node.js | 20.x |
 | npm | 10.x (incluido con Node 20) |
-| Backend TerraCore | corriendo en `http://192.168.25.239:8000` (dev) |
+| Backend TerraCore | corriendo en `http://127.0.0.1:8000` (dev) |
 
 ## Clonar e instalar
 
@@ -26,7 +26,7 @@ Editar `.env.local`:
 
 ```
 # Solo necesario para builds de producción.
-# En dev, Vite hace proxy automático a 192.168.25.239:8000
+# En dev, Vite hace proxy automático a 127.0.0.1:8000
 VITE_API_URL=https://terracoreapp.co/api/v1
 
 # Obtener en: console.cloud.google.com → APIs → Credentials → OAuth 2.0 Client IDs
