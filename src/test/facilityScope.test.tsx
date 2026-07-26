@@ -105,6 +105,14 @@ describe('FacilityProvider', () => {
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
+  it('drops the stored id once a single facility is left, even though it still names a real one', () => {
+    localStorage.setItem('tc_active_facility', 'f-north')
+    mockFacilities([NORTH])
+    renderWithProvider(<Probe />)
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(localStorage.getItem('tc_active_facility')).toBeNull()
+  })
+
   it('keeps the stored id while the list is still loading', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([], true)
@@ -137,6 +145,14 @@ describe('FacilitySelector', () => {
     mockFacilities([NORTH])
     renderWithProvider(<FacilitySelector />)
     expect(screen.queryByLabelText('Sede activa')).toBeNull()
+  })
+
+  it('never hides while a scope it cannot clear is still active', () => {
+    localStorage.setItem('tc_active_facility', 'f-north')
+    mockFacilities([NORTH])
+    renderWithProvider(<><FacilitySelector /><Probe /></>)
+    expect(screen.queryByLabelText('Sede activa')).toBeNull()
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
   })
 
   it('lists the consolidated option first', () => {

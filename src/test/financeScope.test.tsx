@@ -23,6 +23,9 @@ const NORTH: Facility = {
   id: 'f-north', name: 'Finca Norte', type: 'farm', address: '', is_active: true,
   created_at: '2026-07-24T10:00:00Z',
 }
+// Two of them, because a single facility leaves nothing to scope: the provider
+// clears the stored id rather than keep a filter the hidden picker cannot undo.
+const SOUTH: Facility = { ...NORTH, id: 'f-south', name: 'Finca Sur', type: 'pen' }
 
 const STORAGE_KEY = 'tc_active_facility'
 
@@ -36,7 +39,7 @@ beforeEach(() => {
     mustChangePassword: false, clearMustChangePassword: vi.fn(),
   } as unknown as ReturnType<typeof useAuth>)
   vi.mocked(useFacilities).mockReturnValue({
-    facilities: [NORTH], loading: false, error: null,
+    facilities: [NORTH, SOUTH], loading: false, error: null,
     refetch: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(),
   } as unknown as ReturnType<typeof useFacilities>)
   vi.mocked(fetchAllPages).mockResolvedValue([])
