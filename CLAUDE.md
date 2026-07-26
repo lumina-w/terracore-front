@@ -17,7 +17,7 @@ npm run dev          # Vite dev server (http://localhost:5173)
 npm run build        # tsc -b && vite build
 npm run lint         # ESLint flat config
 npm run test         # vitest run
-npm run type-check   # tsc --noEmit
+npm run type-check   # tsc -b --force (tsc --noEmit checks nothing here)
 npm run preview      # Preview built dist/
 ```
 
