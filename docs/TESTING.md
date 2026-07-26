@@ -47,6 +47,7 @@ Los tests viven en `src/test/`:
 | `plan.test.ts` | `isProfessionalOrEnterprise()` y `allowsCollaboratorRole()` |
 | `planAccess.test.tsx` | Control de acceso según plan del tenant |
 | `planRecommendation.test.ts` | Lógica de `src/lib/planRecommendation.ts` |
+| `sidebarNav.test.tsx` | Visibilidad de los ítems del sidebar por plan y por rol |
 | `subscriptionCancel.test.tsx` | Cancelación y reactivación de la suscripción |
 | `trial-ui.test.tsx` | UI del período de prueba (TrialBanner, guards) |
 | `useModuleAccess.test.ts` | Hook `useModuleAccess` |
