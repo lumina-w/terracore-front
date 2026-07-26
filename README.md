@@ -60,7 +60,7 @@ Node ≥ 20. Backend must be running at the address set in `vite.config.ts` prox
 | `npm run test` | Vitest — run all tests once |
 | `npm run test:watch` | Vitest — watch mode |
 | `npm run test:coverage` | Vitest — coverage report (V8) |
-| `npm run type-check` | tsc sin emitir — verifica tipos |
+| `npm run type-check` | `tsc -b --force` — verifica tipos sin emitir |
 | `npm run format` | Prettier — formatea `src/` |
 
 ## Environment Variables
