@@ -21,7 +21,7 @@ export function BlockedScreen() {
           variant="primary"
           size="lg"
           fullWidth
-          onClick={() => navigate('/facturacion')}
+          onClick={() => navigate('/suscripcion')}
         >
           Ir a Billing
         </Button>

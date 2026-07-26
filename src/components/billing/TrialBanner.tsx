@@ -31,7 +31,7 @@ export function BillingTrialBanner({ daysRemaining }: Props) {
       <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
-          onClick={() => navigate('/facturacion')}
+          onClick={() => navigate('/suscripcion')}
           className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
         >
           Agregar tarjeta →
