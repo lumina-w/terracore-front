@@ -15,11 +15,11 @@ export interface FinanceTab {
   /** Lowest plan level the backend serves this tab to. */
   minLevel: FinancePlanLevel
   /**
-   * Whether the endpoint behind the tab honours `?facility=`. Only `summary`
-   * and `lote-costs` do. `statements/` answers 400 if the param is sent, and
-   * the supplier, purchase and loss viewsets ignore it: `Purchase` and
-   * `LossRecord` carry a `facility` column but nothing filters on it, so
-   * sending the param would return company-wide rows under a facility badge.
+   * Whether the endpoint behind the tab honours `?facility=`. Two do not:
+   * `statements/` answers 400 because the persisted history is written
+   * company-wide, and `suppliers/` ignores the param on purpose, since a
+   * supplier is contracted company-wide and bought from at any facility. The
+   * facility of a purchase lives on the purchase, not on the supplier.
    */
   facilityScoped: boolean
 }
@@ -35,8 +35,8 @@ export const FINANCE_TABS: FinanceTab[] = [
   { key: 'historico',    label: 'Histórico',    icon: 'history',            minLevel: 'semilla',     facilityScoped: false },
   { key: 'rentabilidad', label: 'Rentabilidad', icon: 'percent',            minLevel: 'profesional', facilityScoped: true },
   { key: 'proveedores',  label: 'Proveedores',  icon: 'truck',              minLevel: 'profesional', facilityScoped: false },
-  { key: 'compras',      label: 'Compras',      icon: 'shopping-cart',      minLevel: 'profesional', facilityScoped: false },
-  { key: 'perdidas',     label: 'Pérdidas',     icon: 'trending-down',      minLevel: 'enterprise',  facilityScoped: false },
+  { key: 'compras',      label: 'Compras',      icon: 'shopping-cart',      minLevel: 'profesional', facilityScoped: true },
+  { key: 'perdidas',     label: 'Pérdidas',     icon: 'trending-down',      minLevel: 'enterprise',  facilityScoped: true },
 ]
 
 export function isFacilityScoped(key: FinanceTabKey): boolean {

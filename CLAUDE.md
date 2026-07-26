@@ -120,9 +120,11 @@ Two rules that keep the numbers honest:
   different things with no label is how a facility total gets read as the company's.
 
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/production/`,
-`/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`, `/finance/summary/`
-and `/finance/lote-costs/`. `/finance/statements/` does not: the persisted history is
-consolidated and answers 400 if the param is sent.
+`/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`, `/finance/summary/`,
+`/finance/lote-costs/`, `/finance/purchases/` and `/finance/losses/`. Two do not:
+`/finance/statements/` answers 400, since the persisted history is written
+company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
+so a client with a global facility picker can still load the catalogue.
 
 **The offline-first lists do not use `withFacility`.** Animales, Insumos,
 Herramientas and Producción render from Dexie (`useLiveQuery`), not from a list
@@ -140,14 +142,19 @@ no `facility` column, so `useSaludAnimal` resolves the animals of the facility i
 Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
 the backend, where the animal is the single source of truth for the location.
 
-**Finanzas is scoped per tab, because the backend is.** Only `resumen` and
-`rentabilidad` reach endpoints that honour `?facility=`; `FINANCE_TABS` records
-which ones with `facilityScoped`, and `FinancePage` reads it to decide whether
-the `<ScopeBadge>` shows the facility or "Todas las sedes", printing a notice on
-the tabs that are always consolidated.
+**Finanzas is scoped per tab, because the backend is.** `resumen`,
+`rentabilidad`, `compras` and `perdidas` reach endpoints that honour
+`?facility=`; `FINANCE_TABS` records which ones with `facilityScoped`, and
+`FinancePage` reads it to decide whether the `<ScopeBadge>` shows the facility or
+"Todas las sedes", printing a notice on the tabs that are always consolidated.
 
-Do not send `?facility=` from the other four. `/finance/statements/` answers 400
-on purpose. The supplier, purchase and loss viewsets simply ignore the param:
-`Purchase` and `LossRecord` do carry a `facility` column, but no `get_queryset`
-filters on it, so the request would come back with every facility's rows under a
-badge naming one. Scoping them means changing the backend first.
+`historico` and `proveedores` stay consolidated, and for different reasons. The
+statements endpoint rejects the param outright. The supplier one ignores it by
+design: a supplier is contracted company-wide and bought from at any facility, so
+`Supplier` has no facility column at all. The facility of a purchase lives on the
+purchase.
+
+`usePurchases` and `useLosses` stamp `facility` on create when one is active,
+same as the offline hooks, and honour the value if the caller already set one.
+Both serializers accept the field and validate that the facility belongs to the
+tenant.

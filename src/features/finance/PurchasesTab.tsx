@@ -33,6 +33,9 @@ const EMPTY_ITEM: PurchaseItem = { supply: null, description: '', quantity: 0, u
 function emptyDraft(): PurchaseDraft {
   return {
     supplier: '',
+    // The hook stamps the active facility on create; null keeps the purchase
+    // consolidated when nothing is selected.
+    facility: null,
     date: todayISO(),
     invoiceNumber: '',
     status: 'pendiente',
@@ -44,6 +47,7 @@ function emptyDraft(): PurchaseDraft {
 function toDraft(p: Purchase): PurchaseDraft {
   return {
     supplier: p.supplier,
+    facility: p.facility,
     date: p.date,
     invoiceNumber: p.invoiceNumber,
     status: p.status,

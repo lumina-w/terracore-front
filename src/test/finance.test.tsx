@@ -181,6 +181,7 @@ describe('purchases', () => {
     id: 'p-1',
     supplier: 's-1',
     supplier_name: 'Agroinsumos del Valle',
+    facility: null,
     date: '2026-07-10',
     invoice_number: 'FV-100',
     status: 'recibida',
@@ -209,6 +210,7 @@ describe('purchases', () => {
     const purchase = purchaseFromBackend(raw)
     const payload = purchaseToBackend({
       supplier: purchase.supplier,
+      facility: purchase.facility,
       date: purchase.date,
       invoiceNumber: purchase.invoiceNumber,
       status: purchase.status,

@@ -187,6 +187,7 @@ export function purchaseFromBackend(b: BackendPurchase): Purchase {
     id:            b.id,
     supplier:      b.supplier,
     supplierName:  b.supplier_name ?? '',
+    facility:      b.facility ?? null,
     date:          b.date,
     invoiceNumber: b.invoice_number ?? '',
     status:        b.status,
@@ -213,6 +214,7 @@ export function purchaseItemsTotal(items: PurchaseItem[]): number {
 export function purchaseToBackend(p: PurchaseDraft): Record<string, unknown> {
   return {
     supplier:       p.supplier,
+    facility:       p.facility,
     date:           p.date,
     invoice_number: p.invoiceNumber.trim(),
     status:         p.status,
@@ -226,8 +228,8 @@ export function purchaseToBackend(p: PurchaseDraft): Record<string, unknown> {
   }
 }
 
-export async function getPurchases(): Promise<Purchase[]> {
-  const raw = await fetchAllPages<BackendPurchase>(`${BASE}/purchases/`)
+export async function getPurchases(facilityId: string | null = null): Promise<Purchase[]> {
+  const raw = await fetchAllPages<BackendPurchase>(withFacility(`${BASE}/purchases/`, facilityId))
   return raw.map(purchaseFromBackend)
 }
 
@@ -265,6 +267,7 @@ export function lossFromBackend(b: BackendLossRecord): LossRecord {
   return {
     id:             b.id,
     cause:          b.cause,
+    facility:       b.facility ?? null,
     description:    b.description ?? '',
     estimatedValue: num(b.estimated_value),
     occurredAt:     b.occurred_at,
@@ -280,6 +283,7 @@ export function lossFromBackend(b: BackendLossRecord): LossRecord {
 export function lossToBackend(l: LossDraft): Record<string, unknown> {
   return {
     cause:           l.cause,
+    facility:        l.facility,
     description:     l.description.trim(),
     estimated_value: String(l.estimatedValue),
     occurred_at:     l.occurredAt,
@@ -290,8 +294,8 @@ export function lossToBackend(l: LossDraft): Record<string, unknown> {
   }
 }
 
-export async function getLosses(): Promise<LossRecord[]> {
-  const raw = await fetchAllPages<BackendLossRecord>(`${BASE}/losses/`)
+export async function getLosses(facilityId: string | null = null): Promise<LossRecord[]> {
+  const raw = await fetchAllPages<BackendLossRecord>(withFacility(`${BASE}/losses/`, facilityId))
   return raw.map(lossFromBackend)
 }
 

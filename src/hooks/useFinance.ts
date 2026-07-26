@@ -99,10 +99,14 @@ export function useSuppliers() {
 }
 
 export function usePurchases() {
-  const { items, setItems, loading, error, refetch } = useList<Purchase>(getPurchases)
+  const { facilityId } = useActiveFacility()
+  const load = useCallback(() => getPurchases(facilityId), [facilityId])
+  const { items, setItems, loading, error, refetch } = useList<Purchase>(load)
 
   const create = async (draft: PurchaseDraft) => {
-    const created = await createPurchase(draft)
+    // Born into the facility that is on screen. Without this the purchase lands
+    // unassigned and disappears from the very list it was created in.
+    const created = await createPurchase({ ...draft, facility: draft.facility ?? facilityId })
     setItems(prev => [created, ...prev])
   }
 
@@ -120,10 +124,12 @@ export function usePurchases() {
 }
 
 export function useLosses() {
-  const { items, setItems, loading, error, refetch } = useList<LossRecord>(getLosses)
+  const { facilityId } = useActiveFacility()
+  const load = useCallback(() => getLosses(facilityId), [facilityId])
+  const { items, setItems, loading, error, refetch } = useList<LossRecord>(load)
 
   const create = async (draft: LossDraft) => {
-    const created = await createLoss(draft)
+    const created = await createLoss({ ...draft, facility: draft.facility ?? facilityId })
     setItems(prev => [created, ...prev])
   }
 

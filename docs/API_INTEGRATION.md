@@ -88,11 +88,12 @@ intacta cuando no hay sede activa, y eso es justamente lo que pide la vista cons
 fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId))
 ```
 
-No todos los endpoints lo aceptan, y mandarlo donde no corresponde falla de dos formas
-distintas: `/finance/statements/` responde 400, mientras que los viewsets de
-proveedores, compras y pérdidas lo ignoran y devuelven todas las sedes, que es el caso
-peligroso porque parece haber funcionado. Antes de añadir el parámetro a una llamada,
-comprueba en el backend que su `get_queryset` filtra por `facility`.
+No todos los endpoints lo aceptan. `/finance/statements/` responde 400, porque el
+histórico se persiste a nivel de empresa. `/finance/suppliers/` lo ignora a propósito:
+un proveedor se contrata a nivel de empresa y se le compra desde cualquier sede, así que
+`Supplier` no tiene columna de sede. Antes de añadir el parámetro a una llamada nueva,
+comprueba en el backend que su `get_queryset` filtra por `facility`: si lo ignora,
+devolverá todas las sedes y ese es el caso peligroso, porque parece haber funcionado.
 
 Las listas offline (animales, insumos, herramientas, producción) no pasan por aquí:
 se pintan desde Dexie y recortan las filas con `scopedToFacility()`. El detalle está en

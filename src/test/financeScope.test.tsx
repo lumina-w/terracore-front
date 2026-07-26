@@ -12,7 +12,10 @@ import { useAuth } from '@/context/auth-context'
 import { useFacilities } from '@/hooks/useFacilities'
 import { fetchAllPages, fetchWithAuth } from '@/services/auth'
 import { FacilityProvider } from '@/context/facility-context'
-import { useFinanceSummary, useLoteCosts, useFinanceStatements } from '@/hooks/useFinance'
+import {
+  useFinanceSummary, useLoteCosts, useFinanceStatements,
+  useLosses, usePurchases, useSuppliers,
+} from '@/hooks/useFinance'
 import { isFacilityScoped, FINANCE_TABS } from '@/features/finance/tabs'
 import type { Facility } from '@/features/facilities/types'
 
@@ -48,18 +51,17 @@ afterEach(() => {
 })
 
 describe('which finance tabs the backend can scope', () => {
-  it('marks only the summary and lote costs as scoped', () => {
+  it('scopes the summary, lote costs, purchases and losses', () => {
     const scoped = FINANCE_TABS.filter(t => t.facilityScoped).map(t => t.key)
-    expect(scoped).toEqual(['resumen', 'rentabilidad'])
+    expect(scoped).toEqual(['resumen', 'rentabilidad', 'compras', 'perdidas'])
   })
 
-  it('leaves statements, suppliers, purchases and losses unscoped', () => {
-    // statements/ answers 400 when the param is sent; the supplier, purchase and
-    // loss viewsets ignore it, so a request would return company-wide rows.
+  it('leaves statements and suppliers unscoped', () => {
+    // statements/ answers 400 when the param is sent. suppliers/ ignores it on
+    // purpose: a supplier is contracted company-wide, and the facility of a
+    // purchase lives on the purchase.
     expect(isFacilityScoped('historico')).toBe(false)
     expect(isFacilityScoped('proveedores')).toBe(false)
-    expect(isFacilityScoped('compras')).toBe(false)
-    expect(isFacilityScoped('perdidas')).toBe(false)
   })
 })
 
@@ -97,5 +99,70 @@ describe('useFinanceStatements', () => {
     renderHook(() => useFinanceStatements(), { wrapper })
     await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
     expect(vi.mocked(fetchAllPages).mock.calls[0][0]).toBe('/api/v1/finance/statements/')
+  })
+})
+
+describe('usePurchases', () => {
+  it('appends the active facility', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
+    expect(vi.mocked(fetchAllPages).mock.calls[0][0]).toBe(
+      '/api/v1/finance/purchases/?facility=f-north',
+    )
+  })
+
+  it('stamps the active facility on a purchase created without one', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ id: 'p-1', items: [] }),
+    } as Response)
+
+    const { result } = renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
+    await result.current.create({
+      supplier: 's-1', facility: null, date: '2026-07-25', invoiceNumber: '',
+      status: 'pendiente', notes: '', items: [],
+    })
+
+    const body = JSON.parse(vi.mocked(fetchWithAuth).mock.calls.at(-1)![1]!.body as string)
+    expect(body.facility).toBe('f-north')
+  })
+
+  it('keeps the facility the caller chose', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true, status: 201, json: async () => ({ id: 'p-1', items: [] }),
+    } as Response)
+
+    const { result } = renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
+    await result.current.create({
+      supplier: 's-1', facility: 'f-other', date: '2026-07-25', invoiceNumber: '',
+      status: 'pendiente', notes: '', items: [],
+    })
+
+    const body = JSON.parse(vi.mocked(fetchWithAuth).mock.calls.at(-1)![1]!.body as string)
+    expect(body.facility).toBe('f-other')
+  })
+})
+
+describe('useLosses', () => {
+  it('appends the active facility', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    renderHook(() => useLosses(), { wrapper })
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
+    expect(vi.mocked(fetchAllPages).mock.calls[0][0]).toBe(
+      '/api/v1/finance/losses/?facility=f-north',
+    )
+  })
+})
+
+describe('useSuppliers', () => {
+  it('never sends the facility: the catalogue is company-wide', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    renderHook(() => useSuppliers(), { wrapper })
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
+    expect(vi.mocked(fetchAllPages).mock.calls[0][0]).toBe('/api/v1/finance/suppliers/')
   })
 })
