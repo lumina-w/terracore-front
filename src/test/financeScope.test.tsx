@@ -88,7 +88,7 @@ describe('useLoteCosts', () => {
     renderHook(() => useLoteCosts(), { wrapper })
     await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
     expect(vi.mocked(fetchAllPages).mock.calls[0][0]).toBe(
-      '/api/v1/finance/lote-costs/?facility=f-north',
+      '/api/v1/finance/batch-costs/?facility=f-north',
     )
   })
 })

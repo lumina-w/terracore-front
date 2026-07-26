@@ -118,7 +118,7 @@ export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
 }
 
 export async function getLoteCosts(facilityId: string | null = null): Promise<LoteCost[]> {
-  const raw = await fetchAllPages<BackendLoteCost>(withFacility(`${BASE}/lote-costs/`, facilityId))
+  const raw = await fetchAllPages<BackendLoteCost>(withFacility(`${BASE}/batch-costs/`, facilityId))
   return raw.map(loteCostFromBackend)
 }
 
