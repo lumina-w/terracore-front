@@ -20,7 +20,6 @@ import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
-import { useActiveFacility } from '@/context/facility-context'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -1309,7 +1308,6 @@ function InsumosContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete, patchNote } = useInsumos()
-  const { activeFacility } = useActiveFacility()
   const [activeTab, setActiveTab]     = useState<'inventario' | 'movimientos'>('inventario')
   const [searchParams] = useSearchParams()
   const [query, setQuery]             = useState('')
@@ -1472,7 +1470,7 @@ function InsumosContent() {
             Gestiona alimentos, medicamentos y suministros del inventario.
           </p>
         </div>
-        <ScopeBadge facility={activeFacility} />
+        <ScopeBadge />
       </div>
 
       {/* ── Tabs ───────────────────────────────────────────────────────── */}

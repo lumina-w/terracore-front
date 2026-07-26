@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
 import type { Usuario } from "@/features/usuarios/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
-import { useActiveFacility } from "@/context/facility-context";
 import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
@@ -1850,7 +1849,6 @@ function SaludContent() {
     remove,
   } = useSaludAnimal();
 
-  const { activeFacility } = useActiveFacility();
   const { animals: animalesRaw, load: loadAnimales, loading: animalesLoading } = useAnimales();
   useEffect(() => { loadAnimales('') }, [loadAnimales]);
   const { insumos, refetch: refetchInsumos } = useInsumos();
@@ -1911,7 +1909,7 @@ function SaludContent() {
             Gestiona vacunaciones y seguimiento sanitario por animal.
           </p>
         </div>
-        <ScopeBadge facility={activeFacility} />
+        <ScopeBadge />
       </div>
 
       {/* Alert strip */}

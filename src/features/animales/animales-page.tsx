@@ -19,7 +19,6 @@ import { checkExportApproval, consumeExportApproval } from "@/services/exportReq
 import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
-import { useActiveFacility } from "@/context/facility-context";
 import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useRole } from "@/hooks/useRole";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
@@ -1790,7 +1789,6 @@ function AnimalesContent() {
     refetch,
     bulkDelete: bulkDeleteAnimalesHook,
   } = useAnimales();
-  const { activeFacility } = useActiveFacility();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -2020,7 +2018,7 @@ function AnimalesContent() {
             Registro y seguimiento del ganado de tu finca.
           </p>
         </div>
-        <ScopeBadge facility={activeFacility} />
+        <ScopeBadge />
       </div>
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}

@@ -78,3 +78,14 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
 export function useActiveFacility(): FacilityContextValue {
   return useContext(FacilityContext)
 }
+
+/**
+ * `canChooseFacility` for the pieces that read the context. The picker and the
+ * badge that names its result both hide on it, so they appear and disappear
+ * together instead of one of them showing up alone.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useFacilityChoice(): boolean {
+  const { facilities, loading } = useActiveFacility()
+  return canChooseFacility(facilities, loading)
+}

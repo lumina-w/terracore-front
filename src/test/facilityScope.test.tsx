@@ -183,13 +183,43 @@ describe('FacilitySelector', () => {
 })
 
 describe('ScopeBadge', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true,
+      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+    })
+    mockFacilities([NORTH, SOUTH])
+  })
+
   it('says the view is consolidated when no facility is active', () => {
-    render(<ScopeBadge facility={null} />)
+    renderWithProvider(<ScopeBadge />)
     expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
   })
 
   it('names the facility and its type', () => {
-    render(<ScopeBadge facility={SOUTH} />)
+    localStorage.setItem('tc_active_facility', 'f-south')
+    renderWithProvider(<ScopeBadge />)
     expect(screen.getByText('Finca Sur · Corral')).toBeInTheDocument()
+  })
+
+  it('is hidden on the same criterion as the selector, so neither shows up alone', () => {
+    mockFacilities([NORTH])
+    renderWithProvider(<><FacilitySelector /><ScopeBadge /></>)
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+    expect(screen.queryByLabelText('Sede activa')).toBeNull()
+  })
+
+  it('is hidden with no facilities at all', () => {
+    mockFacilities([])
+    renderWithProvider(<ScopeBadge />)
+    expect(screen.queryByText('Todas las sedes')).toBeNull()
+  })
+
+  it('stays consolidated on a view the picker does not scope', () => {
+    localStorage.setItem('tc_active_facility', 'f-south')
+    renderWithProvider(<ScopeBadge scoped={false} />)
+    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
+    expect(screen.queryByText('Finca Sur · Corral')).toBeNull()
   })
 })

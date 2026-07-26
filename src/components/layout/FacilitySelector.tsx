@@ -1,17 +1,17 @@
 import { Icon } from '@/components/ui/icon'
-import { useActiveFacility } from '@/context/facility-context'
+import { useActiveFacility, useFacilityChoice } from '@/context/facility-context'
 import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { cn } from '@/lib/utils'
 
 /**
  * Header picker for the active facility. Hidden while there is nothing to
- * choose from: with zero or one facility the consolidated view is the only
- * view, and a selector that cannot change anything is noise.
+ * choose from, on the shared criterion of `useFacilityChoice`.
  */
 export function FacilitySelector({ className }: { className?: string }) {
-  const { facilityId, setFacilityId, facilities, loading } = useActiveFacility()
+  const { facilityId, setFacilityId, facilities } = useActiveFacility()
+  const hasChoice = useFacilityChoice()
 
-  if (loading || facilities.length < 2) return null
+  if (!hasChoice) return null
 
   return (
     <div className={cn('relative', className)}>
