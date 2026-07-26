@@ -28,7 +28,7 @@
 
 ### Verify Deployment
 
-- `https://app.terracoreapp.co/login` → page loads
+- `https://app.terracoreapp.co/ingresar` → page loads
 - DevTools → Network → response headers include `content-security-policy`
 - DevTools → Console → zero CSP violations
 

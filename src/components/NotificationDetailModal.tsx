@@ -41,10 +41,10 @@ const MODULE_ROUTE: Record<string, string> = {
   tool_created:   '/herramientas', tool_updated: '/herramientas', tool_deleted: '/herramientas',
   batch_created:  '/produccion', batch_updated: '/produccion',  batch_deleted: '/produccion',
   vaccine_created:'/salud-animal', vaccine_updated:'/salud-animal', vaccine_deleted:'/salud-animal',
-  csv_import_request: '/activity', csv_import_approved: '/activity',
-  csv_import_rejected: '/activity',
-  export_request_pending: '/activity', export_request_approved: '/activity',
-  export_request_rejected: '/activity',
+  csv_import_request: '/actividad', csv_import_approved: '/actividad',
+  csv_import_rejected: '/actividad',
+  export_request_pending: '/actividad', export_request_approved: '/actividad',
+  export_request_rejected: '/actividad',
 }
 
 // ── field schemas (ordered, no nombre/name/id) ────────────────────────────────

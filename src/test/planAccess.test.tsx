@@ -54,7 +54,7 @@ describe('PlanRoute', () => {
             }
           />
           <Route
-            path="/dashboard"
+            path="/panel"
             element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
           />
         </Routes>
@@ -83,7 +83,7 @@ describe('PlanRoute', () => {
             }
           />
           <Route
-            path="/dashboard"
+            path="/panel"
             element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
           />
         </Routes>
@@ -131,7 +131,7 @@ describe('PlanRoute', () => {
               </PlanRoute>
             }
           />
-          <Route path="/login" element={<div>login page</div>} />
+          <Route path="/ingresar" element={<div>login page</div>} />
         </Routes>
       </MemoryRouter>,
     )
@@ -146,10 +146,10 @@ describe('PlanBlockedToast', () => {
   it('test_blocked_route_toast: shows message when planBlockedMsg in router state', () => {
     render(
       <MemoryRouter
-        initialEntries={[{ pathname: '/dashboard', state: { planBlockedMsg: PLAN_BLOCKED_MSG } }]}
+        initialEntries={[{ pathname: '/panel', state: { planBlockedMsg: PLAN_BLOCKED_MSG } }]}
       >
         <Routes>
-          <Route path="/dashboard" element={<PlanBlockedToast />} />
+          <Route path="/panel" element={<PlanBlockedToast />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -160,9 +160,9 @@ describe('PlanBlockedToast', () => {
 
   it('renders nothing when no planBlockedMsg in state', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/panel']}>
         <Routes>
-          <Route path="/dashboard" element={<PlanBlockedToast />} />
+          <Route path="/panel" element={<PlanBlockedToast />} />
         </Routes>
       </MemoryRouter>,
     )

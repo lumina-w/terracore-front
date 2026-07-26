@@ -346,7 +346,7 @@ export function LoginPage() {
     try {
       const { access, refresh, must_change_password } = await loginUser(email, password)
       login(access, refresh, rememberMe, must_change_password)
-      navigate(must_change_password ? '/change-password' : '/dashboard')
+      navigate(must_change_password ? '/cambiar-clave' : '/panel')
     } catch (err) {
       setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
     } finally {
@@ -463,7 +463,7 @@ export function LoginPage() {
           setGoogleOnboarding(true)
         } else {
           login(data.access, data.refresh)
-          navigate('/dashboard')
+          navigate('/panel')
         }
       } catch {
         setLoginError('Error de conexión con Google.')
@@ -503,7 +503,7 @@ export function LoginPage() {
         return
       }
       login(pendingAccess, pendingRefresh)
-      navigate('/dashboard')
+      navigate('/panel')
     } catch {
       setOnboardingError('Error de conexión. Intentá de nuevo.')
     } finally {

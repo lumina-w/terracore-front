@@ -48,13 +48,13 @@ src/
 │   ├── animales/                  # page + service + types
 │   ├── auth/                      # login, forgot-password, reset-password,
 │   │                              # AcceptInvitationPage, ChangePasswordPage
-│   ├── billing/                   # Suscripción: page + service (ruta: /billing)
+│   ├── billing/                   # Suscripción: page + service (ruta: /facturacion)
 │   ├── dashboard/                 # DashboardPage
 │   ├── facilities/                # Sedes: page + permissions page + service + types
 │   ├── finance/                   # page con tabs + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
-│   ├── notifications/             # NotificationsPage (ruta: /activity)
+│   ├── notifications/             # NotificationsPage (ruta: /actividad)
 │   ├── produccion/                # page + service + types
 │   ├── salud-animal/              # page + service + types
 │   └── usuarios/                  # page + service + types
@@ -159,8 +159,8 @@ Toda la definición de rutas está en `App.tsx`. Tres tipos de guard:
 
 | Guard | Comportamiento |
 |-------|---------------|
-| `ProtectedRoute` | Redirige a `/login` si no hay token; redirige a `/change-password` si `mustChangePassword` |
-| `PublicRoute` | Redirige a `/dashboard` si ya hay token |
+| `ProtectedRoute` | Redirige a `/ingresar` si no hay token; redirige a `/cambiar-clave` si `mustChangePassword` |
+| `PublicRoute` | Redirige a `/panel` si ya hay token |
 | `PlanRoute` | Extiende ProtectedRoute + verifica plan del tenant; bloquea si el módulo no está incluido |
 
 ## Alias de paths
