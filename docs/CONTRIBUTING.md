@@ -30,7 +30,8 @@ Ver [docs/SETUP.md](SETUP.md) para setup local.
 npm run lint    # Debe pasar con 0 errores y 0 warnings
 ```
 
-No hay Prettier configurado. El estilo está forzado por ESLint.
+Prettier está configurado (`.prettierrc`) y se corre a mano con `npm run format`, que
+formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
 
 ## Estructura de branches
 
@@ -90,10 +91,10 @@ Si el módulo requiere un plan específico, usar `PlanRoute` en lugar de `Protec
 
 ## CI
 
-GitHub Actions (`ci.yml`) corre en cada push/PR a `main`:
+GitHub Actions (`ci.yml`) corre en cada push/PR a `main` y a `dev`:
 
 ```
-npm ci → npm run lint → npm run build
+npm ci → npm run lint → npm run test → npm run build
 ```
 
 Un PR no debe romperse si estos tres pasos pasan localmente.

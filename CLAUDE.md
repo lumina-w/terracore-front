@@ -21,8 +21,8 @@ npm run type-check   # tsc --noEmit
 npm run preview      # Preview built dist/
 ```
 
-CI (`.github/workflows/ci.yml`) runs `lint`, `test` and `build` on every pull
-request against `main`. Run all three locally before pushing.
+CI (`.github/workflows/ci.yml`) runs `lint`, `test` and `build` on every push and
+pull request against `main` or `dev`. Run all three locally before pushing.
 
 ## Architecture
 
