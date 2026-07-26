@@ -77,7 +77,7 @@ animales/
 └── types.ts             # Animal, BackendAnimal interfaces
 ```
 
-Services use direct `fetch` (no Axios). Include `fromBackend()` / `toBackend()` mappers for field name translation between frontend and Django API.
+Services use direct `fetch` (no Axios). Include `fromBackend()` / `toBackend()` mappers when the Django API field names differ from the ones the UI uses; skip them when the API already speaks the same shape (see `facilities/`).
 
 State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component. Hook exposes `{ data, loading, error, create, update, remove }`.
 

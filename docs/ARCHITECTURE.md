@@ -41,6 +41,7 @@ src/
 │   ├── auth/                      # login, forgot-password, reset-password,
 │   │                              # AcceptInvitationPage, ChangePasswordPage
 │   ├── dashboard/                 # DashboardPage
+│   ├── facilities/                # Sedes: page + permissions page + service + types
 │   ├── finance/                   # page + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
@@ -54,6 +55,8 @@ src/
 │   ├── useFinance.ts              # Resumen, histórico, proveedores, compras, pérdidas
 │   ├── useHerramientas.ts
 │   ├── useInsumos.ts
+│   ├── useFacilities.ts           # Sedes: listado + CRUD
+│   ├── useFacilityPermissions.ts  # Accesos usuario-sede (solo admin)
 │   ├── useModuleAccess.ts         # Verifica acceso a módulos según plan
 │   ├── useNotifications.ts
 │   ├── useProduccion.ts

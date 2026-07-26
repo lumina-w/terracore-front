@@ -96,6 +96,7 @@ src/
 │   ├── animales/              # page + service + types
 │   ├── auth/                  # login, forgot-password, reset-password
 │   ├── dashboard/             # page only
+│   ├── facilities/            # sedes: page + permissions page + service + types
 │   ├── finance/               # tabbed page + service + types (depth by plan)
 │   ├── herramientas/          # page + service + types
 │   ├── insumos/               # page + service + types
@@ -139,6 +140,8 @@ Three route guard types:
 | `/produccion` | ProduccionPage | Protected |
 | `/salud-animal` | SaludAnimalPage | Protected |
 | `/usuarios` | UsuariosPage | Protected |
+| `/facilities` | FacilitiesPage | Protected (writes admin-only) |
+| `/facilities/permissions` | FacilityPermissionsPage | Protected (admin-only) |
 | `/finance` | FinancePage | PlanRoute (`finance`) |
 | `/activity` | NotificationsPage | Protected |
 | `/change-password` | ChangePasswordPage | Protected |
