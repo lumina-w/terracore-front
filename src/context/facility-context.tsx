@@ -27,6 +27,15 @@ function readStored(): string | null {
   return localStorage.getItem(STORAGE_KEY)
 }
 
+/**
+ * Whether there is a scope to choose between. With fewer than two facilities
+ * the consolidated view is the only view, which is also the condition the
+ * header picker hides itself on.
+ */
+function canChooseFacility(facilities: Facility[], loading: boolean): boolean {
+  return !loading && facilities.length >= 2
+}
+
 export function FacilityProvider({ children }: { children: React.ReactNode }) {
   // Mounted above the router, so it also renders on /login, where there is no
   // session yet and asking for facilities would just earn a 401.
@@ -43,8 +52,14 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
   // A stored id can point at a facility that was deleted, or that belongs to
   // another account after a re-login. Sending it would earn a 400 on every
   // request, so it is dropped as soon as the real list arrives.
+  //
+  // It is dropped too once a single facility is left, even though the id still
+  // names a real one: the picker hides below two facilities, so the scope would
+  // stay active with no control left to clear it, quietly filtering out every
+  // record that has no facility assigned.
   useEffect(() => {
     if (loading || facilityId === null) return
+    if (!canChooseFacility(facilities, loading)) { setFacilityId(null); return }
     if (!facilities.some(f => f.id === facilityId)) setFacilityId(null)
   }, [loading, facilities, facilityId, setFacilityId])
 
