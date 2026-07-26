@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { NotFound } from './pages/NotFound';
 import { useDBInit } from './hooks/useDBInit';
 import { SyncProvider } from './context/SyncContext';
+import { FacilityProvider } from './context/facility-context';
 import { WifiOff, Loader2 } from 'lucide-react';
 
 const LoginPage        = React.lazy(() => import('./features/auth/login-page').then(m => ({ default: m.LoginPage })));
@@ -89,6 +90,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <DBInitGate>
+        <FacilityProvider>
         <Suspense fallback={<PageLoader visible={true} />}>
           <PlanBlockedToast />
           <Routes>
@@ -184,7 +186,7 @@ export default function App() {
               }
             />
             <Route
-              path="/facilities"
+              path="/sedes"
               element={
                 <ProtectedRoute>
                   <FacilitiesPage />
@@ -192,7 +194,7 @@ export default function App() {
               }
             />
             <Route
-              path="/facilities/permissions"
+              path="/sedes/permisos"
               element={
                 <ProtectedRoute>
                   <FacilityPermissionsPage />
@@ -210,6 +212,7 @@ export default function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
+        </FacilityProvider>
         </DBInitGate>
       </AuthProvider>
     </BrowserRouter>

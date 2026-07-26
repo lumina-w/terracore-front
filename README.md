@@ -91,7 +91,8 @@ src/
 │   ├── shared/                # Modals, pagination, notification bell, trial banner
 │   └── ui/                    # button, checkbox, input, label, icon
 ├── context/
-│   └── auth-context.tsx       # AuthProvider + useAuth
+│   ├── auth-context.tsx       # AuthProvider + useAuth
+│   └── facility-context.tsx   # Active facility + useActiveFacility
 ├── features/
 │   ├── animales/              # page + service + types
 │   ├── auth/                  # login, forgot-password, reset-password

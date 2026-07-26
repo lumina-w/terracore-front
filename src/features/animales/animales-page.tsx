@@ -19,6 +19,8 @@ import { checkExportApproval, consumeExportApproval } from "@/services/exportReq
 import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { ImportResult, ImportValidationError } from "@/features/animales/animalesService";
 import { useAnimales } from "@/hooks/useAnimales";
+import { useActiveFacility } from "@/context/facility-context";
+import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useRole } from "@/hooks/useRole";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
@@ -1788,6 +1790,7 @@ function AnimalesContent() {
     refetch,
     bulkDelete: bulkDeleteAnimalesHook,
   } = useAnimales();
+  const { activeFacility } = useActiveFacility();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -2001,20 +2004,23 @@ function AnimalesContent() {
       )}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Animales
-          </h1>
-          {selectedIds.size > 0 && (
-            <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
-              {selectedIds.size} {selectedIds.size === 1 ? "seleccionado" : "seleccionados"}
-            </span>
-          )}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">
+              Animales
+            </h1>
+            {selectedIds.size > 0 && (
+              <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
+                {selectedIds.size} {selectedIds.size === 1 ? "seleccionado" : "seleccionados"}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Registro y seguimiento del ganado de tu finca.
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Registro y seguimiento del ganado de tu finca.
-        </p>
+        <ScopeBadge facility={activeFacility} />
       </div>
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}

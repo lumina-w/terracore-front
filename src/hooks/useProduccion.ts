@@ -6,10 +6,13 @@ import { fetchWithAuth } from '@/services/auth';
 import { db } from '@/lib/db';
 import { offlineMutation } from '@/lib/offlineMutation';
 import { addToOutbox } from '@/lib/outbox';
+import { useActiveFacility } from '@/context/facility-context';
+import { scopedToFacility } from '@/features/facilities/facilitiesService';
 import { useOnlineStatus } from './useOnlineStatus';
 
 export function useProduccion() {
   const isOnline = useOnlineStatus();
+  const { facilityId } = useActiveFacility();
 
   const rawBatches = useLiveQuery(
     () => db.production_batches.filter(r => !r.deleted_at).toArray(),
@@ -17,8 +20,10 @@ export function useProduccion() {
   );
 
   const lotes = useMemo(
-    () => rawBatches ? (rawBatches as unknown as BackendBatch[]).map(fromBackend) : [] as LoteProd[],
-    [rawBatches],
+    () => rawBatches
+      ? scopedToFacility(rawBatches as unknown as BackendBatch[], facilityId).map(fromBackend)
+      : [] as LoteProd[],
+    [rawBatches, facilityId],
   );
 
   const loading = rawBatches === undefined;
@@ -28,6 +33,9 @@ export function useProduccion() {
   const create = async (l: LoteProd) => {
     const record_id = l._uuid || crypto.randomUUID();
     const payload = toBackend(l) as Record<string, unknown>;
+    // Born into the facility that is on screen. Without this the record lands
+    // with no facility and disappears from the very list it was created in.
+    if (facilityId) payload.facility = facilityId;
     await offlineMutation({
       model: 'production_batches',
       operation: 'create',

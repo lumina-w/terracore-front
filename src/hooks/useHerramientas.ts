@@ -5,10 +5,13 @@ import { fromBackend, toBackend } from '@/features/herramientas/herramientasServ
 import { fetchWithAuth } from '@/services/auth';
 import { db } from '@/lib/db';
 import { offlineMutation } from '@/lib/offlineMutation';
+import { useActiveFacility } from '@/context/facility-context';
+import { scopedToFacility } from '@/features/facilities/facilitiesService';
 import { useOnlineStatus } from './useOnlineStatus';
 
 export function useHerramientas() {
   const isOnline = useOnlineStatus();
+  const { facilityId } = useActiveFacility();
 
   const rawTools = useLiveQuery(
     () => db.tools.filter(r => !r.deleted_at).toArray(),
@@ -16,8 +19,10 @@ export function useHerramientas() {
   );
 
   const herramientas = useMemo(
-    () => rawTools ? (rawTools as unknown as BackendTool[]).map(fromBackend) : [] as Herramienta[],
-    [rawTools],
+    () => rawTools
+      ? scopedToFacility(rawTools as unknown as BackendTool[], facilityId).map(fromBackend)
+      : [] as Herramienta[],
+    [rawTools, facilityId],
   );
 
   const loading = rawTools === undefined;
@@ -27,6 +32,9 @@ export function useHerramientas() {
   const create = async (h: Herramienta) => {
     const record_id = h._uuid || crypto.randomUUID();
     const payload = toBackend(h) as Record<string, unknown>;
+    // Born into the facility that is on screen. Without this the record lands
+    // with no facility and disappears from the very list it was created in.
+    if (facilityId) payload.facility = facilityId;
     await offlineMutation({
       model: 'tools',
       operation: 'create',

@@ -20,6 +20,9 @@ import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SuppliesBarChart } from "@/components/dashboard/SuppliesBarChart";
 import { TextAction } from "@/components/ui/text-action";
 import { useTour } from "@/hooks/useTour";
+import { useActiveFacility } from "@/context/facility-context";
+import { withFacility } from "@/features/facilities/facilitiesService";
+import { ScopeBadge } from "@/components/shared/ScopeBadge";
 
 const MONTHS_ES = [
   "Ene",
@@ -326,6 +329,7 @@ function AnimalDonut({ data, total, colors }: { data: { name: string; value: num
 export function DashboardPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { facilityId, activeFacility } = useActiveFacility()
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -340,12 +344,15 @@ export function DashboardPage() {
   const loadData = useCallback(() => {
     setLoading(true);
     setError(null);
+    // Every source is scoped to the active facility, or none of them is: the
+    // panel mixes the aggregate endpoint with its own lists, and half-scoped
+    // numbers side by side are worse than consolidated ones.
     Promise.all([
-      fetchWithAuth('/api/v1/dashboard/'),
-      fetchAllPages<Animal>('/api/v1/animals/'),
-      fetchAllPages<Supply>('/api/v1/inventory/supplies/'),
-      fetchAllPages<VaccineRecord>('/api/v1/health/vaccines/'),
-      fetchAllPages<ProductionBatch>('/api/v1/production/batches/'),
+      fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId)),
+      fetchAllPages<Animal>(withFacility('/api/v1/animals/', facilityId)),
+      fetchAllPages<Supply>(withFacility('/api/v1/inventory/supplies/', facilityId)),
+      fetchAllPages<VaccineRecord>(withFacility('/api/v1/health/vaccines/', facilityId)),
+      fetchAllPages<ProductionBatch>(withFacility('/api/v1/production/batches/', facilityId)),
       fetchWithAuth('/api/v1/auth/users/me/'),
     ])
       .then(async ([mR, a, s, v, p, meRes]) => {
@@ -368,7 +375,7 @@ export function DashboardPage() {
       })
       .catch(() => setError("Error al cargar datos."))
       .finally(() => setLoading(false));
-  }, [navigate]);
+  }, [navigate, facilityId]);
 
   useEffect(() => { loadData(); }, [loadData, location.key]);
 
@@ -502,6 +509,7 @@ export function DashboardPage() {
               {new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
+          <ScopeBadge facility={activeFacility} />
         </div>
 
         {/* KPI cards — 1 col mobile, 2 tablet, 4 desktop */}

@@ -6,6 +6,7 @@ import { getAuthHeader, fetchWithAuth } from '@/services/auth';
 import type { Usuario } from '@/features/usuarios/types';
 import { db } from '@/lib/db';
 import { offlineMutation } from '@/lib/offlineMutation';
+import { useActiveFacility } from '@/context/facility-context';
 import { useOnlineStatus } from './useOnlineStatus';
 
 const VETS_CACHE_KEY = 'terracore_vets_cache';
@@ -43,12 +44,25 @@ function parseVetList(raw: unknown): Usuario[] {
 
 export function useSaludAnimal() {
   const isOnline = useOnlineStatus();
+  const { facilityId } = useActiveFacility();
   const [vets, setVets] = useState<Usuario[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // The record has no facility of its own: it follows its animal, same rule the
+  // backend applies with `animal__facility` on /health/vaccines/.
   const rawRecords = useLiveQuery(
-    () => db.vaccine_records.filter(r => !r.deleted_at).toArray(),
-    [],
+    async () => {
+      const records = await db.vaccine_records.filter(r => !r.deleted_at).toArray();
+      if (!facilityId) return records;
+      const animals = await db.animals.filter(a => !a.deleted_at).toArray();
+      const inFacility = new Set(
+        animals
+          .filter(a => String(a.facility ?? '') === facilityId)
+          .map(a => a.id),
+      );
+      return records.filter(r => inFacility.has(String(r.animal)));
+    },
+    [facilityId],
   );
 
   const vacunas = useMemo(

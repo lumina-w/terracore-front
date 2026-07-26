@@ -6,10 +6,13 @@ import { fetchWithAuth } from '@/services/auth';
 import { db } from '@/lib/db';
 import { offlineMutation } from '@/lib/offlineMutation';
 import { addToOutbox } from '@/lib/outbox';
+import { useActiveFacility } from '@/context/facility-context';
+import { scopedToFacility } from '@/features/facilities/facilitiesService';
 import { useOnlineStatus } from './useOnlineStatus';
 
 export function useAnimales() {
   const isOnline = useOnlineStatus();
+  const { facilityId } = useActiveFacility();
   const [error, setError] = useState<string | null>(null);
   const [activeParams, setActiveParams] = useState<URLSearchParams>(new URLSearchParams());
   const lastQuery = useRef('');
@@ -22,7 +25,7 @@ export function useAnimales() {
   const { animals, total } = useMemo(() => {
     if (!rawAnimals) return { animals: [] as Animal[], total: 0 };
 
-    let filtered = rawAnimals as unknown as BackendAnimal[];
+    let filtered = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId);
 
     const search = activeParams.get('search')?.toLowerCase();
     if (search) {
@@ -46,7 +49,7 @@ export function useAnimales() {
       animals: filtered.map(r => fromBackend(r)),
       total: filtered.length,
     };
-  }, [rawAnimals, activeParams]);
+  }, [rawAnimals, activeParams, facilityId]);
 
   const loading = rawAnimals === undefined;
 
@@ -64,6 +67,9 @@ export function useAnimales() {
   const create = async (a: Animal) => {
     const record_id = a._uuid || crypto.randomUUID();
     const payload = toBackend(a) as Record<string, unknown>;
+    // Born into the facility that is on screen. Without this the record lands
+    // with no facility and disappears from the very list it was created in.
+    if (facilityId) payload.facility = facilityId;
     await offlineMutation({
       model: 'animals',
       operation: 'create',

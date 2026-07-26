@@ -9,6 +9,8 @@ import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
+import { useActiveFacility } from '@/context/facility-context'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -545,6 +547,7 @@ function HerramientasContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { herramientas: data, loading, error: fetchError, create, update, remove, refetch } = useHerramientas()
+  const { activeFacility } = useActiveFacility()
   const [query, setQuery]             = useState('')
   const [condFilter, setCond]         = useState('all')
   const [costoMin, setCostoMin]       = useState('')
@@ -636,9 +639,12 @@ function HerramientasContent() {
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* Page header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Herramientas</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Gestiona el estado y mantenimiento del equipo agrícola.</p>
+        </div>
+        <ScopeBadge facility={activeFacility} />
       </div>
 
       {/* ── Sticky search + table ──────────────────────────────────────────── */}

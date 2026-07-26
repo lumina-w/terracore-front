@@ -10,6 +10,8 @@ import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
+import { useActiveFacility } from '@/context/facility-context'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
 import { getInsumos, adjustStock, StockReason } from '@/features/insumos/insumosService'
@@ -1462,6 +1464,7 @@ function ProduccionContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { lotes: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete: bulkDeleteLotesHook } = useProduccion()
+  const { activeFacility } = useActiveFacility()
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
   const [insumos, setInsumos] = useState<Insumo[]>([])
   useEffect(() => {
@@ -1724,9 +1727,12 @@ function ProduccionContent() {
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
 
       {/* Page header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Producción</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Bitácora de lotes de producción de tu finca.</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Producción</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Bitácora de lotes de producción de tu finca.</p>
+        </div>
+        <ScopeBadge facility={activeFacility} />
       </div>
 
       {/* KPI cards */}

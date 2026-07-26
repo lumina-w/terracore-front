@@ -91,3 +91,51 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 ### Styling
 
 Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.
+
+### Active facility
+
+`FacilityProvider` (mounted in `App.tsx`) holds the facility picked in the header.
+`useActiveFacility()` returns `{ facilityId, activeFacility, facilities }`, where
+`facilityId === null` means consolidated, every facility.
+
+Any view that shows data the backend can scope must pass it through:
+
+```ts
+fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId))
+```
+
+and re-fetch when `facilityId` changes. `withFacility` (in `facilitiesService.ts`)
+leaves the url untouched when nothing is selected, which is exactly what asks the API
+for the consolidated view.
+
+Two rules that keep the numbers honest:
+
+- **Scope every source of a screen, or none.** A page that mixes a scoped endpoint
+  with an unscoped list shows contradictory totals side by side.
+- **Say which scope is on screen** with `<ScopeBadge>`. The same layout showing two
+  different things with no label is how a facility total gets read as the company's.
+
+Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/production/`,
+`/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`, `/finance/summary/`
+and `/finance/lote-costs/`. `/finance/statements/` does not: the persisted history is
+consolidated and answers 400 if the param is sent.
+
+**The offline-first lists do not use `withFacility`.** Animales, Insumos,
+Herramientas and Producción render from Dexie (`useLiveQuery`), not from a list
+request, so there is no url to append to: their hooks cut the rows with
+`scopedToFacility(rows, facilityId)`, which reproduces the backend rule that a
+record with no facility only counts in the consolidated view. Scoping the sync
+pull instead would be wrong, since it would evict the other facilities' rows from
+the local database and break them offline.
+
+Those hooks also stamp `facility` on create while a facility is active. Without
+it a new record lands unassigned and vanishes from the list it was created in.
+
+Salud Animal is the exception to the shape, not to the rule: a vaccine record has
+no `facility` column, so `useSaludAnimal` resolves the animals of the facility in
+Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
+the backend, where the animal is the single source of truth for the location.
+
+**Finanzas is not scoped yet.** The multi-tab `FinancePage` landed after the
+facility selector was written, so it still queries the consolidated numbers and
+shows no `<ScopeBadge>`. Wiring it up is pending work, not a deliberate exception.
