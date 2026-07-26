@@ -29,6 +29,40 @@ describe('useModuleAccess', () => {
     expect(result.current.finance).toBe(true)
   })
 
+  it('test_module_access_semilla: facilities=false', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.facilities).toBe(false)
+  })
+
+  it('facilities: true on profesional and enterprise', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
+    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'ENTERPRISE' })
+    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
+  })
+
+  it('facilities: matches the lowercase plan the API actually returns', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional' })
+    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
+    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(false)
+  })
+
+  it('facilities: false during the trial even on profesional', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.facilities).toBe(false)
+  })
+
+  it('TRIAL plan: facilities=false', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'TRIAL' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.facilities).toBe(false)
+  })
+
   it('finance and csvImport are open to every plan', () => {
     for (const plan of ['SEMILLA', 'TRIAL', 'PROFESIONAL', 'ENTERPRISE']) {
       vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan })
@@ -83,6 +117,7 @@ describe('useModuleAccess', () => {
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(true)
     expect(result.current.finance).toBe(true)
+    expect(result.current.facilities).toBe(true)
   })
 
   it('TRIAL plan: tools=false', () => {

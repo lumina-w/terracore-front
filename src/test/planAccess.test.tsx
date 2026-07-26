@@ -25,6 +25,7 @@ const ALL_ACCESS: ModuleAccess = {
   dashboard: true,
   tools: true,
   finance: true,
+  facilities: true,
   csvImport: true,
 }
 
@@ -92,6 +93,81 @@ describe('PlanRoute', () => {
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+  })
+
+  it('test_blocked_route_redirect: redirects /sedes → /panel when facilities=false', () => {
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: false })
+
+    let captured: ReturnType<typeof useLocation> | null = null
+    render(
+      <MemoryRouter initialEntries={['/sedes']}>
+        <Routes>
+          <Route
+            path="/sedes"
+            element={
+              <PlanRoute requiredModule="facilities">
+                <div>facilities content</div>
+              </PlanRoute>
+            }
+          />
+          <Route
+            path="/panel"
+            element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('dashboard')).toBeInTheDocument()
+    expect(screen.queryByText('facilities content')).toBeNull()
+    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+  })
+
+  it('test_blocked_route_redirect: redirects /sedes/permisos → /panel when facilities=false', () => {
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: false })
+
+    render(
+      <MemoryRouter initialEntries={['/sedes/permisos']}>
+        <Routes>
+          <Route
+            path="/sedes/permisos"
+            element={
+              <PlanRoute requiredModule="facilities">
+                <div>permissions content</div>
+              </PlanRoute>
+            }
+          />
+          <Route path="/panel" element={<div>dashboard</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('dashboard')).toBeInTheDocument()
+    expect(screen.queryByText('permissions content')).toBeNull()
+  })
+
+  it('renders /sedes for a plan that includes facilities', () => {
+    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: true })
+
+    render(
+      <MemoryRouter initialEntries={['/sedes']}>
+        <Routes>
+          <Route
+            path="/sedes"
+            element={
+              <PlanRoute requiredModule="facilities">
+                <div>facilities content</div>
+              </PlanRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('facilities content')).toBeInTheDocument()
   })
 
   it('renders children when module access granted', () => {
