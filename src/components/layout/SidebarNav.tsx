@@ -188,7 +188,7 @@ export function SidebarNav({
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-4">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((item) => {
-            if (["usuarios", "finance", "billing"].includes(item.key) && userRole !== "admin") return false;
+            if (["usuarios", "facilities", "finance", "billing"].includes(item.key) && userRole !== "admin") return false;
             if (item.key === "herramientas" && !moduleAccess.tools) return false;
             if (item.key === "finance" && !moduleAccess.finance) return false;
             if (item.key === "facilities" && !moduleAccess.facilities) return false;

@@ -26,10 +26,12 @@ const ALL_ACCESS: ModuleAccess = {
 }
 
 /** SidebarNav reads the role straight off the JWT payload in storage. */
-function signInAsAdmin() {
-  const payload = btoa(JSON.stringify({ role: 'admin' }))
+function signInAs(role: string) {
+  const payload = btoa(JSON.stringify({ role }))
   localStorage.setItem('tc_access', `header.${payload}.signature`)
 }
+
+const signInAsAdmin = () => signInAs('admin')
 
 describe('SidebarNav facilities gating', () => {
   beforeEach(() => {
@@ -61,5 +63,37 @@ describe('SidebarNav facilities gating', () => {
     expect(screen.getByText('Usuarios')).toBeInTheDocument()
     expect(screen.getByText('Finanzas')).toBeInTheDocument()
     expect(screen.getByText('Suscripción')).toBeInTheDocument()
+  })
+})
+
+describe('SidebarNav facilities role gating', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['operator', 'readonly'])('hides "Sedes" for role %s even on a plan that includes it', (role) => {
+    signInAs(role)
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    expect(screen.queryByText('Sedes')).toBeNull()
+  })
+
+  it('hides the whole Administración group for a non-admin', () => {
+    signInAs('operator')
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    expect(screen.queryByText('Administración')).toBeNull()
+  })
+
+  it('still shows "Sedes" for an admin', () => {
+    signInAsAdmin()
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    expect(screen.getByText('Sedes')).toBeInTheDocument()
   })
 })
