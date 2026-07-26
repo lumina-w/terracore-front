@@ -4,12 +4,14 @@ import {
   getFacilities, createFacility, updateFacility, deleteFacility,
 } from '@/features/facilities/facilitiesService'
 
-export function useFacilities() {
+/** `enabled` is for callers that mount before there is a session to query with. */
+export function useFacilities(enabled = true) {
   const [facilities, setFacilities] = useState<Facility[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
+    if (!enabled) return
     setLoading(true)
     setError(null)
     try {
@@ -19,7 +21,7 @@ export function useFacilities() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => { fetchData() }, [fetchData])
 

@@ -34,7 +34,8 @@ src/
 │   └── ui/                        # button, checkbox, input, label, icon (primitivos)
 │
 ├── context/
-│   └── auth-context.tsx           # AuthProvider + useAuth hook
+│   ├── auth-context.tsx           # AuthProvider + useAuth hook
+│   └── facility-context.tsx       # Sede activa: FacilityProvider + useActiveFacility
 │
 ├── features/                      # Un folder por dominio
 │   ├── animales/                  # page + service + types

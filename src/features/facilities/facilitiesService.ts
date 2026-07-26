@@ -53,6 +53,26 @@ async function throwApiError(response: Response): Promise<never> {
   throw new Error(message)
 }
 
+/**
+ * Adds `?facility=` to an API url when a facility is active. With no facility
+ * the url is left alone, which is what makes the backend answer consolidated.
+ */
+export function withFacility(url: string, facilityId: string | null): string {
+  if (!facilityId) return url
+  return `${url}${url.includes('?') ? '&' : '?'}facility=${encodeURIComponent(facilityId)}`
+}
+
+/**
+ * The offline-first lists (animals, supplies, tools, production batches) read
+ * from Dexie, not from the API, so `withFacility` has nothing to append to.
+ * This is the same cut applied locally: it mirrors `?facility=` on the backend,
+ * where a record with no facility only shows up in the consolidated view.
+ */
+export function scopedToFacility<T>(rows: T[], facilityId: string | null): T[] {
+  if (!facilityId) return rows
+  return rows.filter(r => String((r as Record<string, unknown>).facility ?? '') === facilityId)
+}
+
 export async function getFacilities(): Promise<Facility[]> {
   return fetchAllPages<Facility>(`${BASE}/`)
 }

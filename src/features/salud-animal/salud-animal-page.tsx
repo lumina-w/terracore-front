@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import type { VacunaRecord, AnimalSimple } from "@/features/salud-animal/types";
 import type { Usuario } from "@/features/usuarios/types";
 import { useSaludAnimal } from "@/hooks/useSaludAnimal";
+import { useActiveFacility } from "@/context/facility-context";
+import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
 import { adjustStock, StockReason } from "@/features/insumos/insumosService";
@@ -1905,6 +1907,7 @@ function SaludContent() {
     remove,
   } = useSaludAnimal();
 
+  const { activeFacility } = useActiveFacility();
   const { animals: animalesRaw, load: loadAnimales, loading: animalesLoading } = useAnimales();
   useEffect(() => { loadAnimales('') }, [loadAnimales]);
   const { insumos, refetch: refetchInsumos } = useInsumos();
@@ -1956,13 +1959,16 @@ function SaludContent() {
   return (
     <div className="p-4 md:p-8 space-y-6">
       {/* Page header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">
-          Salud Animal
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Gestiona vacunaciones y seguimiento sanitario por animal.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">
+            Salud Animal
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Gestiona vacunaciones y seguimiento sanitario por animal.
+          </p>
+        </div>
+        <ScopeBadge facility={activeFacility} />
       </div>
 
       {/* Alert strip */}

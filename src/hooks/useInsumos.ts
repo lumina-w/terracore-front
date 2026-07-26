@@ -6,10 +6,13 @@ import { fetchWithAuth } from '@/services/auth';
 import { db } from '@/lib/db';
 import { offlineMutation } from '@/lib/offlineMutation';
 import { addToOutbox } from '@/lib/outbox';
+import { useActiveFacility } from '@/context/facility-context';
+import { scopedToFacility } from '@/features/facilities/facilitiesService';
 import { useOnlineStatus } from './useOnlineStatus';
 
 export function useInsumos() {
   const isOnline = useOnlineStatus();
+  const { facilityId } = useActiveFacility();
 
   const rawSupplies = useLiveQuery(
     () => db.supplies.filter(r => !r.deleted_at).toArray(),
@@ -17,8 +20,10 @@ export function useInsumos() {
   );
 
   const insumos = useMemo(
-    () => rawSupplies ? (rawSupplies as unknown as BackendSupply[]).map(fromBackend) : [] as Insumo[],
-    [rawSupplies],
+    () => rawSupplies
+      ? scopedToFacility(rawSupplies as unknown as BackendSupply[], facilityId).map(fromBackend)
+      : [] as Insumo[],
+    [rawSupplies, facilityId],
   );
 
   const loading = rawSupplies === undefined;
@@ -27,6 +32,9 @@ export function useInsumos() {
 
   const create = async (i: Insumo) => {
     const now = new Date().toISOString();
+    // Born into the facility that is on screen. Without this the record lands
+    // with no facility and disappears from the very list it was created in.
+    const scope = facilityId ? { facility: facilityId } : {};
 
     if (isOnline) {
       try {
@@ -34,7 +42,7 @@ export function useInsumos() {
         const createRes = await fetchWithAuth('/api/v1/inventory/supplies/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(toBackend({ ...i, cantidad: 0 })),
+          body: JSON.stringify({ ...toBackend({ ...i, cantidad: 0 }), ...scope }),
         });
         if (!createRes.ok) throw new Error(String(createRes.status));
         const serverRecord = await createRes.json();
@@ -50,7 +58,7 @@ export function useInsumos() {
 
     // Offline: store with full quantity so sync sends the right value
     const tempId = i._uuid || crypto.randomUUID();
-    const payload = toBackend(i) as Record<string, unknown>;
+    const payload = { ...toBackend(i), ...scope } as Record<string, unknown>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db.supplies as any).put({
       ...payload,

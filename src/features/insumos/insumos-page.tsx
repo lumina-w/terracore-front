@@ -20,6 +20,8 @@ import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
+import { useActiveFacility } from '@/context/facility-context'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -1307,6 +1309,7 @@ function InsumosContent() {
   const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
   const hasActions = canWrite || canDelete
   const { insumos: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete, patchNote } = useInsumos()
+  const { activeFacility } = useActiveFacility()
   const [activeTab, setActiveTab]     = useState<'inventario' | 'movimientos'>('inventario')
   const [searchParams] = useSearchParams()
   const [query, setQuery]             = useState('')
@@ -1455,18 +1458,21 @@ function InsumosContent() {
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* ── Page header ───────────────────────────────────────────────── */}
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
-          {selectedIds.size > 0 && (
-            <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
-              {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-            </span>
-          )}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
+            {selectedIds.size > 0 && (
+              <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
+                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Gestiona alimentos, medicamentos y suministros del inventario.
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Gestiona alimentos, medicamentos y suministros del inventario.
-        </p>
+        <ScopeBadge facility={activeFacility} />
       </div>
 
       {/* ── Tabs ───────────────────────────────────────────────────────── */}

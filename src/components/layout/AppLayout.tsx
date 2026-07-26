@@ -11,6 +11,7 @@ import { BlockedScreen } from "@/components/billing/BlockedScreen";
 import { ActivateLicenseModal } from "@/components/shared/ActivateLicenseModal";
 import { Button } from "@/components/ui/button";
 import { NotificacionesCampana } from '@/components/NotificacionesCampana';
+import { FacilitySelector } from './FacilitySelector';
 import { cn } from "@/lib/utils";
 import { isProfessionalOrEnterprise } from "@/lib/plan";
 import { useTour } from "@/hooks/useTour";
@@ -174,6 +175,7 @@ export function AppLayout({
             </p>
           </div>
           <div className="flex items-center gap-1">
+            <FacilitySelector className="mr-1" />
             <SyncIndicator />
             <button
               type="button"
