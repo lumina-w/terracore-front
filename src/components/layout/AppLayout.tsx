@@ -103,7 +103,7 @@ export function AppLayout({
   const moduleAccess = useMemo((): ModuleAccess => {
     if (!tenantStatus) return {
       animals: true, supplies: true, healthAnimals: true, production: true,
-      dashboard: true, tools: true, finance: true, csvImport: true,
+      dashboard: true, tools: true, finance: true, facilities: true, csvImport: true,
     }
     const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
     return {
@@ -113,6 +113,7 @@ export function AppLayout({
       // Kept in sync with useModuleAccess: finance and CSV import are open to
       // every plan, the backend decides what each one actually gets.
       finance: true,
+      facilities: isProfOrEnterprise && !tenantStatus.is_trial,
       csvImport: true,
     }
   }, [tenantStatus])

@@ -188,17 +188,17 @@ export default function App() {
             <Route
               path="/sedes"
               element={
-                <ProtectedRoute>
+                <PlanRoute requiredModule="facilities">
                   <FacilitiesPage />
-                </ProtectedRoute>
+                </PlanRoute>
               }
             />
             <Route
               path="/sedes/permisos"
               element={
-                <ProtectedRoute>
+                <PlanRoute requiredModule="facilities">
                   <FacilityPermissionsPage />
-                </ProtectedRoute>
+                </PlanRoute>
               }
             />
             <Route

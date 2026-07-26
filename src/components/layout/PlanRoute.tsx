@@ -7,7 +7,7 @@ export const PLAN_BLOCKED_MSG = 'Módulo no disponible en tu plan. Mejora a Prof
 
 interface PlanRouteProps {
   children: React.ReactNode
-  requiredModule: keyof Pick<ModuleAccess, 'tools' | 'finance'>
+  requiredModule: keyof Pick<ModuleAccess, 'tools' | 'finance' | 'facilities'>
 }
 
 export function PlanRoute({ children, requiredModule }: PlanRouteProps) {

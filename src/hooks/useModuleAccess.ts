@@ -9,6 +9,7 @@ export type ModuleAccess = {
   dashboard: boolean
   tools: boolean
   finance: boolean
+  facilities: boolean
   csvImport: boolean
 }
 
@@ -24,6 +25,7 @@ export function useModuleAccess(): ModuleAccess {
       dashboard: true,
       tools: true,
       finance: true,
+      facilities: true,
       csvImport: true,
     }
   }
@@ -41,6 +43,9 @@ export function useModuleAccess(): ModuleAccess {
     // role (IsAdminRole) and trims the payload by plan_level, so the frontend
     // hiding them only removed the part each plan is entitled to see.
     finance: true,
+    // Multiple facilities and per-user facility permissions are sold as a
+    // Profesional feature, so the whole module is hidden below that plan.
+    facilities: isProfOrEnterprise && !status.is_trial,
     csvImport: true,
   }
 }

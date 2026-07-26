@@ -191,6 +191,7 @@ export function SidebarNav({
             if (["usuarios", "finance", "billing"].includes(item.key) && userRole !== "admin") return false;
             if (item.key === "herramientas" && !moduleAccess.tools) return false;
             if (item.key === "finance" && !moduleAccess.finance) return false;
+            if (item.key === "facilities" && !moduleAccess.facilities) return false;
             return true;
           });
           if (visibleItems.length === 0) return null;
