@@ -163,6 +163,7 @@ export interface BackendPurchase {
   id: string
   supplier: string
   supplier_name: string
+  facility: string | null
   date: string
   invoice_number: string
   status: PurchaseStatus
@@ -183,6 +184,8 @@ export interface Purchase {
   id: string
   supplier: string
   supplierName: string
+  /** null means the purchase is unassigned: it only shows in the consolidated view. */
+  facility: string | null
   date: string
   invoiceNumber: string
   status: PurchaseStatus
@@ -205,6 +208,7 @@ export type LossCause =
 export interface BackendLossRecord {
   id: string
   cause: LossCause
+  facility: string | null
   description: string
   estimated_value: string
   occurred_at: string
@@ -220,6 +224,8 @@ export interface BackendLossRecord {
 export interface LossRecord {
   id: string
   cause: LossCause
+  /** null means the record is unassigned: it only shows in the consolidated view. */
+  facility: string | null
   description: string
   estimatedValue: number
   occurredAt: string

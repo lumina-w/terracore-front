@@ -14,6 +14,14 @@ export interface FinanceTab {
   icon: string
   /** Lowest plan level the backend serves this tab to. */
   minLevel: FinancePlanLevel
+  /**
+   * Whether the endpoint behind the tab honours `?facility=`. Two do not:
+   * `statements/` answers 400 because the persisted history is written
+   * company-wide, and `suppliers/` ignores the param on purpose, since a
+   * supplier is contracted company-wide and bought from at any facility. The
+   * facility of a purchase lives on the purchase, not on the supplier.
+   */
+  facilityScoped: boolean
 }
 
 const LEVEL_ORDER: Record<FinancePlanLevel, number> = {
@@ -23,13 +31,17 @@ const LEVEL_ORDER: Record<FinancePlanLevel, number> = {
 }
 
 export const FINANCE_TABS: FinanceTab[] = [
-  { key: 'resumen',      label: 'Resumen',      icon: 'circle-dollar-sign', minLevel: 'semilla' },
-  { key: 'historico',    label: 'Histórico',    icon: 'history',            minLevel: 'semilla' },
-  { key: 'rentabilidad', label: 'Rentabilidad', icon: 'percent',            minLevel: 'profesional' },
-  { key: 'proveedores',  label: 'Proveedores',  icon: 'truck',              minLevel: 'profesional' },
-  { key: 'compras',      label: 'Compras',      icon: 'shopping-cart',      minLevel: 'profesional' },
-  { key: 'perdidas',     label: 'Pérdidas',     icon: 'trending-down',      minLevel: 'enterprise' },
+  { key: 'resumen',      label: 'Resumen',      icon: 'circle-dollar-sign', minLevel: 'semilla',     facilityScoped: true },
+  { key: 'historico',    label: 'Histórico',    icon: 'history',            minLevel: 'semilla',     facilityScoped: false },
+  { key: 'rentabilidad', label: 'Rentabilidad', icon: 'percent',            minLevel: 'profesional', facilityScoped: true },
+  { key: 'proveedores',  label: 'Proveedores',  icon: 'truck',              minLevel: 'profesional', facilityScoped: false },
+  { key: 'compras',      label: 'Compras',      icon: 'shopping-cart',      minLevel: 'profesional', facilityScoped: true },
+  { key: 'perdidas',     label: 'Pérdidas',     icon: 'trending-down',      minLevel: 'enterprise',  facilityScoped: true },
 ]
+
+export function isFacilityScoped(key: FinanceTabKey): boolean {
+  return FINANCE_TABS.find(tab => tab.key === key)?.facilityScoped ?? false
+}
 
 export function hasLevel(level: FinancePlanLevel, required: FinancePlanLevel): boolean {
   return LEVEL_ORDER[level] >= LEVEL_ORDER[required]

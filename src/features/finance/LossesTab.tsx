@@ -25,6 +25,7 @@ const CAUSE_LABELS: Record<LossCause, string> = {
 function emptyDraft(): LossDraft {
   return {
     cause: 'enfermedad',
+    facility: null,
     description: '',
     estimatedValue: 0,
     occurredAt: todayISO(),
