@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useActiveFacility } from '@/context/facility-context'
 import {
   createLoss, createPurchase, createSupplier,
   deleteLoss, deletePurchase, deleteSupplier,
@@ -15,8 +16,9 @@ function message(e: unknown): string {
 }
 
 /**
- * Shared fetch/loading/error wiring. `load` must be a module-level service
- * function so the identity stays stable and the effect runs once per mount.
+ * Shared fetch/loading/error wiring. `load` must keep a stable identity, so
+ * pass a module-level service function or wrap it in `useCallback`: the effect
+ * re-runs whenever it changes, which is what makes a facility switch refetch.
  */
 function useList<T>(load: () => Promise<T[]>) {
   const [items, setItems] = useState<T[]>([])
@@ -41,6 +43,7 @@ function useList<T>(load: () => Promise<T[]>) {
 }
 
 export function useFinanceSummary() {
+  const { facilityId } = useActiveFacility()
   const [summary, setSummary] = useState<FinanceSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -49,13 +52,13 @@ export function useFinanceSummary() {
     setLoading(true)
     setError(null)
     try {
-      setSummary(await getSummary())
+      setSummary(await getSummary(facilityId))
     } catch (e) {
       setError(message(e))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [facilityId])
 
   useEffect(() => { refetch() }, [refetch])
 
@@ -68,7 +71,9 @@ export function useFinanceStatements() {
 }
 
 export function useLoteCosts() {
-  const { items, loading, error, refetch } = useList<LoteCost>(getLoteCosts)
+  const { facilityId } = useActiveFacility()
+  const load = useCallback(() => getLoteCosts(facilityId), [facilityId])
+  const { items, loading, error, refetch } = useList<LoteCost>(load)
   return { loteCosts: items, loading, error, refetch }
 }
 

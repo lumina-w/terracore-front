@@ -140,6 +140,14 @@ no `facility` column, so `useSaludAnimal` resolves the animals of the facility i
 Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
 the backend, where the animal is the single source of truth for the location.
 
-**Finanzas is not scoped yet.** The multi-tab `FinancePage` landed after the
-facility selector was written, so it still queries the consolidated numbers and
-shows no `<ScopeBadge>`. Wiring it up is pending work, not a deliberate exception.
+**Finanzas is scoped per tab, because the backend is.** Only `resumen` and
+`rentabilidad` reach endpoints that honour `?facility=`; `FINANCE_TABS` records
+which ones with `facilityScoped`, and `FinancePage` reads it to decide whether
+the `<ScopeBadge>` shows the facility or "Todas las sedes", printing a notice on
+the tabs that are always consolidated.
+
+Do not send `?facility=` from the other four. `/finance/statements/` answers 400
+on purpose. The supplier, purchase and loss viewsets simply ignore the param:
+`Purchase` and `LossRecord` do carry a `facility` column, but no `get_queryset`
+filters on it, so the request would come back with every facility's rows under a
+badge naming one. Scoping them means changing the backend first.

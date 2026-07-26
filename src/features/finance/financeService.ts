@@ -1,4 +1,5 @@
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { withFacility } from '@/features/facilities/facilitiesService'
 import type {
   BackendLossRecord,
   BackendLoteCost,
@@ -51,8 +52,8 @@ async function readJson<T>(res: Response): Promise<T> {
 
 // ── Summary ───────────────────────────────────────────────────────────────────
 
-export async function getSummary(): Promise<FinanceSummary> {
-  const res = await fetchWithAuth(`${BASE}/summary/`)
+export async function getSummary(facilityId: string | null = null): Promise<FinanceSummary> {
+  const res = await fetchWithAuth(withFacility(`${BASE}/summary/`, facilityId))
   return readJson<FinanceSummary>(res)
 }
 
@@ -85,6 +86,11 @@ export function statementFromBackend(b: BackendStatement): Statement {
   }
 }
 
+/**
+ * Never takes a facility. The endpoint answers 400 when `?facility=` is sent:
+ * the persisted history is written company-wide, and the backend points at
+ * `/finance/summary/?facility=` for the per-facility figures instead.
+ */
 export async function getStatements(): Promise<Statement[]> {
   const raw = await fetchAllPages<BackendStatement>(`${BASE}/statements/`)
   return raw.map(statementFromBackend)
@@ -111,8 +117,8 @@ export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
   }
 }
 
-export async function getLoteCosts(): Promise<LoteCost[]> {
-  const raw = await fetchAllPages<BackendLoteCost>(`${BASE}/lote-costs/`)
+export async function getLoteCosts(facilityId: string | null = null): Promise<LoteCost[]> {
+  const raw = await fetchAllPages<BackendLoteCost>(withFacility(`${BASE}/lote-costs/`, facilityId))
   return raw.map(loteCostFromBackend)
 }
 
