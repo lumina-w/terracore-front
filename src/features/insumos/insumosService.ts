@@ -238,7 +238,7 @@ export async function invertStockMovement(movId: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
-/** DELETE /inventario/movimientos/{id}/ — valida roles en backend */
+/** DELETE /inventory/movements/{id}/ (the backend checks the role) */
 export async function deleteMovimiento(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/`, { method: 'DELETE' })
   if (!res.ok) await throwApiError(res)

@@ -77,9 +77,9 @@ function ModalFixture({ onImport }: { onImport: (rows: never[]) => Promise<Impor
         <div>
           <p>El archivo contiene {result.error_count} errores</p>
           <p>Filas afectadas: {result.error_rows.join(', ')}</p>
-          {result.errors.flatMap((e) =>
-            Object.entries(e.fields).map(([field, msgs], i) => (
-              <div key={`${e.row}-${i}`} data-testid="error-row">
+          {result.errors.flatMap((e, ei) =>
+            Object.entries(e.fields).map(([field, msgs]) => (
+              <div key={`${ei}-${field}`} data-testid="error-row">
                 <span data-testid="error-fila">{e.row}</span>
                 <span data-testid="error-campo">{field}</span>
                 <span data-testid="error-razon">{msgs.join('; ')}</span>
