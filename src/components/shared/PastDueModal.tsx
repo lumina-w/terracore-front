@@ -29,7 +29,7 @@ export function PastDueModal({ onClose }: Props) {
           <Button
             variant="primary"
             className="flex-1 cursor-pointer"
-            onClick={() => { onClose(); navigate('/billing') }}
+            onClick={() => { onClose(); navigate('/facturacion') }}
           >
             Actualizar pago
           </Button>

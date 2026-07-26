@@ -14,11 +14,11 @@ export function PlanRoute({ children, requiredModule }: PlanRouteProps) {
   const { token } = useAuth()
   const moduleAccess = useModuleAccess()
 
-  if (!token) return <Navigate to="/login" replace />
+  if (!token) return <Navigate to="/ingresar" replace />
   if (!moduleAccess[requiredModule]) {
     return (
       <Navigate
-        to="/dashboard"
+        to="/panel"
         replace
         state={{ planBlockedMsg: PLAN_BLOCKED_MSG }}
       />

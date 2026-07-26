@@ -219,7 +219,7 @@ export function NotificacionesCampana() {
 
         <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
           <button
-            onClick={() => { setOpen(false); navigate('/activity') }}
+            onClick={() => { setOpen(false); navigate('/actividad') }}
             className="w-full text-xs text-center text-primary font-medium
                        hover:underline cursor-pointer transition-colors"
           >

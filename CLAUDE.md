@@ -33,8 +33,8 @@ pull request against `main` or `dev`. Run all three locally before pushing.
 ### Routing & Auth
 
 `App.tsx` holds all routes. Two guards:
-- `ProtectedRoute` — requires `token` from `useAuth()`, else redirects to `/login`
-- `PublicRoute` — redirects to `/dashboard` if already authenticated
+- `ProtectedRoute` — requires `token` from `useAuth()`, else redirects to `/ingresar`
+- `PublicRoute` — redirects to `/panel` if already authenticated
 
 All protected routes render inside `AppLayout` (sidebar + header).
 
@@ -62,10 +62,14 @@ Two things it deliberately does not cover:
   route string is Spanish, so the `fromBackend()`/`toBackend()` boundary is
   unchanged.
 
-Routes still in English, inherited from before this rule and pending a rename:
-`/dashboard`, `/login`, `/reset-password`, `/change-password`,
-`/accept-invitation`, `/activity` and `/billing`. New routes must not grow that
-list.
+**`/reset-password` is the one exception, and it is not debt.** The backend builds
+that link in the password recovery email (`accounts/services.py`, from
+`settings.FRONTEND_URL`), so renaming it here alone turns every recovery email
+already sent into a 404. Changing it means shipping both repos together, and the
+gain does not pay for the coordination. Leave it.
+
+Every other route is in Spanish. If you are adding one, it goes in Spanish too:
+there is no list of pending renames left to grow.
 
 ### Feature Module Pattern
 

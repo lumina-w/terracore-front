@@ -34,7 +34,7 @@ export function AcceptInvitationPage() {
           <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto" />
           <p className="text-sm font-semibold text-destructive-700">Token inválido o faltante.</p>
           <p className="text-xs text-muted-foreground">El enlace de invitación no es válido. Solicitá uno nuevo.</p>
-          <Link to="/login" className="text-xs text-primary hover:underline">Ir al inicio de sesión</Link>
+          <Link to="/ingresar" className="text-xs text-primary hover:underline">Ir al inicio de sesión</Link>
         </div>
       </div>
     )
@@ -56,7 +56,7 @@ export function AcceptInvitationPage() {
       setDone(true)
       setTimeout(() => {
         sessionStorage.setItem('invitationSuccess', '1')
-        navigate('/login')
+        navigate('/ingresar')
       }, 2000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error inesperado.')
@@ -153,7 +153,7 @@ export function AcceptInvitationPage() {
 
             <p className="text-center text-xs text-muted-foreground pt-1">
               ¿Ya tenés cuenta?{' '}
-              <Link to="/login" className="text-primary hover:underline font-medium">
+              <Link to="/ingresar" className="text-primary hover:underline font-medium">
                 Iniciá sesión
               </Link>
             </p>

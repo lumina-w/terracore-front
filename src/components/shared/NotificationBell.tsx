@@ -109,7 +109,7 @@ export function NotificationBell() {
 
           <div className="px-4 py-2.5 border-t border-border bg-muted/50 shrink-0">
             <button
-              onClick={() => { setOpen(false); navigate('/activity') }}
+              onClick={() => { setOpen(false); navigate('/actividad') }}
               className="w-full text-xs text-center text-primary font-medium
                          hover:underline cursor-pointer transition-colors"
             >

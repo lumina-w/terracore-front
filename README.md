@@ -4,7 +4,7 @@
 > Tenant-isolated dashboard for farm operations: animals, inventory,
 > production, health, analytics. JWT auth + Google OAuth.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-app.terracoreapp.co-brightgreen)](https://app.terracoreapp.co/login)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-app.terracoreapp.co-brightgreen)](https://app.terracoreapp.co/ingresar)
 
 ## Table of Contents
 
@@ -78,7 +78,7 @@ Copy `.env.example` to `.env.local` for local overrides. In dev, `/api` requests
 
 ## Architecture
 
-Feature-based module structure. Each domain owns its pages, services, types. Cross-cutting code lives in `shared/`. Features do not import each other.
+Feature-based module structure. Each domain owns its pages, services, types. Cross-cutting code lives in `shared/`, `hooks/`, `lib/` or `services/`. Features do import each other, always towards the domain that owns the data (see `docs/ARCHITECTURE.md`).
 
 ```
 src/
@@ -131,20 +131,20 @@ src/
 
 ### Auth
 
-Tokens stored in `localStorage` (or `sessionStorage` if "remember me" is off) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/login`.
+Tokens stored in `localStorage` (or `sessionStorage` if "remember me" is off) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/ingresar`.
 
 Three route guard types:
-- `ProtectedRoute` — requires `token`; also enforces `/change-password` redirect when `mustChangePassword` is set
-- `PublicRoute` — redirects to `/dashboard` if already authenticated
+- `ProtectedRoute` — requires `token`; also enforces `/cambiar-clave` redirect when `mustChangePassword` is set
+- `PublicRoute` — redirects to `/panel` if already authenticated
 - `PlanRoute` — extends `ProtectedRoute`, adds plan-tier check; redirects to upgrade screen if the user's plan does not include the required module
 
 ## Routes
 
 | Path | Component | Guard |
 |------|-----------|-------|
-| `/` | → `/login` redirect | — |
-| `/login` | LoginPage | Public |
-| `/dashboard` | DashboardPage | Protected |
+| `/` | → `/ingresar` redirect | — |
+| `/ingresar` | LoginPage | Public |
+| `/panel` | DashboardPage | Protected |
 | `/animales` | AnimalesPage | Protected |
 | `/insumos` | InsumosPage | Protected |
 | `/herramientas` | HerramientasPage | PlanRoute (`tools`) |
@@ -154,10 +154,11 @@ Three route guard types:
 | `/sedes` | FacilitiesPage | Protected (writes admin-only) |
 | `/sedes/permisos` | FacilityPermissionsPage | Protected (admin-only) |
 | `/finanzas` | FinancePage | PlanRoute (`finance`) |
-| `/activity` | NotificationsPage | Protected |
-| `/change-password` | ChangePasswordPage | Protected |
+| `/facturacion` | BillingPage | Protected |
+| `/actividad` | NotificationsPage | Protected |
+| `/cambiar-clave` | ChangePasswordPage | Protected |
 | `/reset-password` | ResetPasswordPage | — |
-| `/accept-invitation` | AcceptInvitationPage | Public |
+| `/aceptar-invitacion` | AcceptInvitationPage | Public |
 | `/*` | NotFound | — |
 
 ## Deployment
@@ -166,7 +167,7 @@ Automatic on push to `main` via Netlify.
 
 1. Build: `npm ci && npm run build` → `dist/`
 2. CSP, SPA fallback, and immutable cache configured in `netlify.toml`
-3. Set `VITE_API_URL` and `VITE_GOOGLE_OAUTH_CLIENT_ID` in Netlify env
+3. Set the four `VITE_` vars from the table above in Netlify env
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshooting.
 

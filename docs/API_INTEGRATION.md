@@ -23,7 +23,7 @@ JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no m
 1. Llama al endpoint con `Authorization: Bearer <tc_access>`
 2. Si la respuesta es `401`, intenta renovar con `/auth/refresh/`
 3. Si el refresh tiene éxito → reintenta la llamada original
-4. Si el refresh falla → limpia tokens + redirige a `/login`
+4. Si el refresh falla → limpia tokens + redirige a `/ingresar`
 
 ## Funciones principales en `src/services/auth.ts`
 
@@ -125,7 +125,7 @@ function toBackend(animal: AnimalForm): Partial<BackendAnimal> {
 
 | Status | Comportamiento |
 |--------|---------------|
-| `401` | `fetchWithAuth` intenta refresh; si falla → `/login` |
+| `401` | `fetchWithAuth` intenta refresh; si falla → `/ingresar` |
 | `403` | El componente muestra mensaje de acceso denegado |
 | `4xx` | El hook captura el error y lo expone en `error` state |
 | `5xx` | Mismo que 4xx; mensaje genérico al usuario |

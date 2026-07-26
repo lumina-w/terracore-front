@@ -62,7 +62,7 @@ export function TrialBanner({ status }: Props) {
       <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
-          onClick={() => navigate('/billing')}
+          onClick={() => navigate('/facturacion')}
           className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
         >
           Mejorar plan →

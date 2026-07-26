@@ -46,7 +46,7 @@ El backend debe estar corriendo antes de hacer login.
 
 ## Verificar que todo funciona
 
-1. Abrir `http://localhost:5173/login`
+1. Abrir `http://localhost:5173/ingresar`
 2. Ingresar credenciales válidas del backend local
 3. Verificar que el dashboard carga sin errores en consola
 

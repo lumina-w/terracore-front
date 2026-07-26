@@ -368,7 +368,7 @@ export function DashboardPage() {
           const meData = await meRes.json();
           setTenantName(meData.farm_name ?? '');
           if (meData.must_change_password) {
-            navigate('/change-password');
+            navigate('/cambiar-clave');
             return;
           }
         }
@@ -807,7 +807,7 @@ export function DashboardPage() {
           {/* Actividad reciente */}
           <SectionCard
             title="Actividad reciente"
-            action={<TextAction onClick={() => navigate('/activity')}>Ver detalles</TextAction>}
+            action={<TextAction onClick={() => navigate('/actividad')}>Ver detalles</TextAction>}
           >
             <RecentActivity />
           </SectionCard>
