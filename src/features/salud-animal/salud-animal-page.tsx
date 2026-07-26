@@ -15,9 +15,6 @@ import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useAnimales } from "@/hooks/useAnimales";
 import { useInsumos } from "@/hooks/useInsumos";
 import { adjustStock, StockReason } from "@/features/insumos/insumosService";
-import { logCsvActivity } from "@/services/csvActivity";
-import { checkExportApproval, consumeExportApproval } from "@/services/exportRequest";
-import { ExportRequestModal } from "@/components/ExportRequestModal";
 import type { Insumo } from "@/features/insumos/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/useRole";
@@ -427,20 +424,6 @@ function AlertasTab({
     </div>
   );
 }
-
-// ── CSV helpers ───────────────────────────────────────────────────────────
-function csvEsc(v: unknown): string {
-  const s = v == null ? '' : String(v)
-  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-function triggerDownload(filename: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
-  document.body.appendChild(a); a.click(); document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 
 // ── HistorialTab ──────────────────────────────────────────────────────────
 function HistorialTab({
@@ -953,7 +936,6 @@ function PorAnimalTab({
   animals,
   animalesLoading,
   onNew,
-  showToast,
   canWrite,
   onDetail,
 }: {
@@ -961,11 +943,9 @@ function PorAnimalTab({
   animals: AnimalSimple[];
   animalesLoading?: boolean;
   onNew: (animalId?: string) => void;
-  showToast: (text: string, kind?: "ok" | "error") => void;
   canWrite?: boolean;
   onDetail: (a: AnimalSimple) => void;
 }) {
-  const { isAdmin } = useRole()
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -973,8 +953,6 @@ function PorAnimalTab({
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc")
   const [openFilter, setOpenFilter] = useState<string | null>(null)
-  const [showExportReq, setShowExportReq] = useState(false)
-  const [exportBusy, setExportBusy] = useState(false)
 
   useEffect(() => { setPage(1) }, [q])
 
@@ -1066,30 +1044,6 @@ function PorAnimalTab({
 
   function clearFilters() { setQ(""); setColFilters({}) }
 
-  function doExport() {
-    const head = "Código,Nombre,Tipo,Raza,Estado,Total_vacunas,Última_vacuna,Próxima_vacuna,Próxima_dosis";
-    const body = filtered.map(a => {
-      const s = buildAnimalSummary(a, historial);
-      return [a.id, a.nombre, a.especie, a.raza ?? "", a.estado, s.total, s.ultima ?? "", s.proximaVacuna ?? "", s.proxima ?? ""].map(csvEsc).join(",");
-    }).join("\n");
-    triggerDownload(`animales_salud_${new Date().toISOString().slice(0, 10)}.csv`, head + "\n" + body);
-    showToast(`Exportados ${filtered.length} animales`);
-    logCsvActivity('exportacion', 'salud', filtered.length);
-  }
-
-  async function handleExport() {
-    if (!isAdmin) {
-      setExportBusy(true)
-      const { approved, id } = await checkExportApproval('salud')
-      setExportBusy(false)
-      if (!approved) { setShowExportReq(true); return }
-      doExport()
-      if (id) consumeExportApproval(id)
-      return
-    }
-    doExport()
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {/* Toolbar */}
@@ -1103,10 +1057,6 @@ function PorAnimalTab({
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            disabled={filtered.length === 0 || exportBusy} onClick={handleExport}>
-            <span className="hidden sm:inline">Exportar CSV</span>
-          </Button>
           <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
             disabled={!hasFilter} onClick={clearFilters}>
             <span className="hidden sm:inline">Limpiar filtros</span>
@@ -1261,13 +1211,6 @@ function PorAnimalTab({
         </div>
         <Pagination total={filtered.length} pageSize={pageSize} page={page} onPage={setPage} onPageSize={setPageSize} />
       </div>
-      {showExportReq && (
-        <ExportRequestModal
-          module="salud"
-          rowCount={filtered.length}
-          onClose={() => setShowExportReq(false)}
-        />
-      )}
     </div>
   );
 }
@@ -2032,7 +1975,6 @@ function SaludContent() {
               animals={animales}
               animalesLoading={animalesLoading}
               onNew={(animalId) => guard(() => setModal({ kind: "new", animalId }))}
-              showToast={showToast}
               canWrite={canWrite}
               onDetail={(a) => setDetailAnimal(a)}
             />
