@@ -66,16 +66,16 @@ describe('PlanRoute', () => {
     expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
   })
 
-  it('test_blocked_route_redirect: redirects /finance → /dashboard when finance=false', () => {
+  it('test_blocked_route_redirect: redirects /finanzas → /dashboard when finance=false', () => {
     vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, finance: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
     render(
-      <MemoryRouter initialEntries={['/finance']}>
+      <MemoryRouter initialEntries={['/finanzas']}>
         <Routes>
           <Route
-            path="/finance"
+            path="/finanzas"
             element={
               <PlanRoute requiredModule="finance">
                 <div>finance content</div>

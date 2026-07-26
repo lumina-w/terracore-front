@@ -143,7 +143,7 @@ Three route guard types:
 | `/usuarios` | UsuariosPage | Protected |
 | `/facilities` | FacilitiesPage | Protected (writes admin-only) |
 | `/facilities/permissions` | FacilityPermissionsPage | Protected (admin-only) |
-| `/finance` | FinancePage | PlanRoute (`finance`) |
+| `/finanzas` | FinancePage | PlanRoute (`finance`) |
 | `/activity` | NotificationsPage | Protected |
 | `/change-password` | ChangePasswordPage | Protected |
 | `/reset-password` | ResetPasswordPage | — |

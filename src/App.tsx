@@ -178,7 +178,7 @@ export default function App() {
               }
             />
             <Route
-              path="/finance"
+              path="/finanzas"
               element={
                 <PlanRoute requiredModule="finance">
                   <FinancePage />

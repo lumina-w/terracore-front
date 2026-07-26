@@ -64,8 +64,8 @@ Two things it deliberately does not cover:
 
 Routes still in English, inherited from before this rule and pending a rename:
 `/dashboard`, `/login`, `/reset-password`, `/change-password`,
-`/accept-invitation`, `/activity`, `/finance` and `/billing`. New routes must
-not grow that list.
+`/accept-invitation`, `/activity` and `/billing`. New routes must not grow that
+list.
 
 ### Feature Module Pattern
 
