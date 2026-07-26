@@ -141,8 +141,8 @@ Three route guard types:
 | `/produccion` | ProduccionPage | Protected |
 | `/salud-animal` | SaludAnimalPage | Protected |
 | `/usuarios` | UsuariosPage | Protected |
-| `/facilities` | FacilitiesPage | Protected (writes admin-only) |
-| `/facilities/permissions` | FacilityPermissionsPage | Protected (admin-only) |
+| `/sedes` | FacilitiesPage | Protected (writes admin-only) |
+| `/sedes/permisos` | FacilityPermissionsPage | Protected (admin-only) |
 | `/finanzas` | FinancePage | PlanRoute (`finance`) |
 | `/activity` | NotificationsPage | Protected |
 | `/change-password` | ChangePasswordPage | Protected |

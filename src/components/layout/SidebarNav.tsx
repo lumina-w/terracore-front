@@ -101,7 +101,7 @@ const navGroups: NavGroup[] = [
     label: "Administración",
     items: [
       { key: "usuarios", label: "Usuarios", icon: "users", href: "/usuarios" },
-      { key: "facilities", label: "Sedes", icon: "map-pin", href: "/facilities" },
+      { key: "facilities", label: "Sedes", icon: "map-pin", href: "/sedes" },
       { key: "finance", label: "Finanzas", icon: "dollar-sign", href: "/finanzas" },
       { key: "billing", label: "Suscripción", icon: "credit-card", href: "/billing" },
     ],

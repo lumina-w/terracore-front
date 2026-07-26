@@ -46,9 +46,9 @@ function mockRole(isAdmin: boolean) {
 
 function renderFacilities() {
   return render(
-    <MemoryRouter initialEntries={['/facilities']}>
+    <MemoryRouter initialEntries={['/sedes']}>
       <Routes>
-        <Route path="/facilities" element={<FacilitiesPage />} />
+        <Route path="/sedes" element={<FacilitiesPage />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -128,10 +128,10 @@ describe('FacilityPermissionsPage', () => {
 
   function renderPermissions() {
     return render(
-      <MemoryRouter initialEntries={['/facilities/permissions']}>
+      <MemoryRouter initialEntries={['/sedes/permisos']}>
         <Routes>
-          <Route path="/facilities/permissions" element={<FacilityPermissionsPage />} />
-          <Route path="/facilities" element={<div>facilities list</div>} />
+          <Route path="/sedes/permisos" element={<FacilityPermissionsPage />} />
+          <Route path="/sedes" element={<div>facilities list</div>} />
         </Routes>
       </MemoryRouter>,
     )
