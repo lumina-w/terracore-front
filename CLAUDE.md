@@ -127,7 +127,7 @@ Two rules that keep the numbers honest:
 
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/production/`,
 `/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`, `/finance/summary/`,
-`/finance/lote-costs/`, `/finance/purchases/` and `/finance/losses/`. Two do not:
+`/finance/batch-costs/`, `/finance/purchases/` and `/finance/losses/`. Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.

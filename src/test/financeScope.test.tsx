@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
@@ -123,9 +123,11 @@ describe('usePurchases', () => {
 
     const { result } = renderHook(() => usePurchases(), { wrapper })
     await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
-    await result.current.create({
-      supplier: 's-1', facility: null, date: '2026-07-25', invoiceNumber: '',
-      status: 'pendiente', notes: '', items: [],
+    await act(async () => {
+      await result.current.create({
+        supplier: 's-1', facility: null, date: '2026-07-25', invoiceNumber: '',
+        status: 'pendiente', notes: '', items: [],
+      })
     })
 
     const body = JSON.parse(vi.mocked(fetchWithAuth).mock.calls.at(-1)![1]!.body as string)
@@ -140,9 +142,11 @@ describe('usePurchases', () => {
 
     const { result } = renderHook(() => usePurchases(), { wrapper })
     await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
-    await result.current.create({
-      supplier: 's-1', facility: 'f-other', date: '2026-07-25', invoiceNumber: '',
-      status: 'pendiente', notes: '', items: [],
+    await act(async () => {
+      await result.current.create({
+        supplier: 's-1', facility: 'f-other', date: '2026-07-25', invoiceNumber: '',
+        status: 'pendiente', notes: '', items: [],
+      })
     })
 
     const body = JSON.parse(vi.mocked(fetchWithAuth).mock.calls.at(-1)![1]!.body as string)

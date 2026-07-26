@@ -1426,9 +1426,9 @@ function ImportCSVModal({
                       </tr>
                     </thead>
                     <tbody>
-                      {backendErrors.errors.flatMap((e) =>
-                        Object.entries(e.fields).map(([field, msgs], fi) => (
-                          <tr key={`${e.row}-${field}-${fi}`} className="border-b border-border last:border-0 bg-destructive-50">
+                      {backendErrors.errors.flatMap((e, ei) =>
+                        Object.entries(e.fields).map(([field, msgs]) => (
+                          <tr key={`${ei}-${field}`} className="border-b border-border last:border-0 bg-destructive-50">
                             <td className="px-2.5 py-1.5 tabular-nums text-destructive-700 font-semibold">{e.row}</td>
                             <td className="px-2.5 py-1.5 font-mono text-destructive-700">{field}</td>
                             <td className="px-2.5 py-1.5 text-destructive-900">{msgs.join('; ')}</td>
