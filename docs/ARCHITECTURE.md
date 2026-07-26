@@ -48,7 +48,7 @@ src/
 │   ├── animales/                  # page + service + types
 │   ├── auth/                      # login, forgot-password, reset-password,
 │   │                              # AcceptInvitationPage, ChangePasswordPage
-│   ├── billing/                   # Suscripción: page + service (ruta: /facturacion)
+│   ├── billing/                   # Suscripción: page + service (ruta: /suscripcion)
 │   ├── dashboard/                 # DashboardPage
 │   ├── facilities/                # Sedes: page + permissions page + service + types
 │   ├── finance/                   # page con tabs + service + types (detalle por plan)

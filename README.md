@@ -154,7 +154,7 @@ Three route guard types:
 | `/sedes` | FacilitiesPage | Protected (writes admin-only) |
 | `/sedes/permisos` | FacilityPermissionsPage | Protected (admin-only) |
 | `/finanzas` | FinancePage | PlanRoute (`finance`) |
-| `/facturacion` | BillingPage | Protected |
+| `/suscripcion` | BillingPage | Protected |
 | `/actividad` | NotificationsPage | Protected |
 | `/cambiar-clave` | ChangePasswordPage | Protected |
 | `/reset-password` | ResetPasswordPage | — |

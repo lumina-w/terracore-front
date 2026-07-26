@@ -202,7 +202,7 @@ export default function App() {
               }
             />
             <Route
-              path="/facturacion"
+              path="/suscripcion"
               element={
                 <ProtectedRoute>
                   <BillingPage />

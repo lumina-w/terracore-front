@@ -203,7 +203,7 @@ export function AppLayout({
           <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-sm text-red-900">
             <Icon name="credit-card" size={15} strokeWidth={1.75} className="shrink-0 text-red-600" />
             <span className="flex-1">Tu último cobro falló. Tienes acceso de solo lectura hasta que actualices tu tarjeta.</span>
-            <a href="/facturacion" className="font-semibold underline underline-offset-2 shrink-0">Actualizar tarjeta →</a>
+            <a href="/suscripcion" className="font-semibold underline underline-offset-2 shrink-0">Actualizar tarjeta →</a>
           </div>
         )}
 
@@ -211,7 +211,7 @@ export function AppLayout({
           <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-sm text-blue-900">
             <Icon name="credit-card" size={15} strokeWidth={1.75} className="shrink-0 text-blue-600" />
             <span className="flex-1">Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.</span>
-            <a href="/facturacion" className="font-semibold underline underline-offset-2 shrink-0">Agregar tarjeta →</a>
+            <a href="/suscripcion" className="font-semibold underline underline-offset-2 shrink-0">Agregar tarjeta →</a>
           </div>
         )}
 

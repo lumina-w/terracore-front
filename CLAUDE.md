@@ -49,8 +49,14 @@ never `/finance`.
 
 This rule covers the route strings in `App.tsx` and everything that points at
 them: `Link`/`NavLink` targets, `Navigate` redirects, `navigate()` calls and the
-entries in `SidebarNav.tsx`. Translate the segment when adding a route
-(`facilities` becomes `/sedes`, `billing` becomes `/facturacion`).
+entries in `SidebarNav.tsx`.
+
+**Name the route after what the screen is called, not after the backend segment.**
+The two are often different, and the screen wins because that is the word the user
+just clicked. `billing` serves a page titled "Suscripción" whose sidebar entry also
+reads "Suscripción", so the route is `/suscripcion`: translating the segment
+literally gives `/facturacion`, which names one of its three sections and matches
+nothing on screen. Read the `<h1>` and the `SidebarNav` label before deciding.
 
 Two things it deliberately does not cover:
 
