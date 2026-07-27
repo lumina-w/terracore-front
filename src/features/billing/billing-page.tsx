@@ -8,6 +8,10 @@ import { CancelSubscriptionSection } from '@/components/billing/CancelSubscripti
 import { cn } from '@/lib/utils'
 import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
+import { useRole } from '@/hooks/useRole'
+import {
+  OPERATION_TYPES, OPERATION_TYPE_HINT, OPERATION_TYPE_LABEL, type OperationType,
+} from '@/lib/operation'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 
@@ -112,10 +116,90 @@ function PaymentRow({ payment }: { payment: Payment }) {
   )
 }
 
+// ── Operation type ───────────────────────────────────────────────────────────
+
+/**
+ * Lives on the Suscripción screen because that is where the tenant-wide account
+ * settings are today and there is no configuration screen yet. It is not a
+ * billing fact: it decides which modules exist, so an admin hunting for "why do
+ * I not see Cultivos" has to be able to find it.
+ */
+function OperationTypeSection({
+  current, onChange,
+}: {
+  current: OperationType
+  onChange: (next: OperationType) => Promise<unknown>
+}) {
+  const { isAdmin } = useRole()
+  const [busy, setBusy] = useState<OperationType | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const pick = async (next: OperationType) => {
+    if (next === current) return
+    setBusy(next)
+    setError(null)
+    try {
+      await onChange(next)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section className="bg-card border border-border rounded-xl p-5 space-y-3">
+      <div>
+        <h2 className="text-sm font-semibold text-foreground">Tipo de operación</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Decide qué módulos ve tu equipo. No cambia tu plan ni lo que pagas.
+        </p>
+      </div>
+
+      {!isAdmin ? (
+        <p className="text-sm text-muted-foreground">
+          Tu operación es{' '}
+          <span className="font-medium text-foreground">{OPERATION_TYPE_LABEL[current]}</span>.
+          Solo un administrador puede cambiarla.
+        </p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {OPERATION_TYPES.map(type => (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={current === type}
+              disabled={busy !== null}
+              onClick={() => pick(type)}
+              className={cn(
+                'text-left rounded-lg border px-3.5 py-3 transition-colors duration-[120ms] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60',
+                current === type
+                  ? 'border-primary bg-primary-50'
+                  : 'border-border bg-card hover:border-primary/50',
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                {OPERATION_TYPE_LABEL[type]}
+                {current === type && <Icon name="check" size={14} className="text-primary" />}
+                {busy === type && <Icon name="loader-2" size={13} className="animate-spin" />}
+              </span>
+              <span className="block text-xs text-muted-foreground mt-0.5">
+                {OPERATION_TYPE_HINT[type]}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-xs text-destructive-900">{error}</p>}
+    </section>
+  )
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export function BillingPage() {
-  const { data, loading, refetch } = useBilling()
+  const { data, loading, refetch, updateOperationType } = useBilling()
   const [showCardModal, setShowCardModal] = useState(false)
 
   if (loading) return (
@@ -173,6 +257,11 @@ export function BillingPage() {
                 </p>
               )}
             </section>
+
+            <OperationTypeSection
+              current={data.operation_type}
+              onChange={updateOperationType}
+            />
 
             {/* ── Payment Method ───────────────────────────────────────── */}
             <section className="bg-card border border-border rounded-xl p-5 space-y-3">

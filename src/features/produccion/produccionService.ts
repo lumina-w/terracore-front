@@ -31,6 +31,15 @@ const TYPE_MAP_INV: Record<string, BackendBatch['product_type']> = {
   Otro:       'otro',
 }
 
+/**
+ * Display label back to the value the backend stores. `LoteProd` carries the
+ * label, so any rule expressed in backend terms (the category groups) has to
+ * cross this bridge first.
+ */
+export function productTypeFromLabel(label: string): BackendBatch['product_type'] {
+  return TYPE_MAP_INV[label] ?? 'otro'
+}
+
 export function fromBackend(b: BackendBatch): LoteProd {
   return {
     _uuid:        b.id,

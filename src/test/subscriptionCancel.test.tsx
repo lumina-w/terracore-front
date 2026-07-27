@@ -25,6 +25,7 @@ import type { BillingStatus } from '@/hooks/useBilling'
 
 const ACTIVE_STATUS: BillingStatus = {
   plan: 'PROFESIONAL',
+  operation_type: 'mixta',
   billing_status: 'active',
   is_trial: false,
   trial_ends_at: null,

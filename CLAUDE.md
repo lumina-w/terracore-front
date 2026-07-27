@@ -98,6 +98,49 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
 4. Add nav link in `src/components/layout/SidebarNav.tsx`
 
+### Two independent gating axes
+
+A module can be off for two unrelated reasons, and they need different answers
+on screen, because only one of them is fixed by paying more.
+
+**Plan** is what the tenant bought. `useModuleAccess` reads it from
+`status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
+with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas, Sedes and the
+export button live on this axis, and so do the Finanzas tabs, which resolve
+theirs from `summary.plan_level` in `tabs.ts`.
+
+**Operation type** is what the tenant produces: `ganadera`, `agricola` or
+`mixta`, stored on `Tenant.operation_type` and served on `/billing/status/`.
+`showsAnimals()` and `showsCrops()` in `src/lib/operation.ts` turn it into
+access, and `OperationRoute` guards those routes with `OPERATION_BLOCKED_MSG`,
+which points at Suscripción rather than at an upgrade. No plan unlocks these:
+telling an agrícola tenant to buy Enterprise to see Animales would be selling
+them something that changes nothing.
+
+Animales, Salud Animal and Cultivos live on this second axis. **Salud Animal
+follows Animales**, not a flag of its own: a vaccine record hangs off an animal,
+so an agrícola tenant would get a screen that can never hold a row.
+
+`mixta` is the backend default, so a tenant nobody has classified keeps seeing
+everything, which is what every tenant saw before this axis existed. Both
+helpers also answer `true` while the status is still loading, so a slow request
+does not blank half the menu and then bring it back.
+
+The one trap: `useModuleAccess` is **duplicated** in `AppLayout.tsx`, which
+feeds the sidebar from `useBilling` instead of `useTenantStatus`. Change one and
+you must change the other, or the menu and the routes disagree.
+
+### Cultivos is not offline-first
+
+Every other inventory module writes to Dexie and syncs through the outbox.
+Cultivos does not, and it is not an oversight: `backend/sync/views.py` does not
+carry the model, so a local `crops` table would be filled by nothing and drained
+into nothing. It reads straight from `/api/v1/crops/` with `withFacility()`, the
+way `facilities/` and `finance/` do.
+
+If crops ever join `_MODELS` on the backend, that is the moment to move it, not
+before.
+
 ### Styling
 
 Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.
@@ -125,12 +168,16 @@ Two rules that keep the numbers honest:
 - **Say which scope is on screen** with `<ScopeBadge>`. The same layout showing two
   different things with no label is how a facility total gets read as the company's.
 
-Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/production/`,
-`/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`, `/finance/summary/`,
-`/finance/batch-costs/`, `/finance/purchases/` and `/finance/losses/`. Two do not:
+Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
+`/production/`, `/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`,
+`/finance/summary/`, `/finance/batch-costs/`, `/finance/purchases/` and
+`/finance/losses/`. Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.
+
+Cultivos does use `withFacility`, unlike the other inventory modules, for the
+reason above: it is the only one that is not offline-first.
 
 **The offline-first lists do not use `withFacility`.** Animales, Insumos,
 Herramientas and Producción render from Dexie (`useLiveQuery`), not from a list
