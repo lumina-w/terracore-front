@@ -52,11 +52,27 @@ describe('useRole', () => {
     expect(result.current.canExport).toBe(false)
   })
 
-  it('canExport: false during trial even on profesional', () => {
+  it('canExport: true during the trial of profesional, the plan being tried decides', () => {
     setToken('admin')
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, is_trial: true })
     const { result } = renderHook(() => useRole())
+    expect(result.current.canExport).toBe(true)
+    expect(result.current.exportBlockedBy).toBeNull()
+  })
+
+  it('canExport: false during the trial of semilla, because semilla lacks it', () => {
+    setToken('admin')
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla', is_trial: true })
+    const { result } = renderHook(() => useRole())
     expect(result.current.canExport).toBe(false)
+    expect(result.current.exportBlockedBy).toBe('plan')
+  })
+
+  it('exportBlockedBy: the role wins when both rules block', () => {
+    setToken('readonly')
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
+    const { result } = renderHook(() => useRole())
+    expect(result.current.exportBlockedBy).toBe('role')
   })
 
   it('canExport: false for readonly on profesional', () => {

@@ -32,20 +32,24 @@ export function useModuleAccess(): ModuleAccess {
 
   const isProfOrEnterprise = isProfessionalOrEnterprise(status.plan)
 
+  // Access follows the plan being tried, never the trial itself: a trial of
+  // Profesional gets what Profesional sells, and a trial of Semilla is short of
+  // Tools and Facilities because Semilla does not include them. This mirrors how
+  // Finanzas already resolves its tabs, from `plan_level` alone.
   return {
     animals: true,
     supplies: true,
     healthAnimals: true,
     production: true,
     dashboard: true,
-    tools: isProfOrEnterprise && !status.is_trial,
+    tools: isProfOrEnterprise,
     // Finance and CSV import are open to every plan: the backend gates them by
     // role (IsAdminRole) and trims the payload by plan_level, so the frontend
     // hiding them only removed the part each plan is entitled to see.
     finance: true,
     // Multiple facilities and per-user facility permissions are sold as a
     // Profesional feature, so the whole module is hidden below that plan.
-    facilities: isProfOrEnterprise && !status.is_trial,
+    facilities: isProfOrEnterprise,
     csvImport: true,
   }
 }

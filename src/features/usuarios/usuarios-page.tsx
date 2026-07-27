@@ -15,7 +15,7 @@ import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
 import { PastDueModal } from "@/components/shared/PastDueModal";
 import { useRole } from "@/hooks/useRole";
 import { useTenantStatus } from "@/hooks/useTenantStatus";
-import { allowsCollaboratorRole } from "@/lib/plan";
+import { allowsCollaboratorRole, userLimitForPlan } from "@/lib/plan";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = "Administrador" | "Operario" | "Colaborador";
@@ -1328,7 +1328,10 @@ function UsuariosContent() {
     update,
     remove,
   } = useUsuarios();
-  const atUserLimit = noColaborador && data.length >= 5;
+  // Two independent rules that used to share one flag: how many users the plan
+  // sells, and whether it sells the Colaborador role at all.
+  const userLimit = userLimitForPlan(planStatus);
+  const atUserLimit = userLimit !== null && data.length >= userLimit;
   const [query, setQuery] = useState("");
   const [rolFilter, setRolFilter] = useState("all");
   const [estadoFilter, setEstado] = useState("all");

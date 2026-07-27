@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { allowsCollaboratorRole, isProfessionalOrEnterprise } from '@/lib/plan'
+import {
+  allowsCollaboratorRole, exportBlockedMessage, isProfessionalOrEnterprise,
+  userLimitForPlan, EXPORT_PLAN_BLOCKED_MSG, EXPORT_ROLE_BLOCKED_MSG,
+} from '@/lib/plan'
 
 describe('isProfessionalOrEnterprise', () => {
   it('accepts the lowercase values the API returns', () => {
@@ -40,5 +43,34 @@ describe('allowsCollaboratorRole', () => {
 
   it('keeps the role while the status is still loading', () => {
     expect(allowsCollaboratorRole(null)).toBe(true)
+  })
+})
+
+describe('userLimitForPlan', () => {
+  it('caps each plan at what it sells', () => {
+    expect(userLimitForPlan({ plan: 'semilla' })).toBe(5)
+    expect(userLimitForPlan({ plan: 'profesional' })).toBe(10)
+    expect(userLimitForPlan({ plan: 'enterprise' })).toBeNull()
+  })
+
+  it('accepts the casing the API may return', () => {
+    expect(userLimitForPlan({ plan: 'PROFESIONAL' })).toBe(10)
+    expect(userLimitForPlan({ plan: 'Semilla' })).toBe(5)
+  })
+
+  it('does not cap while the status is loading or the plan is unknown', () => {
+    expect(userLimitForPlan(null)).toBeNull()
+    expect(userLimitForPlan({ plan: 'whatever' })).toBeNull()
+  })
+})
+
+describe('exportBlockedMessage', () => {
+  it('offers the upgrade when the plan is what blocks', () => {
+    expect(exportBlockedMessage('plan')).toBe(EXPORT_PLAN_BLOCKED_MSG)
+    expect(exportBlockedMessage('plan')).toMatch(/mejora a profesional/i)
+  })
+
+  it('points at the administrator when the role is what blocks', () => {
+    expect(exportBlockedMessage('role')).toBe(EXPORT_ROLE_BLOCKED_MSG)
   })
 })

@@ -101,9 +101,9 @@ describe('test_plan_recommendation_modal', () => {
     expect(screen.getByText('PROFESIONAL')).toBeInTheDocument()
   })
 
-  it('shows plan details (3 sedes)', () => {
+  it('shows plan details (5 sedes)', () => {
     render(<TrialBlockModal plan="PROFESIONAL" onClose={() => {}} />)
-    expect(screen.getByText(/3 sedes/i)).toBeInTheDocument()
+    expect(screen.getByText(/5 sedes/i)).toBeInTheDocument()
   })
 
   it('shows SEMILLA plan details', () => {

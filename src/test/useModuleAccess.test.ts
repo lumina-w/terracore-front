@@ -51,8 +51,14 @@ describe('useModuleAccess', () => {
     expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(false)
   })
 
-  it('facilities: false during the trial even on profesional', () => {
+  it('facilities: true during the trial of profesional, the plan being tried decides', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.facilities).toBe(true)
+  })
+
+  it('facilities: false during the trial of semilla, because semilla lacks it', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla', is_trial: true })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.facilities).toBe(false)
   })
@@ -106,8 +112,14 @@ describe('useModuleAccess', () => {
     expect(renderHook(() => useModuleAccess()).result.current.tools).toBe(false)
   })
 
-  it('tools: false during the trial even on profesional', () => {
+  it('tools: true during the trial of profesional, the plan being tried decides', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.tools).toBe(true)
+  })
+
+  it('tools: false during the trial of semilla, because semilla lacks it', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla', is_trial: true })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.tools).toBe(false)
   })

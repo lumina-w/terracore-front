@@ -11,6 +11,7 @@ import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
+import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -536,7 +537,7 @@ const fmtCOP = (v?: number | null) =>
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -671,7 +672,7 @@ function HerramientasContent() {
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (isReadOnly) { setPastDueModal(true); return }
-              if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!canExport) { showToast(exportBlockedMessage(exportBlockedBy), 'error'); return }
               if (!isAdmin) {
                 setExportBusy(true)
                 const { approved, id } = await checkExportApproval('herramientas')
