@@ -28,11 +28,18 @@ export function useRole() {
   const status = useTenantStatus()
   // Exports are gated by plan on the backend (IsProfessionalOrEnterprise on
   // ExportRequest/Check/Consume), so the role alone is not enough: a Semilla
-  // user used to see the button and get a 403. While the status is unknown we
-  // stay optimistic, same as useModuleAccess.
-  const planAllowsExport =
-    status === null ||
-    (isProfessionalOrEnterprise(status.plan) && !status.is_trial)
+  // user used to see the button and get a 403. The trial is not part of the
+  // check: what the tenant is trying is what it may export. While the status is
+  // unknown we stay optimistic, same as useModuleAccess.
+  const planAllowsExport = status === null || isProfessionalOrEnterprise(status.plan)
+
+  // Which of the two rules closed the door, so the UI can tell "ask your admin"
+  // apart from "upgrade your plan". The role wins when both apply: no upgrade
+  // gives a Colaborador the export button.
+  const exportBlockedBy: 'role' | 'plan' | null =
+    role === 'readonly' ? 'role'
+    : !planAllowsExport ? 'plan'
+    : null
 
   return {
     role,
@@ -41,7 +48,8 @@ export function useRole() {
     isAdmin:   role === 'admin',
     canWrite:  role === 'admin' || role === 'operator',
     canDelete: role === 'admin',
-    canExport: role !== 'readonly' && planAllowsExport,
+    canExport: exportBlockedBy === null,
+    exportBlockedBy,
     canImport: role === 'admin',
   }
 }

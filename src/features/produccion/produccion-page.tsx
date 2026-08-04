@@ -16,6 +16,7 @@ import type { Usuario } from '@/features/usuarios/types'
 import { getInsumos, adjustStock, StockReason } from '@/features/insumos/insumosService'
 import type { Insumo } from '@/features/insumos/types'
 import { useRole } from '@/hooks/useRole'
+import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -1452,7 +1453,7 @@ function KpiCard({
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -1930,7 +1931,7 @@ function ProduccionContent() {
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (isReadOnly) { setPastDueModal(true); return }
-              if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!canExport) { showToast(exportBlockedMessage(exportBlockedBy), 'error'); return }
               if (!isAdmin) {
                 setExportBusy(true)
                 const { approved, id } = await checkExportApproval('produccion')

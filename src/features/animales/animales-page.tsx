@@ -21,6 +21,7 @@ import type { ImportResult, ImportValidationError } from "@/features/animales/an
 import { useAnimales } from "@/hooks/useAnimales";
 import { ScopeBadge } from "@/components/shared/ScopeBadge";
 import { useRole } from "@/hooks/useRole";
+import { exportBlockedMessage } from "@/lib/plan";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { useTrialGuard } from "@/hooks/useTrialGuard";
 import { TrialBlockModal } from "@/components/shared/TrialBlockModal";
@@ -1768,7 +1769,7 @@ const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarenten
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole();
+  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole();
   const { csvImport: canImportCsv } = useModuleAccess();
   const { isBlocked, isReadOnly } = useTrialGuard();
   const [blockModal, setBlockModal] = useState(false);
@@ -2075,7 +2076,7 @@ function AnimalesContent() {
               if (isBlocked) { setBlockModal(true); return }
               if (isReadOnly) { setPastDueModal(true); return }
               if (!canExport) {
-                showToast('Necesitás permiso del administrador para exportar datos.', 'error')
+                showToast(exportBlockedMessage(exportBlockedBy), 'error')
                 return
               }
               const doExport = async () => {

@@ -22,6 +22,7 @@ import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/M
 import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
+import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -1298,7 +1299,7 @@ function MovimientosTab() {
 const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
 
 function InsumosContent() {
-  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1533,7 +1534,7 @@ function InsumosContent() {
             onClick={async () => {
               if (isBlocked) { setBlockModal(true); return }
               if (isReadOnly) { setPastDueModal(true); return }
-              if (!canExport) { showToast('Necesitás permiso del administrador para exportar datos.', 'error'); return }
+              if (!canExport) { showToast(exportBlockedMessage(exportBlockedBy), 'error'); return }
               if (!isAdmin) {
                 setExportBusy(true)
                 const { approved, id } = await checkExportApproval('insumos')
