@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { fetchWithAuth } from '@/services/auth'
+import { TENANT_STATUS_CHANGED, type OperationType } from '@/lib/operation'
 
 export type Payment = {
   id: string
@@ -12,6 +13,8 @@ export type Payment = {
 
 export type BillingStatus = {
   plan: string
+  /** See TenantStatus: rides on this endpoint because it decides the menu. */
+  operation_type: OperationType
   billing_status: 'trial' | 'active' | 'past_due' | 'cancelled'
   is_trial: boolean
   trial_ends_at: string | null
@@ -48,5 +51,39 @@ export function useBilling() {
 
   useEffect(() => { load() }, [load])
 
-  return { data, loading, error, refetch: load }
+  useEffect(() => {
+    const handler = () => load()
+    window.addEventListener(TENANT_STATUS_CHANGED, handler)
+    return () => window.removeEventListener(TENANT_STATUS_CHANGED, handler)
+  }, [load])
+
+  /**
+   * PATCH /billing/status/ — admin only, the backend answers 403 otherwise and
+   * 400 with a `detail` for a value outside the three choices. The row is
+   * updated in place so the sidebar reacts without a second round trip.
+   */
+  const updateOperationType = useCallback(async (operationType: OperationType) => {
+    const res = await fetchWithAuth('/api/v1/billing/status/', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation_type: operationType }),
+    })
+    if (!res.ok) {
+      let message = String(res.status)
+      try {
+        const body = await res.json()
+        if (typeof body?.detail === 'string') message = body.detail
+      } catch { /* fall back to the status code */ }
+      throw new Error(message)
+    }
+    const body = await res.json()
+    setData(prev => prev ? { ...prev, operation_type: body.operation_type } : prev)
+    // Every useBilling/useTenantStatus call holds its own state, and the sidebar
+    // reads a different instance than the Suscripción screen. Without this the
+    // menu would keep the old operation type until the next full load.
+    window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
+    return body.operation_type as OperationType
+  }, [])
+
+  return { data, loading, error, refetch: load, updateOperationType }
 }

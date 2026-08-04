@@ -11,6 +11,7 @@ import { useTenantStatus } from '@/hooks/useTenantStatus'
 
 const BASE: TenantStatus = {
   plan: 'trial',
+  operation_type: 'mixta',
   billing_status: 'trial',
   is_trial: true,
   trial_ends_at: null,

@@ -19,6 +19,7 @@ import { PlanBlockedToast } from '@/components/shared/PlanBlockedToast'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,
+  crops: true,
   supplies: true,
   healthAnimals: true,
   production: true,

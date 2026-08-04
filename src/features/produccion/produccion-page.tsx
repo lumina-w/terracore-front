@@ -2,7 +2,9 @@ import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
-import type { LoteProd, SupplyItem } from '@/features/produccion/types'
+import type { LoteProd, SupplyItem, CategoryGroup } from '@/features/produccion/types'
+import { CATEGORY_GROUPS, CATEGORY_GROUP_LABEL, isInCategoryGroup } from '@/features/produccion/types'
+import { productTypeFromLabel } from '@/features/produccion/produccionService'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
@@ -1492,6 +1494,7 @@ function ProduccionContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [query, setQuery]           = useState('')
+  const [categoryGroup, setCategoryGroup] = useState<'all' | CategoryGroup>('all')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [cardsOpen, setCardsOpen]   = useState(true)
@@ -1548,6 +1551,11 @@ function ProduccionContent() {
   // Table filtering + sorting
   const filtered = useMemo(() => {
     let rows = data.slice()
+    // Consolidated stays the default: with no group picked nothing is cut, which
+    // is what the list showed before this filter existed.
+    if (categoryGroup !== 'all') {
+      rows = rows.filter(r => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
+    }
     const q = query.trim().toLowerCase()
     if (q) rows = rows.filter(r =>
       [r.id, r.producto, r.unidad, formatSupplies(r.suppliesUsed), r.responsable, r.notas,
@@ -1608,7 +1616,7 @@ function ProduccionContent() {
       })
     }
     return rows
-  }, [data, query, colFilters, sortKey, sortDir])
+  }, [data, query, colFilters, sortKey, sortDir, categoryGroup])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -1907,6 +1915,29 @@ function ProduccionContent() {
             value={query}
             onChange={e => setQuery((e.target as HTMLInputElement).value)}
           />
+        </div>
+        <div
+          role="group"
+          aria-label="Mitad de la operación"
+          className="flex gap-1 bg-muted p-1 rounded-md shrink-0"
+        >
+          {([['all', 'Todo'], ...CATEGORY_GROUPS.map(g => [g, CATEGORY_GROUP_LABEL[g]] as const)] as const)
+            .map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={categoryGroup === value}
+                onClick={() => { setCategoryGroup(value as 'all' | CategoryGroup); setPage(1) }}
+                className={cn(
+                  'px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-colors duration-[120ms] whitespace-nowrap',
+                  categoryGroup === value
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {selectedIds.size > 0 && canDelete && (

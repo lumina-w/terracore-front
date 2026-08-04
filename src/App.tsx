@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/auth-context';
 import { PageLoader } from './components/shared/PageLoader';
 import { PlanRoute } from './components/layout/PlanRoute';
+import { OperationRoute } from './components/layout/OperationRoute';
 import { PlanBlockedToast } from './components/shared/PlanBlockedToast';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { NotFound } from './pages/NotFound';
@@ -14,6 +15,7 @@ import { WifiOff, Loader2 } from 'lucide-react';
 const LoginPage        = React.lazy(() => import('./features/auth/login-page').then(m => ({ default: m.LoginPage })));
 const DashboardPage    = React.lazy(() => import('./features/dashboard/dashboard-page').then(m => ({ default: m.DashboardPage })));
 const AnimalesPage     = React.lazy(() => import('./features/animales/animales-page').then(m => ({ default: m.AnimalesPage })));
+const CultivosPage     = React.lazy(() => import('./features/cultivos/cultivos-page').then(m => ({ default: m.CultivosPage })));
 const InsumosPage      = React.lazy(() => import('./features/insumos/insumos-page').then(m => ({ default: m.InsumosPage })));
 const HerramientasPage = React.lazy(() => import('./features/herramientas/herramientas-page').then(m => ({ default: m.HerramientasPage })));
 const ProduccionPage   = React.lazy(() => import('./features/produccion/produccion-page').then(m => ({ default: m.ProduccionPage })));
@@ -114,9 +116,17 @@ export default function App() {
             <Route
               path="/animales"
               element={
-                <ProtectedRoute>
+                <OperationRoute requiredModule="animals">
                   <AnimalesPage />
-                </ProtectedRoute>
+                </OperationRoute>
+              }
+            />
+            <Route
+              path="/cultivos"
+              element={
+                <OperationRoute requiredModule="crops">
+                  <CultivosPage />
+                </OperationRoute>
               }
             />
             <Route
@@ -146,9 +156,9 @@ export default function App() {
             <Route
               path="/salud-animal"
               element={
-                <ProtectedRoute>
+                <OperationRoute requiredModule="healthAnimals">
                   <SaludAnimalPage />
-                </ProtectedRoute>
+                </OperationRoute>
               }
             />
             <Route

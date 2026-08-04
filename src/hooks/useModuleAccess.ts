@@ -1,8 +1,10 @@
 import { isProfessionalOrEnterprise } from '@/lib/plan'
+import { showsAnimals, showsCrops } from '@/lib/operation'
 import { useTenantStatus } from './useTenantStatus'
 
 export type ModuleAccess = {
   animals: boolean
+  crops: boolean
   supplies: boolean
   healthAnimals: boolean
   production: boolean
@@ -19,6 +21,7 @@ export function useModuleAccess(): ModuleAccess {
   if (status === null) {
     return {
       animals: true,
+      crops: true,
       supplies: true,
       healthAnimals: true,
       production: true,
@@ -37,9 +40,14 @@ export function useModuleAccess(): ModuleAccess {
   // Tools and Facilities because Semilla does not include them. This mirrors how
   // Finanzas already resolves its tabs, from `plan_level` alone.
   return {
-    animals: true,
+    // What the tenant produces, a separate axis from the plan: an agrícola
+    // tenant loses Animales at any plan level, and Salud Animal goes with it,
+    // since a vaccine record hangs off an animal and the screen would be an
+    // empty shell without them.
+    animals: showsAnimals(status.operation_type),
+    healthAnimals: showsAnimals(status.operation_type),
+    crops: showsCrops(status.operation_type),
     supplies: true,
-    healthAnimals: true,
     production: true,
     dashboard: true,
     tools: isProfOrEnterprise,

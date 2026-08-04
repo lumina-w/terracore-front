@@ -15,6 +15,7 @@ import type { ModuleAccess } from '@/hooks/useModuleAccess'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,
+  crops: true,
   supplies: true,
   healthAnimals: true,
   production: true,
@@ -95,5 +96,42 @@ describe('SidebarNav facilities role gating', () => {
     render(<SidebarNav moduleAccess={ALL_ACCESS} />)
 
     expect(screen.getByText('Sedes')).toBeInTheDocument()
+  })
+})
+
+describe('SidebarNav operation-type gating', () => {
+  beforeEach(() => {
+    signInAsAdmin()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it('a mixta tenant sees Animales, Salud Animal and Cultivos', () => {
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    expect(screen.getByText('Animales')).toBeInTheDocument()
+    expect(screen.getByText('Salud Animal')).toBeInTheDocument()
+    expect(screen.getByText('Cultivos')).toBeInTheDocument()
+  })
+
+  it('a ganadera tenant does not see Cultivos', () => {
+    render(<SidebarNav moduleAccess={{ ...ALL_ACCESS, crops: false }} />)
+
+    expect(screen.queryByText('Cultivos')).toBeNull()
+    expect(screen.getByText('Animales')).toBeInTheDocument()
+  })
+
+  it('an agricola tenant loses Animales and Salud Animal together', () => {
+    render(
+      <SidebarNav moduleAccess={{ ...ALL_ACCESS, animals: false, healthAnimals: false }} />,
+    )
+
+    expect(screen.queryByText('Animales')).toBeNull()
+    expect(screen.queryByText('Salud Animal')).toBeNull()
+    expect(screen.getByText('Cultivos')).toBeInTheDocument()
   })
 })

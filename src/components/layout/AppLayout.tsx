@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/icon";
 import { SidebarNav } from "./SidebarNav";
 import { ProfileModal } from "@/components/shared/ProfileModal";
 import { useBilling } from "@/hooks/useBilling";
+import { showsAnimals, showsCrops } from "@/lib/operation";
 import { type ModuleAccess } from "@/hooks/useModuleAccess";
 import { TrialBanner } from "@/components/shared/TrialBanner";
 import { BillingTrialBanner } from "@/components/billing/TrialBanner";
@@ -102,12 +103,16 @@ export function AppLayout({
 
   const moduleAccess = useMemo((): ModuleAccess => {
     if (!tenantStatus) return {
-      animals: true, supplies: true, healthAnimals: true, production: true,
-      dashboard: true, tools: true, finance: true, facilities: true, csvImport: true,
+      animals: true, crops: true, supplies: true, healthAnimals: true,
+      production: true, dashboard: true, tools: true, finance: true,
+      facilities: true, csvImport: true,
     }
     const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
     return {
-      animals: true, supplies: true, healthAnimals: true, production: true,
+      animals: showsAnimals(tenantStatus.operation_type),
+      healthAnimals: showsAnimals(tenantStatus.operation_type),
+      crops: showsCrops(tenantStatus.operation_type),
+      supplies: true, production: true,
       dashboard: true,
       tools: isProfOrEnterprise,
       // Kept in sync with useModuleAccess: finance and CSV import are open to

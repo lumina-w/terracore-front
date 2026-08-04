@@ -71,6 +71,7 @@ const navGroups: NavGroup[] = [
     label: "Inventario",
     items: [
       { key: "animales", label: "Animales", icon: "beef", href: "/animales" },
+      { key: "cultivos", label: "Cultivos", icon: "sprout", href: "/cultivos" },
       { key: "insumos", label: "Insumos", icon: "package", href: "/insumos" },
       {
         key: "herramientas",
@@ -189,6 +190,11 @@ export function SidebarNav({
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((item) => {
             if (["usuarios", "facilities", "finance", "billing"].includes(item.key) && userRole !== "admin") return false;
+            // Operation-type axis: these three disappear for a tenant that does
+            // not produce that half, at any plan level.
+            if (item.key === "animales" && !moduleAccess.animals) return false;
+            if (item.key === "salud" && !moduleAccess.healthAnimals) return false;
+            if (item.key === "cultivos" && !moduleAccess.crops) return false;
             if (item.key === "herramientas" && !moduleAccess.tools) return false;
             if (item.key === "finance" && !moduleAccess.finance) return false;
             if (item.key === "facilities" && !moduleAccess.facilities) return false;

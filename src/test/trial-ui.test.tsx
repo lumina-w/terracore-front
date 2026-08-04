@@ -42,6 +42,7 @@ import type { TenantStatus } from '@/hooks/useTenantStatus'
 
 const BASE_STATUS: TenantStatus = {
   plan: 'trial',
+  operation_type: 'mixta',
   billing_status: 'trial',
   is_trial: true,
   trial_ends_at: '2026-06-01T00:00:00Z',
