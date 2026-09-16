@@ -66,7 +66,7 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const inner = (status === 'ready' && !!token && authReady)
+  const inner = (!!token && authReady)
     ? <SyncProvider>{children}</SyncProvider>
     : <>{children}</>;
 
