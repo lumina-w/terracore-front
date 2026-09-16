@@ -1,5 +1,8 @@
 # TerraCore • Frontend
 
+<!-- org-secret smoke test, no functional change -->
+
+
 > Production-grade React SPA for agricultural management in Colombia.
 > Tenant-isolated dashboard for farm operations: animals, inventory,
 > production, health, analytics. JWT auth + Google OAuth.
