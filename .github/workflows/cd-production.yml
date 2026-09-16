@@ -1,11 +1,10 @@
-name: CD
+name: CD Production
 
 # Publish pipeline: separate from ci.yml (pull_request-only) so the GHCR
-# image keeps publishing on push to main/dev/stg regardless of the PR-check
-# trigger.
+# image keeps publishing on push to main regardless of the PR-check trigger.
 on:
   push:
-    branches: [main, dev, stg]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,9 +30,6 @@ jobs:
   docker-publish:
     name: Build and push image to GHCR
     needs: [lint-build-test]
-    # Publishes from every push to main, dev or stg; workflow_dispatch lets
-    # Valentina also trigger the build+push manually from any other branch.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/stg' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -55,9 +51,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short,enable={{is_default_branch}}
-            type=raw,value={{branch}}-sha-{{sha}},enable=${{ github.ref != 'refs/heads/main' }}
+            type=raw,value=latest
+            type=sha,format=short
 
       - name: Build and push
         uses: docker/build-push-action@v6
