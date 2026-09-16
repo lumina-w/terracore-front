@@ -23,9 +23,10 @@ npm run preview      # Preview built dist/
 
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
-request. Run the four scripts locally before pushing. CD (`.github/workflows/cd.yml`)
+request. Run the four scripts locally before pushing. `cd-staging.yml`
 re-runs the same four scripts as a gate, then builds and pushes the image to
-GHCR, on every push to `main`, `dev` or `stg`.
+GHCR (tag `staging`), on every push to `stg`. `cd-production.yml` does the
+same, tagged `latest`, on every push to `main`.
 
 ## Git flow
 
