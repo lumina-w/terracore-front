@@ -11,18 +11,11 @@ export function BlockedScreen() {
         <div className="w-16 h-16 rounded-full bg-destructive-50 flex items-center justify-center mx-auto mb-4">
           <Icon name="credit-card" size={28} className="text-destructive-900" />
         </div>
-        <h2 className="text-xl font-bold text-foreground mb-2">
-          Tu suscripción está pausada
-        </h2>
+        <h2 className="text-xl font-bold text-foreground mb-2">Tu suscripción está pausada</h2>
         <p className="text-sm text-muted-foreground mb-6">
           Para continuar usando TerraCore, actualiza tu método de pago.
         </p>
-        <Button
-          variant="primary"
-          size="lg"
-          fullWidth
-          onClick={() => navigate('/suscripcion')}
-        >
+        <Button variant="primary" size="lg" fullWidth onClick={() => navigate('/suscripcion')}>
           Ir a Billing
         </Button>
       </div>

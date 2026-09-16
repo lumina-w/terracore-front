@@ -20,13 +20,7 @@ export function OperationRoute({ children, requiredModule }: OperationRouteProps
 
   if (!token) return <Navigate to="/ingresar" replace />
   if (!moduleAccess[requiredModule]) {
-    return (
-      <Navigate
-        to="/panel"
-        replace
-        state={{ planBlockedMsg: OPERATION_BLOCKED_MSG }}
-      />
-    )
+    return <Navigate to="/panel" replace state={{ planBlockedMsg: OPERATION_BLOCKED_MSG }} />
   }
   return <>{children}</>
 }

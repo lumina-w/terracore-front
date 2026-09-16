@@ -1,21 +1,25 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { resolveActiveTab, visibleFinanceTabs, type FinanceTabKey } from '@/features/finance/tabs'
 import {
-  resolveActiveTab, visibleFinanceTabs, type FinanceTabKey,
-} from '@/features/finance/tabs'
-import {
-  loteCostFromBackend, purchaseFromBackend, purchaseItemsTotal,
-  purchaseToBackend, statementFromBackend,
+  loteCostFromBackend,
+  purchaseFromBackend,
+  purchaseItemsTotal,
+  purchaseToBackend,
+  statementFromBackend,
 } from '@/features/finance/financeService'
 import { SummaryTab } from '@/features/finance/SummaryTab'
 import type {
-  BackendLoteCost, BackendPurchase, BackendStatement,
-  FinancePlanLevel, FinanceSummary,
+  BackendLoteCost,
+  BackendPurchase,
+  BackendStatement,
+  FinancePlanLevel,
+  FinanceSummary,
 } from '@/features/finance/types'
 
 // ── Tab gating ────────────────────────────────────────────────────────────────
 
-const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map(t => t.key)
+const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
   it('semilla only gets the read-only tabs', () => {
@@ -24,13 +28,22 @@ describe('finance tabs by plan level', () => {
 
   it('profesional adds lote profitability, suppliers and purchases', () => {
     expect(keys('profesional')).toEqual([
-      'resumen', 'historico', 'rentabilidad', 'proveedores', 'compras',
+      'resumen',
+      'historico',
+      'rentabilidad',
+      'proveedores',
+      'compras',
     ])
   })
 
   it('enterprise adds losses', () => {
     expect(keys('enterprise')).toEqual([
-      'resumen', 'historico', 'rentabilidad', 'proveedores', 'compras', 'perdidas',
+      'resumen',
+      'historico',
+      'rentabilidad',
+      'proveedores',
+      'compras',
+      'perdidas',
     ])
   })
 
@@ -65,8 +78,11 @@ const BASE_SUMMARY: FinanceSummary = {
 }
 
 const GASTOS = {
-  salud: 100_000, insumos: 200_000, produccion: 50_000,
-  herramientas: 25_000, total: 375_000,
+  salud: 100_000,
+  insumos: 200_000,
+  produccion: 50_000,
+  herramientas: 25_000,
+  total: 375_000,
 }
 
 describe('SummaryTab plan gating', () => {
@@ -163,10 +179,19 @@ describe('statementFromBackend', () => {
 describe('loteCostFromBackend', () => {
   it('keeps a null margin percentage null and reads the over-budget flag', () => {
     const raw: BackendLoteCost = {
-      id: 'lc-1', batch: 'b-1', batch_code: 'LOTE-001', product_type: 'leche',
-      supplies_cost: '150000.00', labor_cost: '0.00', health_cost: '0.00',
-      other_cost: '0.00', total_cost: '150000.00', revenue: '0.00',
-      margin: '-150000.00', margin_pct: null, is_over_budget: true,
+      id: 'lc-1',
+      batch: 'b-1',
+      batch_code: 'LOTE-001',
+      product_type: 'leche',
+      supplies_cost: '150000.00',
+      labor_cost: '0.00',
+      health_cost: '0.00',
+      other_cost: '0.00',
+      total_cost: '150000.00',
+      revenue: '0.00',
+      margin: '-150000.00',
+      margin_pct: null,
+      is_over_budget: true,
       computed_at: '2026-07-24T12:00:00Z',
     }
     const cost = loteCostFromBackend(raw)
@@ -188,8 +213,22 @@ describe('purchases', () => {
     total_amount: '350000.00',
     notes: '',
     items: [
-      { id: 'i-1', supply: 'sup-1', description: 'Concentrado', quantity: '10.00', unit_cost: '30000.00', subtotal: '300000.00' },
-      { id: 'i-2', supply: null, description: 'Flete', quantity: '1.00', unit_cost: '50000.00', subtotal: '50000.00' },
+      {
+        id: 'i-1',
+        supply: 'sup-1',
+        description: 'Concentrado',
+        quantity: '10.00',
+        unit_cost: '30000.00',
+        subtotal: '300000.00',
+      },
+      {
+        id: 'i-2',
+        supply: null,
+        description: 'Flete',
+        quantity: '1.00',
+        unit_cost: '50000.00',
+        subtotal: '50000.00',
+      },
     ],
   }
 

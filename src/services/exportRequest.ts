@@ -20,7 +20,9 @@ export async function rejectExport(id: string): Promise<void> {
   if (!r.ok) throw new Error('Error al rechazar')
 }
 
-export async function checkExportApproval(module: string): Promise<{ approved: boolean; id: string | null }> {
+export async function checkExportApproval(
+  module: string,
+): Promise<{ approved: boolean; id: string | null }> {
   try {
     const r = await fetchWithAuth(`/api/v1/exports/check/?module=${module}`)
     if (!r.ok) return { approved: false, id: null }
@@ -33,5 +35,7 @@ export async function checkExportApproval(module: string): Promise<{ approved: b
 export async function consumeExportApproval(id: string): Promise<void> {
   try {
     await fetchWithAuth(`/api/v1/exports/${id}/consume/`, { method: 'POST' })
-  } catch { /* best-effort consume, ignore failures */ }
+  } catch {
+    /* best-effort consume, ignore failures */
+  }
 }

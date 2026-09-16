@@ -1,13 +1,16 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Usuario } from '@/features/usuarios/types'
 import {
-  getUsuarios, inviteUsuario, updateUsuario, deleteUsuario,
+  getUsuarios,
+  inviteUsuario,
+  updateUsuario,
+  deleteUsuario,
 } from '@/features/usuarios/usuariosService'
 
 export function useUsuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
-  const [loading, setLoading]   = useState(true)
-  const [error, setError]       = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -22,7 +25,9 @@ export function useUsuarios() {
     }
   }, [])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
   const invite = async (u: Usuario) => {
     const result = await inviteUsuario(u)
@@ -32,12 +37,12 @@ export function useUsuarios() {
 
   const update = async (u: Usuario) => {
     const updated = await updateUsuario(u)
-    setUsuarios(prev => prev.map(r => r._uuid === updated._uuid ? updated : r))
+    setUsuarios((prev) => prev.map((r) => (r._uuid === updated._uuid ? updated : r)))
   }
 
   const remove = async (uuid: string) => {
     await deleteUsuario(uuid)
-    setUsuarios(prev => prev.filter(r => r._uuid !== uuid))
+    setUsuarios((prev) => prev.filter((r) => r._uuid !== uuid))
   }
 
   return { usuarios, loading, error, refetch: fetchData, invite, update, remove }

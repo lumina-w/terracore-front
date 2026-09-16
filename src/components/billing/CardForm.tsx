@@ -17,7 +17,11 @@ interface Props {
 }
 
 function formatCardNumber(raw: string): string {
-  return raw.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim()
+  return raw
+    .replace(/\D/g, '')
+    .slice(0, 16)
+    .replace(/(.{4})/g, '$1 ')
+    .trim()
 }
 
 function formatExpiry(raw: string): string {
@@ -35,7 +39,8 @@ export function CardForm({ onSuccess, onCancel }: Props) {
   const [loadingStep, setLoadingStep] = useState<'wompi' | 'backend' | null>(null)
 
   function validate(): string | null {
-    if (cardNumber.replace(/\s/g, '').length !== 16) return 'Número de tarjeta debe tener 16 dígitos.'
+    if (cardNumber.replace(/\s/g, '').length !== 16)
+      return 'Número de tarjeta debe tener 16 dígitos.'
     if (!holder.trim()) return 'Ingresa el nombre del titular.'
     const parts = expiry.split('/')
     if (parts.length !== 2 || parts[0].length !== 2 || parts[1].length !== 2)
@@ -50,7 +55,10 @@ export function CardForm({ onSuccess, onCancel }: Props) {
     e.preventDefault()
     setError(null)
     const validationError = validate()
-    if (validationError) { setError(validationError); return }
+    if (validationError) {
+      setError(validationError)
+      return
+    }
 
     const [mm, yy] = expiry.split('/')
     try {
@@ -76,7 +84,9 @@ export function CardForm({ onSuccess, onCancel }: Props) {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error((body?.detail as string | undefined) ?? 'No se pudo guardar el método de pago.')
+        throw new Error(
+          (body?.detail as string | undefined) ?? 'No se pudo guardar el método de pago.',
+        )
       }
 
       onSuccess()
@@ -94,7 +104,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         <Input
           id="card-number"
           value={cardNumber}
-          onChange={e => setCardNumber(formatCardNumber(e.target.value))}
+          onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
           placeholder="1234 5678 9012 3456"
           maxLength={19}
           inputMode="numeric"
@@ -108,7 +118,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         <Input
           id="card-holder"
           value={holder}
-          onChange={e => setHolder(e.target.value)}
+          onChange={(e) => setHolder(e.target.value)}
           placeholder="Como aparece en la tarjeta"
           autoComplete="cc-name"
         />
@@ -120,7 +130,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
           <Input
             id="card-expiry"
             value={expiry}
-            onChange={e => setExpiry(formatExpiry(e.target.value))}
+            onChange={(e) => setExpiry(formatExpiry(e.target.value))}
             placeholder="MM/AA"
             maxLength={5}
             inputMode="numeric"
@@ -133,7 +143,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
             id="card-cvv"
             type="password"
             value={cvv}
-            onChange={e => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
             placeholder="•••"
             maxLength={4}
             inputMode="numeric"
@@ -151,10 +161,19 @@ export function CardForm({ onSuccess, onCancel }: Props) {
 
       <div className="flex gap-2 pt-1">
         <Button type="submit" loading={loadingStep !== null} fullWidth>
-          {loadingStep === 'wompi' ? 'Verificando tarjeta...' : loadingStep === 'backend' ? 'Guardando...' : 'Guardar tarjeta'}
+          {loadingStep === 'wompi'
+            ? 'Verificando tarjeta...'
+            : loadingStep === 'backend'
+              ? 'Guardando...'
+              : 'Guardar tarjeta'}
         </Button>
         {onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={loadingStep !== null}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onCancel}
+            disabled={loadingStep !== null}
+          >
             Cancelar
           </Button>
         )}

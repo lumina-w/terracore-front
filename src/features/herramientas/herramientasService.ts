@@ -4,41 +4,41 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 const BASE = '/api/v1/inventory/tools'
 
 const COND_MAP: Record<BackendTool['condition'], Herramienta['condicion']> = {
-  bueno:             'Bueno',
-  regular:           'Regular',
-  en_mantenimiento:  'En mantenimiento',
+  bueno: 'Bueno',
+  regular: 'Regular',
+  en_mantenimiento: 'En mantenimiento',
   fuera_de_servicio: 'Fuera de servicio',
 }
 
 const COND_MAP_INV: Record<Herramienta['condicion'], BackendTool['condition']> = {
-  'Bueno':             'bueno',
-  'Regular':           'regular',
-  'En mantenimiento':  'en_mantenimiento',
+  Bueno: 'bueno',
+  Regular: 'regular',
+  'En mantenimiento': 'en_mantenimiento',
   'Fuera de servicio': 'fuera_de_servicio',
 }
 
 export function fromBackend(b: BackendTool): Herramienta {
   return {
-    _uuid:               b.id,
-    id:                  b.code,
-    nombre:              b.name,
-    condicion:           COND_MAP[b.condition as BackendTool['condition']] ?? 'Bueno',
+    _uuid: b.id,
+    id: b.code,
+    nombre: b.name,
+    condicion: COND_MAP[b.condition as BackendTool['condition']] ?? 'Bueno',
     ultimoMantenimiento: b.last_maintenance ?? '',
-    notas:               b.notes,
-    purchase_cost:    b.purchase_cost    != null ? Number(b.purchase_cost)    : null,
+    notas: b.notes,
+    purchase_cost: b.purchase_cost != null ? Number(b.purchase_cost) : null,
     maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
-    _dirty:           (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
+    _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 
 export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
   return {
-    code:             h.id,
-    name:             h.nombre,
-    condition:        h.condicion != null ? COND_MAP_INV[h.condicion] : undefined,
+    code: h.id,
+    name: h.nombre,
+    condition: h.condicion != null ? COND_MAP_INV[h.condicion] : undefined,
     last_maintenance: h.ultimoMantenimiento || null,
-    notes:            h.notas || '',
-    purchase_cost:    h.purchase_cost    ?? null,
+    notes: h.notas || '',
+    purchase_cost: h.purchase_cost ?? null,
     maintenance_cost: h.maintenance_cost ?? null,
   }
 }
@@ -51,7 +51,9 @@ async function throwApiError(response: Response): Promise<never> {
       const first = Object.values(body)[0]
       message = Array.isArray(first) ? first[0] : String(first)
     }
-  } catch { /* usar status */ }
+  } catch {
+    /* usar status */
+  }
   throw new Error(message)
 }
 
@@ -88,12 +90,12 @@ export async function deleteHerramienta(uuid: string): Promise<void> {
 }
 
 export async function importHerramientas(
-  records: Herramienta[]
+  records: Herramienta[],
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)
   return res.json()

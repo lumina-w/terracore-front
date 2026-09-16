@@ -64,7 +64,10 @@ function renderPage(ui: React.ReactNode) {
 
 beforeEach(() => {
   vi.mocked(useTrialGuard).mockReturnValue({
-    isBlocked: false, isReadOnly: false, needsCard: false, status: null,
+    isBlocked: false,
+    isReadOnly: false,
+    needsCard: false,
+    status: null,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',
@@ -79,18 +82,35 @@ beforeEach(() => {
   })
   const crud = { refetch: noop, create: noop, update: noop, remove: noop }
   vi.mocked(useHerramientas).mockReturnValue({
-    herramientas: [], loading: false, error: null, ...crud,
+    herramientas: [],
+    loading: false,
+    error: null,
+    ...crud,
   })
   vi.mocked(useInsumos).mockReturnValue({
-    insumos: [], loading: false, error: null, ...crud,
-    bulkDelete: noop, patchNote: noop, adjust: noop,
+    insumos: [],
+    loading: false,
+    error: null,
+    ...crud,
+    bulkDelete: noop,
+    patchNote: noop,
+    adjust: noop,
   })
   vi.mocked(useProduccion).mockReturnValue({
-    lotes: [], loading: false, error: null, ...crud, bulkDelete: noop,
+    lotes: [],
+    loading: false,
+    error: null,
+    ...crud,
+    bulkDelete: noop,
   })
   vi.mocked(useAnimales).mockReturnValue({
-    animals: [], total: 0, loading: false, error: null, load: noop,
-    ...crud, bulkDelete: noop,
+    animals: [],
+    total: 0,
+    loading: false,
+    error: null,
+    load: noop,
+    ...crud,
+    bulkDelete: noop,
   })
 })
 

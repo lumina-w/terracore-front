@@ -32,9 +32,15 @@ const ALL_ACCESS: ModuleAccess = {
   csvExport: true,
 }
 
-function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof useLocation>) => void }) {
+function LocationCapture({
+  onCapture,
+}: {
+  onCapture: (loc: ReturnType<typeof useLocation>) => void
+}) {
   const loc = useLocation()
-  React.useEffect(() => { onCapture(loc) })
+  React.useEffect(() => {
+    onCapture(loc)
+  })
   return <div>dashboard</div>
 }
 
@@ -56,18 +62,31 @@ function renderAt(
             </OperationRoute>
           }
         />
-        <Route path="/panel" element={<LocationCapture onCapture={loc => { captured = loc }} />} />
+        <Route
+          path="/panel"
+          element={
+            <LocationCapture
+              onCapture={(loc) => {
+                captured = loc
+              }}
+            />
+          }
+        />
         <Route path="/ingresar" element={<div>login</div>} />
       </Routes>
     </MemoryRouter>,
   )
-  return () => (captured as unknown) as { state?: { planBlockedMsg?: string } } | null
+  return () => captured as unknown as { state?: { planBlockedMsg?: string } } | null
 }
 
 beforeEach(() => {
   vi.mocked(useAuth).mockReturnValue({
-    token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true,
-    mustChangePassword: false, clearMustChangePassword: vi.fn(),
+    token: 'tok',
+    login: vi.fn(),
+    logout: vi.fn(),
+    authReady: true,
+    mustChangePassword: false,
+    clearMustChangePassword: vi.fn(),
   })
 })
 
@@ -101,8 +120,12 @@ describe('OperationRoute', () => {
 
   it('sends the user to log in before deciding anything about modules', () => {
     vi.mocked(useAuth).mockReturnValue({
-      token: null, login: vi.fn(), logout: vi.fn(), authReady: true,
-      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+      token: null,
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
     })
     renderAt('/cultivos', 'crops', { ...ALL_ACCESS, crops: false })
     expect(screen.getByText('login')).toBeInTheDocument()

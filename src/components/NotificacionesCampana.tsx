@@ -9,44 +9,71 @@ type Priority = 'critical' | 'operational' | 'info'
 
 const PRIORITY_MAP: Record<string, Priority> = {
   // critical
-  vacuna_vencida: 'critical', animal_enfermo: 'critical',
-  vacuna_registro_deleted: 'critical', dosis_programada_deleted: 'critical',
-  stock_low: 'critical', stock_critico: 'critical',
-  movimiento_deleted: 'critical', insumo_deleted: 'critical',
-  animal_deleted: 'critical', animal_critico_estado: 'critical',
-  lote_deleted: 'critical', lote_cancelado: 'critical',
-  herramienta_deleted: 'critical', herramienta_dañada: 'critical',
-  trial_expired: 'critical', TRIAL_EXPIRED: 'critical',
+  vacuna_vencida: 'critical',
+  animal_enfermo: 'critical',
+  vacuna_registro_deleted: 'critical',
+  dosis_programada_deleted: 'critical',
+  stock_low: 'critical',
+  stock_critico: 'critical',
+  movimiento_deleted: 'critical',
+  insumo_deleted: 'critical',
+  animal_deleted: 'critical',
+  animal_critico_estado: 'critical',
+  lote_deleted: 'critical',
+  lote_cancelado: 'critical',
+  herramienta_deleted: 'critical',
+  herramienta_dañada: 'critical',
+  trial_expired: 'critical',
+  TRIAL_EXPIRED: 'critical',
   csv_import_rejected: 'critical',
-  usuario_permiso_eliminado: 'critical', sincronizacion_fallida: 'critical',
+  usuario_permiso_eliminado: 'critical',
+  sincronizacion_fallida: 'critical',
   // operational
   vacuna_hoy: 'operational',
-  dosis_programada_created: 'operational', dosis_programada_updated: 'operational',
+  dosis_programada_created: 'operational',
+  dosis_programada_updated: 'operational',
   vacuna_registro_updated: 'operational',
-  movimiento_created: 'operational', insumo_created: 'operational',
-  insumo_updated: 'operational', stock_bajo: 'operational',
-  animal_created: 'operational', animal_updated_estado: 'operational',
+  movimiento_created: 'operational',
+  insumo_created: 'operational',
+  insumo_updated: 'operational',
+  stock_bajo: 'operational',
+  animal_created: 'operational',
+  animal_updated_estado: 'operational',
   animal_sanitario_actualizado: 'operational',
-  lote_created: 'operational', lote_updated: 'operational',
-  lote_estado_cambio: 'operational', lote_completado: 'operational',
-  herramienta_created: 'operational', herramienta_updated: 'operational',
+  lote_created: 'operational',
+  lote_updated: 'operational',
+  lote_estado_cambio: 'operational',
+  lote_completado: 'operational',
+  herramienta_created: 'operational',
+  herramienta_updated: 'operational',
   herramienta_mantenimiento: 'operational',
-  trial_5_days: 'operational', TRIAL_5_DAYS: 'operational',
-  csv_import_request: 'operational', csv_import_approved: 'operational',
+  trial_5_days: 'operational',
+  TRIAL_5_DAYS: 'operational',
+  csv_import_request: 'operational',
+  csv_import_approved: 'operational',
   csv_import_started: 'operational',
-  usuario_creado: 'operational', usuario_permiso_actualizado: 'operational',
+  usuario_creado: 'operational',
+  usuario_permiso_actualizado: 'operational',
   sincronizacion_iniciada: 'operational',
   // info
-  dosis_completada: 'info', vacuna_registro_created: 'info',
+  dosis_completada: 'info',
+  vacuna_registro_created: 'info',
   observaciones_actualizadas: 'info',
-  movimiento_auditado: 'info', insumo_observaciones_actualizadas: 'info',
-  animal_observaciones_actualizadas: 'info', animal_foto_actualizada: 'info',
-  lote_observaciones_actualizadas: 'info', lote_foto_actualizada: 'info',
+  movimiento_auditado: 'info',
+  insumo_observaciones_actualizadas: 'info',
+  animal_observaciones_actualizadas: 'info',
+  animal_foto_actualizada: 'info',
+  lote_observaciones_actualizadas: 'info',
+  lote_foto_actualizada: 'info',
   herramienta_observaciones_actualizadas: 'info',
-  trial_10_days: 'info', TRIAL_10_DAYS: 'info',
-  plan_recommended: 'info', PLAN_RECOMMENDED: 'info',
-  csv_export_completado: 'info', sincronizacion_completada: 'info',
-  usuario_password_actualizado: 'info', reporte_generado: 'info',
+  trial_10_days: 'info',
+  TRIAL_10_DAYS: 'info',
+  plan_recommended: 'info',
+  PLAN_RECOMMENDED: 'info',
+  csv_export_completado: 'info',
+  sincronizacion_completada: 'info',
+  usuario_password_actualizado: 'info',
+  reporte_generado: 'info',
 }
 
 function getPriority(type: string): Priority {
@@ -54,15 +81,15 @@ function getPriority(type: string): Priority {
 }
 
 const PRIORITY_STYLE: Record<Priority, { bg: string; dot: string }> = {
-  critical:    { bg: 'bg-red-50/50',    dot: 'bg-red-400'    },
+  critical: { bg: 'bg-red-50/50', dot: 'bg-red-400' },
   operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info:        { bg: 'bg-muted/60',      dot: 'bg-slate-400'  },
+  info: { bg: 'bg-muted/60', dot: 'bg-slate-400' },
 }
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
-  if (diff < 1)    return 'ahora'
-  if (diff < 60)   return `hace ${diff} min`
+  if (diff < 1) return 'ahora'
+  if (diff < 60) return `hace ${diff} min`
   if (diff < 1440) return `hace ${Math.floor(diff / 60)} h`
   return `hace ${Math.floor(diff / 1440)} d`
 }
@@ -76,35 +103,45 @@ type FilterDef = {
 }
 
 const FILTERS: FilterDef[] = [
-  { key: 'all',         label: 'Todas',         activeClass: 'bg-primary-100 border-primary text-primary-800' },
-  { key: 'critical',    label: 'Críticas',      activeClass: 'bg-red-100 border-red-300 text-red-700' },
-  { key: 'operational', label: 'Operacionales', activeClass: 'bg-orange-100 border-orange-300 text-orange-700' },
-  { key: 'info',        label: 'Informativas',  activeClass: 'bg-muted border-border text-muted-foreground' },
+  { key: 'all', label: 'Todas', activeClass: 'bg-primary-100 border-primary text-primary-800' },
+  { key: 'critical', label: 'Críticas', activeClass: 'bg-red-100 border-red-300 text-red-700' },
+  {
+    key: 'operational',
+    label: 'Operacionales',
+    activeClass: 'bg-orange-100 border-orange-300 text-orange-700',
+  },
+  {
+    key: 'info',
+    label: 'Informativas',
+    activeClass: 'bg-muted border-border text-muted-foreground',
+  },
 ]
 
 export function NotificacionesCampana() {
   const { notifications, markRead } = useNotifications()
-  const [open, setOpen]     = useState(false)
+  const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
   const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
-  const sorted = [...notifications]
-    .sort((a, b) => {
-      const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
-      if (pd !== 0) return pd
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
+  const sorted = [...notifications].sort((a, b) => {
+    const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
+    if (pd !== 0) return pd
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
 
-  const filteredUnreadCount = sorted.filter(n => !n.read).length
+  const filteredUnreadCount = sorted.filter((n) => !n.read).length
 
-  const visible = filter === 'all'
-    ? [...sorted].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    : sorted.filter(n => getPriority(n.type) === filter)
+  const visible =
+    filter === 'all'
+      ? [...sorted].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        )
+      : sorted.filter((n) => getPriority(n.type) === filter)
 
-  const hasUnread = sorted.some(n => !n.read)
+  const hasUnread = sorted.some((n) => !n.read)
 
   function handleItemClick(n: AppNotification) {
     if (!n.read) markRead([n.id])
@@ -115,7 +152,7 @@ export function NotificacionesCampana() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen((o) => !o)}
         className="relative w-9 h-9 rounded-md inline-flex items-center justify-center
                    text-muted-foreground hover:bg-muted hover:text-foreground
                    transition-colors duration-[120ms] cursor-pointer"
@@ -123,9 +160,11 @@ export function NotificacionesCampana() {
       >
         <Bell size={18} strokeWidth={1.75} />
         {filteredUnreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
+          <span
+            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
                            rounded-full bg-red-500 text-white text-[10px] font-bold
-                           flex items-center justify-center ring-2 ring-background leading-none">
+                           flex items-center justify-center ring-2 ring-background leading-none"
+          >
             {filteredUnreadCount > 99 ? '99+' : filteredUnreadCount}
           </span>
         )}
@@ -149,8 +188,10 @@ export function NotificacionesCampana() {
           <div className="flex items-center gap-2">
             <span className="text-base font-semibold text-foreground">Notificaciones</span>
             {filteredUnreadCount > 0 && (
-              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white
-                               text-[10px] font-bold flex items-center justify-center leading-none">
+              <span
+                className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white
+                               text-[10px] font-bold flex items-center justify-center leading-none"
+              >
                 {filteredUnreadCount}
               </span>
             )}
@@ -179,7 +220,7 @@ export function NotificacionesCampana() {
 
         {/* Filter chips */}
         <div className="flex gap-1.5 px-4 py-2.5 border-b border-border shrink-0 overflow-x-auto">
-          {FILTERS.map(f => (
+          {FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
@@ -203,10 +244,14 @@ export function NotificacionesCampana() {
               <p className="font-semibold text-base text-foreground mb-1">
                 {filter === 'all' ? 'Sin notificaciones' : 'Sin notificaciones en esta categoría'}
               </p>
-              <p>{filter === 'all' ? 'Cuando haya actividad, aparecerá aquí.' : 'Prueba con otro filtro.'}</p>
+              <p>
+                {filter === 'all'
+                  ? 'Cuando haya actividad, aparecerá aquí.'
+                  : 'Prueba con otro filtro.'}
+              </p>
             </div>
           ) : (
-            visible.map(n => (
+            visible.map((n) => (
               <NotifItem
                 key={n.id}
                 n={n}
@@ -219,7 +264,10 @@ export function NotificacionesCampana() {
 
         <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
           <button
-            onClick={() => { setOpen(false); navigate('/actividad') }}
+            onClick={() => {
+              setOpen(false)
+              navigate('/actividad')
+            }}
             className="w-full text-xs text-center text-primary font-medium
                        hover:underline cursor-pointer transition-colors"
           >
@@ -229,10 +277,7 @@ export function NotificacionesCampana() {
       </div>
 
       {selected && (
-        <NotificationDetailModal
-          notification={selected}
-          onClose={() => setSelected(null)}
-        />
+        <NotificationDetailModal notification={selected} onClose={() => setSelected(null)} />
       )}
     </>
   )
@@ -267,7 +312,10 @@ function NotifItem({
         <div className="flex flex-col items-end gap-1.5 shrink-0">
           <span className={cn('w-2 h-2 rounded-full mt-1', style.dot)} />
           <button
-            onClick={e => { e.stopPropagation(); onMarkRead() }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onMarkRead()
+            }}
             className="text-[10px] text-muted-foreground hover:text-primary
                        hover:underline cursor-pointer whitespace-nowrap transition-colors"
           >

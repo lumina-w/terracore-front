@@ -8,18 +8,27 @@ import { useLosses } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
-  ConfirmDialog, EmptyState, Field, ModalShell, RowActions,
-  SectionCard, SelectNative, StateMessage, inputCls, tdCls, thCls,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  ModalShell,
+  RowActions,
+  SectionCard,
+  SelectNative,
+  StateMessage,
+  inputCls,
+  tdCls,
+  thCls,
 } from './ui'
 import type { LossCause, LossDraft, LossRecord } from './types'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
-  enfermedad:  'Enfermedad',
-  mortalidad:  'Mortalidad',
+  enfermedad: 'Enfermedad',
+  mortalidad: 'Mortalidad',
   desperdicio: 'Desperdicio',
-  robo:        'Robo',
-  clima:       'Clima',
-  otro:        'Otro',
+  robo: 'Robo',
+  clima: 'Clima',
+  otro: 'Otro',
 }
 
 function emptyDraft(): LossDraft {
@@ -47,9 +56,12 @@ const NONE: Option = { value: '', label: 'Ninguno' }
 
 /** Option lists for the optional links come from the local (offline) mirror. */
 function useLinkOptions() {
-  const animals = useLiveQuery(() => db.animals.filter(r => !r.deleted_at).toArray(), [])
-  const batches = useLiveQuery(() => db.production_batches.filter(r => !r.deleted_at).toArray(), [])
-  const supplies = useLiveQuery(() => db.supplies.filter(r => !r.deleted_at).toArray(), [])
+  const animals = useLiveQuery(() => db.animals.filter((r) => !r.deleted_at).toArray(), [])
+  const batches = useLiveQuery(
+    () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
+    [],
+  )
+  const supplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
 
   const build = (
     rows: Array<Record<string, unknown>> | undefined,
@@ -57,21 +69,29 @@ function useLinkOptions() {
   ): Option[] => [
     NONE,
     ...(rows ?? [])
-      .map(row => ({ value: String(row.id), label: label(row) }))
+      .map((row) => ({ value: String(row.id), label: label(row) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ]
 
-  return useMemo(() => ({
-    animals: build(animals, r => {
-      const code = r.code ? ` (${String(r.code)})` : ''
-      return `${String(r.name ?? r.id)}${code}`
+  return useMemo(
+    () => ({
+      animals: build(animals, (r) => {
+        const code = r.code ? ` (${String(r.code)})` : ''
+        return `${String(r.name ?? r.id)}${code}`
+      }),
+      batches: build(batches, (r) => String(r.batch_code ?? r.id)),
+      supplies: build(supplies, (r) => String(r.name ?? r.id)),
     }),
-    batches: build(batches, r => String(r.batch_code ?? r.id)),
-    supplies: build(supplies, r => String(r.name ?? r.id)),
-  }), [animals, batches, supplies])
+    [animals, batches, supplies],
+  )
 }
 
-function LossForm({ initial, title, onClose, onSave }: {
+function LossForm({
+  initial,
+  title,
+  onClose,
+  onSave,
+}: {
   initial: LossDraft
   title: string
   onClose: () => void
@@ -83,7 +103,7 @@ function LossForm({ initial, title, onClose, onSave }: {
   const links = useLinkOptions()
 
   const set = <K extends keyof LossDraft>(key: K, value: LossDraft[K]) =>
-    setDraft(d => ({ ...d, [key]: value }))
+    setDraft((d) => ({ ...d, [key]: value }))
 
   const submit = async () => {
     if (!draft.occurredAt) {
@@ -121,7 +141,7 @@ function LossForm({ initial, title, onClose, onSave }: {
           <SelectNative
             id="loss-cause"
             value={draft.cause}
-            onChange={v => set('cause', v as LossCause)}
+            onChange={(v) => set('cause', v as LossCause)}
             options={Object.entries(CAUSE_LABELS).map(([value, label]) => ({ value, label }))}
           />
         </Field>
@@ -131,7 +151,7 @@ function LossForm({ initial, title, onClose, onSave }: {
             type="date"
             className={inputCls}
             value={draft.occurredAt}
-            onChange={e => set('occurredAt', e.target.value)}
+            onChange={(e) => set('occurredAt', e.target.value)}
           />
         </Field>
         <Field id="loss-value" label="Valor estimado" required>
@@ -142,7 +162,7 @@ function LossForm({ initial, title, onClose, onSave }: {
             step="0.01"
             className={inputCls}
             value={draft.estimatedValue || ''}
-            onChange={e => set('estimatedValue', Number(e.target.value))}
+            onChange={(e) => set('estimatedValue', Number(e.target.value))}
           />
         </Field>
         <Field id="loss-quantity" label="Cantidad" optional>
@@ -153,14 +173,14 @@ function LossForm({ initial, title, onClose, onSave }: {
             step="0.01"
             className={inputCls}
             value={draft.quantity ?? ''}
-            onChange={e => set('quantity', e.target.value === '' ? null : Number(e.target.value))}
+            onChange={(e) => set('quantity', e.target.value === '' ? null : Number(e.target.value))}
           />
         </Field>
         <Field id="loss-animal" label="Animal" optional>
           <SelectNative
             id="loss-animal"
             value={draft.animal ?? ''}
-            onChange={v => set('animal', v || null)}
+            onChange={(v) => set('animal', v || null)}
             options={links.animals}
           />
         </Field>
@@ -168,7 +188,7 @@ function LossForm({ initial, title, onClose, onSave }: {
           <SelectNative
             id="loss-batch"
             value={draft.batch ?? ''}
-            onChange={v => set('batch', v || null)}
+            onChange={(v) => set('batch', v || null)}
             options={links.batches}
           />
         </Field>
@@ -176,7 +196,7 @@ function LossForm({ initial, title, onClose, onSave }: {
           <SelectNative
             id="loss-supply"
             value={draft.supply ?? ''}
-            onChange={v => set('supply', v || null)}
+            onChange={(v) => set('supply', v || null)}
             options={links.supplies}
           />
         </Field>
@@ -188,7 +208,7 @@ function LossForm({ initial, title, onClose, onSave }: {
           rows={3}
           className={cn(inputCls, 'h-auto py-2 resize-y')}
           value={draft.description}
-          onChange={e => set('description', e.target.value)}
+          onChange={(e) => set('description', e.target.value)}
         />
       </Field>
     </ModalShell>
@@ -197,9 +217,9 @@ function LossForm({ initial, title, onClose, onSave }: {
 
 function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof useLinkOptions> }) {
   const parts = [
-    loss.animal && links.animals.find(o => o.value === loss.animal)?.label,
-    loss.batch && links.batches.find(o => o.value === loss.batch)?.label,
-    loss.supply && links.supplies.find(o => o.value === loss.supply)?.label,
+    loss.animal && links.animals.find((o) => o.value === loss.animal)?.label,
+    loss.batch && links.batches.find((o) => o.value === loss.batch)?.label,
+    loss.supply && links.supplies.find((o) => o.value === loss.supply)?.label,
   ].filter(Boolean) as string[]
 
   if (!parts.length) return <span className="text-muted-foreground">—</span>
@@ -233,20 +253,29 @@ export function LossesTab() {
   }
 
   if (loading) return <StateMessage>Cargando pérdidas…</StateMessage>
-  if (error) return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
+  if (error)
+    return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
 
   return (
     <>
       <SectionCard
         title="Pérdidas"
-        subtitle={losses.length
-          ? `${losses.length} registro(s) · ${fmtMoney(total)} en total`
-          : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'}
-        action={canWrite && (
-          <Button size="sm" iconLeft={<Icon name="plus" size={14} />} onClick={() => setCreating(true)}>
-            Nueva pérdida
-          </Button>
-        )}
+        subtitle={
+          losses.length
+            ? `${losses.length} registro(s) · ${fmtMoney(total)} en total`
+            : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'
+        }
+        action={
+          canWrite && (
+            <Button
+              size="sm"
+              iconLeft={<Icon name="plus" size={14} />}
+              onClick={() => setCreating(true)}
+            >
+              Nueva pérdida
+            </Button>
+          )
+        }
       >
         {losses.length === 0 ? (
           <EmptyState icon="trending-down" message="Todavía no hay pérdidas registradas." />
@@ -265,17 +294,24 @@ export function LossesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {losses.map(l => (
+                {losses.map((l) => (
                   <tr key={l.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
                     <td className={cn(tdCls, 'font-medium')}>{CAUSE_LABELS[l.cause] ?? l.cause}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold text-destructive-900')}>
+                    <td
+                      className={cn(
+                        tdCls,
+                        'text-right tabular-nums font-semibold text-destructive-900',
+                      )}
+                    >
                       {fmtMoney(l.estimatedValue)}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {l.quantity === null ? '—' : fmtNumber(l.quantity)}
                     </td>
-                    <td className={tdCls}><LinkedTo loss={l} links={links} /></td>
+                    <td className={tdCls}>
+                      <LinkedTo loss={l} links={links} />
+                    </td>
                     <td className={tdCls}>{l.recordedByName || '—'}</td>
                     <td className={tdCls}>
                       <RowActions
@@ -305,19 +341,24 @@ export function LossesTab() {
           initial={toDraft(editing)}
           title="Editar pérdida"
           onClose={() => setEditing(null)}
-          onSave={draft => update(editing.id, draft)}
+          onSave={(draft) => update(editing.id, draft)}
         />
       )}
 
       {deleting && (
         <ConfirmDialog
           title="Eliminar pérdida"
-          description={deleteError
-            ? `No se pudo eliminar: ${deleteError}`
-            : `Se eliminará la pérdida por ${CAUSE_LABELS[deleting.cause]} de ${fmtMoney(deleting.estimatedValue)}.`}
+          description={
+            deleteError
+              ? `No se pudo eliminar: ${deleteError}`
+              : `Se eliminará la pérdida por ${CAUSE_LABELS[deleting.cause]} de ${fmtMoney(deleting.estimatedValue)}.`
+          }
           confirmLabel="Eliminar"
           busy={deleteBusy}
-          onCancel={() => { setDeleting(null); setDeleteError(null) }}
+          onCancel={() => {
+            setDeleting(null)
+            setDeleteError(null)
+          }}
           onConfirm={confirmDelete}
         />
       )}

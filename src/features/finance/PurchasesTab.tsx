@@ -9,26 +9,41 @@ import { useRole } from '@/hooks/useRole'
 import { purchaseItemsTotal } from './financeService'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
-  ConfirmDialog, EmptyState, Field, ModalShell, RowActions,
-  SectionCard, SelectNative, StateMessage, inputCls, tdCls, thCls,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  ModalShell,
+  RowActions,
+  SectionCard,
+  SelectNative,
+  StateMessage,
+  inputCls,
+  tdCls,
+  thCls,
 } from './ui'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
 
 const STATUS_LABELS: Record<PurchaseStatus, string> = {
   pendiente: 'Pendiente',
-  recibida:  'Recibida',
-  pagada:    'Pagada',
+  recibida: 'Recibida',
+  pagada: 'Pagada',
   cancelada: 'Cancelada',
 }
 
 const STATUS_STYLES: Record<PurchaseStatus, string> = {
   pendiente: 'bg-muted text-muted-foreground',
-  recibida:  'bg-primary-50 text-primary',
-  pagada:    'bg-success-100 text-success-foreground',
+  recibida: 'bg-primary-50 text-primary',
+  pagada: 'bg-success-100 text-success-foreground',
   cancelada: 'bg-destructive-100 text-destructive-900',
 }
 
-const EMPTY_ITEM: PurchaseItem = { supply: null, description: '', quantity: 0, unitCost: 0, subtotal: 0 }
+const EMPTY_ITEM: PurchaseItem = {
+  supply: null,
+  description: '',
+  quantity: 0,
+  unitCost: 0,
+  subtotal: 0,
+}
 
 function emptyDraft(): PurchaseDraft {
   return {
@@ -52,24 +67,30 @@ function toDraft(p: Purchase): PurchaseDraft {
     invoiceNumber: p.invoiceNumber,
     status: p.status,
     notes: p.notes,
-    items: p.items.map(i => ({ ...i })),
+    items: p.items.map((i) => ({ ...i })),
   }
 }
 
 function useSupplyOptions() {
-  const supplies = useLiveQuery(() => db.supplies.filter(r => !r.deleted_at).toArray(), [])
+  const supplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
   return useMemo(
     () => [
       { value: '', label: 'Sin vincular' },
       ...(supplies ?? [])
-        .map(s => ({ value: String(s.id), label: String(s.name ?? s.id) }))
+        .map((s) => ({ value: String(s.id), label: String(s.name ?? s.id) }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     ],
     [supplies],
   )
 }
 
-function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
+function PurchaseForm({
+  initial,
+  title,
+  suppliers,
+  onClose,
+  onSave,
+}: {
   initial: PurchaseDraft
   title: string
   suppliers: Supplier[]
@@ -81,26 +102,29 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
   const [error, setError] = useState<string | null>(null)
   const supplyOptions = useSupplyOptions()
 
-  const supplierOptions = useMemo(() => [
-    { value: '', label: 'Selecciona un proveedor' },
-    ...suppliers
-      .filter(s => s.isActive || s.id === initial.supplier)
-      .map(s => ({ value: s.id, label: s.name })),
-  ], [suppliers, initial.supplier])
+  const supplierOptions = useMemo(
+    () => [
+      { value: '', label: 'Selecciona un proveedor' },
+      ...suppliers
+        .filter((s) => s.isActive || s.id === initial.supplier)
+        .map((s) => ({ value: s.id, label: s.name })),
+    ],
+    [suppliers, initial.supplier],
+  )
 
   const set = <K extends keyof PurchaseDraft>(key: K, value: PurchaseDraft[K]) =>
-    setDraft(d => ({ ...d, [key]: value }))
+    setDraft((d) => ({ ...d, [key]: value }))
 
   const setItem = (index: number, patch: Partial<PurchaseItem>) =>
-    setDraft(d => ({
+    setDraft((d) => ({
       ...d,
-      items: d.items.map((item, i) => i === index ? { ...item, ...patch } : item),
+      items: d.items.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     }))
 
-  const addItem = () => setDraft(d => ({ ...d, items: [...d.items, { ...EMPTY_ITEM }] }))
+  const addItem = () => setDraft((d) => ({ ...d, items: [...d.items, { ...EMPTY_ITEM }] }))
 
   const removeItem = (index: number) =>
-    setDraft(d => ({
+    setDraft((d) => ({
       ...d,
       items: d.items.length > 1 ? d.items.filter((_, i) => i !== index) : d.items,
     }))
@@ -114,7 +138,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
       setError('La fecha de la compra es obligatoria.')
       return
     }
-    if (draft.items.some(i => i.quantity <= 0 || i.unitCost < 0)) {
+    if (draft.items.some((i) => i.quantity <= 0 || i.unitCost < 0)) {
       setError('Cada ítem necesita una cantidad mayor a cero y un costo unitario válido.')
       return
     }
@@ -145,7 +169,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
           <SelectNative
             id="purchase-supplier"
             value={draft.supplier}
-            onChange={v => set('supplier', v)}
+            onChange={(v) => set('supplier', v)}
             options={supplierOptions}
           />
         </Field>
@@ -155,7 +179,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
             type="date"
             className={inputCls}
             value={draft.date}
-            onChange={e => set('date', e.target.value)}
+            onChange={(e) => set('date', e.target.value)}
           />
         </Field>
         <Field id="purchase-invoice" label="Número de factura" optional>
@@ -163,14 +187,14 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
             id="purchase-invoice"
             className={inputCls}
             value={draft.invoiceNumber}
-            onChange={e => set('invoiceNumber', e.target.value)}
+            onChange={(e) => set('invoiceNumber', e.target.value)}
           />
         </Field>
         <Field id="purchase-status" label="Estado">
           <SelectNative
             id="purchase-status"
             value={draft.status}
-            onChange={v => set('status', v as PurchaseStatus)}
+            onChange={(v) => set('status', v as PurchaseStatus)}
             options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
           />
         </Field>
@@ -179,7 +203,12 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
       <div>
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-semibold text-foreground">Ítems de la compra</p>
-          <Button size="sm" variant="secondary" iconLeft={<Icon name="plus" size={13} />} onClick={addItem}>
+          <Button
+            size="sm"
+            variant="secondary"
+            iconLeft={<Icon name="plus" size={13} />}
+            onClick={addItem}
+          >
             Agregar ítem
           </Button>
         </div>
@@ -193,14 +222,14 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
                     id={`item-desc-${index}`}
                     className={inputCls}
                     value={item.description}
-                    onChange={e => setItem(index, { description: e.target.value })}
+                    onChange={(e) => setItem(index, { description: e.target.value })}
                   />
                 </Field>
                 <Field id={`item-supply-${index}`} label="Insumo vinculado" optional>
                   <SelectNative
                     id={`item-supply-${index}`}
                     value={item.supply ?? ''}
-                    onChange={v => setItem(index, { supply: v || null })}
+                    onChange={(v) => setItem(index, { supply: v || null })}
                     options={supplyOptions}
                   />
                 </Field>
@@ -214,7 +243,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
                     step="0.01"
                     className={inputCls}
                     value={item.quantity || ''}
-                    onChange={e => setItem(index, { quantity: Number(e.target.value) })}
+                    onChange={(e) => setItem(index, { quantity: Number(e.target.value) })}
                   />
                 </Field>
                 <Field id={`item-cost-${index}`} label="Costo unitario" required>
@@ -225,7 +254,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
                     step="0.01"
                     className={inputCls}
                     value={item.unitCost || ''}
-                    onChange={e => setItem(index, { unitCost: Number(e.target.value) })}
+                    onChange={(e) => setItem(index, { unitCost: Number(e.target.value) })}
                   />
                 </Field>
                 <div>
@@ -264,7 +293,7 @@ function PurchaseForm({ initial, title, suppliers, onClose, onSave }: {
           rows={3}
           className={cn(inputCls, 'h-auto py-2 resize-y')}
           value={draft.notes}
-          onChange={e => set('notes', e.target.value)}
+          onChange={(e) => set('notes', e.target.value)}
         />
       </Field>
     </ModalShell>
@@ -296,32 +325,37 @@ export function PurchasesTab() {
   }
 
   if (loading || suppliersLoading) return <StateMessage>Cargando compras…</StateMessage>
-  if (error) return <StateMessage tone="error">No se pudieron cargar las compras: {error}</StateMessage>
+  if (error)
+    return <StateMessage tone="error">No se pudieron cargar las compras: {error}</StateMessage>
 
-  const canCreate = canWrite && suppliers.some(s => s.isActive)
+  const canCreate = canWrite && suppliers.some((s) => s.isActive)
 
   return (
     <>
       <SectionCard
         title="Compras"
         subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
-        action={canWrite && (
-          <Button
-            size="sm"
-            iconLeft={<Icon name="plus" size={14} />}
-            disabled={!canCreate}
-            onClick={() => setCreating(true)}
-          >
-            Nueva compra
-          </Button>
-        )}
+        action={
+          canWrite && (
+            <Button
+              size="sm"
+              iconLeft={<Icon name="plus" size={14} />}
+              disabled={!canCreate}
+              onClick={() => setCreating(true)}
+            >
+              Nueva compra
+            </Button>
+          )
+        }
       >
         {purchases.length === 0 ? (
           <EmptyState
             icon="shopping-cart"
-            message={canCreate
-              ? 'Todavía no hay compras registradas.'
-              : 'Registra primero un proveedor activo para poder cargar compras.'}
+            message={
+              canCreate
+                ? 'Todavía no hay compras registradas.'
+                : 'Registra primero un proveedor activo para poder cargar compras.'
+            }
           />
         ) : (
           <div className="overflow-x-auto">
@@ -338,15 +372,24 @@ export function PurchasesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {purchases.map(p => (
+                {purchases.map((p) => (
                   <tr key={p.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>{p.supplierName || '—'}</td>
                     <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '—'}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(p.items.length)}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>{fmtMoney(p.totalAmount)}</td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {fmtNumber(p.items.length)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                      {fmtMoney(p.totalAmount)}
+                    </td>
                     <td className={tdCls}>
-                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', STATUS_STYLES[p.status])}>
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                          STATUS_STYLES[p.status],
+                        )}
+                      >
                         {STATUS_LABELS[p.status]}
                       </span>
                     </td>
@@ -380,19 +423,24 @@ export function PurchasesTab() {
           title="Editar compra"
           suppliers={suppliers}
           onClose={() => setEditing(null)}
-          onSave={draft => update(editing.id, draft)}
+          onSave={(draft) => update(editing.id, draft)}
         />
       )}
 
       {deleting && (
         <ConfirmDialog
           title="Eliminar compra"
-          description={deleteError
-            ? `No se pudo eliminar: ${deleteError}`
-            : `Se eliminará la compra de ${deleting.supplierName || 'este proveedor'} por ${fmtMoney(deleting.totalAmount)}.`}
+          description={
+            deleteError
+              ? `No se pudo eliminar: ${deleteError}`
+              : `Se eliminará la compra de ${deleting.supplierName || 'este proveedor'} por ${fmtMoney(deleting.totalAmount)}.`
+          }
           confirmLabel="Eliminar"
           busy={deleteBusy}
-          onCancel={() => { setDeleting(null); setDeleteError(null) }}
+          onCancel={() => {
+            setDeleting(null)
+            setDeleteError(null)
+          }}
           onConfirm={confirmDelete}
         />
       )}
