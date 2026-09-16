@@ -27,11 +27,79 @@ request. Run the four scripts locally before pushing. CD (`.github/workflows/cd.
 re-runs the same four scripts as a gate, then builds and pushes the image to
 GHCR, on every push to `main`, `dev` or `stg`.
 
+## Git flow
+
+Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
+`main`. `.github/workflows/validate-pr-base.yml` enforces in CI that any
+`feature/*`, `fix/*` or `chore/*` branch targets `dev` — other prefixes
+(`docs/`, `ci/`, `style/`, `build/`, `test/`) are not enforced by that check
+but follow the same `dev` target by convention (see git log).
+
+**Branch naming** (from git history): `<type>/<short-kebab-description>`,
+types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
+`docs/`, `test/`. Both `feature/` and `feat/` appear in history; prefer
+`feat/` for new work to match Conventional Commits types.
+
+**Commit messages** follow Conventional Commits:
+`<type>(<scope>): <imperative summary>`, e.g. `feat(crops): add the Cultivos
+module and the operation-type axis`, `fix(auth): drop DB-ready gate from
+SyncProvider mount condition`. Scope is usually the feature/module touched.
+
+There is no database in this repo (pure SPA client); all data lives behind
+the Django API in `terracore-back`, except the offline cache in IndexedDB via
+Dexie, which is client-local and has no migrations of its own.
+
+## Security
+
+- Never commit secrets. `.env.example` documents required vars
+  (`VITE_API_URL`, `VITE_GOOGLE_OAUTH_CLIENT_ID`, `VITE_WOMPI_PUBLIC_KEY`,
+  `VITE_WOMPI_BASE_URL`); real values stay in `.env` (gitignored) or CI/deploy
+  secrets.
+- CI runs a gitleaks scan on every PR (`.github/workflows/ci.yml`); do not
+  bypass or weaken it.
+- Auth tokens (`tc_access`, `tc_refresh`) live in `localStorage` — do not log
+  them or send them anywhere but the `Authorization` header via
+  `getAuthHeader()`.
+- Wompi keys: only `pub_test_*`/sandbox keys belong in local `.env`; never
+  paste production (`pub_prod_*`) keys into the repo or commit history.
+
+## Working here
+
+**Allowed without asking:** `npm run dev|build|lint|test|type-check|preview|format:check`, `git status|diff|log|fetch|branch -vv`, `gh pr view|checks`, reading files.
+
+**Never do:** push or merge directly to `main`, `dev` or `stg`; commit `.env`
+or real secrets/keys; run destructive git commands (`reset --hard`,
+`push --force` to a shared branch) without explicit confirmation; deploy or
+trigger the GHCR image build/push manually.
+
+**Done criteria:** `npm run format:check`, `npm run lint`, `npm run test` and
+`npm run build` all pass locally (matches CI's `lint-build-test` job); no new
+TypeScript errors from `npm run type-check`.
+
 ## Architecture
 
-**Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7
+**Stack:** React 19 + TypeScript + Vite + Tailwind v4 + React Router v7, Dexie (IndexedDB) for offline-first data, Vitest + Testing Library for tests.
 
 **API proxy:** Dev `/api` → `http://127.0.0.1:8000` (configured in `vite.config.ts`). Prod uses `VITE_API_URL` env var.
+
+### Folder structure
+
+```
+src/
+├── components/    # Shared/reusable UI (ui/, layout/, molecules/, shared/, plus a few feature-specific dirs)
+├── features/      # One dir per feature module (animales/, cultivos/, finance/, ...) — see Feature Module Pattern
+├── hooks/         # use<Feature>.ts state/CRUD hooks
+├── context/       # React context providers (e.g. FacilityProvider)
+├── lib/           # Cross-cutting helpers (operation.ts, cn/clsx, etc.)
+├── services/      # Cross-feature services (auth.ts)
+├── pages/         # Top-level pages not tied to a feature module
+└── test/          # Test setup/utilities
+docs/              # Design/reference docs (components-spec.md, molecules-spec.md, organisms-spec.md)
+public/            # Static assets
+scripts/           # Repo scripts
+```
+
+Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, no server code or DB access here.
 
 ### Routing & Auth
 
