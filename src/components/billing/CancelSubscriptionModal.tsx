@@ -11,11 +11,11 @@ interface Props {
 
 export function CancelSubscriptionModal({ onClose }: Props) {
   const [loading, setLoading] = useState(false)
-  const [error, setError]     = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   // The effective date is fixed by the backend, so it is only known once the
   // request succeeds. Showing an estimate beforehand would risk being wrong.
   const [effectiveAt, setEffectiveAt] = useState<string | null>(null)
-  const [scheduled, setScheduled]     = useState(false)
+  const [scheduled, setScheduled] = useState(false)
 
   const handleConfirm = async () => {
     setError(null)
@@ -61,15 +61,13 @@ export function CancelSubscriptionModal({ onClose }: Props) {
             </div>
             <h2 className="text-lg font-bold text-foreground mb-1">Cancelar suscripción</h2>
             <p className="text-sm text-muted-foreground mb-3">
-              La cancelación respeta un aviso de 30 días: tu servicio sigue activo y sin
-              cobros hasta la fecha de efecto, que te mostramos al confirmar.
+              La cancelación respeta un aviso de 30 días: tu servicio sigue activo y sin cobros
+              hasta la fecha de efecto, que te mostramos al confirmar.
             </p>
             <p className="text-sm text-muted-foreground mb-5">
               Puedes revertirla en cualquier momento antes de esa fecha.
             </p>
-            {error && (
-              <p className="text-xs text-destructive-700 mb-3">{error}</p>
-            )}
+            {error && <p className="text-xs text-destructive-700 mb-3">{error}</p>}
             <div className="flex gap-2.5 justify-end">
               <Button variant="secondary" onClick={() => onClose(false)} disabled={loading}>
                 Volver

@@ -14,11 +14,25 @@ import { FACILITY_TYPE_LABEL } from './types'
 
 function PermissionsContent() {
   const navigate = useNavigate()
-  const { facilities, loading: loadingFacilities, error: facilitiesError, refetch: refetchFacilities } = useFacilities()
-  const { usuarios, loading: loadingUsers, error: usersError, refetch: refetchUsers } = useUsuarios()
   const {
-    permissions, loading: loadingPermissions, error: permissionsError,
-    refetch: refetchPermissions, grant, revoke,
+    facilities,
+    loading: loadingFacilities,
+    error: facilitiesError,
+    refetch: refetchFacilities,
+  } = useFacilities()
+  const {
+    usuarios,
+    loading: loadingUsers,
+    error: usersError,
+    refetch: refetchUsers,
+  } = useUsuarios()
+  const {
+    permissions,
+    loading: loadingPermissions,
+    error: permissionsError,
+    refetch: refetchPermissions,
+    grant,
+    revoke,
   } = useFacilityPermissions()
 
   const [facilityId, setFacilityId] = useState('')
@@ -47,7 +61,9 @@ function PermissionsContent() {
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return usuarios
-    return usuarios.filter(u => [u.nombre, u.correo].some(v => (v ?? '').toLowerCase().includes(q)))
+    return usuarios.filter((u) =>
+      [u.nombre, u.correo].some((v) => (v ?? '').toLowerCase().includes(q)),
+    )
   }, [usuarios, query])
 
   const loading = loadingFacilities || loadingUsers || loadingPermissions
@@ -76,7 +92,11 @@ function PermissionsContent() {
     return (
       <ErrorScreen
         message={error}
-        onRetry={() => { refetchFacilities(); refetchUsers(); refetchPermissions() }}
+        onRetry={() => {
+          refetchFacilities()
+          refetchUsers()
+          refetchPermissions()
+        }}
       />
     )
   }
@@ -111,14 +131,16 @@ function PermissionsContent() {
         <>
           <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
             <div className="w-full min-[900px]:w-[320px]">
-              <label htmlFor="facility-picker" className="sr-only">Sede</label>
+              <label htmlFor="facility-picker" className="sr-only">
+                Sede
+              </label>
               <select
                 id="facility-picker"
                 value={facilityId}
-                onChange={e => setFacilityId(e.target.value)}
+                onChange={(e) => setFacilityId(e.target.value)}
                 className="w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
               >
-                {facilities.map(f => (
+                {facilities.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} ({FACILITY_TYPE_LABEL[f.type]})
                   </option>
@@ -130,7 +152,7 @@ function PermissionsContent() {
                 iconLeft={<Icon name="search" size={16} />}
                 placeholder="Buscar usuario…"
                 value={query}
-                onChange={e => setQuery((e.target as HTMLInputElement).value)}
+                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
               />
             </div>
           </div>
@@ -142,7 +164,7 @@ function PermissionsContent() {
                 <p>No hay usuarios que coincidan con la búsqueda.</p>
               </div>
             )}
-            {filteredUsers.map(u => {
+            {filteredUsers.map((u) => {
               const permissionId = permissionByUser.get(u._uuid)
               const hasAccess = permissionId !== undefined
               return (
@@ -174,10 +196,12 @@ function PermissionsContent() {
 
       {toast && (
         <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div className={cn(
-            'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-          )}>
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+            )}
+          >
             <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
             {toast.text}
           </div>

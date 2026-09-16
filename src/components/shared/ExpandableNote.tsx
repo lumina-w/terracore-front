@@ -45,19 +45,31 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
           onClick={onEdit}
           className="text-xs text-left w-full break-words text-gray-700 hover:text-primary cursor-pointer"
         >
-          <span ref={textRef} className={cn('block break-words overflow-hidden transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}>
+          <span
+            ref={textRef}
+            className={cn(
+              'block break-words overflow-hidden transition-[max-height] duration-300 ease-in-out',
+              expanded ? 'max-h-[600px]' : 'max-h-[3em]',
+            )}
+          >
             {note}
           </span>
         </button>
       ) : (
-        <span ref={textRef} className={cn('block break-words overflow-hidden text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}>
+        <span
+          ref={textRef}
+          className={cn(
+            'block break-words overflow-hidden text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out',
+            expanded ? 'max-h-[600px]' : 'max-h-[3em]',
+          )}
+        >
           {note}
         </span>
       )}
       {(overflows || expanded) && (
         <button
           type="button"
-          onClick={() => setExpanded(e => !e)}
+          onClick={() => setExpanded((e) => !e)}
           className="text-xs text-primary hover:underline mt-0.5 cursor-pointer"
         >
           {expanded ? 'Ver menos' : 'Ver más'}

@@ -1,40 +1,40 @@
-import { useMemo, useCallback } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { Insumo, BackendSupply } from '@/features/insumos/types';
-import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService';
-import { fetchWithAuth } from '@/services/auth';
-import { db } from '@/lib/db';
-import { offlineMutation } from '@/lib/offlineMutation';
-import { addToOutbox } from '@/lib/outbox';
-import { useActiveFacility } from '@/context/facility-context';
-import { scopedToFacility } from '@/features/facilities/facilitiesService';
-import { useOnlineStatus } from './useOnlineStatus';
+import { useMemo, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { Insumo, BackendSupply } from '@/features/insumos/types'
+import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
+import { addToOutbox } from '@/lib/outbox'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { useOnlineStatus } from './useOnlineStatus'
 
 export function useInsumos() {
-  const isOnline = useOnlineStatus();
-  const { facilityId } = useActiveFacility();
+  const isOnline = useOnlineStatus()
+  const { facilityId } = useActiveFacility()
 
-  const rawSupplies = useLiveQuery(
-    () => db.supplies.filter(r => !r.deleted_at).toArray(),
-    [],
-  );
+  const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
 
   const insumos = useMemo(
-    () => rawSupplies
-      ? scopedToFacility(rawSupplies as unknown as BackendSupply[], facilityId).map(fromBackend)
-      : [] as Insumo[],
+    () =>
+      rawSupplies
+        ? scopedToFacility(rawSupplies as unknown as BackendSupply[], facilityId).map(fromBackend)
+        : ([] as Insumo[]),
     [rawSupplies, facilityId],
-  );
+  )
 
-  const loading = rawSupplies === undefined;
+  const loading = rawSupplies === undefined
 
-  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
+  const refetch = useCallback(() => {
+    /* useLiveQuery auto-refreshes */
+  }, [])
 
   const create = async (i: Insumo) => {
-    const now = new Date().toISOString();
+    const now = new Date().toISOString()
     // Born into the facility that is on screen. Without this the record lands
     // with no facility and disappears from the very list it was created in.
-    const scope = facilityId ? { facility: facilityId } : {};
+    const scope = facilityId ? { facility: facilityId } : {}
 
     if (isOnline) {
       try {
@@ -43,22 +43,30 @@ export function useInsumos() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...toBackend({ ...i, cantidad: 0 }), ...scope }),
-        });
-        if (!createRes.ok) throw new Error(String(createRes.status));
-        const serverRecord = await createRes.json();
-        await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now });
+        })
+        if (!createRes.ok) throw new Error(String(createRes.status))
+        const serverRecord = await createRes.json()
+        await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now })
 
         if (i.cantidad > 0) {
-          await adjustStock(serverRecord.id, 'entrada', i.cantidad, StockReason.INVENTARIO_INICIAL, StockReason.INVENTARIO_INICIAL);
-          await db.supplies.update(serverRecord.id, { quantity: i.cantidad });
+          await adjustStock(
+            serverRecord.id,
+            'entrada',
+            i.cantidad,
+            StockReason.INVENTARIO_INICIAL,
+            StockReason.INVENTARIO_INICIAL,
+          )
+          await db.supplies.update(serverRecord.id, { quantity: i.cantidad })
         }
-        return;
-      } catch { /* fall through */ }
+        return
+      } catch {
+        /* fall through */
+      }
     }
 
     // Offline: store with full quantity so sync sends the right value
-    const tempId = i._uuid || crypto.randomUUID();
-    const payload = { ...toBackend(i), ...scope } as Record<string, unknown>;
+    const tempId = i._uuid || crypto.randomUUID()
+    const payload = { ...toBackend(i), ...scope } as Record<string, unknown>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (db.supplies as any).put({
       ...payload,
@@ -68,25 +76,26 @@ export function useInsumos() {
       updated_at: now,
       deleted_at: null,
       version: 1,
-    });
-    await addToOutbox('supplies', 'create', tempId, { ...payload, id: tempId });
-  };
+    })
+    await addToOutbox('supplies', 'create', tempId, { ...payload, id: tempId })
+  }
 
   const update = async (i: Insumo) => {
-    const payload = toBackend(i) as Record<string, unknown>;
+    const payload = toBackend(i) as Record<string, unknown>
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
       record_id: i._uuid,
       payload: { ...payload, id: i._uuid },
-      apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({
@@ -96,8 +105,8 @@ export function useInsumos() {
       payload: { id: uuid, deleted_at: new Date().toISOString() },
       apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${uuid}/`, { method: 'DELETE' }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
@@ -105,39 +114,40 @@ export function useInsumos() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
-      });
+      })
       if (res.ok) {
-        await db.supplies.bulkDelete(uuids);
-        return;
+        await db.supplies.bulkDelete(uuids)
+        return
       }
     }
-    const now = new Date().toISOString();
+    const now = new Date().toISOString()
     for (const uuid of uuids) {
-      await addToOutbox('supplies', 'delete', uuid, { id: uuid, deleted_at: now });
-      await db.supplies.delete(uuid);
+      await addToOutbox('supplies', 'delete', uuid, { id: uuid, deleted_at: now })
+      await db.supplies.delete(uuid)
     }
-  };
+  }
 
   const patchNote = async (uuid: string, nota: string) => {
-    const supply = await db.supplies.get(uuid);
+    const supply = await db.supplies.get(uuid)
     const payload: Record<string, unknown> = {
-      ...(supply as unknown as Record<string, unknown> ?? {}),
+      ...((supply as unknown as Record<string, unknown>) ?? {}),
       nota,
       id: uuid,
-    };
+    }
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
       record_id: uuid,
       payload,
-      apiCall: () => fetchWithAuth(`/api/v1/inventory/supplies/${uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nota }),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/inventory/supplies/${uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nota }),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const adjust = async (
     uuid: string,
@@ -146,29 +156,42 @@ export function useInsumos() {
     nota: string,
     reason?: StockReason,
   ) => {
-    const supply = await db.supplies.get(uuid);
-    const currentQty = Number((supply as unknown as Record<string, unknown>)?.quantity ?? 0);
-    const newQty = tipo === 'entrada' ? currentQty + cantidad : Math.max(0, currentQty - cantidad);
+    const supply = await db.supplies.get(uuid)
+    const currentQty = Number((supply as unknown as Record<string, unknown>)?.quantity ?? 0)
+    const newQty = tipo === 'entrada' ? currentQty + cantidad : Math.max(0, currentQty - cantidad)
 
     if (isOnline) {
       try {
-        await adjustStock(uuid, tipo, cantidad, nota, reason);
+        await adjustStock(uuid, tipo, cantidad, nota, reason)
         // Optimistically update Dexie with computed quantity
-        await db.supplies.update(uuid, { quantity: newQty });
-        return;
-      } catch { /* fall through to offline path */ }
+        await db.supplies.update(uuid, { quantity: newQty })
+        return
+      } catch {
+        /* fall through to offline path */
+      }
     }
 
     // Offline: update quantity locally + outbox
-    await db.supplies.update(uuid, { quantity: newQty, _dirty: true });
+    await db.supplies.update(uuid, { quantity: newQty, _dirty: true })
     if (supply) {
       await addToOutbox('supplies', 'update', uuid, {
         ...(supply as unknown as Record<string, unknown>),
         quantity: newQty,
         id: uuid,
-      });
+      })
     }
-  };
+  }
 
-  return { insumos, loading, error: null as string | null, refetch, create, update, remove, bulkDelete, patchNote, adjust };
+  return {
+    insumos,
+    loading,
+    error: null as string | null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkDelete,
+    patchNote,
+    adjust,
+  }
 }

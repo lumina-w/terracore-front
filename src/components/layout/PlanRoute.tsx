@@ -16,13 +16,7 @@ export function PlanRoute({ children, requiredModule }: PlanRouteProps) {
 
   if (!token) return <Navigate to="/ingresar" replace />
   if (!moduleAccess[requiredModule]) {
-    return (
-      <Navigate
-        to="/panel"
-        replace
-        state={{ planBlockedMsg: PLAN_BLOCKED_MSG }}
-      />
-    )
+    return <Navigate to="/panel" replace state={{ planBlockedMsg: PLAN_BLOCKED_MSG }} />
   }
   return <>{children}</>
 }

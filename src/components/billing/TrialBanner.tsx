@@ -16,16 +16,20 @@ export function BillingTrialBanner({ daysRemaining }: Props) {
   const isRed = daysRemaining <= 3
 
   return (
-    <div className={cn(
-      'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
-      isRed ? 'bg-red-600 text-white' : 'bg-amber-500 text-white',
-    )}>
+    <div
+      className={cn(
+        'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
+        isRed ? 'bg-red-600 text-white' : 'bg-amber-500 text-white',
+      )}
+    >
       <div className="flex items-center gap-2">
         <Icon name="clock" size={15} />
         <span>
           Tu prueba gratuita vence en{' '}
-          <strong>{daysRemaining} día{daysRemaining !== 1 ? 's' : ''}</strong>.
-          Agrega tu método de pago para continuar sin interrupciones.
+          <strong>
+            {daysRemaining} día{daysRemaining !== 1 ? 's' : ''}
+          </strong>
+          . Agrega tu método de pago para continuar sin interrupciones.
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">

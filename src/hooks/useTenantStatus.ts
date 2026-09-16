@@ -26,12 +26,16 @@ export function useTenantStatus() {
 
   const load = useCallback(() => {
     fetchWithAuth('/api/v1/billing/status/')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setStatus(data) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) setStatus(data)
+      })
       .catch(() => {})
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   // Keeps the route guards honest after the operation type changes: without it
   // OperationRoute would still be deciding from the value loaded at mount.

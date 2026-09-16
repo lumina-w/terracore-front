@@ -123,12 +123,14 @@ describe('test_cancel_requires_explicit_confirmation', () => {
   })
 
   it('confirming POSTs to the cancel endpoint', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({
-      detail: 'Cancelación programada.',
-      cancellation_requested_at: '2026-07-24T10:00:00Z',
-      cancellation_effective_at: '2026-08-23',
-      notice_days: 30,
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse({
+        detail: 'Cancelación programada.',
+        cancellation_requested_at: '2026-07-24T10:00:00Z',
+        cancellation_effective_at: '2026-08-23',
+        notice_days: 30,
+      }),
+    )
 
     render(<CancelSubscriptionSection status={ACTIVE_STATUS} onChange={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: /cancelar suscripción/i }))
@@ -145,12 +147,14 @@ describe('test_cancel_requires_explicit_confirmation', () => {
 
 describe('test_cancel_shows_backend_effective_date', () => {
   it('shows the date returned by the POST, not an estimate', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({
-      detail: 'Cancelación programada.',
-      cancellation_requested_at: '2026-07-24T10:00:00Z',
-      cancellation_effective_at: '2026-08-23',
-      notice_days: 30,
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse({
+        detail: 'Cancelación programada.',
+        cancellation_requested_at: '2026-07-24T10:00:00Z',
+        cancellation_effective_at: '2026-08-23',
+        notice_days: 30,
+      }),
+    )
 
     render(<CancelSubscriptionSection status={ACTIVE_STATUS} onChange={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: /cancelar suscripción/i }))
@@ -179,12 +183,14 @@ describe('test_cancel_shows_backend_effective_date', () => {
   })
 
   it('refetches the status once the cancellation is acknowledged', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({
-      detail: 'Cancelación programada.',
-      cancellation_requested_at: '2026-07-24T10:00:00Z',
-      cancellation_effective_at: '2026-08-23',
-      notice_days: 30,
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse({
+        detail: 'Cancelación programada.',
+        cancellation_requested_at: '2026-07-24T10:00:00Z',
+        cancellation_effective_at: '2026-08-23',
+        notice_days: 30,
+      }),
+    )
     const onChange = vi.fn()
 
     render(<CancelSubscriptionSection status={ACTIVE_STATUS} onChange={onChange} />)
@@ -224,10 +230,12 @@ describe('test_cancel_can_be_reverted', () => {
   })
 
   it('reverting DELETEs the cancel endpoint and refetches', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse({
-      detail: 'Cancelación revocada.',
-      next_billing_date: '2026-08-20',
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse({
+        detail: 'Cancelación revocada.',
+        next_billing_date: '2026-08-20',
+      }),
+    )
     const onChange = vi.fn()
 
     render(<CancelSubscriptionSection status={SCHEDULED} onChange={onChange} />)

@@ -4,9 +4,7 @@ import { cn } from '@/lib/utils'
 import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 import { VacunacionesSemanal } from './VacunacionesSemanal'
 import { VacunacionesMensual } from './VacunacionesMensual'
-import {
-  TODAY, getWeekStart, addDays, isoDateStr,
-} from './utils'
+import { TODAY, getWeekStart, addDays, isoDateStr } from './utils'
 
 type CalSubTab = 'semanal' | 'mensual'
 
@@ -22,7 +20,7 @@ export function CalendarioVacunaciones({
   onAnimalDetail,
   vaccineRecords = [],
 }: CalendarioVacunacionesProps) {
-  const [subTab, setSubTab]       = useState<CalSubTab>('semanal')
+  const [subTab, setSubTab] = useState<CalSubTab>('semanal')
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY))
   const [monthView, setMonthView] = useState({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
 
@@ -41,32 +39,39 @@ export function CalendarioVacunaciones({
     }
   }, [subTab, weekStart, monthView])
 
-  const records = useMemo(() =>
-    vaccineRecords.filter(r => {
-      const p = r.proxima  && r.proxima  !== '—' ? r.proxima.slice(0, 10)  : null
-      const a = r.aplicada && r.aplicada !== '—' ? r.aplicada.slice(0, 10) : null
-      return (p && p >= fechaMin && p <= fechaMax) || (a && a >= fechaMin && a <= fechaMax)
-    }),
-  [vaccineRecords, fechaMin, fechaMax])
+  const records = useMemo(
+    () =>
+      vaccineRecords.filter((r) => {
+        const p = r.proxima && r.proxima !== '—' ? r.proxima.slice(0, 10) : null
+        const a = r.aplicada && r.aplicada !== '—' ? r.aplicada.slice(0, 10) : null
+        return (p && p >= fechaMin && p <= fechaMax) || (a && a >= fechaMin && a <= fechaMax)
+      }),
+    [vaccineRecords, fechaMin, fechaMax],
+  )
 
   // ── Navigation ────────────────────────────────────────────────────────────
-  const prevWeek  = () => setWeekStart(d => addDays(d, -7))
-  const nextWeek  = () => setWeekStart(d => addDays(d, 7))
+  const prevWeek = () => setWeekStart((d) => addDays(d, -7))
+  const nextWeek = () => setWeekStart((d) => addDays(d, 7))
   const todayWeek = () => setWeekStart(getWeekStart(TODAY))
 
-  const prevMonth  = () => setMonthView(({ year, month }) =>
-    month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 })
-  const nextMonth  = () => setMonthView(({ year, month }) =>
-    month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 })
+  const prevMonth = () =>
+    setMonthView(({ year, month }) =>
+      month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 },
+    )
+  const nextMonth = () =>
+    setMonthView(({ year, month }) =>
+      month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 },
+    )
   const todayMonth = () => setMonthView({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
 
   // ── Tab styles ─────────────────────────────────────────────────────────────
-  const subTabCls = (t: CalSubTab) => cn(
-    'px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap',
-    subTab === t
-      ? 'border-primary text-primary'
-      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
-  )
+  const subTabCls = (t: CalSubTab) =>
+    cn(
+      'px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap',
+      subTab === t
+        ? 'border-primary text-primary'
+        : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+    )
 
   return (
     <section className="pt-6 border-t border-border">

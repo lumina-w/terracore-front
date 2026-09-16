@@ -6,14 +6,28 @@ import { Icon } from '@/components/ui/icon'
 import { useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import {
-  ConfirmDialog, EmptyState, Field, ModalShell, RowActions,
-  SectionCard, StateMessage, inputCls, tdCls, thCls,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  ModalShell,
+  RowActions,
+  SectionCard,
+  StateMessage,
+  inputCls,
+  tdCls,
+  thCls,
 } from './ui'
 import type { Supplier, SupplierDraft } from './types'
 
 const EMPTY: SupplierDraft = {
-  name: '', nit: '', contactName: '', phone: '',
-  email: '', address: '', notes: '', isActive: true,
+  name: '',
+  nit: '',
+  contactName: '',
+  phone: '',
+  email: '',
+  address: '',
+  notes: '',
+  isActive: true,
 }
 
 function toDraft(s: Supplier): SupplierDraft {
@@ -21,7 +35,12 @@ function toDraft(s: Supplier): SupplierDraft {
   return draft
 }
 
-function SupplierForm({ initial, title, onClose, onSave }: {
+function SupplierForm({
+  initial,
+  title,
+  onClose,
+  onSave,
+}: {
   initial: SupplierDraft
   title: string
   onClose: () => void
@@ -32,7 +51,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
   const [error, setError] = useState<string | null>(null)
 
   const set = <K extends keyof SupplierDraft>(key: K, value: SupplierDraft[K]) =>
-    setDraft(d => ({ ...d, [key]: value }))
+    setDraft((d) => ({ ...d, [key]: value }))
 
   const submit = async () => {
     if (!draft.name.trim()) {
@@ -67,7 +86,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             id="supplier-name"
             className={inputCls}
             value={draft.name}
-            onChange={e => set('name', e.target.value)}
+            onChange={(e) => set('name', e.target.value)}
           />
         </Field>
         <Field id="supplier-nit" label="NIT" optional>
@@ -75,7 +94,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             id="supplier-nit"
             className={inputCls}
             value={draft.nit}
-            onChange={e => set('nit', e.target.value)}
+            onChange={(e) => set('nit', e.target.value)}
           />
         </Field>
         <Field id="supplier-contact" label="Contacto" optional>
@@ -83,7 +102,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             id="supplier-contact"
             className={inputCls}
             value={draft.contactName}
-            onChange={e => set('contactName', e.target.value)}
+            onChange={(e) => set('contactName', e.target.value)}
           />
         </Field>
         <Field id="supplier-phone" label="Teléfono" optional>
@@ -91,7 +110,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             id="supplier-phone"
             className={inputCls}
             value={draft.phone}
-            onChange={e => set('phone', e.target.value)}
+            onChange={(e) => set('phone', e.target.value)}
           />
         </Field>
         <Field id="supplier-email" label="Correo" optional>
@@ -100,7 +119,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             type="email"
             className={inputCls}
             value={draft.email}
-            onChange={e => set('email', e.target.value)}
+            onChange={(e) => set('email', e.target.value)}
           />
         </Field>
         <Field id="supplier-address" label="Dirección" optional>
@@ -108,7 +127,7 @@ function SupplierForm({ initial, title, onClose, onSave }: {
             id="supplier-address"
             className={inputCls}
             value={draft.address}
-            onChange={e => set('address', e.target.value)}
+            onChange={(e) => set('address', e.target.value)}
           />
         </Field>
       </div>
@@ -119,13 +138,13 @@ function SupplierForm({ initial, title, onClose, onSave }: {
           rows={3}
           className={cn(inputCls, 'h-auto py-2 resize-y')}
           value={draft.notes}
-          onChange={e => set('notes', e.target.value)}
+          onChange={(e) => set('notes', e.target.value)}
         />
       </Field>
 
       <Checkbox
         checked={draft.isActive}
-        onCheckedChange={checked => set('isActive', checked)}
+        onCheckedChange={(checked) => set('isActive', checked)}
         label="Proveedor activo"
       />
     </ModalShell>
@@ -156,18 +175,25 @@ export function SuppliersTab() {
   }
 
   if (loading) return <StateMessage>Cargando proveedores…</StateMessage>
-  if (error) return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
+  if (error)
+    return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
 
   return (
     <>
       <SectionCard
         title="Proveedores"
         subtitle="Contactos con los que se registran las compras"
-        action={canWrite && (
-          <Button size="sm" iconLeft={<Icon name="plus" size={14} />} onClick={() => setCreating(true)}>
-            Nuevo proveedor
-          </Button>
-        )}
+        action={
+          canWrite && (
+            <Button
+              size="sm"
+              iconLeft={<Icon name="plus" size={14} />}
+              onClick={() => setCreating(true)}
+            >
+              Nuevo proveedor
+            </Button>
+          )
+        }
       >
         {suppliers.length === 0 ? (
           <EmptyState icon="truck" message="Todavía no hay proveedores registrados." />
@@ -186,7 +212,7 @@ export function SuppliersTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {suppliers.map(s => (
+                {suppliers.map((s) => (
                   <tr key={s.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
                     <td className={cn(tdCls, 'font-medium')}>{s.name}</td>
                     <td className={tdCls}>{s.nit || '—'}</td>
@@ -194,10 +220,14 @@ export function SuppliersTab() {
                     <td className={tdCls}>{s.phone || '—'}</td>
                     <td className={tdCls}>{s.email || '—'}</td>
                     <td className={tdCls}>
-                      <span className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                        s.isActive ? 'bg-success-100 text-success-foreground' : 'bg-muted text-muted-foreground',
-                      )}>
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                          s.isActive
+                            ? 'bg-success-100 text-success-foreground'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
                         {s.isActive ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
@@ -229,19 +259,24 @@ export function SuppliersTab() {
           initial={toDraft(editing)}
           title="Editar proveedor"
           onClose={() => setEditing(null)}
-          onSave={draft => update(editing.id, draft)}
+          onSave={(draft) => update(editing.id, draft)}
         />
       )}
 
       {deleting && (
         <ConfirmDialog
           title="Eliminar proveedor"
-          description={deleteError
-            ? `No se pudo eliminar: ${deleteError}`
-            : `Se eliminará "${deleting.name}". Las compras registradas con este proveedor se conservan.`}
+          description={
+            deleteError
+              ? `No se pudo eliminar: ${deleteError}`
+              : `Se eliminará "${deleting.name}". Las compras registradas con este proveedor se conservan.`
+          }
           confirmLabel="Eliminar"
           busy={deleteBusy}
-          onCancel={() => { setDeleting(null); setDeleteError(null) }}
+          onCancel={() => {
+            setDeleting(null)
+            setDeleteError(null)
+          }}
           onConfirm={confirmDelete}
         />
       )}

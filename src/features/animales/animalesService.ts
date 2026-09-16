@@ -1,7 +1,7 @@
-import type { BackendAnimal, Animal } from './types';
-import { fetchWithAuth } from '@/services/auth';
+import type { BackendAnimal, Animal } from './types'
+import { fetchWithAuth } from '@/services/auth'
 
-const BASE = '/api/v1/animals';
+const BASE = '/api/v1/animals'
 
 const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   bovino: 'Bovino',
@@ -11,7 +11,7 @@ const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   equino: 'Equino',
   avicola: 'Avícola',
   otro: 'Otro',
-};
+}
 
 const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
   Bovino: 'bovino',
@@ -21,7 +21,7 @@ const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
   Equino: 'equino',
   Avícola: 'avicola',
   Otro: 'otro',
-};
+}
 
 const HEALTH_MAP: Record<BackendAnimal['health_status'], Animal['salud']> = {
   sano: 'Saludable',
@@ -29,7 +29,7 @@ const HEALTH_MAP: Record<BackendAnimal['health_status'], Animal['salud']> = {
   en_tratamiento: 'En tratamiento',
   cuarentena: 'Cuarentena',
   fallecido: 'Fallecido',
-};
+}
 
 const HEALTH_MAP_INV: Record<Animal['salud'], BackendAnimal['health_status']> = {
   Saludable: 'sano',
@@ -37,7 +37,7 @@ const HEALTH_MAP_INV: Record<Animal['salud'], BackendAnimal['health_status']> = 
   'En tratamiento': 'en_tratamiento',
   Cuarentena: 'cuarentena',
   Fallecido: 'fallecido',
-};
+}
 
 export function fromBackend(b: BackendAnimal): Animal {
   return {
@@ -48,13 +48,15 @@ export function fromBackend(b: BackendAnimal): Animal {
     raza: b.breed,
     nacimiento: b.birth_date ?? '',
     peso: Number(b.weight_kg ?? 0),
-    salud: HEALTH_MAP[(b.health_status ?? '').toLowerCase() as BackendAnimal['health_status']] ?? 'Saludable',
+    salud:
+      HEALTH_MAP[(b.health_status ?? '').toLowerCase() as BackendAnimal['health_status']] ??
+      'Saludable',
     ubicacion: b.location,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
-  };
+  }
 }
 
 export function toBackend(a: Partial<Animal>): Record<string, unknown> {
@@ -69,7 +71,7 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     location: a.ubicacion,
     purchase_price: a.purchase_price ?? null,
     note: a.note ?? '',
-  };
+  }
 }
 
 async function throwApiError(response: Response): Promise<never> {
@@ -87,30 +89,30 @@ async function throwApiError(response: Response): Promise<never> {
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
-  const firstRes = await fetchWithAuth(`${BASE}/`);
-  if (!firstRes.ok) throw new Error(String(firstRes.status));
-  const firstData = await firstRes.json();
+  const firstRes = await fetchWithAuth(`${BASE}/`)
+  if (!firstRes.ok) throw new Error(String(firstRes.status))
+  const firstData = await firstRes.json()
 
-  const total: number = firstData.count ?? 0;
-  const firstPage: BackendAnimal[] = firstData.results ?? [];
+  const total: number = firstData.count ?? 0
+  const firstPage: BackendAnimal[] = firstData.results ?? []
 
   if (!firstData.next || firstPage.length >= total) {
-    return { animals: firstPage.map(fromBackend), count: total };
+    return { animals: firstPage.map(fromBackend), count: total }
   }
 
-  const pageSize = firstPage.length;
-  const totalPages = Math.ceil(total / pageSize);
+  const pageSize = firstPage.length
+  const totalPages = Math.ceil(total / pageSize)
 
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, i) =>
       fetchWithAuth(`${BASE}/?page=${i + 2}`)
-        .then(r => r.ok ? r.json() : { results: [] as BackendAnimal[] })
-        .then((d: { results?: BackendAnimal[] }) => d.results ?? [])
-    )
-  );
+        .then((r) => (r.ok ? r.json() : { results: [] as BackendAnimal[] }))
+        .then((d: { results?: BackendAnimal[] }) => d.results ?? []),
+    ),
+  )
 
-  const allRaw = [...firstPage, ...rest.flat()];
-  return { animals: allRaw.map(fromBackend), count: total };
+  const allRaw = [...firstPage, ...rest.flat()]
+  return { animals: allRaw.map(fromBackend), count: total }
 }
 
 export async function createAnimal(a: Animal): Promise<Animal> {
@@ -118,9 +120,9 @@ export async function createAnimal(a: Animal): Promise<Animal> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(a)),
-  });
-  if (!response.ok) await throwApiError(response);
-  return fromBackend(await response.json());
+  })
+  if (!response.ok) await throwApiError(response)
+  return fromBackend(await response.json())
 }
 
 export async function updateAnimal(a: Animal): Promise<Animal> {
@@ -128,34 +130,40 @@ export async function updateAnimal(a: Animal): Promise<Animal> {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(toBackend(a)),
-  });
-  if (!response.ok) await throwApiError(response);
-  return fromBackend(await response.json());
+  })
+  if (!response.ok) await throwApiError(response)
+  return fromBackend(await response.json())
 }
 
 export async function deleteAnimal(uuid: string): Promise<void> {
   const response = await fetchWithAuth(`${BASE}/${uuid}/`, {
     method: 'DELETE',
-  });
-  if (!response.ok) await throwApiError(response);
+  })
+  if (!response.ok) await throwApiError(response)
 }
 
 export type ImportValidationError = {
-  row: number;
-  fields: Record<string, string[]>;
+  row: number
+  fields: Record<string, string[]>
 }
 
 export type ImportResult =
   | { status: 'OK'; created: number; errors: { row: number; detail: string }[]; total: number }
-  | { status: 'VALIDATION_FAILED'; error_count: number; error_rows: number[]; errors: ImportValidationError[]; total_rows: number }
+  | {
+      status: 'VALIDATION_FAILED'
+      error_count: number
+      error_rows: number[]
+      errors: ImportValidationError[]
+      total_rows: number
+    }
 
 export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
   const response = await fetchWithAuth(`${BASE}/bulk-delete/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids: uuids }),
-  });
-  if (!response.ok) await throwApiError(response);
+  })
+  if (!response.ok) await throwApiError(response)
 }
 
 export async function patchAnimalNote(uuid: string, note: string): Promise<Animal> {
@@ -163,16 +171,16 @@ export async function patchAnimalNote(uuid: string, note: string): Promise<Anima
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note }),
-  });
-  if (!response.ok) await throwApiError(response);
-  return fromBackend(await response.json());
+  })
+  if (!response.ok) await throwApiError(response)
+  return fromBackend(await response.json())
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status === 400 && data?.status === 'VALIDATION_FAILED') return data as ImportResult

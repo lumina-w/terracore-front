@@ -8,7 +8,11 @@ import { acceptInvitation } from '@/services/auth'
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[12px]">
-      {ok ? <Check size={12} className="text-green-600 shrink-0" /> : <X size={12} className="text-muted-foreground shrink-0" />}
+      {ok ? (
+        <Check size={12} className="text-green-600 shrink-0" />
+      ) : (
+        <X size={12} className="text-muted-foreground shrink-0" />
+      )}
       <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>{label}</span>
     </div>
   )
@@ -19,13 +23,13 @@ export function AcceptInvitationPage() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
 
-  const [password,     setPassword]     = useState('')
-  const [confirm,      setConfirm]      = useState('')
-  const [showPass,     setShowPass]     = useState(false)
-  const [showConfirm,  setShowConfirm]  = useState(false)
-  const [loading,      setLoading]      = useState(false)
-  const [error,        setError]        = useState<string | null>(null)
-  const [done,         setDone]         = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
 
   if (!token) {
     return (
@@ -33,16 +37,20 @@ export function AcceptInvitationPage() {
         <div className="w-full max-w-[420px] bg-card border border-border rounded-2xl p-8 shadow-lg text-center space-y-4">
           <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto" />
           <p className="text-sm font-semibold text-destructive-700">Token inválido o faltante.</p>
-          <p className="text-xs text-muted-foreground">El enlace de invitación no es válido. Solicitá uno nuevo.</p>
-          <Link to="/ingresar" className="text-xs text-primary hover:underline">Ir al inicio de sesión</Link>
+          <p className="text-xs text-muted-foreground">
+            El enlace de invitación no es válido. Solicitá uno nuevo.
+          </p>
+          <Link to="/ingresar" className="text-xs text-primary hover:underline">
+            Ir al inicio de sesión
+          </Link>
         </div>
       </div>
     )
   }
 
   const pwOk = {
-    length:  password.length >= 8,
-    match:   password === confirm && confirm.length > 0,
+    length: password.length >= 8,
+    match: password === confirm && confirm.length > 0,
   }
 
   const isValid = pwOk.length && pwOk.match
@@ -99,12 +107,15 @@ export function AcceptInvitationPage() {
                 type={showPass ? 'text' : 'password'}
                 placeholder="Mínimo 8 caracteres"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 autoFocus
                 iconRight={
-                  <button type="button" onClick={() => setShowPass(v => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
@@ -124,11 +135,14 @@ export function AcceptInvitationPage() {
                 type={showConfirm ? 'text' : 'password'}
                 placeholder="Repetí la contraseña"
                 value={confirm}
-                onChange={e => setConfirm(e.target.value)}
+                onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
                 iconRight={
-                  <button type="button" onClick={() => setShowConfirm(v => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((v) => !v)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }

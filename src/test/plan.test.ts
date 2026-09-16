@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
-  allowsCollaboratorRole, exportBlockedMessage, isProfessionalOrEnterprise,
-  userLimitForPlan, EXPORT_PLAN_BLOCKED_MSG, EXPORT_ROLE_BLOCKED_MSG,
+  allowsCollaboratorRole,
+  exportBlockedMessage,
+  isProfessionalOrEnterprise,
+  userLimitForPlan,
+  EXPORT_PLAN_BLOCKED_MSG,
+  EXPORT_ROLE_BLOCKED_MSG,
 } from '@/lib/plan'
 
 describe('isProfessionalOrEnterprise', () => {

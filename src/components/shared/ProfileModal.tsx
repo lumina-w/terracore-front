@@ -1,189 +1,175 @@
-import React, { useState, useEffect } from "react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
-import {
-  updateMe,
-  changePassword,
-} from "@/features/usuarios/usuariosService";
-import { fetchWithAuth } from "@/services/auth";
-import type { BackendUser, ProfileDraft } from "@/features/usuarios/types";
+import React, { useState, useEffect } from 'react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { updateMe, changePassword } from '@/features/usuarios/usuariosService'
+import { fetchWithAuth } from '@/services/auth'
+import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
 
 const ROLE_LABEL: Record<string, string> = {
-  admin: "Administrador",
-  operator: "Operario",
-  readonly: "Colaborador",
-};
+  admin: 'Administrador',
+  operator: 'Operario',
+  readonly: 'Colaborador',
+}
 
 function initialsFrom(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "??";
-  const a = parts[0][0] ?? "";
-  const b = parts.length > 1 ? (parts[parts.length - 1][0] ?? "") : "";
-  return (a + b).toUpperCase();
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '??'
+  const a = parts[0][0] ?? ''
+  const b = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : ''
+  return (a + b).toUpperCase()
 }
 
 const fldCls =
-  "w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed";
-const lblCls = "text-xs font-semibold text-muted-foreground";
+  'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed'
+const lblCls = 'text-xs font-semibold text-muted-foreground'
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label className={lblCls}>{label}</label>
       {children}
     </div>
-  );
+  )
 }
 
 function RoleBadge({ role }: { role: string }) {
   const cls =
-    role === "Administrador"
-      ? "bg-primary-100 text-primary-800 border-primary-200"
-      : role === "Operario"
-        ? "bg-accent-100 text-accent-700 border-accent-200"
-        : "bg-muted text-muted-foreground border-border";
+    role === 'Administrador'
+      ? 'bg-primary-100 text-primary-800 border-primary-200'
+      : role === 'Operario'
+        ? 'bg-accent-100 text-accent-700 border-accent-200'
+        : 'bg-muted text-muted-foreground border-border'
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap",
+        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
         cls,
       )}
     >
       {role}
     </span>
-  );
+  )
 }
 
-type Tab = "personal" | "empresarial" | "password";
+type Tab = 'personal' | 'empresarial' | 'password'
 
 export function ProfileModal({
   onClose,
   onSave,
 }: {
-  onClose: () => void;
-  onSave: (msg: string, kind?: "ok" | "error") => void;
+  onClose: () => void
+  onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
-  const [tab, setTab] = useState<Tab>("personal");
+  const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
-    plan: string;
-    is_trial: boolean;
-    trial_ends_at: string | null;
-    trial_expired: boolean;
-    days_remaining: number | null;
-  } | null>(null);
+    plan: string
+    is_trial: boolean
+    trial_ends_at: string | null
+    trial_expired: boolean
+    days_remaining: number | null
+  } | null>(null)
 
   const emptyDraft: ProfileDraft = {
-    nombre: "",
-    correo: "",
-    rol: "",
-    phone: "",
-    position: "",
-    documento: "",
-    company_direction: "",
-    nit: "",
-    farm_name: "",
-  };
+    nombre: '',
+    correo: '',
+    rol: '',
+    phone: '',
+    position: '',
+    documento: '',
+    company_direction: '',
+    nit: '',
+    farm_name: '',
+  }
 
-  const [profile, setP] = useState<ProfileDraft>(emptyDraft);
-  const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [profile, setP] = useState<ProfileDraft>(emptyDraft)
+  const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
-  const setF = (k: keyof Omit<ProfileDraft, "nombre" | "correo" | "rol">, v: string) =>
-    setP((p) => ({ ...p, [k]: v }));
+  const setF = (k: keyof Omit<ProfileDraft, 'nombre' | 'correo' | 'rol'>, v: string) =>
+    setP((p) => ({ ...p, [k]: v }))
 
-  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
-  const [pwError, setPwE] = useState<string | null>(null);
-  const [showPw, setShowPw] = useState(false);
-  const setPwF = (k: keyof typeof pw, v: string) =>
-    setPw((p) => ({ ...p, [k]: v }));
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
+  const [pwError, setPwE] = useState<string | null>(null)
+  const [showPw, setShowPw] = useState(false)
+  const setPwF = (k: keyof typeof pw, v: string) => setPw((p) => ({ ...p, [k]: v }))
 
   const isAdmin = (() => {
     try {
-      const t =
-        localStorage.getItem("tc_access") ??
-        sessionStorage.getItem("tc_access");
-      if (!t) return false;
-      return JSON.parse(atob(t.split(".")[1])).role === "admin";
+      const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+      if (!t) return false
+      return JSON.parse(atob(t.split('.')[1])).role === 'admin'
     } catch {
-      return false;
+      return false
     }
-  })();
+  })()
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/billing/status/")
+    fetchWithAuth('/api/v1/billing/status/')
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (data) setPlanStatus(data); })
-      .catch(() => {});
-  }, []);
+      .then((data) => {
+        if (data) setPlanStatus(data)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
-    fetchWithAuth("/api/v1/auth/users/me/")
+    fetchWithAuth('/api/v1/auth/users/me/')
       .then((r) => (r.ok ? r.json() : null))
       .then((u: BackendUser | null) => {
-        if (!u) return;
+        if (!u) return
         const mapped: ProfileDraft = {
-          nombre:            u.full_name ?? "",
-          correo:            u.email ?? "",
-          rol:               ROLE_LABEL[u.role] ?? u.role ?? "",
-          phone:             u.phone ?? "",
-          position:          u.position ?? "",
-          documento:         u.documento ?? "",
-          company_direction: u.company_direction ?? "",
-          nit:               u.nit ?? "",
-          farm_name:         u.farm_name ?? "",
-        };
-        setP(mapped);
-        setInitialProfile({ ...mapped });
-        setAvatarUrl(u.avatar ?? null);
+          nombre: u.full_name ?? '',
+          correo: u.email ?? '',
+          rol: ROLE_LABEL[u.role] ?? u.role ?? '',
+          phone: u.phone ?? '',
+          position: u.position ?? '',
+          documento: u.documento ?? '',
+          company_direction: u.company_direction ?? '',
+          nit: u.nit ?? '',
+          farm_name: u.farm_name ?? '',
+        }
+        setP(mapped)
+        setInitialProfile({ ...mapped })
+        setAvatarUrl(u.avatar ?? null)
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {})
+  }, [])
 
   const isDirty =
     initialProfile !== null &&
-    (
-      profile.position          !== initialProfile.position ||
-      profile.phone             !== initialProfile.phone ||
-      profile.documento         !== initialProfile.documento ||
+    (profile.position !== initialProfile.position ||
+      profile.phone !== initialProfile.phone ||
+      profile.documento !== initialProfile.documento ||
       profile.company_direction !== initialProfile.company_direction ||
-      profile.nit               !== initialProfile.nit ||
-      profile.farm_name         !== initialProfile.farm_name
-    );
+      profile.nit !== initialProfile.nit ||
+      profile.farm_name !== initialProfile.farm_name)
 
-  const pwLong   = pw.next.length >= 8;
-  const pwNum    = /\d/.test(pw.next);
-  const pwUpper  = /[A-Z]/.test(pw.next);
-  const pwSymbol = /[^A-Za-z0-9]/.test(pw.next);
-  const pwMatch  = pw.next === pw.confirm && pw.confirm.length > 0;
-  const pwValid  = pw.current.length > 0 && pwLong && pwNum && pwUpper && pwSymbol && pwMatch;
+  const pwLong = pw.next.length >= 8
+  const pwNum = /\d/.test(pw.next)
+  const pwUpper = /[A-Z]/.test(pw.next)
+  const pwSymbol = /[^A-Za-z0-9]/.test(pw.next)
+  const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
+  const pwValid = pw.current.length > 0 && pwLong && pwNum && pwUpper && pwSymbol && pwMatch
 
   const tabCls = (active: boolean) =>
     cn(
-      "px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors duration-[120ms] cursor-pointer whitespace-nowrap",
+      'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors duration-[120ms] cursor-pointer whitespace-nowrap',
       active
-        ? "border-primary text-primary"
-        : "border-transparent text-muted-foreground hover:text-foreground",
-    );
+        ? 'border-primary text-primary'
+        : 'border-transparent text-muted-foreground hover:text-foreground',
+    )
 
   const reqItem = (ok: boolean, label: string) => (
     <div className="flex items-center gap-1.5 text-xs">
       <Icon
-        name={ok ? "check" : "x"}
+        name={ok ? 'check' : 'x'}
         size={13}
-        className={ok ? "text-success-500" : "text-muted-foreground/50"}
+        className={ok ? 'text-success-500' : 'text-muted-foreground/50'}
       />
-      <span className={ok ? "text-success-foreground" : "text-muted-foreground"}>
-        {label}
-      </span>
+      <span className={ok ? 'text-success-foreground' : 'text-muted-foreground'}>{label}</span>
     </div>
-  );
+  )
 
   return (
     <div
@@ -214,14 +200,32 @@ export function ProfileModal({
             </button>
           </div>
           <div className="flex gap-0 mt-4 -mb-5 border-b border-border">
-            <button type="button" className={tabCls(tab === "personal")}     onClick={() => setTab("personal")}>Personal</button>
-            <button type="button" className={tabCls(tab === "empresarial")}  onClick={() => setTab("empresarial")}>Empresarial</button>
-            <button type="button" className={tabCls(tab === "password")}     onClick={() => setTab("password")}>Contraseña</button>
+            <button
+              type="button"
+              className={tabCls(tab === 'personal')}
+              onClick={() => setTab('personal')}
+            >
+              Personal
+            </button>
+            <button
+              type="button"
+              className={tabCls(tab === 'empresarial')}
+              onClick={() => setTab('empresarial')}
+            >
+              Empresarial
+            </button>
+            <button
+              type="button"
+              className={tabCls(tab === 'password')}
+              onClick={() => setTab('password')}
+            >
+              Contraseña
+            </button>
           </div>
         </div>
 
         {/* Tab: Personal */}
-        {tab === "personal" && (
+        {tab === 'personal' && (
           <div key="personal" className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up">
             <div className="px-6 py-5 overflow-y-auto flex-1">
               {/* Avatar card */}
@@ -229,7 +233,7 @@ export function ProfileModal({
                 <div className="shrink-0">
                   {avatarUrl ? (
                     <img
-                      src={avatarUrl.startsWith("data:") ? avatarUrl : `/media/${avatarUrl}`}
+                      src={avatarUrl.startsWith('data:') ? avatarUrl : `/media/${avatarUrl}`}
                       alt="Avatar"
                       className="w-16 h-16 rounded-full object-cover border-2 border-border"
                     />
@@ -240,17 +244,25 @@ export function ProfileModal({
                   )}
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">{profile.nombre || "—"}</p>
+                  <p className="font-semibold text-foreground">{profile.nombre || '—'}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{profile.rol}</p>
                   {planStatus && (
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                      <span className={cn(
-                        "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border",
-                        planStatus.is_trial                               && "bg-blue-100 text-blue-700 border-blue-200",
-                        !planStatus.is_trial && planStatus.plan === "semilla"     && "bg-success-100 text-success-foreground border-success-300",
-                        !planStatus.is_trial && planStatus.plan === "profesional" && "bg-primary-100 text-primary-800 border-primary-200",
-                        !planStatus.is_trial && planStatus.plan === "enterprise"  && "bg-orange-100 text-orange-700 border-orange-300",
-                      )}>
+                      <span
+                        className={cn(
+                          'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border',
+                          planStatus.is_trial && 'bg-blue-100 text-blue-700 border-blue-200',
+                          !planStatus.is_trial &&
+                            planStatus.plan === 'semilla' &&
+                            'bg-success-100 text-success-foreground border-success-300',
+                          !planStatus.is_trial &&
+                            planStatus.plan === 'profesional' &&
+                            'bg-primary-100 text-primary-800 border-primary-200',
+                          !planStatus.is_trial &&
+                            planStatus.plan === 'enterprise' &&
+                            'bg-orange-100 text-orange-700 border-orange-300',
+                        )}
+                      >
                         {planStatus.is_trial
                           ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
                           : planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
@@ -259,12 +271,25 @@ export function ProfileModal({
                         <span className="text-xs text-muted-foreground">· Prueba gratuita</span>
                       )}
                       {planStatus.is_trial && planStatus.trial_ends_at && (
-                        <span className={cn("text-xs", planStatus.days_remaining !== null && planStatus.days_remaining <= 7 ? "text-orange-600 font-semibold" : "text-muted-foreground")}>
-                          Vence el {new Date(planStatus.trial_ends_at).toLocaleDateString("es-CO", { day: "2-digit", month: "long", year: "numeric" })}
-                          {planStatus.days_remaining !== null && ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? "s" : ""}`}
+                        <span
+                          className={cn(
+                            'text-xs',
+                            planStatus.days_remaining !== null && planStatus.days_remaining <= 7
+                              ? 'text-orange-600 font-semibold'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          Vence el{' '}
+                          {new Date(planStatus.trial_ends_at).toLocaleDateString('es-CO', {
+                            day: '2-digit',
+                            month: 'long',
+                            year: 'numeric',
+                          })}
+                          {planStatus.days_remaining !== null &&
+                            ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''}`}
                         </span>
                       )}
-                      {isAdmin && (planStatus.is_trial || planStatus.plan === "semilla") && (
+                      {isAdmin && (planStatus.is_trial || planStatus.plan === 'semilla') && (
                         <a
                           href="https://terracoreapp.co/#precios"
                           target="_blank"
@@ -288,7 +313,7 @@ export function ProfileModal({
                     className={fldCls}
                     placeholder="Capataz, Veterinario…"
                     value={profile.position}
-                    onChange={(e) => setF("position", e.target.value)}
+                    onChange={(e) => setF('position', e.target.value)}
                     disabled={!isAdmin}
                   />
                 </Field>
@@ -300,7 +325,7 @@ export function ProfileModal({
                     className={fldCls}
                     placeholder="+57 300 000 0000"
                     value={profile.phone}
-                    onChange={(e) => setF("phone", e.target.value)}
+                    onChange={(e) => setF('phone', e.target.value)}
                     disabled={!isAdmin}
                   />
                 </Field>
@@ -309,34 +334,36 @@ export function ProfileModal({
                     className={fldCls}
                     placeholder="Cédula o NIT personal"
                     value={profile.documento}
-                    onChange={(e) => setF("documento", e.target.value)}
+                    onChange={(e) => setF('documento', e.target.value)}
                   />
                 </Field>
                 <Field label="Rol">
                   <div className="h-[38px] flex items-center">
-                    <RoleBadge role={profile.rol || "—"} />
+                    <RoleBadge role={profile.rol || '—'} />
                   </div>
                 </Field>
               </div>
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
               <Button
                 variant="primary"
                 disabled={!isDirty}
                 onClick={async () => {
                   try {
                     await updateMe({
-                      phone:     profile.phone,
-                      position:  profile.position,
+                      phone: profile.phone,
+                      position: profile.position,
                       documento: profile.documento,
-                    });
-                    setInitialProfile({ ...profile });
-                    window.dispatchEvent(new CustomEvent('tc:profile-updated'));
-                    onSave("Perfil actualizado correctamente");
-                    onClose();
+                    })
+                    setInitialProfile({ ...profile })
+                    window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+                    onSave('Perfil actualizado correctamente')
+                    onClose()
                   } catch (e) {
-                    onSave(e instanceof Error ? e.message : String(e), "error");
+                    onSave(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
               >
@@ -347,8 +374,11 @@ export function ProfileModal({
         )}
 
         {/* Tab: Empresarial */}
-        {tab === "empresarial" && (
-          <div key="empresarial" className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up">
+        {tab === 'empresarial' && (
+          <div
+            key="empresarial"
+            className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up"
+          >
             <div className="px-6 py-5 overflow-y-auto flex-1">
               <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
                 <Field label="Nombre de la finca / empresa">
@@ -356,7 +386,7 @@ export function ProfileModal({
                     className={fldCls}
                     placeholder="Hacienda El Encanto"
                     value={profile.farm_name}
-                    onChange={(e) => setF("farm_name", e.target.value)}
+                    onChange={(e) => setF('farm_name', e.target.value)}
                     disabled={!isAdmin}
                   />
                 </Field>
@@ -365,7 +395,7 @@ export function ProfileModal({
                     className={fldCls}
                     placeholder="900.000.000-0"
                     value={profile.nit}
-                    onChange={(e) => setF("nit", e.target.value)}
+                    onChange={(e) => setF('nit', e.target.value)}
                     disabled={!isAdmin}
                   />
                 </Field>
@@ -375,7 +405,7 @@ export function ProfileModal({
                       className={fldCls}
                       placeholder="Calle, ciudad, departamento"
                       value={profile.company_direction}
-                      onChange={(e) => setF("company_direction", e.target.value)}
+                      onChange={(e) => setF('company_direction', e.target.value)}
                       disabled={!isAdmin}
                     />
                   </Field>
@@ -383,7 +413,9 @@ export function ProfileModal({
               </div>
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
               <Button
                 variant="primary"
                 disabled={!isDirty}
@@ -391,15 +423,15 @@ export function ProfileModal({
                   try {
                     await updateMe({
                       company_direction: profile.company_direction,
-                      nit:               profile.nit,
-                      farm_name:         profile.farm_name,
-                    });
-                    setInitialProfile({ ...profile });
-                    window.dispatchEvent(new CustomEvent('tc:profile-updated'));
-                    onSave("Información empresarial actualizada");
-                    onClose();
+                      nit: profile.nit,
+                      farm_name: profile.farm_name,
+                    })
+                    setInitialProfile({ ...profile })
+                    window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+                    onSave('Información empresarial actualizada')
+                    onClose()
                   } catch (e) {
-                    onSave(e instanceof Error ? e.message : String(e), "error");
+                    onSave(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
               >
@@ -410,7 +442,7 @@ export function ProfileModal({
         )}
 
         {/* Tab: Contraseña */}
-        {tab === "password" && (
+        {tab === 'password' && (
           <div key="password" className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up">
             <div className="px-6 py-5 overflow-y-auto flex-1 space-y-3.5">
               <div className="flex justify-end">
@@ -419,26 +451,26 @@ export function ProfileModal({
                   onClick={() => setShowPw((v) => !v)}
                   className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <Icon name={showPw ? "eye-off" : "eye"} size={14} />
-                  {showPw ? "Ocultar" : "Mostrar"} contraseñas
+                  <Icon name={showPw ? 'eye-off' : 'eye'} size={14} />
+                  {showPw ? 'Ocultar' : 'Mostrar'} contraseñas
                 </button>
               </div>
               <Field label="Contraseña actual">
                 <input
                   className={fldCls}
-                  type={showPw ? "text" : "password"}
+                  type={showPw ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={pw.current}
-                  onChange={(e) => setPwF("current", e.target.value)}
+                  onChange={(e) => setPwF('current', e.target.value)}
                 />
               </Field>
               <Field label="Nueva contraseña">
                 <input
                   className={fldCls}
-                  type={showPw ? "text" : "password"}
+                  type={showPw ? 'text' : 'password'}
                   placeholder="••••••••"
                   value={pw.next}
-                  onChange={(e) => setPwF("next", e.target.value)}
+                  onChange={(e) => setPwF('next', e.target.value)}
                 />
               </Field>
               <Field label="Confirmar nueva contraseña">
@@ -446,12 +478,12 @@ export function ProfileModal({
                   <input
                     className={cn(
                       fldCls,
-                      pw.confirm.length > 0 && !pwMatch && "border-destructive",
+                      pw.confirm.length > 0 && !pwMatch && 'border-destructive',
                     )}
-                    type={showPw ? "text" : "password"}
+                    type={showPw ? 'text' : 'password'}
                     placeholder="••••••••"
                     value={pw.confirm}
-                    onChange={(e) => setPwF("confirm", e.target.value)}
+                    onChange={(e) => setPwF('confirm', e.target.value)}
                   />
                   {pw.confirm.length > 0 && !pwMatch && (
                     <span className="text-xs text-destructive-700">
@@ -465,30 +497,30 @@ export function ProfileModal({
                   Tu contraseña debería tener:
                 </p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                  {reqItem(pwLong,   "8 caracteres o más")}
-                  {reqItem(pwNum,    "Un número")}
-                  {reqItem(pwUpper,  "Una mayúscula")}
-                  {reqItem(pwSymbol, "Un símbolo")}
+                  {reqItem(pwLong, '8 caracteres o más')}
+                  {reqItem(pwNum, 'Un número')}
+                  {reqItem(pwUpper, 'Una mayúscula')}
+                  {reqItem(pwSymbol, 'Un símbolo')}
                 </div>
               </div>
-              {pwError && (
-                <p className="text-xs text-destructive-700">{pwError}</p>
-              )}
+              {pwError && <p className="text-xs text-destructive-700">{pwError}</p>}
             </div>
             <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
               <Button
                 variant="primary"
                 disabled={!pwValid}
                 onClick={async () => {
-                  if (!pwValid) return;
-                  setPwE(null);
+                  if (!pwValid) return
+                  setPwE(null)
                   try {
-                    await changePassword(pw.current, pw.next);
-                    onSave("Contraseña actualizada");
-                    onClose();
+                    await changePassword(pw.current, pw.next)
+                    onSave('Contraseña actualizada')
+                    onClose()
                   } catch (e) {
-                    setPwE(e instanceof Error ? e.message : String(e));
+                    setPwE(e instanceof Error ? e.message : String(e))
                   }
                 }}
               >
@@ -499,5 +531,5 @@ export function ProfileModal({
         )}
       </div>
     </div>
-  );
+  )
 }

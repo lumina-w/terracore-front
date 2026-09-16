@@ -8,7 +8,7 @@ export function useTour() {
   const startTour = useCallback((force = false) => {
     if (!force && tourService.hasSeenTour()) return
 
-    const steps = tourService.steps().map(step => ({
+    const steps = tourService.steps().map((step) => ({
       ...step,
       element: step.element ? (document.querySelector(step.element) ?? undefined) : undefined,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,8 +35,12 @@ export function useTour() {
     })
 
     const moveSkipBtn = () => {
-      const skip = document.querySelector('.tc-tour-tooltip .introjs-skipbutton') as HTMLElement | null
-      const buttons = document.querySelector('.tc-tour-tooltip .introjs-tooltipbuttons') as HTMLElement | null
+      const skip = document.querySelector(
+        '.tc-tour-tooltip .introjs-skipbutton',
+      ) as HTMLElement | null
+      const buttons = document.querySelector(
+        '.tc-tour-tooltip .introjs-tooltipbuttons',
+      ) as HTMLElement | null
       if (skip && buttons && skip.parentElement !== buttons) {
         buttons.insertBefore(skip, buttons.firstChild)
       }

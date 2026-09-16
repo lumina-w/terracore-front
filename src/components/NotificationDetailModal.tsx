@@ -11,39 +11,60 @@ import { Button } from '@/components/ui/button'
 // ── titles / icons / routes ───────────────────────────────────────────────────
 
 const TYPE_TITLE: Record<string, string> = {
-  animal_created: 'Animal registrado',      animal_updated: 'Animal actualizado',
+  animal_created: 'Animal registrado',
+  animal_updated: 'Animal actualizado',
   animal_deleted: 'Animal eliminado',
-  supply_created: 'Insumo registrado',      supply_updated: 'Insumo actualizado',
-  supply_deleted: 'Insumo eliminado',       stock_low: 'Stock bajo',
-  tool_created:   'Herramienta registrada', tool_updated: 'Herramienta actualizada',
-  tool_deleted:   'Herramienta eliminada',
-  batch_created:  'Lote creado',            batch_updated: 'Lote actualizado',
-  batch_deleted:  'Lote eliminado',
-  vaccine_created:'Vacuna registrada',      vaccine_updated: 'Vacuna actualizada',
-  vaccine_deleted:'Vacuna eliminada',
-  csv_import_request:        'Solicitud de importación CSV',
-  csv_import_approved:       'Importación CSV aprobada',
-  csv_import_rejected:       'Importación CSV rechazada',
-  export_request_pending:    'Solicitud de exportación pendiente',
-  export_request_approved:   'Exportación aprobada',
-  export_request_rejected:   'Exportación rechazada',
-  TRIAL_10_DAYS: 'Trial — 10 días restantes', trial_10_days: 'Trial — 10 días restantes',
-  TRIAL_5_DAYS:  'Trial — 5 días restantes',  trial_5_days:  'Trial — 5 días restantes',
-  TRIAL_EXPIRED: 'Trial expirado',            trial_expired: 'Trial expirado',
-  PLAN_RECOMMENDED: 'Plan recomendado',       plan_recommended: 'Plan recomendado',
+  supply_created: 'Insumo registrado',
+  supply_updated: 'Insumo actualizado',
+  supply_deleted: 'Insumo eliminado',
+  stock_low: 'Stock bajo',
+  tool_created: 'Herramienta registrada',
+  tool_updated: 'Herramienta actualizada',
+  tool_deleted: 'Herramienta eliminada',
+  batch_created: 'Lote creado',
+  batch_updated: 'Lote actualizado',
+  batch_deleted: 'Lote eliminado',
+  vaccine_created: 'Vacuna registrada',
+  vaccine_updated: 'Vacuna actualizada',
+  vaccine_deleted: 'Vacuna eliminada',
+  csv_import_request: 'Solicitud de importación CSV',
+  csv_import_approved: 'Importación CSV aprobada',
+  csv_import_rejected: 'Importación CSV rechazada',
+  export_request_pending: 'Solicitud de exportación pendiente',
+  export_request_approved: 'Exportación aprobada',
+  export_request_rejected: 'Exportación rechazada',
+  TRIAL_10_DAYS: 'Trial — 10 días restantes',
+  trial_10_days: 'Trial — 10 días restantes',
+  TRIAL_5_DAYS: 'Trial — 5 días restantes',
+  trial_5_days: 'Trial — 5 días restantes',
+  TRIAL_EXPIRED: 'Trial expirado',
+  trial_expired: 'Trial expirado',
+  PLAN_RECOMMENDED: 'Plan recomendado',
+  plan_recommended: 'Plan recomendado',
 }
 
-
 const MODULE_ROUTE: Record<string, string> = {
-  animal_created: '/animales',   animal_updated: '/animales',   animal_deleted: '/animales',
-  supply_created: '/insumos',    supply_updated: '/insumos',    supply_deleted: '/insumos',
-  stock_low:      '/insumos',
-  tool_created:   '/herramientas', tool_updated: '/herramientas', tool_deleted: '/herramientas',
-  batch_created:  '/produccion', batch_updated: '/produccion',  batch_deleted: '/produccion',
-  vaccine_created:'/salud-animal', vaccine_updated:'/salud-animal', vaccine_deleted:'/salud-animal',
-  csv_import_request: '/actividad', csv_import_approved: '/actividad',
+  animal_created: '/animales',
+  animal_updated: '/animales',
+  animal_deleted: '/animales',
+  supply_created: '/insumos',
+  supply_updated: '/insumos',
+  supply_deleted: '/insumos',
+  stock_low: '/insumos',
+  tool_created: '/herramientas',
+  tool_updated: '/herramientas',
+  tool_deleted: '/herramientas',
+  batch_created: '/produccion',
+  batch_updated: '/produccion',
+  batch_deleted: '/produccion',
+  vaccine_created: '/salud-animal',
+  vaccine_updated: '/salud-animal',
+  vaccine_deleted: '/salud-animal',
+  csv_import_request: '/actividad',
+  csv_import_approved: '/actividad',
   csv_import_rejected: '/actividad',
-  export_request_pending: '/actividad', export_request_approved: '/actividad',
+  export_request_pending: '/actividad',
+  export_request_approved: '/actividad',
   export_request_rejected: '/actividad',
 }
 
@@ -57,97 +78,122 @@ const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso', 'hor
 
 // Fields never shown: already in message, meta-only, or handled separately
 const ALWAYS_EXCLUDE = new Set([
-  'model', 'id', 'nombre', 'name', 'changes', 'cambios', 'unidad', 'export_id',
+  'model',
+  'id',
+  'nombre',
+  'name',
+  'changes',
+  'cambios',
+  'unidad',
+  'export_id',
 ])
 
 const MODEL_FIELDS: Record<string, FieldDef[]> = {
   animal: [
-    { key: 'codigo',           label: 'Código' },
-    { key: 'tipo',             label: 'Tipo' },
-    { key: 'raza',             label: 'Raza' },
-    { key: 'sexo',             label: 'Sexo' },
-    { key: 'peso',             label: 'Peso',               fmt: 'qty' },
-    { key: 'estado_salud',     label: 'Estado de salud' },
-    { key: 'ubicacion',        label: 'Ubicación' },
+    { key: 'codigo', label: 'Código' },
+    { key: 'tipo', label: 'Tipo' },
+    { key: 'raza', label: 'Raza' },
+    { key: 'sexo', label: 'Sexo' },
+    { key: 'peso', label: 'Peso', fmt: 'qty' },
+    { key: 'estado_salud', label: 'Estado de salud' },
+    { key: 'ubicacion', label: 'Ubicación' },
     { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', fmt: 'date' },
-    { key: 'precio_compra',    label: 'Precio de compra',    fmt: 'currency' },
+    { key: 'precio_compra', label: 'Precio de compra', fmt: 'currency' },
   ],
   supply: [
-    { key: 'codigo',          label: 'Código' },
-    { key: 'categoria',       label: 'Categoría' },
-    { key: 'cantidad',        label: 'Cantidad',        fmt: 'qty' },
-    { key: 'cantidad_minima', label: 'Stock mínimo',    fmt: 'qty' },
-    { key: 'proveedor',       label: 'Proveedor' },
-    { key: 'costo_unitario',  label: 'Costo unitario',  fmt: 'currency' },
-    { key: 'ultima_compra',   label: 'Última compra',   fmt: 'date' },
+    { key: 'codigo', label: 'Código' },
+    { key: 'categoria', label: 'Categoría' },
+    { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
+    { key: 'cantidad_minima', label: 'Stock mínimo', fmt: 'qty' },
+    { key: 'proveedor', label: 'Proveedor' },
+    { key: 'costo_unitario', label: 'Costo unitario', fmt: 'currency' },
+    { key: 'ultima_compra', label: 'Última compra', fmt: 'date' },
   ],
   tool: [
-    { key: 'codigo',               label: 'Código' },
-    { key: 'condicion',            label: 'Condición' },
+    { key: 'codigo', label: 'Código' },
+    { key: 'condicion', label: 'Condición' },
     { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
-    { key: 'costos',               label: 'Costos',               fmt: 'currency' },
+    { key: 'costos', label: 'Costos', fmt: 'currency' },
   ],
   batch: [
-    { key: 'codigo_lote',   label: 'Código de lote' },
-    { key: 'fecha',         label: 'Fecha',            fmt: 'date' },
+    { key: 'codigo_lote', label: 'Código de lote' },
+    { key: 'fecha', label: 'Fecha', fmt: 'date' },
     { key: 'tipo_producto', label: 'Tipo de producto' },
-    { key: 'cantidad',      label: 'Cantidad',         fmt: 'qty' },
-    { key: 'horas',         label: 'Horas de trabajo', fmt: 'qty' },
-    { key: 'costo',         label: 'Costo',            fmt: 'currency' },
-    { key: 'precio_venta',  label: 'Precio de venta',  fmt: 'currency' },
+    { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
+    { key: 'horas', label: 'Horas de trabajo', fmt: 'qty' },
+    { key: 'costo', label: 'Costo', fmt: 'currency' },
+    { key: 'precio_venta', label: 'Precio de venta', fmt: 'currency' },
   ],
   vaccine_record: [
-    { key: 'vacuna',            label: 'Vacuna' },
-    { key: 'animal',            label: 'Animal' },
-    { key: 'fecha_aplicacion',  label: 'Fecha de aplicación',  fmt: 'date' },
+    { key: 'vacuna', label: 'Vacuna' },
+    { key: 'animal', label: 'Animal' },
+    { key: 'fecha_aplicacion', label: 'Fecha de aplicación', fmt: 'date' },
     { key: 'fecha_vencimiento', label: 'Fecha de vencimiento', fmt: 'date' },
-    { key: 'dosis',             label: 'Dosis',   fmt: 'qty' },
-    { key: 'resultado',         label: 'Resultado' },
-    { key: 'costo',             label: 'Costo',   fmt: 'currency' },
+    { key: 'dosis', label: 'Dosis', fmt: 'qty' },
+    { key: 'resultado', label: 'Resultado' },
+    { key: 'costo', label: 'Costo', fmt: 'currency' },
   ],
   vaccine_dose: [
-    { key: 'vacuna',           label: 'Vacuna' },
-    { key: 'animal',           label: 'Animal' },
+    { key: 'vacuna', label: 'Vacuna' },
+    { key: 'animal', label: 'Animal' },
     { key: 'fecha_programada', label: 'Fecha programada', fmt: 'date' },
-    { key: 'tipo_dosis',       label: 'Tipo de dosis' },
-    { key: 'estado',           label: 'Estado' },
+    { key: 'tipo_dosis', label: 'Tipo de dosis' },
+    { key: 'estado', label: 'Estado' },
   ],
   csv_export: [
-    { key: 'accion',     label: 'Acción' },
-    { key: 'action',     label: 'Acción' },
-    { key: 'modulo',     label: 'Módulo' },
-    { key: 'module',     label: 'Módulo' },
-    { key: 'row_count',  label: 'Registros exportados' },
+    { key: 'accion', label: 'Acción' },
+    { key: 'action', label: 'Acción' },
+    { key: 'modulo', label: 'Módulo' },
+    { key: 'module', label: 'Módulo' },
+    { key: 'row_count', label: 'Registros exportados' },
   ],
   export_request: [
-    { key: 'modulo',     label: 'Módulo' },
-    { key: 'module',     label: 'Módulo' },
-    { key: 'row_count',  label: 'Registros' },
-    { key: 'requester',  label: 'Solicitado por' },
+    { key: 'modulo', label: 'Módulo' },
+    { key: 'module', label: 'Módulo' },
+    { key: 'row_count', label: 'Registros' },
+    { key: 'requester', label: 'Solicitado por' },
   ],
 }
 
 const TYPE_TO_MODEL: Record<string, string> = {
-  animal_created: 'animal',         animal_updated: 'animal',         animal_deleted: 'animal',
-  supply_created: 'supply',         supply_updated: 'supply',         supply_deleted: 'supply',
-  stock_low:      'supply',
-  tool_created:   'tool',           tool_updated:   'tool',           tool_deleted:   'tool',
-  batch_created:  'batch',          batch_updated:  'batch',          batch_deleted:  'batch',
-  vaccine_created:'vaccine_record', vaccine_updated:'vaccine_record', vaccine_deleted:'vaccine_record',
-  csv_export_completado:    'csv_export',
-  export_request_pending:   'export_request',
-  export_request_approved:  'export_request',
-  export_request_rejected:  'export_request',
+  animal_created: 'animal',
+  animal_updated: 'animal',
+  animal_deleted: 'animal',
+  supply_created: 'supply',
+  supply_updated: 'supply',
+  supply_deleted: 'supply',
+  stock_low: 'supply',
+  tool_created: 'tool',
+  tool_updated: 'tool',
+  tool_deleted: 'tool',
+  batch_created: 'batch',
+  batch_updated: 'batch',
+  batch_deleted: 'batch',
+  vaccine_created: 'vaccine_record',
+  vaccine_updated: 'vaccine_record',
+  vaccine_deleted: 'vaccine_record',
+  csv_export_completado: 'csv_export',
+  export_request_pending: 'export_request',
+  export_request_approved: 'export_request',
+  export_request_rejected: 'export_request',
 }
 
 // ── formatters ────────────────────────────────────────────────────────────────
 
-const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+const COP = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+})
 
 const MODULE_DISPLAY: Record<string, string> = {
-  animales: 'Animales', insumos: 'Insumos', herramientas: 'Herramientas',
-  produccion: 'Producción', salud: 'Salud animal',
-  exportacion: 'Exportación CSV', importacion: 'Importación CSV',
+  animales: 'Animales',
+  insumos: 'Insumos',
+  herramientas: 'Herramientas',
+  produccion: 'Producción',
+  salud: 'Salud animal',
+  exportacion: 'Exportación CSV',
+  importacion: 'Importación CSV',
 }
 
 function stripZeros(str: string): string {
@@ -171,12 +217,18 @@ function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
   if (fmt === 'date') {
     if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
       return new Date(str).toLocaleString('es-CO', {
-        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
       })
     }
     if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
       return new Date(`${str}T00:00:00`).toLocaleDateString('es-CO', {
-        day: '2-digit', month: 'long', year: 'numeric',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
       })
     }
     return cap(str)
@@ -193,15 +245,22 @@ function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString('es-CO', {
-    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
   })
 }
 
 function fieldLabel(key: string): string {
   const all = Object.values(MODEL_FIELDS).flat()
-  return all.find(f => f.key === key)?.label
-    ?? key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+  return (
+    all.find((f) => f.key === key)?.label ??
+    key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  )
 }
 
 // ── sub-components ────────────────────────────────────────────────────────────
@@ -222,15 +281,11 @@ function ChangesTable({ changes }: { changes: Change[] }) {
         <tbody className="divide-y divide-border">
           {changes.map((c, i) => (
             <tr key={i} className="bg-card">
-              <td className="px-3 py-2 font-medium text-foreground">
-                {fieldLabel(c.field)}
-              </td>
+              <td className="px-3 py-2 font-medium text-foreground">{fieldLabel(c.field)}</td>
               <td className="px-3 py-2 text-muted-foreground line-through">
                 {fmtField(c.old_value)}
               </td>
-              <td className="px-3 py-2 text-foreground font-medium">
-                {fmtField(c.new_value)}
-              </td>
+              <td className="px-3 py-2 text-foreground font-medium">{fmtField(c.new_value)}</td>
             </tr>
           ))}
         </tbody>
@@ -243,12 +298,9 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
   const unit = meta.unidad ? String(meta.unidad) : undefined
 
   // Build rows: schema-ordered known fields first, then any extra backend fields
-  const schemaKeys = new Set(schema.map(f => f.key))
-  const extra = Object.keys(meta).filter(k => !schemaKeys.has(k) && !ALWAYS_EXCLUDE.has(k))
-  const allDefs: FieldDef[] = [
-    ...schema,
-    ...extra.map(k => ({ key: k, label: fieldLabel(k) })),
-  ]
+  const schemaKeys = new Set(schema.map((f) => f.key))
+  const extra = Object.keys(meta).filter((k) => !schemaKeys.has(k) && !ALWAYS_EXCLUDE.has(k))
+  const allDefs: FieldDef[] = [...schema, ...extra.map((k) => ({ key: k, label: fieldLabel(k) }))]
 
   const rows: { label: string; value: string }[] = []
   for (const def of allDefs) {
@@ -266,7 +318,7 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
 
   return (
     <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
-      {rows.map(r => (
+      {rows.map((r) => (
         <div key={r.label} className="flex gap-3 px-4 py-2.5 bg-card">
           <span className="text-xs font-semibold text-muted-foreground w-36 shrink-0 pt-px">
             {r.label}
@@ -295,11 +347,11 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
   useEffect(() => {
     fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
         if (data) {
           // merge: keep initial fields, overlay fresh metadata
-          setNotif(prev => ({
+          setNotif((prev) => ({
             ...prev,
             ...data,
             metadata: {
@@ -338,25 +390,29 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
     }
   }
 
-  const meta      = notif.metadata ?? {}
-  const modelKey  = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
-  const schema    = MODEL_FIELDS[modelKey] ?? []
+  const meta = notif.metadata ?? {}
+  const modelKey = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
+  const schema = MODEL_FIELDS[modelKey] ?? []
   // cambios = { campo: { antes, despues }, ... }
   const cambiosRaw = meta.cambios
   const changes: Change[] =
     cambiosRaw && typeof cambiosRaw === 'object' && !Array.isArray(cambiosRaw)
-      ? Object.entries(cambiosRaw as Record<string, { antes: unknown; despues: unknown }>)
-          .map(([field, { antes, despues }]) => ({ field, old_value: antes, new_value: despues }))
+      ? Object.entries(cambiosRaw as Record<string, { antes: unknown; despues: unknown }>).map(
+          ([field, { antes, despues }]) => ({ field, old_value: antes, new_value: despues }),
+        )
       : []
 
-  const isUpdate  = notif.type.endsWith('_updated')
-  const visibleKeys = Object.keys(meta).filter(k => !ALWAYS_EXCLUDE.has(k))
+  const isUpdate = notif.type.endsWith('_updated')
+  const visibleKeys = Object.keys(meta).filter((k) => !ALWAYS_EXCLUDE.has(k))
   const hasDetail = visibleKeys.length > 0
   const route = MODULE_ROUTE[notif.type]
 
   const MODULE_LABEL: Record<string, string> = {
-    animales: 'Animales', insumos: 'Insumos', herramientas: 'Herramientas',
-    produccion: 'Producción', salud: 'Salud animal',
+    animales: 'Animales',
+    insumos: 'Insumos',
+    herramientas: 'Herramientas',
+    produccion: 'Producción',
+    salud: 'Salud animal',
   }
   function getTitle(): string {
     if (notif.type === 'csv_export_completado') {
@@ -370,17 +426,18 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
   return (
     <div
       className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
-      <div className="bg-card border border-border sm:rounded-2xl rounded-t-2xl shadow-2xl w-full max-w-lg
-                      flex flex-col h-[100dvh] sm:h-auto sm:max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
-
+      <div
+        className="bg-card border border-border sm:rounded-2xl rounded-t-2xl shadow-2xl w-full max-w-lg
+                      flex flex-col h-[100dvh] sm:h-auto sm:max-h-[90vh] animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-border shrink-0">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-foreground leading-snug">
-              {getTitle()}
-            </p>
+            <p className="text-sm font-bold text-foreground leading-snug">{getTitle()}</p>
             <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{notif.message}</p>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -398,7 +455,6 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-
           {/* Datetime only (actor already in message) */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock size={12} className="shrink-0" />
@@ -409,14 +465,23 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
           {isAdmin && isPendingExport && (
             <div className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-3">
               {actionDone ? (
-                <div className={cn(
-                  'flex items-center gap-2 text-sm font-semibold',
-                  actionDone === 'approved' ? 'text-green-600 dark:text-green-400' : 'text-destructive',
-                )}>
-                  {actionDone === 'approved'
-                    ? <><Check size={16} /> Exportación aprobada</>
-                    : <><XCircle size={16} /> Exportación rechazada</>
-                  }
+                <div
+                  className={cn(
+                    'flex items-center gap-2 text-sm font-semibold',
+                    actionDone === 'approved'
+                      ? 'text-green-600 dark:text-green-400'
+                      : 'text-destructive',
+                  )}
+                >
+                  {actionDone === 'approved' ? (
+                    <>
+                      <Check size={16} /> Exportación aprobada
+                    </>
+                  ) : (
+                    <>
+                      <XCircle size={16} /> Exportación rechazada
+                    </>
+                  )}
                 </div>
               ) : (
                 <>
@@ -429,7 +494,13 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
                       size="sm"
                       onClick={handleReject}
                       disabled={actionBusy}
-                      iconLeft={actionBusy ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={13} />}
+                      iconLeft={
+                        actionBusy ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <XCircle size={13} />
+                        )
+                      }
                       className="flex-1"
                     >
                       Rechazar
@@ -439,7 +510,13 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
                       size="sm"
                       onClick={handleApprove}
                       disabled={actionBusy}
-                      iconLeft={actionBusy ? <Loader2 size={12} className="animate-spin" /> : <Check size={13} />}
+                      iconLeft={
+                        actionBusy ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <Check size={13} />
+                        )
+                      }
                       className="flex-1"
                     >
                       Aprobar
@@ -455,7 +532,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
             <div className="space-y-3">
               <div className="h-3 w-16 bg-muted animate-pulse rounded" />
               <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
-                {[1,2,3,4].map(i => (
+                {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="flex gap-3 px-4 py-2.5 bg-card">
                     <div className="h-3 w-28 bg-muted animate-pulse rounded shrink-0" />
                     <div className="h-3 bg-muted animate-pulse rounded flex-1" />
@@ -506,7 +583,10 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
         {route && (
           <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
             <button
-              onClick={() => { onClose(); navigate(route) }}
+              onClick={() => {
+                onClose()
+                navigate(route)
+              }}
               className={cn(
                 'flex items-center gap-1.5 text-xs font-medium text-primary',
                 'hover:underline cursor-pointer transition-colors',

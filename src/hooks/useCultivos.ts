@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Crop, CropDraft } from '@/features/cultivos/types'
-import {
-  getCrops, createCrop, updateCrop, deleteCrop,
-} from '@/features/cultivos/cultivosService'
+import { getCrops, createCrop, updateCrop, deleteCrop } from '@/features/cultivos/cultivosService'
 import { useActiveFacility } from '@/context/facility-context'
 
 export function useCultivos(enabled = true) {
@@ -24,7 +22,9 @@ export function useCultivos(enabled = true) {
     }
   }, [enabled, facilityId])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
   // Stamped on create the same way the offline hooks do it: without this a new
   // crop lands unassigned and vanishes from the list it was created in.
@@ -33,19 +33,19 @@ export function useCultivos(enabled = true) {
       ...draft,
       facility: draft.facility ?? facilityId,
     })
-    setCrops(prev => [created, ...prev])
+    setCrops((prev) => [created, ...prev])
     return created
   }
 
   const update = async (id: string, draft: CropDraft) => {
     const updated = await updateCrop(id, draft)
-    setCrops(prev => prev.map(c => c.id === id ? updated : c))
+    setCrops((prev) => prev.map((c) => (c.id === id ? updated : c)))
     return updated
   }
 
   const remove = async (id: string) => {
     await deleteCrop(id)
-    setCrops(prev => prev.filter(c => c.id !== id))
+    setCrops((prev) => prev.filter((c) => c.id !== id))
   }
 
   return { crops, loading, error, refetch: fetchData, create, update, remove }

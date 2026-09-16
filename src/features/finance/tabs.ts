@@ -31,16 +31,52 @@ const LEVEL_ORDER: Record<FinancePlanLevel, number> = {
 }
 
 export const FINANCE_TABS: FinanceTab[] = [
-  { key: 'resumen',      label: 'Resumen',      icon: 'circle-dollar-sign', minLevel: 'semilla',     facilityScoped: true },
-  { key: 'historico',    label: 'Histórico',    icon: 'history',            minLevel: 'semilla',     facilityScoped: false },
-  { key: 'rentabilidad', label: 'Rentabilidad', icon: 'percent',            minLevel: 'profesional', facilityScoped: true },
-  { key: 'proveedores',  label: 'Proveedores',  icon: 'truck',              minLevel: 'profesional', facilityScoped: false },
-  { key: 'compras',      label: 'Compras',      icon: 'shopping-cart',      minLevel: 'profesional', facilityScoped: true },
-  { key: 'perdidas',     label: 'Pérdidas',     icon: 'trending-down',      minLevel: 'enterprise',  facilityScoped: true },
+  {
+    key: 'resumen',
+    label: 'Resumen',
+    icon: 'circle-dollar-sign',
+    minLevel: 'semilla',
+    facilityScoped: true,
+  },
+  {
+    key: 'historico',
+    label: 'Histórico',
+    icon: 'history',
+    minLevel: 'semilla',
+    facilityScoped: false,
+  },
+  {
+    key: 'rentabilidad',
+    label: 'Rentabilidad',
+    icon: 'percent',
+    minLevel: 'profesional',
+    facilityScoped: true,
+  },
+  {
+    key: 'proveedores',
+    label: 'Proveedores',
+    icon: 'truck',
+    minLevel: 'profesional',
+    facilityScoped: false,
+  },
+  {
+    key: 'compras',
+    label: 'Compras',
+    icon: 'shopping-cart',
+    minLevel: 'profesional',
+    facilityScoped: true,
+  },
+  {
+    key: 'perdidas',
+    label: 'Pérdidas',
+    icon: 'trending-down',
+    minLevel: 'enterprise',
+    facilityScoped: true,
+  },
 ]
 
 export function isFacilityScoped(key: FinanceTabKey): boolean {
-  return FINANCE_TABS.find(tab => tab.key === key)?.facilityScoped ?? false
+  return FINANCE_TABS.find((tab) => tab.key === key)?.facilityScoped ?? false
 }
 
 export function hasLevel(level: FinancePlanLevel, required: FinancePlanLevel): boolean {
@@ -48,7 +84,7 @@ export function hasLevel(level: FinancePlanLevel, required: FinancePlanLevel): b
 }
 
 export function visibleFinanceTabs(level: FinancePlanLevel): FinanceTab[] {
-  return FINANCE_TABS.filter(tab => hasLevel(level, tab.minLevel))
+  return FINANCE_TABS.filter((tab) => hasLevel(level, tab.minLevel))
 }
 
 /**
@@ -57,5 +93,5 @@ export function visibleFinanceTabs(level: FinancePlanLevel): FinanceTab[] {
  * while it is selected.
  */
 export function resolveActiveTab(level: FinancePlanLevel, requested: FinanceTabKey): FinanceTabKey {
-  return visibleFinanceTabs(level).some(tab => tab.key === requested) ? requested : 'resumen'
+  return visibleFinanceTabs(level).some((tab) => tab.key === requested) ? requested : 'resumen'
 }

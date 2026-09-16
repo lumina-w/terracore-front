@@ -41,7 +41,9 @@ async function throwApiError(response: Response): Promise<never> {
       const first = Object.values(body)[0]
       message = Array.isArray(first) ? String(first[0]) : String(first)
     }
-  } catch { /* usar status */ }
+  } catch {
+    /* usar status */
+  }
   throw new Error(message)
 }
 
@@ -61,28 +63,28 @@ export async function getSummary(facilityId: string | null = null): Promise<Fina
 
 export function statementFromBackend(b: BackendStatement): Statement {
   return {
-    id:               b.id,
-    periodStart:      b.period_start,
-    periodEnd:        b.period_end,
-    periodType:       b.period_type,
-    planLevel:        b.plan_level,
-    revenueTotal:     num(b.revenue_total),
+    id: b.id,
+    periodStart: b.period_start,
+    periodEnd: b.period_end,
+    periodType: b.period_type,
+    planLevel: b.plan_level,
+    revenueTotal: num(b.revenue_total),
     revenueByProduct: mapValues(b.revenue_by_product),
-    healthExpenses:   num(b.health_expenses),
-    expensesTotal:    num(b.expenses_total),
-    netProfit:        num(b.net_profit),
-    inventoryValue:   num(b.inventory_value),
-    toolsValue:       num(b.tools_value),
-    livestockValue:   num(b.livestock_value),
-    estimatedEquity:  num(b.estimated_equity),
-    supplyExpenses:   optNum(b.supply_expenses),
-    productionCosts:  optNum(b.production_costs),
-    toolExpenses:     optNum(b.tool_expenses),
-    fixedCosts:       optNum(b.fixed_costs),
-    variableCosts:    optNum(b.variable_costs),
-    lossTotal:        optNum(b.loss_total),
-    isClosed:         Boolean(b.is_closed),
-    generatedAt:      b.generated_at,
+    healthExpenses: num(b.health_expenses),
+    expensesTotal: num(b.expenses_total),
+    netProfit: num(b.net_profit),
+    inventoryValue: num(b.inventory_value),
+    toolsValue: num(b.tools_value),
+    livestockValue: num(b.livestock_value),
+    estimatedEquity: num(b.estimated_equity),
+    supplyExpenses: optNum(b.supply_expenses),
+    productionCosts: optNum(b.production_costs),
+    toolExpenses: optNum(b.tool_expenses),
+    fixedCosts: optNum(b.fixed_costs),
+    variableCosts: optNum(b.variable_costs),
+    lossTotal: optNum(b.loss_total),
+    isClosed: Boolean(b.is_closed),
+    generatedAt: b.generated_at,
   }
 }
 
@@ -100,20 +102,20 @@ export async function getStatements(): Promise<Statement[]> {
 
 export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
   return {
-    id:           b.id,
-    batch:        b.batch,
-    batchCode:    b.batch_code,
-    productType:  b.product_type,
+    id: b.id,
+    batch: b.batch,
+    batchCode: b.batch_code,
+    productType: b.product_type,
     suppliesCost: num(b.supplies_cost),
-    laborCost:    num(b.labor_cost),
-    healthCost:   num(b.health_cost),
-    otherCost:    num(b.other_cost),
-    totalCost:    num(b.total_cost),
-    revenue:      num(b.revenue),
-    margin:       num(b.margin),
-    marginPct:    b.margin_pct === null ? null : Number(b.margin_pct),
+    laborCost: num(b.labor_cost),
+    healthCost: num(b.health_cost),
+    otherCost: num(b.other_cost),
+    totalCost: num(b.total_cost),
+    revenue: num(b.revenue),
+    margin: num(b.margin),
+    marginPct: b.margin_pct === null ? null : Number(b.margin_pct),
     isOverBudget: Boolean(b.is_over_budget),
-    computedAt:   b.computed_at,
+    computedAt: b.computed_at,
   }
 }
 
@@ -126,29 +128,29 @@ export async function getLoteCosts(facilityId: string | null = null): Promise<Lo
 
 export function supplierFromBackend(b: BackendSupplier): Supplier {
   return {
-    id:          b.id,
-    name:        b.name,
-    nit:         b.nit ?? '',
+    id: b.id,
+    name: b.name,
+    nit: b.nit ?? '',
     contactName: b.contact_name ?? '',
-    phone:       b.phone ?? '',
-    email:       b.email ?? '',
-    address:     b.address ?? '',
-    notes:       b.notes ?? '',
-    isActive:    Boolean(b.is_active),
-    createdAt:   b.created_at,
+    phone: b.phone ?? '',
+    email: b.email ?? '',
+    address: b.address ?? '',
+    notes: b.notes ?? '',
+    isActive: Boolean(b.is_active),
+    createdAt: b.created_at,
   }
 }
 
 export function supplierToBackend(s: SupplierDraft): Record<string, unknown> {
   return {
-    name:         s.name.trim(),
-    nit:          s.nit.trim(),
+    name: s.name.trim(),
+    nit: s.nit.trim(),
     contact_name: s.contactName.trim(),
-    phone:        s.phone.trim(),
-    email:        s.email.trim(),
-    address:      s.address.trim(),
-    notes:        s.notes.trim(),
-    is_active:    s.isActive,
+    phone: s.phone.trim(),
+    email: s.email.trim(),
+    address: s.address.trim(),
+    notes: s.notes.trim(),
+    is_active: s.isActive,
   }
 }
 
@@ -184,21 +186,21 @@ export async function deleteSupplier(id: string): Promise<void> {
 
 export function purchaseFromBackend(b: BackendPurchase): Purchase {
   return {
-    id:            b.id,
-    supplier:      b.supplier,
-    supplierName:  b.supplier_name ?? '',
-    facility:      b.facility ?? null,
-    date:          b.date,
+    id: b.id,
+    supplier: b.supplier,
+    supplierName: b.supplier_name ?? '',
+    facility: b.facility ?? null,
+    date: b.date,
     invoiceNumber: b.invoice_number ?? '',
-    status:        b.status,
-    totalAmount:   num(b.total_amount),
-    notes:         b.notes ?? '',
-    items: (b.items ?? []).map(i => ({
-      supply:      i.supply,
+    status: b.status,
+    totalAmount: num(b.total_amount),
+    notes: b.notes ?? '',
+    items: (b.items ?? []).map((i) => ({
+      supply: i.supply,
       description: i.description ?? '',
-      quantity:    num(i.quantity),
-      unitCost:    num(i.unit_cost),
-      subtotal:    num(i.subtotal),
+      quantity: num(i.quantity),
+      unitCost: num(i.unit_cost),
+      subtotal: num(i.subtotal),
     })),
   }
 }
@@ -213,17 +215,17 @@ export function purchaseItemsTotal(items: PurchaseItem[]): number {
 
 export function purchaseToBackend(p: PurchaseDraft): Record<string, unknown> {
   return {
-    supplier:       p.supplier,
-    facility:       p.facility,
-    date:           p.date,
+    supplier: p.supplier,
+    facility: p.facility,
+    date: p.date,
     invoice_number: p.invoiceNumber.trim(),
-    status:         p.status,
-    notes:          p.notes.trim(),
-    items: p.items.map(i => ({
-      supply:      i.supply,
+    status: p.status,
+    notes: p.notes.trim(),
+    items: p.items.map((i) => ({
+      supply: i.supply,
       description: i.description.trim(),
-      quantity:    String(i.quantity),
-      unit_cost:   String(i.unitCost),
+      quantity: String(i.quantity),
+      unit_cost: String(i.unitCost),
     })),
   }
 }
@@ -265,32 +267,32 @@ export async function deletePurchase(id: string): Promise<void> {
 
 export function lossFromBackend(b: BackendLossRecord): LossRecord {
   return {
-    id:             b.id,
-    cause:          b.cause,
-    facility:       b.facility ?? null,
-    description:    b.description ?? '',
+    id: b.id,
+    cause: b.cause,
+    facility: b.facility ?? null,
+    description: b.description ?? '',
     estimatedValue: num(b.estimated_value),
-    occurredAt:     b.occurred_at,
-    animal:         b.animal,
-    batch:          b.batch,
-    supply:         b.supply,
-    quantity:       b.quantity === null ? null : Number(b.quantity),
+    occurredAt: b.occurred_at,
+    animal: b.animal,
+    batch: b.batch,
+    supply: b.supply,
+    quantity: b.quantity === null ? null : Number(b.quantity),
     recordedByName: b.recorded_by_name ?? '',
-    createdAt:      b.created_at,
+    createdAt: b.created_at,
   }
 }
 
 export function lossToBackend(l: LossDraft): Record<string, unknown> {
   return {
-    cause:           l.cause,
-    facility:        l.facility,
-    description:     l.description.trim(),
+    cause: l.cause,
+    facility: l.facility,
+    description: l.description.trim(),
     estimated_value: String(l.estimatedValue),
-    occurred_at:     l.occurredAt,
-    animal:          l.animal || null,
-    batch:           l.batch || null,
-    supply:          l.supply || null,
-    quantity:        l.quantity === null ? null : String(l.quantity),
+    occurred_at: l.occurredAt,
+    animal: l.animal || null,
+    batch: l.batch || null,
+    supply: l.supply || null,
+    quantity: l.quantity === null ? null : String(l.quantity),
   }
 }
 
