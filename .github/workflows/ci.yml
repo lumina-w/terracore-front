@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, stg]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -24,9 +24,9 @@ jobs:
   docker-publish:
     name: Build and push image to GHCR
     needs: [lint-build-test]
-    # Real publishes only from main; workflow_dispatch lets Valentina test the
-    # build+push on any branch before this ever runs automatically on main.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # Publishes from every push to main, dev or stg; workflow_dispatch lets
+    # Valentina also trigger the build+push manually from any other branch.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/stg' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
