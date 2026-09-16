@@ -105,7 +105,7 @@ export function AppLayout({
     if (!tenantStatus) return {
       animals: true, crops: true, supplies: true, healthAnimals: true,
       production: true, dashboard: true, tools: true, finance: true,
-      facilities: true, csvImport: true,
+      facilities: true, csvImport: true, csvExport: true,
     }
     const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
     return {
@@ -121,6 +121,8 @@ export function AppLayout({
       finance: true,
       facilities: isProfOrEnterprise,
       csvImport: true,
+      // Export is sold from Profesional up, unlike import. See useModuleAccess.
+      csvExport: isProfOrEnterprise,
     }
   }, [tenantStatus])
 

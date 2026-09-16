@@ -79,6 +79,42 @@ describe('useModuleAccess', () => {
     }
   })
 
+  it('csvExport: false on semilla, which buys import but not export', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
+    const { result } = renderHook(() => useModuleAccess())
+    expect(result.current.csvExport).toBe(false)
+    expect(result.current.csvImport).toBe(true)
+  })
+
+  it('csvExport: true on profesional and enterprise', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'ENTERPRISE' })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+  })
+
+  it('csvExport: matches the lowercase plan the API actually returns', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional' })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(false)
+  })
+
+  it('csvExport: follows the plan under trial, not the trial itself', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla', is_trial: true })
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(false)
+  })
+
+  it('csvExport: optimistic while the status is still loading', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(null)
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+  })
+
   it('test_module_access_semilla: base modules always true', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
     const { result } = renderHook(() => useModuleAccess())

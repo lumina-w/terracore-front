@@ -1300,7 +1300,7 @@ const fmtCOP = (v?: number | null) => v != null ? `$${Number(v).toLocaleString('
 
 function InsumosContent() {
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -1528,6 +1528,7 @@ function InsumosContent() {
               <span className="hidden sm:inline">Importar CSV</span>
             </Button>
           )}
+          {canExportCsv && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
             disabled={filtered.length === 0 || exportBusy}
@@ -1552,6 +1553,7 @@ function InsumosContent() {
             }}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
+          )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
             className="flex-1 sm:flex-none justify-center"
             disabled={!hasActiveFilter}
