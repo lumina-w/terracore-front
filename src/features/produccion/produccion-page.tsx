@@ -1456,7 +1456,7 @@ function KpiCard({
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1956,6 +1956,7 @@ function ProduccionContent() {
               <span className="hidden sm:inline">Importar CSV</span>
             </Button>
           )}
+          {canExportCsv && (
           <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
             className="flex-1 sm:flex-none justify-center"
             disabled={filtered.length === 0 || exportBusy}
@@ -1980,6 +1981,7 @@ function ProduccionContent() {
             }}>
             <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
+          )}
           <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
             className="flex-1 sm:flex-none justify-center"
             disabled={!hasFilter}

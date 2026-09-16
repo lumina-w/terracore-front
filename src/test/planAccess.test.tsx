@@ -28,6 +28,7 @@ const ALL_ACCESS: ModuleAccess = {
   finance: true,
   facilities: true,
   csvImport: true,
+  csvExport: true,
 }
 
 function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof useLocation>) => void }) {
