@@ -21,11 +21,11 @@ npm run type-check   # tsc -b --force (tsc --noEmit checks nothing here)
 npm run preview      # Preview built dist/
 ```
 
-CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`
-on every push and pull request against `main`, `dev` or `stg`. Run all four
-locally before pushing. Pull requests also run a build-only Docker check and a
-gitleaks secret scan; pushes to `main`, `dev` or `stg` additionally build and
-push the image to GHCR.
+CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
+plus a build-only Docker check and a gitleaks secret scan, on every pull
+request. Run the four scripts locally before pushing. CD (`.github/workflows/cd.yml`)
+re-runs the same four scripts as a gate, then builds and pushes the image to
+GHCR, on every push to `main`, `dev` or `stg`.
 
 ## Git flow
 
