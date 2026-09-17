@@ -2,7 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
 vi.mock('@/context/auth-context', () => ({
-  useAuth: () => ({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() }),
+  useAuth: () => ({
+    token: 'tok',
+    login: vi.fn(),
+    logout: vi.fn(),
+    authReady: true,
+    mustChangePassword: false,
+    clearMustChangePassword: vi.fn(),
+  }),
 }))
 
 vi.mock('@/services/auth', () => ({
@@ -24,6 +31,7 @@ const ALL_ACCESS: ModuleAccess = {
   finance: true,
   facilities: true,
   csvImport: true,
+  csvExport: true,
 }
 
 /** SidebarNav reads the role straight off the JWT payload in storage. */
@@ -77,12 +85,15 @@ describe('SidebarNav facilities role gating', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['operator', 'readonly'])('hides "Sedes" for role %s even on a plan that includes it', (role) => {
-    signInAs(role)
-    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+  it.each(['operator', 'readonly'])(
+    'hides "Sedes" for role %s even on a plan that includes it',
+    (role) => {
+      signInAs(role)
+      render(<SidebarNav moduleAccess={ALL_ACCESS} />)
 
-    expect(screen.queryByText('Sedes')).toBeNull()
-  })
+      expect(screen.queryByText('Sedes')).toBeNull()
+    },
+  )
 
   it('hides the whole Administración group for a non-admin', () => {
     signInAs('operator')
@@ -126,9 +137,7 @@ describe('SidebarNav operation-type gating', () => {
   })
 
   it('an agricola tenant loses Animales and Salud Animal together', () => {
-    render(
-      <SidebarNav moduleAccess={{ ...ALL_ACCESS, animals: false, healthAnimals: false }} />,
-    )
+    render(<SidebarNav moduleAccess={{ ...ALL_ACCESS, animals: false, healthAnimals: false }} />)
 
     expect(screen.queryByText('Animales')).toBeNull()
     expect(screen.queryByText('Salud Animal')).toBeNull()

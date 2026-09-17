@@ -14,7 +14,13 @@ vi.mock('@/hooks/useTrialGuard', () => ({
 }))
 
 vi.mock('@/hooks/useRole', () => ({
-  useRole: () => ({ role: 'admin', isAdmin: true, canWrite: true, canDelete: true, canExport: true }),
+  useRole: () => ({
+    role: 'admin',
+    isAdmin: true,
+    canWrite: true,
+    canDelete: true,
+    canExport: true,
+  }),
 }))
 
 vi.mock('@/services/auth', () => ({
@@ -84,14 +90,12 @@ function ModalFixture({ onImport }: { onImport: (rows: never[]) => Promise<Impor
                 <span data-testid="error-campo">{field}</span>
                 <span data-testid="error-razon">{msgs.join('; ')}</span>
               </div>
-            ))
+            )),
           )}
           <button onClick={() => {}}>Descargar CSV de errores</button>
         </div>
       )}
-      {result?.status === 'OK' && (
-        <p>{result.created} importados</p>
-      )}
+      {result?.status === 'OK' && <p>{result.created} importados</p>}
     </div>
   )
 }
@@ -104,7 +108,7 @@ describe('test_validation_failed_shows_error_count', () => {
     render(<ModalFixture onImport={importAnimales as never} />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     await waitFor(() =>
-      expect(screen.getByText(/El archivo contiene 5 errores/i)).toBeInTheDocument()
+      expect(screen.getByText(/El archivo contiene 5 errores/i)).toBeInTheDocument(),
     )
   })
 })
@@ -114,9 +118,7 @@ describe('test_error_rows_listed', () => {
     vi.mocked(importAnimales).mockResolvedValue(VALIDATION_FAILED_RESPONSE)
     render(<ModalFixture onImport={importAnimales as never} />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
-    await waitFor(() =>
-      expect(screen.getByText(/1, 3, 5, 76, 92/)).toBeInTheDocument()
-    )
+    await waitFor(() => expect(screen.getByText(/1, 3, 5, 76, 92/)).toBeInTheDocument())
   })
 })
 
@@ -130,7 +132,7 @@ describe('test_error_table_populated', () => {
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     await waitFor(() => {
       const campos = screen.getAllByTestId('error-campo')
-      expect(campos.map(el => el.textContent)).toContain('type')
+      expect(campos.map((el) => el.textContent)).toContain('type')
     })
   })
 
@@ -139,7 +141,7 @@ describe('test_error_table_populated', () => {
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     await waitFor(() => {
       const razones = screen.getAllByTestId('error-razon')
-      expect(razones.some(el => el.textContent?.includes('Campo requerido'))).toBe(true)
+      expect(razones.some((el) => el.textContent?.includes('Campo requerido'))).toBe(true)
     })
   })
 
@@ -148,7 +150,7 @@ describe('test_error_table_populated', () => {
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     await waitFor(() => {
       const filas = screen.getAllByTestId('error-fila')
-      expect(filas.some(el => el.textContent === '1')).toBe(true)
+      expect(filas.some((el) => el.textContent === '1')).toBe(true)
     })
   })
 })
@@ -169,8 +171,8 @@ describe('test_import_button_disabled_on_error', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /importar/i })).toHaveAttribute(
         'title',
-        'Corrige los errores para continuar'
-      )
+        'Corrige los errores para continuar',
+      ),
     )
   })
 })
@@ -181,7 +183,7 @@ describe('test_download_error_csv', () => {
     render(<ModalFixture onImport={importAnimales as never} />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /descargar csv de errores/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /descargar csv de errores/i })).toBeInTheDocument(),
     )
   })
 })
@@ -191,8 +193,6 @@ describe('test_success_shows_count', () => {
     vi.mocked(importAnimales).mockResolvedValue(SUCCESS_RESPONSE)
     render(<ModalFixture onImport={importAnimales as never} />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
-    await waitFor(() =>
-      expect(screen.getByText(/10 importados/i)).toBeInTheDocument()
-    )
+    await waitFor(() => expect(screen.getByText(/10 importados/i)).toBeInTheDocument())
   })
 })

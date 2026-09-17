@@ -15,9 +15,9 @@ import { SuppliersTab } from './SuppliersTab'
 import { isFacilityScoped, resolveActiveTab, visibleFinanceTabs, type FinanceTabKey } from './tabs'
 
 const PLAN_LABELS: Record<string, string> = {
-  semilla:     'Plan Semilla',
+  semilla: 'Plan Semilla',
   profesional: 'Plan Profesional',
-  enterprise:  'Plan Enterprise',
+  enterprise: 'Plan Enterprise',
 }
 
 export function FinancePage() {
@@ -40,7 +40,11 @@ export function FinancePage() {
           <p className="text-sm text-destructive-900">
             No se pudo cargar la información financiera{error ? `: ${error}` : '.'}
           </p>
-          <Button variant="secondary" iconLeft={<Icon name="refresh-cw" size={14} />} onClick={refetch}>
+          <Button
+            variant="secondary"
+            iconLeft={<Icon name="refresh-cw" size={14} />}
+            onClick={refetch}
+          >
             Reintentar
           </Button>
         </div>
@@ -68,7 +72,9 @@ export function FinancePage() {
             </p>
             <p className="text-xs text-muted-foreground mt-1 italic">
               Los valores son estimados basados en precios registrados en cada módulo.
-              {activeFacility && tabIsScoped && ' Los registros sin sede asignada solo cuentan en el consolidado.'}
+              {activeFacility &&
+                tabIsScoped &&
+                ' Los registros sin sede asignada solo cuentan en el consolidado.'}
             </p>
           </div>
           <ScopeBadge scoped={tabIsScoped} />
@@ -82,8 +88,12 @@ export function FinancePage() {
           </p>
         )}
 
-        <div role="tablist" aria-label="Secciones de finanzas" className="flex gap-1 overflow-x-auto bg-muted p-1 rounded-md">
-          {tabs.map(tab => (
+        <div
+          role="tablist"
+          aria-label="Secciones de finanzas"
+          className="flex gap-1 overflow-x-auto bg-muted p-1 rounded-md"
+        >
+          {tabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
@@ -105,12 +115,12 @@ export function FinancePage() {
           ))}
         </div>
 
-        {activeTab === 'resumen'      && <SummaryTab summary={summary} />}
-        {activeTab === 'historico'    && <StatementsTab />}
+        {activeTab === 'resumen' && <SummaryTab summary={summary} />}
+        {activeTab === 'historico' && <StatementsTab />}
         {activeTab === 'rentabilidad' && <LoteCostsTab />}
-        {activeTab === 'proveedores'  && <SuppliersTab />}
-        {activeTab === 'compras'      && <PurchasesTab />}
-        {activeTab === 'perdidas'     && <LossesTab />}
+        {activeTab === 'proveedores' && <SuppliersTab />}
+        {activeTab === 'compras' && <PurchasesTab />}
+        {activeTab === 'perdidas' && <LossesTab />}
       </div>
     </AppLayout>
   )

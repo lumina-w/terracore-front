@@ -3,7 +3,11 @@ import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import type { LoteProd, SupplyItem, CategoryGroup } from '@/features/produccion/types'
-import { CATEGORY_GROUPS, CATEGORY_GROUP_LABEL, isInCategoryGroup } from '@/features/produccion/types'
+import {
+  CATEGORY_GROUPS,
+  CATEGORY_GROUP_LABEL,
+  isInCategoryGroup,
+} from '@/features/produccion/types'
 import { productTypeFromLabel } from '@/features/produccion/produccionService'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -38,7 +42,9 @@ function getCurrentUserUuid(): string {
     const t = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
     if (!t) return ''
     return JSON.parse(atob(t.split('.')[1])).user_id ?? ''
-  } catch { return '' }
+  } catch {
+    return ''
+  }
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -66,9 +72,15 @@ type ColFilterVal = string | string[] | DateRangeFilter | RangeFilter | null
 type FilterKind = 'text' | 'multi' | 'daterange' | 'range'
 
 type LoteDraft = {
-  id: string; fecha: string; producto: string; cantidad: string
-  unidad: string; supplies: Array<{ name: string; quantity: string; unit: string }>; responsable: string
-  horas: string; notas: string
+  id: string
+  fecha: string
+  producto: string
+  cantidad: string
+  unidad: string
+  supplies: Array<{ name: string; quantity: string; unit: string }>
+  responsable: string
+  horas: string
+  notas: string
 }
 
 type ModalState =
@@ -79,37 +91,92 @@ type ModalState =
   | { kind: 'bulk-delete' }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` })()
-const MONTH_NAMES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
-const DAY_NAMES_ES   = ['Lu','Ma','Mi','Ju','Vi','Sa','Do']
+const TODAY = (() => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+})()
+const MONTH_NAMES_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+]
+const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
 const PRODUCTOS_BASE = [
-  'Leche', 'Huevos', 'Cultivo', 'Carne', 'Queso',
-  'Miel', 'Lana', 'Frutas', 'Hortalizas', 'Café', 'Otro',
+  'Leche',
+  'Huevos',
+  'Cultivo',
+  'Carne',
+  'Queso',
+  'Miel',
+  'Lana',
+  'Frutas',
+  'Hortalizas',
+  'Café',
+  'Otro',
 ]
 
 const UNIDADES_PROD = ['L', 'kg', 'unidades', 'saco', 'caja', 'g', 'ml']
 
 const UNIDAD_DEFAULT: Record<string, string> = {
-  Leche: 'L', Huevos: 'unidades', Cultivo: 'kg', Carne: 'kg',
-  Queso: 'kg', Miel: 'kg', Lana: 'kg', Frutas: 'kg', Hortalizas: 'kg', Café: 'kg',
+  Leche: 'L',
+  Huevos: 'unidades',
+  Cultivo: 'kg',
+  Carne: 'kg',
+  Queso: 'kg',
+  Miel: 'kg',
+  Lana: 'kg',
+  Frutas: 'kg',
+  Hortalizas: 'kg',
+  Café: 'kg',
 }
 
 const PROD_PREFIX: Record<string, string> = {
-  Leche: 'LEC', Huevos: 'HUE', Cultivo: 'CUL', Carne: 'CAR',
-  Queso: 'QUE', Miel: 'MIE', Lana: 'LAN', Frutas: 'FRU',
-  Hortalizas: 'HOR', Café: 'CAF', Otro: 'OTR',
+  Leche: 'LEC',
+  Huevos: 'HUE',
+  Cultivo: 'CUL',
+  Carne: 'CAR',
+  Queso: 'QUE',
+  Miel: 'MIE',
+  Lana: 'LAN',
+  Frutas: 'FRU',
+  Hortalizas: 'HOR',
+  Café: 'CAF',
+  Otro: 'OTR',
 }
 
 // Chart colors — product-specific, cannot be expressed as static Tailwind classes
 const PROD_COLORS: Record<string, string> = {
-  Leche: '#2196F3', Huevos: '#FFC107', Cultivo: '#4CAF50', Carne: '#C62828',
-  Queso: '#F4A752', Miel: '#D97706', Lana: '#A6ACA6', Frutas: '#7E57C2',
-  Hortalizas: '#5C9A78', Café: '#5D4037',
+  Leche: '#2196F3',
+  Huevos: '#FFC107',
+  Cultivo: '#4CAF50',
+  Carne: '#C62828',
+  Queso: '#F4A752',
+  Miel: '#D97706',
+  Lana: '#A6ACA6',
+  Frutas: '#7E57C2',
+  Hortalizas: '#5C9A78',
+  Café: '#5D4037',
 }
 
 const CSV_HEADERS = [
-  'Lote', 'Fecha', 'Producto', 'Cantidad', 'Unidad',
-  'Insumos', 'Responsable', 'Horas', 'Notas',
+  'Lote',
+  'Fecha',
+  'Producto',
+  'Cantidad',
+  'Unidad',
+  'Insumos',
+  'Responsable',
+  'Horas',
+  'Notas',
 ]
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -146,7 +213,10 @@ function buildBuckets(fromISO: string, toISO: string, granularity: 'week' | 'mon
     const iso = cur.toISOString().slice(0, 10)
     const key = granularity === 'week' ? startOfWeekISO(iso) : startOfMonthISO(iso)
     const label = granularity === 'week' ? fmtWeekShort(key) : fmtMonthShort(key)
-    if (!seen.has(key)) { seen.add(key); buckets.push({ key, label }) }
+    if (!seen.has(key)) {
+      seen.add(key)
+      buckets.push({ key, label })
+    }
     cur.setDate(cur.getDate() + 1)
   }
   return buckets
@@ -166,10 +236,11 @@ function fmtFecha(iso: string) {
   return `${d}/${m}/${y}`
 }
 
-
 function fmtQty(v: number) {
   if (!isFinite(v)) return '0'
-  return v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v).toLocaleString('es-CO')
+  return v >= 1000
+    ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k'
+    : Math.round(v).toLocaleString('es-CO')
 }
 
 function csvEscape(v: unknown) {
@@ -179,57 +250,93 @@ function csvEscape(v: unknown) {
 
 function rowsToCSV(rows: LoteProd[]) {
   const head = CSV_HEADERS.join(',')
-  const body = rows.map(r => [
-    r.id, r.fecha, r.producto, r.cantidad, r.unidad,
-    formatSupplies(r.suppliesUsed), r.responsable || '',
-    r.horas != null ? r.horas : '',
-    r.notas || '',
-  ].map(csvEscape).join(',')).join('\n')
+  const body = rows
+    .map((r) =>
+      [
+        r.id,
+        r.fecha,
+        r.producto,
+        r.cantidad,
+        r.unidad,
+        formatSupplies(r.suppliesUsed),
+        r.responsable || '',
+        r.horas != null ? r.horas : '',
+        r.notas || '',
+      ]
+        .map(csvEscape)
+        .join(','),
+    )
+    .join('\n')
   return head + '\n' + body
 }
 
 function parseCSV(text: string): string[][] {
   const rows: string[][] = []
-  let cur: string[] = [], field = '', inQ = false
+  let cur: string[] = [],
+    field = '',
+    inQ = false
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
     if (inQ) {
-      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++ } else inQ = false }
-      else field += c
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"'
+          i++
+        } else inQ = false
+      } else field += c
     } else {
       if (c === '"') inQ = true
-      else if (c === ',') { cur.push(field); field = '' }
-      else if (c === '\n' || c === '\r') {
+      else if (c === ',') {
+        cur.push(field)
+        field = ''
+      } else if (c === '\n' || c === '\r') {
         if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field); rows.push(cur); cur = []; field = ''
+        cur.push(field)
+        rows.push(cur)
+        cur = []
+        field = ''
       } else field += c
     }
   }
-  if (field.length || cur.length) { cur.push(field); rows.push(cur) }
-  return rows.filter(r => r.some(x => x.trim()))
+  if (field.length || cur.length) {
+    cur.push(field)
+    rows.push(cur)
+  }
+  return rows.filter((r) => r.some((x) => x.trim()))
 }
 
 function downloadFile(filename: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
-  document.body.appendChild(a); a.click(); document.body.removeChild(a)
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function formatSupplies(supplies: SupplyItem[]): string {
   if (!supplies || supplies.length === 0) return '—'
-  return supplies.map(s => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
+  return supplies.map((s) => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
 }
 
 // ── BarChart (SVG) ─────────────────────────────────────────────────────────────
-function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
+function BarChart({
+  data,
+  productos,
+  mode = 'stacked',
+  height = 240,
+}: {
   data: BarBucket[]
   productos: string[]
   mode?: 'stacked' | 'lines'
   height?: number
 }) {
-  const W = 760, H = height
-  const PAD_L = 44, PAD_R = 16, PAD_T = 16, PAD_B = 32
+  const W = 760,
+    H = height
+  const PAD_L = 44,
+    PAD_R = 16,
+    PAD_T = 16,
+    PAD_B = 32
   const innerW = W - PAD_L - PAD_R
   const innerH = H - PAD_T - PAD_B
 
@@ -237,7 +344,7 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
   const [hover, setHover] = useState<{ i: number; data: BarBucket } | null>(null)
   const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
-  const max = Math.max(1, ...data.map(d => d.total))
+  const max = Math.max(1, ...data.map((d) => d.total))
   const niceMax = (() => {
     if (max <= 10) return Math.ceil(max)
     const pow = Math.pow(10, Math.floor(Math.log10(max)))
@@ -257,211 +364,407 @@ function BarChart({ data, productos, mode = 'stacked', height = 240 }: {
 
   const xAt = (i: number) => PAD_L + groupW * i + groupW / 2
   const yAt = (v: number) => PAD_T + innerH * (1 - v / niceMax)
-  const fmt = (v: number) => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v).toString()
+  const fmt = (v: number) =>
+    v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v).toString()
   const labelEvery = n > 24 ? Math.ceil(n / 12) : n > 12 ? 2 : 1
 
   return (
-    <div ref={containerRef} className="relative w-full"
-      onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full" style={{ height }}>
+    <div
+      ref={containerRef}
+      className="relative w-full"
+      onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
+    >
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        className="w-full"
+        style={{ height }}
+      >
         {/* Grid lines */}
         {yTicks.map((t, i) => (
-          <line key={i} x1={PAD_L} x2={W - PAD_R} y1={yAt(t)} y2={yAt(t)}
-            stroke="var(--color-border)" strokeDasharray="2 4" />
+          <line
+            key={i}
+            x1={PAD_L}
+            x2={W - PAD_R}
+            y1={yAt(t)}
+            y2={yAt(t)}
+            stroke="var(--color-border)"
+            strokeDasharray="2 4"
+          />
         ))}
         {/* Y axis labels */}
         {yTicks.map((t, i) => (
-          <text key={i} x={PAD_L - 8} y={yAt(t)} textAnchor="end" dominantBaseline="middle"
-            fontSize={10.5} fill="var(--color-muted-foreground)" fontFamily="var(--font-sans)">
+          <text
+            key={i}
+            x={PAD_L - 8}
+            y={yAt(t)}
+            textAnchor="end"
+            dominantBaseline="middle"
+            fontSize={10.5}
+            fill="var(--color-muted-foreground)"
+            fontFamily="var(--font-sans)"
+          >
             {fmt(t)}
           </text>
         ))}
         {/* X axis labels */}
-        {data.map((d, i) => i % labelEvery === 0 && (
-          <text key={i} x={xAt(i)} y={H - PAD_B + 16} textAnchor="middle"
-            fontSize={10.5} fill="var(--color-muted-foreground)" fontFamily="var(--font-sans)">
-            {d.label}
-          </text>
-        ))}
+        {data.map(
+          (d, i) =>
+            i % labelEvery === 0 && (
+              <text
+                key={i}
+                x={xAt(i)}
+                y={H - PAD_B + 16}
+                textAnchor="middle"
+                fontSize={10.5}
+                fill="var(--color-muted-foreground)"
+                fontFamily="var(--font-sans)"
+              >
+                {d.label}
+              </text>
+            ),
+        )}
 
         {/* Stacked bars */}
-        {mode === 'stacked' && data.map((d, i) => {
-          let acc = 0
-          const x = xAt(i) - barW / 2
-          return (
-            <g key={i}
-              style={{ opacity: hover && hover.i !== i ? 0.3 : 1, transition: 'opacity 180ms ease' }}
-              onMouseEnter={(e) => { setHover({ i, data: d }); setMousePos({ x: e.clientX, y: e.clientY }) }}
-              onMouseLeave={() => setHover(null)}>
-              {productos.map(p => {
-                const v = d.segments[p] || 0
-                if (v <= 0) return null
-                const y = yAt(acc + v)
-                const h = Math.max(0, yAt(acc) - yAt(acc + v))
-                acc += v
-                return <rect key={p} x={x} y={y} width={barW} height={h} fill={prodColorFor(p)} rx={1} />
-              })}
-              <rect x={xAt(i) - groupW / 2} y={PAD_T} width={groupW} height={innerH} fill="transparent" />
-            </g>
-          )
-        })}
+        {mode === 'stacked' &&
+          data.map((d, i) => {
+            let acc = 0
+            const x = xAt(i) - barW / 2
+            return (
+              <g
+                key={i}
+                style={{
+                  opacity: hover && hover.i !== i ? 0.3 : 1,
+                  transition: 'opacity 180ms ease',
+                }}
+                onMouseEnter={(e) => {
+                  setHover({ i, data: d })
+                  setMousePos({ x: e.clientX, y: e.clientY })
+                }}
+                onMouseLeave={() => setHover(null)}
+              >
+                {productos.map((p) => {
+                  const v = d.segments[p] || 0
+                  if (v <= 0) return null
+                  const y = yAt(acc + v)
+                  const h = Math.max(0, yAt(acc) - yAt(acc + v))
+                  acc += v
+                  return (
+                    <rect
+                      key={p}
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={h}
+                      fill={prodColorFor(p)}
+                      rx={1}
+                    />
+                  )
+                })}
+                <rect
+                  x={xAt(i) - groupW / 2}
+                  y={PAD_T}
+                  width={groupW}
+                  height={innerH}
+                  fill="transparent"
+                />
+              </g>
+            )
+          })}
 
         {/* Lines per product */}
-        {mode === 'lines' && productos.map(p => {
-          const pts = data.map((d, i) => `${xAt(i)},${yAt(d.segments[p] || 0)}`).join(' ')
-          return (
-            <g key={p}>
-              <polyline fill="none" stroke={prodColorFor(p)} strokeWidth={2}
-                strokeLinejoin="round" strokeLinecap="round" points={pts} />
-              {data.map((d, i) => (
-                <circle key={i} cx={xAt(i)} cy={yAt(d.segments[p] || 0)} r={2.6} fill={prodColorFor(p)} />
-              ))}
-            </g>
-          )
-        })}
+        {mode === 'lines' &&
+          productos.map((p) => {
+            const pts = data.map((d, i) => `${xAt(i)},${yAt(d.segments[p] || 0)}`).join(' ')
+            return (
+              <g key={p}>
+                <polyline
+                  fill="none"
+                  stroke={prodColorFor(p)}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  points={pts}
+                />
+                {data.map((d, i) => (
+                  <circle
+                    key={i}
+                    cx={xAt(i)}
+                    cy={yAt(d.segments[p] || 0)}
+                    r={2.6}
+                    fill={prodColorFor(p)}
+                  />
+                ))}
+              </g>
+            )
+          })}
 
         {/* Total trend line over stacked bars */}
         {mode === 'stacked' && n > 1 && (
           <g>
-            <polyline fill="none" stroke="var(--color-primary)" strokeOpacity={0.55} strokeWidth={2}
-              points={data.map((d, i) => `${xAt(i)},${yAt(d.total)}`).join(' ')} />
+            <polyline
+              fill="none"
+              stroke="var(--color-primary)"
+              strokeOpacity={0.55}
+              strokeWidth={2}
+              points={data.map((d, i) => `${xAt(i)},${yAt(d.total)}`).join(' ')}
+            />
             {data.map((d, i) => (
-              <circle key={i} cx={xAt(i)} cy={yAt(d.total)} r={3}
-                fill="var(--color-card)" stroke="var(--color-primary)" strokeWidth={2} />
+              <circle
+                key={i}
+                cx={xAt(i)}
+                cy={yAt(d.total)}
+                r={3}
+                fill="var(--color-card)"
+                stroke="var(--color-primary)"
+                strokeWidth={2}
+              />
             ))}
           </g>
         )}
-
       </svg>
 
       {/* Hover tooltip — portal to body, follows mouse cursor directly */}
-      {hover && createPortal(
-        (() => {
-          const tipW = 170
-          const activeProds = productos.filter(p => (hover.data.segments[p] || 0) > 0)
-          const tipH = 20 + activeProds.length * 16 + 22
-          const left = mousePos.x + 14 + tipW > window.innerWidth ? mousePos.x - tipW - 14 : mousePos.x + 14
-          const top = mousePos.y - tipH / 2
-          return (
-            <div style={{
-              position: 'fixed',
-              left,
-              top,
-              width: tipW,
-              pointerEvents: 'none',
-              zIndex: 9999,
-              background: '#0F3D2A',
-              borderRadius: 6,
-              padding: '8px 10px 10px',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
-            }}>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: '#fff', marginBottom: 6, fontFamily: 'var(--font-sans)' }}>
-                {hover.data.label}
-              </div>
-              {activeProds.map(p => (
-                <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                  <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 1.5, background: prodColorFor(p), flexShrink: 0 }} />
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)', flex: 1, fontFamily: 'var(--font-sans)' }}>{p}</span>
-                  <span style={{ fontSize: 11, color: '#fff', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{fmt(hover.data.segments[p] || 0)}</span>
+      {hover &&
+        createPortal(
+          (() => {
+            const tipW = 170
+            const activeProds = productos.filter((p) => (hover.data.segments[p] || 0) > 0)
+            const tipH = 20 + activeProds.length * 16 + 22
+            const left =
+              mousePos.x + 14 + tipW > window.innerWidth ? mousePos.x - tipW - 14 : mousePos.x + 14
+            const top = mousePos.y - tipH / 2
+            return (
+              <div
+                style={{
+                  position: 'fixed',
+                  left,
+                  top,
+                  width: tipW,
+                  pointerEvents: 'none',
+                  zIndex: 9999,
+                  background: '#0F3D2A',
+                  borderRadius: 6,
+                  padding: '8px 10px 10px',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: '#fff',
+                    marginBottom: 6,
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                >
+                  {hover.data.label}
                 </div>
-              ))}
-              <div style={{ borderTop: '1px solid rgba(255,255,255,0.18)', marginTop: 6, paddingTop: 6, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)', fontFamily: 'var(--font-sans)' }}>Total</span>
-                <span style={{ fontSize: 11.5, color: '#fff', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>{fmt(hover.data.total)}</span>
+                {activeProds.map((p) => (
+                  <div
+                    key={p}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 8,
+                        height: 8,
+                        borderRadius: 1.5,
+                        background: prodColorFor(p),
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: 'rgba(255,255,255,0.9)',
+                        flex: 1,
+                        fontFamily: 'var(--font-sans)',
+                      }}
+                    >
+                      {p}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: '#fff',
+                        fontWeight: 600,
+                        fontFamily: 'var(--font-sans)',
+                      }}
+                    >
+                      {fmt(hover.data.segments[p] || 0)}
+                    </span>
+                  </div>
+                ))}
+                <div
+                  style={{
+                    borderTop: '1px solid rgba(255,255,255,0.18)',
+                    marginTop: 6,
+                    paddingTop: 6,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: 'rgba(255,255,255,0.9)',
+                      fontFamily: 'var(--font-sans)',
+                    }}
+                  >
+                    Total
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontFamily: 'var(--font-sans)',
+                    }}
+                  >
+                    {fmt(hover.data.total)}
+                  </span>
+                </div>
               </div>
-            </div>
-          )
-        })(),
-        document.body
-      )}
+            )
+          })(),
+          document.body,
+        )}
     </div>
   )
 }
 
 // ── DonutChart (SVG) ───────────────────────────────────────────────────────────
-function DonutChart({ data, totalLabel = 'UNIDADES', stack = false }: { data: DonutSlice[]; totalLabel?: string; stack?: boolean }) {
+function DonutChart({
+  data,
+  totalLabel = 'UNIDADES',
+  stack = false,
+}: {
+  data: DonutSlice[]
+  totalLabel?: string
+  stack?: boolean
+}) {
   const [hoveredI, setHoveredI] = useState<number | null>(null)
-  const size = 168, cx = size / 2, cy = size / 2, r = 64, r2 = 44
+  const size = 168,
+    cx = size / 2,
+    cy = size / 2,
+    r = 64,
+    r2 = 44
   const total = data.reduce((s, d) => s + d.value, 0) || 1
-  const fmt = (v: number) => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString()
+  const fmt = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString())
 
   const arc = (startA: number, endA: number) => {
     const [x1, y1] = [cx + r * Math.cos(startA), cy + r * Math.sin(startA)]
-    const [x2, y2] = [cx + r * Math.cos(endA),   cy + r * Math.sin(endA)]
-    const [x3, y3] = [cx + r2 * Math.cos(endA),  cy + r2 * Math.sin(endA)]
-    const [x4, y4] = [cx + r2 * Math.cos(startA),cy + r2 * Math.sin(startA)]
+    const [x2, y2] = [cx + r * Math.cos(endA), cy + r * Math.sin(endA)]
+    const [x3, y3] = [cx + r2 * Math.cos(endA), cy + r2 * Math.sin(endA)]
+    const [x4, y4] = [cx + r2 * Math.cos(startA), cy + r2 * Math.sin(startA)]
     const large = endA - startA > Math.PI ? 1 : 0
     return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r2} ${r2} 0 ${large} 0 ${x4} ${y4} Z`
   }
 
   let acc = 0
-  const sliceData = data.map((d, i) => {
-    if (d.value <= 0) return null
-    const start = (acc / total) * Math.PI * 2 - Math.PI / 2
-    acc += d.value
-    const end = (acc / total) * Math.PI * 2 - Math.PI / 2
-    if (end - start < 0.001) return null
-    const midA = (start + end) / 2
-    return { i, d, midA, path: arc(start, end) }
-  }).filter(Boolean) as Array<{ i: number; d: DonutSlice; midA: number; path: string }>
+  const sliceData = data
+    .map((d, i) => {
+      if (d.value <= 0) return null
+      const start = (acc / total) * Math.PI * 2 - Math.PI / 2
+      acc += d.value
+      const end = (acc / total) * Math.PI * 2 - Math.PI / 2
+      if (end - start < 0.001) return null
+      const midA = (start + end) / 2
+      return { i, d, midA, path: arc(start, end) }
+    })
+    .filter(Boolean) as Array<{ i: number; d: DonutSlice; midA: number; path: string }>
 
   const hovered = hoveredI !== null ? data[hoveredI] : null
 
   return (
     <div className={stack ? 'flex flex-col gap-2 mt-1' : 'grid grid-cols-2 gap-4 mt-1'}>
       <div className={cn('w-full mx-auto', stack ? 'max-w-[240px]' : 'max-w-[280px]')}>
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
-        {data.length === 0
-          ? <circle cx={cx} cy={cy} r={(r + r2) / 2} fill="none" stroke="var(--color-border)" strokeWidth={r - r2} />
-          : sliceData.map(({ i, d, midA, path }) => (
-            <path
-              key={i}
-              d={path}
-              fill={prodColorFor(d.label)}
-              onMouseEnter={() => setHoveredI(i)}
-              onMouseLeave={() => setHoveredI(null)}
-              style={{
-                opacity: hoveredI !== null && hoveredI !== i ? 0.3 : 1,
-                transform: hoveredI === i
-                  ? `translate(${(Math.cos(midA) * 5).toFixed(2)}px, ${(Math.sin(midA) * 5).toFixed(2)}px)`
-                  : 'none',
-                transition: 'opacity 180ms ease, transform 180ms ease',
-                cursor: 'default',
-              }}
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
+          {data.length === 0 ? (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={(r + r2) / 2}
+              fill="none"
+              stroke="var(--color-border)"
+              strokeWidth={r - r2}
             />
-          ))
-        }
-        <g textAnchor="middle" style={{ pointerEvents: 'none' }}>
-          {hovered ? (
-            <>
-              <text x={cx} y={cy - 4} fontSize={20} fontWeight="700" fill="var(--color-foreground)"
-                fontFamily="var(--font-sans)">
-                {fmt(hovered.value)}
-              </text>
-              <text x={cx} y={cy + 14} fontSize={9.5} fill="var(--color-muted-foreground)"
-                fontFamily="var(--font-sans)">
-                {hovered.label.length > 10 ? hovered.label.slice(0, 9) + '…' : hovered.label}
-              </text>
-            </>
           ) : (
-            <>
-              <text x={cx} y={cy - 4} fontSize={22} fontWeight="700" fill="var(--color-foreground)"
-                fontFamily="var(--font-sans)">
-                {fmt(data.reduce((s, d) => s + d.value, 0))}
-              </text>
-              <text x={cx} y={cy + 14} fontSize={10} fill="var(--color-muted-foreground)"
-                fontFamily="var(--font-sans)">
-                {totalLabel}
-              </text>
-            </>
+            sliceData.map(({ i, d, midA, path }) => (
+              <path
+                key={i}
+                d={path}
+                fill={prodColorFor(d.label)}
+                onMouseEnter={() => setHoveredI(i)}
+                onMouseLeave={() => setHoveredI(null)}
+                style={{
+                  opacity: hoveredI !== null && hoveredI !== i ? 0.3 : 1,
+                  transform:
+                    hoveredI === i
+                      ? `translate(${(Math.cos(midA) * 5).toFixed(2)}px, ${(Math.sin(midA) * 5).toFixed(2)}px)`
+                      : 'none',
+                  transition: 'opacity 180ms ease, transform 180ms ease',
+                  cursor: 'default',
+                }}
+              />
+            ))
           )}
-        </g>
-      </svg>
+          <g textAnchor="middle" style={{ pointerEvents: 'none' }}>
+            {hovered ? (
+              <>
+                <text
+                  x={cx}
+                  y={cy - 4}
+                  fontSize={20}
+                  fontWeight="700"
+                  fill="var(--color-foreground)"
+                  fontFamily="var(--font-sans)"
+                >
+                  {fmt(hovered.value)}
+                </text>
+                <text
+                  x={cx}
+                  y={cy + 14}
+                  fontSize={9.5}
+                  fill="var(--color-muted-foreground)"
+                  fontFamily="var(--font-sans)"
+                >
+                  {hovered.label.length > 10 ? hovered.label.slice(0, 9) + '…' : hovered.label}
+                </text>
+              </>
+            ) : (
+              <>
+                <text
+                  x={cx}
+                  y={cy - 4}
+                  fontSize={22}
+                  fontWeight="700"
+                  fill="var(--color-foreground)"
+                  fontFamily="var(--font-sans)"
+                >
+                  {fmt(data.reduce((s, d) => s + d.value, 0))}
+                </text>
+                <text
+                  x={cx}
+                  y={cy + 14}
+                  fontSize={10}
+                  fill="var(--color-muted-foreground)"
+                  fontFamily="var(--font-sans)"
+                >
+                  {totalLabel}
+                </text>
+              </>
+            )}
+          </g>
+        </svg>
       </div>
       <div className="flex flex-col gap-1.5 min-w-0">
-        {data.length === 0
-          ? <span className="text-sm text-muted-foreground">Sin datos en el período.</span>
-          : data.map((d, i) => (
+        {data.length === 0 ? (
+          <span className="text-sm text-muted-foreground">Sin datos en el período.</span>
+        ) : (
+          data.map((d, i) => (
             <div
               key={d.label}
               className="flex items-center gap-2 text-[12.5px] text-foreground cursor-default"
@@ -472,14 +775,18 @@ function DonutChart({ data, totalLabel = 'UNIDADES', stack = false }: { data: Do
               onMouseEnter={() => setHoveredI(i)}
               onMouseLeave={() => setHoveredI(null)}
             >
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(d.label) }} />
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ background: prodColorFor(d.label) }}
+              />
               <span className="flex-1 min-w-0 truncate">{d.label}</span>
               <span className="font-semibold tabular-nums">{fmt(d.value)}</span>
               <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
                 {Math.round((d.value / total) * 100)}%
               </span>
             </div>
-          ))}
+          ))
+        )}
       </div>
     </div>
   )
@@ -487,7 +794,7 @@ function DonutChart({ data, totalLabel = 'UNIDADES', stack = false }: { data: Do
 
 // ── MesVsMes ───────────────────────────────────────────────────────────────────
 function MesVsMes({ rows }: { rows: MvmRow[] }) {
-  const fmt = (v: number) => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString()
+  const fmt = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString())
   return (
     <div className="mt-4 border-t border-border pt-3.5">
       <div className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground font-semibold px-1 pb-2">
@@ -499,20 +806,34 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
       {rows.length === 0 && (
         <p className="text-sm text-muted-foreground py-4">Sin datos para comparar.</p>
       )}
-      {rows.map(r => {
-        const deltaClass = r.delta > 0.5 ? 'text-success-foreground' : r.delta < -0.5 ? 'text-destructive-900' : 'text-muted-foreground'
+      {rows.map((r) => {
+        const deltaClass =
+          r.delta > 0.5
+            ? 'text-success-foreground'
+            : r.delta < -0.5
+              ? 'text-destructive-900'
+              : 'text-muted-foreground'
         const sign = r.delta > 0 ? '+' : ''
         return (
-          <div key={r.producto}
-            className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] items-center text-[13px] px-1 py-2 border-t border-border tabular-nums">
+          <div
+            key={r.producto}
+            className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] items-center text-[13px] px-1 py-2 border-t border-border tabular-nums"
+          >
             <div className="flex items-center gap-2 font-medium text-foreground">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(r.producto) }} />
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ background: prodColorFor(r.producto) }}
+              />
               {r.producto}
             </div>
             <div className="text-right text-muted-foreground">{fmt(r.anterior)}</div>
             <div className="text-right text-foreground">{fmt(r.actual)}</div>
             <div className={cn('text-right font-semibold text-xs', deltaClass)}>
-              {r.anterior === 0 && r.actual === 0 ? '—' : r.anterior === 0 ? 'Nuevo' : sign + r.delta.toFixed(0) + '%'}
+              {r.anterior === 0 && r.actual === 0
+                ? '—'
+                : r.anterior === 0
+                  ? 'Nuevo'
+                  : sign + r.delta.toFixed(0) + '%'}
             </div>
           </div>
         )
@@ -544,7 +865,10 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
     <div>
       <div
         ref={ref}
-        className={cn('overflow-hidden transition-[max-height] duration-300 ease-in-out', expanded ? 'max-h-[600px]' : 'max-h-[3em]')}
+        className={cn(
+          'overflow-hidden transition-[max-height] duration-300 ease-in-out',
+          expanded ? 'max-h-[600px]' : 'max-h-[3em]',
+        )}
       >
         {supplies.map((s, i) => (
           <span key={i} className="text-xs text-muted-foreground">
@@ -557,8 +881,11 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
         ))}
       </div>
       {(overflows || expanded) && (
-        <button type="button" onClick={() => setExpanded(e => !e)}
-          className="text-xs text-primary hover:underline mt-0.5 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="text-xs text-primary hover:underline mt-0.5 cursor-pointer"
+        >
           {expanded ? 'Ver menos' : 'Ver más'}
         </button>
       )}
@@ -584,25 +911,43 @@ function ProductoPill({ value }: { value: string }) {
 }
 
 // ── PeriodBar ──────────────────────────────────────────────────────────────────
-function PeriodBar({ period, setPeriod, customFrom, customTo, setCustomFrom, setCustomTo }: {
-  period: string; setPeriod: (p: string) => void
-  customFrom: string; customTo: string
-  setCustomFrom: (v: string) => void; setCustomTo: (v: string) => void
+function PeriodBar({
+  period,
+  setPeriod,
+  customFrom,
+  customTo,
+  setCustomFrom,
+  setCustomTo,
+}: {
+  period: string
+  setPeriod: (p: string) => void
+  customFrom: string
+  customTo: string
+  setCustomFrom: (v: string) => void
+  setCustomTo: (v: string) => void
 }) {
   const opts = [
-    { id: '7d', label: '7d' }, { id: '30d', label: '30d' },
-    { id: '90d', label: '90d' }, { id: 'year', label: 'Año' },
+    { id: '7d', label: '7d' },
+    { id: '30d', label: '30d' },
+    { id: '90d', label: '90d' },
+    { id: 'year', label: 'Año' },
     { id: 'custom', label: 'Personalizado' },
   ]
   return (
     <div className="flex items-center gap-3 flex-wrap">
       <div className="inline-flex border border-border rounded-lg p-[3px] bg-muted gap-[2px]">
-        {opts.map(o => (
-          <button key={o.id} type="button" onClick={() => setPeriod(o.id)}
+        {opts.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => setPeriod(o.id)}
             className={cn(
               'text-sm font-medium px-3 py-1.5 rounded-md cursor-pointer transition-[background-color,color] duration-[120ms]',
-              period === o.id ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground',
-            )}>
+              period === o.id
+                ? 'bg-card text-foreground font-semibold shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
             {o.label}
           </button>
         ))}
@@ -618,32 +963,52 @@ function PeriodBar({ period, setPeriod, customFrom, customTo, setCustomFrom, set
   )
 }
 
-
 // ── CustomSelect ───────────────────────────────────────────────────────────────
-function CustomSelect({ value, onChange, options, placeholder, searchable, className }: {
-  value: string; onChange: (v: string) => void
+function CustomSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  searchable,
+  className,
+}: {
+  value: string
+  onChange: (v: string) => void
   options: Array<{ label: string; value: string; sub?: string }>
-  placeholder?: string; searchable?: boolean; className?: string
+  placeholder?: string
+  searchable?: boolean
+  className?: string
 }) {
-  const [open, setOpen]     = useState(false)
+  const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const triggerRef          = useRef<HTMLButtonElement>(null)
-  const [rect, setRect]     = useState<DOMRect | null>(null)
-  const selected = options.find(o => o.value === value)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const selected = options.find((o) => o.value === value)
 
   useEffect(() => {
-    if (!open) { setSearch(''); return }
+    if (!open) {
+      setSearch('')
+      return
+    }
     const close = (e: MouseEvent) => {
-      if (!(e.target as Element)?.closest('[data-csel-drop]') && !(e.target as Element)?.closest('[data-csel-trigger]'))
+      if (
+        !(e.target as Element)?.closest('[data-csel-drop]') &&
+        !(e.target as Element)?.closest('[data-csel-trigger]')
+      )
         setOpen(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const filtered = searchable && search.trim()
-    ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()) || (o.sub ?? '').toLowerCase().includes(search.toLowerCase()))
-    : options
+  const filtered =
+    searchable && search.trim()
+      ? options.filter(
+          (o) =>
+            o.label.toLowerCase().includes(search.toLowerCase()) ||
+            (o.sub ?? '').toLowerCase().includes(search.toLowerCase()),
+        )
+      : options
 
   return (
     <div className="relative w-full">
@@ -653,7 +1018,7 @@ function CustomSelect({ value, onChange, options, placeholder, searchable, class
         data-csel-trigger=""
         onClick={() => {
           setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-          setOpen(o => !o)
+          setOpen((o) => !o)
         }}
         className={cn(
           'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
@@ -665,83 +1030,135 @@ function CustomSelect({ value, onChange, options, placeholder, searchable, class
         <span className={cn('truncate', selected ? 'text-foreground' : 'text-muted-foreground')}>
           {selected?.label ?? placeholder ?? '—'}
         </span>
-        <Icon name="chevron-down" size={14} className={cn('text-muted-foreground shrink-0 transition-transform duration-200', open && 'rotate-180')} />
-      </button>
-      {open && rect && createPortal(
-        <div
-          data-csel-drop=""
-          style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 200), zIndex: 9999 }}
-          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up flex flex-col"
-        >
-          {searchable && (
-            <div className="px-2 pt-2 pb-1 border-b border-border">
-              <input
-                autoFocus
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar…"
-                className="w-full h-7 px-2 text-xs border border-border rounded focus:outline-none focus:border-primary bg-muted"
-              />
-            </div>
+        <Icon
+          name="chevron-down"
+          size={14}
+          className={cn(
+            'text-muted-foreground shrink-0 transition-transform duration-200',
+            open && 'rotate-180',
           )}
-          <div className="max-h-52 overflow-y-auto">
-            {filtered.length === 0 && (
-              <p className="px-3 py-4 text-xs text-muted-foreground italic text-center">Sin resultados</p>
+        />
+      </button>
+      {open &&
+        rect &&
+        createPortal(
+          <div
+            data-csel-drop=""
+            style={{
+              position: 'fixed',
+              top: rect.bottom + 4,
+              left: rect.left,
+              width: Math.max(rect.width, 200),
+              zIndex: 9999,
+            }}
+            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up flex flex-col"
+          >
+            {searchable && (
+              <div className="px-2 pt-2 pb-1 border-b border-border">
+                <input
+                  autoFocus
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar…"
+                  className="w-full h-7 px-2 text-xs border border-border rounded focus:outline-none focus:border-primary bg-muted"
+                />
+              </div>
             )}
-            {filtered.map(o => (
-              <button
-                key={o.value}
-                type="button"
-                onMouseDown={() => { onChange(o.value); setOpen(false) }}
-                className={cn(
-                  'w-full px-3 py-2 text-sm text-left cursor-pointer transition-colors duration-[100ms] flex items-center justify-between gap-2',
-                  o.value === value ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground hover:bg-muted',
-                )}
-              >
-                <span className="truncate">{o.label}</span>
-                {o.sub && <span className="text-xs text-muted-foreground shrink-0">{o.sub}</span>}
-              </button>
-            ))}
-          </div>
-        </div>,
-        document.body,
-      )}
+            <div className="max-h-52 overflow-y-auto">
+              {filtered.length === 0 && (
+                <p className="px-3 py-4 text-xs text-muted-foreground italic text-center">
+                  Sin resultados
+                </p>
+              )}
+              {filtered.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  onMouseDown={() => {
+                    onChange(o.value)
+                    setOpen(false)
+                  }}
+                  className={cn(
+                    'w-full px-3 py-2 text-sm text-left cursor-pointer transition-colors duration-[100ms] flex items-center justify-between gap-2',
+                    o.value === value
+                      ? 'bg-primary/10 text-primary font-semibold'
+                      : 'text-foreground hover:bg-muted',
+                  )}
+                >
+                  <span className="truncate">{o.label}</span>
+                  {o.sub && <span className="text-xs text-muted-foreground shrink-0">{o.sub}</span>}
+                </button>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
 
 // ── DatePickerInput ────────────────────────────────────────────────────────────
-function DatePickerInput({ value, onChange, max, className }: { value: string; onChange: (v: string) => void; max?: string; className?: string }) {
-  const [open, setOpen]     = useState(false)
-  const triggerRef          = useRef<HTMLButtonElement>(null)
-  const [rect, setRect]     = useState<DOMRect | null>(null)
-  const parsed              = value ? new Date(value + 'T12:00:00') : null
-  const today               = new Date()
-  const [viewYear, setVY]   = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setVM]  = useState(parsed?.getMonth() ?? today.getMonth())
+function DatePickerInput({
+  value,
+  onChange,
+  max,
+  className,
+}: {
+  value: string
+  onChange: (v: string) => void
+  max?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const parsed = value ? new Date(value + 'T12:00:00') : null
+  const today = new Date()
+  const [viewYear, setVY] = useState(parsed?.getFullYear() ?? today.getFullYear())
+  const [viewMonth, setVM] = useState(parsed?.getMonth() ?? today.getMonth())
 
   const openPicker = () => {
     setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) { setVY(parsed.getFullYear()); setVM(parsed.getMonth()) }
+    if (parsed) {
+      setVY(parsed.getFullYear())
+      setVM(parsed.getMonth())
+    }
     setOpen(true)
   }
 
   useEffect(() => {
     if (!open) return
     const close = (e: MouseEvent) => {
-      if (!(e.target as Element)?.closest('[data-dp-drop]') && !(e.target as Element)?.closest('[data-dp-trigger]'))
+      if (
+        !(e.target as Element)?.closest('[data-dp-drop]') &&
+        !(e.target as Element)?.closest('[data-dp-trigger]')
+      )
         setOpen(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const canGoNext  = !max || viewYear < parseInt(max.slice(0, 4)) || (viewYear === parseInt(max.slice(0, 4)) && viewMonth < parseInt(max.slice(5, 7)) - 1)
-  const prevMonth  = () => viewMonth === 0 ? (setVY(y => y - 1), setVM(11)) : setVM(m => m - 1)
-  const nextMonth  = () => { if (!canGoNext) return; if (viewMonth === 11) { setVY(y => y + 1); setVM(0) } else { setVM(m => m + 1) } }
-  const firstDow   = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
+  const canGoNext =
+    !max ||
+    viewYear < parseInt(max.slice(0, 4)) ||
+    (viewYear === parseInt(max.slice(0, 4)) && viewMonth < parseInt(max.slice(5, 7)) - 1)
+  const prevMonth = () => (viewMonth === 0 ? (setVY((y) => y - 1), setVM(11)) : setVM((m) => m - 1))
+  const nextMonth = () => {
+    if (!canGoNext) return
+    if (viewMonth === 11) {
+      setVY((y) => y + 1)
+      setVM(0)
+    } else {
+      setVM((m) => m + 1)
+    }
+  }
+  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
+  const cells: (number | null)[] = [
+    ...Array(firstDow).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ]
 
   const selectDay = (day: number) => {
     const mm = String(viewMonth + 1).padStart(2, '0')
@@ -750,19 +1167,28 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
     setOpen(false)
   }
 
-  const isSelected = (day: number) => parsed?.getFullYear() === viewYear && parsed?.getMonth() === viewMonth && parsed?.getDate() === day
-  const isToday    = (day: number) => today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
+  const isSelected = (day: number) =>
+    parsed?.getFullYear() === viewYear &&
+    parsed?.getMonth() === viewMonth &&
+    parsed?.getDate() === day
+  const isToday = (day: number) =>
+    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
   const isDisabled = (day: number) => {
     if (!max) return false
     const mm = String(viewMonth + 1).padStart(2, '0')
     const dd = String(day).padStart(2, '0')
     return `${viewYear}-${mm}-${dd}` > max
   }
-  const display    = parsed ? `${String(parsed.getDate()).padStart(2,'0')}/${String(parsed.getMonth()+1).padStart(2,'0')}/${parsed.getFullYear()}` : ''
+  const display = parsed
+    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
+    : ''
 
   return (
     <div className="relative">
-      <button type="button" ref={triggerRef} data-dp-trigger=""
+      <button
+        type="button"
+        ref={triggerRef}
+        data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
           'h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
@@ -772,84 +1198,146 @@ function DatePickerInput({ value, onChange, max, className }: { value: string; o
         )}
         style={{ minWidth: 148 }}
       >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>{display || 'DD/MM/AAAA'}</span>
+        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
+          {display || 'DD/MM/AAAA'}
+        </span>
         <Icon name="calendar" size={15} className="text-muted-foreground shrink-0" />
       </button>
-      {open && rect && createPortal(
-        <div data-dp-drop=""
-          style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, width: 280, zIndex: 9999 }}
-          className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-            <button type="button" onClick={prevMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-              <Icon name="chevron-left" size={16} />
-            </button>
-            <span className="text-sm font-semibold text-foreground select-none">
-              {MONTH_NAMES_ES[viewMonth]} {viewYear}
-            </span>
-            <button type="button" onClick={nextMonth} className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
-              <Icon name="chevron-right" size={16} />
-            </button>
-          </div>
-          <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-            {DAY_NAMES_ES.map(d => (
-              <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none">{d}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-            {cells.map((day, i) =>
-              day === null ? <div key={`e-${i}`} /> : (
-                <button key={day} type="button" disabled={isDisabled(day)}
-                  onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                  className={cn(
-                    'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                    isSelected(day) && 'bg-primary text-primary-foreground',
-                    !isSelected(day) && isToday(day) && 'border border-primary text-primary font-semibold',
-                    !isSelected(day) && !isToday(day) && !isDisabled(day) && 'text-foreground hover:bg-muted cursor-pointer',
-                    isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                  )}
+      {open &&
+        rect &&
+        createPortal(
+          <div
+            data-dp-drop=""
+            style={{
+              position: 'fixed',
+              top: rect.bottom + 4,
+              left: rect.left,
+              width: 280,
+              zIndex: 9999,
+            }}
+            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+              <button
+                type="button"
+                onClick={prevMonth}
+                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="chevron-left" size={16} />
+              </button>
+              <span className="text-sm font-semibold text-foreground select-none">
+                {MONTH_NAMES_ES[viewMonth]} {viewYear}
+              </span>
+              <button
+                type="button"
+                onClick={nextMonth}
+                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+              >
+                <Icon name="chevron-right" size={16} />
+              </button>
+            </div>
+            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
+              {DAY_NAMES_ES.map((d) => (
+                <div
+                  key={d}
+                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
                 >
-                  {day}
-                </button>
-              )
-            )}
-          </div>
-        </div>,
-        document.body,
-      )}
+                  {d}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
+              {cells.map((day, i) =>
+                day === null ? (
+                  <div key={`e-${i}`} />
+                ) : (
+                  <button
+                    key={day}
+                    type="button"
+                    disabled={isDisabled(day)}
+                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
+                    className={cn(
+                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
+                      isSelected(day) && 'bg-primary text-primary-foreground',
+                      !isSelected(day) &&
+                        isToday(day) &&
+                        'border border-primary text-primary font-semibold',
+                      !isSelected(day) &&
+                        !isToday(day) &&
+                        !isDisabled(day) &&
+                        'text-foreground hover:bg-muted cursor-pointer',
+                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
+                    )}
+                  >
+                    {day}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
 
 // ── FilterPopover ──────────────────────────────────────────────────────────────
-const inputCls = 'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]'
+const inputCls =
+  'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]'
 
-function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose, rect }: {
-  colLabel: string; kind: FilterKind; options?: string[]
-  value: ColFilterVal; onChange: (v: ColFilterVal) => void; onClose: () => void
+function FilterPopover({
+  colLabel,
+  kind,
+  options = [],
+  value,
+  onChange,
+  onClose,
+  rect,
+}: {
+  colLabel: string
+  kind: FilterKind
+  options?: string[]
+  value: ColFilterVal
+  onChange: (v: ColFilterVal) => void
+  onClose: () => void
   rect: DOMRect
 }) {
   const pos = { top: rect.bottom + 6, left: rect.left }
   const foot = (onClear: () => void) => (
     <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button onClick={onClear} className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+      <button
+        onClick={onClear}
+        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
+      >
         Limpiar
       </button>
-      <button onClick={onClose} className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer">
+      <button
+        onClick={onClose}
+        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
+      >
         Listo
       </button>
     </div>
   )
-  const box = 'fixed z-[200] min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
-  const ttl = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+  const box =
+    'fixed z-[200] min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
+  const ttl =
+    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
 
-  if (kind === 'text') return (
-    <div className={box} style={pos}>
-      <p className={ttl}>Contiene</p>
-      <input autoFocus placeholder="Filtrar…" value={(value as string) || ''}
-        onChange={e => onChange(e.target.value)} className={inputCls} />
-      {foot(() => onChange(''))}
-    </div>
-  )
+  if (kind === 'text')
+    return (
+      <div className={box} style={pos}>
+        <p className={ttl}>Contiene</p>
+        <input
+          autoFocus
+          placeholder="Filtrar…"
+          value={(value as string) || ''}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputCls}
+        />
+        {foot(() => onChange(''))}
+      </div>
+    )
 
   if (kind === 'range') {
     const v = (value as RangeFilter) || { min: '', max: '' }
@@ -857,10 +1345,22 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
       <div className={box} style={pos}>
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
-          <input type="text" inputMode="numeric" placeholder="Mín" value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={e => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })} className={inputCls} />
-          <input type="text" inputMode="numeric" placeholder="Máx" value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={e => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })} className={inputCls} />
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="Mín"
+            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
+            onChange={(e) => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            className={inputCls}
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="Máx"
+            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
+            onChange={(e) => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            className={inputCls}
+          />
         </div>
         {foot(() => onChange({ min: '', max: '' }))}
       </div>
@@ -875,11 +1375,19 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput value={v.from} onChange={val => onChange({ ...v, from: val })} max={TODAY} />
+            <DatePickerInput
+              value={v.from}
+              onChange={(val) => onChange({ ...v, from: val })}
+              max={TODAY}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput value={v.to} onChange={val => onChange({ ...v, to: val })} max={TODAY} />
+            <DatePickerInput
+              value={v.to}
+              onChange={(val) => onChange({ ...v, to: val })}
+              max={TODAY}
+            />
           </div>
         </div>
         {foot(() => onChange({ from: '', to: '' }))}
@@ -889,14 +1397,20 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
 
   // multi
   const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) => onChange(sel.includes(opt) ? sel.filter(s => s !== opt) : [...sel, opt])
+  const toggle = (opt: string) =>
+    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
   return (
     <div className={box} style={pos}>
       <p className={ttl}>{colLabel}</p>
       <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map(opt => (
-          <Checkbox key={opt} checked={sel.includes(opt)} onCheckedChange={() => toggle(opt)}
-            label={opt} className="px-2 py-1.5 rounded-md hover:bg-muted" />
+        {options.map((opt) => (
+          <Checkbox
+            key={opt}
+            checked={sel.includes(opt)}
+            onCheckedChange={() => toggle(opt)}
+            label={opt}
+            className="px-2 py-1.5 rounded-md hover:bg-muted"
+          />
         ))}
       </div>
       {foot(() => onChange([]))}
@@ -906,15 +1420,36 @@ function FilterPopover({ colLabel, kind, options = [], value, onChange, onClose,
 
 // ── ThSortable ─────────────────────────────────────────────────────────────────
 interface ThSortableProps {
-  col: string; label: string
-  sortKey: string | null; sortDir: 'asc' | 'desc'; onSort: (k: string) => void
-  filterKind?: FilterKind; filterOpts?: string[]
-  filterValue: ColFilterVal; onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null; setOpenFilter: (k: string | null) => void
-  numeric?: boolean; className?: string
+  col: string
+  label: string
+  sortKey: string | null
+  sortDir: 'asc' | 'desc'
+  onSort: (k: string) => void
+  filterKind?: FilterKind
+  filterOpts?: string[]
+  filterValue: ColFilterVal
+  onFilterChange: (col: string, v: ColFilterVal) => void
+  openFilter: string | null
+  setOpenFilter: (k: string | null) => void
+  numeric?: boolean
+  className?: string
 }
 
-function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOpts, filterValue, onFilterChange, openFilter, setOpenFilter, numeric, className }: ThSortableProps) {
+function ThSortable({
+  col,
+  label,
+  sortKey,
+  sortDir,
+  onSort,
+  filterKind,
+  filterOpts,
+  filterValue,
+  onFilterChange,
+  openFilter,
+  setOpenFilter,
+  numeric,
+  className,
+}: ThSortableProps) {
   const isActive = sortKey === col
   const open = openFilter === col
   const filterBtnRef = useRef<HTMLButtonElement>(null)
@@ -926,21 +1461,33 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
     }
   }, [open])
 
-  const hasFilter = filterKind && (
-    (filterKind === 'text' && !!filterValue) ||
-    (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-    (filterKind === 'daterange' && filterValue != null && ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)) ||
-    (filterKind === 'range' && filterValue != null && ((filterValue as RangeFilter).min || (filterValue as RangeFilter).max))
-  )
+  const hasFilter =
+    filterKind &&
+    ((filterKind === 'text' && !!filterValue) ||
+      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
+      (filterKind === 'daterange' &&
+        filterValue != null &&
+        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)) ||
+      (filterKind === 'range' &&
+        filterValue != null &&
+        ((filterValue as RangeFilter).min || (filterValue as RangeFilter).max)))
 
   return (
-    <th className={cn('bg-muted border-b border-border', numeric ? 'text-right' : 'text-left', className)}>
+    <th
+      className={cn(
+        'bg-muted border-b border-border',
+        numeric ? 'text-right' : 'text-left',
+        className,
+      )}
+    >
       <div className="inline-flex items-center gap-1 px-4 py-3.5">
-        <button onClick={() => onSort(col)}
+        <button
+          onClick={() => onSort(col)}
           className={cn(
             'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-          )}>
+          )}
+        >
           {label}
           <span className="inline-flex flex-col text-[9px] leading-[1]">
             <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
@@ -948,48 +1495,100 @@ function ThSortable({ col, label, sortKey, sortDir, onSort, filterKind, filterOp
           </span>
         </button>
         {filterKind && (
-          <button ref={filterBtnRef} onClick={e => { e.stopPropagation(); setOpenFilter(open ? null : col) }}
+          <button
+            ref={filterBtnRef}
+            onClick={(e) => {
+              e.stopPropagation()
+              setOpenFilter(open ? null : col)
+            }}
             aria-label={`Filtrar ${label}`}
             className={cn(
               'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-              hasFilter ? 'text-accent bg-accent-100' : 'text-muted-foreground hover:bg-border hover:text-foreground',
-            )}>
+              hasFilter
+                ? 'text-accent bg-accent-100'
+                : 'text-muted-foreground hover:bg-border hover:text-foreground',
+            )}
+          >
             <Icon name="filter" size={13} strokeWidth={1.8} />
           </button>
         )}
-        {open && filterRect && createPortal(
-          <FilterPopover colLabel={label} kind={filterKind!} options={filterOpts}
-            value={filterValue} onChange={v => onFilterChange(col, v)} onClose={() => setOpenFilter(null)}
-            rect={filterRect} />,
-          document.body
-        )}
+        {open &&
+          filterRect &&
+          createPortal(
+            <FilterPopover
+              colLabel={label}
+              kind={filterKind!}
+              options={filterOpts}
+              value={filterValue}
+              onChange={(v) => onFilterChange(col, v)}
+              onClose={() => setOpenFilter(null)}
+              rect={filterRect}
+            />,
+            document.body,
+          )}
       </div>
     </th>
   )
 }
 
 // ── LoteForm ───────────────────────────────────────────────────────────────────
-function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, isAdmin, currentUserId }: {
-  initial?: LoteProd; onCancel: () => void; onSave: (l: LoteProd) => void
-  title: string; sub: string; teamUsers: Usuario[]; insumos: Insumo[]
-  isAdmin: boolean; currentUserId: string
+function LoteForm({
+  initial,
+  onCancel,
+  onSave,
+  title,
+  sub,
+  teamUsers,
+  insumos,
+  isAdmin,
+  currentUserId,
+}: {
+  initial?: LoteProd
+  onCancel: () => void
+  onSave: (l: LoteProd) => void
+  title: string
+  sub: string
+  teamUsers: Usuario[]
+  insumos: Insumo[]
+  isAdmin: boolean
+  currentUserId: string
 }) {
   const today = new Date().toISOString().slice(0, 10)
-  const [draft, setDraft] = useState<LoteDraft>(() => initial
-    ? {
-        id: initial.id ?? '', fecha: initial.fecha ?? today, producto: initial.producto ?? 'Leche',
-        cantidad: String(initial.cantidad ?? ''), unidad: initial.unidad ?? '',
-        supplies: (initial.suppliesUsed ?? []).length > 0
-          ? (initial.suppliesUsed ?? []).map(s => ({ name: s.name ?? '', quantity: String(s.quantity ?? ''), unit: s.unit ?? '' }))
-          : [{ name: '', quantity: '', unit: '' }],
-        responsable: initial.responsable ?? '',
-        horas: initial.horas != null ? String(initial.horas) : '',
-        notas: initial.notas ?? '',
-      }
-    : { id: '', fecha: today, producto: 'Leche', cantidad: '', unidad: 'L', supplies: [{ name: '', quantity: '', unit: '' }], responsable: isAdmin ? '' : currentUserId, horas: '', notas: '' })
+  const [draft, setDraft] = useState<LoteDraft>(() =>
+    initial
+      ? {
+          id: initial.id ?? '',
+          fecha: initial.fecha ?? today,
+          producto: initial.producto ?? 'Leche',
+          cantidad: String(initial.cantidad ?? ''),
+          unidad: initial.unidad ?? '',
+          supplies:
+            (initial.suppliesUsed ?? []).length > 0
+              ? (initial.suppliesUsed ?? []).map((s) => ({
+                  name: s.name ?? '',
+                  quantity: String(s.quantity ?? ''),
+                  unit: s.unit ?? '',
+                }))
+              : [{ name: '', quantity: '', unit: '' }],
+          responsable: initial.responsable ?? '',
+          horas: initial.horas != null ? String(initial.horas) : '',
+          notas: initial.notas ?? '',
+        }
+      : {
+          id: '',
+          fecha: today,
+          producto: 'Leche',
+          cantidad: '',
+          unidad: 'L',
+          supplies: [{ name: '', quantity: '', unit: '' }],
+          responsable: isAdmin ? '' : currentUserId,
+          horas: '',
+          notas: '',
+        },
+  )
   const initialRef = useRef(draft)
 
-  const set = (k: keyof LoteDraft, v: string) => setDraft(d => ({ ...d, [k]: v }))
+  const set = (k: keyof LoteDraft, v: string) => setDraft((d) => ({ ...d, [k]: v }))
 
   const onProdChange = (v: string) => {
     set('producto', v)
@@ -997,25 +1596,41 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
   }
 
   React.useEffect(() => {
-    const prefix = PROD_PREFIX[draft.producto] ?? (draft.producto.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase() || 'LOT')
+    const prefix =
+      PROD_PREFIX[draft.producto] ??
+      (draft.producto.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase() || 'LOT')
     set('id', draft.fecha ? `${prefix}-${draft.fecha}` : prefix)
-  }, [draft.producto, draft.fecha])  
-
+  }, [draft.producto, draft.fecha])
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
-  const noOverStock = draft.supplies.every(s => {
+  const noOverStock = draft.supplies.every((s) => {
     if (!s.name || s.quantity === '') return true
-    const ins = insumos.find(x => x.nombre === s.name)
+    const ins = insumos.find((x) => x.nombre === s.name)
     return !ins || Number(s.quantity) <= ins.cantidad
   })
-  const hasValidInsumo = draft.supplies.some(s => s.name.trim() && s.quantity !== '')
-  const valid = draft.id.trim() && draft.fecha && draft.producto.trim() && draft.cantidad !== '' && draft.unidad
-    && draft.responsable.trim() && draft.horas !== '' && hasValidInsumo && noOverStock
-  const fldCls = 'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+  const hasValidInsumo = draft.supplies.some((s) => s.name.trim() && s.quantity !== '')
+  const valid =
+    draft.id.trim() &&
+    draft.fecha &&
+    draft.producto.trim() &&
+    draft.cantidad !== '' &&
+    draft.unidad &&
+    draft.responsable.trim() &&
+    draft.horas !== '' &&
+    hasValidInsumo &&
+    noOverStock
+  const fldCls =
+    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
   const req = <span className="text-destructive ml-0.5">*</span>
   const row = (lbl: string, children: React.ReactNode, required = false) => (
-    <div className="flex flex-col gap-1.5"><label className={lblCls}>{lbl}{required && req}</label>{children}</div>
+    <div className="flex flex-col gap-1.5">
+      <label className={lblCls}>
+        {lbl}
+        {required && req}
+      </label>
+      {children}
+    </div>
   )
 
   return (
@@ -1033,73 +1648,115 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
               {draft.id || <span className="italic font-sans opacity-40">Autogenerado…</span>}
             </div>
           </div>
-          {row('Responsable',
-            isAdmin
-              ? <CustomSelect
-                  value={draft.responsable}
-                  onChange={v => set('responsable', v)}
-                  options={[
-                    { label: '— Sin asignar —', value: '' },
-                    ...teamUsers
-                      .filter(u => u.position.toLowerCase() !== 'veterinario')
-                      .map(u => ({ label: u.position ? `${u.nombre} - ${u.position}` : u.nombre, value: u._uuid })),
-                  ]}
-                  placeholder="— Seleccionar responsable —"
-                />
-              : <input
-                  className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed opacity-60')}
-                  type="text"
-                  value={(() => { const u = teamUsers.find(u => u._uuid === draft.responsable); return u ? (u.position ? `${u.nombre} - ${u.position}` : u.nombre) : draft.responsable })()}
-                  disabled
-                  readOnly
-                />,
-            true
+          {row(
+            'Responsable',
+            isAdmin ? (
+              <CustomSelect
+                value={draft.responsable}
+                onChange={(v) => set('responsable', v)}
+                options={[
+                  { label: '— Sin asignar —', value: '' },
+                  ...teamUsers
+                    .filter((u) => u.position.toLowerCase() !== 'veterinario')
+                    .map((u) => ({
+                      label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
+                      value: u._uuid,
+                    })),
+                ]}
+                placeholder="— Seleccionar responsable —"
+              />
+            ) : (
+              <input
+                className={cn(
+                  fldCls,
+                  'bg-muted text-muted-foreground cursor-not-allowed opacity-60',
+                )}
+                type="text"
+                value={(() => {
+                  const u = teamUsers.find((u) => u._uuid === draft.responsable)
+                  return u
+                    ? u.position
+                      ? `${u.nombre} - ${u.position}`
+                      : u.nombre
+                    : draft.responsable
+                })()}
+                disabled
+                readOnly
+              />
+            ),
+            true,
           )}
           {/* Row 2: Producto | Fecha */}
-          {row('Producto',
+          {row(
+            'Producto',
             <CustomSelect
               value={draft.producto}
               onChange={onProdChange}
-              options={PRODUCTOS_BASE.map(p => ({ label: p, value: p }))}
-            />, true
+              options={PRODUCTOS_BASE.map((p) => ({ label: p, value: p }))}
+            />,
+            true,
           )}
-          {row('Fecha',
-            <DatePickerInput value={draft.fecha} onChange={v => set('fecha', v)} max={TODAY} className="w-full" />, true
+          {row(
+            'Fecha',
+            <DatePickerInput
+              value={draft.fecha}
+              onChange={(v) => set('fecha', v)}
+              max={TODAY}
+              className="w-full"
+            />,
+            true,
           )}
           {/* Row 3: Cantidad | Unidad */}
-          {row('Cantidad',
-            <input className={fldCls} type="text" inputMode="decimal" placeholder="0"
-              value={draft.cantidad} onChange={e => set('cantidad', e.target.value)} />, true
+          {row(
+            'Cantidad',
+            <input
+              className={fldCls}
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={draft.cantidad}
+              onChange={(e) => set('cantidad', e.target.value)}
+            />,
+            true,
           )}
-          {row('Unidad',
+          {row(
+            'Unidad',
             <CustomSelect
               value={draft.unidad}
-              onChange={v => set('unidad', v)}
-              options={UNIDADES_PROD.map(u => ({ label: u, value: u }))}
-            />, true
+              onChange={(v) => set('unidad', v)}
+              options={UNIDADES_PROD.map((u) => ({ label: u, value: u }))}
+            />,
+            true,
           )}
           {/* Row 4: Insumos consumidos (full width) */}
           <div className="col-span-2 flex flex-col gap-1.5">
             <label className={lblCls}>Insumos consumidos{req}</label>
             <div className="flex flex-col gap-2">
               {draft.supplies.map((s, i) => {
-                const ins = insumos.find(x => x.nombre === s.name)
+                const ins = insumos.find((x) => x.nombre === s.name)
                 const enteredQty = s.quantity !== '' ? Number(s.quantity) : null
                 const overStock = ins && enteredQty !== null && enteredQty > ins.cantidad
-                const usedNames = new Set(draft.supplies.filter((_, j) => j !== i && draft.supplies[j].name).map(x => x.name))
+                const usedNames = new Set(
+                  draft.supplies
+                    .filter((_, j) => j !== i && draft.supplies[j].name)
+                    .map((x) => x.name),
+                )
                 return (
                   <div key={i} className="flex flex-col gap-1">
                     <div className="flex gap-2 items-center">
                       <div className="flex-1 min-w-0">
                         <CustomSelect
                           value={s.name}
-                          onChange={v => {
-                            const found = insumos.find(x => x.nombre === v)
+                          onChange={(v) => {
+                            const found = insumos.find((x) => x.nombre === v)
                             const next = [...draft.supplies]
                             next[i] = { ...next[i], name: v, unit: found?.unidad ?? next[i].unit }
                             set('supplies', next as unknown as string)
                           }}
-                          options={insumos.filter(x => !usedNames.has(x.nombre)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
+                          options={insumos
+                            .filter((x) => !usedNames.has(x.nombre))
+                            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                            .map((x) => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
                           placeholder="Seleccionar insumo…"
                           searchable
                         />
@@ -1107,10 +1764,14 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                       <input
                         type="text"
                         inputMode="decimal"
-                        className={cn(fldCls, 'w-24', overStock && 'border-amber-400 ring-[3px] ring-amber-100')}
+                        className={cn(
+                          fldCls,
+                          'w-24',
+                          overStock && 'border-amber-400 ring-[3px] ring-amber-100',
+                        )}
                         placeholder="Cant."
                         value={s.quantity}
-                        onChange={e => {
+                        onChange={(e) => {
                           const next = [...draft.supplies]
                           next[i] = { ...next[i], quantity: e.target.value }
                           set('supplies', next as unknown as string)
@@ -1121,7 +1782,12 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                       </div>
                       <button
                         type="button"
-                        onClick={() => set('supplies', draft.supplies.filter((_, j) => j !== i) as unknown as string)}
+                        onClick={() =>
+                          set(
+                            'supplies',
+                            draft.supplies.filter((_, j) => j !== i) as unknown as string,
+                          )
+                        }
                         className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
                       >
                         <Icon name="x" size={14} />
@@ -1130,7 +1796,13 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
                     {ins && (
                       <div className="pl-1 flex items-center gap-2">
                         <span className="text-[11px] text-muted-foreground">
-                          Stock disponible: <span className={cn('font-semibold', overStock ? 'text-amber-600' : 'text-foreground')}>
+                          Stock disponible:{' '}
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              overStock ? 'text-amber-600' : 'text-foreground',
+                            )}
+                          >
                             {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
                           </span>
                         </span>
@@ -1146,7 +1818,12 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
               })}
               <button
                 type="button"
-                onClick={() => set('supplies', [...draft.supplies, { name: '', quantity: '', unit: '' }] as unknown as string)}
+                onClick={() =>
+                  set('supplies', [
+                    ...draft.supplies,
+                    { name: '', quantity: '', unit: '' },
+                  ] as unknown as string)
+                }
                 className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
               >
                 <Icon name="plus" size={13} /> Agregar insumo
@@ -1154,40 +1831,66 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
             </div>
           </div>
           {/* Row 5: Horas de trabajo | Notas */}
-          {row('Horas de trabajo',
-            <input className={fldCls} type="text" inputMode="decimal" placeholder="0"
-              value={draft.horas} onChange={e => set('horas', e.target.value)} />, true
+          {row(
+            'Horas de trabajo',
+            <input
+              className={fldCls}
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={draft.horas}
+              onChange={(e) => set('horas', e.target.value)}
+            />,
+            true,
           )}
           <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Notas <span className="font-normal text-muted-foreground/70">(opcional)</span></label>
-            <input className={fldCls} placeholder="Observaciones, lote, condiciones…"
-              value={draft.notas} onChange={e => set('notas', e.target.value)} />
+            <label className={lblCls}>
+              Notas <span className="font-normal text-muted-foreground/70">(opcional)</span>
+            </label>
+            <input
+              className={fldCls}
+              placeholder="Observaciones, lote, condiciones…"
+              value={draft.notas}
+              onChange={(e) => set('notas', e.target.value)}
+            />
           </div>
         </div>
         <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco son obligatorios.
+          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
+          son obligatorios.
         </p>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button variant="primary" disabled={!valid || (!!initial && !isDirty)}
-          onClick={() => valid && onSave({
-            _uuid: initial?._uuid ?? '',
-            id: draft.id.trim(), fecha: draft.fecha, producto: draft.producto.trim(),
-            cantidad: Number(draft.cantidad) || 0, unidad: draft.unidad,
-            suppliesUsed: draft.supplies
-              .filter(s => s.name.trim())
-              .map(s => ({
-                name: s.name.trim(),
-                quantity: Number(s.quantity) || 0,
-                unit: s.unit.trim() || 'unidad',
-              })),
-            responsable: draft.responsable,
-            horas: draft.horas === '' ? null : Number(draft.horas),
-            costo: null,
-            sale_price: null,
-            notas: draft.notas,
-          })}>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button
+          variant="primary"
+          disabled={!valid || (!!initial && !isDirty)}
+          onClick={() =>
+            valid &&
+            onSave({
+              _uuid: initial?._uuid ?? '',
+              id: draft.id.trim(),
+              fecha: draft.fecha,
+              producto: draft.producto.trim(),
+              cantidad: Number(draft.cantidad) || 0,
+              unidad: draft.unidad,
+              suppliesUsed: draft.supplies
+                .filter((s) => s.name.trim())
+                .map((s) => ({
+                  name: s.name.trim(),
+                  quantity: Number(s.quantity) || 0,
+                  unit: s.unit.trim() || 'unidad',
+                })),
+              responsable: draft.responsable,
+              horas: draft.horas === '' ? null : Number(draft.horas),
+              costo: null,
+              sale_price: null,
+              notas: draft.notas,
+            })
+          }
+        >
           Guardar
         </Button>
       </div>
@@ -1196,13 +1899,21 @@ function LoteForm({ initial, onCancel, onSave, title, sub, teamUsers, insumos, i
 }
 
 // ── ImportProdModal ────────────────────────────────────────────────────────────
-function ImportProdModal({ existingIds, onCancel, onImport }: {
-  existingIds: string[]; onCancel: () => void; onImport: (rows: LoteProd[]) => void
+function ImportProdModal({
+  existingIds,
+  onCancel,
+  onImport,
+}: {
+  existingIds: string[]
+  onCancel: () => void
+  onImport: (rows: LoteProd[]) => void
 }) {
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<{
-    filename: string; valid: LoteProd[]
-    invalid: Array<LoteProd & { _ok: false; _error: string; _line: number }>; errors: string[]
+    filename: string
+    valid: LoteProd[]
+    invalid: Array<LoteProd & { _ok: false; _error: string; _line: number }>
+    errors: string[]
   } | null>(null)
   const [drag, setDrag] = useState(false)
   const [specsOpen, setSpecsOpen] = useState(false)
@@ -1214,16 +1925,35 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
       const text = String(reader.result || '')
       const rows = parseCSV(text)
       if (rows.length < 2) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] })
-        setStage('preview'); return
+        setParsed({
+          filename: file.name,
+          valid: [],
+          invalid: [],
+          errors: ['El archivo está vacío o sin datos.'],
+        })
+        setStage('preview')
+        return
       }
-      const norm = (s: string) => s.trim().toLowerCase()
-        .replace(/[áéíóú]/g, (m: string) => ({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' } as Record<string, string>)[m] || m)
+      const norm = (s: string) =>
+        s
+          .trim()
+          .toLowerCase()
+          .replace(
+            /[áéíóú]/g,
+            (m: string) =>
+              (({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }) as Record<string, string>)[m] || m,
+          )
       const hdr = rows[0].map(norm)
       const idx = (n: string) => hdr.indexOf(norm(n))
-      const cId = idx('lote'), cFecha = idx('fecha'), cProd = idx('producto'), cCant = idx('cantidad')
-      const cUni = idx('unidad'), cIns = idx('insumos'), cResp = idx('responsable')
-      const cHor = idx('horas'), cNot = idx('notas')
+      const cId = idx('lote'),
+        cFecha = idx('fecha'),
+        cProd = idx('producto'),
+        cCant = idx('cantidad')
+      const cUni = idx('unidad'),
+        cIns = idx('insumos'),
+        cResp = idx('responsable')
+      const cHor = idx('horas'),
+        cNot = idx('notas')
 
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'Lote'.")
@@ -1244,14 +1974,27 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         const fecha = (r[cFecha] || '').trim()
         const producto = cProd >= 0 ? (r[cProd] || '').trim() : ''
         const cantidad = cCant >= 0 ? Number((r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0
-        const rawUni  = cUni  >= 0 ? String(r[cUni]  || '').trim() : ''
+        const rawUni = cUni >= 0 ? String(r[cUni] || '').trim() : ''
         const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
-        const rawHor  = cHor  >= 0 ? String(r[cHor]  || '').trim() : ''
+        const rawHor = cHor >= 0 ? String(r[cHor] || '').trim() : ''
         const unidad = rawUni || 'unidades'
         const responsable = cResp >= 0 ? (r[cResp] || '').trim() : ''
         const horas = rawHor !== '' ? Number(rawHor) || 0 : null
         const notas = cNot >= 0 ? (r[cNot] || '').trim() : ''
-        const row: LoteProd = { _uuid: '', id, fecha, producto, cantidad, unidad, suppliesUsed: [], responsable, horas, costo: null, sale_price: null, notas }
+        const row: LoteProd = {
+          _uuid: '',
+          id,
+          fecha,
+          producto,
+          cantidad,
+          unidad,
+          suppliesUsed: [],
+          responsable,
+          horas,
+          costo: null,
+          sale_price: null,
+          notas,
+        }
 
         const rowErrors: string[] = []
         if (!id) rowErrors.push('Columna Lote: vacío — requerido')
@@ -1262,8 +2005,12 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
         if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
         if (!rawHor) rowErrors.push('Columna Horas: vacío — requerido')
-        if (rowErrors.length > 0) invalid.push({ ...row, _ok: false, _error: rowErrors.join('; '), _line: i + 2 })
-        else { seen.add(id); valid.push(row) }
+        if (rowErrors.length > 0)
+          invalid.push({ ...row, _ok: false, _error: rowErrors.join('; '), _line: i + 2 })
+        else {
+          seen.add(id)
+          valid.push(row)
+        }
       })
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
@@ -1271,66 +2018,172 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
     reader.readAsText(file)
   }
 
-  const template = CSV_HEADERS.join(',') + '\n' +
+  const template =
+    CSV_HEADERS.join(',') +
+    '\n' +
     'LCH-2026-05-01,2026-05-01,Leche,180,L,Concentrado 44kg,Hernán Quintero,4.5,Ordeño matutino'
 
   return (
-    <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-3xl md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-      onClick={e => e.stopPropagation()}>
+    <div
+      className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-3xl md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Importar lotes desde CSV</h2>
+        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+          Importar lotes desde CSV
+        </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · Insumos y Responsable: incluir columna pero dejar vacíos · opcional: Notas.{' '}
-          <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>Descargar plantilla</TextAction>
+          Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · Insumos
+          y Responsable: incluir columna pero dejar vacíos · opcional: Notas.{' '}
+          <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>
+            Descargar plantilla
+          </TextAction>
         </p>
       </div>
       <div className="px-6 pt-4 pb-0 shrink-0">
-        <button type="button" onClick={() => setSpecsOpen(v => !v)}
-          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5">
-          <span className={cn('transition-transform duration-200 inline-block', specsOpen && 'rotate-90')}>▶</span>
+        <button
+          type="button"
+          onClick={() => setSpecsOpen((v) => !v)}
+          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
+        >
+          <span
+            className={cn(
+              'transition-transform duration-200 inline-block',
+              specsOpen && 'rotate-90',
+            )}
+          >
+            ▶
+          </span>
           Ver especificaciones de columnas
         </button>
-        <div className={cn('grid transition-[grid-template-rows] duration-200 ease-in-out', specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows] duration-200 ease-in-out',
+            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          )}
+        >
           <div className="overflow-hidden">
             <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
               <table className="w-full border-collapse">
                 <thead>
                   <tr className="bg-muted border-b border-border text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Columna <span className="text-destructive-600 font-bold">*</span> oblig.</th>
+                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
+                      Columna <span className="text-destructive-600 font-bold">*</span> oblig.
+                    </th>
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Descripción · Ejemplo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Regla / Restricción</th>
+                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
+                      Descripción · Ejemplo
+                    </th>
+                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
+                      Regla / Restricción
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {([
-                    { col: 'Lote *',       kind: 'exact', desc: 'Identificador único del lote',           ex: 'LCH-2026-05-01',  note: 'No puede repetirse en el archivo ni en el sistema' },
-                    { col: 'Fecha *',      kind: 'exact', desc: 'Fecha de producción',                     ex: '2026-05-01',      note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato' },
-                    { col: 'Producto *',   kind: 'exact', desc: 'Tipo de producto producido',               ex: 'Leche',           note: `Exactamente uno de: ${PRODUCTOS_BASE.join(', ')}` },
-                    { col: 'Cantidad *',   kind: 'exact', desc: 'Cantidad producida',                      ex: '180.5',           note: 'Solo números — punto para decimales, sin unidades ni texto' },
-                    { col: 'Unidad',       kind: 'exact',  desc: 'Unidad de medida del producto',           ex: 'L',               note: `Exactamente uno de: ${UNIDADES_PROD.join(', ')}` },
-                    { col: 'Insumos',      kind: 'linked', desc: 'Dejar vacío — se vincula desde el CRUD de Insumos', ex: '',  note: 'No completar: los insumos deben registrarse desde el módulo de Insumos' },
-                    { col: 'Responsable',  kind: 'linked', desc: 'Dejar vacío — se vincula desde el CRUD de Usuarios', ex: '', note: 'No completar: el responsable debe existir en el módulo de Usuarios' },
-                    { col: 'Horas',        kind: 'exact', desc: 'Horas de trabajo invertidas',             ex: '4.5',             note: 'Solo números — punto para decimales' },
-                    { col: 'Notas',        kind: 'free',  desc: 'Observaciones sobre el lote',             ex: 'Ordeño matutino', note: null },
-                  ] as const).map(({ col, kind, desc, ex, note }, i) => (
-                    <tr key={col} className={cn('border-b border-border last:border-0', i % 2 === 0 ? 'bg-background' : 'bg-muted/40')}>
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">{col}</td>
+                  {(
+                    [
+                      {
+                        col: 'Lote *',
+                        kind: 'exact',
+                        desc: 'Identificador único del lote',
+                        ex: 'LCH-2026-05-01',
+                        note: 'No puede repetirse en el archivo ni en el sistema',
+                      },
+                      {
+                        col: 'Fecha *',
+                        kind: 'exact',
+                        desc: 'Fecha de producción',
+                        ex: '2026-05-01',
+                        note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
+                      },
+                      {
+                        col: 'Producto *',
+                        kind: 'exact',
+                        desc: 'Tipo de producto producido',
+                        ex: 'Leche',
+                        note: `Exactamente uno de: ${PRODUCTOS_BASE.join(', ')}`,
+                      },
+                      {
+                        col: 'Cantidad *',
+                        kind: 'exact',
+                        desc: 'Cantidad producida',
+                        ex: '180.5',
+                        note: 'Solo números — punto para decimales, sin unidades ni texto',
+                      },
+                      {
+                        col: 'Unidad',
+                        kind: 'exact',
+                        desc: 'Unidad de medida del producto',
+                        ex: 'L',
+                        note: `Exactamente uno de: ${UNIDADES_PROD.join(', ')}`,
+                      },
+                      {
+                        col: 'Insumos',
+                        kind: 'linked',
+                        desc: 'Dejar vacío — se vincula desde el CRUD de Insumos',
+                        ex: '',
+                        note: 'No completar: los insumos deben registrarse desde el módulo de Insumos',
+                      },
+                      {
+                        col: 'Responsable',
+                        kind: 'linked',
+                        desc: 'Dejar vacío — se vincula desde el CRUD de Usuarios',
+                        ex: '',
+                        note: 'No completar: el responsable debe existir en el módulo de Usuarios',
+                      },
+                      {
+                        col: 'Horas',
+                        kind: 'exact',
+                        desc: 'Horas de trabajo invertidas',
+                        ex: '4.5',
+                        note: 'Solo números — punto para decimales',
+                      },
+                      {
+                        col: 'Notas',
+                        kind: 'free',
+                        desc: 'Observaciones sobre el lote',
+                        ex: 'Ordeño matutino',
+                        note: null,
+                      },
+                    ] as const
+                  ).map(({ col, kind, desc, ex, note }, i) => (
+                    <tr
+                      key={col}
+                      className={cn(
+                        'border-b border-border last:border-0',
+                        i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
+                      )}
+                    >
+                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
+                        {col}
+                      </td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        <span className={cn('inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
-                          kind === 'free'   ? 'bg-sky-100 text-sky-700'
-                          : kind === 'exact' ? 'bg-amber-100 text-amber-700'
-                          : 'bg-violet-100 text-violet-700')}>
-                          {kind === 'free' ? 'texto libre' : kind === 'exact' ? 'formato específico' : 'vinculado al sistema'}
+                        <span
+                          className={cn(
+                            'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
+                            kind === 'free'
+                              ? 'bg-sky-100 text-sky-700'
+                              : kind === 'exact'
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-violet-100 text-violet-700',
+                          )}
+                        >
+                          {kind === 'free'
+                            ? 'texto libre'
+                            : kind === 'exact'
+                              ? 'formato específico'
+                              : 'vinculado al sistema'}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
                       </td>
                       <td className="px-3 py-2">
-                        {note
-                          ? <span className="text-amber-600 font-medium">{note}</span>
-                          : <span className="text-muted-foreground/50 italic">Sin restricciones</span>}
+                        {note ? (
+                          <span className="text-amber-600 font-medium">{note}</span>
+                        ) : (
+                          <span className="text-muted-foreground/50 italic">Sin restricciones</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1344,53 +2197,101 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         {stage === 'drop' && (
           <div
             onClick={() => fileRef.current?.click()}
-            onDragOver={e => { e.preventDefault(); setDrag(true) }}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDrag(true)
+            }}
             onDragLeave={() => setDrag(false)}
-            onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f) }}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDrag(false)
+              const f = e.dataTransfer.files?.[0]
+              if (f) handleFile(f)
+            }}
             className={cn(
               'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
               'transition-[border-color,background-color] duration-[120ms]',
-              drag ? 'border-primary bg-primary-50' : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
-            )}>
+              drag
+                ? 'border-primary bg-primary-50'
+                : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
+            )}
+          >
             <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
             <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu equipo
+              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
+              equipo
             </p>
-            <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) handleFile(f)
+              }}
+            />
           </div>
         )}
         {stage === 'preview' && parsed && (
           <>
             <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-muted-foreground mb-3.5">
-              Archivo: <strong className="text-foreground">{parsed.filename}</strong>{' '}
-              · <strong className="text-foreground">{parsed.valid.length}</strong> filas listas{' '}
-              · <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1"><Icon name="alert-triangle" size={12} />{e}</div>)}
+              Archivo: <strong className="text-foreground">{parsed.filename}</strong> ·{' '}
+              <strong className="text-foreground">{parsed.valid.length}</strong> filas listas ·{' '}
+              <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
+              {parsed.errors.map((e, i) => (
+                <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
+                  <Icon name="alert-triangle" size={12} />
+                  {e}
+                </div>
+              ))}
             </div>
             <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-muted border-b border-border">
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">Estado</th>
-                    {CSV_HEADERS.map(h => (
-                      <th key={h} className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">{h}</th>
+                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
+                      Estado
+                    </th>
+                    {CSV_HEADERS.map((h) => (
+                      <th
+                        key={h}
+                        className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {([
-                    ...parsed.valid.map(r => ({ ...r, _ok: true as const, _error: '', _line: 0 })),
+                  {[
+                    ...parsed.valid.map((r) => ({
+                      ...r,
+                      _ok: true as const,
+                      _error: '',
+                      _line: 0,
+                    })),
                     ...parsed.invalid,
-                  ]).map((r, i) => (
-                    <tr key={i} className={cn('border-b border-border last:border-0', !r._ok && 'bg-destructive-100 text-destructive-900')}>
-                      <td className="px-2.5 py-1.5">{r._line || (i + 2)}</td>
+                  ].map((r, i) => (
+                    <tr
+                      key={i}
+                      className={cn(
+                        'border-b border-border last:border-0',
+                        !r._ok && 'bg-destructive-100 text-destructive-900',
+                      )}
+                    >
+                      <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap">
-                        {r._ok
-                          ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><Icon name="check" size={12} />OK</span>
-                          : <span className="text-destructive-700">{r._error}</span>}
+                        {r._ok ? (
+                          <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
+                            <Icon name="check" size={12} />
+                            OK
+                          </span>
+                        ) : (
+                          <span className="text-destructive-700">{r._error}</span>
+                        )}
                       </td>
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.fecha}</td>
@@ -1410,7 +2311,9 @@ function ImportProdModal({ existingIds, onCancel, onImport }: {
         )}
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
         {stage === 'preview' && parsed && parsed.valid.length > 0 && (
           <Button variant="primary" onClick={() => onImport(parsed.valid)}>
             Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'lote' : 'lotes'}
@@ -1432,17 +2335,38 @@ function KpiChip({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function KpiCard({
-  headline, description, bg, border, headlineColor, descColor, dividerColor, open, children,
+  headline,
+  description,
+  bg,
+  border,
+  headlineColor,
+  descColor,
+  dividerColor,
+  open,
+  children,
 }: {
-  headline: React.ReactNode; description: string
-  bg: string; border: string; headlineColor: string; descColor: string; dividerColor: string
-  open: boolean; children: React.ReactNode
+  headline: React.ReactNode
+  description: string
+  bg: string
+  border: string
+  headlineColor: string
+  descColor: string
+  dividerColor: string
+  open: boolean
+  children: React.ReactNode
 }) {
   return (
     <div className={cn('rounded-lg border px-4 py-3.5', bg, border)}>
-      <p className={cn('text-3xl font-bold leading-none tabular-nums', headlineColor)}>{headline}</p>
+      <p className={cn('text-3xl font-bold leading-none tabular-nums', headlineColor)}>
+        {headline}
+      </p>
       <p className={cn('text-sm font-semibold mt-1', descColor)}>{description}</p>
-      <div className={cn('grid transition-[grid-template-rows] duration-200 ease-in-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows] duration-200 ease-in-out',
+          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        )}
+      >
         <div className="overflow-hidden">
           <div className={cn('pt-2.5 mt-2.5 border-t flex flex-wrap gap-1.5', dividerColor)}>
             {children}
@@ -1456,30 +2380,51 @@ function KpiCard({
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
-  const guard = (action: () => void) => { if (isBlocked) { setBlockModal(true); return } if (isReadOnly) { setPastDueModal(true); return } action() }
+  const guard = (action: () => void) => {
+    if (isBlocked) {
+      setBlockModal(true)
+      return
+    }
+    if (isReadOnly) {
+      setPastDueModal(true)
+      return
+    }
+    action()
+  }
   const hasActions = canWrite || canDelete
-  const { lotes: data, loading, error: fetchError, create, update, remove, refetch, bulkDelete: bulkDeleteLotesHook } = useProduccion()
+  const {
+    lotes: data,
+    loading,
+    error: fetchError,
+    create,
+    update,
+    remove,
+    refetch,
+    bulkDelete: bulkDeleteLotesHook,
+  } = useProduccion()
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
   const [insumos, setInsumos] = useState<Insumo[]>([])
   useEffect(() => {
     getUsuarios()
-      .then(users => setTeamUsers(users))
+      .then((users) => setTeamUsers(users))
       .catch(() => {})
   }, [])
   useEffect(() => {
-    getInsumos().then(setInsumos).catch(() => {})
+    getInsumos()
+      .then(setInsumos)
+      .catch(() => {})
   }, [])
   const [searchParams] = useSearchParams()
-  const [period, setPeriod]         = useState('30d')
+  const [period, setPeriod] = useState('30d')
   const [customFrom, setCustomFrom] = useState('2026-01-01')
-  const [customTo, setCustomTo]     = useState('2026-04-28')
+  const [customTo, setCustomTo] = useState('2026-04-28')
   useEffect(() => {
     const p = searchParams.get('period')
     if (p === '6m') {
@@ -1491,24 +2436,24 @@ function ProduccionContent() {
     } else if (p) {
       setPeriod(p)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const [query, setQuery]           = useState('')
+  const [query, setQuery] = useState('')
   const [categoryGroup, setCategoryGroup] = useState<'all' | CategoryGroup>('all')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
-  const [cardsOpen, setCardsOpen]   = useState(true)
-  const [page, setPage]             = useState(1)
-  const [pageSize, setPageSize]     = useState(25)
+  const [cardsOpen, setCardsOpen] = useState(true)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(25)
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
-  const [sortKey, setSortKey]       = useState<string | null>(null)
-  const [sortDir, setSortDir]       = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal]           = useState<ModalState | null>(null)
+  const [sortKey, setSortKey] = useState<string | null>(null)
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [modal, setModal] = useState<ModalState | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
-  const [toast, setToast]             = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const toastTimerRef                 = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [chartMode, setChartMode]     = useState<'stacked' | 'lines'>('stacked')
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [chartMode, setChartMode] = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
@@ -1517,11 +2462,19 @@ function ProduccionContent() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3000)
   }
 
-  useEffect(() => { setPage(1) }, [query, colFilters])
-  useEffect(() => { setSelectedIds(new Set()) }, [page, query, colFilters])
+  useEffect(() => {
+    setPage(1)
+  }, [query, colFilters])
+  useEffect(() => {
+    setSelectedIds(new Set())
+  }, [page, query, colFilters])
 
-  const setColFilter = (col: string, val: ColFilterVal) => setColFilters(f => ({ ...f, [col]: val }))
-  const clearAll = () => { setColFilters({}); setQuery('') }
+  const setColFilter = (col: string, val: ColFilterVal) =>
+    setColFilters((f) => ({ ...f, [col]: val }))
+  const clearAll = () => {
+    setColFilters({})
+    setQuery('')
+  }
 
   // "Today" = most recent record date
   const todayISO = TODAY
@@ -1546,7 +2499,10 @@ function ProduccionContent() {
     setGranularity(period === '7d' || period === '30d' ? 'week' : 'month')
   }, [period])
 
-  const inRange = useMemo(() => data.filter(r => r.fecha >= range.from && r.fecha <= range.to), [data, range])
+  const inRange = useMemo(
+    () => data.filter((r) => r.fecha >= range.from && r.fecha <= range.to),
+    [data, range],
+  )
 
   // Table filtering + sorting
   const filtered = useMemo(() => {
@@ -1554,37 +2510,54 @@ function ProduccionContent() {
     // Consolidated stays the default: with no group picked nothing is cut, which
     // is what the list showed before this filter existed.
     if (categoryGroup !== 'all') {
-      rows = rows.filter(r => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
+      rows = rows.filter((r) => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
     }
     const q = query.trim().toLowerCase()
-    if (q) rows = rows.filter(r =>
-      [r.id, r.producto, r.unidad, formatSupplies(r.suppliesUsed), r.responsable, r.notas,
-       String(r.cantidad), String(r.horas), fmtFecha(r.fecha)]
-        .some(v => String(v || '').toLowerCase().includes(q))
-    )
+    if (q)
+      rows = rows.filter((r) =>
+        [
+          r.id,
+          r.producto,
+          r.unidad,
+          formatSupplies(r.suppliesUsed),
+          r.responsable,
+          r.notas,
+          String(r.cantidad),
+          String(r.horas),
+          fmtFecha(r.fecha),
+        ].some((v) =>
+          String(v || '')
+            .toLowerCase()
+            .includes(q),
+        ),
+      )
 
     Object.entries(colFilters).forEach(([col, val]) => {
       if (val == null || val === '' || (Array.isArray(val) && !val.length)) return
       if (col === 'insumos') {
         const v = String(val).toLowerCase()
-        rows = rows.filter(r => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
+        rows = rows.filter((r) => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
       } else if (['id', 'responsable', 'notas'].includes(col)) {
         const v = String(val).toLowerCase()
-        rows = rows.filter(r => String((r as Record<string, unknown>)[col] || '').toLowerCase().includes(v))
+        rows = rows.filter((r) =>
+          String((r as Record<string, unknown>)[col] || '')
+            .toLowerCase()
+            .includes(v),
+        )
       } else if (col === 'producto') {
-        if (Array.isArray(val) && val.length) rows = rows.filter(r => val.includes(r.producto))
+        if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.producto))
       } else if (['cantidad', 'horas'].includes(col)) {
         const rf = val as RangeFilter
         const min = rf.min !== '' ? Number(rf.min) : -Infinity
         const max = rf.max !== '' ? Number(rf.max) : Infinity
-        rows = rows.filter(r => {
+        rows = rows.filter((r) => {
           const num = (r as Record<string, unknown>)[col]
           const n = num == null ? 0 : Number(num)
           return n >= min && n <= max
         })
       } else if (col === 'fecha') {
         const df = val as DateRangeFilter
-        rows = rows.filter(r => {
+        rows = rows.filter((r) => {
           if (df.from && r.fecha < df.from) return false
           if (df.to && r.fecha > df.to) return false
           return true
@@ -1621,110 +2594,162 @@ function ProduccionContent() {
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   const onSort = (key: string) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortKey(key); setSortDir(['fecha', 'cantidad'].includes(key) ? 'desc' : 'asc') }
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir(['fecha', 'cantidad'].includes(key) ? 'desc' : 'asc')
+    }
   }
 
   // Chart data
   const productosEnRango = useMemo(() => {
     const s = new Set<string>()
-    inRange.forEach(r => s.add(r.producto))
+    inRange.forEach((r) => s.add(r.producto))
     const totals: Record<string, number> = {}
-    inRange.forEach(r => { totals[r.producto] = (totals[r.producto] || 0) + r.cantidad })
+    inRange.forEach((r) => {
+      totals[r.producto] = (totals[r.producto] || 0) + r.cantidad
+    })
     return Array.from(s).sort((a, b) => (totals[b] || 0) - (totals[a] || 0))
   }, [inRange])
 
   const barData = useMemo((): BarBucket[] => {
     const buckets = buildBuckets(range.from, range.to, granularity)
     const byKey: Record<string, BarBucket> = {}
-    buckets.forEach(b => { byKey[b.key] = { label: b.label, segments: {}, total: 0 } })
-    inRange.forEach(r => {
+    buckets.forEach((b) => {
+      byKey[b.key] = { label: b.label, segments: {}, total: 0 }
+    })
+    inRange.forEach((r) => {
       const key = granularity === 'week' ? startOfWeekISO(r.fecha) : startOfMonthISO(r.fecha)
       if (!byKey[key]) return
       byKey[key].segments[r.producto] = (byKey[key].segments[r.producto] || 0) + r.cantidad
       byKey[key].total += r.cantidad
     })
-    return buckets.map(b => byKey[b.key])
+    return buckets.map((b) => byKey[b.key])
   }, [inRange, range, granularity])
 
   const donutData = useMemo((): DonutSlice[] => {
     const m: Record<string, number> = {}
-    inRange.forEach(r => { m[r.producto] = (m[r.producto] || 0) + r.cantidad })
-    return Object.entries(m).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)
+    inRange.forEach((r) => {
+      m[r.producto] = (m[r.producto] || 0) + r.cantidad
+    })
+    return Object.entries(m)
+      .map(([label, value]) => ({ label, value }))
+      .sort((a, b) => b.value - a.value)
   }, [inRange])
 
   // KPIs
   const monthCurrent = todayISO.slice(0, 7)
   const prevMonthDate = useMemo(() => {
     const d = new Date(todayISO + 'T00:00:00')
-    d.setDate(1); d.setMonth(d.getMonth() - 1)
+    d.setDate(1)
+    d.setMonth(d.getMonth() - 1)
     return d.toISOString().slice(0, 7)
   }, [todayISO])
 
-  const totalCurrentMonth = useMemo(() =>
-    data.filter(r => r.fecha.slice(0, 7) === monthCurrent).reduce((s, r) => s + r.cantidad, 0)
-  , [data, monthCurrent])
+  const totalCurrentMonth = useMemo(
+    () =>
+      data.filter((r) => r.fecha.slice(0, 7) === monthCurrent).reduce((s, r) => s + r.cantidad, 0),
+    [data, monthCurrent],
+  )
 
-  const totalPrevMonth = useMemo(() =>
-    data.filter(r => r.fecha.slice(0, 7) === prevMonthDate).reduce((s, r) => s + r.cantidad, 0)
-  , [data, prevMonthDate])
+  const totalPrevMonth = useMemo(
+    () =>
+      data.filter((r) => r.fecha.slice(0, 7) === prevMonthDate).reduce((s, r) => s + r.cantidad, 0),
+    [data, prevMonthDate],
+  )
 
-  const variationPct = totalPrevMonth === 0
-    ? (totalCurrentMonth > 0 ? null : 0)
-    : ((totalCurrentMonth - totalPrevMonth) / totalPrevMonth) * 100
+  const variationPct =
+    totalPrevMonth === 0
+      ? totalCurrentMonth > 0
+        ? null
+        : 0
+      : ((totalCurrentMonth - totalPrevMonth) / totalPrevMonth) * 100
 
   const totalRange = inRange.reduce((s, r) => s + r.cantidad, 0)
-  const days = Math.max(1, Math.round(
-    (new Date(range.to + 'T00:00:00').getTime() - new Date(range.from + 'T00:00:00').getTime())
-    / (1000 * 60 * 60 * 24)
-  ) + 1)
+  const days = Math.max(
+    1,
+    Math.round(
+      (new Date(range.to + 'T00:00:00').getTime() - new Date(range.from + 'T00:00:00').getTime()) /
+        (1000 * 60 * 60 * 24),
+    ) + 1,
+  )
   const avgDaily = totalRange / days
 
   const bestDay = useMemo<{ fecha: string; total: number } | null>(() => {
     const m: Record<string, number> = {}
-    inRange.forEach(r => { m[r.fecha] = (m[r.fecha] || 0) + r.cantidad })
+    inRange.forEach((r) => {
+      m[r.fecha] = (m[r.fecha] || 0) + r.cantidad
+    })
     let best: { fecha: string; total: number } | null = null
-    Object.entries(m).forEach(([fecha, total]) => { if (!best || total > best.total) best = { fecha, total } })
+    Object.entries(m).forEach(([fecha, total]) => {
+      if (!best || total > best.total) best = { fecha, total }
+    })
     return best
   }, [inRange])
 
   const top3Current = useMemo(() => {
     const m: Record<string, number> = {}
-    data.filter(r => r.fecha.slice(0, 7) === monthCurrent).forEach(r => { m[r.producto] = (m[r.producto] || 0) + r.cantidad })
-    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    data
+      .filter((r) => r.fecha.slice(0, 7) === monthCurrent)
+      .forEach((r) => {
+        m[r.producto] = (m[r.producto] || 0) + r.cantidad
+      })
+    return Object.entries(m)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
   }, [data, monthCurrent])
 
   const top3Prev = useMemo(() => {
     const m: Record<string, number> = {}
-    data.filter(r => r.fecha.slice(0, 7) === prevMonthDate).forEach(r => { m[r.producto] = (m[r.producto] || 0) + r.cantidad })
-    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    data
+      .filter((r) => r.fecha.slice(0, 7) === prevMonthDate)
+      .forEach((r) => {
+        m[r.producto] = (m[r.producto] || 0) + r.cantidad
+      })
+    return Object.entries(m)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
   }, [data, prevMonthDate])
 
   // Mes vs Mes
   const mvmRows = useMemo((): MvmRow[] => {
-    const cur: Record<string, number> = {}, prev: Record<string, number> = {}
-    data.forEach(r => {
+    const cur: Record<string, number> = {},
+      prev: Record<string, number> = {}
+    data.forEach((r) => {
       const m = r.fecha.slice(0, 7)
       if (m === monthCurrent) cur[r.producto] = (cur[r.producto] || 0) + r.cantidad
       if (m === prevMonthDate) prev[r.producto] = (prev[r.producto] || 0) + r.cantidad
     })
     const all = new Set([...Object.keys(cur), ...Object.keys(prev)])
-    return Array.from(all).map(producto => {
-      const actual = cur[producto] || 0
-      const anterior = prev[producto] || 0
-      const delta = anterior === 0 ? (actual === 0 ? 0 : 100) : ((actual - anterior) / anterior) * 100
-      return { producto, actual, anterior, delta }
-    }).sort((a, b) => b.actual - a.actual)
+    return Array.from(all)
+      .map((producto) => {
+        const actual = cur[producto] || 0
+        const anterior = prev[producto] || 0
+        const delta =
+          anterior === 0 ? (actual === 0 ? 0 : 100) : ((actual - anterior) / anterior) * 100
+        return { producto, actual, anterior, delta }
+      })
+      .sort((a, b) => b.actual - a.actual)
   }, [data, monthCurrent, prevMonthDate])
 
-  const hasFilter = !!(query || Object.values(colFilters).some(v => {
-    if (!v) return false
-    if (Array.isArray(v)) return v.length > 0
-    if (typeof v === 'object') return Object.values(v).some(Boolean)
-    return !!v
-  }))
+  const hasFilter = !!(
+    query ||
+    Object.values(colFilters).some((v) => {
+      if (!v) return false
+      if (Array.isArray(v)) return v.length > 0
+      if (typeof v === 'object') return Object.values(v).some(Boolean)
+      return !!v
+    })
+  )
 
-  const thProps = { sortKey, sortDir, onSort, onFilterChange: setColFilter, openFilter, setOpenFilter }
+  const thProps = {
+    sortKey,
+    sortDir,
+    onSort,
+    onFilterChange: setColFilter,
+    openFilter,
+    setOpenFilter,
+  }
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando producción…</div>
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -1737,7 +2762,9 @@ function ProduccionContent() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Producción</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Bitácora de lotes de producción de tu finca.</p>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Bitácora de lotes de producción de tu finca.
+          </p>
         </div>
         <ScopeBadge />
       </div>
@@ -1747,45 +2774,67 @@ function ProduccionContent() {
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => setCardsOpen(o => !o)}
+            onClick={() => setCardsOpen((o) => !o)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
           >
             {cardsOpen ? 'Colapsar resumen' : 'Ver resumen'}
-            <Icon name="chevron-down" size={13} className={cn('transition-transform duration-200', cardsOpen && 'rotate-180')} />
+            <Icon
+              name="chevron-down"
+              size={13}
+              className={cn('transition-transform duration-200', cardsOpen && 'rotate-180')}
+            />
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <KpiCard
             headline={fmtQty(totalCurrentMonth)}
             description="Producción este mes"
-            bg="bg-success-100" border="border-success-300"
-            headlineColor="text-success-foreground" descColor="text-success-foreground"
+            bg="bg-success-100"
+            border="border-success-300"
+            headlineColor="text-success-foreground"
+            descColor="text-success-foreground"
             dividerColor="border-success-300"
             open={cardsOpen}
           >
-            {top3Current.length === 0
-              ? <span className="text-xs italic text-foreground/50">Sin producción este mes</span>
-              : top3Current.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-            }
+            {top3Current.length === 0 ? (
+              <span className="text-xs italic text-foreground/50">Sin producción este mes</span>
+            ) : (
+              top3Current.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
+            )}
           </KpiCard>
           <KpiCard
             headline={fmtQty(totalPrevMonth)}
             description="Mes anterior"
-            bg="bg-blue-100" border="border-blue-300"
-            headlineColor="text-blue-700" descColor="text-blue-700"
+            bg="bg-blue-100"
+            border="border-blue-300"
+            headlineColor="text-blue-700"
+            descColor="text-blue-700"
             dividerColor="border-blue-300"
             open={cardsOpen}
           >
-            {top3Prev.length === 0
-              ? <span className="text-xs italic text-foreground/50">Sin producción el mes anterior</span>
-              : top3Prev.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-            }
+            {top3Prev.length === 0 ? (
+              <span className="text-xs italic text-foreground/50">
+                Sin producción el mes anterior
+              </span>
+            ) : (
+              top3Prev.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
+            )}
           </KpiCard>
           <KpiCard
-            headline={variationPct == null ? '—' : variationPct > 0 ? `+${variationPct.toFixed(0)}%` : variationPct < 0 ? `${variationPct.toFixed(0)}%` : '0%'}
+            headline={
+              variationPct == null
+                ? '—'
+                : variationPct > 0
+                  ? `+${variationPct.toFixed(0)}%`
+                  : variationPct < 0
+                    ? `${variationPct.toFixed(0)}%`
+                    : '0%'
+            }
             description="Variación vs. mes anterior"
-            bg="bg-yellow-100" border="border-yellow-300"
-            headlineColor="text-yellow-700" descColor="text-yellow-700"
+            bg="bg-yellow-100"
+            border="border-yellow-300"
+            headlineColor="text-yellow-700"
+            descColor="text-yellow-700"
             dividerColor="border-yellow-300"
             open={cardsOpen}
           >
@@ -1795,28 +2844,40 @@ function ProduccionContent() {
           <KpiCard
             headline={fmtQty(avgDaily)}
             description="Promedio diario"
-            bg="bg-orange-100" border="border-orange-300"
-            headlineColor="text-orange-700" descColor="text-orange-700"
+            bg="bg-orange-100"
+            border="border-orange-300"
+            headlineColor="text-orange-700"
+            descColor="text-orange-700"
             dividerColor="border-orange-300"
             open={cardsOpen}
           >
-            {bestDay
-              ? <KpiChip label="Mejor día" value={`${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`} />
-              : <KpiChip label="Días con datos" value={inRange.length} />
-            }
+            {bestDay ? (
+              <KpiChip
+                label="Mejor día"
+                value={`${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`}
+              />
+            ) : (
+              <KpiChip label="Días con datos" value={inRange.length} />
+            )}
           </KpiCard>
         </div>
       </div>
 
       {/* Period selector */}
       <PeriodBar
-        period={period} setPeriod={setPeriod}
-        customFrom={customFrom} customTo={customTo}
-        setCustomFrom={setCustomFrom} setCustomTo={setCustomTo}
+        period={period}
+        setPeriod={setPeriod}
+        customFrom={customFrom}
+        customTo={customTo}
+        setCustomFrom={setCustomFrom}
+        setCustomTo={setCustomTo}
       />
 
       {/* Charts row: bar always + donut only at 1350px+ */}
-      <div key={period} className="grid grid-cols-1 min-[1350px]:grid-cols-[2fr_1fr] gap-4 animate-tc-fade-up">
+      <div
+        key={period}
+        className="grid grid-cols-1 min-[1350px]:grid-cols-[2fr_1fr] gap-4 animate-tc-fade-up"
+      >
         {/* Bar chart */}
         <div className="bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
           <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
@@ -1825,29 +2886,41 @@ function ProduccionContent() {
                 Producción por {granularity === 'week' ? 'semana' : 'mes'}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {fmtFecha(range.from)} → {fmtFecha(range.to)} ·{' '}
-                {productosEnRango.length} {productosEnRango.length === 1 ? 'producto' : 'productos'}
+                {fmtFecha(range.from)} → {fmtFecha(range.to)} · {productosEnRango.length}{' '}
+                {productosEnRango.length === 1 ? 'producto' : 'productos'}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <div className="inline-flex border border-border rounded-sm p-[2px] bg-muted gap-[2px]">
-                {(['stacked', 'lines'] as const).map(m => (
-                  <button key={m} type="button" onClick={() => setChartMode(m)}
+                {(['stacked', 'lines'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setChartMode(m)}
                     className={cn(
                       'text-xs font-medium px-2.5 py-1 rounded-[4px] cursor-pointer transition-[background-color,color] duration-[120ms]',
-                      chartMode === m ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                    )}>
+                      chartMode === m
+                        ? 'bg-card text-foreground font-semibold shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
                     {m === 'stacked' ? 'Barras' : 'Líneas'}
                   </button>
                 ))}
               </div>
               <div className="inline-flex border border-border rounded-sm p-[2px] bg-muted gap-[2px]">
-                {(['week', 'month'] as const).map(g => (
-                  <button key={g} type="button" onClick={() => setGranularity(g)}
+                {(['week', 'month'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGranularity(g)}
                     className={cn(
                       'text-xs font-medium px-2.5 py-1 rounded-[4px] cursor-pointer transition-[background-color,color] duration-[120ms]',
-                      granularity === g ? 'bg-card text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                    )}>
+                      granularity === g
+                        ? 'bg-card text-foreground font-semibold shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
                     {g === 'week' ? 'Semana' : 'Mes'}
                   </button>
                 ))}
@@ -1862,9 +2935,15 @@ function ProduccionContent() {
             <>
               <BarChart data={barData} productos={productosEnRango} mode={chartMode} />
               <div className="flex flex-wrap gap-3 mt-2 justify-center">
-                {productosEnRango.map(p => (
-                  <span key={p} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: prodColorFor(p) }} />
+                {productosEnRango.map((p) => (
+                  <span
+                    key={p}
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ background: prodColorFor(p) }}
+                    />
                     {p}
                   </span>
                 ))}
@@ -1875,8 +2954,12 @@ function ProduccionContent() {
         {/* Donut — only at 1350px+ (also shown in mid section below that breakpoint) */}
         <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-lg p-5 min-w-0 h-[380px]">
           <div className="mb-2 shrink-0">
-            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">Distribución por producto</h3>
-            <p className="text-xs text-muted-foreground">Período visible · {fmtQty(totalRange)} unidades</p>
+            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
+              Distribución por producto
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Período visible · {fmtQty(totalRange)} unidades
+            </p>
           </div>
           <div className="overflow-y-auto flex-1">
             <DonutChart data={donutData} totalLabel="UNIDADES" stack />
@@ -1894,8 +2977,12 @@ function ProduccionContent() {
         {/* Donut — hidden at 1350px+ */}
         <div className="min-[1350px]:hidden bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
           <div className="mb-2 shrink-0">
-            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">Distribución por producto</h3>
-            <p className="text-xs text-muted-foreground">Período visible · {fmtQty(totalRange)} unidades</p>
+            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
+              Distribución por producto
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Período visible · {fmtQty(totalRange)} unidades
+            </p>
           </div>
           <div className="overflow-y-auto flex-1">
             <DonutChart data={donutData} totalLabel="UNIDADES" />
@@ -1905,554 +2992,840 @@ function ProduccionContent() {
 
         {/* Table area */}
         <div className="flex flex-col gap-4">
-
-      {/* Search + actions bar */}
-      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-        <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-          <Input
-            iconLeft={<Icon name="search" size={16} />}
-            placeholder="Buscar lote, producto, responsable, insumo…"
-            value={query}
-            onChange={e => setQuery((e.target as HTMLInputElement).value)}
-          />
-        </div>
-        <div
-          role="group"
-          aria-label="Mitad de la operación"
-          className="flex gap-1 bg-muted p-1 rounded-md shrink-0"
-        >
-          {([['all', 'Todo'], ...CATEGORY_GROUPS.map(g => [g, CATEGORY_GROUP_LABEL[g]] as const)] as const)
-            .map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={categoryGroup === value}
-                onClick={() => { setCategoryGroup(value as 'all' | CategoryGroup); setPage(1) }}
-                className={cn(
-                  'px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-colors duration-[120ms] whitespace-nowrap',
-                  categoryGroup === value
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {selectedIds.size > 0 && canDelete && (
-            <Button variant="danger" size="md" iconLeft={<Icon name="trash-2" size={15} />}
-              className="flex-1 sm:flex-none justify-center"
-              onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}>
-              <span className="hidden sm:inline">
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
-              </span>
-            </Button>
-          )}
-          {canImport && canImportCsv && (
-            <Button variant="secondary" size="md" iconLeft={<Icon name="download" size={15} />}
-              className="flex-1 sm:flex-none justify-center"
-              onClick={() => guard(() => setModal({ kind: 'import' }))}>
-              <span className="hidden sm:inline">Importar CSV</span>
-            </Button>
-          )}
-          <Button variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-            className="flex-1 sm:flex-none justify-center"
-            disabled={filtered.length === 0 || exportBusy}
-            onClick={async () => {
-              if (isBlocked) { setBlockModal(true); return }
-              if (isReadOnly) { setPastDueModal(true); return }
-              if (!canExport) { showToast(exportBlockedMessage(exportBlockedBy), 'error'); return }
-              if (!isAdmin) {
-                setExportBusy(true)
-                const { approved, id } = await checkExportApproval('produccion')
-                setExportBusy(false)
-                if (!approved) { setShowExportReq(true); return }
-                downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
-                showToast(`Exportadas ${filtered.length} filas a CSV`)
-                logCsvActivity('exportacion', 'produccion', filtered.length)
-                if (id) consumeExportApproval(id)
-                return
-              }
-              downloadFile(`produccion_${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(filtered))
-              showToast(`Exportadas ${filtered.length} filas a CSV`)
-              logCsvActivity('exportacion', 'produccion', filtered.length)
-            }}>
-            <span className="hidden sm:inline">Exportar CSV</span>
-          </Button>
-          <Button variant="secondary" size="md" iconLeft={<Icon name="x" size={15} />}
-            className="flex-1 sm:flex-none justify-center"
-            disabled={!hasFilter}
-            onClick={clearAll}>
-            <span className="hidden sm:inline">Limpiar filtros</span>
-          </Button>
-          {canWrite && (
-            <Button variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
-              className="flex-1 sm:flex-none justify-center"
-              onClick={() => guard(() => setModal({ kind: 'new' }))}>
-              <span className="hidden sm:inline">Nuevo lote</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile filters (< lg) */}
-      <div className="lg:hidden space-y-2">
-        <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-xs text-primary font-bold mr-0.5">Producto:</span>
-          {PRODUCTOS_BASE.map(p => {
-            const active = (colFilters.producto as string[] | undefined)?.includes(p) ?? false
-            return (
-              <button
-                key={p}
-                onClick={() => {
-                  const cur = (colFilters.producto as string[]) ?? []
-                  setColFilter('producto', active ? cur.filter(x => x !== p) : [...cur, p])
-                }}
-                className={cn(
-                  'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                  active
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                )}
-              >
-                {p}
-              </button>
-            )
-          })}
-        </div>
-        {teamUsers.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-xs text-primary font-bold mr-0.5">Responsable:</span>
-            {teamUsers.map(u => {
-              const active = (colFilters.responsable as string | undefined) === u.nombre
-              return (
+          {/* Search + actions bar */}
+          <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
+            <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
+              <Input
+                iconLeft={<Icon name="search" size={16} />}
+                placeholder="Buscar lote, producto, responsable, insumo…"
+                value={query}
+                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+              />
+            </div>
+            <div
+              role="group"
+              aria-label="Mitad de la operación"
+              className="flex gap-1 bg-muted p-1 rounded-md shrink-0"
+            >
+              {(
+                [
+                  ['all', 'Todo'],
+                  ...CATEGORY_GROUPS.map((g) => [g, CATEGORY_GROUP_LABEL[g]] as const),
+                ] as const
+              ).map(([value, label]) => (
                 <button
-                  key={u._uuid}
-                  onClick={() => setColFilter('responsable', active ? '' : u.nombre)}
+                  key={value}
+                  type="button"
+                  aria-pressed={categoryGroup === value}
+                  onClick={() => {
+                    setCategoryGroup(value as 'all' | CategoryGroup)
+                    setPage(1)
+                  }}
                   className={cn(
-                    'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                    active
+                    'px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-colors duration-[120ms] whitespace-nowrap',
+                    categoryGroup === value
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {selectedIds.size > 0 && canDelete && (
+                <Button
+                  variant="danger"
+                  size="md"
+                  iconLeft={<Icon name="trash-2" size={15} />}
+                  className="flex-1 sm:flex-none justify-center"
+                  onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
+                >
+                  <span className="hidden sm:inline">
+                    Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
+                  </span>
+                </Button>
+              )}
+              {canImport && canImportCsv && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  iconLeft={<Icon name="download" size={15} />}
+                  className="flex-1 sm:flex-none justify-center"
+                  onClick={() => guard(() => setModal({ kind: 'import' }))}
+                >
+                  <span className="hidden sm:inline">Importar CSV</span>
+                </Button>
+              )}
+              {canExportCsv && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  iconLeft={<Icon name="upload" size={15} />}
+                  className="flex-1 sm:flex-none justify-center"
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
+                    }
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                      return
+                    }
+                    if (!isAdmin) {
+                      setExportBusy(true)
+                      const { approved, id } = await checkExportApproval('produccion')
+                      setExportBusy(false)
+                      if (!approved) {
+                        setShowExportReq(true)
+                        return
+                      }
+                      downloadFile(
+                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                        rowsToCSV(filtered),
+                      )
+                      showToast(`Exportadas ${filtered.length} filas a CSV`)
+                      logCsvActivity('exportacion', 'produccion', filtered.length)
+                      if (id) consumeExportApproval(id)
+                      return
+                    }
+                    downloadFile(
+                      `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                      rowsToCSV(filtered),
+                    )
+                    showToast(`Exportadas ${filtered.length} filas a CSV`)
+                    logCsvActivity('exportacion', 'produccion', filtered.length)
+                  }}
+                >
+                  <span className="hidden sm:inline">Exportar CSV</span>
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="md"
+                iconLeft={<Icon name="x" size={15} />}
+                className="flex-1 sm:flex-none justify-center"
+                disabled={!hasFilter}
+                onClick={clearAll}
+              >
+                <span className="hidden sm:inline">Limpiar filtros</span>
+              </Button>
+              {canWrite && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="plus" size={15} />}
+                  className="flex-1 sm:flex-none justify-center"
+                  onClick={() => guard(() => setModal({ kind: 'new' }))}
+                >
+                  <span className="hidden sm:inline">Nuevo lote</span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile filters (< lg) */}
+          <div className="lg:hidden space-y-2">
+            <div className="flex flex-wrap gap-1.5 items-center">
+              <span className="text-xs text-primary font-bold mr-0.5">Producto:</span>
+              {PRODUCTOS_BASE.map((p) => {
+                const active = (colFilters.producto as string[] | undefined)?.includes(p) ?? false
+                return (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      const cur = (colFilters.producto as string[]) ?? []
+                      setColFilter('producto', active ? cur.filter((x) => x !== p) : [...cur, p])
+                    }}
+                    className={cn(
+                      'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                      active
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+                    )}
+                  >
+                    {p}
+                  </button>
+                )
+              })}
+            </div>
+            {teamUsers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 items-center">
+                <span className="text-xs text-primary font-bold mr-0.5">Responsable:</span>
+                {teamUsers.map((u) => {
+                  const active = (colFilters.responsable as string | undefined) === u.nombre
+                  return (
+                    <button
+                      key={u._uuid}
+                      onClick={() => setColFilter('responsable', active ? '' : u.nombre)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                        active
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+                      )}
+                    >
+                      {u.nombre}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-primary font-bold mr-0.5">Cantidad:</span>
+                <button
+                  onClick={() => {
+                    if (sortKey === 'cantidad' && sortDir === 'desc') {
+                      setSortKey(null)
+                      setSortDir('asc')
+                    } else onSort('cantidad')
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                    sortKey === 'cantidad'
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
                   )}
                 >
-                  {u.nombre}
+                  <Icon name="arrow-up-down" size={12} />
+                  {sortKey === 'cantidad'
+                    ? sortDir === 'asc'
+                      ? 'Menor → Mayor'
+                      : 'Mayor → Menor'
+                    : 'Sin orden'}
                 </button>
-              )
-            })}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
+                <button
+                  onClick={() => {
+                    if (sortKey === 'fecha' && sortDir === 'desc') {
+                      setSortKey(null)
+                      setSortDir('asc')
+                    } else onSort('fecha')
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
+                    sortKey === 'fecha'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
+                  )}
+                >
+                  <Icon name="calendar" size={12} />
+                  {sortKey === 'fecha'
+                    ? sortDir === 'asc'
+                      ? 'Ant. → Rec.'
+                      : 'Rec. → Ant.'
+                    : 'Sin orden'}
+                </button>
+              </div>
+            </div>
           </div>
-        )}
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-primary font-bold mr-0.5">Cantidad:</span>
-            <button
-              onClick={() => {
-                if (sortKey === 'cantidad' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
-                else onSort('cantidad')
-              }}
-              className={cn(
-                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                sortKey === 'cantidad'
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-              )}
-            >
-              <Icon name="arrow-up-down" size={12} />
-              {sortKey === 'cantidad' ? (sortDir === 'asc' ? 'Menor → Mayor' : 'Mayor → Menor') : 'Sin orden'}
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
-            <button
-              onClick={() => {
-                if (sortKey === 'fecha' && sortDir === 'desc') { setSortKey(null); setSortDir('asc') }
-                else onSort('fecha')
-              }}
-              className={cn(
-                'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                sortKey === 'fecha'
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-              )}
-            >
-              <Icon name="calendar" size={12} />
-              {sortKey === 'fecha' ? (sortDir === 'asc' ? 'Ant. → Rec.' : 'Rec. → Ant.') : 'Sin orden'}
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* Mobile card list */}
-      <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
-        {filtered.length === 0 && (
-          <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
-            <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
-            <p>No hay lotes que coincidan con los filtros actuales.</p>
-            {hasFilter && (
-              <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
-                Limpiar filtros
-              </Button>
+          {/* Mobile card list */}
+          <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
+            {filtered.length === 0 && (
+              <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
+                <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
+                <p>No hay lotes que coincidan con los filtros actuales.</p>
+                {hasFilter && (
+                  <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                    Limpiar filtros
+                  </Button>
+                )}
+              </div>
             )}
-          </div>
-        )}
-        {paginated.map(r => (
-          <div key={r._uuid} className={cn('bg-card border border-border rounded-lg p-4', selectedIds.has(r._uuid) && 'border-blue-300 bg-blue-50')}>
-            <div className="mb-2">
-              <div className="flex items-center gap-2 mb-1.5">
-                <Checkbox
-                  checked={selectedIds.has(r._uuid)}
-                  onCheckedChange={checked => setSelectedIds(s => {
-                    const n = new Set(s); if (checked) n.add(r._uuid); else n.delete(r._uuid); return n
-                  })}
-                />
-                <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">{r.id}<DirtyIndicator isDirty={r._dirty} /></p>
-              </div>
-              <div className="mt-1.5">
-                <ProductoPill value={r.producto} />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Cantidad</p>
-                <p className="font-semibold tabular-nums text-foreground text-sm">
-                  {r.cantidad.toLocaleString('es-CO')} <span className="text-xs text-muted-foreground font-normal">{r.unidad}</span>
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Fecha</p>
-                <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
-              </div>
-            </div>
-            {hasActions && <div className="flex gap-2 border-t border-border pt-3">
-              {canWrite && (
-              <button
-                onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+            {paginated.map((r) => (
+              <div
+                key={r._uuid}
+                className={cn(
+                  'bg-card border border-border rounded-lg p-4',
+                  selectedIds.has(r._uuid) && 'border-blue-300 bg-blue-50',
+                )}
               >
-                <Icon name="pencil" size={14} /> Editar
-              </button>
-              )}
-              {canDelete && (
-              <button
-                onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
-              >
-                <Icon name="trash-2" size={14} /> Eliminar
-              </button>
-              )}
-            </div>}
-          </div>
-        ))}
-        <div className="col-span-full">
-          <Pagination
-            total={filtered.length}
-            pageSize={pageSize}
-            page={page}
-            onPage={setPage}
-            onPageSize={s => { setPageSize(s); setPage(1) }}
-          />
-        </div>
-      </div>
-
-      {/* Table — hidden on mobile/tablet */}
-      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              {(() => {
-                const allPageUuids = paginated.map(r => r._uuid)
-                const allSelectedOnPage = allPageUuids.length > 0 && allPageUuids.every(id => selectedIds.has(id))
-                return (
-                  <tr>
-                    <th className="bg-muted border-b border-border w-10 px-4">
-                      <Checkbox
-                        checked={allSelectedOnPage}
-                        onCheckedChange={checked => {
-                          if (checked) setSelectedIds(s => new Set([...s, ...allPageUuids]))
-                          else setSelectedIds(s => { const n = new Set(s); allPageUuids.forEach(id => n.delete(id)); return n })
-                        }}
-                      />
-                    </th>
-                    <ThSortable col="id" label="Lote" {...thProps} filterKind="text" filterValue={colFilters['id'] ?? null} />
-                    <ThSortable col="fecha" label="Fecha" {...thProps} filterKind="daterange" filterValue={colFilters['fecha'] ?? null} />
-                    <ThSortable col="producto" label="Producto" {...thProps} filterKind="multi" filterOpts={productosDisponibles} filterValue={colFilters['producto'] ?? null} />
-                    <ThSortable col="cantidad" label="Cantidad" {...thProps} filterKind="range" filterValue={colFilters['cantidad'] ?? null} />
-                    <ThSortable col="responsable" label="Responsable" {...thProps} filterKind="text" filterValue={colFilters['responsable'] ?? null} className="hidden lg:table-cell" />
-                    <ThSortable col="insumos" label="Insumos" {...thProps} filterKind="text" filterValue={colFilters['insumos'] ?? null} className="hidden lg:table-cell" />
-                    <ThSortable col="horas" label="Horas" {...thProps} numeric filterKind="range" filterValue={colFilters['horas'] ?? null} className="hidden lg:table-cell" />
-                    <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden xl:table-cell">Notas</th>
-                    {hasActions && <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">Acciones</th>}
-                  </tr>
-                )
-              })()}
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={hasActions ? 10 : 9}>
-                    <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                      <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
-                      <p>No hay lotes que coincidan con los filtros actuales.</p>
-                      {hasFilter && (
-                        <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
-                          Limpiar filtros
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              )}
-              {paginated.map(r => (
-                <tr key={r._uuid} className={cn('border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]', selectedIds.has(r._uuid) && 'bg-blue-50')}>
-                  <td className="px-4 py-3.5 w-10">
+                <div className="mb-2">
+                  <div className="flex items-center gap-2 mb-1.5">
                     <Checkbox
                       checked={selectedIds.has(r._uuid)}
-                      onCheckedChange={checked => setSelectedIds(s => {
-                        const n = new Set(s); if (checked) n.add(r._uuid); else n.delete(r._uuid); return n
-                      })}
+                      onCheckedChange={(checked) =>
+                        setSelectedIds((s) => {
+                          const n = new Set(s)
+                          if (checked) n.add(r._uuid)
+                          else n.delete(r._uuid)
+                          return n
+                        })
+                      }
                     />
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span className="inline-flex items-center gap-0">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBatch(r)}
-                        className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                      >
-                        {r.id}
-                      </button>
+                    <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
+                      {r.id}
                       <DirtyIndicator isDirty={r._dirty} />
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
-                  <td className="px-4 py-3.5"><ProductoPill value={r.producto} /></td>
-                  <td className="px-4 py-3.5 text-sm tabular-nums">
-                    <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
-                    <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                  </td>
-                  <td className="px-4 py-3.5 text-sm hidden lg:table-cell">{(teamUsers.find(u => u._uuid === r.responsable)?.nombre ?? r.responsable) || '—'}</td>
-                  <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
-                    <ExpandableSupplies supplies={r.suppliesUsed} />
-                  </td>
-                  <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
-                    {r.horas == null ? '—' : r.horas}
-                  </td>
-                  <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
-                    <ExpandableNote note={r.notas || null} />
-                  </td>
-                  {hasActions && <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                    {canWrite && (
-                    <button title="Editar" onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                      className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer">
-                      <Icon name="pencil" size={15} />
-                    </button>
-                    )}
-                    {canDelete && (
-                    <button title="Eliminar" onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                      className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer">
-                      <Icon name="trash-2" size={15} />
-                    </button>
-                    )}
-                  </td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Pagination
-          total={filtered.length}
-          pageSize={pageSize}
-          page={page}
-          onPage={setPage}
-          onPageSize={s => { setPageSize(s); setPage(1) }}
-        />
-      </div>
-        </div>{/* end table area */}
-      </div>{/* end mid section */}
-
-      {/* Modals */}
-      {modal && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-          onClick={() => setModal(null)}>
-          {modal.kind === 'import' ? (
-            <ImportProdModal
-              existingIds={data.map(r => r.id)}
-              onCancel={() => setModal(null)}
-              onImport={async rows => {
-                try {
-                  const result = await importLotes(rows)
-                  setModal(null)
-                  refetch()
-                  if (result.errors.length > 0) {
-                    showToast(`${result.created} importados · ${result.errors.length} con error`, result.created > 0 ? 'ok' : 'error')
-                  } else {
-                    showToast(`${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`)
-                  }
-                  logCsvActivity('importacion', 'produccion', result.created)
-                } catch (e) {
-                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                }
-              }}
-            />
-          ) : modal.kind === 'bulk-delete' ? (
-            <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[420px] md:h-auto flex flex-col overflow-hidden"
-              onClick={e => e.stopPropagation()}>
-              <div className="px-6 py-5 border-b border-border shrink-0">
-                <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                  Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
-                </h2>
-                <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-              </div>
-              <div className="px-6 py-5 flex-1">
-                <p className="text-sm">
-                  ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
-                  {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
-                </p>
-              </div>
-              <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
-                <Button variant="danger" disabled={bulkDeleting}
-                  iconLeft={<Icon name="trash-2" size={15} />}
-                  onClick={async () => {
-                    setBulkDeleting(true)
-                    const ids = [...selectedIds]
-                    try {
-                      await bulkDeleteLotesHook(ids)
-                      setSelectedIds(new Set())
-                      setModal(null)
-                      showToast(`${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    } finally {
-                      setBulkDeleting(false)
-                    }
-                  }}>
-                  {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-              onClick={e => e.stopPropagation()}>
-              {modal.kind === 'new' && (
-                <LoteForm
-                  title="Nuevo lote de producción"
-                  sub="Registra un nuevo lote producido en tu finca."
-                  teamUsers={teamUsers}
-                  insumos={insumos}
-                  isAdmin={isAdmin}
-                  currentUserId={currentUserId}
-                  onCancel={() => setModal(null)}
-                  onSave={async row => {
-                    try { await create(row) }
-                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
-                    setModal(null)
-                    showToast(`Lote ${row.id || 'nuevo'} creado`)
-                    try {
-                      const suppliesWithQty = row.suppliesUsed.filter(s => Number(s.quantity) > 0)
-                      if (suppliesWithQty.length > 0) {
-                        const fresh = await getInsumos().catch(() => insumos)
-                        setInsumos(fresh)
-                        for (const s of suppliesWithQty) {
-                          const sName = (s.name ?? '').trim()
-                          const ins = fresh.find(x => (x.nombre ?? '').trim().toLowerCase() === sName.toLowerCase())
-                          if (!ins) { showToast(`Insumo "${sName}" no encontrado en inventario`, 'error'); continue }
-                          try {
-                            await adjustStock(ins._uuid, 'salida', Number(s.quantity), `Lote ${row.id || 'nuevo'}`, StockReason.PRODUCCION_REGISTRADA)
-                          } catch (adjErr) { showToast(`Error stock ${sName}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`, 'error') }
-                        }
-                        getInsumos().then(setInsumos).catch(() => {})
-                      }
-                    } catch (stockErr) {
-                      showToast(`Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`, 'error')
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'edit' && (
-                <LoteForm
-                  title={`Editar lote ${modal.row.id}`}
-                  sub="Modifica los campos y guarda los cambios."
-                  initial={modal.row}
-                  teamUsers={teamUsers}
-                  insumos={insumos}
-                  isAdmin={isAdmin}
-                  currentUserId={currentUserId}
-                  onCancel={() => setModal(null)}
-                  onSave={async row => {
-                    const prevSupplies = modal.row.suppliesUsed ?? []
-                    try { await update(row) }
-                    catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error'); return }
-                    setModal(null)
-                    showToast(`Lote ${row.id} actualizado`)
-                    try {
-                      const nameOf = (s: { name: string }) => (s.name ?? '').trim()
-                      const oldMap = new Map(prevSupplies.map(s => [nameOf(s), Number(s.quantity)]))
-                      const newMap = new Map(row.suppliesUsed.map(s => [nameOf(s), Number(s.quantity)]))
-                      const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])].filter(Boolean)
-                      const toAdjust = allNames.filter(n => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0))
-                      if (toAdjust.length > 0) {
-                        const fresh = await getInsumos().catch(() => insumos)
-                        setInsumos(fresh)
-                        for (const name of toAdjust) {
-                          const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
-                          const ins = fresh.find(x => (x.nombre ?? '').trim().toLowerCase() === name.toLowerCase())
-                          if (!ins) { showToast(`Insumo "${name}" no encontrado en inventario`, 'error'); continue }
-                          try {
-                            if (delta > 0) await adjustStock(ins._uuid, 'salida', delta, `Lote ${row.id}`, StockReason.PRODUCCION_REGISTRADA)
-                            else await adjustStock(ins._uuid, 'entrada', -delta, `Corrección lote ${row.id}`, StockReason.AJUSTE_MANUAL)
-                          } catch (adjErr) { showToast(`Error stock ${name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`, 'error') }
-                        }
-                        getInsumos().then(setInsumos).catch(() => {})
-                      }
-                    } catch (stockErr) {
-                      showToast(`Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`, 'error')
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'delete' && (
-                <>
-                  <div className="px-6 py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar lote</h2>
-                    <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-                  </div>
-                  <div className="px-6 py-5 flex-1">
-                    <p className="text-sm">
-                      ¿Seguro que quieres eliminar el lote{' '}
-                      <strong>{modal.row.id}</strong> ({modal.row.producto}, {fmtFecha(modal.row.fecha)})?
                     </p>
                   </div>
-                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>Cancelar</Button>
-                    <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={async () => {
-                        try { await remove(modal.row._uuid); setModal(null); showToast(`Lote ${modal.row.id} eliminado`) }
-                        catch (e) { showToast(e instanceof Error ? e.message : String(e), 'error') }
-                      }}>
-                      Eliminar
-                    </Button>
+                  <div className="mt-1.5">
+                    <ProductoPill value={r.producto} />
                   </div>
-                </>
-              )}
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Cantidad
+                    </p>
+                    <p className="font-semibold tabular-nums text-foreground text-sm">
+                      {r.cantidad.toLocaleString('es-CO')}{' '}
+                      <span className="text-xs text-muted-foreground font-normal">{r.unidad}</span>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Fecha
+                    </p>
+                    <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
+                  </div>
+                </div>
+                {hasActions && (
+                  <div className="flex gap-2 border-t border-border pt-3">
+                    {canWrite && (
+                      <button
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                        className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+                      >
+                        <Icon name="pencil" size={14} /> Editar
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                        className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
+                      >
+                        <Icon name="trash-2" size={14} /> Eliminar
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="col-span-full">
+              <Pagination
+                total={filtered.length}
+                pageSize={pageSize}
+                page={page}
+                onPage={setPage}
+                onPageSize={(s) => {
+                  setPageSize(s)
+                  setPage(1)
+                }}
+              />
             </div>
-          )}
+          </div>
+
+          {/* Table — hidden on mobile/tablet */}
+          <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  {(() => {
+                    const allPageUuids = paginated.map((r) => r._uuid)
+                    const allSelectedOnPage =
+                      allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
+                    return (
+                      <tr>
+                        <th className="bg-muted border-b border-border w-10 px-4">
+                          <Checkbox
+                            checked={allSelectedOnPage}
+                            onCheckedChange={(checked) => {
+                              if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
+                              else
+                                setSelectedIds((s) => {
+                                  const n = new Set(s)
+                                  allPageUuids.forEach((id) => n.delete(id))
+                                  return n
+                                })
+                            }}
+                          />
+                        </th>
+                        <ThSortable
+                          col="id"
+                          label="Lote"
+                          {...thProps}
+                          filterKind="text"
+                          filterValue={colFilters['id'] ?? null}
+                        />
+                        <ThSortable
+                          col="fecha"
+                          label="Fecha"
+                          {...thProps}
+                          filterKind="daterange"
+                          filterValue={colFilters['fecha'] ?? null}
+                        />
+                        <ThSortable
+                          col="producto"
+                          label="Producto"
+                          {...thProps}
+                          filterKind="multi"
+                          filterOpts={productosDisponibles}
+                          filterValue={colFilters['producto'] ?? null}
+                        />
+                        <ThSortable
+                          col="cantidad"
+                          label="Cantidad"
+                          {...thProps}
+                          filterKind="range"
+                          filterValue={colFilters['cantidad'] ?? null}
+                        />
+                        <ThSortable
+                          col="responsable"
+                          label="Responsable"
+                          {...thProps}
+                          filterKind="text"
+                          filterValue={colFilters['responsable'] ?? null}
+                          className="hidden lg:table-cell"
+                        />
+                        <ThSortable
+                          col="insumos"
+                          label="Insumos"
+                          {...thProps}
+                          filterKind="text"
+                          filterValue={colFilters['insumos'] ?? null}
+                          className="hidden lg:table-cell"
+                        />
+                        <ThSortable
+                          col="horas"
+                          label="Horas"
+                          {...thProps}
+                          numeric
+                          filterKind="range"
+                          filterValue={colFilters['horas'] ?? null}
+                          className="hidden lg:table-cell"
+                        />
+                        <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden xl:table-cell">
+                          Notas
+                        </th>
+                        {hasActions && (
+                          <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                            Acciones
+                          </th>
+                        )}
+                      </tr>
+                    )
+                  })()}
+                </thead>
+                <tbody>
+                  {filtered.length === 0 && (
+                    <tr>
+                      <td colSpan={hasActions ? 10 : 9}>
+                        <div className="py-16 px-5 text-center text-sm text-muted-foreground">
+                          <p className="text-base font-semibold text-muted-foreground mb-1">
+                            Sin resultados
+                          </p>
+                          <p>No hay lotes que coincidan con los filtros actuales.</p>
+                          {hasFilter && (
+                            <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                              Limpiar filtros
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {paginated.map((r) => (
+                    <tr
+                      key={r._uuid}
+                      className={cn(
+                        'border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]',
+                        selectedIds.has(r._uuid) && 'bg-blue-50',
+                      )}
+                    >
+                      <td className="px-4 py-3.5 w-10">
+                        <Checkbox
+                          checked={selectedIds.has(r._uuid)}
+                          onCheckedChange={(checked) =>
+                            setSelectedIds((s) => {
+                              const n = new Set(s)
+                              if (checked) n.add(r._uuid)
+                              else n.delete(r._uuid)
+                              return n
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className="inline-flex items-center gap-0">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBatch(r)}
+                            className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                          >
+                            {r.id}
+                          </button>
+                          <DirtyIndicator isDirty={r._dirty} />
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
+                      <td className="px-4 py-3.5">
+                        <ProductoPill value={r.producto} />
+                      </td>
+                      <td className="px-4 py-3.5 text-sm tabular-nums">
+                        <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
+                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                        {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
+                          r.responsable) ||
+                          '—'}
+                      </td>
+                      <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
+                        <ExpandableSupplies supplies={r.suppliesUsed} />
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
+                        {r.horas == null ? '—' : r.horas}
+                      </td>
+                      <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
+                        <ExpandableNote note={r.notas || null} />
+                      </td>
+                      {hasActions && (
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          {canWrite && (
+                            <button
+                              title="Editar"
+                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+                            >
+                              <Icon name="pencil" size={15} />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              title="Eliminar"
+                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
+                            >
+                              <Icon name="trash-2" size={15} />
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              total={filtered.length}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
+                setPage(1)
+              }}
+            />
+          </div>
         </div>
-      , document.body)}
+        {/* end table area */}
+      </div>
+      {/* end mid section */}
+
+      {/* Modals */}
+      {modal &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
+            onClick={() => setModal(null)}
+          >
+            {modal.kind === 'import' ? (
+              <ImportProdModal
+                existingIds={data.map((r) => r.id)}
+                onCancel={() => setModal(null)}
+                onImport={async (rows) => {
+                  try {
+                    const result = await importLotes(rows)
+                    setModal(null)
+                    refetch()
+                    if (result.errors.length > 0) {
+                      showToast(
+                        `${result.created} importados · ${result.errors.length} con error`,
+                        result.created > 0 ? 'ok' : 'error',
+                      )
+                    } else {
+                      showToast(
+                        `${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`,
+                      )
+                    }
+                    logCsvActivity('importacion', 'produccion', result.created)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
+                  }
+                }}
+              />
+            ) : modal.kind === 'bulk-delete' ? (
+              <div
+                className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[420px] md:h-auto flex flex-col overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-6 py-5 border-b border-border shrink-0">
+                  <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+                    Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+                </div>
+                <div className="px-6 py-5 flex-1">
+                  <p className="text-sm">
+                    ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                    {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+                  <Button variant="secondary" onClick={() => setModal(null)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={bulkDeleting}
+                    iconLeft={<Icon name="trash-2" size={15} />}
+                    onClick={async () => {
+                      setBulkDeleting(true)
+                      const ids = [...selectedIds]
+                      try {
+                        await bulkDeleteLotesHook(ids)
+                        setSelectedIds(new Set())
+                        setModal(null)
+                        showToast(
+                          `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
+                        )
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                      } finally {
+                        setBulkDeleting(false)
+                      }
+                    }}
+                  >
+                    {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {modal.kind === 'new' && (
+                  <LoteForm
+                    title="Nuevo lote de producción"
+                    sub="Registra un nuevo lote producido en tu finca."
+                    teamUsers={teamUsers}
+                    insumos={insumos}
+                    isAdmin={isAdmin}
+                    currentUserId={currentUserId}
+                    onCancel={() => setModal(null)}
+                    onSave={async (row) => {
+                      try {
+                        await create(row)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                        return
+                      }
+                      setModal(null)
+                      showToast(`Lote ${row.id || 'nuevo'} creado`)
+                      try {
+                        const suppliesWithQty = row.suppliesUsed.filter(
+                          (s) => Number(s.quantity) > 0,
+                        )
+                        if (suppliesWithQty.length > 0) {
+                          const fresh = await getInsumos().catch(() => insumos)
+                          setInsumos(fresh)
+                          for (const s of suppliesWithQty) {
+                            const sName = (s.name ?? '').trim()
+                            const ins = fresh.find(
+                              (x) => (x.nombre ?? '').trim().toLowerCase() === sName.toLowerCase(),
+                            )
+                            if (!ins) {
+                              showToast(`Insumo "${sName}" no encontrado en inventario`, 'error')
+                              continue
+                            }
+                            try {
+                              await adjustStock(
+                                ins._uuid,
+                                'salida',
+                                Number(s.quantity),
+                                `Lote ${row.id || 'nuevo'}`,
+                                StockReason.PRODUCCION_REGISTRADA,
+                              )
+                            } catch (adjErr) {
+                              showToast(
+                                `Error stock ${sName}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
+                                'error',
+                              )
+                            }
+                          }
+                          getInsumos()
+                            .then(setInsumos)
+                            .catch(() => {})
+                        }
+                      } catch (stockErr) {
+                        showToast(
+                          `Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`,
+                          'error',
+                        )
+                      }
+                    }}
+                  />
+                )}
+                {modal.kind === 'edit' && (
+                  <LoteForm
+                    title={`Editar lote ${modal.row.id}`}
+                    sub="Modifica los campos y guarda los cambios."
+                    initial={modal.row}
+                    teamUsers={teamUsers}
+                    insumos={insumos}
+                    isAdmin={isAdmin}
+                    currentUserId={currentUserId}
+                    onCancel={() => setModal(null)}
+                    onSave={async (row) => {
+                      const prevSupplies = modal.row.suppliesUsed ?? []
+                      try {
+                        await update(row)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                        return
+                      }
+                      setModal(null)
+                      showToast(`Lote ${row.id} actualizado`)
+                      try {
+                        const nameOf = (s: { name: string }) => (s.name ?? '').trim()
+                        const oldMap = new Map(
+                          prevSupplies.map((s) => [nameOf(s), Number(s.quantity)]),
+                        )
+                        const newMap = new Map(
+                          row.suppliesUsed.map((s) => [nameOf(s), Number(s.quantity)]),
+                        )
+                        const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])].filter(
+                          Boolean,
+                        )
+                        const toAdjust = allNames.filter(
+                          (n) => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0),
+                        )
+                        if (toAdjust.length > 0) {
+                          const fresh = await getInsumos().catch(() => insumos)
+                          setInsumos(fresh)
+                          for (const name of toAdjust) {
+                            const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
+                            const ins = fresh.find(
+                              (x) => (x.nombre ?? '').trim().toLowerCase() === name.toLowerCase(),
+                            )
+                            if (!ins) {
+                              showToast(`Insumo "${name}" no encontrado en inventario`, 'error')
+                              continue
+                            }
+                            try {
+                              if (delta > 0)
+                                await adjustStock(
+                                  ins._uuid,
+                                  'salida',
+                                  delta,
+                                  `Lote ${row.id}`,
+                                  StockReason.PRODUCCION_REGISTRADA,
+                                )
+                              else
+                                await adjustStock(
+                                  ins._uuid,
+                                  'entrada',
+                                  -delta,
+                                  `Corrección lote ${row.id}`,
+                                  StockReason.AJUSTE_MANUAL,
+                                )
+                            } catch (adjErr) {
+                              showToast(
+                                `Error stock ${name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
+                                'error',
+                              )
+                            }
+                          }
+                          getInsumos()
+                            .then(setInsumos)
+                            .catch(() => {})
+                        }
+                      } catch (stockErr) {
+                        showToast(
+                          `Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`,
+                          'error',
+                        )
+                      }
+                    }}
+                  />
+                )}
+                {modal.kind === 'delete' && (
+                  <>
+                    <div className="px-6 py-5 border-b border-border shrink-0">
+                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+                        Eliminar lote
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Esta acción no se puede deshacer.
+                      </p>
+                    </div>
+                    <div className="px-6 py-5 flex-1">
+                      <p className="text-sm">
+                        ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
+                        {modal.row.producto}, {fmtFecha(modal.row.fecha)})?
+                      </p>
+                    </div>
+                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
+                      <Button variant="secondary" onClick={() => setModal(null)}>
+                        Cancelar
+                      </Button>
+                      <Button
+                        variant="danger"
+                        iconLeft={<Icon name="trash-2" size={15} />}
+                        onClick={async () => {
+                          try {
+                            await remove(modal.row._uuid)
+                            setModal(null)
+                            showToast(`Lote ${modal.row.id} eliminado`)
+                          } catch (e) {
+                            showToast(e instanceof Error ? e.message : String(e), 'error')
+                          }
+                        }}
+                      >
+                        Eliminar
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
 
       {selectedBatch && (
         <BatchDetailModal
           batch={selectedBatch}
           isOpen={!!selectedBatch}
           onClose={() => setSelectedBatch(null)}
-          resolveUser={uuid => teamUsers.find(u => u._uuid === uuid)?.nombre ?? uuid}
-          onEdit={canWrite ? batch => { setSelectedBatch(null); guard(() => setModal({ kind: 'edit', row: batch })) } : undefined}
-          onDelete={canDelete ? _uuid => {
-            const row = selectedBatch
-            setSelectedBatch(null)
-            guard(() => setModal({ kind: 'delete', row }))
-          } : undefined}
+          resolveUser={(uuid) => teamUsers.find((u) => u._uuid === uuid)?.nombre ?? uuid}
+          onEdit={
+            canWrite
+              ? (batch) => {
+                  setSelectedBatch(null)
+                  guard(() => setModal({ kind: 'edit', row: batch }))
+                }
+              : undefined
+          }
+          onDelete={
+            canDelete
+              ? (_uuid) => {
+                  const row = selectedBatch
+                  setSelectedBatch(null)
+                  guard(() => setModal({ kind: 'delete', row }))
+                }
+              : undefined
+          }
         />
       )}
 
@@ -2469,10 +3842,12 @@ function ProduccionContent() {
       {/* Toast */}
       {toast && (
         <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div className={cn(
-            'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-          )}>
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+            )}
+          >
             <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
             {toast.text}
           </div>

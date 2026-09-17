@@ -9,10 +9,12 @@ import { useAuth } from '@/context/auth-context'
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
     <div className="flex items-center gap-1.5 text-[12px]">
-      {ok ? <Check size={12} className="text-green-600 shrink-0" /> : <X size={12} className="text-muted-foreground shrink-0" />}
-      <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>
-        {label}
-      </span>
+      {ok ? (
+        <Check size={12} className="text-green-600 shrink-0" />
+      ) : (
+        <X size={12} className="text-muted-foreground shrink-0" />
+      )}
+      <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>{label}</span>
     </div>
   )
 }
@@ -23,13 +25,13 @@ export function ChangePasswordPage() {
 
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [confirm,     setConfirm]     = useState('')
-  const [showOld,     setShowOld]     = useState(false)
-  const [showNew,     setShowNew]     = useState(false)
+  const [confirm, setConfirm] = useState('')
+  const [showOld, setShowOld] = useState(false)
+  const [showNew, setShowNew] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
-  const [loading,     setLoading]     = useState(false)
-  const [error,       setError]       = useState<string | null>(null)
-  const [done,        setDone]        = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
 
   const isValid =
     oldPassword.length > 0 &&
@@ -60,9 +62,7 @@ export function ChangePasswordPage() {
       <div className="w-full max-w-[420px] bg-card border border-border rounded-2xl p-8 shadow-lg">
         <div className="mb-6 text-center">
           <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-foreground mb-1">
-            Cambiar contraseña
-          </h1>
+          <h1 className="text-xl font-bold text-foreground mb-1">Cambiar contraseña</h1>
           <p className="text-sm text-muted-foreground">
             Debes cambiar tu contraseña temporal antes de continuar.
           </p>
@@ -78,8 +78,10 @@ export function ChangePasswordPage() {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {error && (
-              <div className="text-sm text-destructive-700 bg-destructive-100
-                              border border-destructive-200 rounded-lg px-3 py-2.5">
+              <div
+                className="text-sm text-destructive-700 bg-destructive-100
+                              border border-destructive-200 rounded-lg px-3 py-2.5"
+              >
                 {error}
               </div>
             )}
@@ -92,11 +94,14 @@ export function ChangePasswordPage() {
                 type={showOld ? 'text' : 'password'}
                 placeholder="Tu contraseña actual"
                 value={oldPassword}
-                onChange={e => setOldPassword(e.target.value)}
+                onChange={(e) => setOldPassword(e.target.value)}
                 autoComplete="current-password"
                 iconRight={
-                  <button type="button" onClick={() => setShowOld(v => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setShowOld((v) => !v)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {showOld ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
@@ -111,21 +116,24 @@ export function ChangePasswordPage() {
                 type={showNew ? 'text' : 'password'}
                 placeholder="Mínimo 10 caracteres"
                 value={newPassword}
-                onChange={e => setNewPassword(e.target.value)}
+                onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
                 iconRight={
-                  <button type="button" onClick={() => setShowNew(v => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((v) => !v)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }
               />
               {newPassword.length > 0 && (
                 <div className="mt-1 flex flex-col gap-1">
-                  <PwRule ok={newPassword.length >= 10}          label="10 caracteres" />
-                  <PwRule ok={/[A-Z]/.test(newPassword)}         label="Una mayúscula" />
-                  <PwRule ok={/[a-z]/.test(newPassword)}         label="Una minúscula" />
-                  <PwRule ok={/[^A-Za-z0-9]/.test(newPassword)}  label="Un símbolo" />
+                  <PwRule ok={newPassword.length >= 10} label="10 caracteres" />
+                  <PwRule ok={/[A-Z]/.test(newPassword)} label="Una mayúscula" />
+                  <PwRule ok={/[a-z]/.test(newPassword)} label="Una minúscula" />
+                  <PwRule ok={/[^A-Za-z0-9]/.test(newPassword)} label="Un símbolo" />
                 </div>
               )}
             </div>
@@ -138,11 +146,14 @@ export function ChangePasswordPage() {
                 type={showConfirm ? 'text' : 'password'}
                 placeholder="Repetí la contraseña"
                 value={confirm}
-                onChange={e => setConfirm(e.target.value)}
+                onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
                 iconRight={
-                  <button type="button" onClick={() => setShowConfirm(v => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((v) => !v)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 }

@@ -34,7 +34,9 @@ export class FacilityLimitError extends Error {
 function isLimitBody(body: unknown): body is ConstructorParameters<typeof FacilityLimitError>[0] {
   if (typeof body !== 'object' || body === null) return false
   const b = body as Record<string, unknown>
-  return typeof b.detail === 'string' && typeof b.limit === 'number' && typeof b.upgrade_url === 'string'
+  return (
+    typeof b.detail === 'string' && typeof b.limit === 'number' && typeof b.upgrade_url === 'string'
+  )
 }
 
 async function throwApiError(response: Response): Promise<never> {
@@ -70,7 +72,7 @@ export function withFacility(url: string, facilityId: string | null): string {
  */
 export function scopedToFacility<T>(rows: T[], facilityId: string | null): T[] {
   if (!facilityId) return rows
-  return rows.filter(r => String((r as Record<string, unknown>).facility ?? '') === facilityId)
+  return rows.filter((r) => String((r as Record<string, unknown>).facility ?? '') === facilityId)
 }
 
 export async function getFacilities(): Promise<Facility[]> {

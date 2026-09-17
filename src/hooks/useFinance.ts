@@ -1,14 +1,32 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useActiveFacility } from '@/context/facility-context'
 import {
-  createLoss, createPurchase, createSupplier,
-  deleteLoss, deletePurchase, deleteSupplier,
-  getLosses, getLoteCosts, getPurchases, getStatements, getSummary, getSuppliers,
-  updateLoss, updatePurchase, updateSupplier,
+  createLoss,
+  createPurchase,
+  createSupplier,
+  deleteLoss,
+  deletePurchase,
+  deleteSupplier,
+  getLosses,
+  getLoteCosts,
+  getPurchases,
+  getStatements,
+  getSummary,
+  getSuppliers,
+  updateLoss,
+  updatePurchase,
+  updateSupplier,
 } from '@/features/finance/financeService'
 import type {
-  FinanceSummary, LossDraft, LossRecord, LoteCost,
-  Purchase, PurchaseDraft, Statement, Supplier, SupplierDraft,
+  FinanceSummary,
+  LossDraft,
+  LossRecord,
+  LoteCost,
+  Purchase,
+  PurchaseDraft,
+  Statement,
+  Supplier,
+  SupplierDraft,
 } from '@/features/finance/types'
 
 function message(e: unknown): string {
@@ -37,7 +55,9 @@ function useList<T>(load: () => Promise<T[]>) {
     }
   }, [load])
 
-  useEffect(() => { refetch() }, [refetch])
+  useEffect(() => {
+    refetch()
+  }, [refetch])
 
   return { items, setItems, loading, error, refetch }
 }
@@ -60,7 +80,9 @@ export function useFinanceSummary() {
     }
   }, [facilityId])
 
-  useEffect(() => { refetch() }, [refetch])
+  useEffect(() => {
+    refetch()
+  }, [refetch])
 
   return { summary, loading, error, refetch }
 }
@@ -82,17 +104,17 @@ export function useSuppliers() {
 
   const create = async (draft: SupplierDraft) => {
     const created = await createSupplier(draft)
-    setItems(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
+    setItems((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)))
   }
 
   const update = async (id: string, draft: SupplierDraft) => {
     const updated = await updateSupplier(id, draft)
-    setItems(prev => prev.map(s => s.id === id ? updated : s))
+    setItems((prev) => prev.map((s) => (s.id === id ? updated : s)))
   }
 
   const remove = async (id: string) => {
     await deleteSupplier(id)
-    setItems(prev => prev.filter(s => s.id !== id))
+    setItems((prev) => prev.filter((s) => s.id !== id))
   }
 
   return { suppliers: items, loading, error, refetch, create, update, remove }
@@ -107,17 +129,17 @@ export function usePurchases() {
     // Born into the facility that is on screen. Without this the purchase lands
     // unassigned and disappears from the very list it was created in.
     const created = await createPurchase({ ...draft, facility: draft.facility ?? facilityId })
-    setItems(prev => [created, ...prev])
+    setItems((prev) => [created, ...prev])
   }
 
   const update = async (id: string, draft: PurchaseDraft) => {
     const updated = await updatePurchase(id, draft)
-    setItems(prev => prev.map(p => p.id === id ? updated : p))
+    setItems((prev) => prev.map((p) => (p.id === id ? updated : p)))
   }
 
   const remove = async (id: string) => {
     await deletePurchase(id)
-    setItems(prev => prev.filter(p => p.id !== id))
+    setItems((prev) => prev.filter((p) => p.id !== id))
   }
 
   return { purchases: items, loading, error, refetch, create, update, remove }
@@ -130,17 +152,17 @@ export function useLosses() {
 
   const create = async (draft: LossDraft) => {
     const created = await createLoss({ ...draft, facility: draft.facility ?? facilityId })
-    setItems(prev => [created, ...prev])
+    setItems((prev) => [created, ...prev])
   }
 
   const update = async (id: string, draft: LossDraft) => {
     const updated = await updateLoss(id, draft)
-    setItems(prev => prev.map(l => l.id === id ? updated : l))
+    setItems((prev) => prev.map((l) => (l.id === id ? updated : l)))
   }
 
   const remove = async (id: string) => {
     await deleteLoss(id)
-    setItems(prev => prev.filter(l => l.id !== id))
+    setItems((prev) => prev.filter((l) => l.id !== id))
   }
 
   return { losses: items, loading, error, refetch, create, update, remove }

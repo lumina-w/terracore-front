@@ -1,10 +1,10 @@
-import { AlertCircle, Mail, MailCheck } from "lucide-react";
-import React, { useState } from "react";
+import { AlertCircle, Mail, MailCheck } from 'lucide-react'
+import React, { useState } from 'react'
 
-import { InputGroup } from "@/components/molecules/input-group";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { AuthError, forgotPasswordUser } from "@/services/auth";
+import { InputGroup } from '@/components/molecules/input-group'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { AuthError, forgotPasswordUser } from '@/services/auth'
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -12,36 +12,32 @@ function ErrorBanner({ message }: { message: string }) {
       <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
     </div>
-  );
+  )
 }
 
 interface Props {
-  onBack: () => void;
+  onBack: () => void
 }
 
 export function ForgotPasswordForm({ onBack }: Props) {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
     try {
-      await forgotPasswordUser(email);
-      setSuccess(true);
+      await forgotPasswordUser(email)
+      setSuccess(true)
     } catch (err) {
-      setError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   if (success) {
     return (
@@ -54,8 +50,8 @@ export function ForgotPasswordForm({ onBack }: Props) {
             Revisa tu correo
           </h2>
           <p className="text-sm text-muted-foreground">
-            Si <span className="font-medium text-foreground">{email}</span> está
-            registrado, recibirás un enlace para restablecer tu contraseña.
+            Si <span className="font-medium text-foreground">{email}</span> está registrado,
+            recibirás un enlace para restablecer tu contraseña.
           </p>
         </div>
         <button
@@ -66,7 +62,7 @@ export function ForgotPasswordForm({ onBack }: Props) {
           Volver al inicio de sesión
         </button>
       </div>
-    );
+    )
   }
 
   return (
@@ -115,5 +111,5 @@ export function ForgotPasswordForm({ onBack }: Props) {
         Volver al inicio de sesión
       </button>
     </div>
-  );
+  )
 }

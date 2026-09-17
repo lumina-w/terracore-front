@@ -1,7 +1,7 @@
 export interface BackendSupply {
-  id: string;
-  code: string;
-  name: string;
+  id: string
+  code: string
+  name: string
   category:
     | 'alimento'
     | 'medicamento'
@@ -13,51 +13,51 @@ export interface BackendSupply {
     | 'semillas'
     | 'limpieza'
     | 'suplementos'
-    | 'otro';
-  quantity: string;
-  min_quantity: string;
-  unit: string;
-  supplier: string;
-  last_purchase: string | null;
-  is_low_stock: boolean;
-  unit_cost?: string | null;
-  nota?: string | null;
+    | 'otro'
+  quantity: string
+  min_quantity: string
+  unit: string
+  supplier: string
+  last_purchase: string | null
+  is_low_stock: boolean
+  unit_cost?: string | null
+  nota?: string | null
 }
 
 export interface BackendStockMovement {
-  id: string;
-  tipo: 'entrada' | 'salida';
-  cantidad: string;
-  cantidad_anterior: string;
-  cantidad_nueva: string;
-  nota: string;
-  reason?: string;
-  user_id?: number | string | null;
-  user_name: string | null;
-  user_full_name?: string | null;
-  created_at: string;
+  id: string
+  tipo: 'entrada' | 'salida'
+  cantidad: string
+  cantidad_anterior: string
+  cantidad_nueva: string
+  nota: string
+  reason?: string
+  user_id?: number | string | null
+  user_name: string | null
+  user_full_name?: string | null
+  created_at: string
 }
 
 export interface StockMovement {
-  id: string;
-  tipo: 'entrada' | 'salida';
-  cantidad: number;
-  cantidadAnterior: number;
-  cantidadNueva: number;
-  nota: string;
-  reason?: string;
-  userId: string | null;
-  userEmail: string | null;
-  userName: string | null;
-  userFullName: string | null;
-  createdAt: string;
+  id: string
+  tipo: 'entrada' | 'salida'
+  cantidad: number
+  cantidadAnterior: number
+  cantidadNueva: number
+  nota: string
+  reason?: string
+  userId: string | null
+  userEmail: string | null
+  userName: string | null
+  userFullName: string | null
+  createdAt: string
 }
 
 export interface Insumo {
-  _uuid: string;
-  id: string;
-  nombre: string;
-  _dirty?: boolean;
+  _uuid: string
+  id: string
+  nombre: string
+  _dirty?: boolean
   categoria:
     | 'Alimento'
     | 'Medicamento'
@@ -69,12 +69,12 @@ export interface Insumo {
     | 'Semillas'
     | 'Limpieza'
     | 'Suplementos'
-    | 'Otro';
-  cantidad: number;
-  minimo: number;
-  unidad: string;
-  proveedor: string;
-  ultimaCompra: string;
-  unit_cost?: number | null;
-  nota?: string | null;
+    | 'Otro'
+  cantidad: number
+  minimo: number
+  unidad: string
+  proveedor: string
+  ultimaCompra: string
+  unit_cost?: number | null
+  nota?: string | null
 }

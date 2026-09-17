@@ -8,7 +8,8 @@ export function LoteCostsTab() {
   const { loteCosts, loading, error } = useLoteCosts()
 
   if (loading) return <StateMessage>Cargando rentabilidad por lote…</StateMessage>
-  if (error) return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
+  if (error)
+    return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
 
   return (
     <SectionCard
@@ -32,7 +33,7 @@ export function LoteCostsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {loteCosts.map(c => (
+              {loteCosts.map((c) => (
                 <tr key={c.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
                   <td className={cn(tdCls, 'font-mono text-xs')}>
                     <div className="flex items-center gap-2">
@@ -47,18 +48,28 @@ export function LoteCostsTab() {
                   </td>
                   <td className={tdCls}>{productLabel(c.productType)}</td>
                   <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(c.revenue)}</td>
-                  <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(c.suppliesCost)}</td>
+                  <td className={cn(tdCls, 'text-right tabular-nums')}>
+                    {fmtMoney(c.suppliesCost)}
+                  </td>
                   <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(c.totalCost)}</td>
-                  <td className={cn(
-                    tdCls, 'text-right tabular-nums font-semibold',
-                    c.margin < 0 ? 'text-destructive-900' : 'text-success-foreground',
-                  )}>
+                  <td
+                    className={cn(
+                      tdCls,
+                      'text-right tabular-nums font-semibold',
+                      c.margin < 0 ? 'text-destructive-900' : 'text-success-foreground',
+                    )}
+                  >
                     {fmtMoney(c.margin)}
                   </td>
-                  <td className={cn(
-                    tdCls, 'text-right tabular-nums font-semibold',
-                    c.marginPct !== null && c.marginPct < 0 ? 'text-destructive-900' : 'text-foreground',
-                  )}>
+                  <td
+                    className={cn(
+                      tdCls,
+                      'text-right tabular-nums font-semibold',
+                      c.marginPct !== null && c.marginPct < 0
+                        ? 'text-destructive-900'
+                        : 'text-foreground',
+                    )}
+                  >
                     {fmtPct(c.marginPct)}
                   </td>
                 </tr>

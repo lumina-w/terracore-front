@@ -4,19 +4,28 @@ import { fmtMoney, productLabel } from './format'
 import { AmountRow, SectionCard } from './ui'
 import type { FinanceSummary } from './types'
 
-function KpiCard({ label, value, icon, tone }: {
+function KpiCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
   label: string
   value: number
   icon: string
   tone: 'income' | 'expense' | 'profit'
 }) {
   const positive = value >= 0
-  const color = tone === 'income'
-    ? 'text-success-foreground'
-    : tone === 'expense'
-      ? 'text-destructive-900'
-      : positive ? 'text-success-foreground' : 'text-destructive-900'
-  const bg = tone === 'income' ? 'bg-success-100' : tone === 'expense' ? 'bg-destructive-100' : 'bg-muted'
+  const color =
+    tone === 'income'
+      ? 'text-success-foreground'
+      : tone === 'expense'
+        ? 'text-destructive-900'
+        : positive
+          ? 'text-success-foreground'
+          : 'text-destructive-900'
+  const bg =
+    tone === 'income' ? 'bg-success-100' : tone === 'expense' ? 'bg-destructive-100' : 'bg-muted'
 
   return (
     <div className={cn('rounded-xl border border-border p-5', bg)}>
@@ -36,20 +45,31 @@ function KpiCard({ label, value, icon, tone }: {
 export function SummaryTab({ summary }: { summary: FinanceSummary }) {
   const gastos = summary.gastos ?? null
   const isEnterprise = summary.plan_level === 'enterprise'
-  const ingresosDetalle = Object.entries(summary.ingresos_detalle ?? {})
-    .sort(([, a], [, b]) => b - a)
+  const ingresosDetalle = Object.entries(summary.ingresos_detalle ?? {}).sort(
+    ([, a], [, b]) => b - a,
+  )
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <KpiCard label="Ingresos del mes" value={summary.ingresos_mes} icon="trending-up" tone="income" />
+        <KpiCard
+          label="Ingresos del mes"
+          value={summary.ingresos_mes}
+          icon="trending-up"
+          tone="income"
+        />
         <KpiCard
           label={gastos ? 'Gastos del mes' : 'Gastos salud animal'}
           value={gastos ? gastos.total : summary.gastos_salud_mes}
           icon={gastos ? 'receipt' : 'syringe'}
           tone="expense"
         />
-        <KpiCard label="Utilidad estimada" value={summary.utilidad_estimada} icon="circle-dollar-sign" tone="profit" />
+        <KpiCard
+          label="Utilidad estimada"
+          value={summary.utilidad_estimada}
+          icon="circle-dollar-sign"
+          tone="profit"
+        />
       </div>
 
       {ingresosDetalle.length > 0 && (
@@ -63,15 +83,15 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
       )}
 
       {gastos && (
-        <SectionCard
-          title="Gastos detallados"
-          subtitle="Desglose del gasto del período por origen"
-        >
+        <SectionCard title="Gastos detallados" subtitle="Desglose del gasto del período por origen">
           <div className="divide-y divide-border">
             <AmountRow label="Salud animal" value={fmtMoney(gastos.salud)} />
             <AmountRow label="Insumos (compras)" value={fmtMoney(gastos.insumos)} />
             <AmountRow label="Producción" value={fmtMoney(gastos.produccion)} />
-            <AmountRow label="Mantenimiento de herramientas" value={fmtMoney(gastos.herramientas)} />
+            <AmountRow
+              label="Mantenimiento de herramientas"
+              value={fmtMoney(gastos.herramientas)}
+            />
             <AmountRow label="Total gastos" value={fmtMoney(gastos.total)} strong />
           </div>
         </SectionCard>
@@ -85,7 +105,11 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
           <div className="divide-y divide-border">
             <AmountRow label="Costos fijos" value={fmtMoney(summary.costos_fijos ?? 0)} />
             <AmountRow label="Costos variables" value={fmtMoney(summary.costos_variables ?? 0)} />
-            <AmountRow label="Pérdidas" value={fmtMoney(summary.perdidas ?? 0)} negative={(summary.perdidas ?? 0) > 0} />
+            <AmountRow
+              label="Pérdidas"
+              value={fmtMoney(summary.perdidas ?? 0)}
+              negative={(summary.perdidas ?? 0) > 0}
+            />
           </div>
         </SectionCard>
       )}
@@ -95,7 +119,11 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
           <AmountRow label="Valor inventario insumos" value={fmtMoney(summary.valor_inventario)} />
           <AmountRow label="Valor herramientas" value={fmtMoney(summary.valor_herramientas)} />
           <AmountRow label="Valor del hato" value={fmtMoney(summary.valor_hato)} />
-          <AmountRow label="Total patrimonio" value={fmtMoney(summary.patrimonio_estimado)} strong />
+          <AmountRow
+            label="Total patrimonio"
+            value={fmtMoney(summary.patrimonio_estimado)}
+            strong
+          />
         </div>
       </SectionCard>
     </div>

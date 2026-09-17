@@ -5,82 +5,83 @@ const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
 
 const HEALTH_MAP: Record<string, string> = {
-  sano:           'Saludable',
-  enfermo:        'Enfermo',
+  sano: 'Saludable',
+  enfermo: 'Enfermo',
   en_tratamiento: 'En tratamiento',
-  cuarentena:     'Cuarentena',
-  fallecido:      'Fallecido',
+  cuarentena: 'Cuarentena',
+  fallecido: 'Fallecido',
 }
 
 const TYPE_MAP: Record<string, string> = {
-  bovino:   'Bovino',
-  porcino:  'Porcino',
-  ovino:    'Ovino',
-  caprino:  'Caprino',
-  equino:   'Equino',
-  avicola:  'Avícola',
-  otro:     'Otro',
+  bovino: 'Bovino',
+  porcino: 'Porcino',
+  ovino: 'Ovino',
+  caprino: 'Caprino',
+  equino: 'Equino',
+  avicola: 'Avícola',
+  otro: 'Otro',
 }
 
 export function animalFromBackend(b: Record<string, unknown>): AnimalSimple {
   return {
-    _uuid:   String(b.id),
-    id:      String(b.code ?? ''),
-    nombre:  String(b.name ?? ''),
+    _uuid: String(b.id),
+    id: String(b.code ?? ''),
+    nombre: String(b.name ?? ''),
     especie: TYPE_MAP[String(b.type ?? '').toLowerCase()] ?? String(b.type ?? ''),
-    raza:    String(b.breed ?? ''),
-    estado:  HEALTH_MAP[String(b.health_status ?? '').toLowerCase()] ?? String(b.health_status ?? ''),
+    raza: String(b.breed ?? ''),
+    estado:
+      HEALTH_MAP[String(b.health_status ?? '').toLowerCase()] ?? String(b.health_status ?? ''),
   }
 }
 
 const RESULT_MAP: Record<BackendVaccineRecord['result'], VacunaRecord['resultado']> = {
-  exitoso:   'exitoso',
-  reaccion:  'reacción',
+  exitoso: 'exitoso',
+  reaccion: 'reacción',
   pendiente: 'pendiente',
 }
 
 const RESULT_MAP_INV: Record<VacunaRecord['resultado'], BackendVaccineRecord['result']> = {
-  'exitoso':   'exitoso',
-  'reacción':  'reaccion',
-  'pendiente': 'pendiente',
+  exitoso: 'exitoso',
+  reacción: 'reaccion',
+  pendiente: 'pendiente',
 }
 
 export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
   return {
-    _uuid:          b.id,
-    id:             b.code,
-    animalId:       b.animal,
-    vacuna:         b.vaccine_name,
-    aplicada:       b.applied_at,
-    dosis:          Number(b.dose ?? 0),
-    unidad:         b.unit || 'ml',
-    veterinario:    b.responsible,
-    proxima:        b.expires_at,
-    resultado:      RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
+    _uuid: b.id,
+    id: b.code,
+    animalId: b.animal,
+    vacuna: b.vaccine_name,
+    aplicada: b.applied_at,
+    dosis: Number(b.dose ?? 0),
+    unidad: b.unit || 'ml',
+    veterinario: b.responsible,
+    proxima: b.expires_at,
+    resultado: RESULT_MAP[b.result.toLowerCase() as BackendVaccineRecord['result']],
     treatment_cost: b.treatment_cost != null ? Number(b.treatment_cost) : null,
-    supply_used:    b.supply_used ?? null,
-    quantity_used:  b.quantity_used != null ? Number(b.quantity_used) : null,
-    is_expired:     b.is_expired,
-    is_due_soon:    b.is_due_soon,
-    can_edit:       b.can_edit ?? true,
-    _dirty:         (b as Record<string, unknown>)._dirty as boolean | undefined,
+    supply_used: b.supply_used ?? null,
+    quantity_used: b.quantity_used != null ? Number(b.quantity_used) : null,
+    is_expired: b.is_expired,
+    is_due_soon: b.is_due_soon,
+    can_edit: b.can_edit ?? true,
+    _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 
 export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
   return {
-    code:           v.id || undefined,
-    animal:         v.animalId,
-    vaccine_name:   v.vacuna,
-    applied_at:     v.aplicada,
-    expires_at:     v.proxima,
-    responsible:    v.veterinario ?? '',
-    result:         v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
-    dose:           v.dosis          != null ? String(v.dosis)          : null,
-    unit:           v.unidad         ?? '',
+    code: v.id || undefined,
+    animal: v.animalId,
+    vaccine_name: v.vacuna,
+    applied_at: v.aplicada,
+    expires_at: v.proxima,
+    responsible: v.veterinario ?? '',
+    result: v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
+    dose: v.dosis != null ? String(v.dosis) : null,
+    unit: v.unidad ?? '',
     treatment_cost: v.treatment_cost != null ? String(v.treatment_cost) : null,
-    supply_used:    v.supply_used    ?? null,
-    quantity_used:  v.quantity_used  != null ? String(v.quantity_used)  : null,
+    supply_used: v.supply_used ?? null,
+    quantity_used: v.quantity_used != null ? String(v.quantity_used) : null,
   }
 }
 
@@ -92,7 +93,9 @@ async function throwApiError(response: Response): Promise<never> {
       const first = Object.values(body)[0]
       message = Array.isArray(first) ? first[0] : String(first)
     }
-  } catch { /* usar status */ }
+  } catch {
+    /* usar status */
+  }
   throw new Error(message)
 }
 

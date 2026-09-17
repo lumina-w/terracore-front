@@ -49,7 +49,9 @@ export function useBilling() {
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   useEffect(() => {
     const handler = () => load()
@@ -73,11 +75,13 @@ export function useBilling() {
       try {
         const body = await res.json()
         if (typeof body?.detail === 'string') message = body.detail
-      } catch { /* fall back to the status code */ }
+      } catch {
+        /* fall back to the status code */
+      }
       throw new Error(message)
     }
     const body = await res.json()
-    setData(prev => prev ? { ...prev, operation_type: body.operation_type } : prev)
+    setData((prev) => (prev ? { ...prev, operation_type: body.operation_type } : prev))
     // Every useBilling/useTenantStatus call holds its own state, and the sidebar
     // reads a different instance than the Suscripción screen. Without this the
     // menu would keep the old operation type until the next full load.

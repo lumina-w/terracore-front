@@ -1,104 +1,108 @@
-import { useMemo, useState, useCallback, useRef } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { Animal, BackendAnimal } from '@/features/animales/types';
-import { fromBackend, toBackend } from '@/features/animales/animalesService';
-import { fetchWithAuth } from '@/services/auth';
-import { db } from '@/lib/db';
-import { offlineMutation } from '@/lib/offlineMutation';
-import { addToOutbox } from '@/lib/outbox';
-import { useActiveFacility } from '@/context/facility-context';
-import { scopedToFacility } from '@/features/facilities/facilitiesService';
-import { useOnlineStatus } from './useOnlineStatus';
+import { useMemo, useState, useCallback, useRef } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { Animal, BackendAnimal } from '@/features/animales/types'
+import { fromBackend, toBackend } from '@/features/animales/animalesService'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
+import { addToOutbox } from '@/lib/outbox'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { useOnlineStatus } from './useOnlineStatus'
 
 export function useAnimales() {
-  const isOnline = useOnlineStatus();
-  const { facilityId } = useActiveFacility();
-  const [error, setError] = useState<string | null>(null);
-  const [activeParams, setActiveParams] = useState<URLSearchParams>(new URLSearchParams());
-  const lastQuery = useRef('');
+  const isOnline = useOnlineStatus()
+  const { facilityId } = useActiveFacility()
+  const [error, setError] = useState<string | null>(null)
+  const [activeParams, setActiveParams] = useState<URLSearchParams>(new URLSearchParams())
+  const lastQuery = useRef('')
 
-  const rawAnimals = useLiveQuery(
-    () => db.animals.filter(r => !r.deleted_at).toArray(),
-    [],
-  );
+  const rawAnimals = useLiveQuery(() => db.animals.filter((r) => !r.deleted_at).toArray(), [])
 
   const { animals, total } = useMemo(() => {
-    if (!rawAnimals) return { animals: [] as Animal[], total: 0 };
+    if (!rawAnimals) return { animals: [] as Animal[], total: 0 }
 
-    let filtered = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId);
+    let filtered = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId)
 
-    const search = activeParams.get('search')?.toLowerCase();
+    const search = activeParams.get('search')?.toLowerCase()
     if (search) {
-      filtered = filtered.filter(a =>
-        String(a.name ?? '').toLowerCase().includes(search) ||
-        String(a.code ?? '').toLowerCase().includes(search),
-      );
+      filtered = filtered.filter(
+        (a) =>
+          String(a.name ?? '')
+            .toLowerCase()
+            .includes(search) ||
+          String(a.code ?? '')
+            .toLowerCase()
+            .includes(search),
+      )
     }
 
-    const healthStatus = activeParams.get('health_status');
+    const healthStatus = activeParams.get('health_status')
     if (healthStatus) {
-      filtered = filtered.filter(a => String(a.health_status ?? '') === healthStatus);
+      filtered = filtered.filter((a) => String(a.health_status ?? '') === healthStatus)
     }
 
-    const type = activeParams.get('type');
+    const type = activeParams.get('type')
     if (type) {
-      filtered = filtered.filter(a => String(a.type ?? '') === type);
+      filtered = filtered.filter((a) => String(a.type ?? '') === type)
     }
 
     return {
-      animals: filtered.map(r => fromBackend(r)),
+      animals: filtered.map((r) => fromBackend(r)),
       total: filtered.length,
-    };
-  }, [rawAnimals, activeParams, facilityId]);
+    }
+  }, [rawAnimals, activeParams, facilityId])
 
-  const loading = rawAnimals === undefined;
+  const loading = rawAnimals === undefined
 
   const load = useCallback(async (query: string) => {
-    lastQuery.current = query;
-    setActiveParams(new URLSearchParams(query));
-    setError(null);
-  }, []);
+    lastQuery.current = query
+    setActiveParams(new URLSearchParams(query))
+    setError(null)
+  }, [])
 
   const refetch = useCallback(() => {
     // useLiveQuery auto-refreshes — just re-apply filters
-    setActiveParams(new URLSearchParams(lastQuery.current));
-  }, []);
+    setActiveParams(new URLSearchParams(lastQuery.current))
+  }, [])
 
   const create = async (a: Animal) => {
-    const record_id = a._uuid || crypto.randomUUID();
-    const payload = toBackend(a) as Record<string, unknown>;
+    const record_id = a._uuid || crypto.randomUUID()
+    const payload = toBackend(a) as Record<string, unknown>
     // Born into the facility that is on screen. Without this the record lands
     // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId;
+    if (facilityId) payload.facility = facilityId
     await offlineMutation({
       model: 'animals',
       operation: 'create',
       record_id,
       payload: { ...payload, id: record_id },
-      apiCall: () => fetchWithAuth('/api/v1/animals/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth('/api/v1/animals/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const update = async (a: Animal) => {
-    const payload = toBackend(a) as Record<string, unknown>;
+    const payload = toBackend(a) as Record<string, unknown>
     await offlineMutation({
       model: 'animals',
       operation: 'update',
       record_id: a._uuid,
       payload: { ...payload, id: a._uuid },
-      apiCall: () => fetchWithAuth(`/api/v1/animals/${a._uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/animals/${a._uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({
@@ -108,8 +112,8 @@ export function useAnimales() {
       payload: { id: uuid, deleted_at: new Date().toISOString() },
       apiCall: () => fetchWithAuth(`/api/v1/animals/${uuid}/`, { method: 'DELETE' }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
@@ -117,19 +121,19 @@ export function useAnimales() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
-      });
+      })
       if (res.ok) {
-        await db.animals.bulkDelete(uuids);
-        return;
+        await db.animals.bulkDelete(uuids)
+        return
       }
     }
     // Offline or API failed
-    const now = new Date().toISOString();
+    const now = new Date().toISOString()
     for (const uuid of uuids) {
-      await addToOutbox('animals', 'delete', uuid, { id: uuid, deleted_at: now });
-      await db.animals.delete(uuid);
+      await addToOutbox('animals', 'delete', uuid, { id: uuid, deleted_at: now })
+      await db.animals.delete(uuid)
     }
-  };
+  }
 
-  return { animals, total, loading, error, load, refetch, create, update, remove, bulkDelete };
+  return { animals, total, loading, error, load, refetch, create, update, remove, bulkDelete }
 }

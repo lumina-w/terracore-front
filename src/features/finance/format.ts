@@ -10,7 +10,9 @@ export function productLabel(key: string): string {
 
 export function fmtMoney(n: number): string {
   return new Intl.NumberFormat('es-CO', {
-    style: 'currency', currency: 'COP', maximumFractionDigits: 0,
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
   }).format(n)
 }
 

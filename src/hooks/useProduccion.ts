@@ -1,70 +1,75 @@
-import { useMemo, useCallback } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { LoteProd, BackendBatch } from '@/features/produccion/types';
-import { fromBackend, toBackend } from '@/features/produccion/produccionService';
-import { fetchWithAuth } from '@/services/auth';
-import { db } from '@/lib/db';
-import { offlineMutation } from '@/lib/offlineMutation';
-import { addToOutbox } from '@/lib/outbox';
-import { useActiveFacility } from '@/context/facility-context';
-import { scopedToFacility } from '@/features/facilities/facilitiesService';
-import { useOnlineStatus } from './useOnlineStatus';
+import { useMemo, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { LoteProd, BackendBatch } from '@/features/produccion/types'
+import { fromBackend, toBackend } from '@/features/produccion/produccionService'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
+import { addToOutbox } from '@/lib/outbox'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { useOnlineStatus } from './useOnlineStatus'
 
 export function useProduccion() {
-  const isOnline = useOnlineStatus();
-  const { facilityId } = useActiveFacility();
+  const isOnline = useOnlineStatus()
+  const { facilityId } = useActiveFacility()
 
   const rawBatches = useLiveQuery(
-    () => db.production_batches.filter(r => !r.deleted_at).toArray(),
+    () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
     [],
-  );
+  )
 
   const lotes = useMemo(
-    () => rawBatches
-      ? scopedToFacility(rawBatches as unknown as BackendBatch[], facilityId).map(fromBackend)
-      : [] as LoteProd[],
+    () =>
+      rawBatches
+        ? scopedToFacility(rawBatches as unknown as BackendBatch[], facilityId).map(fromBackend)
+        : ([] as LoteProd[]),
     [rawBatches, facilityId],
-  );
+  )
 
-  const loading = rawBatches === undefined;
+  const loading = rawBatches === undefined
 
-  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
+  const refetch = useCallback(() => {
+    /* useLiveQuery auto-refreshes */
+  }, [])
 
   const create = async (l: LoteProd) => {
-    const record_id = l._uuid || crypto.randomUUID();
-    const payload = toBackend(l) as Record<string, unknown>;
+    const record_id = l._uuid || crypto.randomUUID()
+    const payload = toBackend(l) as Record<string, unknown>
     // Born into the facility that is on screen. Without this the record lands
     // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId;
+    if (facilityId) payload.facility = facilityId
     await offlineMutation({
       model: 'production_batches',
       operation: 'create',
       record_id,
       payload: { ...payload, id: record_id },
-      apiCall: () => fetchWithAuth('/api/v1/production/batches/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth('/api/v1/production/batches/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const update = async (l: LoteProd) => {
-    const payload = toBackend(l) as Record<string, unknown>;
+    const payload = toBackend(l) as Record<string, unknown>
     await offlineMutation({
       model: 'production_batches',
       operation: 'update',
       record_id: l._uuid,
       payload: { ...payload, id: l._uuid },
-      apiCall: () => fetchWithAuth(`/api/v1/production/batches/${l._uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/production/batches/${l._uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({
@@ -74,8 +79,8 @@ export function useProduccion() {
       payload: { id: uuid, deleted_at: new Date().toISOString() },
       apiCall: () => fetchWithAuth(`/api/v1/production/batches/${uuid}/`, { method: 'DELETE' }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
@@ -83,18 +88,27 @@ export function useProduccion() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
-      });
+      })
       if (res.ok) {
-        await db.production_batches.bulkDelete(uuids);
-        return;
+        await db.production_batches.bulkDelete(uuids)
+        return
       }
     }
-    const now = new Date().toISOString();
+    const now = new Date().toISOString()
     for (const uuid of uuids) {
-      await addToOutbox('production_batches', 'delete', uuid, { id: uuid, deleted_at: now });
-      await db.production_batches.delete(uuid);
+      await addToOutbox('production_batches', 'delete', uuid, { id: uuid, deleted_at: now })
+      await db.production_batches.delete(uuid)
     }
-  };
+  }
 
-  return { lotes, loading, error: null as string | null, refetch, create, update, remove, bulkDelete };
+  return {
+    lotes,
+    loading,
+    error: null as string | null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkDelete,
+  }
 }

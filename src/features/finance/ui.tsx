@@ -5,11 +5,18 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 
-export const thCls = 'bg-muted border-b border-border text-left px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap'
+export const thCls =
+  'bg-muted border-b border-border text-left px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap'
 export const tdCls = 'px-4 py-3 text-sm text-foreground align-middle'
-export const inputCls = 'w-full h-9 px-3 text-sm border border-border rounded-lg bg-white text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+export const inputCls =
+  'w-full h-9 px-3 text-sm border border-border rounded-lg bg-white text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
 
-export function SectionCard({ title, subtitle, action, children }: {
+export function SectionCard({
+  title,
+  subtitle,
+  action,
+  children,
+}: {
   title: string
   subtitle?: string
   action?: React.ReactNode
@@ -29,7 +36,12 @@ export function SectionCard({ title, subtitle, action, children }: {
   )
 }
 
-export function AmountRow({ label, value, strong, negative }: {
+export function AmountRow({
+  label,
+  value,
+  strong,
+  negative,
+}: {
   label: string
   value: string
   strong?: boolean
@@ -37,14 +49,18 @@ export function AmountRow({ label, value, strong, negative }: {
 }) {
   return (
     <div className={cn('flex items-center justify-between px-5 py-3', strong && 'bg-muted')}>
-      <span className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}>
+      <span
+        className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
+      >
         {label}
       </span>
-      <span className={cn(
-        'text-sm tabular-nums',
-        strong ? 'font-bold' : 'font-semibold',
-        negative ? 'text-destructive-900' : 'text-foreground',
-      )}>
+      <span
+        className={cn(
+          'text-sm tabular-nums',
+          strong ? 'font-bold' : 'font-semibold',
+          negative ? 'text-destructive-900' : 'text-foreground',
+        )}
+      >
         {value}
       </span>
     </div>
@@ -62,21 +78,32 @@ export function EmptyState({ icon, message }: { icon: string; message: string })
   )
 }
 
-export function StateMessage({ children, tone = 'muted' }: {
+export function StateMessage({
+  children,
+  tone = 'muted',
+}: {
   children: React.ReactNode
   tone?: 'muted' | 'error'
 }) {
   return (
-    <p className={cn(
-      'px-5 py-8 text-sm text-center',
-      tone === 'error' ? 'text-destructive-900' : 'text-muted-foreground',
-    )}>
+    <p
+      className={cn(
+        'px-5 py-8 text-sm text-center',
+        tone === 'error' ? 'text-destructive-900' : 'text-muted-foreground',
+      )}
+    >
       {children}
     </p>
   )
 }
 
-export function SelectNative({ id, value, onChange, options, disabled }: {
+export function SelectNative({
+  id,
+  value,
+  onChange,
+  options,
+  disabled,
+}: {
   id?: string
   value: string
   onChange: (v: string) => void
@@ -89,14 +116,18 @@ export function SelectNative({ id, value, onChange, options, disabled }: {
         id={id}
         value={value}
         disabled={disabled}
-        onChange={e => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         className={cn(
           'appearance-none w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-white cursor-pointer',
           'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
           'disabled:bg-muted disabled:cursor-not-allowed',
         )}
       >
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
       </select>
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
         <Icon name="chevron-down" size={14} />
@@ -105,7 +136,13 @@ export function SelectNative({ id, value, onChange, options, disabled }: {
   )
 }
 
-export function Field({ id, label, required, optional, children }: {
+export function Field({
+  id,
+  label,
+  required,
+  optional,
+  children,
+}: {
   id: string
   label: string
   required?: boolean
@@ -114,13 +151,24 @@ export function Field({ id, label, required, optional, children }: {
 }) {
   return (
     <div>
-      <Label htmlFor={id} required={required} optional={optional}>{label}</Label>
+      <Label htmlFor={id} required={required} optional={optional}>
+        {label}
+      </Label>
       {children}
     </div>
   )
 }
 
-export function ModalShell({ title, icon, onClose, onSubmit, submitLabel, saving, error, children }: {
+export function ModalShell({
+  title,
+  icon,
+  onClose,
+  onSubmit,
+  submitLabel,
+  saving,
+  error,
+  children,
+}: {
   title: string
   icon: string
   onClose: () => void
@@ -131,7 +179,9 @@ export function ModalShell({ title, icon, onClose, onSubmit, submitLabel, saving
   children: React.ReactNode
 }) {
   useEffect(() => {
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
     document.addEventListener('keydown', onEsc)
     return () => document.removeEventListener('keydown', onEsc)
   }, [onClose])
@@ -142,8 +192,11 @@ export function ModalShell({ title, icon, onClose, onSubmit, submitLabel, saving
       onClick={onClose}
     >
       <form
-        onClick={e => e.stopPropagation()}
-        onSubmit={e => { e.preventDefault(); onSubmit() }}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSubmit()
+        }}
         className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
       >
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
@@ -169,8 +222,12 @@ export function ModalShell({ title, icon, onClose, onSubmit, submitLabel, saving
         </div>
 
         <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={saving}>{submitLabel}</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={saving}>
+            {submitLabel}
+          </Button>
         </div>
       </form>
     </div>,
@@ -178,7 +235,14 @@ export function ModalShell({ title, icon, onClose, onSubmit, submitLabel, saving
   )
 }
 
-export function ConfirmDialog({ title, description, confirmLabel, onCancel, onConfirm, busy }: {
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+  busy,
+}: {
   title: string
   description: string
   confirmLabel: string
@@ -192,7 +256,7 @@ export function ConfirmDialog({ title, description, confirmLabel, onCancel, onCo
       onClick={onCancel}
     >
       <div
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         className="bg-card rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-tc-fade-up"
       >
         <div className="px-6 py-5">
@@ -200,8 +264,12 @@ export function ConfirmDialog({ title, description, confirmLabel, onCancel, onCo
           <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
         </div>
         <div className="px-6 py-3.5 border-t border-border bg-muted flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-          <Button variant="danger" loading={busy} onClick={onConfirm}>{confirmLabel}</Button>
+          <Button variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="danger" loading={busy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>,

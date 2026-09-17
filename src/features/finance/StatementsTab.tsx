@@ -5,9 +5,9 @@ import { AmountRow, EmptyState, Field, SectionCard, SelectNative, StateMessage }
 import type { Statement } from './types'
 
 const PERIOD_TYPE_LABELS: Record<Statement['periodType'], string> = {
-  mensual:       'Mensual',
-  trimestral:    'Trimestral',
-  anual:         'Anual',
+  mensual: 'Mensual',
+  trimestral: 'Trimestral',
+  anual: 'Anual',
   personalizado: 'Personalizado',
 }
 
@@ -52,7 +52,10 @@ function StatementDetail({ statement }: { statement: Statement }) {
             <AmountRow label="Producción" value={fmtMoney(statement.productionCosts)} />
           )}
           {statement.toolExpenses !== null && (
-            <AmountRow label="Mantenimiento de herramientas" value={fmtMoney(statement.toolExpenses)} />
+            <AmountRow
+              label="Mantenimiento de herramientas"
+              value={fmtMoney(statement.toolExpenses)}
+            />
           )}
           {statement.fixedCosts !== null && (
             <AmountRow label="Costos fijos" value={fmtMoney(statement.fixedCosts)} />
@@ -88,13 +91,14 @@ export function StatementsTab() {
   const [selectedId, setSelectedId] = useState('')
 
   useEffect(() => {
-    if (statements.length && !statements.some(s => s.id === selectedId)) {
+    if (statements.length && !statements.some((s) => s.id === selectedId)) {
       setSelectedId(statements[0].id)
     }
   }, [statements, selectedId])
 
   if (loading) return <StateMessage>Cargando histórico…</StateMessage>
-  if (error) return <StateMessage tone="error">No se pudo cargar el histórico: {error}</StateMessage>
+  if (error)
+    return <StateMessage tone="error">No se pudo cargar el histórico: {error}</StateMessage>
 
   if (!statements.length) {
     return (
@@ -104,7 +108,7 @@ export function StatementsTab() {
     )
   }
 
-  const selected = statements.find(s => s.id === selectedId) ?? statements[0]
+  const selected = statements.find((s) => s.id === selectedId) ?? statements[0]
 
   return (
     <div className="space-y-6">
@@ -114,7 +118,7 @@ export function StatementsTab() {
             id="finance-period"
             value={selected.id}
             onChange={setSelectedId}
-            options={statements.map(s => ({
+            options={statements.map((s) => ({
               value: s.id,
               label: `${fmtPeriod(s.periodStart, s.periodEnd)} · ${PERIOD_TYPE_LABELS[s.periodType]}`,
             }))}

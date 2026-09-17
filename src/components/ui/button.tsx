@@ -1,7 +1,7 @@
-import { cva, type VariantProps } from 'class-variance-authority';
-import { Loader2 } from 'lucide-react';
-import React from 'react';
-import { cn } from '@/lib/utils';
+import { cva, type VariantProps } from 'class-variance-authority'
+import { Loader2 } from 'lucide-react'
+import React from 'react'
+import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
   [
@@ -15,11 +15,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary:   'bg-primary text-white enabled:hover:bg-primary-hover',
+        primary: 'bg-primary text-white enabled:hover:bg-primary-hover',
         secondary: 'bg-white text-foreground border border-border enabled:hover:bg-muted',
-        accent:    'bg-accent text-white enabled:hover:bg-accent-hover',
-        ghost:     'bg-transparent text-foreground enabled:hover:bg-muted',
-        danger:    'bg-white text-destructive-900 border border-destructive-300 enabled:hover:bg-destructive-100',
+        accent: 'bg-accent text-white enabled:hover:bg-accent-hover',
+        ghost: 'bg-transparent text-foreground enabled:hover:bg-muted',
+        danger:
+          'bg-white text-destructive-900 border border-destructive-300 enabled:hover:bg-destructive-100',
       },
       size: {
         sm: 'h-7 px-[10px] text-xs rounded-sm',
@@ -29,19 +30,28 @@ const buttonVariants = cva(
     },
     defaultVariants: { variant: 'primary', size: 'md' },
   },
-);
+)
 
 export type ButtonProps = {
-  iconLeft?: React.ReactNode;
-  iconRight?: React.ReactNode;
-  loading?: boolean;
-  fullWidth?: boolean;
-} & VariantProps<typeof buttonVariants>
-  & React.ButtonHTMLAttributes<HTMLButtonElement>;
+  iconLeft?: React.ReactNode
+  iconRight?: React.ReactNode
+  loading?: boolean
+  fullWidth?: boolean
+} & VariantProps<typeof buttonVariants> &
+  React.ButtonHTMLAttributes<HTMLButtonElement>
 
 export function Button({
-  variant, size, iconLeft, iconRight, loading,
-  fullWidth, disabled, children, className, type = 'button', ...props
+  variant,
+  size,
+  iconLeft,
+  iconRight,
+  loading,
+  fullWidth,
+  disabled,
+  children,
+  className,
+  type = 'button',
+  ...props
 }: ButtonProps) {
   return (
     <button
@@ -51,11 +61,9 @@ export function Button({
       className={cn(buttonVariants({ variant, size }), fullWidth && 'w-full', className)}
       {...props}
     >
-      {loading
-        ? <Loader2 size={14} className="animate-spin" />
-        : iconLeft}
+      {loading ? <Loader2 size={14} className="animate-spin" /> : iconLeft}
       {children}
       {!loading && iconRight}
     </button>
-  );
+  )
 }

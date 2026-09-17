@@ -57,7 +57,12 @@ function renderFacilities() {
 
 describe('FacilitiesPage', () => {
   beforeEach(() => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: false, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     vi.mocked(useFacilities).mockReturnValue({
       facilities: [FACILITY],
       loading: false,
@@ -106,7 +111,9 @@ describe('FacilityPermissionsPage', () => {
       remove: vi.fn(),
     })
     vi.mocked(useFacilityPermissions).mockReturnValue({
-      permissions: [{ id: 'p-1', user: 'u-1', facility: 'f-1', created_at: '2026-07-24T10:00:00Z' }],
+      permissions: [
+        { id: 'p-1', user: 'u-1', facility: 'f-1', created_at: '2026-07-24T10:00:00Z' },
+      ],
       loading: false,
       error: null,
       refetch: vi.fn(),
@@ -115,8 +122,40 @@ describe('FacilityPermissionsPage', () => {
     })
     vi.mocked(useUsuarios).mockReturnValue({
       usuarios: [
-        { _uuid: 'u-1', id: 'U1', nombre: 'Ana Ruiz', rol: 'Operario', correo: 'ana@terracore.co', telefono: '', position: '', documento: '', company_direction: '', farm_name: '', nit: '', avatar: null, activo: true, ultimoAcceso: '', ingreso: '' },
-        { _uuid: 'u-2', id: 'U2', nombre: 'Beto Díaz', rol: 'Colaborador', correo: 'beto@terracore.co', telefono: '', position: '', documento: '', company_direction: '', farm_name: '', nit: '', avatar: null, activo: true, ultimoAcceso: '', ingreso: '' },
+        {
+          _uuid: 'u-1',
+          id: 'U1',
+          nombre: 'Ana Ruiz',
+          rol: 'Operario',
+          correo: 'ana@terracore.co',
+          telefono: '',
+          position: '',
+          documento: '',
+          company_direction: '',
+          farm_name: '',
+          nit: '',
+          avatar: null,
+          activo: true,
+          ultimoAcceso: '',
+          ingreso: '',
+        },
+        {
+          _uuid: 'u-2',
+          id: 'U2',
+          nombre: 'Beto Díaz',
+          rol: 'Colaborador',
+          correo: 'beto@terracore.co',
+          telefono: '',
+          position: '',
+          documento: '',
+          company_direction: '',
+          farm_name: '',
+          nit: '',
+          avatar: null,
+          activo: true,
+          ultimoAcceso: '',
+          ingreso: '',
+        },
       ],
       loading: false,
       error: null,

@@ -1,11 +1,11 @@
-import { AlertCircle, Check, Eye, EyeOff, KeyRound } from "lucide-react";
-import React, { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { AlertCircle, Check, Eye, EyeOff, KeyRound } from 'lucide-react'
+import React, { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { InputGroup } from "@/components/molecules/input-group";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { AuthError, resetPassword } from "@/services/auth";
+import { InputGroup } from '@/components/molecules/input-group'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { AuthError, resetPassword } from '@/services/auth'
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -13,58 +13,53 @@ function ErrorBanner({ message }: { message: string }) {
       <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
       <span>{message}</span>
     </div>
-  );
+  )
 }
 
-const PASSWORD_HINT = "Mínimo 8 caracteres, incluye letras y al menos un número.";
+const PASSWORD_HINT = 'Mínimo 8 caracteres, incluye letras y al menos un número.'
 
 function validatePassword(value: string) {
-  return (
-    value.length >= 8 &&
-    /[A-Za-z]/.test(value) &&
-    /\d/.test(value)
-  );
+  return value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value)
 }
 
 export function ResetPasswordPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token") ?? "";
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get('token') ?? ''
 
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const passwordValid = validatePassword(newPassword);
-  const passwordsMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
-  const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
-  const canSubmit = !!token && passwordValid && passwordsMatch;
+  const passwordValid = validatePassword(newPassword)
+  const passwordsMatch = confirmPassword.length > 0 && newPassword === confirmPassword
+  const passwordsMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword
+  const canSubmit = !!token && passwordValid && passwordsMatch
 
-  const confirmHelper = passwordsMatch
-    ? <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400"><Check size={12} />Las contraseñas coinciden</span>
-    : undefined;
+  const confirmHelper = passwordsMatch ? (
+    <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
+      <Check size={12} />
+      Las contraseñas coinciden
+    </span>
+  ) : undefined
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
     try {
-      await resetPassword(token, newPassword);
-      sessionStorage.setItem("resetSuccess", "true");
-      navigate("/ingresar");
+      await resetPassword(token, newPassword)
+      sessionStorage.setItem('resetSuccess', 'true')
+      navigate('/ingresar')
     } catch (err) {
-      setError(
-        err instanceof AuthError
-          ? err.message
-          : "Error inesperado. Intenta de nuevo.",
-      );
+      setError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   if (!token) {
     return (
@@ -78,16 +73,16 @@ export function ResetPasswordPage() {
               Enlace inválido
             </h2>
             <p className="text-sm text-muted-foreground">
-              Este enlace no es válido o ha expirado. Solicita uno nuevo desde
-              la pantalla de inicio de sesión.
+              Este enlace no es válido o ha expirado. Solicita uno nuevo desde la pantalla de inicio
+              de sesión.
             </p>
           </div>
-          <Button variant="secondary" fullWidth onClick={() => navigate("/ingresar")}>
+          <Button variant="secondary" fullWidth onClick={() => navigate('/ingresar')}>
             Volver al inicio de sesión
           </Button>
         </div>
       </div>
-    );
+    )
   }
 
   return (
@@ -110,7 +105,7 @@ export function ResetPasswordPage() {
 
           <InputGroup label="Nueva contraseña" helper={PASSWORD_HINT}>
             <Input
-              type={showNew ? "text" : "password"}
+              type={showNew ? 'text' : 'password'}
               placeholder="••••••••"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -119,9 +114,7 @@ export function ResetPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowNew((v) => !v)}
-                  aria-label={
-                    showNew ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
+                  aria-label={showNew ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   className="hover:text-foreground transition-colors"
                 >
                   {showNew ? (
@@ -137,10 +130,10 @@ export function ResetPasswordPage() {
           <InputGroup
             label="Confirmar contraseña"
             helper={confirmHelper}
-            error={passwordsMismatch ? "No coinciden" : undefined}
+            error={passwordsMismatch ? 'No coinciden' : undefined}
           >
             <Input
-              type={showConfirm ? "text" : "password"}
+              type={showConfirm ? 'text' : 'password'}
               placeholder="••••••••"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -149,9 +142,7 @@ export function ResetPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
-                  aria-label={
-                    showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
+                  aria-label={showConfirm ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   className="hover:text-foreground transition-colors"
                 >
                   {showConfirm ? (
@@ -178,7 +169,7 @@ export function ResetPasswordPage() {
 
         <p className="mt-8 text-center text-xs text-muted-foreground">
           © 2026 TerraCore
-          {" · "}
+          {' · '}
           <a
             href="/ingresar"
             className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
@@ -188,5 +179,5 @@ export function ResetPasswordPage() {
         </p>
       </div>
     </div>
-  );
+  )
 }

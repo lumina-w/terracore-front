@@ -1,142 +1,150 @@
-import { useMemo, useState, useEffect, useCallback } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types';
-import { fromBackend, toBackend } from '@/features/salud-animal/saludService';
-import { getAuthHeader, fetchWithAuth } from '@/services/auth';
-import type { Usuario } from '@/features/usuarios/types';
-import { db } from '@/lib/db';
-import { offlineMutation } from '@/lib/offlineMutation';
-import { useActiveFacility } from '@/context/facility-context';
-import { useOnlineStatus } from './useOnlineStatus';
+import { useMemo, useState, useEffect, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
+import { fromBackend, toBackend } from '@/features/salud-animal/saludService'
+import { getAuthHeader, fetchWithAuth } from '@/services/auth'
+import type { Usuario } from '@/features/usuarios/types'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
+import { useActiveFacility } from '@/context/facility-context'
+import { useOnlineStatus } from './useOnlineStatus'
 
-const VETS_CACHE_KEY = 'terracore_vets_cache';
+const VETS_CACHE_KEY = 'terracore_vets_cache'
 
 function parseVetList(raw: unknown): Usuario[] {
   const arr: Record<string, unknown>[] = Array.isArray(raw)
     ? (raw as Record<string, unknown>[])
-    : (((raw as Record<string, unknown>)?.results as Record<string, unknown>[] | undefined) ?? []);
-  const list = arr.filter(u =>
-    String(u.position ?? '').trim().toLowerCase() === 'veterinario',
-  );
+    : (((raw as Record<string, unknown>)?.results as Record<string, unknown>[] | undefined) ?? [])
+  const list = arr.filter(
+    (u) =>
+      String(u.position ?? '')
+        .trim()
+        .toLowerCase() === 'veterinario',
+  )
   const roleMap: Record<string, Usuario['rol']> = {
     admin: 'Administrador',
     operator: 'Operario',
     readonly: 'Colaborador',
-  };
-  return list.map(u => ({
-    _uuid:             String(u.id ?? ''),
-    id:                String(u.code ?? ''),
-    nombre:            String(u.full_name ?? ''),
-    rol:               roleMap[String(u.role ?? '')] ?? 'Operario',
-    correo:            String(u.email ?? ''),
-    telefono:          String(u.phone ?? ''),
-    position:          String(u.position ?? '').trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase()),
-    documento:         String(u.documento ?? ''),
+  }
+  return list.map((u) => ({
+    _uuid: String(u.id ?? ''),
+    id: String(u.code ?? ''),
+    nombre: String(u.full_name ?? ''),
+    rol: roleMap[String(u.role ?? '')] ?? 'Operario',
+    correo: String(u.email ?? ''),
+    telefono: String(u.phone ?? ''),
+    position: String(u.position ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase()),
+    documento: String(u.documento ?? ''),
     company_direction: String(u.company_direction ?? ''),
-    farm_name:         String(u.farm_name ?? ''),
-    nit:               String(u.nit ?? ''),
-    avatar:            (u.avatar as string | null) ?? null,
-    activo:            Boolean(u.is_active ?? true),
-    ultimoAcceso:      String(u.last_login ?? ''),
-    ingreso:           String(u.date_joined ?? ''),
-  }));
+    farm_name: String(u.farm_name ?? ''),
+    nit: String(u.nit ?? ''),
+    avatar: (u.avatar as string | null) ?? null,
+    activo: Boolean(u.is_active ?? true),
+    ultimoAcceso: String(u.last_login ?? ''),
+    ingreso: String(u.date_joined ?? ''),
+  }))
 }
 
 export function useSaludAnimal() {
-  const isOnline = useOnlineStatus();
-  const { facilityId } = useActiveFacility();
-  const [vets, setVets] = useState<Usuario[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const isOnline = useOnlineStatus()
+  const { facilityId } = useActiveFacility()
+  const [vets, setVets] = useState<Usuario[]>([])
+  const [error, setError] = useState<string | null>(null)
 
   // The record has no facility of its own: it follows its animal, same rule the
   // backend applies with `animal__facility` on /health/vaccines/.
-  const rawRecords = useLiveQuery(
-    async () => {
-      const records = await db.vaccine_records.filter(r => !r.deleted_at).toArray();
-      if (!facilityId) return records;
-      const animals = await db.animals.filter(a => !a.deleted_at).toArray();
-      const inFacility = new Set(
-        animals
-          .filter(a => String(a.facility ?? '') === facilityId)
-          .map(a => a.id),
-      );
-      return records.filter(r => inFacility.has(String(r.animal)));
-    },
-    [facilityId],
-  );
+  const rawRecords = useLiveQuery(async () => {
+    const records = await db.vaccine_records.filter((r) => !r.deleted_at).toArray()
+    if (!facilityId) return records
+    const animals = await db.animals.filter((a) => !a.deleted_at).toArray()
+    const inFacility = new Set(
+      animals.filter((a) => String(a.facility ?? '') === facilityId).map((a) => a.id),
+    )
+    return records.filter((r) => inFacility.has(String(r.animal)))
+  }, [facilityId])
 
   const vacunas = useMemo(
-    () => rawRecords
-      ? (rawRecords as unknown as BackendVaccineRecord[]).map(fromBackend)
-      : [] as VacunaRecord[],
+    () =>
+      rawRecords
+        ? (rawRecords as unknown as BackendVaccineRecord[]).map(fromBackend)
+        : ([] as VacunaRecord[]),
     [rawRecords],
-  );
+  )
 
-  const loading = rawRecords === undefined;
+  const loading = rawRecords === undefined
 
   const loadVets = useCallback(async () => {
     if (isOnline) {
       try {
         const raw = await fetch('/api/v1/auth/users/?position=veterinario', {
           headers: getAuthHeader(),
-        }).then(r => r.ok ? r.json() : null);
+        }).then((r) => (r.ok ? r.json() : null))
         if (raw) {
-          const mapped = parseVetList(raw);
-          localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped));
-          setVets(mapped);
-          return;
+          const mapped = parseVetList(raw)
+          localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped))
+          setVets(mapped)
+          return
         }
-      } catch { /* fall through to cache */ }
+      } catch {
+        /* fall through to cache */
+      }
     }
     try {
-      const cached = localStorage.getItem(VETS_CACHE_KEY);
-      if (cached) setVets(JSON.parse(cached) as Usuario[]);
-    } catch { /* no vets available offline */ }
-  }, [isOnline]);
+      const cached = localStorage.getItem(VETS_CACHE_KEY)
+      if (cached) setVets(JSON.parse(cached) as Usuario[])
+    } catch {
+      /* no vets available offline */
+    }
+  }, [isOnline])
 
   useEffect(() => {
     loadVets().catch(() => {
-      setError('No se pudieron cargar los veterinarios');
-    });
-  }, [loadVets]);
+      setError('No se pudieron cargar los veterinarios')
+    })
+  }, [loadVets])
 
   const refetch = useCallback(async () => {
-    await loadVets();
-  }, [loadVets]);
+    await loadVets()
+  }, [loadVets])
 
   const create = async (v: VacunaRecord) => {
-    const record_id = v._uuid || crypto.randomUUID();
-    const payload = toBackend(v) as Record<string, unknown>;
+    const record_id = v._uuid || crypto.randomUUID()
+    const payload = toBackend(v) as Record<string, unknown>
     await offlineMutation({
       model: 'vaccine_records',
       operation: 'create',
       record_id,
       payload: { ...payload, id: record_id },
-      apiCall: () => fetchWithAuth('/api/v1/health/vaccines/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth('/api/v1/health/vaccines/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const update = async (v: VacunaRecord, isAdmin = true) => {
-    const payload = toBackend(v) as Record<string, unknown>;
-    if (!isAdmin) delete payload.responsible;
+    const payload = toBackend(v) as Record<string, unknown>
+    if (!isAdmin) delete payload.responsible
     await offlineMutation({
       model: 'vaccine_records',
       operation: 'update',
       record_id: v._uuid,
       payload: { ...payload, id: v._uuid },
-      apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${v._uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/health/vaccines/${v._uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({
@@ -146,8 +154,8 @@ export function useSaludAnimal() {
       payload: { id: uuid, deleted_at: new Date().toISOString() },
       apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${uuid}/`, { method: 'DELETE' }),
       isOnline,
-    });
-  };
+    })
+  }
 
-  return { vacunas, vets, loading, error, refetch, create, update, remove };
+  return { vacunas, vets, loading, error, refetch, create, update, remove }
 }
