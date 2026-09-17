@@ -9,16 +9,16 @@ import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchAllPages } from '@/services/auth'
 
 const TIPO_ICON: Record<Animal['tipo'], { icon: string; bg: string; color: string }> = {
-  Bovino:    { icon: 'beef',      bg: 'bg-warning-100',  color: 'text-warning-foreground' },
-  Porcino:   { icon: 'paw-print', bg: 'bg-pink-100',     color: 'text-pink-700' },
-  Ovino:     { icon: 'paw-print', bg: 'bg-sky-100',      color: 'text-sky-700' },
-  Caprino:   { icon: 'paw-print', bg: 'bg-stone-100',    color: 'text-stone-700' },
-  Equino:    { icon: 'paw-print', bg: 'bg-amber-100',    color: 'text-amber-700' },
-  'Avícola': { icon: 'bird',      bg: 'bg-orange-100',   color: 'text-orange-700' },
-  Otro:      { icon: 'paw-print', bg: 'bg-muted',        color: 'text-muted-foreground' },
+  Bovino: { icon: 'beef', bg: 'bg-warning-100', color: 'text-warning-foreground' },
+  Porcino: { icon: 'paw-print', bg: 'bg-pink-100', color: 'text-pink-700' },
+  Ovino: { icon: 'paw-print', bg: 'bg-sky-100', color: 'text-sky-700' },
+  Caprino: { icon: 'paw-print', bg: 'bg-stone-100', color: 'text-stone-700' },
+  Equino: { icon: 'paw-print', bg: 'bg-amber-100', color: 'text-amber-700' },
+  Avícola: { icon: 'bird', bg: 'bg-orange-100', color: 'text-orange-700' },
+  Otro: { icon: 'paw-print', bg: 'bg-muted', color: 'text-muted-foreground' },
 }
 
-const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 function parseDate(iso: string): Date {
   return new Date(iso.slice(0, 10) + 'T12:00:00')
@@ -58,21 +58,26 @@ function fmtCOP(v?: number | null): string {
 
 function HealthBadge({ value }: { value: Animal['salud'] }) {
   return (
-    <span className={cn(
-      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-      value === 'Saludable'      && 'bg-success-100 text-success-foreground border-success-300',
-      value === 'Enfermo'        && 'bg-warning-100 text-warning-foreground border-warning-300',
-      value === 'En tratamiento' && 'bg-orange-100 text-orange-700 border-orange-300',
-      value === 'Cuarentena'     && 'bg-blue-100 text-blue-700 border-blue-300',
-      value === 'Fallecido'      && 'bg-destructive-100 text-destructive-900 border-destructive-300',
-    )}>
+    <span
+      className={cn(
+        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
+        value === 'Saludable' && 'bg-success-100 text-success-foreground border-success-300',
+        value === 'Enfermo' && 'bg-warning-100 text-warning-foreground border-warning-300',
+        value === 'En tratamiento' && 'bg-orange-100 text-orange-700 border-orange-300',
+        value === 'Cuarentena' && 'bg-blue-100 text-blue-700 border-blue-300',
+        value === 'Fallecido' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
+      )}
+    >
       {value}
     </span>
   )
 }
 
 function Accordion({
-  title, badge, defaultOpen, children,
+  title,
+  badge,
+  defaultOpen,
+  children,
 }: {
   title: string
   badge?: number
@@ -84,7 +89,7 @@ function Accordion({
     <div className="border border-border rounded-lg overflow-hidden">
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center justify-between px-4 py-3 bg-muted text-left hover:bg-border/60 transition-colors duration-[120ms] cursor-pointer"
       >
         <span className="text-sm font-semibold text-foreground flex items-center gap-1.5">
@@ -96,14 +101,20 @@ function Accordion({
         <Icon
           name="chevron-down"
           size={15}
-          className={cn('text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
+          className={cn(
+            'text-muted-foreground transition-transform duration-200',
+            open && 'rotate-180',
+          )}
         />
       </button>
-      <div className={cn('grid transition-[grid-template-rows] duration-200', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows] duration-200',
+          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        )}
+      >
         <div className="overflow-hidden">
-          <div className="px-4 py-3 border-t border-border">
-            {children}
-          </div>
+          <div className="px-4 py-3 border-t border-border">{children}</div>
         </div>
       </div>
     </div>
@@ -126,7 +137,9 @@ function VaccineRow({ v }: { v: VacunaRecord }) {
   const warn = !overdue && days >= 5 && days < 15
   const daysLabel = overdue
     ? `vencida hace ${Math.abs(days)} día${Math.abs(days) !== 1 ? 's' : ''}`
-    : days === 0 ? 'hoy' : `${days} día${days !== 1 ? 's' : ''}`
+    : days === 0
+      ? 'hoy'
+      : `${days} día${days !== 1 ? 's' : ''}`
 
   return (
     <div className="py-2 border-b border-border last:border-0">
@@ -134,10 +147,12 @@ function VaccineRow({ v }: { v: VacunaRecord }) {
         {v.vacuna}
         <span className="text-muted-foreground font-normal"> · {fmtDateLong(v.aplicada)}</span>
       </p>
-      <p className={cn(
-        'text-xs mt-0.5',
-        (overdue || urgent) ? 'text-red-600' : warn ? 'text-amber-600' : 'text-green-700',
-      )}>
+      <p
+        className={cn(
+          'text-xs mt-0.5',
+          overdue || urgent ? 'text-red-600' : warn ? 'text-amber-600' : 'text-green-700',
+        )}
+      >
         Próximo: {fmtDateLong(v.proxima)} ({daysLabel})
       </p>
     </div>
@@ -154,7 +169,12 @@ export interface AnimalDetailModalProps {
 }
 
 export function AnimalDetailModal({
-  animal, isOpen, onClose, onEdit, onDelete, actions,
+  animal,
+  isOpen,
+  onClose,
+  onEdit,
+  onDelete,
+  actions,
 }: AnimalDetailModalProps) {
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(false)
@@ -165,19 +185,21 @@ export function AnimalDetailModal({
     setVacLoading(true)
     setVacError(null)
     setVaccines([])
-    fetchAllPages<BackendVaccineRecord>(`/api/v1/health/vaccines/?animal=${animal._uuid}&page_size=200`)
-      .then(raw => {
-        setVaccines(
-          raw.filter(v => String(v.animal) === String(animal._uuid)).map(fromBackend)
-        )
+    fetchAllPages<BackendVaccineRecord>(
+      `/api/v1/health/vaccines/?animal=${animal._uuid}&page_size=200`,
+    )
+      .then((raw) => {
+        setVaccines(raw.filter((v) => String(v.animal) === String(animal._uuid)).map(fromBackend))
       })
-      .catch(e => setVacError(e instanceof Error ? e.message : 'Error'))
+      .catch((e) => setVacError(e instanceof Error ? e.message : 'Error'))
       .finally(() => setVacLoading(false))
   }, [isOpen, animal._uuid])
 
   useEffect(() => {
     if (!isOpen) return
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
     document.addEventListener('keydown', onEsc)
     return () => document.removeEventListener('keydown', onEsc)
   }, [isOpen, onClose])
@@ -194,12 +216,17 @@ export function AnimalDetailModal({
     >
       <div
         className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center shrink-0', tipoIcon.bg)}>
+            <div
+              className={cn(
+                'w-10 h-10 rounded-lg flex items-center justify-center shrink-0',
+                tipoIcon.bg,
+              )}
+            >
               <Icon name={tipoIcon.icon} size={20} strokeWidth={1.75} className={tipoIcon.color} />
             </div>
             <div className="min-w-0">
@@ -233,9 +260,11 @@ export function AnimalDetailModal({
             <InfoRow
               label="Notas"
               value={
-                animal.note
-                  ? <span className="whitespace-pre-wrap">{animal.note}</span>
-                  : <span className="text-muted-foreground italic font-normal">Sin notas</span>
+                animal.note ? (
+                  <span className="whitespace-pre-wrap">{animal.note}</span>
+                ) : (
+                  <span className="text-muted-foreground italic font-normal">Sin notas</span>
+                )
               }
             />
             <InfoRow
@@ -244,20 +273,26 @@ export function AnimalDetailModal({
                 animal.nacimiento ? (
                   <span>
                     {fmtDateLong(animal.nacimiento)}
-                    {age && <span className="text-muted-foreground font-normal ml-1.5">({age})</span>}
+                    {age && (
+                      <span className="text-muted-foreground font-normal ml-1.5">({age})</span>
+                    )}
                   </span>
-                ) : '—'
+                ) : (
+                  '—'
+                )
               }
             />
           </Accordion>
 
           {(() => {
-            const alertVaccines = vaccines.filter(v => daysUntil(v.proxima) <= 30)
+            const alertVaccines = vaccines.filter((v) => daysUntil(v.proxima) <= 30)
             return (
-              <Accordion title="Salud Animal" badge={vacLoading ? undefined : alertVaccines.length || undefined} defaultOpen>
-                {vacLoading && (
-                  <p className="text-sm text-muted-foreground">Cargando vacunas…</p>
-                )}
+              <Accordion
+                title="Salud Animal"
+                badge={vacLoading ? undefined : alertVaccines.length || undefined}
+                defaultOpen
+              >
+                {vacLoading && <p className="text-sm text-muted-foreground">Cargando vacunas…</p>}
                 {!vacLoading && vacError && (
                   <p className="text-sm text-destructive">Error al cargar: {vacError}</p>
                 )}
@@ -265,14 +300,17 @@ export function AnimalDetailModal({
                   <p className="text-sm text-muted-foreground">Sin vacunas próximas o vencidas.</p>
                 )}
                 {!vacLoading && !vacError && alertVaccines.length > 0 && (
-                  <div className={cn(alertVaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}>
-                    {alertVaccines.map(v => <VaccineRow key={v._uuid} v={v} />)}
+                  <div
+                    className={cn(alertVaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}
+                  >
+                    {alertVaccines.map((v) => (
+                      <VaccineRow key={v._uuid} v={v} />
+                    ))}
                   </div>
                 )}
               </Accordion>
             )
           })()}
-
         </div>
 
         {/* Footer */}

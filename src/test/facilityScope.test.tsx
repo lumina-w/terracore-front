@@ -14,21 +14,34 @@ import { withFacility, scopedToFacility } from '@/features/facilities/facilities
 import type { Facility } from '@/features/facilities/types'
 
 const NORTH: Facility = {
-  id: 'f-north', name: 'Finca Norte', type: 'farm', address: '', is_active: true,
+  id: 'f-north',
+  name: 'Finca Norte',
+  type: 'farm',
+  address: '',
+  is_active: true,
   created_at: '2026-07-24T10:00:00Z',
 }
 const SOUTH: Facility = { ...NORTH, id: 'f-south', name: 'Finca Sur', type: 'pen' }
 
 function mockFacilities(facilities: Facility[], loading = false) {
   vi.mocked(useFacilities).mockReturnValue({
-    facilities, loading, error: null,
-    refetch: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(),
+    facilities,
+    loading,
+    error: null,
+    refetch: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
   })
 }
 
 function Probe() {
   const { facilityId, activeFacility } = useActiveFacility()
-  return <div data-testid="probe">{facilityId ?? 'consolidado'}|{activeFacility?.name ?? '—'}</div>
+  return (
+    <div data-testid="probe">
+      {facilityId ?? 'consolidado'}|{activeFacility?.name ?? '—'}
+    </div>
+  )
 }
 
 function renderWithProvider(ui: React.ReactNode) {
@@ -42,7 +55,9 @@ describe('withFacility', () => {
 
   it('appends the param with the right separator', () => {
     expect(withFacility('/api/v1/dashboard/', 'f-1')).toBe('/api/v1/dashboard/?facility=f-1')
-    expect(withFacility('/api/v1/animals/?page=2', 'f-1')).toBe('/api/v1/animals/?page=2&facility=f-1')
+    expect(withFacility('/api/v1/animals/?page=2', 'f-1')).toBe(
+      '/api/v1/animals/?page=2&facility=f-1',
+    )
   })
 
   it('encodes the id', () => {
@@ -63,11 +78,11 @@ describe('scopedToFacility', () => {
   })
 
   it('keeps only the rows of the selected facility', () => {
-    expect(scopedToFacility(rows, 'f-north').map(r => r.id)).toEqual(['a'])
+    expect(scopedToFacility(rows, 'f-north').map((r) => r.id)).toEqual(['a'])
   })
 
   it('leaves unassigned rows out, same as the backend does with ?facility=', () => {
-    const scoped = scopedToFacility(rows, 'f-north').map(r => r.id)
+    const scoped = scopedToFacility(rows, 'f-north').map((r) => r.id)
     expect(scoped).not.toContain('c')
     expect(scoped).not.toContain('d')
   })
@@ -81,8 +96,12 @@ describe('FacilityProvider', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.mocked(useAuth).mockReturnValue({
-      token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true,
-      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })
@@ -123,8 +142,12 @@ describe('FacilityProvider', () => {
 
   it('does not query facilities without a session', () => {
     vi.mocked(useAuth).mockReturnValue({
-      token: null, login: vi.fn(), logout: vi.fn(), authReady: true,
-      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+      token: null,
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
     })
     renderWithProvider(<Probe />)
     expect(vi.mocked(useFacilities)).toHaveBeenCalledWith(false)
@@ -135,8 +158,12 @@ describe('FacilitySelector', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.mocked(useAuth).mockReturnValue({
-      token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true,
-      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })
@@ -150,20 +177,30 @@ describe('FacilitySelector', () => {
   it('never hides while a scope it cannot clear is still active', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([NORTH])
-    renderWithProvider(<><FacilitySelector /><Probe /></>)
+    renderWithProvider(
+      <>
+        <FacilitySelector />
+        <Probe />
+      </>,
+    )
     expect(screen.queryByLabelText('Sede activa')).toBeNull()
     expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
   })
 
   it('lists the consolidated option first', () => {
     renderWithProvider(<FacilitySelector />)
-    const options = screen.getAllByRole('option').map(o => o.textContent)
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
     expect(options[0]).toBe('Todas las sedes')
     expect(options).toHaveLength(3)
   })
 
   it('selecting a facility updates the context and persists it', async () => {
-    renderWithProvider(<><FacilitySelector /><Probe /></>)
+    renderWithProvider(
+      <>
+        <FacilitySelector />
+        <Probe />
+      </>,
+    )
     await act(async () => {
       await userEvent.selectOptions(screen.getByLabelText('Sede activa'), 'f-south')
     })
@@ -173,7 +210,12 @@ describe('FacilitySelector', () => {
 
   it('going back to consolidated clears the stored id', async () => {
     localStorage.setItem('tc_active_facility', 'f-south')
-    renderWithProvider(<><FacilitySelector /><Probe /></>)
+    renderWithProvider(
+      <>
+        <FacilitySelector />
+        <Probe />
+      </>,
+    )
     await act(async () => {
       await userEvent.selectOptions(screen.getByLabelText('Sede activa'), '')
     })
@@ -186,8 +228,12 @@ describe('ScopeBadge', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.mocked(useAuth).mockReturnValue({
-      token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true,
-      mustChangePassword: false, clearMustChangePassword: vi.fn(),
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
     })
     mockFacilities([NORTH, SOUTH])
   })
@@ -205,7 +251,12 @@ describe('ScopeBadge', () => {
 
   it('is hidden on the same criterion as the selector, so neither shows up alone', () => {
     mockFacilities([NORTH])
-    renderWithProvider(<><FacilitySelector /><ScopeBadge /></>)
+    renderWithProvider(
+      <>
+        <FacilitySelector />
+        <ScopeBadge />
+      </>,
+    )
     expect(screen.queryByText('Todas las sedes')).toBeNull()
     expect(screen.queryByLabelText('Sede activa')).toBeNull()
   })

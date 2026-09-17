@@ -17,7 +17,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
   const [showModal, setShowModal] = useState(false)
   const [reverting, setReverting] = useState(false)
-  const [error, setError]         = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   // The backend guards this endpoint with IsAdminRole, which is about the role
   // and not the plan: cancelling is available on every plan level.
@@ -55,9 +55,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
             <Icon name="calendar-clock" size={14} className="shrink-0 mt-0.5" />
             <span>
               Cancelación programada. Conservas el acceso completo hasta el{' '}
-              <span className="font-semibold">
-                {fmtLongDate(status.cancellation_effective_at)}
-              </span>
+              <span className="font-semibold">{fmtLongDate(status.cancellation_effective_at)}</span>
               , y hasta entonces no se te cobra.
             </span>
           </div>
@@ -83,7 +81,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
 
       {showModal && (
         <CancelSubscriptionModal
-          onClose={scheduled => {
+          onClose={(scheduled) => {
             setShowModal(false)
             if (scheduled) onChange()
           }}

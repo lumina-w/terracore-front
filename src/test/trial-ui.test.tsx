@@ -11,7 +11,11 @@ vi.mock('@/hooks/useNotifications', () => ({
 
 vi.mock('@/hooks/useRole', () => ({
   useRole: () => ({
-    role: 'admin', isAdmin: true, canWrite: true, canDelete: true, canExport: true,
+    role: 'admin',
+    isAdmin: true,
+    canWrite: true,
+    canDelete: true,
+    canExport: true,
   }),
 }))
 
@@ -236,7 +240,7 @@ describe('test_notification_click_marks_read', () => {
   it('shows trial notification messages', async () => {
     vi.mocked(useNotifications).mockReturnValue({
       notifications: [
-        mockNotif({ type: 'TRIAL_EXPIRED',    message: 'Trial expirado' }),
+        mockNotif({ type: 'TRIAL_EXPIRED', message: 'Trial expirado' }),
         mockNotif({ id: '2', type: 'PLAN_RECOMMENDED', message: 'Te recomendamos PROFESIONAL' }),
       ],
       unreadCount: 2,
@@ -268,7 +272,10 @@ function GuardFixture() {
   const { isBlocked } = useTrialGuard()
   const [showBlock, setShowBlock] = React.useState(false)
   const guard = (action: () => void) => {
-    if (isBlocked) { setShowBlock(true); return }
+    if (isBlocked) {
+      setShowBlock(true)
+      return
+    }
     action()
   }
   return (
@@ -276,35 +283,59 @@ function GuardFixture() {
       <button onClick={() => guard(() => {})}>Nuevo animal</button>
       <button onClick={() => guard(() => {})}>Importar CSV</button>
       <button onClick={() => guard(() => {})}>Exportar CSV</button>
-      {showBlock && <div role="dialog" aria-label="Plan requerido">Plan requerido</div>}
+      {showBlock && (
+        <div role="dialog" aria-label="Plan requerido">
+          Plan requerido
+        </div>
+      )}
     </div>
   )
 }
 
 describe('test_buttons_disabled_post_trial', () => {
   it('shows block modal when expired user clicks create', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: true, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: true,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /nuevo animal/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('shows block modal when expired user clicks import', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: true, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: true,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('shows block modal when expired user clicks export', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: true, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: true,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /exportar/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('does NOT show block modal for active subscription user', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: false, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /nuevo animal/i }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -315,21 +346,36 @@ describe('test_buttons_disabled_post_trial', () => {
 
 describe('test_import_export_disabled', () => {
   it('guard blocks import when trial expired', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: true, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: true,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /importar/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('guard blocks export when trial expired', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: true, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: true,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /exportar/i }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('allows export when trial active', async () => {
-    vi.mocked(useTrialGuard).mockReturnValue({ isBlocked: false, isReadOnly: false, needsCard: false, status: null })
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
     render(<GuardFixture />)
     await userEvent.click(screen.getByRole('button', { name: /exportar/i }))
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
-vi.mock('@/hooks/useTenantStatus', async importOriginal => ({
+vi.mock('@/hooks/useTenantStatus', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useTenantStatus: vi.fn(),
 }))
@@ -14,9 +14,7 @@ vi.mock('@/services/auth', () => ({
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
-import {
-  showsAnimals, showsCrops, isOperationType, TENANT_STATUS_CHANGED,
-} from '@/lib/operation'
+import { showsAnimals, showsCrops, isOperationType, TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { fetchWithAuth } from '@/services/auth'
 import { isInCategoryGroup } from '@/features/produccion/types'
 
@@ -93,7 +91,9 @@ describe('useModuleAccess and the operation type', () => {
     // Crops is not sold per plan, so the cheapest plan reaches it while the
     // same tenant is still short of Herramientas.
     vi.mocked(useTenantStatus).mockReturnValue({
-      ...BASE, plan: 'semilla', operation_type: 'agricola',
+      ...BASE,
+      plan: 'semilla',
+      operation_type: 'agricola',
     })
     const { result } = renderHook(() => useModuleAccess())
     expect(result.current.crops).toBe(true)
@@ -135,14 +135,14 @@ describe('propagating a change of operation type', () => {
     // The sidebar and the Suscripción screen hold separate copies of this
     // state, so the one that did not make the change has to be told, or the
     // menu keeps the old operation type until the next full load.
-    const { useTenantStatus: realHook } = await vi.importActual<
-      typeof import('@/hooks/useTenantStatus')
-    >('@/hooks/useTenantStatus')
+    const { useTenantStatus: realHook } =
+      await vi.importActual<typeof import('@/hooks/useTenantStatus')>('@/hooks/useTenantStatus')
 
-    const reply = (operationType: string) => ({
-      ok: true,
-      json: async () => ({ ...BASE, operation_type: operationType }),
-    } as Response)
+    const reply = (operationType: string) =>
+      ({
+        ok: true,
+        json: async () => ({ ...BASE, operation_type: operationType }),
+      }) as Response
 
     vi.mocked(fetchWithAuth).mockResolvedValue(reply('ganadera'))
     const { result } = renderHook(() => realHook())

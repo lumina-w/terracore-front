@@ -15,6 +15,8 @@ export function fmtLongDate(iso: string | null | undefined): string {
     : new Date(iso)
   if (Number.isNaN(value.getTime())) return '—'
   return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric', month: 'long', year: 'numeric',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
   }).format(value)
 }

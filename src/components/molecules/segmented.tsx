@@ -1,28 +1,35 @@
-import React from 'react';
-import { cn } from '@/lib/utils';
+import React from 'react'
+import { cn } from '@/lib/utils'
 
-type SegmentedCtx = { value: string; onValueChange: (v: string) => void };
+type SegmentedCtx = { value: string; onValueChange: (v: string) => void }
 
-const Ctx = React.createContext<SegmentedCtx>({ value: '', onValueChange: () => {} });
+const Ctx = React.createContext<SegmentedCtx>({ value: '', onValueChange: () => {} })
 
 type SegmentedProps = {
-  value: string;
-  onValueChange: (v: string) => void;
-  fullWidth?: boolean;
-  ariaLabel?: string;
-  className?: string;
-  children: React.ReactNode;
-};
+  value: string
+  onValueChange: (v: string) => void
+  fullWidth?: boolean
+  ariaLabel?: string
+  className?: string
+  children: React.ReactNode
+}
 
-export function Segmented({ value, onValueChange, fullWidth, ariaLabel, className, children }: SegmentedProps) {
+export function Segmented({
+  value,
+  onValueChange,
+  fullWidth,
+  ariaLabel,
+  className,
+  children,
+}: SegmentedProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const btns = Array.from(
       e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-    );
-    const idx = btns.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'ArrowRight' && idx < btns.length - 1) btns[idx + 1].focus();
-    if (e.key === 'ArrowLeft' && idx > 0) btns[idx - 1].focus();
-  };
+    )
+    const idx = btns.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.key === 'ArrowRight' && idx < btns.length - 1) btns[idx + 1].focus()
+    if (e.key === 'ArrowLeft' && idx > 0) btns[idx - 1].focus()
+  }
 
   return (
     <Ctx.Provider value={{ value, onValueChange }}>
@@ -39,14 +46,14 @@ export function Segmented({ value, onValueChange, fullWidth, ariaLabel, classNam
         {children}
       </div>
     </Ctx.Provider>
-  );
+  )
 }
 
-type SegmentProps = { value: string; children: React.ReactNode; disabled?: boolean };
+type SegmentProps = { value: string; children: React.ReactNode; disabled?: boolean }
 
 export function Segment({ value: segValue, children, disabled }: SegmentProps) {
-  const { value, onValueChange } = React.useContext(Ctx);
-  const isActive = value === segValue;
+  const { value, onValueChange } = React.useContext(Ctx)
+  const isActive = value === segValue
 
   return (
     <button
@@ -67,5 +74,5 @@ export function Segment({ value: segValue, children, disabled }: SegmentProps) {
     >
       {children}
     </button>
-  );
+  )
 }

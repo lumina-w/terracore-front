@@ -17,16 +17,24 @@ type AnimalRow = {
 
 function makeAnimal(ubicacion: string, overrides: Partial<AnimalRow> = {}): AnimalRow {
   return {
-    _uuid: '1', id: 'BOV-001', nombre: 'Lola', tipo: 'Bovino',
-    raza: 'Holstein', salud: 'Saludable', nacimiento: '2024-01-01',
-    peso: 400, purchase_price: null, ubicacion, ...overrides,
+    _uuid: '1',
+    id: 'BOV-001',
+    nombre: 'Lola',
+    tipo: 'Bovino',
+    raza: 'Holstein',
+    salud: 'Saludable',
+    nacimiento: '2024-01-01',
+    peso: 400,
+    purchase_price: null,
+    ubicacion,
+    ...overrides,
   }
 }
 
 function applyUbicacionFilter(rows: AnimalRow[], filterVal: string): AnimalRow[] {
   const v = filterVal.toLowerCase()
   if (!v) return rows
-  return rows.filter(r => r.ubicacion.toLowerCase().includes(v))
+  return rows.filter((r) => r.ubicacion.toLowerCase().includes(v))
 }
 
 // ── CSV parser validation (pure logic) ───────────────────────────────────────
@@ -39,7 +47,7 @@ function validateRow(id: string, nombre: string, tipo: string, salud: string): s
   if (!id || !nombre || !tipo) {
     errors.push('Faltan campos requeridos')
   } else {
-    if (!TIPOS.includes(tipo))   errors.push(`Tipo inválido: "${tipo}"`)
+    if (!TIPOS.includes(tipo)) errors.push(`Tipo inválido: "${tipo}"`)
     if (!SALUDES.includes(salud)) errors.push(`Salud inválida: "${salud}"`)
   }
   return errors
@@ -63,10 +71,14 @@ describe('test_import_location_custom', () => {
 
   it('does NOT validate ubicacion against a fixed list', () => {
     const customLocations = [
-      'Potrero ovejas', 'Corral porcino', 'Lote B',
-      'Gallinero viejo', 'Sector norte', 'Área 7',
+      'Potrero ovejas',
+      'Corral porcino',
+      'Lote B',
+      'Gallinero viejo',
+      'Sector norte',
+      'Área 7',
     ]
-    customLocations.forEach(loc => {
+    customLocations.forEach((loc) => {
       const animal = makeAnimal(loc)
       // No validation error expected — location is free-form
       expect(animal.ubicacion).toBe(loc)
@@ -89,17 +101,17 @@ describe('test_import_location_custom', () => {
 
 describe('test_location_filter_text', () => {
   const animals = [
-    makeAnimal('Establo norte',   { id: 'A1', nombre: 'Lola' }),
-    makeAnimal('Establo sur',     { id: 'A2', nombre: 'Rosa' }),
-    makeAnimal('Potrero ovejas',  { id: 'A3', nombre: 'Nina' }),
-    makeAnimal('Corral porcino',  { id: 'A4', nombre: 'Paco' }),
-    makeAnimal('Lote A',          { id: 'A5', nombre: 'Max'  }),
+    makeAnimal('Establo norte', { id: 'A1', nombre: 'Lola' }),
+    makeAnimal('Establo sur', { id: 'A2', nombre: 'Rosa' }),
+    makeAnimal('Potrero ovejas', { id: 'A3', nombre: 'Nina' }),
+    makeAnimal('Corral porcino', { id: 'A4', nombre: 'Paco' }),
+    makeAnimal('Lote A', { id: 'A5', nombre: 'Max' }),
   ]
 
   it('icontains "establo" returns both establo norte and establo sur', () => {
     const result = applyUbicacionFilter(animals, 'establo')
     expect(result).toHaveLength(2)
-    expect(result.map(r => r.ubicacion)).toEqual(['Establo norte', 'Establo sur'])
+    expect(result.map((r) => r.ubicacion)).toEqual(['Establo norte', 'Establo sur'])
   })
 
   it('icontains is case-insensitive', () => {

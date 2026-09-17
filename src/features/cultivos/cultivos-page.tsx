@@ -13,8 +13,17 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { cn } from '@/lib/utils'
 import { importCrops } from './cultivosService'
 import {
-  CROP_STATUSES, CROP_STATUS_LABEL, CROP_TYPES, CROP_TYPE_LABEL, CROP_TYPE_PREFIX,
-  isCropStatus, isCropType, type Crop, type CropDraft, type CropStatus, type CropType,
+  CROP_STATUSES,
+  CROP_STATUS_LABEL,
+  CROP_TYPES,
+  CROP_TYPE_LABEL,
+  CROP_TYPE_PREFIX,
+  isCropStatus,
+  isCropType,
+  type Crop,
+  type CropDraft,
+  type CropStatus,
+  type CropType,
 } from './types'
 
 const CSV_HEADERS = ['code', 'type', 'variety', 'area_hectares', 'planting_date', 'status', 'note']
@@ -34,8 +43,14 @@ function triggerDownload(filename: string, content: string) {
 }
 
 const EMPTY_DRAFT: CropDraft = {
-  code: '', type: 'platano', variety: '', area_hectares: '',
-  planting_date: '', status: 'activo', facility: null, note: '',
+  code: '',
+  type: 'platano',
+  variety: '',
+  area_hectares: '',
+  planting_date: '',
+  status: 'activo',
+  facility: null,
+  note: '',
 }
 
 const STATUS_TONE: Record<CropStatus, string> = {
@@ -46,12 +61,15 @@ const STATUS_TONE: Record<CropStatus, string> = {
 }
 
 function parseCsv(text: string): { rows: CropDraft[]; errors: string[] } {
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
   const errors: string[] = []
   if (lines.length < 2) return { rows: [], errors: ['El archivo no tiene filas de datos.'] }
 
-  const header = lines[0].split(',').map(h => h.trim())
-  const missing = CSV_HEADERS.filter(h => h !== 'note' && !header.includes(h))
+  const header = lines[0].split(',').map((h) => h.trim())
+  const missing = CSV_HEADERS.filter((h) => h !== 'note' && !header.includes(h))
   if (missing.length > 0) {
     return { rows: [], errors: [`Faltan columnas obligatorias: ${missing.join(', ')}.`] }
   }
@@ -96,19 +114,21 @@ function parseCsv(text: string): { rows: CropDraft[]; errors: string[] } {
   return { rows, errors }
 }
 
-function CropForm({ initial, onCancel, onSave }: {
+function CropForm({
+  initial,
+  onCancel,
+  onSave,
+}: {
   initial?: Crop
   onCancel: () => void
   onSave: (draft: CropDraft) => Promise<void>
 }) {
-  const [draft, setDraft] = useState<CropDraft>(
-    initial ? { ...initial } : { ...EMPTY_DRAFT },
-  )
+  const [draft, setDraft] = useState<CropDraft>(initial ? { ...initial } : { ...EMPTY_DRAFT })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const set = <K extends keyof CropDraft>(key: K, value: CropDraft[K]) =>
-    setDraft(prev => ({ ...prev, [key]: value }))
+    setDraft((prev) => ({ ...prev, [key]: value }))
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -127,68 +147,107 @@ function CropForm({ initial, onCancel, onSave }: {
     <form onSubmit={submit} className="space-y-3.5">
       <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label htmlFor="crop-code" className="text-xs font-semibold text-foreground">Código *</label>
+          <label htmlFor="crop-code" className="text-xs font-semibold text-foreground">
+            Código *
+          </label>
           <Input
-            id="crop-code" required value={draft.code}
+            id="crop-code"
+            required
+            value={draft.code}
             placeholder={`${CROP_TYPE_PREFIX[draft.type]}-001`}
-            onChange={e => set('code', (e.target as HTMLInputElement).value)}
+            onChange={(e) => set('code', (e.target as HTMLInputElement).value)}
           />
         </div>
         <div>
-          <label htmlFor="crop-type" className="text-xs font-semibold text-foreground">Tipo *</label>
+          <label htmlFor="crop-type" className="text-xs font-semibold text-foreground">
+            Tipo *
+          </label>
           <select
-            id="crop-type" value={draft.type}
-            onChange={e => set('type', e.target.value as CropType)}
+            id="crop-type"
+            value={draft.type}
+            onChange={(e) => set('type', e.target.value as CropType)}
             className="w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
           >
-            {CROP_TYPES.map(t => <option key={t} value={t}>{CROP_TYPE_LABEL[t]}</option>)}
+            {CROP_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {CROP_TYPE_LABEL[t]}
+              </option>
+            ))}
           </select>
         </div>
         <div>
-          <label htmlFor="crop-variety" className="text-xs font-semibold text-foreground">Variedad</label>
+          <label htmlFor="crop-variety" className="text-xs font-semibold text-foreground">
+            Variedad
+          </label>
           <Input
-            id="crop-variety" value={draft.variety} placeholder="Hartón, CCN-51…"
-            onChange={e => set('variety', (e.target as HTMLInputElement).value)}
+            id="crop-variety"
+            value={draft.variety}
+            placeholder="Hartón, CCN-51…"
+            onChange={(e) => set('variety', (e.target as HTMLInputElement).value)}
           />
         </div>
         <div>
-          <label htmlFor="crop-area" className="text-xs font-semibold text-foreground">Hectáreas *</label>
+          <label htmlFor="crop-area" className="text-xs font-semibold text-foreground">
+            Hectáreas *
+          </label>
           <Input
-            id="crop-area" required type="number" step="0.01" min="0.01"
+            id="crop-area"
+            required
+            type="number"
+            step="0.01"
+            min="0.01"
             value={draft.area_hectares}
-            onChange={e => set('area_hectares', (e.target as HTMLInputElement).value)}
+            onChange={(e) => set('area_hectares', (e.target as HTMLInputElement).value)}
           />
         </div>
         <div>
-          <label htmlFor="crop-date" className="text-xs font-semibold text-foreground">Fecha de siembra *</label>
+          <label htmlFor="crop-date" className="text-xs font-semibold text-foreground">
+            Fecha de siembra *
+          </label>
           <Input
-            id="crop-date" required type="date" value={draft.planting_date}
+            id="crop-date"
+            required
+            type="date"
+            value={draft.planting_date}
             max={new Date().toISOString().slice(0, 10)}
-            onChange={e => set('planting_date', (e.target as HTMLInputElement).value)}
+            onChange={(e) => set('planting_date', (e.target as HTMLInputElement).value)}
           />
         </div>
         <div>
-          <label htmlFor="crop-status" className="text-xs font-semibold text-foreground">Estado</label>
+          <label htmlFor="crop-status" className="text-xs font-semibold text-foreground">
+            Estado
+          </label>
           <select
-            id="crop-status" value={draft.status}
-            onChange={e => set('status', e.target.value as CropStatus)}
+            id="crop-status"
+            value={draft.status}
+            onChange={(e) => set('status', e.target.value as CropStatus)}
             className="w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
           >
-            {CROP_STATUSES.map(s => <option key={s} value={s}>{CROP_STATUS_LABEL[s]}</option>)}
+            {CROP_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {CROP_STATUS_LABEL[s]}
+              </option>
+            ))}
           </select>
         </div>
       </div>
       <div>
-        <label htmlFor="crop-note" className="text-xs font-semibold text-foreground">Observaciones</label>
+        <label htmlFor="crop-note" className="text-xs font-semibold text-foreground">
+          Observaciones
+        </label>
         <textarea
-          id="crop-note" rows={2} value={draft.note}
-          onChange={e => set('note', e.target.value)}
+          id="crop-note"
+          rows={2}
+          value={draft.note}
+          onChange={(e) => set('note', e.target.value)}
           className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-card focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
         />
       </div>
       {error && <p className="text-xs text-destructive-900">{error}</p>}
       <div className="flex gap-2 justify-end">
-        <Button type="button" variant="secondary" size="md" onClick={onCancel}>Cancelar</Button>
+        <Button type="button" variant="secondary" size="md" onClick={onCancel}>
+          Cancelar
+        </Button>
         <Button type="submit" variant="primary" size="md" loading={busy}>
           {initial ? 'Guardar cambios' : 'Crear cultivo'}
         </Button>
@@ -221,12 +280,13 @@ function CultivosContent() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return crops.filter(c => {
+    return crops.filter((c) => {
       if (typeFilter !== 'all' && c.type !== typeFilter) return false
       if (statusFilter !== 'all' && c.status !== statusFilter) return false
       if (!q) return true
-      return [c.code, c.variety, CROP_TYPE_LABEL[c.type]]
-        .some(v => (v ?? '').toLowerCase().includes(q))
+      return [c.code, c.variety, CROP_TYPE_LABEL[c.type]].some((v) =>
+        (v ?? '').toLowerCase().includes(q),
+      )
     })
   }, [crops, query, typeFilter, statusFilter])
 
@@ -241,10 +301,10 @@ function CultivosContent() {
         setImportErrors(errors)
         return
       }
-      const result = await importCrops(rows.map(r => ({ ...r, facility: facilityId })))
+      const result = await importCrops(rows.map((r) => ({ ...r, facility: facilityId })))
       showToast(`Importados ${result.created} de ${result.total} cultivos`)
       if (result.errors?.length) {
-        setImportErrors(result.errors.map(e => `Fila ${e.row}: ${e.detail}`))
+        setImportErrors(result.errors.map((e) => `Fila ${e.row}: ${e.detail}`))
       } else {
         setImportOpen(false)
       }
@@ -275,15 +335,22 @@ function CultivosContent() {
         <div className="flex gap-2">
           {canImport && (
             <Button
-              variant="secondary" size="md" iconLeft={<Icon name="upload" size={15} />}
-              onClick={() => { setImportErrors([]); setImportOpen(true) }}
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="upload" size={15} />}
+              onClick={() => {
+                setImportErrors([])
+                setImportOpen(true)
+              }}
             >
               Importar
             </Button>
           )}
           {!readOnly && (
             <Button
-              variant="primary" size="md" iconLeft={<Icon name="plus" size={15} />}
+              variant="primary"
+              size="md"
+              iconLeft={<Icon name="plus" size={15} />}
               onClick={() => setModal({ kind: 'new' })}
             >
               Nuevo cultivo
@@ -298,24 +365,34 @@ function CultivosContent() {
             iconLeft={<Icon name="search" size={16} />}
             placeholder="Buscar por código o variedad…"
             value={query}
-            onChange={e => setQuery((e.target as HTMLInputElement).value)}
+            onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
           />
         </div>
         <select
-          aria-label="Filtrar por tipo" value={typeFilter}
-          onChange={e => setTypeFilter(e.target.value as 'all' | CropType)}
+          aria-label="Filtrar por tipo"
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value as 'all' | CropType)}
           className="h-9 pl-3 pr-8 border border-border rounded-lg text-sm bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
         >
           <option value="all">Todos los tipos</option>
-          {CROP_TYPES.map(t => <option key={t} value={t}>{CROP_TYPE_LABEL[t]}</option>)}
+          {CROP_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {CROP_TYPE_LABEL[t]}
+            </option>
+          ))}
         </select>
         <select
-          aria-label="Filtrar por estado" value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value as 'all' | CropStatus)}
+          aria-label="Filtrar por estado"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as 'all' | CropStatus)}
           className="h-9 pl-3 pr-8 border border-border rounded-lg text-sm bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
         >
           <option value="all">Todos los estados</option>
-          {CROP_STATUSES.map(s => <option key={s} value={s}>{CROP_STATUS_LABEL[s]}</option>)}
+          {CROP_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {CROP_STATUS_LABEL[s]}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -344,20 +421,27 @@ function CultivosContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map(crop => (
-                  <tr key={crop.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
+                {filtered.map((crop) => (
+                  <tr
+                    key={crop.id}
+                    className="hover:bg-muted/60 transition-colors duration-[120ms]"
+                  >
                     <td className="px-3 py-2 font-mono text-xs">{crop.code}</td>
                     <td className="px-3 py-2">{CROP_TYPE_LABEL[crop.type]}</td>
                     <td className="px-3 py-2 text-muted-foreground">{crop.variety || '—'}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      {Number(crop.area_hectares).toLocaleString('es-CO', { maximumFractionDigits: 2 })}
+                      {Number(crop.area_hectares).toLocaleString('es-CO', {
+                        maximumFractionDigits: 2,
+                      })}
                     </td>
                     <td className="px-3 py-2 tabular-nums">{crop.planting_date}</td>
                     <td className="px-3 py-2">
-                      <span className={cn(
-                        'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                        STATUS_TONE[crop.status],
-                      )}>
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                          STATUS_TONE[crop.status],
+                        )}
+                      >
                         {CROP_STATUS_LABEL[crop.status]}
                       </span>
                     </td>
@@ -366,14 +450,18 @@ function CultivosContent() {
                         <div className="flex justify-end gap-1">
                           {!readOnly && (
                             <Button
-                              variant="ghost" size="sm" aria-label={`Editar ${crop.code}`}
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Editar ${crop.code}`}
                               iconLeft={<Icon name="pencil" size={14} />}
                               onClick={() => setModal({ kind: 'edit', crop })}
                             />
                           )}
                           {canDelete && !isBlocked && !isReadOnly && (
                             <Button
-                              variant="ghost" size="sm" aria-label={`Eliminar ${crop.code}`}
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Eliminar ${crop.code}`}
                               iconLeft={<Icon name="trash-2" size={14} />}
                               onClick={async () => {
                                 try {
@@ -397,15 +485,21 @@ function CultivosContent() {
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4" onClick={() => setModal(null)}>
-          <div className="bg-card rounded-xl shadow-2xl border border-border max-w-[560px] w-full p-6" onClick={e => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setModal(null)}
+        >
+          <div
+            className="bg-card rounded-xl shadow-2xl border border-border max-w-[560px] w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 className="text-lg font-bold text-foreground mb-4">
               {modal.kind === 'new' ? 'Nuevo cultivo' : `Editar ${modal.crop.code}`}
             </h2>
             <CropForm
               initial={modal.kind === 'edit' ? modal.crop : undefined}
               onCancel={() => setModal(null)}
-              onSave={async draft => {
+              onSave={async (draft) => {
                 if (modal.kind === 'new') {
                   await create(draft)
                   showToast('Cultivo creado')
@@ -421,20 +515,28 @@ function CultivosContent() {
       )}
 
       {importOpen && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4" onClick={() => setImportOpen(false)}>
-          <div className="bg-card rounded-xl shadow-2xl border border-border max-w-[560px] w-full p-6" onClick={e => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setImportOpen(false)}
+        >
+          <div
+            className="bg-card rounded-xl shadow-2xl border border-border max-w-[560px] w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h2 className="text-lg font-bold text-foreground mb-1">Importar cultivos</h2>
             <p className="text-xs text-muted-foreground mb-3">
-              Columnas: <span className="font-mono">{CSV_HEADERS.join(', ')}</span>. Tipos aceptados:{' '}
-              <span className="font-mono">{CROP_TYPES.join(', ')}</span>.
+              Columnas: <span className="font-mono">{CSV_HEADERS.join(', ')}</span>. Tipos
+              aceptados: <span className="font-mono">{CROP_TYPES.join(', ')}</span>.
             </p>
             <TextAction onClick={() => triggerDownload('plantilla_cultivos.csv', CSV_TEMPLATE)}>
               Descargar plantilla
             </TextAction>
             <input
-              type="file" accept=".csv" disabled={importBusy}
+              type="file"
+              accept=".csv"
+              disabled={importBusy}
               className="mt-3 block w-full text-sm"
-              onChange={e => {
+              onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) handleImport(file)
               }}
@@ -442,14 +544,20 @@ function CultivosContent() {
             {importErrors.length > 0 && (
               <div className="mt-3 max-h-48 overflow-y-auto rounded-md bg-destructive-50 border border-destructive-200 px-3 py-2">
                 {importErrors.map((err, i) => (
-                  <p key={`${i}-${err}`} className="text-xs text-destructive-900 flex items-start gap-1">
-                    <Icon name="alert-triangle" size={12} />{err}
+                  <p
+                    key={`${i}-${err}`}
+                    className="text-xs text-destructive-900 flex items-start gap-1"
+                  >
+                    <Icon name="alert-triangle" size={12} />
+                    {err}
                   </p>
                 ))}
               </div>
             )}
             <div className="flex justify-end mt-4">
-              <Button variant="secondary" size="md" onClick={() => setImportOpen(false)}>Cerrar</Button>
+              <Button variant="secondary" size="md" onClick={() => setImportOpen(false)}>
+                Cerrar
+              </Button>
             </div>
           </div>
         </div>
@@ -457,10 +565,12 @@ function CultivosContent() {
 
       {toast && (
         <div className="fixed right-6 top-6 z-[400] pointer-events-none">
-          <div className={cn(
-            'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-            toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-          )}>
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+            )}
+          >
             <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
             {toast.text}
           </div>

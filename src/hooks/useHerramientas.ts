@@ -1,69 +1,71 @@
-import { useMemo, useCallback } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { Herramienta, BackendTool } from '@/features/herramientas/types';
-import { fromBackend, toBackend } from '@/features/herramientas/herramientasService';
-import { fetchWithAuth } from '@/services/auth';
-import { db } from '@/lib/db';
-import { offlineMutation } from '@/lib/offlineMutation';
-import { useActiveFacility } from '@/context/facility-context';
-import { scopedToFacility } from '@/features/facilities/facilitiesService';
-import { useOnlineStatus } from './useOnlineStatus';
+import { useMemo, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { Herramienta, BackendTool } from '@/features/herramientas/types'
+import { fromBackend, toBackend } from '@/features/herramientas/herramientasService'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
+import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { useOnlineStatus } from './useOnlineStatus'
 
 export function useHerramientas() {
-  const isOnline = useOnlineStatus();
-  const { facilityId } = useActiveFacility();
+  const isOnline = useOnlineStatus()
+  const { facilityId } = useActiveFacility()
 
-  const rawTools = useLiveQuery(
-    () => db.tools.filter(r => !r.deleted_at).toArray(),
-    [],
-  );
+  const rawTools = useLiveQuery(() => db.tools.filter((r) => !r.deleted_at).toArray(), [])
 
   const herramientas = useMemo(
-    () => rawTools
-      ? scopedToFacility(rawTools as unknown as BackendTool[], facilityId).map(fromBackend)
-      : [] as Herramienta[],
+    () =>
+      rawTools
+        ? scopedToFacility(rawTools as unknown as BackendTool[], facilityId).map(fromBackend)
+        : ([] as Herramienta[]),
     [rawTools, facilityId],
-  );
+  )
 
-  const loading = rawTools === undefined;
+  const loading = rawTools === undefined
 
-  const refetch = useCallback(() => { /* useLiveQuery auto-refreshes */ }, []);
+  const refetch = useCallback(() => {
+    /* useLiveQuery auto-refreshes */
+  }, [])
 
   const create = async (h: Herramienta) => {
-    const record_id = h._uuid || crypto.randomUUID();
-    const payload = toBackend(h) as Record<string, unknown>;
+    const record_id = h._uuid || crypto.randomUUID()
+    const payload = toBackend(h) as Record<string, unknown>
     // Born into the facility that is on screen. Without this the record lands
     // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId;
+    if (facilityId) payload.facility = facilityId
     await offlineMutation({
       model: 'tools',
       operation: 'create',
       record_id,
       payload: { ...payload, id: record_id },
-      apiCall: () => fetchWithAuth('/api/v1/inventory/tools/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth('/api/v1/inventory/tools/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const update = async (h: Herramienta) => {
-    const payload = toBackend(h) as Record<string, unknown>;
+    const payload = toBackend(h) as Record<string, unknown>
     await offlineMutation({
       model: 'tools',
       operation: 'update',
       record_id: h._uuid,
       payload: { ...payload, id: h._uuid },
-      apiCall: () => fetchWithAuth(`/api/v1/inventory/tools/${h._uuid}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/inventory/tools/${h._uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
       isOnline,
-    });
-  };
+    })
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({
@@ -73,8 +75,8 @@ export function useHerramientas() {
       payload: { id: uuid, deleted_at: new Date().toISOString() },
       apiCall: () => fetchWithAuth(`/api/v1/inventory/tools/${uuid}/`, { method: 'DELETE' }),
       isOnline,
-    });
-  };
+    })
+  }
 
-  return { herramientas, loading, error: null as string | null, refetch, create, update, remove };
+  return { herramientas, loading, error: null as string | null, refetch, create, update, remove }
 }

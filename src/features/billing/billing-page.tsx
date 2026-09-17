@@ -10,19 +10,23 @@ import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 import { useRole } from '@/hooks/useRole'
 import {
-  OPERATION_TYPES, OPERATION_TYPE_HINT, OPERATION_TYPE_LABEL, type OperationType,
+  OPERATION_TYPES,
+  OPERATION_TYPE_HINT,
+  OPERATION_TYPE_LABEL,
+  type OperationType,
 } from '@/lib/operation'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 
 function fmtCOP(amount: number): string {
   return new Intl.NumberFormat('es-CO', {
-    style: 'currency', currency: 'COP', maximumFractionDigits: 0,
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
   }).format(amount)
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
-
 
 const PLAN_COLOR: Record<string, string> = {
   SEMILLA: 'bg-muted text-muted-foreground border-border',
@@ -56,13 +60,23 @@ const PAYMENT_COLOR: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-800 border-amber-200',
 }
 
-function Badge({ label, colorClass, className }: { label: string; colorClass: string; className?: string }) {
+function Badge({
+  label,
+  colorClass,
+  className,
+}: {
+  label: string
+  colorClass: string
+  className?: string
+}) {
   return (
-    <span className={cn(
-      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-      colorClass,
-      className,
-    )}>
+    <span
+      className={cn(
+        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
+        colorClass,
+        className,
+      )}
+    >
       {label}
     </span>
   )
@@ -72,7 +86,9 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
       <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-120 md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
@@ -87,7 +103,10 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <CardForm
-            onSuccess={() => { onClose(); onSuccess() }}
+            onSuccess={() => {
+              onClose()
+              onSuccess()
+            }}
             onCancel={onClose}
           />
         </div>
@@ -125,7 +144,8 @@ function PaymentRow({ payment }: { payment: Payment }) {
  * I not see Cultivos" has to be able to find it.
  */
 function OperationTypeSection({
-  current, onChange,
+  current,
+  onChange,
 }: {
   current: OperationType
   onChange: (next: OperationType) => Promise<unknown>
@@ -159,12 +179,12 @@ function OperationTypeSection({
       {!isAdmin ? (
         <p className="text-sm text-muted-foreground">
           Tu operación es{' '}
-          <span className="font-medium text-foreground">{OPERATION_TYPE_LABEL[current]}</span>.
-          Solo un administrador puede cambiarla.
+          <span className="font-medium text-foreground">{OPERATION_TYPE_LABEL[current]}</span>. Solo
+          un administrador puede cambiarla.
         </p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-3">
-          {OPERATION_TYPES.map(type => (
+          {OPERATION_TYPES.map((type) => (
             <button
               key={type}
               type="button"
@@ -202,11 +222,12 @@ export function BillingPage() {
   const { data, loading, refetch, updateOperationType } = useBilling()
   const [showCardModal, setShowCardModal] = useState(false)
 
-  if (loading) return (
-    <AppLayout activeNav="billing">
-      <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
-    </AppLayout>
-  )
+  if (loading)
+    return (
+      <AppLayout activeNav="billing">
+        <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
+      </AppLayout>
+    )
 
   return (
     <AppLayout activeNav="billing">
@@ -232,12 +253,17 @@ export function BillingPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   label={data.plan}
-                  colorClass={PLAN_COLOR[data.plan] ?? 'bg-muted text-muted-foreground border-border'}
+                  colorClass={
+                    PLAN_COLOR[data.plan] ?? 'bg-muted text-muted-foreground border-border'
+                  }
                   className="uppercase tracking-wider"
                 />
                 <Badge
                   label={STATUS_LABEL[data.billing_status] ?? data.billing_status}
-                  colorClass={STATUS_COLOR[data.billing_status] ?? 'bg-muted text-muted-foreground border-border'}
+                  colorClass={
+                    STATUS_COLOR[data.billing_status] ??
+                    'bg-muted text-muted-foreground border-border'
+                  }
                 />
               </div>
               {data.is_trial && data.trial_ends_at && (
@@ -248,20 +274,19 @@ export function BillingPage() {
               )}
               {/* A scheduled cancellation stops the charges but leaves
                   next_billing_date set, so announcing it would be a lie. */}
-              {data.billing_status === 'active'
-                && data.next_billing_date
-                && !data.cancellation_effective_at && (
-                <p className="text-sm text-muted-foreground">
-                  Próximo cobro:{' '}
-                  <span className="font-medium text-foreground">{fmtDate(data.next_billing_date)}</span>
-                </p>
-              )}
+              {data.billing_status === 'active' &&
+                data.next_billing_date &&
+                !data.cancellation_effective_at && (
+                  <p className="text-sm text-muted-foreground">
+                    Próximo cobro:{' '}
+                    <span className="font-medium text-foreground">
+                      {fmtDate(data.next_billing_date)}
+                    </span>
+                  </p>
+                )}
             </section>
 
-            <OperationTypeSection
-              current={data.operation_type}
-              onChange={updateOperationType}
-            />
+            <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
 
             {/* ── Payment Method ───────────────────────────────────────── */}
             <section className="bg-card border border-border rounded-xl p-5 space-y-3">
@@ -283,11 +308,7 @@ export function BillingPage() {
                       )}
                     </div>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => setShowCardModal(true)}
-                  >
+                  <Button variant="secondary" size="md" onClick={() => setShowCardModal(true)}>
                     Actualizar tarjeta
                   </Button>
                 </div>
@@ -316,7 +337,7 @@ export function BillingPage() {
                 <p className="text-sm text-muted-foreground">Aún no hay pagos registrados.</p>
               ) : (
                 <div>
-                  {data.recent_payments.map(p => (
+                  {data.recent_payments.map((p) => (
                     <PaymentRow key={p.id} payment={p} />
                   ))}
                 </div>
@@ -330,10 +351,7 @@ export function BillingPage() {
       </div>
 
       {showCardModal && (
-        <CardModal
-          onClose={() => setShowCardModal(false)}
-          onSuccess={() => refetch()}
-        />
+        <CardModal onClose={() => setShowCardModal(false)} onSuccess={() => refetch()} />
       )}
     </AppLayout>
   )

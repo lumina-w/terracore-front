@@ -1,26 +1,23 @@
-import React from 'react';
+import React from 'react'
 
 interface State {
-  hasError: boolean;
-  error: Error | null;
+  hasError: boolean
+  error: Error | null
 }
 
-export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  State
-> {
-  state: State = { hasError: false, error: null };
+export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
+  state: State = { hasError: false, error: null }
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+    return { hasError: true, error }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('[ErrorBoundary]', error, info.componentStack);
+    console.error('[ErrorBoundary]', error, info.componentStack)
   }
 
   render() {
-    if (!this.state.hasError) return this.props.children;
+    if (!this.state.hasError) return this.props.children
 
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-6">
@@ -43,9 +40,7 @@ export class ErrorBoundary extends React.Component<
               <path d="M12 17h.01" />
             </svg>
           </div>
-          <h1 className="text-xl font-semibold text-foreground mb-2">
-            Algo salió mal
-          </h1>
+          <h1 className="text-xl font-semibold text-foreground mb-2">Algo salió mal</h1>
           <p className="text-sm text-muted-foreground mb-8">
             Ocurrió un error inesperado. Puedes recargar la página o volver al inicio.
           </p>
@@ -65,6 +60,6 @@ export class ErrorBoundary extends React.Component<
           </div>
         </div>
       </div>
-    );
+    )
   }
 }

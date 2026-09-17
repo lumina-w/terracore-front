@@ -14,12 +14,15 @@ export function ErrorScreen({ message, onRetry }: ErrorScreenProps) {
       </div>
       <div>
         <p className="text-base font-semibold text-foreground">Error al cargar los datos</p>
-        {message && (
-          <p className="text-sm text-muted-foreground mt-1">{message}</p>
-        )}
+        {message && <p className="text-sm text-muted-foreground mt-1">{message}</p>}
       </div>
       {onRetry && (
-        <Button variant="secondary" size="md" iconLeft={<Icon name="refresh-cw" size={14} />} onClick={onRetry}>
+        <Button
+          variant="secondary"
+          size="md"
+          iconLeft={<Icon name="refresh-cw" size={14} />}
+          onClick={onRetry}
+        >
           Reintentar
         </Button>
       )}

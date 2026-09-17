@@ -13,7 +13,7 @@ export type AppNotification = {
 
 export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
-  const [unreadCount,   setUnreadCount]   = useState(0)
+  const [unreadCount, setUnreadCount] = useState(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const fetch_ = useCallback(async () => {
     try {
@@ -22,12 +22,20 @@ export function useNotifications() {
       const data = await res.json()
       const notifs: AppNotification[] = Array.isArray(data)
         ? data
-        : (Array.isArray(data?.results) ? data.results : (Array.isArray(data?.notifications) ? data.notifications : []))
+        : Array.isArray(data?.results)
+          ? data.results
+          : Array.isArray(data?.notifications)
+            ? data.notifications
+            : []
       setNotifications(notifs)
-      setUnreadCount(typeof data?.unread_count === 'number'
-        ? data.unread_count
-        : notifs.filter(n => !n.read).length)
-    } catch { /* notifications silently degraded on error */ }
+      setUnreadCount(
+        typeof data?.unread_count === 'number'
+          ? data.unread_count
+          : notifs.filter((n) => !n.read).length,
+      )
+    } catch {
+      /* notifications silently degraded on error */
+    }
   }, [])
 
   const markRead = useCallback(async (ids?: string[]) => {
@@ -41,12 +49,14 @@ export function useNotifications() {
           body: JSON.stringify(ids ? { ids } : {}),
         })
       }
-      setNotifications(prev => {
-        const updated = prev.map(n => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
-        setUnreadCount(updated.filter(n => !n.read).length)
+      setNotifications((prev) => {
+        const updated = prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n))
+        setUnreadCount(updated.filter((n) => !n.read).length)
         return updated
       })
-    } catch { /* notifications silently degraded on error */ }
+    } catch {
+      /* notifications silently degraded on error */
+    }
   }, [])
 
   useEffect(() => {

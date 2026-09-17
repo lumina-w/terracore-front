@@ -15,11 +15,13 @@ export function FacilitySelector({ className }: { className?: string }) {
 
   return (
     <div className={cn('relative', className)}>
-      <label htmlFor="active-facility" className="sr-only">Sede activa</label>
+      <label htmlFor="active-facility" className="sr-only">
+        Sede activa
+      </label>
       <select
         id="active-facility"
         value={facilityId ?? ''}
-        onChange={e => setFacilityId(e.target.value || null)}
+        onChange={(e) => setFacilityId(e.target.value || null)}
         className={cn(
           'appearance-none h-9 pl-8 pr-7 max-w-[200px] truncate rounded-md border border-border bg-card',
           'text-sm text-foreground cursor-pointer',
@@ -30,7 +32,7 @@ export function FacilitySelector({ className }: { className?: string }) {
         title="Sede activa"
       >
         <option value="">Todas las sedes</option>
-        {facilities.map(f => (
+        {facilities.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name} ({FACILITY_TYPE_LABEL[f.type]})
           </option>

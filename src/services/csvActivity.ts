@@ -11,5 +11,7 @@ export async function logCsvActivity(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, module, row_count: rowCount }),
     })
-  } catch { /* activity logging is non-critical, ignore failures */ }
+  } catch {
+    /* activity logging is non-critical, ignore failures */
+  }
 }

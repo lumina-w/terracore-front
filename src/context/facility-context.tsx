@@ -59,17 +59,23 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
   // record that has no facility assigned.
   useEffect(() => {
     if (loading || facilityId === null) return
-    if (!canChooseFacility(facilities, loading)) { setFacilityId(null); return }
-    if (!facilities.some(f => f.id === facilityId)) setFacilityId(null)
+    if (!canChooseFacility(facilities, loading)) {
+      setFacilityId(null)
+      return
+    }
+    if (!facilities.some((f) => f.id === facilityId)) setFacilityId(null)
   }, [loading, facilities, facilityId, setFacilityId])
 
-  const value = useMemo<FacilityContextValue>(() => ({
-    facilityId,
-    setFacilityId,
-    activeFacility: facilities.find(f => f.id === facilityId) ?? null,
-    facilities,
-    loading,
-  }), [facilityId, setFacilityId, facilities, loading])
+  const value = useMemo<FacilityContextValue>(
+    () => ({
+      facilityId,
+      setFacilityId,
+      activeFacility: facilities.find((f) => f.id === facilityId) ?? null,
+      facilities,
+      loading,
+    }),
+    [facilityId, setFacilityId, facilities, loading],
+  )
 
   return <FacilityContext.Provider value={value}>{children}</FacilityContext.Provider>
 }

@@ -4,11 +4,11 @@ import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
 
 const MODULE_LABEL: Record<string, string> = {
-  animales:    'Animales',
-  insumos:     'Insumos',
-  herramientas:'Herramientas',
-  produccion:  'Producción',
-  salud:       'Salud animal',
+  animales: 'Animales',
+  insumos: 'Insumos',
+  herramientas: 'Herramientas',
+  produccion: 'Producción',
+  salud: 'Salud animal',
 }
 
 interface Props {
@@ -18,8 +18,8 @@ interface Props {
 }
 
 export function ExportRequestModal({ module, rowCount, onClose }: Props) {
-  const [busy, setBusy]   = useState(false)
-  const [done, setDone]   = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleRequest() {
@@ -39,15 +39,20 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
   return (
     <div
       className="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/40"
-      onClick={e => { if (!busy && e.target === e.currentTarget) onClose() }}
+      onClick={(e) => {
+        if (!busy && e.target === e.currentTarget) onClose()
+      }}
     >
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm
-                      flex flex-col animate-in fade-in zoom-in-95 duration-150">
-
+      <div
+        className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm
+                      flex flex-col animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Header */}
         <div className="flex items-start gap-3 px-5 py-4 border-b border-border">
-          <div className="w-9 h-9 rounded-xl bg-cyan-100 dark:bg-cyan-500/20 flex items-center
-                          justify-center shrink-0">
+          <div
+            className="w-9 h-9 rounded-xl bg-cyan-100 dark:bg-cyan-500/20 flex items-center
+                          justify-center shrink-0"
+          >
             <FileDown size={18} className="text-cyan-600 dark:text-cyan-400" />
           </div>
           <div className="flex-1 min-w-0">
@@ -83,8 +88,8 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
           ) : (
             <>
               <p className="text-sm text-foreground leading-relaxed mb-4">
-                Como operador, necesitas aprobación del administrador para exportar datos.
-                Se enviará una solicitud que el administrador podrá aprobar o rechazar.
+                Como operador, necesitas aprobación del administrador para exportar datos. Se
+                enviará una solicitud que el administrador podrá aprobar o rechazar.
               </p>
               {error && (
                 <p className="text-xs text-destructive mb-3 bg-destructive/10 rounded-lg px-3 py-2">

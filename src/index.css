@@ -1,77 +1,77 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap");
-@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&family=JetBrains+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
 @import 'intro.js/introjs.css';
 
 @theme {
   /* ── Brand: forest green ── */
-  --color-primary:           #1B4332;
-  --color-primary-hover:     #285A44;
-  --color-primary-active:    #0F3D2A;
-  --color-primary-foreground:#ffffff;
-  --color-primary-50:        #EEF5F1;
-  --color-primary-100:       #DCEBE2;
-  --color-primary-200:       #BFD9CB;
-  --color-primary-300:       #8FBDA3;
-  --color-primary-400:       #5C9A78;
-  --color-primary-500:       #3A7556;
-  --color-primary-600:       #285A44;
-  --color-primary-700:       #1B4332;
-  --color-primary-800:       #0F3D2A;
-  --color-primary-900:       #0D2A1F;
+  --color-primary: #1b4332;
+  --color-primary-hover: #285a44;
+  --color-primary-active: #0f3d2a;
+  --color-primary-foreground: #ffffff;
+  --color-primary-50: #eef5f1;
+  --color-primary-100: #dcebe2;
+  --color-primary-200: #bfd9cb;
+  --color-primary-300: #8fbda3;
+  --color-primary-400: #5c9a78;
+  --color-primary-500: #3a7556;
+  --color-primary-600: #285a44;
+  --color-primary-700: #1b4332;
+  --color-primary-800: #0f3d2a;
+  --color-primary-900: #0d2a1f;
 
   /* ── Brand: amber ── */
-  --color-accent:            #D97706;
-  --color-accent-hover:      #B36110;
-  --color-accent-active:     #92500B;
+  --color-accent: #d97706;
+  --color-accent-hover: #b36110;
+  --color-accent-active: #92500b;
   --color-accent-foreground: #ffffff;
-  --color-accent-50:         #FEF6E8;
-  --color-accent-100:        #FDEBD0;
-  --color-accent-500:        #ED8B1F;
-  --color-accent-600:        #D97706;
-  --color-accent-700:        #B36110;
+  --color-accent-50: #fef6e8;
+  --color-accent-100: #fdebd0;
+  --color-accent-500: #ed8b1f;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b36110;
 
   /* ── Surfaces ── */
-  --color-background:        #F9F7F4;
-  --color-foreground:        #0F3D2A;
-  --color-card:              #ffffff;
-  --color-card-foreground:   #0F3D2A;
-  --color-muted:             #F4F2EE;
-  --color-muted-foreground:  #5A615C;
-  --color-border:            #E5E7E1;
-  --color-input:             #E5E7E1;
-  --color-ring:              rgba(27, 67, 50, 0.22);
+  --color-background: #f9f7f4;
+  --color-foreground: #0f3d2a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f3d2a;
+  --color-muted: #f4f2ee;
+  --color-muted-foreground: #5a615c;
+  --color-border: #e5e7e1;
+  --color-input: #e5e7e1;
+  --color-ring: rgba(27, 67, 50, 0.22);
 
   /* ── Sidebar ── */
-  --color-sidebar:           #0D2A1F;
-  --color-sidebar-foreground:rgba(255, 255, 255, 0.92);
-  --color-sidebar-muted:     rgba(255, 255, 255, 0.62);
-  --color-sidebar-active:    rgba(217, 119, 6, 0.16);
-  --color-sidebar-accent:    #D97706;
+  --color-sidebar: #0d2a1f;
+  --color-sidebar-foreground: rgba(255, 255, 255, 0.92);
+  --color-sidebar-muted: rgba(255, 255, 255, 0.62);
+  --color-sidebar-active: rgba(217, 119, 6, 0.16);
+  --color-sidebar-accent: #d97706;
 
   /* ── Semantic: success ── */
-  --color-success:           #4CAF50;
-  --color-success-100:       #E8F5E9;
-  --color-success-300:       #A5D6A7;
-  --color-success-foreground:#1B5E20;
+  --color-success: #4caf50;
+  --color-success-100: #e8f5e9;
+  --color-success-300: #a5d6a7;
+  --color-success-foreground: #1b5e20;
 
   /* ── Semantic: warning ── */
-  --color-warning:           #FFC107;
-  --color-warning-100:       #FFF8E1;
-  --color-warning-300:       #FFE082;
-  --color-warning-foreground:#7A4F01;
+  --color-warning: #ffc107;
+  --color-warning-100: #fff8e1;
+  --color-warning-300: #ffe082;
+  --color-warning-foreground: #7a4f01;
 
   /* ── Semantic: destructive / error ── */
-  --color-destructive:           #F44336;
-  --color-destructive-100:       #FFEBEE;
-  --color-destructive-300:       #EF9A9A;
-  --color-destructive-foreground:#ffffff;
-  --color-destructive-900:       #7F1D1D;
+  --color-destructive: #f44336;
+  --color-destructive-100: #ffebee;
+  --color-destructive-300: #ef9a9a;
+  --color-destructive-foreground: #ffffff;
+  --color-destructive-900: #7f1d1d;
 
   /* ── Semantic: info ── */
-  --color-info:              #2196F3;
-  --color-info-100:          #E3F2FD;
-  --color-info-300:          #90CAF9;
-  --color-info-foreground:   #0D47A1;
+  --color-info: #2196f3;
+  --color-info-100: #e3f2fd;
+  --color-info-300: #90caf9;
+  --color-info-foreground: #0d47a1;
 
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -79,92 +79,133 @@
 
   /* Custom font sizes (overrides v4 defaults) */
   --text-2xs: 11px;
-  --text-xs:  12px;
-  --text-sm:  13px;
-  --text-md:  14px;
-  --text-base:15px;
-  --text-lg:  17px;
-  --text-xl:  20px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
   --text-2xl: 24px;
   --text-3xl: 30px;
   --text-4xl: 36px;
 
   /* ── Border radius (overrides v4 defaults) ── */
-  --radius-xs:   4px;
-  --radius-sm:   6px;
-  --radius-md:   8px;
-  --radius-lg:   10px;
-  --radius-xl:   14px;
-  --radius-2xl:  20px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
   --radius-pill: 9999px;
 
   /* ── Shadows ── */
   --shadow-xs: 0 1px 2px rgba(13, 42, 31, 0.04);
   --shadow-sm: 0 1px 3px rgba(13, 42, 31, 0.06), 0 1px 2px rgba(13, 42, 31, 0.04);
   --shadow-md: 0 4px 12px rgba(13, 42, 31, 0.08), 0 2px 4px rgba(13, 42, 31, 0.04);
-  --shadow-lg: 0 12px 32px rgba(13, 42, 31, 0.10), 0 4px 8px rgba(13, 42, 31, 0.04);
+  --shadow-lg: 0 12px 32px rgba(13, 42, 31, 0.1), 0 4px 8px rgba(13, 42, 31, 0.04);
   --shadow-xl: 0 24px 64px rgba(13, 42, 31, 0.16);
 }
 
 @keyframes tc-fade-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes tc-float {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-7px); }
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 
 @keyframes tc-slide-in-right {
-  from { opacity: 0; transform: translateX(28px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes tc-slide-in-left {
-  from { opacity: 0; transform: translateX(-28px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @theme {
-  --animate-tc-fade-up:        tc-fade-up 180ms ease-out both;
-  --animate-tc-float:          tc-float 3.6s ease-in-out infinite;
+  --animate-tc-fade-up: tc-fade-up 180ms ease-out both;
+  --animate-tc-float: tc-float 3.6s ease-in-out infinite;
   --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out both;
-  --animate-tc-slide-in-left:  tc-slide-in-left  280ms ease-out both;
+  --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out both;
 }
 
 /* ── Global resets ── */
-html { scroll-behavior: smooth; }
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
-#root { min-height: 100svh; }
+html {
+  scroll-behavior: smooth;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#root {
+  min-height: 100svh;
+}
 
 /* ── Global interaction transitions ── */
-button, a, [role="button"], label[for] {
+button,
+a,
+[role='button'],
+label[for] {
   transition:
     background-color 120ms ease,
-    color            120ms ease,
-    border-color     120ms ease,
-    box-shadow       120ms ease,
-    opacity          120ms ease,
-    transform        100ms ease;
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease,
+    transform 100ms ease;
 }
 
 button:active:not(:disabled),
-[role="button"]:active {
+[role='button']:active {
   transform: scale(0.97);
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   transition:
-    border-color  120ms ease,
-    box-shadow    120ms ease,
-    background    120ms ease;
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background 120ms ease;
 }
 
 /* Subtle lift on card-like clickable elements */
-[data-clickable], .hover\:shadow-md {
-  transition: box-shadow 150ms ease, transform 150ms ease;
+[data-clickable],
+.hover\:shadow-md {
+  transition:
+    box-shadow 150ms ease,
+    transform 150ms ease;
 }
 [data-clickable]:hover {
   transform: translateY(-1px);
@@ -233,9 +274,9 @@ aside {
 /* ── Intro.js tour — TerraCore theme ───────────────────── */
 /* ── Tour tooltip ────────────────────────────────────────────── */
 .tc-tour-tooltip.introjs-tooltip {
-  background-color: #1B4332;
-  color: #F9F7F4;
-  border: 1px solid #285A44;
+  background-color: #1b4332;
+  color: #f9f7f4;
+  border: 1px solid #285a44;
   border-radius: 10px;
   font-family: 'Inter', sans-serif;
   font-size: 14px;
@@ -277,7 +318,7 @@ aside {
 
 .tc-tour-tooltip .introjs-bullets ul li a.active,
 .tc-tour-tooltip .introjs-bullets ul li a:hover {
-  background: #D97706;
+  background: #d97706;
 }
 
 /* Buttons row: 3 centered */
@@ -297,7 +338,7 @@ aside {
   float: none;
   box-sizing: border-box;
   min-width: 80px;
-  background-color: #D97706;
+  background-color: #d97706;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -310,11 +351,13 @@ aside {
   text-align: center;
   text-decoration: none;
   line-height: 1.3;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .tc-tour-tooltip .introjs-button:hover {
-  background-color: #B36110;
+  background-color: #b36110;
   color: #ffffff;
 }
 
@@ -327,7 +370,7 @@ aside {
 
 .tc-tour-tooltip .introjs-prevbutton:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  color: #F9F7F4;
+  color: #f9f7f4;
 }
 
 /* Disabled prev (first step) — keep grid slot but invisible */
@@ -362,12 +405,14 @@ aside {
   text-align: center;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  color: #F9F7F4;
+  color: #f9f7f4;
 }
 
 /* Hide skip while still in header (before JS moves it) */
@@ -381,7 +426,7 @@ aside {
 
 .tc-tour-tooltip .introjs-bullets ul li a.active,
 .tc-tour-tooltip .introjs-bullets ul li a:hover {
-  background: #D97706;
+  background: #d97706;
 }
 
 .introjs-overlay {
@@ -390,7 +435,9 @@ aside {
 
 .introjs-helperLayer {
   border-radius: 8px;
-  box-shadow: rgba(13, 42, 31, 0.7) 0 0 0 9999px, 0 0 0 3px #1B4332 !important;
+  box-shadow:
+    rgba(13, 42, 31, 0.7) 0 0 0 9999px,
+    0 0 0 3px #1b4332 !important;
 }
 
 /* Recharts line fade transition */

@@ -197,13 +197,7 @@ export interface Purchase {
 /** `total_amount` is derived by the backend from the items, never sent. */
 export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount'>
 
-export type LossCause =
-  | 'enfermedad'
-  | 'mortalidad'
-  | 'desperdicio'
-  | 'robo'
-  | 'clima'
-  | 'otro'
+export type LossCause = 'enfermedad' | 'mortalidad' | 'desperdicio' | 'robo' | 'clima' | 'otro'
 
 export interface BackendLossRecord {
   id: string

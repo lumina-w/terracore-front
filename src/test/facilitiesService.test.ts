@@ -18,7 +18,12 @@ import {
 } from '@/features/facilities/facilitiesService'
 import type { Facility, FacilityDraft } from '@/features/facilities/types'
 
-const DRAFT: FacilityDraft = { name: 'Finca La Esperanza', type: 'farm', address: 'Km 4', is_active: true }
+const DRAFT: FacilityDraft = {
+  name: 'Finca La Esperanza',
+  type: 'farm',
+  address: 'Km 4',
+  is_active: true,
+}
 
 const FACILITY: Facility = {
   id: 'f-1',
@@ -35,7 +40,11 @@ function jsonResponse(status: number, body: unknown): Response {
 
 async function captureError(run: () => Promise<unknown>): Promise<unknown> {
   let caught: unknown
-  try { await run() } catch (e) { caught = e }
+  try {
+    await run()
+  } catch (e) {
+    caught = e
+  }
   if (caught === undefined) throw new Error('expected the call to reject')
   return caught
 }
@@ -68,15 +77,18 @@ describe('facilitiesService', () => {
   })
 
   it('turns the plan cap 400 into a FacilityLimitError carrying the upgrade url', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(400, {
-      detail: 'Alcanzaste el límite de 1 sede en tu plan SEMILLA. Mejora tu plan para agregar más.',
-      current_count: 1,
-      limit: 1,
-      plan: 'SEMILLA',
-      upgrade_url: 'https://terracoreapp.co/#precios',
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(400, {
+        detail:
+          'Alcanzaste el límite de 1 sede en tu plan SEMILLA. Mejora tu plan para agregar más.',
+        current_count: 1,
+        limit: 1,
+        plan: 'SEMILLA',
+        upgrade_url: 'https://terracoreapp.co/#precios',
+      }),
+    )
 
-    const error = await captureError(() => createFacility(DRAFT)) as FacilityLimitError
+    const error = (await captureError(() => createFacility(DRAFT))) as FacilityLimitError
     expect(error).toBeInstanceOf(FacilityLimitError)
     expect(error.message).toContain('límite de 1 sede')
     expect(error.currentCount).toBe(1)
@@ -86,11 +98,13 @@ describe('facilitiesService', () => {
   })
 
   it('keeps a plain validation 400 as a plain Error', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(400, {
-      name: ['Ya existe una sede con este nombre.'],
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(400, {
+        name: ['Ya existe una sede con este nombre.'],
+      }),
+    )
 
-    const error = await captureError(() => createFacility(DRAFT)) as Error
+    const error = (await captureError(() => createFacility(DRAFT))) as Error
     expect(error).not.toBeInstanceOf(FacilityLimitError)
     expect(error.message).toBe('Ya existe una sede con este nombre.')
   })
@@ -99,7 +113,9 @@ describe('facilitiesService', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({
       ok: false,
       status: 500,
-      json: async () => { throw new Error('not json') },
+      json: async () => {
+        throw new Error('not json')
+      },
     } as unknown as Response)
 
     await expect(createFacility(DRAFT)).rejects.toThrow('500')
@@ -131,9 +147,14 @@ describe('facility permissions', () => {
   })
 
   it('grants access without sending a role, which the backend does not enforce yet', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(201, {
-      id: 'p-1', user: 'u-1', facility: 'f-1', created_at: '2026-07-24T10:00:00Z',
-    }))
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, {
+        id: 'p-1',
+        user: 'u-1',
+        facility: 'f-1',
+        created_at: '2026-07-24T10:00:00Z',
+      }),
+    )
 
     await grantFacilityAccess('u-1', 'f-1')
 
@@ -153,9 +174,13 @@ describe('facility permissions', () => {
   })
 
   it('surfaces the duplicate-access error from the backend', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(400, {
-      detail: 'Este usuario ya tiene acceso a esta sede.',
-    }))
-    await expect(grantFacilityAccess('u-1', 'f-1')).rejects.toThrow('Este usuario ya tiene acceso a esta sede.')
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(400, {
+        detail: 'Este usuario ya tiene acceso a esta sede.',
+      }),
+    )
+    await expect(grantFacilityAccess('u-1', 'f-1')).rejects.toThrow(
+      'Este usuario ya tiene acceso a esta sede.',
+    )
   })
 })

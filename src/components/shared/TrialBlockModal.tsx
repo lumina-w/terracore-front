@@ -19,7 +19,7 @@ export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
     >
       <div
         className="bg-card rounded-xl shadow-2xl border border-border max-w-[380px] w-full mx-4 p-6"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mb-4">
           <Icon name="lock" size={22} className="text-orange-500" />
@@ -34,17 +34,14 @@ export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
             <Icon name="bar-chart-2" size={18} strokeWidth={1.75} className="text-orange-500" />
             <div>
               <p className="text-sm font-bold text-foreground">{plan}</p>
-              <p className="text-xs text-muted-foreground">{details.sedes} · {details.usuarios}</p>
+              <p className="text-xs text-muted-foreground">
+                {details.sedes} · {details.usuarios}
+              </p>
             </div>
           </div>
         </div>
         <div className="flex gap-3">
-          <a
-            href={PRECIOS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1"
-          >
+          <a href={PRECIOS_URL} target="_blank" rel="noopener noreferrer" className="flex-1">
             <Button variant="primary" className="w-full cursor-pointer">
               Ver planes
             </Button>

@@ -4,62 +4,62 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 const BASE = '/api/v1/inventory/supplies'
 
 const CAT_MAP: Record<BackendSupply['category'], Insumo['categoria']> = {
-  alimento:     'Alimento',
-  medicamento:  'Medicamento',
-  vacuna:       'Vacuna',
+  alimento: 'Alimento',
+  medicamento: 'Medicamento',
+  vacuna: 'Vacuna',
   fertilizante: 'Fertilizante',
-  pesticida:    'Pesticida',
-  combustible:  'Combustible',
-  forraje:      'Forraje',
-  semillas:     'Semillas',
-  limpieza:     'Limpieza',
-  suplementos:  'Suplementos',
-  otro:         'Otro',
+  pesticida: 'Pesticida',
+  combustible: 'Combustible',
+  forraje: 'Forraje',
+  semillas: 'Semillas',
+  limpieza: 'Limpieza',
+  suplementos: 'Suplementos',
+  otro: 'Otro',
 }
 
 const CAT_MAP_INV: Record<Insumo['categoria'], BackendSupply['category']> = {
-  Alimento:     'alimento',
-  Medicamento:  'medicamento',
-  Vacuna:       'vacuna',
+  Alimento: 'alimento',
+  Medicamento: 'medicamento',
+  Vacuna: 'vacuna',
   Fertilizante: 'fertilizante',
-  Pesticida:    'pesticida',
-  Combustible:  'combustible',
-  Forraje:      'forraje',
-  Semillas:     'semillas',
-  Limpieza:     'limpieza',
-  Suplementos:  'suplementos',
-  Otro:         'otro',
+  Pesticida: 'pesticida',
+  Combustible: 'combustible',
+  Forraje: 'forraje',
+  Semillas: 'semillas',
+  Limpieza: 'limpieza',
+  Suplementos: 'suplementos',
+  Otro: 'otro',
 }
 
 export function fromBackend(b: BackendSupply): Insumo {
   return {
-    _uuid:        b.id,
-    id:           b.code,
-    nombre:       b.name,
-    categoria:    CAT_MAP[b.category.toLowerCase() as BackendSupply['category']],
-    cantidad:     Number(b.quantity ?? 0),
-    minimo:       Number(b.min_quantity ?? 0),
-    unidad:       b.unit,
-    proveedor:    b.supplier,
+    _uuid: b.id,
+    id: b.code,
+    nombre: b.name,
+    categoria: CAT_MAP[b.category.toLowerCase() as BackendSupply['category']],
+    cantidad: Number(b.quantity ?? 0),
+    minimo: Number(b.min_quantity ?? 0),
+    unidad: b.unit,
+    proveedor: b.supplier,
     ultimaCompra: b.last_purchase ?? '',
-    unit_cost:    b.unit_cost != null ? Number(b.unit_cost) : null,
-    nota:         b.nota ?? null,
-    _dirty:       (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
+    unit_cost: b.unit_cost != null ? Number(b.unit_cost) : null,
+    nota: b.nota ?? null,
+    _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
 
 export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
   return {
-    code:          i.id,
-    name:          i.nombre,
-    category:      i.categoria != null ? CAT_MAP_INV[i.categoria] : undefined,
-    quantity:      i.cantidad != null ? String(i.cantidad) : undefined,
-    min_quantity:  i.minimo   != null ? String(i.minimo)   : undefined,
-    unit:          i.unidad,
-    supplier:      i.proveedor,
+    code: i.id,
+    name: i.nombre,
+    category: i.categoria != null ? CAT_MAP_INV[i.categoria] : undefined,
+    quantity: i.cantidad != null ? String(i.cantidad) : undefined,
+    min_quantity: i.minimo != null ? String(i.minimo) : undefined,
+    unit: i.unidad,
+    supplier: i.proveedor,
     last_purchase: i.ultimaCompra || null,
-    unit_cost:     i.unit_cost ?? null,
-    nota:          i.nota || '',
+    unit_cost: i.unit_cost ?? null,
+    nota: i.nota || '',
   }
 }
 
@@ -71,7 +71,9 @@ async function throwApiError(response: Response): Promise<never> {
       const first = Object.values(body)[0]
       message = Array.isArray(first) ? first[0] : String(first)
     }
-  } catch { /* usar status */ }
+  } catch {
+    /* usar status */
+  }
   throw new Error(message)
 }
 
@@ -132,12 +134,17 @@ function formatDisplayName(raw: string | null): string | null {
   return raw.split('@')[0]
 }
 
-const KNOWN_REASONS = ['inventario_inicial', 'ajuste_manual', 'vacuna_registrada', 'produccion_registrada']
+const KNOWN_REASONS = [
+  'inventario_inicial',
+  'ajuste_manual',
+  'vacuna_registrada',
+  'produccion_registrada',
+]
 
 const REASON_HUMAN_TO_KEY: Record<string, string> = {
-  'Ajuste manual':         'ajuste_manual',
-  'Inventario inicial':    'inventario_inicial',
-  'Vacuna registrada':     'vacuna_registrada',
+  'Ajuste manual': 'ajuste_manual',
+  'Inventario inicial': 'inventario_inicial',
+  'Vacuna registrada': 'vacuna_registrada',
   'Producción registrada': 'produccion_registrada',
 }
 
@@ -151,37 +158,43 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
   const rawReason = normalizeReason(typeof m.reason === 'string' ? m.reason.trim() : '')
   const reasonIsKnown = KNOWN_REASONS.includes(rawReason)
   return {
-    id:               m.id,
-    tipo:             m.tipo,
-    cantidad:         Number(m.cantidad),
+    id: m.id,
+    tipo: m.tipo,
+    cantidad: Number(m.cantidad),
     cantidadAnterior: Number(m.cantidad_anterior),
-    cantidadNueva:    Number(m.cantidad_nueva),
-    nota:             notaIsReason ? '' : rawNota,
-    reason:           notaIsReason ? rawNota : (reasonIsKnown ? rawReason : (rawReason || undefined)),
-    userId:           m.user_id != null ? String(m.user_id) : null,
-    userEmail:        m.user_name ?? null,
-    userName:         formatDisplayName(m.user_name),
-    userFullName:     m.user_full_name ? formatDisplayName(m.user_full_name) : null,
-    createdAt:        m.created_at,
+    cantidadNueva: Number(m.cantidad_nueva),
+    nota: notaIsReason ? '' : rawNota,
+    reason: notaIsReason ? rawNota : reasonIsKnown ? rawReason : rawReason || undefined,
+    userId: m.user_id != null ? String(m.user_id) : null,
+    userEmail: m.user_name ?? null,
+    userName: formatDisplayName(m.user_name),
+    userFullName: m.user_full_name ? formatDisplayName(m.user_full_name) : null,
+    createdAt: m.created_at,
   }
 }
 
-export type GlobalMovement = StockMovement & { supplyName: string; supplyCode: string; supplyUuid: string; supplyQty: number; supplyUnit: string }
+export type GlobalMovement = StockMovement & {
+  supplyName: string
+  supplyCode: string
+  supplyUuid: string
+  supplyQty: number
+  supplyUnit: string
+}
 
 export const StockReason = {
-  INVENTARIO_INICIAL:    "inventario_inicial",
-  AJUSTE_MANUAL:         "ajuste_manual",
-  VACUNA_REGISTRADA:     "vacuna_registrada",
-  PRODUCCION_REGISTRADA: "produccion_registrada",
+  INVENTARIO_INICIAL: 'inventario_inicial',
+  AJUSTE_MANUAL: 'ajuste_manual',
+  VACUNA_REGISTRADA: 'vacuna_registrada',
+  PRODUCCION_REGISTRADA: 'produccion_registrada',
 } as const
 
 export const STOCK_REASON_LABELS: Record<string, string> = {
-  inventario_inicial:    "Inventario inicial",
-  ajuste_manual:         "Ajuste manual",
-  vacuna_registrada:     "Vacuna registrada",
-  produccion_registrada: "Producción registrada",
+  inventario_inicial: 'Inventario inicial',
+  ajuste_manual: 'Ajuste manual',
+  vacuna_registrada: 'Vacuna registrada',
+  produccion_registrada: 'Producción registrada',
 }
-export type StockReason = typeof StockReason[keyof typeof StockReason]
+export type StockReason = (typeof StockReason)[keyof typeof StockReason]
 
 export async function adjustStock(
   uuid: string,
@@ -192,9 +205,8 @@ export async function adjustStock(
 ): Promise<void> {
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
   const notaVal = nota || ''
-  const body = tipo === 'entrada'
-    ? { tipo, cantidad, nota: notaVal }
-    : { quantity: cantidad, reason }
+  const body =
+    tipo === 'entrada' ? { tipo, cantidad, nota: notaVal } : { quantity: cantidad, reason }
   const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -211,14 +223,21 @@ export async function getStockMovements(uuid: string): Promise<StockMovement[]> 
 export async function getAllStockMovements(): Promise<GlobalMovement[]> {
   const supplies = await getInsumos()
   const results = await Promise.all(
-    supplies.map(async s => {
+    supplies.map(async (s) => {
       try {
         const movs = await getStockMovements(s._uuid)
-        return movs.map(m => ({ ...m, supplyName: s.nombre, supplyCode: s.id, supplyUuid: s._uuid, supplyQty: s.cantidad, supplyUnit: s.unidad }))
+        return movs.map((m) => ({
+          ...m,
+          supplyName: s.nombre,
+          supplyCode: s.id,
+          supplyUuid: s._uuid,
+          supplyQty: s.cantidad,
+          supplyUnit: s.unidad,
+        }))
       } catch {
         return []
       }
-    })
+    }),
   )
   return results.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
@@ -245,12 +264,12 @@ export async function deleteMovimiento(movId: string): Promise<void> {
 }
 
 export async function importInsumos(
-  records: Insumo[]
+  records: Insumo[],
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map(r => toBackend(r)) }),
+    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
   })
   if (!res.ok) await throwApiError(res)
   return res.json()

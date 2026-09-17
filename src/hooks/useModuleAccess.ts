@@ -13,6 +13,7 @@ export type ModuleAccess = {
   finance: boolean
   facilities: boolean
   csvImport: boolean
+  csvExport: boolean
 }
 
 export function useModuleAccess(): ModuleAccess {
@@ -30,6 +31,7 @@ export function useModuleAccess(): ModuleAccess {
       finance: true,
       facilities: true,
       csvImport: true,
+      csvExport: true,
     }
   }
 
@@ -55,6 +57,11 @@ export function useModuleAccess(): ModuleAccess {
     // role (IsAdminRole) and trims the payload by plan_level, so the frontend
     // hiding them only removed the part each plan is entitled to see.
     finance: true,
+    // Export is the half of CSV that Semilla does not buy, so it needs its own
+    // key: reusing `csvImport` would take import away from the plan that is
+    // entitled to it. The backend agrees (IsProfessionalOrEnterprise on the
+    // export endpoints), so this only stops the button from reaching a 403.
+    csvExport: isProfOrEnterprise,
     // Multiple facilities and per-user facility permissions are sold as a
     // Profesional feature, so the whole module is hidden below that plan.
     facilities: isProfOrEnterprise,

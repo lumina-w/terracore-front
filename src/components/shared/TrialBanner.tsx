@@ -23,8 +23,8 @@ export function TrialBanner({ status }: Props) {
         <div className="flex items-center gap-2">
           <Icon name="clock" size={15} />
           <span>
-            Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
-            Te recomendamos: <strong>PROFESIONAL</strong>
+            Tu trial ha expirado. Compra un plan para continuar usando TerraCore. Te recomendamos:{' '}
+            <strong>PROFESIONAL</strong>
           </span>
         </div>
         <a
@@ -44,19 +44,18 @@ export function TrialBanner({ status }: Props) {
   const isUrgent = (status.days_remaining ?? 0) <= 7
 
   return (
-    <div className={cn(
-      'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
-      isUrgent
-        ? 'bg-orange-500 text-white'
-        : 'bg-primary-800 text-white/90'
-    )}>
+    <div
+      className={cn(
+        'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
+        isUrgent ? 'bg-orange-500 text-white' : 'bg-primary-800 text-white/90',
+      )}
+    >
       <div className="flex items-center gap-2">
         <Icon name="clock" size={15} />
         <span>
           {isUrgent
             ? `Tu prueba gratuita vence en ${status.days_remaining} día${status.days_remaining !== 1 ? 's' : ''} — no pierdas el acceso a TerraCore.`
-            : `Estás en tu prueba gratuita · Te quedan ${status.days_remaining} días con acceso completo a los módulos de tu plan.`
-          }
+            : `Estás en tu prueba gratuita · Te quedan ${status.days_remaining} días con acceso completo a los módulos de tu plan.`}
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">

@@ -21,9 +21,9 @@ export function recommendPlanByUsage(users: number, sites: number): string {
 }
 
 const PLAN_DETAILS: Record<string, { sedes: string; usuarios: string }> = {
-  SEMILLA:     { sedes: '1 sede',         usuarios: 'hasta 5 usuarios' },
-  PROFESIONAL: { sedes: '5 sedes',        usuarios: 'hasta 10 usuarios' },
-  ENTERPRISE:  { sedes: 'ilimitadas',     usuarios: 'usuarios ilimitados' },
+  SEMILLA: { sedes: '1 sede', usuarios: 'hasta 5 usuarios' },
+  PROFESIONAL: { sedes: '5 sedes', usuarios: 'hasta 10 usuarios' },
+  ENTERPRISE: { sedes: 'ilimitadas', usuarios: 'usuarios ilimitados' },
 }
 
 export function getPlanDetails(plan: string) {

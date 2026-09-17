@@ -28,11 +28,18 @@ const ALL_ACCESS: ModuleAccess = {
   finance: true,
   facilities: true,
   csvImport: true,
+  csvExport: true,
 }
 
-function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof useLocation>) => void }) {
+function LocationCapture({
+  onCapture,
+}: {
+  onCapture: (loc: ReturnType<typeof useLocation>) => void
+}) {
   const loc = useLocation()
-  React.useEffect(() => { onCapture(loc) })
+  React.useEffect(() => {
+    onCapture(loc)
+  })
   return <div>dashboard</div>
 }
 
@@ -40,7 +47,14 @@ function LocationCapture({ onCapture }: { onCapture: (loc: ReturnType<typeof use
 
 describe('PlanRoute', () => {
   it('test_blocked_route_redirect: redirects /herramientas → /dashboard with SEMILLA', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
@@ -57,7 +71,13 @@ describe('PlanRoute', () => {
           />
           <Route
             path="/panel"
-            element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
+            element={
+              <LocationCapture
+                onCapture={(loc) => {
+                  captured = loc
+                }}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
@@ -65,11 +85,20 @@ describe('PlanRoute', () => {
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(screen.queryByText('herramientas content')).toBeNull()
-    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+    expect(
+      (captured as unknown as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg,
+    ).toBe(PLAN_BLOCKED_MSG)
   })
 
   it('test_blocked_route_redirect: redirects /finanzas → /dashboard when finance=false', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, finance: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
@@ -86,18 +115,33 @@ describe('PlanRoute', () => {
           />
           <Route
             path="/panel"
-            element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
+            element={
+              <LocationCapture
+                onCapture={(loc) => {
+                  captured = loc
+                }}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
     )
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
-    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+    expect(
+      (captured as unknown as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg,
+    ).toBe(PLAN_BLOCKED_MSG)
   })
 
   it('test_blocked_route_redirect: redirects /sedes → /panel when facilities=false', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: false })
 
     let captured: ReturnType<typeof useLocation> | null = null
@@ -114,7 +158,13 @@ describe('PlanRoute', () => {
           />
           <Route
             path="/panel"
-            element={<LocationCapture onCapture={(loc) => { captured = loc }} />}
+            element={
+              <LocationCapture
+                onCapture={(loc) => {
+                  captured = loc
+                }}
+              />
+            }
           />
         </Routes>
       </MemoryRouter>,
@@ -122,11 +172,20 @@ describe('PlanRoute', () => {
 
     expect(screen.getByText('dashboard')).toBeInTheDocument()
     expect(screen.queryByText('facilities content')).toBeNull()
-    expect(((captured as unknown) as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg).toBe(PLAN_BLOCKED_MSG)
+    expect(
+      (captured as unknown as { state?: { planBlockedMsg?: string } })?.state?.planBlockedMsg,
+    ).toBe(PLAN_BLOCKED_MSG)
   })
 
   it('test_blocked_route_redirect: redirects /sedes/permisos → /panel when facilities=false', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: false })
 
     render(
@@ -150,7 +209,14 @@ describe('PlanRoute', () => {
   })
 
   it('renders /sedes for a plan that includes facilities', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, facilities: true })
 
     render(
@@ -172,7 +238,14 @@ describe('PlanRoute', () => {
   })
 
   it('renders children when module access granted', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: 'tok', login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: 'tok',
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: true })
 
     render(
@@ -194,7 +267,14 @@ describe('PlanRoute', () => {
   })
 
   it('redirects to /login when no token', () => {
-    vi.mocked(useAuth).mockReturnValue({ token: null, login: vi.fn(), logout: vi.fn(), authReady: true, mustChangePassword: false, clearMustChangePassword: vi.fn() })
+    vi.mocked(useAuth).mockReturnValue({
+      token: null,
+      login: vi.fn(),
+      logout: vi.fn(),
+      authReady: true,
+      mustChangePassword: false,
+      clearMustChangePassword: vi.fn(),
+    })
     vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
 
     render(
