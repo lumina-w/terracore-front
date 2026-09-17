@@ -25,8 +25,9 @@ CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
 request. Run the four scripts locally before pushing. `cd-staging.yml`
 re-runs the same four scripts as a gate, then builds and pushes the image to
-GHCR (tag `staging`), on every push to `stg`. `cd-production.yml` does the
-same, tagged `latest`, on every push to `main`.
+GHCR tagged `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml`
+does the same, tagged `main-<full commit sha>`, on every push to `main`. Each
+image gets exactly one tag, no floating `staging`/`latest`/short-sha tags.
 
 ## Git flow
 
