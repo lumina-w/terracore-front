@@ -54,6 +54,7 @@ jobs:
             type=raw,value=main-${{ github.sha }}
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -65,3 +66,15 @@ jobs:
             VITE_GOOGLE_OAUTH_CLIENT_ID=${{ secrets.VITE_GOOGLE_OAUTH_CLIENT_ID }}
             VITE_WOMPI_PUBLIC_KEY=${{ secrets.VITE_WOMPI_PUBLIC_KEY }}
             VITE_WOMPI_BASE_URL=${{ secrets.VITE_WOMPI_BASE_URL }}
+
+      # Only on an actual push to main: a manual workflow_dispatch run has no
+      # guaranteed target branch, so it never notifies back.
+      - name: Notify terracore-back of the new image
+        if: github.event_name == 'push'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.TERRACORE_BACK_DISPATCH_TOKEN }}
+          repository: lumina-w/terracore-back
+          event-type: front-image-updated
+          client-payload: |-
+            {"environment": "main", "image_digest": "${{ steps.build.outputs.digest }}"}
