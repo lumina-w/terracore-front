@@ -51,8 +51,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=raw,value=main-${{ github.sha }}
 
       - name: Build and push
         id: build

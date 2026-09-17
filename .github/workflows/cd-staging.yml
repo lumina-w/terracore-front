@@ -51,8 +51,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=staging
-            type=sha,format=short
+            type=raw,value=stg-${{ github.sha }}
 
       - name: Build and push
         id: build
