@@ -175,9 +175,20 @@ function SsoDivider() {
   )
 }
 
-function SsoButtons({ onGoogleClick }: { onGoogleClick: () => void }) {
+function SsoButtons({
+  onGoogleClick,
+  disabled = false,
+}: {
+  onGoogleClick: () => void
+  disabled?: boolean
+}) {
   return (
-    <button type="button" className={cn(SSO_BTN, 'w-full')} onClick={onGoogleClick}>
+    <button
+      type="button"
+      className={cn(SSO_BTN, 'w-full', disabled && 'opacity-50 cursor-not-allowed')}
+      onClick={onGoogleClick}
+      disabled={disabled}
+    >
       <GoogleIcon />
       Google
     </button>
@@ -335,6 +346,7 @@ export function LoginPage() {
   const [duplicateEmpresa, setDuplicateEmpresa] = useState('')
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
+  const [googleLoading, setGoogleLoading] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -445,6 +457,7 @@ export function LoginPage() {
 
   const handleGoogleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
+      setGoogleLoading(true)
       try {
         const res = await fetch('/api/v1/auth/google/', {
           method: 'POST',
@@ -467,10 +480,13 @@ export function LoginPage() {
         }
       } catch {
         setLoginError('Error de conexión con Google.')
+      } finally {
+        setGoogleLoading(false)
       }
     },
     onError: () => {
       setLoginError('Google canceló la autenticación.')
+      setGoogleLoading(false)
     },
   })
 
@@ -1036,7 +1052,10 @@ export function LoginPage() {
                         </Button>
 
                         <SsoDivider />
-                        <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
+                        <SsoButtons
+                          onGoogleClick={() => handleGoogleLogin()}
+                          disabled={googleLoading}
+                        />
                       </form>
 
                       <p className="mt-[22px] text-[13px] text-white/55 text-center">
@@ -1196,7 +1215,10 @@ export function LoginPage() {
                             </Button>
 
                             <SsoDivider />
-                            <SsoButtons onGoogleClick={() => handleGoogleLogin()} />
+                            <SsoButtons
+                              onGoogleClick={() => handleGoogleLogin()}
+                              disabled={googleLoading}
+                            />
                           </div>
                         ) : signupStep === 2 ? (
                           <div className="space-y-3.5">
