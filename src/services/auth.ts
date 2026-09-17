@@ -93,9 +93,17 @@ export async function registerUser(
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const fields: Record<string, string> = {}
-    for (const [k, v] of Object.entries(data)) {
-      if (k !== 'detail') fields[k] = Array.isArray(v) ? String(v[0]) : String(v)
+
+    if (typeof data.errors === 'object' && data.errors !== null) {
+      for (const [k, v] of Object.entries(data.errors)) {
+        fields[k] = Array.isArray(v) ? String(v[0]) : String(v)
+      }
+    } else {
+      for (const [k, v] of Object.entries(data)) {
+        if (k !== 'detail') fields[k] = Array.isArray(v) ? String(v[0]) : String(v)
+      }
     }
+
     throw new AuthError(
       res.status,
       parseErrorMessage(res.status, data),

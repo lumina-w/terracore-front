@@ -307,6 +307,7 @@ export function LoginPage() {
   const [company_direction, setCompanyDirection] = useState('')
   const [signupLoading, setSignupLoading] = useState(false)
   const [signupError, setSignupError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [nitError, setNitError] = useState<string | null>(null)
 
   // Email confirmation
@@ -369,7 +370,7 @@ export function LoginPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
     setSignupError(null)
-    setNitError(null)
+    setFieldErrors({})
     if (!step3Valid || !signupAcceptTerms) {
       if (!signupAcceptTerms)
         setSignupError('Debes aceptar los Términos y la Política de privacidad.')
@@ -394,8 +395,10 @@ export function LoginPage() {
       setConfirmationEmail(signupEmail)
       setAwaitingConfirmation(true)
     } catch (err) {
-      if (err instanceof AuthError && err.fields?.nit) {
-        setNitError(err.fields.nit)
+      if (err instanceof AuthError && err.fields) {
+        setFieldErrors(err.fields)
+        const fieldNames = Object.keys(err.fields).join(', ')
+        setSignupError(`Corrige los errores en los campos: ${fieldNames}`)
       } else {
         setSignupError(
           err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.',
@@ -1090,7 +1093,8 @@ export function LoginPage() {
                                 autoComplete="name"
                                 className={DARK_INPUT}
                               />
-                              {fullName.length > 0 && (
+                              {fieldErrors.full_name && <FieldError msg={fieldErrors.full_name} />}
+                              {!fieldErrors.full_name && fullName.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={fullName.trim().length >= 2}
@@ -1109,7 +1113,8 @@ export function LoginPage() {
                                 autoComplete="email"
                                 className={DARK_INPUT}
                               />
-                              {signupEmail.length > 0 && (
+                              {fieldErrors.email && <FieldError msg={fieldErrors.email} />}
+                              {!fieldErrors.email && signupEmail.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={isValidEmail(signupEmail)}
@@ -1146,6 +1151,7 @@ export function LoginPage() {
                                   </button>
                                 }
                               />
+                              {fieldErrors.password && <FieldError msg={fieldErrors.password} />}
                             </DarkField>
 
                             <DarkField label="Confirmar contraseña">
@@ -1235,7 +1241,8 @@ export function LoginPage() {
                                 autoComplete="tel"
                                 className={DARK_INPUT}
                               />
-                              {phone.length > 0 && (
+                              {fieldErrors.phone && <FieldError msg={fieldErrors.phone} />}
+                              {!fieldErrors.phone && phone.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={phone.replace(/\D/g, '').length >= 6}
@@ -1253,7 +1260,8 @@ export function LoginPage() {
                                 onChange={(e) => setDocumento(filterDocId(e.target.value))}
                                 className={DARK_INPUT}
                               />
-                              {documento.length > 0 && (
+                              {fieldErrors.documento && <FieldError msg={fieldErrors.documento} />}
+                              {!fieldErrors.documento && documento.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={documento.trim().length >= 4}
@@ -1271,7 +1279,8 @@ export function LoginPage() {
                                 onChange={(e) => setPosition(filterName(e.target.value))}
                                 className={DARK_INPUT}
                               />
-                              {position.length > 0 && (
+                              {fieldErrors.position && <FieldError msg={fieldErrors.position} />}
+                              {!fieldErrors.position && position.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={position.trim().length >= 2}
@@ -1328,7 +1337,10 @@ export function LoginPage() {
                                 onChange={(e) => setNombreLegal(filterLegal(e.target.value))}
                                 className={DARK_INPUT}
                               />
-                              {nombreLegal.length > 0 && (
+                              {fieldErrors.nombre_legal && (
+                                <FieldError msg={fieldErrors.nombre_legal} />
+                              )}
+                              {!fieldErrors.nombre_legal && nombreLegal.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={nombreLegal.trim().length >= 2}
@@ -1346,10 +1358,17 @@ export function LoginPage() {
                                 onChange={(e) => {
                                   setNit(filterNitStr(e.target.value))
                                   setNitError(null)
+                                  setFieldErrors((prev) => {
+                                    const updated = { ...prev }
+                                    delete updated.nit
+                                    return updated
+                                  })
                                 }}
                                 className={DARK_INPUT}
                               />
-                              {nit.length > 0 && (
+                              {fieldErrors.nit && <FieldError msg={fieldErrors.nit} />}
+                              {!fieldErrors.nit && nitError && <FieldError msg={nitError} />}
+                              {!fieldErrors.nit && !nitError && nit.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={nit.replace('-', '').length >= 8}
@@ -1361,9 +1380,6 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                              {nitError && (
-                                <p className="text-[11.5px] text-red-400 mt-1">{nitError}</p>
-                              )}
                             </DarkField>
 
                             <DarkField label="Dirección">
@@ -1374,7 +1390,10 @@ export function LoginPage() {
                                 onChange={(e) => setCompanyDirection(e.target.value)}
                                 className={DARK_INPUT}
                               />
-                              {company_direction.length > 0 && (
+                              {fieldErrors.company_direction && (
+                                <FieldError msg={fieldErrors.company_direction} />
+                              )}
+                              {!fieldErrors.company_direction && company_direction.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
                                     ok={company_direction.trim().length >= 5}
