@@ -1,0 +1,47 @@
+name: CodeQL
+
+# Análisis estático (SAST) de GitHub CodeQL. Separado de ci.yml por la misma
+# razón que security.yml: el escaneo no debe atarse al pipeline de test/deploy.
+# Mismo criterio de triggers y horario que los workflows de seguridad del back.
+on:
+  push:
+    branches: [main, stg, dev]
+  pull_request:
+    branches: [main, stg, dev]
+  schedule:
+    # Lunes 6:00 UTC, igual que security.yml y el back.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      # Requeridos por CodeQL: subir los resultados a la pestaña Security.
+      security-events: write
+      contents: read
+      actions: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          language: ${{ matrix.language }}
+          # SPA en TS/JS: lenguaje interpretado, sin paso de compilación que
+          # CodeQL deba observar.
+          build-mode: none
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
