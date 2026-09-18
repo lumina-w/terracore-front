@@ -32,10 +32,20 @@ image gets exactly one tag, no floating `staging`/`latest`/short-sha tags.
 ## Git flow
 
 Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
-`main`. `.github/workflows/validate-pr-base.yml` enforces in CI that any
-`feature/*`, `fix/*` or `chore/*` branch targets `dev` — other prefixes
-(`docs/`, `ci/`, `style/`, `build/`, `test/`) are not enforced by that check
-but follow the same `dev` target by convention (see git log).
+`main`. `.github/workflows/validate-pr-base.yml` enforces the direction of that
+flow in CI, not the branch names: a PR into `stg` must come from `dev`, a PR
+into `main` must come from `stg`, and the base must be one of `dev`, `stg` or
+`main`. Anything else is rejected.
+
+The check says nothing about branch prefixes. **Any** head branch may target
+`dev` and the check passes, so `feature/*`, `fix/*`, `chore/*` and the rest
+targeting `dev` is convention (see git log), not enforcement.
+
+The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
+the base from the event payload. Retargeting a PR to `main` and back to `dev`
+therefore leaves a red run behind: re-running that job replays the old payload,
+so clear it by editing the PR (title or description) to fire a fresh `edited`
+event.
 
 **Branch naming** (from git history): `<type>/<short-kebab-description>`,
 types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
@@ -46,6 +56,9 @@ types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
 `<type>(<scope>): <imperative summary>`, e.g. `feat(crops): add the Cultivos
 module and the operation-type axis`, `fix(auth): drop DB-ready gate from
 SyncProvider mount condition`. Scope is usually the feature/module touched.
+`.github/workflows/commit-lint.yml` enforces this with commitlint on every
+push, to any branch, checking only the pushed commits against
+`.commitlintrc.json`.
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
