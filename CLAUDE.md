@@ -46,6 +46,9 @@ types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
 `<type>(<scope>): <imperative summary>`, e.g. `feat(crops): add the Cultivos
 module and the operation-type axis`, `fix(auth): drop DB-ready gate from
 SyncProvider mount condition`. Scope is usually the feature/module touched.
+`.github/workflows/commit-lint.yml` enforces this with commitlint on every
+push, to any branch, checking only the pushed commits against
+`.commitlintrc.json`.
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
