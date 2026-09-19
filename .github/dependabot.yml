@@ -1,0 +1,66 @@
+version: 2
+
+# Every entry targets `dev`: the release flow is dev -> stg -> main, and a bump
+# opened against the default branch skips staging and leaves main ahead of the
+# other two. Dependabot reads this file from the default branch only, so it
+# takes effect once it reaches main.
+#
+# Updates are grouped on purpose: without `groups` Dependabot opens one PR per
+# dependency up to open-pull-requests-limit, and closing one reveals the next
+# in the queue. Security updates stay outside the groups so they are not held
+# back until the next batch.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - security
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore(docker)
+    groups:
+      docker-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The workflows pin Node with `node-version: "20.x"`. Bumping the base
+      # image alone would build production on one major and test on another.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
