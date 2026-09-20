@@ -58,6 +58,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      # gitleaks-action requires a license for org-owned repos. Dependabot
+      # runs read from the Dependabot secret store, not the Actions one, so
+      # GITLEAKS_LICENSE has to exist in BOTH or every Dependabot PR fails
+      # this job with "missing gitleaks license".
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
