@@ -58,7 +58,21 @@ module and the operation-type axis`, `fix(auth): drop DB-ready gate from
 SyncProvider mount condition`. Scope is usually the feature/module touched.
 `.github/workflows/commit-lint.yml` enforces this with commitlint on every
 push, to any branch, checking only the pushed commits against
-`.commitlintrc.json`.
+`.commitlintrc.json`. Claude always includes a scope (the user's global rules
+require it) and writes the message in English.
+
+**Claude workflow.** Claude may commit, push and open pull requests in this
+repo, but only through this flow, with one branch and one PR per task:
+
+1. `git fetch`, then create the task branch from an up-to-date `dev` (never
+   from `stg` or `main`), named as described above.
+2. Commit on that branch following the commit convention above, run the done
+   criteria first, and push only that branch.
+3. Open the PR with base `dev`. Merging into `dev` is squash only.
+4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
+   `stg -> main`. Never open a PR that skips a stage.
+5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
+   unless the user says so explicitly.
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
