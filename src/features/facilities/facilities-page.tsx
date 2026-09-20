@@ -18,9 +18,7 @@ import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
 import type { Facility, FacilityDraft, FacilityType } from './types'
 
 type ModalState =
-  | { kind: 'new' }
-  | { kind: 'edit'; row: Facility }
-  | { kind: 'delete'; row: Facility }
+  { kind: 'new' } | { kind: 'edit'; row: Facility } | { kind: 'delete'; row: Facility }
 
 const EMPTY_DRAFT: FacilityDraft = { name: '', type: 'farm', address: '', is_active: true }
 
