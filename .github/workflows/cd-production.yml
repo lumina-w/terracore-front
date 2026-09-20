@@ -28,10 +28,13 @@ jobs:
       - run: npm run build
 
   docker-publish:
-    name: Build and push image to GHCR
+    name: Build, scan and push image to GHCR
     needs: [lint-build-test]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Secrets resolve from the production environment first, so the build-args
+    # and the dispatch token below are the production ones.
+    environment: production
     permissions:
       contents: read
       packages: write
@@ -53,7 +56,37 @@ jobs:
           tags: |
             type=raw,value=main-${{ github.sha }}
 
-      - name: Build and push
+      # Build into the local daemon first so Trivy scans the image before
+      # anything reaches GHCR.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_API_URL=${{ secrets.VITE_API_URL }}
+            VITE_GOOGLE_OAUTH_CLIENT_ID=${{ secrets.VITE_GOOGLE_OAUTH_CLIENT_ID }}
+            VITE_WOMPI_PUBLIC_KEY=${{ secrets.VITE_WOMPI_PUBLIC_KEY }}
+            VITE_WOMPI_BASE_URL=${{ secrets.VITE_WOMPI_BASE_URL }}
+
+      # Unfixed findings are ignored: a CRITICAL with no patched package would
+      # block every deploy with nothing to upgrade to.
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      # Same inputs as "Build image", so every layer comes from the local
+      # cache and the pushed image is the one that was scanned.
+      - name: Push image
         id: build
         uses: docker/build-push-action@v7
         with:
