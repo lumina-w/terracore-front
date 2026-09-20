@@ -42,7 +42,9 @@ formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
 | `docs/<nombre>` | Solo documentación |
 | `chore/<nombre>` | Dependencias, config, CI |
 
-Branch base: `dev`. PRs van a `dev`. `dev` → `main` solo para releases.
+Branch base: `dev`. Toda rama nueva sale de `dev` y su PR va a `dev`. El release
+sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
+(`.github/workflows/validate-pr-base.yml` lo rechaza en CI).
 
 ## Flujo de trabajo
 
