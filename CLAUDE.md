@@ -47,19 +47,27 @@ therefore leaves a red run behind: re-running that job replays the old payload,
 so clear it by editing the PR (title or description) to fire a fresh `edited`
 event.
 
-**Branch naming** (from git history): `<type>/<short-kebab-description>`,
-types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
-`docs/`, `test/`. Both `feature/` and `feat/` appear in history; prefer
-`feat/` for new work to match Conventional Commits types.
+**Branch naming**: `<type>/<short-kebab-description>`. Allowed types:
+`feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. The history
+also has `feat/`, `ci/`, `style/` and `build/`, which are not allowed types:
+use `feature/` for new work.
 
 **Commit messages** follow Conventional Commits:
-`<type>(<scope>): <imperative summary>`, e.g. `feat(crops): add the Cultivos
+`<type>(<scope>): <imperative summary>`, e.g. `feat(ui): add the Cultivos
 module and the operation-type axis`, `fix(auth): drop DB-ready gate from
-SyncProvider mount condition`. Scope is usually the feature/module touched.
-`.github/workflows/commit-lint.yml` enforces this with commitlint on every
-push, to any branch, checking only the pushed commits against
-`.commitlintrc.json`. Claude always includes a scope (the user's global rules
-require it) and writes the message in English.
+SyncProvider mount condition`. The scope is mandatory, messages are in
+English, lowercase after the colon, no trailing period, under ~72 characters,
+no em-dash (U+2014).
+
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`,
+  `tests`, `security`, `deps`, `core`.
+
+`.github/workflows/commit-lint.yml` runs commitlint on every push, to any
+branch, checking only the pushed commits against `.commitlintrc.json`. That
+config only extends `@commitlint/config-conventional`, so it does not enforce
+the mandatory scope or the closed lists: Claude applies them by hand.
 
 **Claude workflow.** Claude may commit, push and open pull requests in this
 repo, but only through this flow, with one branch and one PR per task:
