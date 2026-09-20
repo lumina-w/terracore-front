@@ -14,8 +14,7 @@ interface MutationOptions {
 }
 
 type MutationResult =
-  | { success: true; data?: unknown; offline?: boolean }
-  | { success: false; offline?: boolean }
+  { success: true; data?: unknown; offline?: boolean } | { success: false; offline?: boolean }
 
 export async function offlineMutation(opts: MutationOptions): Promise<MutationResult> {
   const { model, operation, record_id, payload, apiCall, onSuccess, isOnline } = opts

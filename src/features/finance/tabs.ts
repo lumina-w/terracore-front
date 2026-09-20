@@ -1,12 +1,7 @@
 import type { FinancePlanLevel } from './types'
 
 export type FinanceTabKey =
-  | 'resumen'
-  | 'historico'
-  | 'rentabilidad'
-  | 'proveedores'
-  | 'compras'
-  | 'perdidas'
+  'resumen' | 'historico' | 'rentabilidad' | 'proveedores' | 'compras' | 'perdidas'
 
 export interface FinanceTab {
   key: FinanceTabKey
