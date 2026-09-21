@@ -61,6 +61,8 @@ targeting `dev` is convention (see git log), not enforcement.
 
 `.github/workflows/promote-dev-to-stg.yml` opens the `dev -> stg` PR daily (10:00 UTC, 05:00 Colombia) and squash-merges it once the required checks pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
 
+Merged branches are deleted by the repo's "automatically delete head branches" setting, and `.github/workflows/delete-merged-branches.yml` sweeps leftovers every 12 hours. Labeling a PR into `dev` with `automerge` enables auto-merge once the required checks pass (`automerge-labeled.yml`).
+
 The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
 the base from the event payload. Retargeting a PR to `main` and back to `dev`
 therefore leaves a red run behind: re-running that job replays the old payload,
