@@ -28,11 +28,16 @@ re-runs the same four scripts as a gate, then builds the image, scans it with
 Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the
 same, tagged `main-<full commit sha>`, on every push to `main`. Each image gets
-exactly one tag, no floating `staging`/`latest`/short-sha tags. The publish job
-runs in the `staging` / `production` GitHub Environment, so its `VITE_*`
-build-args and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment,
-falling back to the repo-level secret when the environment does not define it
-(`staging` has its own `VITE_*` secrets, `production` uses the repo-level ones).
+exactly one tag, no floating `staging`/`latest`/short-sha tags. `cd-staging.yml`'s
+publish job runs in the `staging` GitHub Environment, so its `VITE_*` build-args
+and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment's own
+secrets. `cd-production.yml`'s publish job does **not** declare an
+`environment: production` pin: the `production` Environment has a protection
+rule that rejects the job outright (fails in 0s, no runner assigned) — unlike
+`staging`, which works fine pinned. Its secrets already come from the
+repo-level ones regardless of any environment pin, so the pin only cost an
+outage. Don't re-add it without first fixing or confirming that rule in
+Settings → Environments → production.
 
 ## Git flow
 
