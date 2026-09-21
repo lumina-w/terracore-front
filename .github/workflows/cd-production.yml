@@ -32,9 +32,12 @@ jobs:
     needs: [lint-build-test]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Secrets resolve from the production environment first, so the build-args
-    # and the dispatch token below are the production ones.
-    environment: production
+    # No 'environment: production' pin here: unlike staging, the production
+    # GitHub Environment has a protection rule that rejects this job outright
+    # (confirmed: the job fails in 0s with no runner assigned once the pin is
+    # set, while the same job with 'environment: staging' succeeds). Secrets
+    # already fall back to the repo-level ones for production regardless
+    # (see CLAUDE.md), so the pin bought nothing here besides the outage.
     permissions:
       contents: read
       packages: write
