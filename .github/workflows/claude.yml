@@ -21,6 +21,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20.x"
+          cache: "npm"
+
       - name: Run Claude Code
         uses: anthropics/claude-code-action@v1
         with:
