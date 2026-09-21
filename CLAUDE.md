@@ -38,9 +38,17 @@ falling back to the repo-level secret when the environment does not define it
 
 Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
 `main`. `.github/workflows/validate-pr-base.yml` enforces the direction of that
-flow in CI, not the branch names: a PR into `stg` must come from `dev`, a PR
-into `main` must come from `stg`, and the base must be one of `dev`, `stg` or
-`main`. Anything else is rejected.
+flow in CI: a PR into `stg` must come from `dev`, a PR into `main` must come
+from `stg`, and the base must be one of `dev`, `stg` or `main`. Anything else
+is rejected.
+
+The one exception: a PR into `stg`/`main` from a branch other than
+`dev`/`stg` still passes if its tree is byte-identical to `dev`/`stg`
+(`git diff --quiet origin/<dev|stg> <head-sha>`). `dev` and `stg` are
+protected, so when a promotion PR has a real merge conflict, the only way to
+resolve it is a dedicated branch cut from `dev`/`stg` with the conflict fixed
+locally — pushing the fix to `dev`/`stg` itself is not possible. The content
+check keeps that path from also being a loophole for skipping a stage.
 
 The check says nothing about branch prefixes. **Any** head branch may target
 `dev` and the check passes, so `feature/*`, `fix/*`, `chore/*` and the rest
