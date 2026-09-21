@@ -24,18 +24,31 @@ npm run preview      # Preview built dist/
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
 request. Run the four scripts locally before pushing. `cd-staging.yml`
-re-runs the same four scripts as a gate, then builds and pushes the image to
-GHCR tagged `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml`
-does the same, tagged `main-<full commit sha>`, on every push to `main`. Each
-image gets exactly one tag, no floating `staging`/`latest`/short-sha tags.
+re-runs the same four scripts as a gate, then builds the image, scans it with
+Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
+`stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the
+same, tagged `main-<full commit sha>`, on every push to `main`. Each image gets
+exactly one tag, no floating `staging`/`latest`/short-sha tags. The publish job
+runs in the `staging` / `production` GitHub Environment, so its `VITE_*`
+build-args and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment,
+falling back to the repo-level secret when the environment does not define it
+(`staging` has its own `VITE_*` secrets, `production` uses the repo-level ones).
 
 ## Git flow
 
 Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
 `main`. `.github/workflows/validate-pr-base.yml` enforces the direction of that
-flow in CI, not the branch names: a PR into `stg` must come from `dev`, a PR
-into `main` must come from `stg`, and the base must be one of `dev`, `stg` or
-`main`. Anything else is rejected.
+flow in CI: a PR into `stg` must come from `dev`, a PR into `main` must come
+from `stg`, and the base must be one of `dev`, `stg` or `main`. Anything else
+is rejected.
+
+The one exception: a PR into `stg`/`main` from a branch other than
+`dev`/`stg` still passes if its tree is byte-identical to `dev`/`stg`
+(`git diff --quiet origin/<dev|stg> <head-sha>`). `dev` and `stg` are
+protected, so when a promotion PR has a real merge conflict, the only way to
+resolve it is a dedicated branch cut from `dev`/`stg` with the conflict fixed
+locally — pushing the fix to `dev`/`stg` itself is not possible. The content
+check keeps that path from also being a loophole for skipping a stage.
 
 The check says nothing about branch prefixes. **Any** head branch may target
 `dev` and the check passes, so `feature/*`, `fix/*`, `chore/*` and the rest
@@ -47,19 +60,27 @@ therefore leaves a red run behind: re-running that job replays the old payload,
 so clear it by editing the PR (title or description) to fire a fresh `edited`
 event.
 
-**Branch naming** (from git history): `<type>/<short-kebab-description>`,
-types seen: `feature/`, `feat/`, `fix/`, `chore/`, `ci/`, `style/`, `build/`,
-`docs/`, `test/`. Both `feature/` and `feat/` appear in history; prefer
-`feat/` for new work to match Conventional Commits types.
+**Branch naming**: `<type>/<short-kebab-description>`. Allowed types:
+`feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. The history
+also has `feat/`, `ci/`, `style/` and `build/`, which are not allowed types:
+use `feature/` for new work.
 
 **Commit messages** follow Conventional Commits:
-`<type>(<scope>): <imperative summary>`, e.g. `feat(crops): add the Cultivos
+`<type>(<scope>): <imperative summary>`, e.g. `feat(ui): add the Cultivos
 module and the operation-type axis`, `fix(auth): drop DB-ready gate from
-SyncProvider mount condition`. Scope is usually the feature/module touched.
-`.github/workflows/commit-lint.yml` enforces this with commitlint on every
-push, to any branch, checking only the pushed commits against
-`.commitlintrc.json`. Claude always includes a scope (the user's global rules
-require it) and writes the message in English.
+SyncProvider mount condition`. The scope is mandatory, messages are in
+English, lowercase after the colon, no trailing period, under ~72 characters,
+no em-dash (U+2014).
+
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`,
+  `tests`, `security`, `deps`, `core`.
+
+`.github/workflows/commit-lint.yml` runs commitlint on every push, to any
+branch, checking only the pushed commits against `.commitlintrc.json`. That
+config only extends `@commitlint/config-conventional`, so it does not enforce
+the mandatory scope or the closed lists: Claude applies them by hand.
 
 **Claude workflow.** Claude may commit, push and open pull requests in this
 repo, but only through this flow, with one branch and one PR per task:
