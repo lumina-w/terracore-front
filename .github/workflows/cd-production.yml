@@ -59,7 +59,7 @@ jobs:
       # Build into the local daemon first so Trivy scans the image before
       # anything reaches GHCR.
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true

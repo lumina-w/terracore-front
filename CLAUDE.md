@@ -30,8 +30,9 @@ Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 same, tagged `main-<full commit sha>`, on every push to `main`. Each image gets
 exactly one tag, no floating `staging`/`latest`/short-sha tags. The publish job
 runs in the `staging` / `production` GitHub Environment, so its `VITE_*`
-build-args and `TERRACORE_BACK_DISPATCH_TOKEN` come from that environment's
-secrets.
+build-args and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment,
+falling back to the repo-level secret when the environment does not define it
+(`staging` has its own `VITE_*` secrets, `production` uses the repo-level ones).
 
 ## Git flow
 
