@@ -58,7 +58,23 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
    npm run lint
    npm run test
    ```
-3. Abrir PR a `dev`. El CI (`ci.yml`) debe pasar.
+3. Abrir PR a `dev` (no draft). El CI (`ci.yml`) debe pasar.
+4. No hay paso de merge manual: `automerge-dev.yml` arma el squash auto-merge en
+   todo PR a `dev` que no sea draft y venga de una rama de este repo, así que el
+   PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
+   rojo deja el PR abierto.
+
+`dev -> stg` y `stg -> main` no funcionan así: esos PR los mergea Valentina a
+mano, siempre, sin importar cómo salgan los checks. Los checks verdes son
+requisito, nunca disparador.
+
+## Claude Code en este repo
+
+Claude Code está autorizado a commitear, pushear y abrir el PR contra `dev` sin
+pedir permiso, siguiendo el mismo flujo de arriba: una rama y un PR por tarea.
+No mergea nada a mano — a `dev` lo mergea el workflow, y a `stg`/`main` solo
+Valentina. La regla completa vive en `CLAUDE.md § Claude workflow`, que manda
+sobre este archivo si los dos dicen algo distinto.
 
 ## Mensajes de commit
 

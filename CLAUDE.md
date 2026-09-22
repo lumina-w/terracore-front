@@ -61,6 +61,8 @@ targeting `dev` is convention (see git log), not enforcement.
 
 `.github/workflows/promote-dev-to-stg.yml` opens the `dev -> stg` PR daily (10:00 UTC, 05:00 Colombia) and squash-merges it once the required checks pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
 
+`.github/workflows/automerge-dev.yml` does the equivalent one stage earlier: it arms squash auto-merge on every non-draft PR into `dev` that comes from a branch of this repo, so a green PR lands with no human step. See "Claude workflow" below for what that does and does not authorize.
+
 The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
 the base from the event payload. Retargeting a PR to `main` and back to `dev`
 therefore leaves a red run behind: re-running that job replays the old payload,
@@ -96,11 +98,47 @@ repo, but only through this flow, with one branch and one PR per task:
    from `stg` or `main`), named as described above.
 2. Commit on that branch following the commit convention above, run the done
    criteria first, and push only that branch.
-3. Open the PR with base `dev`. Merging into `dev` is squash only.
+3. Open the PR with base `dev`, not as a draft. Merging into `dev` is squash
+   only.
 4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
    `stg -> main`. Never open a PR that skips a stage.
-5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
-   unless the user says so explicitly.
+5. Never push directly to `dev`, `stg` or `main`. Every change reaches them
+   through a PR.
+
+Claude does not need permission to commit, push or open the PR: this flow is
+the standing authorization, and it holds for the autonomous dev agent
+(`claude.yml`) and for an interactive run alike. That authorization is layered,
+and each layer can only narrow the one above it:
+
+| Layer | Where | What it sets |
+|---|---|---|
+| 1 | `~/.claude/CLAUDE.md` (the user's machine, not in the repo) | cross-repo defaults: language, branching, commit and PR format |
+| 2 | global hooks (the user's machine, not in the repo) | what runs or is blocked before a tool call |
+| 3 | this `CLAUDE.md` | the rules of this repo, which win over layer 1 where they overlap |
+| 4 | `.github/workflows/claude.yml` | the dev agent's own `--allowedTools` allowlist, which is the hard ceiling for a run triggered by the `dev-ft-ready` label |
+
+**The merge into `dev` is automatic, the promotions are not.**
+`.github/workflows/automerge-dev.yml` arms GitHub auto-merge (squash) on every
+non-draft PR into `dev` that comes from a branch of this repo, with no label
+and no human step. Branch protection still holds it: the PR merges only once
+the required checks are green. A red check leaves the PR open. Claude never
+merges a PR into `dev` by hand; it opens the PR and lets the checks decide.
+
+`dev -> stg` and `stg -> main` are the opposite, with no exception: green
+checks authorize nothing there. Only the user merges a promotion PR, and green
+checks on it are a precondition, never a trigger. Claude never merges into
+`stg` or `main`, and never asks GitHub to. The daily `dev -> stg` PR that
+`promote-dev-to-stg.yml` opens and merges is that workflow's own scheduled job,
+not something Claude may stand in for.
+
+A fork PR is excluded from auto-merge on purpose: an outside branch would
+otherwise merge itself into `dev`. Since `dev` takes 0 approvals, arming
+auto-merge on every PR means a PR nobody read can land once CI is green —
+Dependabot's included. That is the accepted trade-off of this setup, not an
+oversight.
+
+The workflow needs "Allow auto-merge" enabled in Settings → General. Without
+it, `gh pr merge --auto` fails and the run turns red while the PR stays open.
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
@@ -124,10 +162,11 @@ Dexie, which is client-local and has no migrations of its own.
 
 **Allowed without asking:** `npm run dev|build|lint|test|type-check|preview|format:check`, `git status|diff|log|fetch|branch -vv`, `gh pr view|checks`, reading files.
 
-**Never do:** push or merge directly to `main`, `dev` or `stg`; commit `.env`
-or real secrets/keys; run destructive git commands (`reset --hard`,
-`push --force` to a shared branch) without explicit confirmation; deploy or
-trigger the GHCR image build/push manually.
+**Never do:** push directly to `main`, `dev` or `stg`, or merge anything into
+`stg` or `main` yourself (the merge into `dev` is `automerge-dev.yml`'s job,
+not Claude's); commit `.env` or real secrets/keys; run destructive git commands
+(`reset --hard`, `push --force` to a shared branch) without explicit
+confirmation; deploy or trigger the GHCR image build/push manually.
 
 **Done criteria:** `npm run format:check`, `npm run lint`, `npm run test` and
 `npm run build` all pass locally (matches CI's `lint-build-test` job); no new
