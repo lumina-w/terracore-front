@@ -30,19 +30,25 @@ describe('isProfessionalOrEnterprise', () => {
 })
 
 describe('allowsCollaboratorRole', () => {
-  it('offers the role on a paid Profesional or Enterprise plan', () => {
-    expect(allowsCollaboratorRole({ plan: 'profesional', is_trial: false })).toBe(true)
-    expect(allowsCollaboratorRole({ plan: 'enterprise', is_trial: false })).toBe(true)
+  it('offers the role on Profesional or Enterprise', () => {
+    expect(allowsCollaboratorRole({ plan: 'profesional' })).toBe(true)
+    expect(allowsCollaboratorRole({ plan: 'enterprise' })).toBe(true)
   })
 
   it('hides the role on Semilla, whatever the casing', () => {
-    expect(allowsCollaboratorRole({ plan: 'semilla', is_trial: false })).toBe(false)
-    expect(allowsCollaboratorRole({ plan: 'SEMILLA', is_trial: false })).toBe(false)
+    expect(allowsCollaboratorRole({ plan: 'semilla' })).toBe(false)
+    expect(allowsCollaboratorRole({ plan: 'SEMILLA' })).toBe(false)
   })
 
-  it('hides the role during the trial of any plan', () => {
-    expect(allowsCollaboratorRole({ plan: 'profesional', is_trial: true })).toBe(false)
-    expect(allowsCollaboratorRole({ plan: 'enterprise', is_trial: true })).toBe(false)
+  // The backend only rejects the role on Semilla: a trial is gated by the plan
+  // being tried, so the trial flag must not close it.
+  it('follows the plan being tried, not the trial', () => {
+    const tryingProfesional = { plan: 'profesional', is_trial: true }
+    const tryingEnterprise = { plan: 'enterprise', is_trial: true }
+    const tryingSemilla = { plan: 'semilla', is_trial: true }
+    expect(allowsCollaboratorRole(tryingProfesional)).toBe(true)
+    expect(allowsCollaboratorRole(tryingEnterprise)).toBe(true)
+    expect(allowsCollaboratorRole(tryingSemilla)).toBe(false)
   })
 
   it('keeps the role while the status is still loading', () => {
