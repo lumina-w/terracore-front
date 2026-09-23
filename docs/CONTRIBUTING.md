@@ -62,7 +62,8 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
 4. No hay paso de merge manual: `automerge-dev.yml` arma el squash auto-merge en
    todo PR a `dev` que no sea draft y venga de una rama de este repo, así que el
    PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
-   rojo deja el PR abierto.
+   rojo deja el PR abierto. La excepción son los PR de Dependabot: esos quedan
+   abiertos hasta que Valentina los revise y los mergee a mano.
 5. Tampoco hay que borrar la rama a mano: `delete-merged-branches.yml` barre
    cada 12 h las ramas de PR ya mergeados a `dev`.
 
