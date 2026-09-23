@@ -63,6 +63,8 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
    todo PR a `dev` que no sea draft y venga de una rama de este repo, así que el
    PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
    rojo deja el PR abierto.
+5. Tampoco hay que borrar la rama a mano: `delete-merged-branches.yml` barre
+   cada 12 h las ramas de PR ya mergeados a `dev`.
 
 `dev -> stg` y `stg -> main` no funcionan así: esos PR los mergea Valentina a
 mano, siempre, sin importar cómo salgan los checks. Los checks verdes son
