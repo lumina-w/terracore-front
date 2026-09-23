@@ -41,129 +41,43 @@ Settings → Environments → production.
 
 ## Git flow
 
-Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
-`main`. `.github/workflows/validate-pr-base.yml` enforces the direction of that
-flow in CI: a PR into `stg` must come from `dev`, a PR into `main` must come
-from `stg`, and the base must be one of `dev`, `stg` or `main`. Anything else
-is rejected.
+<!-- shared-git-flow:start -->
 
-The one exception: a PR into `stg`/`main` from a branch other than
-`dev`/`stg` still passes if its tree is byte-identical to `dev`/`stg`
-(`git diff --quiet origin/<dev|stg> <head-sha>`). `dev` and `stg` are
-protected, so when a promotion PR has a real merge conflict, the only way to
-resolve it is a dedicated branch cut from `dev`/`stg` with the conflict fixed
-locally — pushing the fix to `dev`/`stg` itself is not possible. The content
-check keeps that path from also being a loophole for skipping a stage.
+### Shared git flow
 
-The check says nothing about branch prefixes. **Any** head branch may target
-`dev` and the check passes, so `feature/*`, `fix/*`, `chore/*` and the rest
-targeting `dev` is convention (see git log), not enforcement.
+This section is identical in the six product repos: `terracore-back`, `terracore-front`, `terracore-page`, `okroot-back`, `okroot-front` and `okroot-page`. Change it in all six in the same task, or not at all.
 
-`.github/workflows/promote-dev-to-stg.yml` opens the `dev -> stg` PR daily (10:00 UTC, 05:00 Colombia) and squash-merges it once the required checks pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
+**Branches.** Flow `dev -> stg -> main`. Every task starts from an up-to-date `dev`, never from `stg` or `main`, on a branch named `<type>/<short-kebab-case-description>`. Types: `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. Dependabot's `dependabot/` branches are exempt. Branch names are a convention: no CI check enforces them.
 
-`.github/workflows/automerge-dev.yml` does the equivalent one stage earlier: it arms squash auto-merge on every non-draft PR into `dev` that comes from a branch of this repo and is not Dependabot's, so a green PR lands with no human step. See "Claude workflow" below for what that does and does not authorize.
+**Commits and PR titles.** Conventional Commits: `<type>(<scope>): <imperative summary>`, in English, lowercase after the colon, no trailing period, at most 72 characters, no em-dash (U+2014). The scope is mandatory.
 
-`.github/workflows/delete-merged-branches.yml` cleans up after it: every 12 hours (04:30 and 16:30 UTC, away from the 10:00 promotion run) it deletes the remote branches whose PR was merged into `dev`. It skips `dev`, `stg`, `main`, the default branch, protected branches, fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. "Automatically delete head branches" (Settings → General) is on, as in `terracore-back`. It kept the branches of #119 to #125 because those were merged while `automerge-dev.yml` still used `GITHUB_TOKEN` (see "Claude workflow"); the sweep catches branches like those and anything else the setting misses. Run it by hand from Actions with `dry_run` to list what it would delete without deleting it.
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`, `seo`, `a11y`.
 
-The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
-the base from the event payload. Retargeting a PR to `main` and back to `dev`
-therefore leaves a red run behind: re-running that job replays the old payload,
-so clear it by editing the PR (title or description) to fire a fresh `edited`
-event.
+`.commitlintrc.json` enforces both lists, the mandatory scope and the length. `commit-lint.yml` checks every pushed commit and `pr-title.yml` checks the PR title, which is what lands on the base branch after the squash merge. No tool checks the em-dash rule: apply it by hand. Dependabot's commit prefixes in `.github/dependabot.yml` are `chore(deps)` for packages and images and `chore(ci)` for GitHub Actions, so its PRs pass the same checks.
 
-**Branch naming**: `<type>/<short-kebab-description>`. Allowed types:
-`feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. The history
-also has `feat/`, `ci/`, `style/` and `build/`, which are not allowed types:
-use `feature/` for new work.
+**Pull requests.** Base `dev`, not a draft, one branch and one PR per task. The body is in English with `## What`, `## Why`, `## Test plan` and `## Not verified`; only tick a test-plan item that was actually run, naming the command and its result. Promotion is PR-only and one stage at a time, `dev -> stg` then `stg -> main`, and `validate-pr-base.yml` rejects any other base and head pair. The one exception is a head whose tree is identical to `dev` or `stg` (`git diff --quiet`), the only way to resolve a promotion conflict while both branches are protected. That check reads the base from the event payload, so after retargeting a PR, edit its title or body to fire a fresh `edited` event instead of re-running the old job.
 
-**Commit messages** follow Conventional Commits:
-`<type>(<scope>): <imperative summary>`, e.g. `feat(ui): add the Cultivos
-module and the operation-type axis`, `fix(auth): drop DB-ready gate from
-SyncProvider mount condition`. The scope is mandatory, messages are in
-English, lowercase after the colon, no trailing period, under ~72 characters,
-no em-dash (U+2014).
+**Claude.** Claude may commit, push and open the PR without asking: this flow is the standing authorization, for the autonomous dev agent (`claude.yml`) and interactive runs alike. Four layers apply, each one only narrowing the one above it:
 
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
-  `ci`, `chore`, `revert`.
-- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`,
-  `tests`, `security`, `deps`, `core`.
+1. `~/.claude/CLAUDE.md` on the user's machine: cross-repo defaults.
+2. Global hooks on the user's machine: what runs or is blocked before a tool call.
+3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
+4. The `--allowedTools` list of `claude.yml`, the hard ceiling for a run triggered by the `dev-ft-ready` label.
 
-`.github/workflows/commit-lint.yml` runs commitlint on every push, to any
-branch, checking only the pushed commits against `.commitlintrc.json`. That
-config only extends `@commitlint/config-conventional`, so it does not enforce
-the mandatory scope or the closed lists: Claude applies them by hand.
+Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
 
-**Claude workflow.** Claude may commit, push and open pull requests in this
-repo, but only through this flow, with one branch and one PR per task:
+**Merging into `dev` is automatic.** `automerge-dev.yml` arms squash auto-merge on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependabot PRs (author `dependabot[bot]`), which wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
 
-1. `git fetch`, then create the task branch from an up-to-date `dev` (never
-   from `stg` or `main`), named as described above.
-2. Commit on that branch following the commit convention above, run the done
-   criteria first, and push only that branch.
-3. Open the PR with base `dev`, not as a draft. Merging into `dev` is squash
-   only.
-4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
-   `stg -> main`. Never open a PR that skips a stage.
-5. Never push directly to `dev`, `stg` or `main`. Every change reaches them
-   through a PR.
+Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by `github-actions[bot]`, and GitHub starts no workflow for what that token does: no `push` workflow ran on `dev` and the head branch was not deleted. With `PROMOTE_TOKEN` the merge is made by the token's owner, like a manual merge. If the secret is missing, the job fails with an explicit error and the PR stays open.
 
-Claude does not need permission to commit, push or open the PR: this flow is
-the standing authorization, and it holds for the autonomous dev agent
-(`claude.yml`) and for an interactive run alike. That authorization is layered,
-and each layer can only narrow the one above it:
+**Promotions.** `dev -> stg`: `promote-dev-to-stg.yml` opens the PR daily at 10:00 UTC (05:00 Colombia) and merges it once the required checks pass; it needs the same `PROMOTE_TOKEN`. Outside that scheduled job, only the user merges it. `stg -> main`: always merged by the user, by hand, with no exception; green checks are a precondition, never a trigger.
 
-| Layer | Where | What it sets |
-|---|---|---|
-| 1 | `~/.claude/CLAUDE.md` (the user's machine, not in the repo) | cross-repo defaults: language, branching, commit and PR format |
-| 2 | global hooks (the user's machine, not in the repo) | what runs or is blocked before a tool call |
-| 3 | this `CLAUDE.md` | the rules of this repo, which win over layer 1 where they overlap |
-| 4 | `.github/workflows/claude.yml` | the dev agent's own `--allowedTools` allowlist, which is the hard ceiling for a run triggered by the `dev-ft-ready` label |
+**Branch cleanup.** "Automatically delete head branches" is on. On top of it, `delete-merged-branches.yml` runs every 12 hours (04:30 and 16:30 UTC) and deletes the branches of PRs merged into `dev`, skipping `dev`, `stg`, `main`, the default branch, protected and fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. Run it by hand from Actions with `dry_run` to list what it would delete.
 
-**The merge into `dev` is automatic, the promotions are not.**
-`.github/workflows/automerge-dev.yml` arms GitHub auto-merge (squash) on every
-non-draft PR into `dev` that comes from a branch of this repo and is not
-Dependabot's, with no label and no human step. Branch protection still holds it: the PR merges only once
-the required checks are green. A red check leaves the PR open. Claude never
-merges a PR into `dev` by hand; it opens the PR and lets the checks decide.
+**Shared files.** `automerge-dev.yml`, `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` and `.commitlintrc.json` are byte-identical in the six repos. What differs per repo is `ci.yml`, which runs that stack's gates on every PR (see this repo's done criteria), and the list of required checks in branch protection.
 
-`dev -> stg` and `stg -> main` are the opposite, with no exception: green
-checks authorize nothing there. Only the user merges a promotion PR, and green
-checks on it are a precondition, never a trigger. Claude never merges into
-`stg` or `main`, and never asks GitHub to. The daily `dev -> stg` PR that
-`promote-dev-to-stg.yml` opens and merges is that workflow's own scheduled job,
-not something Claude may stand in for.
-
-Two kinds of PR are left out of auto-merge on purpose:
-
-- **Fork PRs**: an outside branch would otherwise merge itself into `dev`.
-- **Dependabot PRs** (author `dependabot[bot]`): a dependency bump is the one
-  change nobody on the team wrote, so it stays open until the user reviews and
-  merges it by hand. The job checks the PR author
-  (`github.event.pull_request.user.login`), not `github.actor`: the actor is
-  whoever fired the event, so a person reopening a Dependabot PR would
-  otherwise arm it. It does not exclude every bot either
-  (`user.type == 'Bot'`), because a PR the `claude.yml` agent opens can carry a
-  bot author and must still merge on its own.
-
-Everything else merges with 0 approvals once CI is green, including a PR nobody
-read. That is the accepted trade-off of this setup, not an oversight.
-
-`automerge-dev.yml` and `delete-merged-branches.yml` are byte-identical in
-`terracore-front` and `terracore-back`. A change to either one goes to both
-repos in the same task.
-
-`automerge-dev.yml` arms auto-merge with the `PROMOTE_TOKEN` secret, not with
-the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by
-`github-actions[bot]`, and GitHub starts no workflow for what that token does:
-while it used that token (#119 to #125), no merge into `dev` ran `codeql.yml`,
-`security.yml` or `commit-lint.yml` on push, and "Automatically delete head
-branches" left the head branch behind. With `PROMOTE_TOKEN` the merge is made
-by the token's owner, the same as a manual merge like back #161, which ran
-those workflows and whose branch was deleted on merge. If the secret is
-missing the job fails with an explicit error and the PR stays open.
-
-The workflow needs "Allow auto-merge" enabled in Settings → General. Without
-it, `gh pr merge --auto` fails and the run turns red while the PR stays open.
+<!-- shared-git-flow:end -->
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
