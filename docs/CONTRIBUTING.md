@@ -64,10 +64,9 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
    PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
    rojo deja el PR abierto. La excepción son los PR de Dependabot: esos quedan
    abiertos hasta que Valentina los revise y los mergee a mano.
-5. Tampoco hay que borrar la rama a mano: `delete-merged-branches.yml` barre
-   cada 12 h las ramas de PR ya mergeados a `dev`. "Automatically delete head
-   branches" está activo, pero no ha borrado las ramas de los PR que mergea el
-   auto-merge, así que puede quedar viva hasta 12 h.
+5. Tampoco hay que borrar la rama a mano: GitHub la borra al mergear
+   ("Automatically delete head branches" está activo) y
+   `delete-merged-branches.yml` barre cada 12 h las que queden.
 
 `dev -> stg` y `stg -> main` no funcionan así: esos PR los mergea Valentina a
 mano, siempre, sin importar cómo salgan los checks. Los checks verdes son
