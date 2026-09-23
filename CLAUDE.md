@@ -61,7 +61,7 @@ targeting `dev` is convention (see git log), not enforcement.
 
 `.github/workflows/promote-dev-to-stg.yml` opens the `dev -> stg` PR daily (10:00 UTC, 05:00 Colombia) and squash-merges it once the required checks pass. It needs a `PROMOTE_TOKEN` repo secret (PAT or GitHub App token; the default `GITHUB_TOKEN` cannot trigger PR checks). `stg -> main` stays manual.
 
-`.github/workflows/automerge-dev.yml` does the equivalent one stage earlier: it arms squash auto-merge on every non-draft PR into `dev` that comes from a branch of this repo, so a green PR lands with no human step. See "Claude workflow" below for what that does and does not authorize.
+`.github/workflows/automerge-dev.yml` does the equivalent one stage earlier: it arms squash auto-merge on every non-draft PR into `dev` that comes from a branch of this repo and is not Dependabot's, so a green PR lands with no human step. See "Claude workflow" below for what that does and does not authorize.
 
 `.github/workflows/delete-merged-branches.yml` cleans up after it: every 12 hours (04:30 and 16:30 UTC, away from the 10:00 promotion run) it deletes the remote branches whose PR was merged into `dev`. It skips `dev`, `stg`, `main`, the default branch, protected branches, fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. "Automatically delete head branches" (Settings → General) would delete each branch at merge time, but it is **off** in this repo (unlike `terracore-back`), so for now the sweep is the only cleanup and a merged branch can live up to 12 hours. Run it by hand from Actions with `dry_run` to list what it would delete without deleting it.
 
@@ -121,8 +121,8 @@ and each layer can only narrow the one above it:
 
 **The merge into `dev` is automatic, the promotions are not.**
 `.github/workflows/automerge-dev.yml` arms GitHub auto-merge (squash) on every
-non-draft PR into `dev` that comes from a branch of this repo, with no label
-and no human step. Branch protection still holds it: the PR merges only once
+non-draft PR into `dev` that comes from a branch of this repo and is not
+Dependabot's, with no label and no human step. Branch protection still holds it: the PR merges only once
 the required checks are green. A red check leaves the PR open. Claude never
 merges a PR into `dev` by hand; it opens the PR and lets the checks decide.
 
@@ -133,11 +133,24 @@ checks on it are a precondition, never a trigger. Claude never merges into
 `promote-dev-to-stg.yml` opens and merges is that workflow's own scheduled job,
 not something Claude may stand in for.
 
-A fork PR is excluded from auto-merge on purpose: an outside branch would
-otherwise merge itself into `dev`. Since `dev` takes 0 approvals, arming
-auto-merge on every PR means a PR nobody read can land once CI is green —
-Dependabot's included. That is the accepted trade-off of this setup, not an
-oversight.
+Two kinds of PR are left out of auto-merge on purpose:
+
+- **Fork PRs**: an outside branch would otherwise merge itself into `dev`.
+- **Dependabot PRs** (author `dependabot[bot]`): a dependency bump is the one
+  change nobody on the team wrote, so it stays open until the user reviews and
+  merges it by hand. The job checks the PR author
+  (`github.event.pull_request.user.login`), not `github.actor`: the actor is
+  whoever fired the event, so a person reopening a Dependabot PR would
+  otherwise arm it. It does not exclude every bot either
+  (`user.type == 'Bot'`), because a PR the `claude.yml` agent opens can carry a
+  bot author and must still merge on its own.
+
+Everything else merges with 0 approvals once CI is green, including a PR nobody
+read. That is the accepted trade-off of this setup, not an oversight.
+
+`automerge-dev.yml` and `delete-merged-branches.yml` are byte-identical in
+`terracore-front` and `terracore-back`. A change to either one goes to both
+repos in the same task.
 
 The workflow needs "Allow auto-merge" enabled in Settings → General. Without
 it, `gh pr merge --auto` fails and the run turns red while the PR stays open.
