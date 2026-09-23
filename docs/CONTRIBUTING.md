@@ -39,8 +39,11 @@ formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
 |---------|--------|
 | `feature/<nombre>` | Nueva funcionalidad |
 | `fix/<nombre>` | Corrección de bug |
-| `docs/<nombre>` | Solo documentación |
 | `chore/<nombre>` | Dependencias, config, CI |
+| `refactor/<nombre>` | Refactor sin cambio de comportamiento |
+| `docs/<nombre>` | Solo documentación |
+| `test/<nombre>` | Solo tests |
+| `security/<nombre>` | Correcciones de seguridad |
 
 Branch base: `dev`. Toda rama nueva sale de `dev` y su PR va a `dev`. El release
 sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
@@ -64,41 +67,41 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
    PR se mergea solo en cuanto los checks requeridos salen en verde. Un check en
    rojo deja el PR abierto. La excepción son los PR de Dependabot: esos quedan
    abiertos hasta que Valentina los revise y los mergee a mano.
-5. Tampoco hay que borrar la rama a mano: `delete-merged-branches.yml` barre
-   cada 12 h las ramas de PR ya mergeados a `dev`. "Automatically delete head
-   branches" está activo, pero no ha borrado las ramas de los PR que mergea el
-   auto-merge, así que puede quedar viva hasta 12 h.
+5. Tampoco hay que borrar la rama a mano: GitHub la borra al mergear
+   ("Automatically delete head branches" está activo) y
+   `delete-merged-branches.yml` barre cada 12 h las que queden.
 
-`dev -> stg` y `stg -> main` no funcionan así: esos PR los mergea Valentina a
-mano, siempre, sin importar cómo salgan los checks. Los checks verdes son
-requisito, nunca disparador.
+Las promociones no funcionan así. `dev -> stg` lo abre y mergea el job diario
+`promote-dev-to-stg.yml`; fuera de ese job, solo Valentina. `stg -> main` lo
+mergea Valentina a mano, siempre, sin importar cómo salgan los checks: los
+checks verdes son requisito, nunca disparador.
 
 ## Claude Code en este repo
 
 Claude Code está autorizado a commitear, pushear y abrir el PR contra `dev` sin
 pedir permiso, siguiendo el mismo flujo de arriba: una rama y un PR por tarea.
 No mergea nada a mano — a `dev` lo mergea el workflow, y a `stg`/`main` solo
-Valentina. La regla completa vive en `CLAUDE.md § Claude workflow`, que manda
+Valentina. La regla completa vive en `CLAUDE.md` § Shared git flow, que manda
 sobre este archivo si los dos dicen algo distinto.
 
 ## Mensajes de commit
 
-Formato: `<tipo>(<scope>): <descripción en presente>`
+Formato: `<type>(<scope>): <imperative summary>`, en inglés, scope obligatorio,
+minúscula después de los dos puntos, máximo 72 caracteres. Aplica igual al
+título del PR, que es el commit que queda en `dev` tras el squash.
 
-| Tipo | Cuándo |
-|------|--------|
-| `feat` | Nueva funcionalidad |
-| `fix` | Corrección de bug |
-| `docs` | Solo documentación |
-| `style` | Cambios de formato sin lógica |
-| `refactor` | Refactor sin nuevo feature ni fix |
-| `test` | Tests |
-| `chore` | Build, dependencias, CI |
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`,
+  `security`, `deps`, `core`, `seo`, `a11y`.
+
+CI lo valida con `.commitlintrc.json` (`commit-lint.yml` en cada push,
+`pr-title.yml` en el título del PR). Detalle en `CLAUDE.md` § Shared git flow.
 
 Ejemplo:
 ```
-feat(animales): agregar filtro por especie en tabla
-fix(auth): corregir loop de redirect cuando mustChangePassword es true
+feat(ui): add a species filter to the animals table
+fix(auth): stop the redirect loop when mustChangePassword is true
 ```
 
 ## Agregar un nuevo módulo (feature)
