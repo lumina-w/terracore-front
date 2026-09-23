@@ -41,64 +41,43 @@ Settings → Environments → production.
 
 ## Git flow
 
-Release flow is `dev -> stg -> main`; PRs never go directly from `dev` to
-`main`. `.github/workflows/validate-pr-base.yml` enforces the direction of that
-flow in CI: a PR into `stg` must come from `dev`, a PR into `main` must come
-from `stg`, and the base must be one of `dev`, `stg` or `main`. Anything else
-is rejected.
+<!-- shared-git-flow:start -->
 
-The one exception: a PR into `stg`/`main` from a branch other than
-`dev`/`stg` still passes if its tree is byte-identical to `dev`/`stg`
-(`git diff --quiet origin/<dev|stg> <head-sha>`). `dev` and `stg` are
-protected, so when a promotion PR has a real merge conflict, the only way to
-resolve it is a dedicated branch cut from `dev`/`stg` with the conflict fixed
-locally — pushing the fix to `dev`/`stg` itself is not possible. The content
-check keeps that path from also being a loophole for skipping a stage.
+### Shared git flow
 
-The check says nothing about branch prefixes. **Any** head branch may target
-`dev` and the check passes, so `feature/*`, `fix/*`, `chore/*` and the rest
-targeting `dev` is convention (see git log), not enforcement.
+This section is identical in the eight Lúmina W repos: `terracore-back`, `terracore-front`, `terracore-page`, `okroot-back`, `okroot-front`, `okroot-page`, `luminaw-page` and `blog-w`. Change it in all eight in the same task, or not at all.
 
-The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
-the base from the event payload. Retargeting a PR to `main` and back to `dev`
-therefore leaves a red run behind: re-running that job replays the old payload,
-so clear it by editing the PR (title or description) to fire a fresh `edited`
-event.
+**Branches.** Flow `dev -> stg -> main`. Every task starts from an up-to-date `dev`, never from `stg` or `main`, on a branch named `<type>/<short-kebab-case-description>`. Types: `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. Dependabot's `dependabot/` branches are exempt. Branch names are a convention: no CI check enforces them.
 
-**Branch naming**: `<type>/<short-kebab-description>`. Allowed types:
-`feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. The history
-also has `feat/`, `ci/`, `style/` and `build/`, which are not allowed types:
-use `feature/` for new work.
+**Commits and PR titles.** Conventional Commits: `<type>(<scope>): <imperative summary>`, in English, lowercase after the colon, no trailing period, at most 72 characters, no em-dash (U+2014). The scope is mandatory.
 
-**Commit messages** follow Conventional Commits:
-`<type>(<scope>): <imperative summary>`, e.g. `feat(ui): add the Cultivos
-module and the operation-type axis`, `fix(auth): drop DB-ready gate from
-SyncProvider mount condition`. The scope is mandatory, messages are in
-English, lowercase after the colon, no trailing period, under ~72 characters,
-no em-dash (U+2014).
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`, `seo`, `a11y`.
 
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
-  `ci`, `chore`, `revert`.
-- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`,
-  `tests`, `security`, `deps`, `core`.
+`.commitlintrc.json` enforces both lists, the mandatory scope and the length. `commit-lint.yml` checks every pushed commit and `pr-title.yml` checks the PR title, which is what lands on the base branch after the squash merge. No tool checks the em-dash rule: apply it by hand. Where a repo has a `.github/dependabot.yml`, its commit prefixes are `chore(deps)` for packages and images and `chore(ci)` for GitHub Actions, so its PRs pass the same checks.
 
-`.github/workflows/commit-lint.yml` runs commitlint on every push, to any
-branch, checking only the pushed commits against `.commitlintrc.json`. That
-config only extends `@commitlint/config-conventional`, so it does not enforce
-the mandatory scope or the closed lists: Claude applies them by hand.
+**Pull requests.** Base `dev`, not a draft, one branch and one PR per task. The body is in English with `## What`, `## Why`, `## Test plan` and `## Not verified`; only tick a test-plan item that was actually run, naming the command and its result. Promotion is PR-only and one stage at a time, `dev -> stg` then `stg -> main`, and `validate-pr-base.yml` rejects any other base and head pair. The one exception is a head whose tree is identical to `dev` or `stg` (`git diff --quiet`), the only way to resolve a promotion conflict while both branches are protected. That check reads the base from the event payload, so after retargeting a PR, edit its title or body to fire a fresh `edited` event instead of re-running the old job.
 
-**Claude workflow.** Claude may commit, push and open pull requests in this
-repo, but only through this flow, with one branch and one PR per task:
+**Claude.** Claude may commit, push and open the PR without asking: this flow is the standing authorization, for the autonomous dev agent (`claude.yml`) and interactive runs alike. Four layers apply, each one only narrowing the one above it:
 
-1. `git fetch`, then create the task branch from an up-to-date `dev` (never
-   from `stg` or `main`), named as described above.
-2. Commit on that branch following the commit convention above, run the done
-   criteria first, and push only that branch.
-3. Open the PR with base `dev`. Merging into `dev` is squash only.
-4. Promotion is also PR-only, one stage at a time: `dev -> stg`, then
-   `stg -> main`. Never open a PR that skips a stage.
-5. Never push to or merge into `dev`, `stg` or `main`, and never merge a PR
-   unless the user says so explicitly.
+1. `~/.claude/CLAUDE.md` on the user's machine: cross-repo defaults.
+2. Global hooks on the user's machine: what runs or is blocked before a tool call.
+3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
+4. The `claude_args` of `claude.yml` (its `--allowedTools` list, where it has one), the hard ceiling for the autonomous run its label triggers.
+
+Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
+
+**Merging into `dev` is automatic.** `automerge-dev.yml` arms squash auto-merge on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependabot PRs (author `dependabot[bot]`), which wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
+
+Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by `github-actions[bot]`, and GitHub starts no workflow for what that token does: no `push` workflow ran on `dev` and the head branch was not deleted. With `PROMOTE_TOKEN` the merge is made by the token's owner, like a manual merge. If the secret is missing, the job fails with an explicit error and the PR stays open.
+
+**Promotions.** `dev -> stg`: `promote-dev-to-stg.yml` opens the PR daily at 10:00 UTC (05:00 Colombia) and merges it once the required checks pass. It opens and merges with the same `PROMOTE_TOKEN`, but waits on the checks with the workflow's own `GITHUB_TOKEN` (`checks: read`, `statuses: read`): a fine-grained token cannot be granted read access to checks, so `gh pr checks` fails with it and the PR stays open. GitHub may start the scheduled run hours late. Outside that scheduled job, only the user merges it. `stg -> main`: always merged by the user, by hand, with no exception; green checks are a precondition, never a trigger.
+
+**Branch cleanup.** "Automatically delete head branches" is on. On top of it, `delete-merged-branches.yml` runs every 12 hours (04:30 and 16:30 UTC) and deletes the branches of PRs merged into `dev`, skipping `dev`, `stg`, `main`, the default branch, protected and fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. Run it by hand from Actions with `dry_run` to list what it would delete.
+
+**Shared files.** `automerge-dev.yml`, `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` and `.commitlintrc.json` are byte-identical in the eight repos. What differs per repo is `ci.yml`, which runs that stack's gates on every PR (see this repo's done criteria), and the list of required checks in branch protection.
+
+<!-- shared-git-flow:end -->
 
 There is no database in this repo (pure SPA client); all data lives behind
 the Django API in `terracore-back`, except the offline cache in IndexedDB via
@@ -122,10 +101,11 @@ Dexie, which is client-local and has no migrations of its own.
 
 **Allowed without asking:** `npm run dev|build|lint|test|type-check|preview|format:check`, `git status|diff|log|fetch|branch -vv`, `gh pr view|checks`, reading files.
 
-**Never do:** push or merge directly to `main`, `dev` or `stg`; commit `.env`
-or real secrets/keys; run destructive git commands (`reset --hard`,
-`push --force` to a shared branch) without explicit confirmation; deploy or
-trigger the GHCR image build/push manually.
+**Never do:** push directly to `main`, `dev` or `stg`, or merge anything into
+`stg` or `main` yourself (the merge into `dev` is `automerge-dev.yml`'s job,
+not Claude's); commit `.env` or real secrets/keys; run destructive git commands
+(`reset --hard`, `push --force` to a shared branch) without explicit
+confirmation; deploy or trigger the GHCR image build/push manually.
 
 **Done criteria:** `npm run format:check`, `npm run lint`, `npm run test` and
 `npm run build` all pass locally (matches CI's `lint-build-test` job); no new

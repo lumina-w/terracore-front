@@ -28,18 +28,19 @@ export function isProfessionalOrEnterprise(plan: string | null | undefined): boo
 }
 
 /**
- * The read-only Colaborador role is a Profesional/Enterprise feature. A tenant
- * that already has Colaborador users keeps them when it drops to Semilla: this
- * only decides whether the role can still be picked for someone new.
+ * The read-only Colaborador role is not sold on Semilla. Same rule as the
+ * backend (`validate_role` in `accounts/serializers_users.py`), which rejects it
+ * only when `tenant.plan` is `semilla`: a trial is gated by the plan being tried,
+ * so a tenant trying Profesional can already pick it. A tenant that already has
+ * Colaborador users keeps them when it drops to Semilla: this only decides
+ * whether the role can still be picked for someone new.
  *
  * While the status is loading (`null`) the role stays available, so a slow
  * request does not flash the picker into a smaller list.
  */
-export function allowsCollaboratorRole(
-  status: { plan: string; is_trial: boolean } | null,
-): boolean {
+export function allowsCollaboratorRole(status: { plan: string } | null): boolean {
   if (status === null) return true
-  return !status.is_trial && isProfessionalOrEnterprise(status.plan)
+  return status.plan.toLowerCase() !== 'semilla'
 }
 
 /** How many users each plan sells. `null` means the plan sets no cap. */
@@ -52,7 +53,8 @@ const USER_LIMIT: Record<string, number | null> = {
 /**
  * The user cap belongs to the plan alone, never to the trial: a tenant trying
  * Profesional is entitled to the ten users Profesional sells. It used to be
- * derived from `allowsCollaboratorRole`, which capped every trial at five.
+ * derived from `allowsCollaboratorRole`, which back then also closed every
+ * trial, so every trial was capped at five.
  *
  * Returns `null` when there is no cap, when the status is still loading, and
  * when the plan is one this table does not know: staying optimistic keeps the

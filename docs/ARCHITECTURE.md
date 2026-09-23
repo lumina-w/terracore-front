@@ -12,7 +12,7 @@
 | Auth | @react-oauth/google, JWT en localStorage/sessionStorage |
 | Testing | Vitest + jsdom + @testing-library/react |
 | Linting | ESLint 10 + typescript-eslint |
-| Hosting | Netlify (SPA fallback + CSP headers) |
+| Hosting | Docker + nginx en el VPS de Hostinger (imagen en GHCR; CSP en el proxy del VPS) |
 
 ## Estructura de carpetas
 
