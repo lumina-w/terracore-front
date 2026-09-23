@@ -63,6 +63,8 @@ targeting `dev` is convention (see git log), not enforcement.
 
 `.github/workflows/automerge-dev.yml` does the equivalent one stage earlier: it arms squash auto-merge on every non-draft PR into `dev` that comes from a branch of this repo, so a green PR lands with no human step. See "Claude workflow" below for what that does and does not authorize.
 
+`.github/workflows/delete-merged-branches.yml` cleans up after it: every 12 hours (04:30 and 16:30 UTC, away from the 10:00 promotion run) it deletes the remote branches whose PR was merged into `dev`. It skips `dev`, `stg`, `main`, the default branch, protected branches, fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. "Automatically delete head branches" (Settings → General) would delete each branch at merge time, but it is **off** in this repo (unlike `terracore-back`), so for now the sweep is the only cleanup and a merged branch can live up to 12 hours. Run it by hand from Actions with `dry_run` to list what it would delete without deleting it.
+
 The check runs on `opened`, `edited`, `synchronize` and `reopened`, and reads
 the base from the event payload. Retargeting a PR to `main` and back to `dev`
 therefore leaves a red run behind: re-running that job replays the old payload,
