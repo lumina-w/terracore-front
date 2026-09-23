@@ -32,7 +32,7 @@
 | Auth | @react-oauth/google, JWT (localStorage) |
 | Utilities | clsx, class-variance-authority, tailwind-merge |
 | Linting | ESLint 10 + typescript-eslint |
-| Hosting | Netlify (SPA + CSP headers) |
+| Hosting | Docker + nginx on the Hostinger VPS (image in GHCR) |
 
 Tailwind v4 is configured via `@tailwindcss/vite` — no `tailwind.config.js`.
 
@@ -163,11 +163,12 @@ Three route guard types:
 
 ## Deployment
 
-Automatic on push to `main` via Netlify.
+Automatic on every push to `stg` (staging) and `main` (production), to the Hostinger VPS.
 
-1. Build: `npm ci && npm run build` → `dist/`
-2. CSP, SPA fallback, and immutable cache configured in `netlify.toml`
-3. Set the four `VITE_` vars from the table above in Netlify env
+1. `cd-staging.yml` / `cd-production.yml` gate on format, lint, test and build, then build the Docker image (`Dockerfile`, nginx serving `dist/`), scan it with Trivy and push it to GHCR
+2. `terracore-back`'s `deploy-on-dispatch.yml` pulls that image digest and restarts the container on the VPS
+3. The four `VITE_` vars from the table above are GitHub Actions secrets passed as Docker build-args
+4. SPA fallback and cache rules live in `nginx.conf`; the CSP and other security headers in the VPS proxy config (`terracore-back/backend/nginx/nginx.prod.conf`)
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshooting.
 
@@ -191,7 +192,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshootin
 |---------|-----|
 | Blank screen after deploy | Stale chunk; hard refresh (Ctrl+Shift+R) |
 | Login redirect loop | Backend not returning valid token or CORS blocked |
-| 404 on deep links | SPA fallback missing in `netlify.toml` |
+| 404 on deep links | SPA fallback missing in `nginx.conf` (`try_files`) |
 | API calls hit wrong host | `VITE_API_URL` must be full URL; don't double `/api` |
 
 ## License
