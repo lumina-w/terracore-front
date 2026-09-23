@@ -207,3 +207,5 @@ TerraCore is proprietary software licensed on a subscription basis. No permissio
 
 - Email: contact@luminaw.co
 - Website: [luminaw.co](https://luminaw.co)
+
+Última revisión: 2026-09-23
