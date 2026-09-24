@@ -21,11 +21,9 @@ npm run type-check   # tsc -b --force (tsc --noEmit checks nothing here)
 npm run preview      # Preview built dist/
 ```
 
-CI (`.github/workflows/ci.yml`, a thin caller of `ci-reusable.yml` in
-`lumina-w/.github`) runs `format:check`, `lint`, `test` and `build`, plus a
-gitleaks secret scan, on every pull request, on the self-hosted build runners.
-The build-only Docker check is out until the kaniko design lands. Run the four
-scripts locally before pushing. `cd-staging.yml`
+CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
+plus a build-only Docker check and a gitleaks secret scan, on every pull
+request. Run the four scripts locally before pushing. `cd-staging.yml`
 re-runs the same four scripts as a gate, then builds the image, scans it with
 Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the

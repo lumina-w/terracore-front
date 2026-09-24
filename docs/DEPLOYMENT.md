@@ -38,10 +38,8 @@ production one from the repo-level secrets (see `CLAUDE.md` for why it has no
 - Security headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options) are set by
   the VPS reverse proxy, in `terracore-back/backend/nginx/nginx.prod.conf` (and
   `nginx.stg.conf`), not in this repo.
-- `.github/workflows/ci.yml`: thin caller of `ci-reusable.yml` in
-  `lumina-w/.github`. Format, lint, test, build and a gitleaks scan on every PR,
-  on the self-hosted build runners. No build-only Docker check until the kaniko
-  design lands.
+- `.github/workflows/ci.yml`: format, lint, test, build, a build-only Docker check
+  and a gitleaks scan on every PR.
 
 ### Verify Deployment
 

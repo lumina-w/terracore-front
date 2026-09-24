@@ -47,7 +47,7 @@ formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
 
 Branch base: `dev`. Toda rama nueva sale de `dev` y su PR va a `dev`. El release
 sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
-(el job `validate-pr-base` de `ci.yml` lo rechaza en CI).
+(`.github/workflows/validate-pr-base.yml` lo rechaza en CI).
 
 ## Flujo de trabajo
 
@@ -95,9 +95,8 @@ título del PR, que es el commit que queda en `dev` tras el squash.
 - Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`,
   `security`, `deps`, `core`, `seo`, `a11y`.
 
-CI lo valida con `.commitlintrc.json` (jobs `commit-lint` en cada push y
-`pr-title` en el título del PR, ambos en `ci.yml`). Detalle en `CLAUDE.md` §
-Shared git flow.
+CI lo valida con `.commitlintrc.json` (`commit-lint.yml` en cada push,
+`pr-title.yml` en el título del PR). Detalle en `CLAUDE.md` § Shared git flow.
 
 Ejemplo:
 ```
