@@ -1,6 +1,14 @@
 import { useCallback, useRef } from 'react'
 import introJs from 'intro.js'
-import { tourService } from '@/services/tourService'
+import { MOBILE_BREAKPOINT, tourService } from '@/services/tourService'
+
+/** Matches the sidebar's `duration-200` slide, plus a margin before measuring. */
+const DRAWER_TRANSITION_MS = 260
+
+/** Asks AppLayout to open or close the mobile drawer. */
+function setDrawer(open: boolean) {
+  window.dispatchEvent(new CustomEvent('tc:tour-sidebar', { detail: { open } }))
+}
 
 export function useTour() {
   const instanceRef = useRef<ReturnType<typeof introJs> | null>(null)
@@ -8,11 +16,9 @@ export function useTour() {
   const startTour = useCallback((force = false) => {
     if (!force && tourService.hasSeenTour()) return
 
-    const steps = tourService.steps().map((step) => ({
-      ...step,
-      element: step.element ? (document.querySelector(step.element) ?? undefined) : undefined,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    })) as any[]
+    const isMobile = window.innerWidth < MOBILE_BREAKPOINT
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const steps = tourService.resolveSteps(isMobile) as any[]
 
     const instance = introJs()
     instanceRef.current = instance
@@ -26,10 +32,10 @@ export function useTour() {
       tooltipClass: 'tc-tour-tooltip',
       highlightClass: 'tc-tour-highlight',
       overlayOpacity: 0.5,
-      showBullets: true,
-      showProgress: false,
+      showBullets: false,
+      showProgress: true,
       exitOnOverlayClick: false,
-      disableInteraction: false,
+      disableInteraction: true,
       scrollToElement: true,
       autoPosition: true,
     })
@@ -46,9 +52,31 @@ export function useTour() {
       }
     }
 
+    // On mobile the sidebar is an off-screen drawer: open it for the steps
+    // that point inside it and close it for the rest (menu button, offline
+    // indicator), waiting for the slide so the tooltip lands on the target.
+    let drawerOpen = false
+    if (isMobile) {
+      instance.onbeforechange(async (target) => {
+        const wantOpen = !!target?.closest?.('aside')
+        if (wantOpen !== drawerOpen) {
+          drawerOpen = wantOpen
+          setDrawer(wantOpen)
+          await new Promise((resolve) => setTimeout(resolve, DRAWER_TRANSITION_MS))
+        }
+        return true
+      })
+    }
+
+    const finish = () => {
+      if (drawerOpen) setDrawer(false)
+      drawerOpen = false
+      tourService.markTourSeen()
+    }
+
     instance.onafterchange(moveSkipBtn)
-    instance.oncomplete(() => tourService.markTourSeen())
-    instance.onexit(() => tourService.markTourSeen())
+    instance.oncomplete(finish)
+    instance.onexit(finish)
 
     instance.start()
     requestAnimationFrame(moveSkipBtn)

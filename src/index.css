@@ -440,6 +440,108 @@ aside {
     0 0 0 3px #1b4332 !important;
 }
 
+/* Progress bar (replaces bullets: too many steps for one row) */
+.tc-tour-tooltip .introjs-progress {
+  height: 4px;
+  margin: 14px 20px 0;
+  background-color: rgba(249, 247, 244, 0.15);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.tc-tour-tooltip .introjs-progressbar {
+  background-color: #d97706;
+  border-radius: 9999px;
+  transition: width 200ms ease;
+}
+
+/* Offline step: highlighted as a feature */
+.tc-tour-tooltip--feature.introjs-tooltip {
+  border-color: #d97706;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(217, 119, 6, 0.35);
+}
+
+.tc-tour-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: rgba(217, 119, 6, 0.18);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tc-tour-legend {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.tc-tour-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tc-tour-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.tc-tour-dot--ok {
+  background-color: #22c55e;
+}
+
+.tc-tour-dot--pending {
+  background-color: #f59e0b;
+}
+
+.tc-tour-dot--off {
+  background-color: #ef4444;
+}
+
+/* Outline, not box-shadow: the helper layer's shadow is the dimmed overlay */
+.introjs-helperLayer.tc-tour-highlight--feature {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+  animation: tc-tour-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tc-tour-pulse {
+  0%,
+  100% {
+    outline-color: rgba(217, 119, 6, 1);
+    outline-offset: 2px;
+  }
+  50% {
+    outline-color: rgba(217, 119, 6, 0.2);
+    outline-offset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .introjs-helperLayer.tc-tour-highlight--feature {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .tc-tour-tooltip.introjs-tooltip {
+    min-width: 0;
+    max-width: calc(100vw - 32px);
+  }
+}
+
 /* Recharts line fade transition */
 .recharts-line {
   transition: opacity 200ms ease;
