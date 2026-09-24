@@ -1,68 +1,53 @@
 name: CI
 
+# Thin caller. Logic in lumina-w/.github (ci-reusable.yml): lint, build & test,
+# gitleaks, dependency audit, CodeQL, PR title, PR base and commit lint, all on
+# this repo's self-hosted build runners. Which job runs on which event is in
+# the table at the top of ci-reusable.yml. The build-only Docker check is out
+# until the kaniko design lands.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: ["**"]
+  schedule:
+    # Monday 06:00 UTC, for the dependency audit and CodeQL: a vulnerability
+    # published on a Wednesday should not wait for the next push to show up.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
+# Only PR runs share a group, so a new push cancels the superseded PR run.
+# Push, schedule and dispatch runs, and PR edits that touch neither the title
+# nor the base, get a group of their own: they never cancel anything.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.base) && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  lint-build-test:
-    name: Lint, build & test
-    runs-on: [self-hosted, build, terracore-front]
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "20.x"
-          cache: "npm"
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run test
-      - run: npm run build
-
-  docker-build:
-    name: Docker build (frontend)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: false
-
-  gitleaks:
-    name: Secret scan (gitleaks)
-    runs-on: [self-hosted, build, terracore-front]
-    timeout-minutes: 10
-
-    # gitleaks-action lists the PR's commits to scan only the diff; without
-    # this the default GITHUB_TOKEN has no pull-requests scope and the call
-    # 403s with "Resource not accessible by integration".
+  ci:
+    # Check names come out as "<event> / <job>", so the skipped jobs of a push
+    # run never overwrite the PR checks of the same commit.
+    name: ${{ github.event_name }}
+    # An edit only matters to the checks when it changes the title or the base.
+    if: github.event.action != 'edited' || github.event.changes.title || github.event.changes.base
+    uses: lumina-w/.github/.github/workflows/ci-reusable.yml@claude/fervent-planck-wwojkl
     permissions:
       contents: read
       pull-requests: read
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # gitleaks-action requires a license for org-owned repos. Dependabot
-      # runs read from the Dependabot secret store, not the Actions one, so
-      # GITLEAKS_LICENSE has to exist in BOTH or every Dependabot PR fails
-      # this job with "missing gitleaks license".
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      security-events: write
+      actions: read
+    with:
+      repo-label: terracore-front
+      toolchain: npm
+      node-version-file: .nvmrc
+      install-command: npm ci
+      format-command: npm run format:check
+      lint-command: npm run lint
+      test-command: npm run test
+      build-command: npm run build
+      audit-command: npm audit --audit-level=high
+      codeql-languages: '["javascript-typescript"]'
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
