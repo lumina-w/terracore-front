@@ -18,24 +18,13 @@ permissions:
   contents: read
 
 jobs:
-  npm-audit:
-    name: npm-audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "20.x"
-          cache: "npm"
-
-      - run: npm ci
-
-      # Informativo, NO bloqueante (a diferencia del pip-audit --strict del
-      # back): continue-on-error deja el reporte visible en los logs sin
-      # cortar el merge. Subir a bloqueante es una decisión aparte.
-      - name: Audit dependencies
-        run: npm audit --audit-level=high
-        continue-on-error: true
+  # Informativo, NO bloqueante (a diferencia del pip-audit --strict del back):
+  # el reporte queda en los logs sin cortar el merge. Subir a bloqueante es una
+  # decisión aparte (blocking: true). Lógica en lumina-w/agents
+  # (shared-security-audit-node.yml).
+  audit:
+    uses: lumina-w/agents/.github/workflows/shared-security-audit-node.yml@v4
+    with:
+      package-manager: npm
+      node-version: "20.x"
+      timeout-minutes: 10
