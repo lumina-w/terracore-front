@@ -253,6 +253,7 @@ export function SidebarNav({
         <button
           type="button"
           onClick={onProfileClick}
+          data-tour="perfil"
           className={cn(
             'justify-center py-1.5 w-full hover:bg-white/5 rounded-md transition-colors duration-[120ms] cursor-pointer',
             expanded ? 'hidden' : 'hidden md:flex',
@@ -282,6 +283,7 @@ export function SidebarNav({
           <button
             type="button"
             onClick={onProfileClick}
+            data-tour="perfil"
             className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
           >
             <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center shrink-0">
