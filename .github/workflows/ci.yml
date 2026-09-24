@@ -14,7 +14,7 @@ concurrency:
 jobs:
   lint-build-test:
     name: Lint, build & test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, terracore-front]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -43,7 +43,7 @@ jobs:
 
   gitleaks:
     name: Secret scan (gitleaks)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, terracore-front]
     timeout-minutes: 10
 
     # gitleaks-action lists the PR's commits to scan only the diff; without
