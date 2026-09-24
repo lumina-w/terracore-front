@@ -14,7 +14,7 @@ concurrency:
 jobs:
   lint-build-test:
     name: Lint, build & test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, terracore-front]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -49,5 +49,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    with:
+      runner-label: '["self-hosted", "build", "terracore-front"]'
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
