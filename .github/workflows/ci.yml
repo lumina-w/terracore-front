@@ -42,27 +42,12 @@ jobs:
           push: false
 
   gitleaks:
-    name: Secret scan (gitleaks)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    # gitleaks-action lists the PR's commits to scan only the diff; without
-    # this the default GITHUB_TOKEN has no pull-requests scope and the call
-    # 403s with "Resource not accessible by integration".
+    uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
+    # gitleaks-action lists the PR's commits to scan only the diff, which
+    # needs pull-requests: read. GITLEAKS_LICENSE has to exist in both the
+    # Actions and the Dependabot secret stores (see shared-gitleaks.yml).
     permissions:
       contents: read
       pull-requests: read
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # gitleaks-action requires a license for org-owned repos. Dependabot
-      # runs read from the Dependabot secret store, not the Actions one, so
-      # GITLEAKS_LICENSE has to exist in BOTH or every Dependabot PR fails
-      # this job with "missing gitleaks license".
-      - uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
