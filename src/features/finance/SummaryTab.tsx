@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { fmtMoney, productLabel } from './format'
-import { AmountRow, SectionCard } from './ui'
+import { AmountRow, CardNote, NotComputedRow, SectionCard } from './ui'
 import type { FinanceSummary } from './types'
 
 function KpiCard({
@@ -100,11 +100,18 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
       {isEnterprise && (
         <SectionCard
           title="Estructura de costos y pérdidas"
-          subtitle="Costos fijos, variables y pérdidas registradas del período"
+          subtitle="Pérdidas registradas del período"
         >
+          {/* The backend has no source for fixed and variable costs yet and
+              always sends 0 for both, so they are flagged instead of shown as a
+              real $0. Show the amounts once the backend computes them. */}
+          <CardNote>
+            Los costos fijos y variables están en desarrollo: todavía no se calculan ni se suman en
+            los gastos del período.
+          </CardNote>
           <div className="divide-y divide-border">
-            <AmountRow label="Costos fijos" value={fmtMoney(summary.costos_fijos ?? 0)} />
-            <AmountRow label="Costos variables" value={fmtMoney(summary.costos_variables ?? 0)} />
+            <NotComputedRow label="Costos fijos" />
+            <NotComputedRow label="Costos variables" />
             <AmountRow
               label="Pérdidas"
               value={fmtMoney(summary.perdidas ?? 0)}

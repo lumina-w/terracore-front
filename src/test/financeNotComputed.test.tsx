@@ -1,0 +1,125 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+vi.mock('@/services/auth', () => ({
+  fetchWithAuth: vi.fn(),
+  fetchAllPages: vi.fn(),
+}))
+
+import { fetchAllPages } from '@/services/auth'
+import { LoteCostsTab } from '@/features/finance/LoteCostsTab'
+import { StatementsTab } from '@/features/finance/StatementsTab'
+import type { BackendLoteCost, BackendStatement } from '@/features/finance/types'
+
+const ENTERPRISE_ROW: BackendStatement = {
+  id: 'stmt-ent',
+  period_start: '2026-09-01',
+  period_end: '2026-09-30',
+  period_type: 'mensual',
+  plan_level: 'enterprise',
+  revenue_total: '500000.00',
+  revenue_by_product: {},
+  health_expenses: '0.00',
+  expenses_total: '80000.00',
+  net_profit: '420000.00',
+  inventory_value: '0.00',
+  tools_value: '0.00',
+  livestock_value: '0.00',
+  estimated_equity: '0.00',
+  supply_expenses: '0.00',
+  production_costs: '0.00',
+  tool_expenses: '0.00',
+  fixed_costs: '0.00',
+  variable_costs: '0.00',
+  loss_total: '80000.00',
+  is_closed: false,
+  generated_at: '2026-09-24T12:00:00Z',
+}
+
+// What a backend that still trims by the current plan returns for a row
+// generated back when the tenant was on Semilla: every line, at 0.
+const OLD_SEMILLA_ROW: BackendStatement = {
+  ...ENTERPRISE_ROW,
+  id: 'stmt-old',
+  period_start: '2026-07-01',
+  period_end: '2026-07-31',
+  plan_level: 'semilla',
+  loss_total: '0.00',
+}
+
+beforeEach(() => {
+  vi.mocked(fetchAllPages).mockResolvedValue([])
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('StatementsTab', () => {
+  it('flags fixed and variable costs as not computed', async () => {
+    vi.mocked(fetchAllPages).mockResolvedValue([ENTERPRISE_ROW])
+    render(<StatementsTab planLevel="enterprise" />)
+
+    const fixed = (await screen.findByText('Costos fijos')).parentElement!
+    expect(fixed).toHaveTextContent('En desarrollo')
+    expect(fixed).not.toHaveTextContent('$')
+    expect(screen.getByText('Costos variables').parentElement).toHaveTextContent('En desarrollo')
+    expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
+  })
+
+  it('hides the lines an older-plan row never computed and says why', async () => {
+    vi.mocked(fetchAllPages).mockResolvedValue([OLD_SEMILLA_ROW])
+    render(<StatementsTab planLevel="enterprise" />)
+
+    expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
+    expect(screen.queryByText('Insumos (compras)')).not.toBeInTheDocument()
+    expect(screen.queryByText('Costos fijos')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pérdidas')).not.toBeInTheDocument()
+    expect(screen.getByText(/se generó con el plan Semilla/)).toBeInTheDocument()
+  })
+
+  it('does not explain rows generated on the plan the tenant is on', async () => {
+    vi.mocked(fetchAllPages).mockResolvedValue([{ ...OLD_SEMILLA_ROW, id: 's' }])
+    render(<StatementsTab planLevel="semilla" />)
+
+    expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
+    expect(screen.queryByText(/se generó con el plan/)).not.toBeInTheDocument()
+  })
+})
+
+describe('LoteCostsTab', () => {
+  const COST: BackendLoteCost = {
+    id: 'lc-1',
+    batch: 'b-1',
+    batch_code: 'LOTE-001',
+    product_type: 'leche',
+    supplies_cost: '150000.00',
+    labor_cost: '0.00',
+    health_cost: '0.00',
+    other_cost: '0.00',
+    total_cost: '150000.00',
+    revenue: '100000.00',
+    margin: '-50000.00',
+    margin_pct: '-50.00',
+    is_over_budget: true,
+    computed_at: '2026-09-24T12:00:00Z',
+  }
+
+  it('says the cost, margin and over-budget flag only count supplies', async () => {
+    vi.mocked(fetchAllPages).mockResolvedValue([COST])
+    render(<LoteCostsTab />)
+
+    expect(await screen.findByText('LOTE-001')).toBeInTheDocument()
+    expect(
+      screen.getByText(/se calculan solo con los insumos del lote/, { exact: false }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Costo total (solo insumos)')).toBeInTheDocument()
+    expect(screen.getByText('Sobrecosto')).toBeInTheDocument()
+  })
+
+  it('keeps the clarification when there is nothing to list yet', async () => {
+    render(<LoteCostsTab />)
+    expect(await screen.findByText(/Todavía no hay lotes/)).toBeInTheDocument()
+    expect(screen.getByText(/se calculan solo con los insumos del lote/)).toBeInTheDocument()
+  })
+})

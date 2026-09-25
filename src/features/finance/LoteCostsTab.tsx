@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { useLoteCosts } from '@/hooks/useFinance'
 import { fmtMoney, fmtPct, productLabel } from './format'
-import { EmptyState, SectionCard, StateMessage, tdCls, thCls } from './ui'
+import { CardNote, EmptyState, SectionCard, StateMessage, tdCls, thCls } from './ui'
 
 export function LoteCostsTab() {
   const { loteCosts, loading, error } = useLoteCosts()
@@ -16,6 +16,13 @@ export function LoteCostsTab() {
       title="Rentabilidad por lote"
       subtitle="Ordenado por margen. El costo se recalcula cuando cambia el lote de producción."
     >
+      {/* The backend leaves labor_cost and health_cost at 0: there is no hourly
+          rate and no link between a vaccine and a batch yet. Every cost figure
+          on this table is therefore supplies only, and it has to say so. */}
+      <CardNote>
+        El costo total, el margen y el sobrecosto se calculan solo con los insumos del lote. La mano
+        de obra y la salud animal están en desarrollo y todavía no se suman.
+      </CardNote>
       {loteCosts.length === 0 ? (
         <EmptyState icon="percent" message="Todavía no hay lotes con costo calculado." />
       ) : (
@@ -27,7 +34,7 @@ export function LoteCostsTab() {
                 <th className={thCls}>Producto</th>
                 <th className={cn(thCls, 'text-right')}>Ingreso</th>
                 <th className={cn(thCls, 'text-right')}>Costo insumos</th>
-                <th className={cn(thCls, 'text-right')}>Costo total</th>
+                <th className={cn(thCls, 'text-right')}>Costo total (solo insumos)</th>
                 <th className={cn(thCls, 'text-right')}>Margen</th>
                 <th className={cn(thCls, 'text-right')}>Margen %</th>
               </tr>
@@ -39,7 +46,10 @@ export function LoteCostsTab() {
                     <div className="flex items-center gap-2">
                       {c.batchCode}
                       {c.isOverBudget && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-destructive-100 text-destructive-900 px-2 py-0.5 text-[10px] font-semibold">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full bg-destructive-100 text-destructive-900 px-2 py-0.5 text-[10px] font-semibold"
+                          title="El costo de insumos del lote supera su ingreso."
+                        >
                           <Icon name="alert-triangle" size={11} />
                           Sobrecosto
                         </span>

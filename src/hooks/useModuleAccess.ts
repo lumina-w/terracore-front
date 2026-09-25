@@ -53,9 +53,11 @@ export function useModuleAccess(): ModuleAccess {
     production: true,
     dashboard: true,
     tools: isProfOrEnterprise,
-    // Finance and CSV import are open to every plan: the backend gates them by
-    // role (IsAdminRole) and trims the payload by plan_level, so the frontend
-    // hiding them only removed the part each plan is entitled to see.
+    // Finance and CSV import are open to every plan. CSV import is gated by
+    // role in the backend (IsAdminRole on the import actions). Finance is not:
+    // every role reads it, writing needs operator or admin, and the payload is
+    // trimmed by plan_level. So /finanzas has no role guard, and the tabs hide
+    // their write actions through useRole instead.
     finance: true,
     // Export is the half of CSV that Semilla does not buy, so it needs its own
     // key: reusing `csvImport` would take import away from the plan that is
