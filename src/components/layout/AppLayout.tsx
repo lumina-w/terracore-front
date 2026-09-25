@@ -6,6 +6,7 @@ import {
   CloudUpload,
   CloudOff,
   CloudCheck,
+  Cloud,
 } from 'lucide-react'
 import { Icon } from '@/components/ui/icon'
 import { SidebarNav } from './SidebarNav'
@@ -52,11 +53,14 @@ function SyncIndicator() {
     icon = <CloudCheck size={18} strokeWidth={1.75} className="text-green-500" />
     title = 'Todo sincronizado'
   } else {
-    return null
+    // Nothing synced yet: still render, so the tour can point at the offline mode.
+    icon = <Cloud size={18} strokeWidth={1.75} className="text-muted-foreground" />
+    title = 'Disponible sin conexión'
   }
 
   return (
     <div
+      data-tour="sync"
       className="flex items-center justify-center w-9 h-9 rounded-md cursor-default"
       title={title}
       aria-label={title}
@@ -107,6 +111,12 @@ export function AppLayout({
     window.addEventListener('tc:start-tour', handler)
     return () => window.removeEventListener('tc:start-tour', handler)
   }, [resetAndStart])
+
+  useEffect(() => {
+    const handler = (e: Event) => setMobileOpen((e as CustomEvent<{ open: boolean }>).detail.open)
+    window.addEventListener('tc:tour-sidebar', handler)
+    return () => window.removeEventListener('tc:tour-sidebar', handler)
+  }, [])
   const { data: tenantStatus } = useBilling()
 
   const moduleAccess = useMemo((): ModuleAccess => {
@@ -192,6 +202,7 @@ export function AppLayout({
                 }
               }}
               aria-label="Menú"
+              data-tour="menu"
               className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
               {(window.innerWidth < 768 ? mobileOpen : expanded) ? (
