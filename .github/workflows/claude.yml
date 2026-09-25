@@ -27,6 +27,7 @@ jobs:
       actions: read
     secrets: inherit
     with:
+      runner-label: '["self-hosted", "build", "lumina-w"]'
       docs_repo: terracore-docs
       toolchain: npm
       node_version: "20.x"
