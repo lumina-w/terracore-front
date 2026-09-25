@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { getStockLevel } from '@/features/insumos/stock'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -77,13 +78,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function StockBadge({ cantidad, minimo }: { cantidad: number; minimo: number }) {
-  const c = Number(cantidad) || 0
-  const m = Number(minimo) || 0
-  let level: 'OK' | 'Bajo' | 'Crítico' = 'OK'
-  if (m <= 0) {
-    level = c <= 0 ? 'Crítico' : 'OK'
-  } else if (c <= m) level = 'Crítico'
-  else if (c <= m * 1.5) level = 'Bajo'
+  const level = getStockLevel(cantidad, minimo)
 
   return (
     <span
