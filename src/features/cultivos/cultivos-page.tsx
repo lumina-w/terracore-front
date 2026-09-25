@@ -11,6 +11,7 @@ import { useCultivos } from '@/hooks/useCultivos'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import { importCrops } from './cultivosService'
 import {
   CROP_STATUSES,
@@ -209,7 +210,7 @@ function CropForm({
             required
             type="date"
             value={draft.planting_date}
-            max={new Date().toISOString().slice(0, 10)}
+            max={todayInBogota()}
             onChange={(e) => set('planting_date', (e.target as HTMLInputElement).value)}
           />
         </div>

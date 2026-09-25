@@ -1,5 +1,6 @@
 import { PRODUCT_TYPE_LABELS } from '@/features/produccion/produccionService'
 import type { BackendBatch } from '@/features/produccion/types'
+import { todayInBogota } from '@/lib/dates'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -37,6 +38,7 @@ export function fmtPeriod(start: string, end: string): string {
   return `${fmtDate(start)} – ${fmtDate(end)}`
 }
 
+/** Today in Colombia, the day the backend compares dates against. */
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+  return todayInBogota()
 }

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
@@ -36,7 +37,7 @@ type ModalState =
   | { kind: 'creds'; email: string; temp_password: string }
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const TODAY = new Date().toISOString().split('T')[0]
+const TODAY = todayInBogota()
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
 
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
@@ -360,7 +361,7 @@ function UsuarioForm({
         position: '',
         activo: true,
         ultimoAcceso: '',
-        ingreso: new Date().toISOString().slice(0, 10),
+        ingreso: todayInBogota(),
         farm_name: '',
         nit: '',
         documento: '',
@@ -558,7 +559,7 @@ function InviteForm({
     telefono: '',
     position: '',
     activo: true,
-    ingreso: new Date().toISOString().slice(0, 10),
+    ingreso: todayInBogota(),
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
