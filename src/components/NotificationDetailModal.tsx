@@ -7,41 +7,9 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
+import { getNotificationTitle } from '@/features/notifications/notificationTypes'
 
 // ── titles / icons / routes ───────────────────────────────────────────────────
-
-const TYPE_TITLE: Record<string, string> = {
-  animal_created: 'Animal registrado',
-  animal_updated: 'Animal actualizado',
-  animal_deleted: 'Animal eliminado',
-  supply_created: 'Insumo registrado',
-  supply_updated: 'Insumo actualizado',
-  supply_deleted: 'Insumo eliminado',
-  stock_low: 'Stock bajo',
-  tool_created: 'Herramienta registrada',
-  tool_updated: 'Herramienta actualizada',
-  tool_deleted: 'Herramienta eliminada',
-  batch_created: 'Lote creado',
-  batch_updated: 'Lote actualizado',
-  batch_deleted: 'Lote eliminado',
-  vaccine_created: 'Vacuna registrada',
-  vaccine_updated: 'Vacuna actualizada',
-  vaccine_deleted: 'Vacuna eliminada',
-  csv_import_request: 'Solicitud de importación CSV',
-  csv_import_approved: 'Importación CSV aprobada',
-  csv_import_rejected: 'Importación CSV rechazada',
-  export_request_pending: 'Solicitud de exportación pendiente',
-  export_request_approved: 'Exportación aprobada',
-  export_request_rejected: 'Exportación rechazada',
-  TRIAL_10_DAYS: 'Trial — 10 días restantes',
-  trial_10_days: 'Trial — 10 días restantes',
-  TRIAL_5_DAYS: 'Trial — 5 días restantes',
-  trial_5_days: 'Trial — 5 días restantes',
-  TRIAL_EXPIRED: 'Trial expirado',
-  trial_expired: 'Trial expirado',
-  PLAN_RECOMMENDED: 'Plan recomendado',
-  plan_recommended: 'Plan recomendado',
-}
 
 const MODULE_ROUTE: Record<string, string> = {
   animal_created: '/animales',
@@ -74,7 +42,7 @@ type Fmt = 'currency' | 'date' | 'qty' | 'default'
 type FieldDef = { key: string; label: string; fmt?: Fmt }
 
 // Fields that should absorb the 'unidad' suffix when it exists in metadata
-const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso', 'horas'])
+const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso_kg', 'horas_trabajadas'])
 
 // Fields never shown: already in message, meta-only, or handled separately
 const ALWAYS_EXCLUDE = new Set([
@@ -93,8 +61,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'codigo', label: 'Código' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'raza', label: 'Raza' },
-    { key: 'sexo', label: 'Sexo' },
-    { key: 'peso', label: 'Peso', fmt: 'qty' },
+    { key: 'peso_kg', label: 'Peso', fmt: 'qty' },
     { key: 'estado_salud', label: 'Estado de salud' },
     { key: 'ubicacion', label: 'Ubicación' },
     { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', fmt: 'date' },
@@ -113,14 +80,15 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'codigo', label: 'Código' },
     { key: 'condicion', label: 'Condición' },
     { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
-    { key: 'costos', label: 'Costos', fmt: 'currency' },
+    { key: 'costo_adquisicion', label: 'Costo de adquisición', fmt: 'currency' },
+    { key: 'costo_mantenimiento', label: 'Costo de mantenimiento', fmt: 'currency' },
   ],
   batch: [
     { key: 'codigo_lote', label: 'Código de lote' },
     { key: 'fecha', label: 'Fecha', fmt: 'date' },
     { key: 'tipo_producto', label: 'Tipo de producto' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
-    { key: 'horas', label: 'Horas de trabajo', fmt: 'qty' },
+    { key: 'horas_trabajadas', label: 'Horas de trabajo', fmt: 'qty' },
     { key: 'costo', label: 'Costo', fmt: 'currency' },
     { key: 'precio_venta', label: 'Precio de venta', fmt: 'currency' },
   ],
@@ -131,7 +99,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'fecha_vencimiento', label: 'Fecha de vencimiento', fmt: 'date' },
     { key: 'dosis', label: 'Dosis', fmt: 'qty' },
     { key: 'resultado', label: 'Resultado' },
-    { key: 'costo', label: 'Costo', fmt: 'currency' },
+    { key: 'costo_tratamiento', label: 'Costo', fmt: 'currency' },
   ],
   vaccine_dose: [
     { key: 'vacuna', label: 'Vacuna' },
@@ -420,7 +388,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
       const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
       return label ? `${label} exportado` : 'CSV exportado'
     }
-    return TYPE_TITLE[notif.type] ?? notif.type
+    return getNotificationTitle(notif.type, notif.titulo)
   }
 
   return (

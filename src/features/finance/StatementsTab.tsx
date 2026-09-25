@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useFinanceStatements } from '@/hooks/useFinance'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
-import { AmountRow, EmptyState, Field, SectionCard, SelectNative, StateMessage } from './ui'
-import type { Statement } from './types'
+import { hasLevel } from './tabs'
+import {
+  AmountRow,
+  CardNote,
+  EmptyState,
+  Field,
+  NotComputedRow,
+  SectionCard,
+  SelectNative,
+  StateMessage,
+} from './ui'
+import type { FinancePlanLevel, Statement } from './types'
 
 const PERIOD_TYPE_LABELS: Record<Statement['periodType'], string> = {
   mensual: 'Mensual',
@@ -11,8 +21,26 @@ const PERIOD_TYPE_LABELS: Record<Statement['periodType'], string> = {
   personalizado: 'Personalizado',
 }
 
-function StatementDetail({ statement }: { statement: Statement }) {
+const PLAN_NAMES: Record<FinancePlanLevel, string> = {
+  semilla: 'Semilla',
+  profesional: 'Profesional',
+  enterprise: 'Enterprise',
+}
+
+function StatementDetail({
+  statement,
+  currentLevel,
+}: {
+  statement: Statement
+  currentLevel?: FinancePlanLevel
+}) {
   const ingresos = Object.entries(statement.revenueByProduct).sort(([, a], [, b]) => b - a)
+  // A period generated before an upgrade only has the detail of its own plan:
+  // say so, instead of leaving the missing lines to be read as an omission.
+  const olderPlan =
+    currentLevel !== undefined &&
+    statement.planLevel !== currentLevel &&
+    hasLevel(currentLevel, statement.planLevel)
 
   return (
     <div className="space-y-6">
@@ -43,6 +71,11 @@ function StatementDetail({ statement }: { statement: Statement }) {
       )}
 
       <SectionCard title="Gastos del período">
+        {olderPlan && (
+          <CardNote>
+            {`Este período se generó con el plan ${PLAN_NAMES[statement.planLevel] ?? statement.planLevel}: solo incluye el detalle de gastos que ese plan calculaba.`}
+          </CardNote>
+        )}
         <div className="divide-y divide-border">
           <AmountRow label="Salud animal" value={fmtMoney(statement.healthExpenses)} />
           {statement.supplyExpenses !== null && (
@@ -57,12 +90,9 @@ function StatementDetail({ statement }: { statement: Statement }) {
               value={fmtMoney(statement.toolExpenses)}
             />
           )}
-          {statement.fixedCosts !== null && (
-            <AmountRow label="Costos fijos" value={fmtMoney(statement.fixedCosts)} />
-          )}
-          {statement.variableCosts !== null && (
-            <AmountRow label="Costos variables" value={fmtMoney(statement.variableCosts)} />
-          )}
+          {/* Always 0 in the backend for now, so flagged rather than shown. */}
+          {statement.fixedCosts !== null && <NotComputedRow label="Costos fijos" />}
+          {statement.variableCosts !== null && <NotComputedRow label="Costos variables" />}
           {statement.lossTotal !== null && (
             <AmountRow
               label="Pérdidas"
@@ -86,7 +116,12 @@ function StatementDetail({ statement }: { statement: Statement }) {
   )
 }
 
-export function StatementsTab() {
+/**
+ * `planLevel` is the tenant's current level, from the summary. It is only used
+ * to explain rows generated on a lower plan; which lines a row carries comes
+ * from the row itself (see `statementFromBackend`).
+ */
+export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = {}) {
   const { statements, loading, error } = useFinanceStatements()
   const [selectedId, setSelectedId] = useState('')
 
@@ -125,7 +160,7 @@ export function StatementsTab() {
           />
         </Field>
       </div>
-      <StatementDetail statement={selected} />
+      <StatementDetail statement={selected} currentLevel={planLevel} />
     </div>
   )
 }
