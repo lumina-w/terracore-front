@@ -3,8 +3,10 @@ import { X, FileDown, CheckCircle2 } from 'lucide-react'
 import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
 
+// One entry per module `backend/exports/views.py` accepts in `_VALID_MODULES`.
 const MODULE_LABEL: Record<string, string> = {
   animales: 'Animales',
+  cultivos: 'Cultivos',
   insumos: 'Insumos',
   herramientas: 'Herramientas',
   produccion: 'Producción',
