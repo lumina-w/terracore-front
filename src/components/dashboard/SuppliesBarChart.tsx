@@ -12,7 +12,9 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { useActiveFacility } from '@/context/facility-context'
+import { withFacility } from '@/features/facilities/facilitiesService'
 import type { LoteProd } from '@/features/produccion/types'
 
 function dateToday(): string {
@@ -29,6 +31,21 @@ interface BarEntry {
   label: string
   quantity: number
   unit?: string
+}
+
+interface RawBatch {
+  id: string
+  batch_code: string
+  date: string
+  supplies_used: { name: string; quantity: number; unit: string }[]
+  product_type: string
+  quantity: string
+  unit: string
+  responsible: string
+  hours_worked: string | null
+  cost: string | null
+  notes: string
+  sale_price?: string | null
 }
 
 const BAR_COLORS = [
@@ -99,6 +116,7 @@ function BarTooltip({
 }
 
 export function SuppliesBarChart() {
+  const { facilityId } = useActiveFacility()
   const [statsData, setStatsData] = useState<BarEntry[] | null>(null)
   const [lotes, setLotes] = useState<LoteProd[]>([])
   const [selectedLote, setSelectedLote] = useState<string>('todos')
@@ -121,15 +139,26 @@ export function SuppliesBarChart() {
   }, [open])
 
   useEffect(() => {
+    setLoading(true)
+    setError(false)
+    setSelectedLote('todos')
+    // Both sources follow the active facility, or neither would: a chart that
+    // silently mixed a scoped stat with an unscoped one would misreport the
+    // consumo total for the sede on screen. `supplies/stats/` ignores
+    // `?facility=` until the Inventario (back) task lands it; DRF drops
+    // unknown query params, so this stays a harmless no-op until then.
     Promise.all([
-      fetchWithAuth('/api/v1/inventory/supplies/stats/').then((r) =>
+      fetchWithAuth(withFacility('/api/v1/inventory/supplies/stats/', facilityId)).then((r) =>
         r.ok ? r.json() : Promise.reject(),
       ),
-      fetchWithAuth(
-        `/api/v1/production/batches/?date__gte=${dateMonthAgo()}&date__lte=${dateToday()}`,
-      ).then((r) => (r.ok ? r.json() : Promise.reject())),
+      fetchAllPages<RawBatch>(
+        withFacility(
+          `/api/v1/production/batches/?date__gte=${dateMonthAgo()}&date__lte=${dateToday()}`,
+          facilityId,
+        ),
+      ),
     ])
-      .then(([stats, batchesRaw]) => {
+      .then(([stats, raw]) => {
         const formatted: BarEntry[] = (stats.categories as string[]).map(
           (cat: string, idx: number) => ({
             label: cat,
@@ -138,41 +167,25 @@ export function SuppliesBarChart() {
         )
         setStatsData(formatted)
 
-        const raw = batchesRaw.results ?? batchesRaw
-        const mapped: LoteProd[] = raw.map(
-          (b: {
-            id: string
-            batch_code: string
-            date: string
-            supplies_used: { name: string; quantity: number; unit: string }[]
-            product_type: string
-            quantity: string
-            unit: string
-            responsible: string
-            hours_worked: string | null
-            cost: string | null
-            notes: string
-            sale_price?: string | null
-          }) => ({
-            _uuid: b.id,
-            id: b.batch_code,
-            fecha: b.date,
-            producto: b.product_type,
-            cantidad: Number(b.quantity ?? 0),
-            unidad: b.unit,
-            suppliesUsed: b.supplies_used ?? [],
-            responsable: b.responsible,
-            horas: b.hours_worked != null ? Number(b.hours_worked) : null,
-            costo: b.cost != null ? Number(b.cost) : null,
-            notas: b.notes,
-            sale_price: b.sale_price != null ? Number(b.sale_price) : null,
-          }),
-        )
+        const mapped: LoteProd[] = raw.map((b) => ({
+          _uuid: b.id,
+          id: b.batch_code,
+          fecha: b.date,
+          producto: b.product_type,
+          cantidad: Number(b.quantity ?? 0),
+          unidad: b.unit,
+          suppliesUsed: b.supplies_used ?? [],
+          responsable: b.responsible,
+          horas: b.hours_worked != null ? Number(b.hours_worked) : null,
+          costo: b.cost != null ? Number(b.cost) : null,
+          notas: b.notes,
+          sale_price: b.sale_price != null ? Number(b.sale_price) : null,
+        }))
         setLotes(mapped.sort((a, b) => a.id.localeCompare(b.id)))
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false))
-  }, [])
+  }, [facilityId])
 
   const chartData: BarEntry[] = (() => {
     if (selectedLote === 'todos') return statsData ?? []
