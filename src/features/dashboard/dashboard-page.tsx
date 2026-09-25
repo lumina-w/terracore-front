@@ -560,14 +560,19 @@ export function DashboardPage() {
   }
 
   const animalesActivos = animals.filter((a) => a.health_status !== 'fallecido').length
-  const stockCritico = supplies.filter((s) => Number(s.quantity) <= Number(s.min_quantity)).length
+  // Matches the backend's own critical-stock rule (back/dashboard/services.py:
+  // `quantity__lt=F("min_quantity")`), strictly less than, not less-or-equal.
+  const stockCritico = supplies.filter((s) => Number(s.quantity) < Number(s.min_quantity)).length
 
   const kpiCards = [
     {
       key: 'animales',
       label: 'Animales activos',
       value: String(animalesActivos || (metrics?.animals_active ?? '—')),
-      sub: 'con buena salud',
+      sub:
+        metrics?.animals_this_month && metrics.animals_this_month > 0
+          ? `+${metrics.animals_this_month} este mes`
+          : 'con buena salud',
       icon: 'beef',
       iconColor: 'text-primary',
       iconBg: 'bg-primary-50',
@@ -623,6 +628,11 @@ export function DashboardPage() {
       animalCodigo: animalById[v.animal]?.code ?? v.animal,
       fecha: formatDateES(v.expires_at),
     }))
+  // Totals from the backend, not the capped-at-6 `vacunas` list above: an
+  // expired vaccine never shows up there at all (only `is_due_soon` ones do),
+  // and the list can hide how many due-soon records exist past the cap.
+  const vaccinesExpired = metrics?.vaccines_expired ?? 0
+  const vaccinesDueSoon = metrics?.vaccines_due_soon ?? 0
 
   const stockBajo = supplies
     .filter((s) => {
@@ -955,7 +965,21 @@ export function DashboardPage() {
           {/* Próximas vacunas */}
           <SectionCard
             title="Próximas vacunas"
-            action={<TextAction onClick={() => navigate('/salud-animal')}>Ver detalles</TextAction>}
+            action={
+              <div className="flex items-center gap-2">
+                {vaccinesExpired > 0 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold bg-destructive-100 text-destructive-900">
+                    {vaccinesExpired} vencida{vaccinesExpired === 1 ? '' : 's'}
+                  </span>
+                )}
+                {vaccinesDueSoon > 0 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold bg-info-100 text-info-foreground">
+                    {vaccinesDueSoon} por vencer
+                  </span>
+                )}
+                <TextAction onClick={() => navigate('/salud-animal')}>Ver detalles</TextAction>
+              </div>
+            }
           >
             <ul className="divide-y divide-border">
               {vacunas.length === 0 ? (
