@@ -67,6 +67,35 @@ export function AmountRow({
   )
 }
 
+/**
+ * A line the backend returns but does not compute yet: it always arrives as 0,
+ * so rendering the amount would read as a real $0. The label stays, so the
+ * structure of the statement is visible, and the value says why it is empty.
+ */
+export function NotComputedRow({ label }: { label: string }) {
+  return (
+    <div className="flex items-center justify-between px-5 py-3">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span
+        className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+        title="Todavía no se calcula: no se suma en los totales."
+      >
+        En desarrollo
+      </span>
+    </div>
+  )
+}
+
+/** Short explanatory note inside a card, above its rows or table. */
+export function CardNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 border-b border-border bg-muted px-5 py-2.5 text-xs text-muted-foreground">
+      <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
 export function EmptyState({ icon, message }: { icon: string; message: string }) {
   return (
     <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">

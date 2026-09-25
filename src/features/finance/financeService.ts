@@ -18,6 +18,7 @@ import type {
   SupplierDraft,
 } from './types'
 import { throwApiError } from '@/lib/apiError'
+import { hasLevel } from './tabs'
 
 const BASE = '/api/v1/finance'
 
@@ -48,7 +49,16 @@ export async function getSummary(facilityId: string | null = null): Promise<Fina
 
 // ── Statements (read only) ────────────────────────────────────────────────────
 
+/**
+ * A line counts only if the row itself was generated at a plan level that
+ * computes it. Rows from before an upgrade store those lines as 0 without ever
+ * computing them, and older backends still send them, trimmed by the current
+ * plan instead of the row's: reading them as `null` keeps a $0 that was never
+ * calculated off the screen, whichever backend answers.
+ */
 export function statementFromBackend(b: BackendStatement): Statement {
+  const pro = hasLevel(b.plan_level, 'profesional')
+  const enterprise = hasLevel(b.plan_level, 'enterprise')
   return {
     id: b.id,
     periodStart: b.period_start,
@@ -64,12 +74,12 @@ export function statementFromBackend(b: BackendStatement): Statement {
     toolsValue: num(b.tools_value),
     livestockValue: num(b.livestock_value),
     estimatedEquity: num(b.estimated_equity),
-    supplyExpenses: optNum(b.supply_expenses),
-    productionCosts: optNum(b.production_costs),
-    toolExpenses: optNum(b.tool_expenses),
-    fixedCosts: optNum(b.fixed_costs),
-    variableCosts: optNum(b.variable_costs),
-    lossTotal: optNum(b.loss_total),
+    supplyExpenses: pro ? optNum(b.supply_expenses) : null,
+    productionCosts: pro ? optNum(b.production_costs) : null,
+    toolExpenses: pro ? optNum(b.tool_expenses) : null,
+    fixedCosts: enterprise ? optNum(b.fixed_costs) : null,
+    variableCosts: enterprise ? optNum(b.variable_costs) : null,
+    lossTotal: enterprise ? optNum(b.loss_total) : null,
     isClosed: Boolean(b.is_closed),
     generatedAt: b.generated_at,
   }
