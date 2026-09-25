@@ -81,6 +81,8 @@ interface OutboxEntry {
 interface SyncMeta {
   id: string
   last_sync: string | null
+  /** Only on the `owner` row: `<tenant_id>:<user_id>` of the data stored here. */
+  owner?: string | null
 }
 
 class TerraCoreDexie extends Dexie {
