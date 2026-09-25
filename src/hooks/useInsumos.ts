@@ -4,7 +4,8 @@ import type { Insumo, BackendSupply } from '@/features/insumos/types'
 import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
-import { offlineMutation } from '@/lib/offlineMutation'
+import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
+import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
@@ -37,6 +38,7 @@ export function useInsumos() {
     const scope = facilityId ? { facility: facilityId } : {}
 
     if (isOnline) {
+      let created = false
       try {
         // Original pattern: create with qty=0, then adjust stock
         const createRes = await fetchWithAuth('/api/v1/inventory/supplies/', {
@@ -44,7 +46,8 @@ export function useInsumos() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...toBackend({ ...i, cantidad: 0 }), ...scope }),
         })
-        if (!createRes.ok) throw new Error(String(createRes.status))
+        if (!createRes.ok) await throwApiError(createRes)
+        created = true
         const serverRecord = await createRes.json()
         await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now })
 
@@ -59,8 +62,11 @@ export function useInsumos() {
           await db.supplies.update(serverRecord.id, { quantity: i.cantidad })
         }
         return
-      } catch {
-        /* fall through */
+      } catch (e) {
+        // Only a create that never reached the server falls through to the
+        // outbox. A rejection, or a failure after the server already saved the
+        // supply, is shown: queuing it would replay it through /sync/.
+        if (created || !isNetworkError(e)) throw e
       }
     }
 
@@ -115,10 +121,10 @@ export function useInsumos() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
       })
-      if (res.ok) {
-        await db.supplies.bulkDelete(uuids)
-        return
-      }
+      // The server answered: a rejection is shown, never queued for /sync/.
+      if (!res.ok) await throwApiError(res)
+      await db.supplies.bulkDelete(uuids)
+      return
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {
@@ -166,8 +172,9 @@ export function useInsumos() {
         // Optimistically update Dexie with computed quantity
         await db.supplies.update(uuid, { quantity: newQty })
         return
-      } catch {
-        /* fall through to offline path */
+      } catch (e) {
+        // Only a network failure falls through to the offline path.
+        if (!isNetworkError(e)) throw e
       }
     }
 
