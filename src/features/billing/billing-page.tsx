@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
-import { CardForm } from '@/components/billing/CardForm'
+import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
 import { Icon } from '@/components/ui/icon'
-import { Button } from '@/components/ui/button'
 import { CancelSubscriptionSection } from '@/components/billing/CancelSubscriptionSection'
 import { cn } from '@/lib/utils'
 import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 import { useRole } from '@/hooks/useRole'
+import { PLAN_COLOR, STATUS_LABEL, STATUS_COLOR, PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
 import {
   OPERATION_TYPES,
   OPERATION_TYPE_HINT,
@@ -27,38 +27,6 @@ function fmtCOP(amount: number): string {
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
-
-const PLAN_COLOR: Record<string, string> = {
-  SEMILLA: 'bg-muted text-muted-foreground border-border',
-  PROFESIONAL: 'bg-primary-100 text-primary-800 border-primary-200',
-  ENTERPRISE: 'bg-accent-100 text-accent-700 border-accent-200',
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  trial: 'En prueba',
-  active: 'Activo',
-  past_due: 'Pago pendiente',
-  cancelled: 'Cancelado',
-}
-
-const STATUS_COLOR: Record<string, string> = {
-  trial: 'bg-amber-100 text-amber-800 border-amber-200',
-  active: 'bg-green-100 text-green-800 border-green-200',
-  past_due: 'bg-red-100 text-red-800 border-red-200',
-  cancelled: 'bg-muted text-muted-foreground border-border',
-}
-
-const PAYMENT_LABEL: Record<string, string> = {
-  approved: 'Aprobado',
-  declined: 'Rechazado',
-  pending: 'Pendiente',
-}
-
-const PAYMENT_COLOR: Record<string, string> = {
-  approved: 'bg-green-100 text-green-800 border-green-200',
-  declined: 'bg-red-100 text-red-800 border-red-200',
-  pending: 'bg-amber-100 text-amber-800 border-amber-200',
-}
 
 function Badge({
   label,
@@ -82,40 +50,7 @@ function Badge({
   )
 }
 
-function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-120 md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-          <h2 className="text-base font-semibold text-foreground">Método de pago</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            <Icon name="x" size={18} />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <CardForm
-            onSuccess={() => {
-              onClose()
-              onSuccess()
-            }}
-            onCancel={onClose}
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function PaymentRow({ payment }: { payment: Payment }) {
+export function PaymentRow({ payment }: { payment: Payment }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3 border-b border-border last:border-0">
       <div className="flex items-center gap-3 min-w-0">
@@ -123,7 +58,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
           <Icon name="receipt" size={14} className="text-muted-foreground" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">{fmtCOP(payment.amount)}</p>
+          <p className="text-sm font-medium text-foreground">{fmtCOP(payment.amount_cop)}</p>
           <p className="text-xs text-muted-foreground">{fmtDate(payment.created_at)}</p>
         </div>
       </div>
@@ -220,7 +155,6 @@ function OperationTypeSection({
 
 export function BillingPage() {
   const { data, loading, refetch, updateOperationType } = useBilling()
-  const [showCardModal, setShowCardModal] = useState(false)
 
   if (loading)
     return (
@@ -289,46 +223,7 @@ export function BillingPage() {
             <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
 
             {/* ── Payment Method ───────────────────────────────────────── */}
-            <section className="bg-card border border-border rounded-xl p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-foreground">Método de pago</h2>
-              {data.has_payment_method ? (
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center">
-                      <Icon name="credit-card" size={16} className="text-muted-foreground" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        •••• •••• •••• {data.last_four}
-                      </p>
-                      {data.card_brand && (
-                        <p className="text-xs text-muted-foreground capitalize">
-                          {data.card_brand.toLowerCase()}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <Button variant="secondary" size="md" onClick={() => setShowCardModal(true)}>
-                    Actualizar tarjeta
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                    <Icon name="triangle-alert" size={14} className="shrink-0" />
-                    No tienes un método de pago registrado.
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => setShowCardModal(true)}
-                    iconLeft={<Icon name="plus" size={15} />}
-                  >
-                    Agregar tarjeta
-                  </Button>
-                </div>
-              )}
-            </section>
+            <PaymentMethodSection status={data} onChange={refetch} />
 
             {/* ── Payment History ──────────────────────────────────────── */}
             <section className="bg-card border border-border rounded-xl p-5">
@@ -349,10 +244,6 @@ export function BillingPage() {
           </div>
         )}
       </div>
-
-      {showCardModal && (
-        <CardModal onClose={() => setShowCardModal(false)} onSuccess={() => refetch()} />
-      )}
     </AppLayout>
   )
 }
