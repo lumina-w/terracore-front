@@ -39,6 +39,22 @@ repo-level ones regardless of any environment pin, so the pin only cost an
 outage. Don't re-add it without first fixing or confirming that rule in
 Settings → Environments → production.
 
+## CI runner: ephemeral `[self-hosted, build, lumina-w]`
+
+CI and automation jobs run on ephemeral JIT runners of the `lumina-w` org on the build VPS
+(VPS A). One listener (`gha-listener-lumina-w.service`, system user `gha-runner`, rootless
+Docker) registers a single-use runner per job inside a `--rm` container with no volumes, no
+host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: jobs from every
+repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
+through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
+
+| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
+|---|---|---|
+| `ci.yml` → `lint-build-test`, `gitleaks`; `cd-*.yml` → `lint-build-test`; `security.yml`; `codeql.yml`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml` | `ci.yml` → `docker-build`; `cd-*.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
+
+A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
+`container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
+
 ## Git flow
 
 <!-- shared-git-flow:start -->
