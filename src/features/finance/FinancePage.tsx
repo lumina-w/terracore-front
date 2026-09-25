@@ -116,7 +116,7 @@ export function FinancePage() {
         </div>
 
         {activeTab === 'resumen' && <SummaryTab summary={summary} />}
-        {activeTab === 'historico' && <StatementsTab />}
+        {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
         {activeTab === 'rentabilidad' && <LoteCostsTab />}
         {activeTab === 'proveedores' && <SuppliersTab />}
         {activeTab === 'compras' && <PurchasesTab />}
