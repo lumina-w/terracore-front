@@ -3,9 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useActiveFacility } from '@/context/facility-context'
 import { db } from '@/lib/db'
 import { useLosses } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
+import { FacilityField } from './FacilityField'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
   ConfirmDialog,
@@ -31,10 +33,12 @@ const CAUSE_LABELS: Record<LossCause, string> = {
   otro: 'Otro',
 }
 
-function emptyDraft(): LossDraft {
+function emptyDraft(facilityId: string | null): LossDraft {
   return {
     cause: 'enfermedad',
-    facility: null,
+    // Starts on the facility active in the header; the form lets the user pick
+    // another. null (consolidated view) leaves the loss unassigned.
+    facility: facilityId,
     description: '',
     estimatedValue: 0,
     occurredAt: todayISO(),
@@ -165,6 +169,12 @@ function LossForm({
             onChange={(e) => set('estimatedValue', Number(e.target.value))}
           />
         </Field>
+        <FacilityField
+          id="loss-facility"
+          value={draft.facility}
+          initial={initial.facility}
+          onChange={(v) => set('facility', v)}
+        />
         <Field id="loss-quantity" label="Cantidad" optional>
           <input
             id="loss-quantity"
@@ -229,6 +239,7 @@ function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof 
 export function LossesTab() {
   const { losses, loading, error, create, update, remove } = useLosses()
   const { canWrite, canDelete } = useRole()
+  const { facilityId } = useActiveFacility()
   const links = useLinkOptions()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<LossRecord | null>(null)
@@ -329,7 +340,7 @@ export function LossesTab() {
 
       {creating && (
         <LossForm
-          initial={emptyDraft()}
+          initial={emptyDraft(facilityId)}
           title="Nueva pérdida"
           onClose={() => setCreating(false)}
           onSave={create}

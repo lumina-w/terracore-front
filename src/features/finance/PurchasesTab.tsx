@@ -3,9 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useActiveFacility } from '@/context/facility-context'
 import { db } from '@/lib/db'
 import { usePurchases, useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
+import { FacilityField } from './FacilityField'
 import { purchaseItemsTotal } from './financeService'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
@@ -45,12 +47,12 @@ const EMPTY_ITEM: PurchaseItem = {
   subtotal: 0,
 }
 
-function emptyDraft(): PurchaseDraft {
+function emptyDraft(facilityId: string | null): PurchaseDraft {
   return {
     supplier: '',
-    // The hook stamps the active facility on create; null keeps the purchase
-    // consolidated when nothing is selected.
-    facility: null,
+    // Starts on the facility active in the header; the form lets the user pick
+    // another. null (consolidated view) leaves the purchase unassigned.
+    facility: facilityId,
     date: todayISO(),
     invoiceNumber: '',
     status: 'pendiente',
@@ -198,6 +200,12 @@ function PurchaseForm({
             options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
           />
         </Field>
+        <FacilityField
+          id="purchase-facility"
+          value={draft.facility}
+          initial={initial.facility}
+          onChange={(v) => set('facility', v)}
+        />
       </div>
 
       <div>
@@ -304,6 +312,7 @@ export function PurchasesTab() {
   const { purchases, loading, error, create, update, remove } = usePurchases()
   const { suppliers, loading: suppliersLoading } = useSuppliers()
   const { canWrite, canDelete } = useRole()
+  const { facilityId } = useActiveFacility()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
@@ -409,7 +418,7 @@ export function PurchasesTab() {
 
       {creating && (
         <PurchaseForm
-          initial={emptyDraft()}
+          initial={emptyDraft(facilityId)}
           title="Nueva compra"
           suppliers={suppliers}
           onClose={() => setCreating(false)}
