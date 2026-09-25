@@ -64,9 +64,11 @@ export function useModuleAccess(): ModuleAccess {
     // entitled to it. The backend agrees (IsProfessionalOrEnterprise on the
     // export endpoints), so this only stops the button from reaching a 403.
     csvExport: isProfOrEnterprise,
-    // Multiple facilities and per-user facility permissions are sold as a
-    // Profesional feature, so the whole module is hidden below that plan.
-    facilities: isProfOrEnterprise,
+    // Sedes has no plan gate on the backend (`back/facilities/views.py`):
+    // Semilla is entitled to 1 facility, Profesional to 5, Enterprise to no
+    // cap. The module stays open at every plan; `FACILITY_LIMIT` in
+    // `lib/plan.ts` is what actually varies, on the "Nueva sede" button.
+    facilities: true,
     csvImport: true,
   }
 }

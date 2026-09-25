@@ -30,44 +30,28 @@ describe('useModuleAccess', () => {
     expect(result.current.finance).toBe(true)
   })
 
-  it('test_module_access_semilla: facilities=false', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'SEMILLA' })
-    const { result } = renderHook(() => useModuleAccess())
-    expect(result.current.facilities).toBe(false)
+  // Sedes has no plan gate on the backend (FACILITY_LIMITS in
+  // back/facilities/views.py sells every plan at least one facility), so
+  // facilities is always true, unlike tools and csvExport below. What the
+  // plan still decides is the count cap, in FACILITY_LIMIT (lib/plan.ts),
+  // covered by plan.test.ts and facilitiesPage.test.tsx, not here.
+  it('facilities: true on every plan, including semilla', () => {
+    for (const plan of [
+      'SEMILLA',
+      'TRIAL',
+      'PROFESIONAL',
+      'ENTERPRISE',
+      'profesional',
+      'semilla',
+    ]) {
+      vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan })
+      expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
+    }
   })
 
-  it('facilities: true on profesional and enterprise', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'PROFESIONAL' })
-    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
-
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'ENTERPRISE' })
-    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
-  })
-
-  it('facilities: matches the lowercase plan the API actually returns', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional' })
-    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
-
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla' })
-    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(false)
-  })
-
-  it('facilities: true during the trial of profesional, the plan being tried decides', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'profesional', is_trial: true })
-    const { result } = renderHook(() => useModuleAccess())
-    expect(result.current.facilities).toBe(true)
-  })
-
-  it('facilities: false during the trial of semilla, because semilla lacks it', () => {
+  it('facilities: true whatever plan is under trial, semilla included', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'semilla', is_trial: true })
-    const { result } = renderHook(() => useModuleAccess())
-    expect(result.current.facilities).toBe(false)
-  })
-
-  it('TRIAL plan: facilities=false', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, plan: 'TRIAL' })
-    const { result } = renderHook(() => useModuleAccess())
-    expect(result.current.facilities).toBe(false)
+    expect(renderHook(() => useModuleAccess()).result.current.facilities).toBe(true)
   })
 
   it('finance and csvImport are open to every plan', () => {
