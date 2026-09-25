@@ -13,7 +13,7 @@ permissions:
 jobs:
   lint-build-test:
     name: Lint, build & test (release)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build, lumina-w]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
