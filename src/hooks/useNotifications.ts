@@ -4,6 +4,7 @@ import { fetchWithAuth } from '@/services/auth'
 export type AppNotification = {
   id: string
   type: string
+  titulo?: string
   message: string
   read: boolean
   created_at: string
