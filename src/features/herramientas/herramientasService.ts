@@ -1,5 +1,5 @@
 import type { BackendTool, Herramienta } from './types'
-import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/inventory/tools'
@@ -42,11 +42,6 @@ export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
     purchase_cost: h.purchase_cost ?? null,
     maintenance_cost: h.maintenance_cost ?? null,
   }
-}
-
-export async function getHerramientas(): Promise<Herramienta[]> {
-  const raw = await fetchAllPages<BackendTool>(`${BASE}/`)
-  return raw.map(fromBackend)
 }
 
 export async function createHerramienta(h: Herramienta): Promise<Herramienta> {

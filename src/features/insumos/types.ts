@@ -26,6 +26,13 @@ export interface BackendSupply {
 
 export interface BackendStockMovement {
   id: string
+  /** Supply uuid and a few of its fields. Absent on backends that predate them. */
+  supply?: string
+  supply_name?: string
+  supply_code?: string
+  supply_unit?: string
+  /** The supply's current stock, not the stock after this movement. */
+  supply_quantity?: string
   tipo: 'entrada' | 'salida'
   cantidad: string
   cantidad_anterior: string
