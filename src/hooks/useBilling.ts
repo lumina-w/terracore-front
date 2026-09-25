@@ -2,13 +2,17 @@ import { useState, useEffect, useCallback } from 'react'
 import { fetchWithAuth } from '@/services/auth'
 import { TENANT_STATUS_CHANGED, type OperationType } from '@/lib/operation'
 
+// Shape of `back/billing/serializers.py::PaymentSerializer` — the backend
+// never sent `{amount, currency, reference}`; that was never a real response.
 export type Payment = {
   id: string
-  amount: number
-  currency: string
-  status: 'approved' | 'declined' | 'pending'
+  amount_in_cents: number
+  amount_cop: number
+  status: 'pending' | 'approved' | 'declined' | 'error'
+  wompi_reference: string
+  period_start: string
+  period_end: string
   created_at: string
-  reference?: string
 }
 
 export type BillingStatus = {

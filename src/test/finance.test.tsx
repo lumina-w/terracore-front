@@ -117,6 +117,30 @@ describe('SummaryTab plan gating', () => {
     expect(screen.getByText('Pérdidas')).toBeInTheDocument()
   })
 
+  it('flags fixed and variable costs as not computed instead of showing $0', () => {
+    render(
+      <SummaryTab
+        summary={{
+          ...BASE_SUMMARY,
+          plan_level: 'enterprise',
+          gastos: GASTOS,
+          costos_fijos: 0,
+          costos_variables: 0,
+          perdidas: 80_000,
+        }}
+      />,
+    )
+    const fixed = screen.getByText('Costos fijos').parentElement!
+    const variable = screen.getByText('Costos variables').parentElement!
+    expect(fixed).toHaveTextContent('En desarrollo')
+    expect(variable).toHaveTextContent('En desarrollo')
+    expect(fixed).not.toHaveTextContent('$')
+    expect(variable).not.toHaveTextContent('$')
+    expect(screen.getByText(/costos fijos y variables están en desarrollo/)).toBeInTheDocument()
+    // Losses are real data and keep their amount.
+    expect(screen.getByText('Pérdidas').parentElement).toHaveTextContent('80.000')
+  })
+
   it('shows the total patrimonio the backend computed, not a client-side sum', () => {
     render(<SummaryTab summary={{ ...BASE_SUMMARY, patrimonio_estimado: 123_456 }} />)
     expect(screen.getByText(/123\.456/)).toBeInTheDocument()
@@ -156,6 +180,40 @@ describe('statementFromBackend', () => {
     expect(stmt.revenueByProduct).toEqual({ leche: 500_000 })
     expect(stmt.supplyExpenses).toBeNull()
     expect(stmt.fixedCosts).toBeNull()
+    expect(stmt.lossTotal).toBeNull()
+  })
+
+  it('drops lines the row never computed, even if an older backend sends them', () => {
+    // Before the backend trimmed by the row's plan_level, a semilla row read by
+    // an enterprise tenant arrived with every line at 0.
+    const stmt = statementFromBackend({
+      ...SEMILLA_STATEMENT,
+      supply_expenses: '0.00',
+      production_costs: '0.00',
+      tool_expenses: '0.00',
+      fixed_costs: '0.00',
+      variable_costs: '0.00',
+      loss_total: '0.00',
+    })
+    expect(stmt.supplyExpenses).toBeNull()
+    expect(stmt.productionCosts).toBeNull()
+    expect(stmt.toolExpenses).toBeNull()
+    expect(stmt.fixedCosts).toBeNull()
+    expect(stmt.variableCosts).toBeNull()
+    expect(stmt.lossTotal).toBeNull()
+  })
+
+  it('keeps the profesional lines of a profesional row and drops the enterprise ones', () => {
+    const stmt = statementFromBackend({
+      ...SEMILLA_STATEMENT,
+      plan_level: 'profesional',
+      supply_expenses: '200000.00',
+      production_costs: '0.00',
+      tool_expenses: '0.00',
+      loss_total: '0.00',
+    })
+    expect(stmt.supplyExpenses).toBe(200_000)
+    expect(stmt.productionCosts).toBe(0)
     expect(stmt.lossTotal).toBeNull()
   })
 
