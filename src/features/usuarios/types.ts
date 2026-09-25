@@ -2,9 +2,11 @@ export type BackendUser = {
   id: string
   code: string
   full_name: string
-  email: string
   role: 'admin' | 'operator' | 'readonly'
-  phone: string
+  // Only admins get the contact fields and dates from GET auth/users/; the
+  // reduced directory other roles receive leaves them out.
+  email?: string
+  phone?: string
   position?: string
   documento?: string
   company_direction?: string
@@ -12,8 +14,8 @@ export type BackendUser = {
   nit?: string
   avatar?: string | null
   is_active: boolean
-  date_joined: string
-  last_login: string | null
+  date_joined?: string
+  last_login?: string | null
   must_change_password?: boolean
 }
 
