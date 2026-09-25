@@ -1,5 +1,6 @@
 import type { BackendBatch, LoteProd } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/production/batches'
 
@@ -74,20 +75,6 @@ export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
     notes: l.notas || '',
     sale_price: l.sale_price != null ? String(l.sale_price) : null,
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 export async function getLotes(): Promise<LoteProd[]> {

@@ -1,5 +1,6 @@
 import type { Facility, FacilityDraft, FacilityPermission } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { toApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/facilities'
 
@@ -40,19 +41,9 @@ function isLimitBody(body: unknown): body is ConstructorParameters<typeof Facili
 }
 
 async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (response.status === 400 && isLimitBody(body)) throw new FacilityLimitError(body)
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch (e) {
-    if (e instanceof FacilityLimitError) throw e
-    /* fall back to the status code */
-  }
-  throw new Error(message)
+  const error = await toApiError(response)
+  if (response.status === 400 && isLimitBody(error.body)) throw new FacilityLimitError(error.body)
+  throw error
 }
 
 /**

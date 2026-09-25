@@ -1,5 +1,6 @@
 import type { BackendAnimal, Animal } from './types'
 import { fetchWithAuth } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/animals'
 
@@ -72,20 +73,6 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     purchase_price: a.purchase_price ?? null,
     note: a.note ?? '',
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    // body no es JSON, usar status
-  }
-  throw new Error(message)
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
