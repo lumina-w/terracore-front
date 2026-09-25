@@ -35,6 +35,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 function getCurrentUserUuid(): string {
@@ -91,10 +92,9 @@ type ModalState =
   | { kind: 'bulk-delete' }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const TODAY = (() => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-})()
+// Colombia's day, not the browser's: it caps the batch date the backend
+// rejects as future against America/Bogota.
+const TODAY = todayInBogota()
 const MONTH_NAMES_ES = [
   'Enero',
   'Febrero',
@@ -1553,7 +1553,7 @@ function LoteForm({
   isAdmin: boolean
   currentUserId: string
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInBogota()
   const [draft, setDraft] = useState<LoteDraft>(() =>
     initial
       ? {

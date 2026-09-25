@@ -20,3 +20,26 @@ export function fmtLongDate(iso: string | null | undefined): string {
     year: 'numeric',
   }).format(value)
 }
+
+const BOGOTA_DAY = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Bogota',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/**
+ * Today as `YYYY-MM-DD` in Colombia, whatever time zone the browser is in.
+ *
+ * The backend rejects a future date against its own "today": `date.today()` in
+ * `core/validators.py`, which Django evaluates in `TIME_ZONE = "America/Bogota"`
+ * (`config/settings/base.py`). `new Date().toISOString()` is the UTC day
+ * instead, one day ahead from 19:00 to 24:00 in Colombia: a form prefilled or
+ * capped with it offers a date the backend answers as future.
+ */
+export function todayInBogota(now: Date = new Date()): string {
+  const parts = BOGOTA_DAY.formatToParts(now)
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}

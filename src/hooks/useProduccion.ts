@@ -5,6 +5,7 @@ import { fromBackend, toBackend } from '@/features/produccion/produccionService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
+import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
@@ -89,10 +90,10 @@ export function useProduccion() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
       })
-      if (res.ok) {
-        await db.production_batches.bulkDelete(uuids)
-        return
-      }
+      // The server answered: a rejection is shown, never queued for /sync/.
+      if (!res.ok) await throwApiError(res)
+      await db.production_batches.bulkDelete(uuids)
+      return
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {

@@ -1,22 +1,9 @@
 import type { Crop, CropDraft } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { withFacility } from '@/features/facilities/facilitiesService'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/crops'
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* fall back to the status code */
-  }
-  throw new Error(message)
-}
 
 /**
  * Crops are read straight from the API, not from Dexie: `backend/sync/views.py`

@@ -1,5 +1,6 @@
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
@@ -83,20 +84,6 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     supply_used: v.supply_used ?? null,
     quantity_used: v.quantity_used != null ? String(v.quantity_used) : null,
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {

@@ -1,5 +1,6 @@
 import type { BackendTool, Herramienta } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/inventory/tools'
 
@@ -41,20 +42,6 @@ export function toBackend(h: Partial<Herramienta>): Record<string, unknown> {
     purchase_cost: h.purchase_cost ?? null,
     maintenance_cost: h.maintenance_cost ?? null,
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 export async function getHerramientas(): Promise<Herramienta[]> {

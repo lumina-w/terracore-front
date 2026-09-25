@@ -1,5 +1,6 @@
 import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/inventory/supplies'
 
@@ -61,20 +62,6 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     unit_cost: i.unit_cost ?? null,
     nota: i.nota || '',
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 export async function getInsumos(): Promise<Insumo[]> {

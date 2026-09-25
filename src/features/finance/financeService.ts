@@ -17,6 +17,7 @@ import type {
   Supplier,
   SupplierDraft,
 } from './types'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/finance'
 
@@ -31,20 +32,6 @@ function optNum(v: string | number | null | undefined): number | null {
 
 function mapValues(raw: Record<string, string | number> | undefined): Record<string, number> {
   return Object.fromEntries(Object.entries(raw ?? {}).map(([k, v]) => [k, Number(v)]))
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? String(first[0]) : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 async function readJson<T>(res: Response): Promise<T> {

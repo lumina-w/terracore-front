@@ -1,5 +1,6 @@
 import type { BackendUser, Usuario, UpdateMePayload } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/auth/users'
 
@@ -40,20 +41,6 @@ export function fromBackend(b: BackendUser): Usuario {
     ultimoAcceso: b.last_login ?? '',
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* usar status */
-  }
-  throw new Error(message)
 }
 
 export async function getUsuarios(): Promise<Usuario[]> {

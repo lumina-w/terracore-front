@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import type { Animal } from '@/features/animales/types'
 import { importAnimales, patchAnimalNote, fromBackend } from '@/features/animales/animalesService'
 import { fetchAllPages } from '@/services/auth'
@@ -45,7 +46,7 @@ type ModalState =
   | { kind: 'detail'; row: Animal }
   | { kind: 'bulk-delete' }
 
-const TODAY = new Date().toISOString().split('T')[0]
+const TODAY = todayInBogota()
 const TIPOS = ['Bovino', 'Porcino', 'Ovino', 'Caprino', 'Equino', 'Avícola', 'Otro']
 
 const RAZAS_BY_TIPO: Record<string, string[]> = {
