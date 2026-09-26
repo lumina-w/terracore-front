@@ -260,13 +260,13 @@ you must change the other, or the menu and the routes disagree.
 ### Cultivos is not offline-first
 
 Every other inventory module writes to Dexie and syncs through the outbox.
-Cultivos does not, and it is not an oversight: `backend/sync/views.py` does not
-carry the model, so a local `crops` table would be filled by nothing and drained
-into nothing. It reads straight from `/api/v1/crops/` with `withFacility()`, the
-way `facilities/` and `finance/` do.
+Cultivos does not, and it is not an oversight: the backend sync (`backend/sync/`)
+does not carry the model, so a local `crops` table would be filled by nothing
+and drained into nothing. It reads straight from `/api/v1/crops/` with
+`withFacility()`, the way `facilities/` and `finance/` do.
 
-If crops ever join `_MODELS` on the backend, that is the moment to move it, not
-before.
+If crops ever join the synced models on the backend, that is the moment to move
+it, not before.
 
 ### Styling
 

@@ -21,9 +21,9 @@ export type CreateLoteResult = {
   /** What the backend discounted from each linked supply, in the same request. */
   discounts: SupplyDiscount[]
   /**
-   * True when the batch was queued instead of reaching the server. Its supply
-   * lines keep their `supply_id`, but `POST /sync/` does not discount stock, so
-   * nothing was discounted for it.
+   * True when the batch was queued instead of reaching the server. Nothing was
+   * discounted yet: its supply lines keep their `supply_id`, and `POST /sync/`
+   * discounts them when it creates the batch (or rejects it without stock).
    */
   offline: boolean
 }

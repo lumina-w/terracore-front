@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { clearLocalData } from '@/lib/localData'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
 
@@ -403,4 +404,9 @@ export async function logoutUser(): Promise<void> {
     }).catch(() => {})
   }
   clearTokens()
+  // The offline database holds this tenant's records, the outbox and the
+  // last_sync marker: the next person to log in here must start from nothing.
+  await clearLocalData().catch((err) => {
+    console.error('[TerraCore] could not clear the offline data on logout:', err)
+  })
 }

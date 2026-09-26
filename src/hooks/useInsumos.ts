@@ -84,16 +84,17 @@ export function useInsumos() {
   }
 
   const update = async (i: Insumo) => {
-    // The outbox copy keeps the whole row, quantity included, because the
-    // offline path writes it back to Dexie as is. The PATCH leaves quantity
-    // out: stock only changes through a stock movement.
-    const payload = toBackend(i) as Record<string, unknown>
+    // Neither the PATCH nor the outbox carry quantity: stock only changes
+    // through a stock movement. /sync/ turns a quantity it receives into an
+    // "Ajuste manual" against the server's stock, so a stale local quantity
+    // sent along with an edit would undo someone else's movement. The offline
+    // path merges the edit into the Dexie row, which keeps its quantity.
     const body = toBackendUpdate(i)
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
       record_id: i._uuid,
-      payload: { ...payload, id: i._uuid },
+      payload: { ...body, id: i._uuid },
       apiCall: () =>
         fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
           method: 'PATCH',
@@ -135,12 +136,9 @@ export function useInsumos() {
   }
 
   const patchNote = async (uuid: string, nota: string) => {
-    const supply = await db.supplies.get(uuid)
-    const payload: Record<string, unknown> = {
-      ...((supply as unknown as Record<string, unknown>) ?? {}),
-      nota,
-      id: uuid,
-    }
+    // Only the note: the offline path merges it into the Dexie row, and a
+    // quantity in the outbox would reach /sync/ as a stock adjustment.
+    const payload: Record<string, unknown> = { nota, id: uuid }
     await offlineMutation({
       model: 'supplies',
       operation: 'update',

@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // the server may land there.
 vi.mock('@/lib/outbox', () => ({ addToOutbox: vi.fn() }))
 vi.mock('@/lib/db', () => {
-  const table = () => ({ put: vi.fn(), delete: vi.fn() })
+  const table = () => ({ put: vi.fn(), delete: vi.fn(), get: vi.fn() })
   return {
     db: {
       animals: table(),
