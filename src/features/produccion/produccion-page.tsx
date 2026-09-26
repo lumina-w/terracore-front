@@ -3140,29 +3140,32 @@ function ProduccionContent() {
                       showToast(exportBlockedMessage(exportBlockedBy), 'error')
                       return
                     }
-                    if (!isAdmin) {
+                    const doExport = async () => {
                       setExportBusy(true)
-                      const { approved, id } = await checkExportApproval('produccion')
-                      setExportBusy(false)
-                      if (!approved) {
-                        setShowExportReq(true)
-                        return
+                      try {
+                        downloadFile(
+                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                          rowsToCSV(filtered, userNameOf),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'produccion', filtered.length)
+                      } finally {
+                        setExportBusy(false)
                       }
-                      downloadFile(
-                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                        rowsToCSV(filtered, userNameOf),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'produccion', filtered.length)
-                      if (id) consumeExportApproval(id)
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: skipping it for admins meant an admin's
+                    // export never touched the backend at all (audit 2.13
+                    // follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('produccion')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
                       return
                     }
-                    downloadFile(
-                      `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                      rowsToCSV(filtered, userNameOf),
-                    )
-                    showToast(`Exportadas ${filtered.length} filas a CSV`)
-                    logCsvActivity('exportacion', 'produccion', filtered.length)
+                    await doExport()
+                    if (id) consumeExportApproval(id)
                   }}
                 >
                   <span className="hidden sm:inline">Exportar CSV</span>
