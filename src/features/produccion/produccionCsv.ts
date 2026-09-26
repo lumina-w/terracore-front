@@ -2,6 +2,7 @@ import type { LoteProd, SupplyItem } from './types'
 import type { Usuario } from '@/features/usuarios/types'
 import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
 import { DECIMAL_LIMITS, parseDecimalInput } from './numbers'
+import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 
 /** Columns of the exported CSV. `Lote` is the code the backend assigned. */
 export const EXPORT_HEADERS = [
@@ -21,6 +22,10 @@ export const EXPORT_HEADERS = [
  * code and ignores one sent over REST, so asking for it only made the user
  * invent a value that was thrown away. A file exported from this page still
  * imports, since an extra `Lote` column is read past.
+ *
+ * `Sede` is optional, like `Responsable`, `Insumos` and `Notas`: a blank cell
+ * or a missing column both mean "use the facility on screen", same as
+ * Animales (`resolveFacilityIdCSV`, `animalesService.ts`).
  */
 export const IMPORT_HEADERS = [
   'Fecha',
@@ -31,6 +36,7 @@ export const IMPORT_HEADERS = [
   'Responsable',
   'Horas',
   'Notas',
+  'Sede',
 ]
 
 export const IMPORT_TEMPLATE_ROW = [
@@ -42,6 +48,7 @@ export const IMPORT_TEMPLATE_ROW = [
   'ana@finca.co',
   '4,5',
   'Ordeño matutino',
+  '',
 ]
 
 export function formatSupplies(supplies: SupplyItem[]): string {
@@ -192,8 +199,17 @@ const REQUIRED_COLUMNS: Array<[string, string]> = [
  * Validates the rows of a production CSV (header first) into batches ready for
  * `importLotes`. `responsable` comes out as a user UUID, which is what the
  * backend's `responsible` field takes, or empty when the cell was empty.
+ *
+ * `facilities` resolves an optional "Sede" cell the same way Animales does:
+ * exact, case-insensitive name match. `row.facility` stays `undefined` when
+ * the column is absent or the cell is blank, so the caller (the page) stamps
+ * the active facility, same as a manual create.
  */
-export function parseImportRows(rows: string[][], users: Usuario[]): ParsedImport {
+export function parseImportRows(
+  rows: string[][],
+  users: Usuario[],
+  facilities: { id: string; name: string }[] = [],
+): ParsedImport {
   if (rows.length < 2)
     return { valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] }
 
@@ -251,6 +267,11 @@ export function parseImportRows(rows: string[][], users: Usuario[]): ParsedImpor
     const supplies = parseSuppliesCell(col(r, 'insumos'))
     if (supplies.error) rowErrors.push(supplies.error)
 
+    const sedeRaw = col(r, 'sede')
+    const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
+    if (sedeRaw && facilityId === null)
+      rowErrors.push(`Sede "${sedeRaw}" no coincide con ninguna sede`)
+
     const row: LoteProd = {
       _uuid: '',
       id: '',
@@ -262,6 +283,9 @@ export function parseImportRows(rows: string[][], users: Usuario[]): ParsedImpor
       responsable,
       horas,
       notas: col(r, 'notas'),
+      // Left undefined when the CSV has no "Sede" column or the cell is
+      // blank: the page stamps the active facility, same as Animales.
+      facility: sedeRaw ? (facilityId ?? undefined) : undefined,
     }
 
     if (rowErrors.length > 0)

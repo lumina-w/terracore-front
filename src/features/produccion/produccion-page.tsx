@@ -2063,10 +2063,12 @@ function LoteForm({
 // ── ImportProdModal ────────────────────────────────────────────────────────────
 function ImportProdModal({
   users,
+  facilities,
   onCancel,
   onImport,
 }: {
   users: Usuario[]
+  facilities: { id: string; name: string }[]
   onCancel: () => void
   onImport: (rows: LoteProd[]) => void
 }) {
@@ -2080,7 +2082,7 @@ function ImportProdModal({
     const reader = new FileReader()
     reader.onload = () => {
       const rows = parseCSV(String(reader.result || ''))
-      setParsed({ filename: file.name, ...parseImportRows(rows, users) })
+      setParsed({ filename: file.name, ...parseImportRows(rows, users, facilities) })
       setStage('preview')
     }
     reader.readAsText(file)
@@ -2103,7 +2105,8 @@ function ImportProdModal({
         </h2>
         <p className="text-sm text-muted-foreground">
           Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
-          Insumos, Responsable, Notas. El código del lote lo asigna el sistema.{' '}
+          Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
+          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.{' '}
           <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -2206,6 +2209,13 @@ function ImportProdModal({
                         desc: 'Observaciones sobre el lote',
                         ex: 'Ordeño matutino',
                         note: null,
+                      },
+                      {
+                        col: 'Sede',
+                        kind: 'linked',
+                        desc: 'Sede a la que pertenece el lote',
+                        ex: 'Finca norte',
+                        note: 'Nombre exacto de una sede existente; vacía o ausente usa la sede activa',
                       },
                     ] as const
                   ).map(({ col, kind, desc, ex, note }, i) => (
@@ -2474,7 +2484,7 @@ function ProduccionContent() {
     insumos,
     crops,
   } = useProduccion()
-  const { facilities } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
   const facilityName = (id: string | null | undefined): string | null =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
@@ -2575,6 +2585,17 @@ function ProduccionContent() {
     if (categoryGroup !== 'all') {
       rows = rows.filter((r) => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
     }
+    // `r.responsable` is the user's UUID; the chips, the column filter and
+    // this search all work with the name a person types or clicks, so every
+    // comparison resolves the UUID to a name first. A responsable with no
+    // match (removed user) falls back to the raw UUID, same as the table cell.
+    // Reads `teamUsers` directly (not the `userNameOf` closure) so this memo's
+    // own dependency list stays exhaustive-deps clean.
+    const responsableName = (r: LoteProd) => {
+      if (!r.responsable) return ''
+      return teamUsers.find((u) => u._uuid === r.responsable)?.nombre ?? r.responsable
+    }
+
     const q = query.trim().toLowerCase()
     if (q)
       rows = rows.filter((r) =>
@@ -2583,7 +2604,7 @@ function ProduccionContent() {
           r.producto,
           r.unidad,
           formatSupplies(r.suppliesUsed),
-          r.responsable,
+          responsableName(r),
           r.notas,
           String(r.cantidad),
           String(r.horas),
@@ -2600,7 +2621,10 @@ function ProduccionContent() {
       if (col === 'insumos') {
         const v = String(val).toLowerCase()
         rows = rows.filter((r) => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
-      } else if (['id', 'responsable', 'notas'].includes(col)) {
+      } else if (col === 'responsable') {
+        const v = String(val).toLowerCase()
+        rows = rows.filter((r) => responsableName(r).toLowerCase().includes(v))
+      } else if (['id', 'notas'].includes(col)) {
         const v = String(val).toLowerCase()
         rows = rows.filter((r) =>
           String((r as Record<string, unknown>)[col] || '')
@@ -2652,7 +2676,7 @@ function ProduccionContent() {
       })
     }
     return rows
-  }, [data, query, colFilters, sortKey, sortDir, categoryGroup])
+  }, [data, query, colFilters, sortKey, sortDir, categoryGroup, teamUsers])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -3613,10 +3637,17 @@ function ProduccionContent() {
             {modal.kind === 'import' ? (
               <ImportProdModal
                 users={teamUsers}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const result = await importLotes(rows)
+                    // Rows with no facility of their own (no "Sede" column, or
+                    // a blank cell) are born into the facility on screen, same
+                    // as a manual create in useProduccion.create.
+                    const stamped = facilityId
+                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
+                      : rows
+                    const result = await importLotes(stamped)
                     setModal(null)
                     refetch()
                     if (result.errors.length > 0) {

@@ -162,6 +162,12 @@ describe('toBackend', () => {
     expect(toBackend({ ...LOTE, crop: 'c-1' }).crop).toBe('c-1')
     expect(toBackend({ ...LOTE, responsable: '' }).responsible).toBeNull()
   })
+
+  it('sends facility only when the caller set it', () => {
+    expect(toBackend(LOTE)).not.toHaveProperty('facility')
+    expect(toBackend({ ...LOTE, facility: 'f-norte' }).facility).toBe('f-norte')
+    expect(toBackend({ ...LOTE, facility: null }).facility).toBeNull()
+  })
 })
 
 describe('fromBackend', () => {
@@ -283,6 +289,42 @@ describe('CSV import', () => {
       "Falta la columna 'Unidad'.",
       "Falta la columna 'Horas'.",
     ])
+  })
+
+  describe('Sede column', () => {
+    const HEADER_SEDE = HEADER + ',Sede'
+    const FACILITIES = [
+      { id: 'f-norte', name: 'Finca norte' },
+      { id: 'f-sur', name: 'Finca sur' },
+    ]
+
+    function parseWithFacility(...lines: string[]) {
+      return parseImportRows(parseCSV([HEADER_SEDE, ...lines].join('\n')), USERS, FACILITIES)
+    }
+
+    it('resolves the facility name case-insensitively to its id', () => {
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,finca NORTE')
+      expect(out.invalid).toEqual([])
+      expect(out.valid[0].facility).toBe('f-norte')
+    })
+
+    it('leaves facility undefined so the caller stamps the active one, when the cell is blank', () => {
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,')
+      expect(out.invalid).toEqual([])
+      expect(out.valid[0].facility).toBeUndefined()
+    })
+
+    it('leaves facility undefined when there is no Sede column at all', () => {
+      const out = parse('2026-05-01,Leche,180,L,,,4,')
+      expect(out.invalid).toEqual([])
+      expect(out.valid[0].facility).toBeUndefined()
+    })
+
+    it('reports a row error when the Sede cell matches no facility', () => {
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,Sede inexistente')
+      expect(out.valid).toEqual([])
+      expect(out.invalid[0]._error).toContain('Sede "Sede inexistente"')
+    })
   })
 
   it('parses the supplies cell and rejects a line without quantity', () => {
