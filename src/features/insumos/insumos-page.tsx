@@ -31,6 +31,7 @@ import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -41,8 +42,8 @@ import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
 
-type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow = Insumo & { _stock: StockLevel }
 
 interface RangeFilter {
@@ -93,15 +94,6 @@ const CSV_HEADERS = [
   'CostoUnitario',
   'Nota',
 ]
-
-function getStockLevel(cantidad: number, minimo: number): StockLevel {
-  const c = Number(cantidad) || 0
-  const m = Number(minimo) || 0
-  if (m <= 0) return c <= 0 ? 'Crítico' : 'OK'
-  if (c <= m) return 'Crítico'
-  if (c <= m * 1.5) return 'Bajo'
-  return 'OK'
-}
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -1830,6 +1822,9 @@ function DeleteInsumoModal({
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
   const { isAdmin, currentUserId, currentUserName } = useRole()
+  // Same scope as the ScopeBadge above the tabs: the facility on screen, or
+  // every facility when none is picked.
+  const { facilityId } = useActiveFacility()
   const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null)
   const [movements, setMovements] = useState<GlobalMovement[]>([])
   const [loading, setLoading] = useState(true)
@@ -1869,11 +1864,12 @@ function MovimientosTab() {
 
   useEffect(() => {
     setLoading(true)
-    getAllStockMovements()
+    setError(null)
+    getAllStockMovements(facilityId)
       .then(setMovements)
       .catch((e) => setError(e instanceof Error ? e.message : 'Error al cargar movimientos'))
       .finally(() => setLoading(false))
-  }, [refreshKey])
+  }, [refreshKey, facilityId])
 
   const handleDelete = async (m: GlobalMovement) => {
     setDeletingId(m.id)

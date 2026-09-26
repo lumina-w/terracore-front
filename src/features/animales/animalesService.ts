@@ -1,6 +1,7 @@
 import type { BackendAnimal, Animal } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { db } from '@/lib/db'
 
 const BASE = '/api/v1/animals'
 
@@ -160,7 +161,16 @@ export async function patchAnimalNote(uuid: string, note: string): Promise<Anima
     body: JSON.stringify({ note }),
   })
   if (!response.ok) await throwApiError(response)
-  return fromBackend(await response.json())
+  const serverRecord: BackendAnimal = await response.json()
+  // The list reads from Dexie (useLiveQuery), not from this response: without
+  // this write the saved note only shows up after the next /sync/ pull.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db.animals as any).put({
+    ...serverRecord,
+    _dirty: false,
+    _synced_at: new Date().toISOString(),
+  })
+  return fromBackend(serverRecord)
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
