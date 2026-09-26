@@ -1,7 +1,13 @@
 import { useMemo, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Insumo, BackendSupply } from '@/features/insumos/types'
-import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService'
+import {
+  fromBackend,
+  toBackend,
+  toBackendUpdate,
+  adjustStock,
+  type StockReason,
+} from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
@@ -40,27 +46,18 @@ export function useInsumos() {
     if (isOnline) {
       let created = false
       try {
-        // Original pattern: create with qty=0, then adjust stock
+        // One request: the backend records a quantity > 0 as the supply's
+        // "Inventario inicial" movement in the same transaction as the create,
+        // so there is no second call that can fail after the supply exists.
         const createRes = await fetchWithAuth('/api/v1/inventory/supplies/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...toBackend({ ...i, cantidad: 0 }), ...scope }),
+          body: JSON.stringify({ ...toBackend(i), ...scope }),
         })
         if (!createRes.ok) await throwApiError(createRes)
         created = true
         const serverRecord = await createRes.json()
         await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now })
-
-        if (i.cantidad > 0) {
-          await adjustStock(
-            serverRecord.id,
-            'entrada',
-            i.cantidad,
-            StockReason.INVENTARIO_INICIAL,
-            StockReason.INVENTARIO_INICIAL,
-          )
-          await db.supplies.update(serverRecord.id, { quantity: i.cantidad })
-        }
         return
       } catch (e) {
         // Only a create that never reached the server falls through to the
@@ -87,7 +84,11 @@ export function useInsumos() {
   }
 
   const update = async (i: Insumo) => {
+    // The outbox copy keeps the whole row, quantity included, because the
+    // offline path writes it back to Dexie as is. The PATCH leaves quantity
+    // out: stock only changes through a stock movement.
     const payload = toBackend(i) as Record<string, unknown>
+    const body = toBackendUpdate(i)
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
@@ -97,7 +98,7 @@ export function useInsumos() {
         fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
         }),
       isOnline,
     })
@@ -168,9 +169,8 @@ export function useInsumos() {
 
     if (isOnline) {
       try {
+        // adjustStock writes the stock the server answered into Dexie.
         await adjustStock(uuid, tipo, cantidad, nota, reason)
-        // Optimistically update Dexie with computed quantity
-        await db.supplies.update(uuid, { quantity: newQty })
         return
       } catch (e) {
         // Only a network failure falls through to the offline path.
