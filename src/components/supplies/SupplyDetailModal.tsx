@@ -100,6 +100,8 @@ export interface SupplyDetailModalProps {
   onClose: () => void
   onEdit?: (supply: Insumo) => void
   onDelete?: (supplyId: string) => void
+  /** Resolves a facility id to its display name. Absent supply.facility reads as unassigned. */
+  resolveFacility?: (facilityId: string) => string | null
 }
 
 function fmtDateTime(iso: string): string {
@@ -115,6 +117,7 @@ export function SupplyDetailModal({
   onClose,
   onEdit,
   onDelete,
+  resolveFacility,
 }: SupplyDetailModalProps) {
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [movLoading, setMovLoading] = useState(false)
@@ -182,6 +185,22 @@ export function SupplyDetailModal({
           <div className="px-5 py-4 flex flex-col gap-3">
             <Accordion title="Información Básica" defaultOpen>
               <InfoRow label="Categoría" value={supply.categoria} />
+              <InfoRow
+                label="Sede"
+                value={
+                  supply.facility ? (
+                    (resolveFacility?.(supply.facility) ?? (
+                      <span className="text-muted-foreground italic font-normal">
+                        Sede no disponible
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-muted-foreground italic font-normal">
+                      Todas las sedes
+                    </span>
+                  )
+                }
+              />
               <InfoRow label="Unidad" value={supply.unidad} />
               <InfoRow
                 label="Cantidad"

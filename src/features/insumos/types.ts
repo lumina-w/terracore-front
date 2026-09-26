@@ -22,6 +22,7 @@ export interface BackendSupply {
   is_low_stock: boolean
   unit_cost?: string | null
   nota?: string | null
+  facility?: string | null
 }
 
 export interface BackendStockMovement {
@@ -84,4 +85,5 @@ export interface Insumo {
   ultimaCompra: string
   unit_cost?: number | null
   nota?: string | null
+  facility?: string | null
 }
