@@ -168,3 +168,56 @@ export async function deleteVacuna(uuid: string): Promise<void> {
   })
   if (!res.ok) await throwApiError(res)
 }
+
+/**
+ * One row of a bulk CSV import. `animal_code` (not the animal's UUID) is what
+ * a hand-filled CSV can have: `health/vaccines/import/` resolves it to the
+ * animal server-side, the same way `animals/import/` resolves `code`.
+ * `supply_used`/`quantity_used` are deliberately not part of this shape: the
+ * backend rejects them on import (a historial import cannot move today's
+ * stock for something that already happened).
+ */
+export type VacunaImportRow = {
+  animal_code: string
+  vaccine_name: string
+  applied_at: string
+  expires_at: string
+  dose?: string
+  unit?: string
+  result?: string
+  treatment_cost?: string
+}
+
+export type ImportRowError = { row: number; fields: Record<string, string[]> }
+
+/**
+ * `health/vaccines/import/` is all-or-nothing: either every row is valid and
+ * all get created (`SUCCESS`), or none do and every row's errors come back
+ * together (`VALIDATION_FAILED`). There is no partial-success shape here,
+ * unlike some other imports.
+ */
+export type ImportResult =
+  | { status: 'SUCCESS'; created: number; message: string }
+  | {
+      status: 'VALIDATION_FAILED'
+      total_rows: number
+      error_count: number
+      error_rows: number[]
+      errors: ImportRowError[]
+      message: string
+    }
+
+export async function importVacunas(records: VacunaImportRow[]): Promise<ImportResult> {
+  const res = await fetchWithAuth(`${BASE_VAC}/import/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ records }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 400 && data?.status === 'VALIDATION_FAILED') return data as ImportResult
+  if (!res.ok) {
+    const first = data && typeof data === 'object' ? Object.values(data)[0] : null
+    throw new Error(Array.isArray(first) ? first[0] : String(first ?? res.status))
+  }
+  return data as ImportResult
+}
