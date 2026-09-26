@@ -42,7 +42,7 @@ const FILTERS: FilterDef[] = [
 ]
 
 export function NotificacionesCampana() {
-  const { notifications, markRead } = useNotifications()
+  const { notifications, markRead, deleteNotification } = useNotifications()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
@@ -207,7 +207,11 @@ export function NotificacionesCampana() {
       </div>
 
       {selected && (
-        <NotificationDetailModal notification={selected} onClose={() => setSelected(null)} />
+        <NotificationDetailModal
+          notification={selected}
+          onClose={() => setSelected(null)}
+          onDelete={deleteNotification}
+        />
       )}
     </>
   )

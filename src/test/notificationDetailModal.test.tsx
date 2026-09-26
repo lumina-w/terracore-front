@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/hooks/useRole', () => ({
   useRole: () => ({ role: 'operator', isAdmin: false, canWrite: true, canDelete: false }),
@@ -116,5 +117,65 @@ describe('NotificationDetailModal metadata keys', () => {
       />,
     )
     expect(screen.getByText('Costo')).toBeInTheDocument()
+  })
+})
+
+describe('NotificationDetailModal delete', () => {
+  it('does not show a delete button when onDelete is not provided', () => {
+    render(<NotificationDetailModal notification={makeNotif({})} onClose={() => {}} />)
+    expect(screen.queryByLabelText('Eliminar notificación')).not.toBeInTheDocument()
+  })
+
+  it('asks for confirmation, then calls onDelete and onClose', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+    const onClose = vi.fn()
+    render(
+      <NotificationDetailModal
+        notification={makeNotif({ id: 'n42' })}
+        onClose={onClose}
+        onDelete={onDelete}
+      />,
+    )
+    await user.click(screen.getByLabelText('Eliminar notificación'))
+    expect(screen.getByText(/¿Eliminar esta notificación\?/)).toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(onDelete).toHaveBeenCalledWith('n42')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('cancelling the confirmation never calls onDelete', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+    render(
+      <NotificationDetailModal
+        notification={makeNotif({})}
+        onClose={() => {}}
+        onDelete={onDelete}
+      />,
+    )
+    await user.click(screen.getByLabelText('Eliminar notificación'))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByText(/¿Eliminar esta notificación\?/)).not.toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('shows the error and keeps the notification when onDelete rejects', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn().mockRejectedValue(new Error('No se pudo eliminar.'))
+    const onClose = vi.fn()
+    render(
+      <NotificationDetailModal
+        notification={makeNotif({})}
+        onClose={onClose}
+        onDelete={onDelete}
+      />,
+    )
+    await user.click(screen.getByLabelText('Eliminar notificación'))
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(await screen.findByText('No se pudo eliminar.')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
