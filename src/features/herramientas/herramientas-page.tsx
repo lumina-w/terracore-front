@@ -6,12 +6,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity } from '@/services/csvActivity'
-import {
-  requestExport,
-  approveExport,
-  checkExportApproval,
-  consumeExportApproval,
-} from '@/services/exportRequest'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
@@ -809,7 +804,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
   const { facilities, facilityId } = useActiveFacility()
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
+  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1012,36 +1007,32 @@ function HerramientasContent() {
                     showToast(exportBlockedMessage(exportBlockedBy), 'error')
                     return
                   }
-                  setExportBusy(true)
-                  try {
-                    let approvedId: string | null = null
-                    if (isAdmin) {
-                      // Admins still go through the export flow (backend plan
-                      // gate + ExportRequest audit trail): they just approve
-                      // their own request instead of waiting on another admin.
-                      const { id } = await requestExport('herramientas', filtered.length)
-                      await approveExport(id)
-                      approvedId = id
-                    } else {
-                      const { approved, id } = await checkExportApproval('herramientas')
-                      if (!approved) {
-                        setShowExportReq(true)
-                        return
-                      }
-                      approvedId = id
+                  const doExport = async () => {
+                    setExportBusy(true)
+                    try {
+                      triggerDownload(
+                        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+                        toCSV(filtered),
+                      )
+                      showToast(`Exportadas ${filtered.length} filas a CSV`)
+                      logCsvActivity('exportacion', 'herramientas', filtered.length)
+                    } finally {
+                      setExportBusy(false)
                     }
-                    triggerDownload(
-                      `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                      toCSV(filtered),
-                    )
-                    showToast(`Exportadas ${filtered.length} filas a CSV`)
-                    logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    if (approvedId) consumeExportApproval(approvedId)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : 'Error al exportar', 'error')
-                  } finally {
-                    setExportBusy(false)
                   }
+                  // Same request/check/consume flow for every role, admin
+                  // included: an admin auto-approving their own request
+                  // skipped the backend's actual approval gate (audit 2.13
+                  // follow-up).
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('herramientas')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
+                    return
+                  }
+                  await doExport()
+                  if (id) consumeExportApproval(id)
                 }}
               >
                 <span className="hidden sm:inline">Exportar CSV</span>
