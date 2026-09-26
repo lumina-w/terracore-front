@@ -11,7 +11,9 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useRole } from '@/hooks/useRole'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { facilityLimitBlockedMessage, facilityLimitForPlan } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { FacilityLimitError } from './facilitiesService'
 import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
@@ -193,6 +195,7 @@ function FacilitiesContent() {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
+  const tenantStatus = useTenantStatus()
   const {
     facilities,
     loading,
@@ -202,6 +205,16 @@ function FacilitiesContent() {
     update,
     remove,
   } = useFacilities()
+
+  // Client-side mirror of `FACILITY_LIMITS` in `back/facilities/views.py`, so
+  // the button is disabled before the request instead of only after the 400.
+  // `facilities` already excludes soft-deleted rows (same as the backend
+  // queryset the limit counts against) and keeps inactive ones, so its length
+  // is the same count the backend would reject on.
+  const facilityLimit = facilityLimitForPlan(tenantStatus)
+  const atFacilityLimit = facilityLimit !== null && facilities.length >= facilityLimit
+  const facilityLimitTooltip =
+    atFacilityLimit && tenantStatus ? facilityLimitBlockedMessage(tenantStatus.plan) : undefined
 
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState<ModalState | null>(null)
@@ -284,6 +297,8 @@ function FacilitiesContent() {
             variant="primary"
             size="md"
             iconLeft={<Icon name="plus" size={15} />}
+            disabled={atFacilityLimit}
+            title={facilityLimitTooltip}
             onClick={() => guard(() => setModal({ kind: 'new' }))}
           >
             Nueva sede

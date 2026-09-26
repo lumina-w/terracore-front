@@ -147,7 +147,10 @@ export function AppLayout({
       // every plan, the backend decides what each one actually gets, and the
       // trial grants whatever the plan under trial includes.
       finance: true,
-      facilities: isProfOrEnterprise,
+      // Kept in sync with useModuleAccess: Sedes has no plan gate on the
+      // backend, so it stays open at every plan. `FACILITY_LIMIT` in
+      // lib/plan.ts is what actually varies, on the "Nueva sede" button.
+      facilities: true,
       csvImport: true,
       // Export is sold from Profesional up, unlike import. See useModuleAccess.
       csvExport: isProfOrEnterprise,
