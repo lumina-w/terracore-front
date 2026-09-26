@@ -6,9 +6,15 @@ import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity } from '@/services/csvActivity'
-import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import {
+  requestExport,
+  approveExport,
+  checkExportApproval,
+  consumeExportApproval,
+} from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
+import { useActiveFacility } from '@/context/facility-context'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
@@ -24,6 +30,7 @@ import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { sanitizeDecimalTyping } from '@/features/herramientas/numbers'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter {
@@ -736,10 +743,10 @@ function HerramientaForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 800.000"
-              value={d.purchase_cost ? Number(d.purchase_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('purchase_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 800000 o 800000,50"
+              value={d.purchase_cost}
+              onChange={(e) => set('purchase_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -748,10 +755,10 @@ function HerramientaForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 50.000"
-              value={d.maintenance_cost ? Number(d.maintenance_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('maintenance_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 50000 o 50000,50"
+              value={d.maintenance_cost}
+              onChange={(e) => set('maintenance_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -801,6 +808,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
+  const { facilities, facilityId } = useActiveFacility()
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -1004,13 +1012,23 @@ function HerramientasContent() {
                     showToast(exportBlockedMessage(exportBlockedBy), 'error')
                     return
                   }
-                  if (!isAdmin) {
-                    setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('herramientas')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
+                  setExportBusy(true)
+                  try {
+                    let approvedId: string | null = null
+                    if (isAdmin) {
+                      // Admins still go through the export flow (backend plan
+                      // gate + ExportRequest audit trail): they just approve
+                      // their own request instead of waiting on another admin.
+                      const { id } = await requestExport('herramientas', filtered.length)
+                      await approveExport(id)
+                      approvedId = id
+                    } else {
+                      const { approved, id } = await checkExportApproval('herramientas')
+                      if (!approved) {
+                        setShowExportReq(true)
+                        return
+                      }
+                      approvedId = id
                     }
                     triggerDownload(
                       `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
@@ -1018,15 +1036,12 @@ function HerramientasContent() {
                     )
                     showToast(`Exportadas ${filtered.length} filas a CSV`)
                     logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    if (id) consumeExportApproval(id)
-                    return
+                    if (approvedId) consumeExportApproval(approvedId)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : 'Error al exportar', 'error')
+                  } finally {
+                    setExportBusy(false)
                   }
-                  triggerDownload(
-                    `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                    toCSV(filtered),
-                  )
-                  showToast(`Exportadas ${filtered.length} filas a CSV`)
-                  logCsvActivity('exportacion', 'herramientas', filtered.length)
                 }}
               >
                 <span className="hidden sm:inline">Exportar CSV</span>
@@ -1201,6 +1216,9 @@ function HerramientasContent() {
                     className="hidden lg:table-cell"
                     filterValue={null}
                   />
+                  <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden xl:table-cell">
+                    Sede
+                  </th>
                   {hasActions && (
                     <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                       Acciones
@@ -1254,6 +1272,11 @@ function HerramientasContent() {
                     </td>
                     <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
                       {fmtCOP(r.purchase_cost)}
+                    </td>
+                    <td className="hidden xl:table-cell px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
+                      {r.facility
+                        ? (facilities.find((f) => f.id === r.facility)?.name ?? '—')
+                        : '—'}
                     </td>
                     {hasActions && (
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -1309,7 +1332,7 @@ function HerramientasContent() {
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const result = await importHerramientas(rows)
+                    const result = await importHerramientas(rows, facilityId)
                     setModal(null)
                     refetch()
                     if (result.errors.length > 0) {

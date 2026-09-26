@@ -25,7 +25,12 @@ import {
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity } from '@/services/csvActivity'
-import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import {
+  requestExport,
+  approveExport,
+  checkExportApproval,
+  consumeExportApproval,
+} from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
@@ -43,6 +48,7 @@ import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
+import { sanitizeDecimalTyping } from '@/features/insumos/numbers'
 
 type InsumoRow = Insumo & { _stock: StockLevel }
 
@@ -940,10 +946,10 @@ function InsumoForm({
             <input
               className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="100"
-              value={d.cantidad !== '' ? Number(d.cantidad).toLocaleString('es-CO') : ''}
-              onChange={(e) => !initial && set('cantidad', e.target.value.replace(/\D/g, ''))}
+              value={d.cantidad}
+              onChange={(e) => !initial && set('cantidad', sanitizeDecimalTyping(e.target.value))}
               readOnly={!!initial}
             />,
             true,
@@ -967,10 +973,10 @@ function InsumoForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="20"
-              value={d.minimo !== '' ? Number(d.minimo).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('minimo', e.target.value.replace(/\D/g, ''))}
+              value={d.minimo}
+              onChange={(e) => set('minimo', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -989,10 +995,10 @@ function InsumoForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 15.000"
-              value={d.unit_cost ? Number(d.unit_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('unit_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 15000 o 15000,50"
+              value={d.unit_cost}
+              onChange={(e) => set('unit_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -1121,10 +1127,10 @@ function StockAdjustForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="0"
-              value={cant !== '' ? Number(cant).toLocaleString('es-CO') : ''}
-              onChange={(e) => setCant(e.target.value.replace(/\D/g, ''))}
+              value={cant}
+              onChange={(e) => setCant(sanitizeDecimalTyping(e.target.value))}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -2245,6 +2251,7 @@ function MovimientosTab() {
 const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
 
 function InsumosContent() {
+  const { facilities, facilityId } = useActiveFacility()
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -2587,13 +2594,24 @@ function InsumosContent() {
                         showToast(exportBlockedMessage(exportBlockedBy), 'error')
                         return
                       }
-                      if (!isAdmin) {
-                        setExportBusy(true)
-                        const { approved, id } = await checkExportApproval('insumos')
-                        setExportBusy(false)
-                        if (!approved) {
-                          setShowExportReq(true)
-                          return
+                      setExportBusy(true)
+                      try {
+                        let approvedId: string | null = null
+                        if (isAdmin) {
+                          // Admins still go through the export flow (backend
+                          // plan gate + ExportRequest audit trail): they just
+                          // approve their own request instead of waiting on
+                          // another admin.
+                          const { id } = await requestExport('insumos', filtered.length)
+                          await approveExport(id)
+                          approvedId = id
+                        } else {
+                          const { approved, id } = await checkExportApproval('insumos')
+                          if (!approved) {
+                            setShowExportReq(true)
+                            return
+                          }
+                          approvedId = id
                         }
                         triggerDownload(
                           `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
@@ -2601,15 +2619,12 @@ function InsumosContent() {
                         )
                         showToast(`Exportadas ${filtered.length} filas a CSV`)
                         logCsvActivity('exportacion', 'insumos', filtered.length)
-                        if (id) consumeExportApproval(id)
-                        return
+                        if (approvedId) consumeExportApproval(approvedId)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : 'Error al exportar', 'error')
+                      } finally {
+                        setExportBusy(false)
                       }
-                      triggerDownload(
-                        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'insumos', filtered.length)
                     }}
                   >
                     <span className="hidden sm:inline">Exportar CSV</span>
@@ -3135,6 +3150,7 @@ function InsumosContent() {
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => setModal({ kind: 'edit', row }) : undefined}
           onDelete={canDelete ? (_uuid) => setModal({ kind: 'delete', row: modal.row }) : undefined}
+          resolveFacility={(id) => facilities.find((f) => f.id === id)?.name ?? null}
         />
       )}
 
@@ -3153,7 +3169,10 @@ function InsumosContent() {
                 onImport={async (rows) => {
                   try {
                     const originalQtys = new Map(rows.map((r) => [r.id, r.cantidad]))
-                    const result = await importInsumos(rows.map((r) => ({ ...r, cantidad: 0 })))
+                    const result = await importInsumos(
+                      rows.map((r) => ({ ...r, cantidad: 0 })),
+                      facilityId,
+                    )
                     if (result.created > 0) {
                       const importedIds = new Set(rows.map((r) => r.id))
                       const fresh = await getInsumos()
