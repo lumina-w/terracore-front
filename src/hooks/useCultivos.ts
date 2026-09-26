@@ -1,10 +1,17 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Crop, CropDraft } from '@/features/cultivos/types'
-import { getCrops, createCrop, updateCrop, deleteCrop } from '@/features/cultivos/cultivosService'
+import {
+  getCrops,
+  createCrop,
+  updateCrop,
+  deleteCrop,
+  type CropListFilters,
+} from '@/features/cultivos/cultivosService'
 import { useActiveFacility } from '@/context/facility-context'
 
-export function useCultivos(enabled = true) {
+export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   const { facilityId } = useActiveFacility()
+  const { search, type, status } = filters
   const [crops, setCrops] = useState<Crop[]>([])
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
@@ -14,13 +21,13 @@ export function useCultivos(enabled = true) {
     setLoading(true)
     setError(null)
     try {
-      setCrops(await getCrops(facilityId))
+      setCrops(await getCrops(facilityId, { search, type, status }))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setLoading(false)
     }
-  }, [enabled, facilityId])
+  }, [enabled, facilityId, search, type, status])
 
   useEffect(() => {
     fetchData()
