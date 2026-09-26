@@ -1,0 +1,215 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+
+// useLiveQuery runs the querier against the mocked tables below, so the hook
+// reads the same rows it would read from Dexie.
+vi.mock('dexie-react-hooks', async () => {
+  const React = await import('react')
+  return {
+    useLiveQuery: (querier: () => unknown) => {
+      const [value, setValue] = React.useState<unknown>(undefined)
+      React.useEffect(() => {
+        Promise.resolve(querier()).then(setValue)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      return value
+    },
+  }
+})
+
+const facility = vi.hoisted(() => ({ id: null as string | null }))
+vi.mock('@/context/facility-context', () => ({
+  useActiveFacility: () => ({ facilityId: facility.id }),
+}))
+const online = vi.hoisted(() => ({ value: true }))
+vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
+vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
+vi.mock('@/features/cultivos/cultivosService', () => ({ getCrops: vi.fn() }))
+vi.mock('@/lib/outbox', () => ({ addToOutbox: vi.fn() }))
+
+const rows = vi.hoisted(() => ({
+  supplies: [] as Record<string, unknown>[],
+  batches: [] as Record<string, unknown>[],
+}))
+vi.mock('@/lib/db', () => {
+  const table = (key: 'supplies' | 'batches') => ({
+    filter: (fn: (r: Record<string, unknown>) => boolean) => ({
+      toArray: async () => rows[key].filter(fn),
+    }),
+    put: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    bulkDelete: vi.fn(),
+  })
+  return { db: { supplies: table('supplies'), production_batches: table('batches') } }
+})
+
+import { fetchWithAuth } from '@/services/auth'
+import { getCrops } from '@/features/cultivos/cultivosService'
+import { addToOutbox } from '@/lib/outbox'
+import { db } from '@/lib/db'
+import { useProduccion } from '@/hooks/useProduccion'
+import type { LoteProd } from '@/features/produccion/types'
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+}
+
+function sentBody(): Record<string, unknown> {
+  const init = vi.mocked(fetchWithAuth).mock.calls[0][1] as RequestInit
+  return JSON.parse(String(init.body))
+}
+
+const LOTE: LoteProd = {
+  _uuid: 'b-1',
+  id: 'LCH-2026-05-03-001',
+  fecha: '2026-05-03',
+  producto: 'Leche',
+  cantidad: 180,
+  unidad: 'L',
+  suppliesUsed: [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-a' }],
+  responsable: 'u-ana',
+  horas: 4,
+  costo: 1500,
+  sale_price: 3.25,
+  notas: '',
+}
+
+function supply(id: string, facilityId: string | null, name = 'Concentrado') {
+  return {
+    id,
+    code: id,
+    name,
+    category: 'alimento',
+    quantity: '50.00',
+    min_quantity: '0',
+    unit: 'kg',
+    supplier: '',
+    last_purchase: null,
+    unit_cost: null,
+    facility: facilityId,
+    deleted_at: null,
+  }
+}
+
+beforeEach(() => {
+  vi.mocked(fetchWithAuth).mockReset()
+  vi.mocked(addToOutbox).mockReset()
+  vi.mocked(getCrops).mockReset().mockResolvedValue([])
+  vi.mocked(db.supplies.update).mockReset()
+  facility.id = null
+  online.value = true
+  rows.supplies = []
+  rows.batches = []
+})
+
+describe('update', () => {
+  it('leaves responsible out of the PATCH for a non-admin, who would get a 403', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, { id: 'b-1' }))
+    const { result } = renderHook(() => useProduccion())
+
+    await result.current.update(LOTE, false)
+    expect(sentBody()).not.toHaveProperty('responsible')
+  })
+
+  it('still sends responsible for an admin', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, { id: 'b-1' }))
+    const { result } = renderHook(() => useProduccion())
+
+    await result.current.update(LOTE, true)
+    expect(sentBody().responsible).toBe('u-ana')
+  })
+
+  it('keeps cost and sale_price in the PATCH and never sends batch_code', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, { id: 'b-1' }))
+    const { result } = renderHook(() => useProduccion())
+
+    await result.current.update(LOTE, false)
+    const body = sentBody()
+    expect(body.cost).toBe('1500')
+    expect(body.sale_price).toBe('3.25')
+    expect(body).not.toHaveProperty('batch_code')
+  })
+
+  it('offline, the queued copy keeps the code the backend gave the batch', async () => {
+    online.value = false
+    const { result } = renderHook(() => useProduccion())
+
+    await result.current.update(LOTE, false)
+    const payload = vi.mocked(addToOutbox).mock.calls[0][3] as Record<string, unknown>
+    expect(payload.batch_code).toBe('LCH-2026-05-03-001')
+    expect(payload).not.toHaveProperty('responsible')
+  })
+})
+
+describe('create', () => {
+  it('sends the supply ids so the backend discounts stock in the same request', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, {
+        id: 'b-9',
+        batch_code: 'LCH-2026-05-03-002',
+        insumos_descuentos: [
+          { supply_id: 's-a', supply_name: 'Concentrado', quantity_decreased: 12, remaining: 38 },
+        ],
+      }),
+    )
+    const { result } = renderHook(() => useProduccion())
+
+    const out = await result.current.create({ ...LOTE, _uuid: '', id: '' })
+    const body = sentBody()
+    expect(body.supplies_used).toEqual([
+      { name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-a' },
+    ])
+    expect(body).not.toHaveProperty('batch_code')
+    expect(out).toEqual({
+      batchCode: 'LCH-2026-05-03-002',
+      offline: false,
+      discounts: [
+        { supply_id: 's-a', supply_name: 'Concentrado', quantity_decreased: 12, remaining: 38 },
+      ],
+    })
+    // The local stock catches up right away instead of on the next pull.
+    expect(db.supplies.update).toHaveBeenCalledWith('s-a', { quantity: 38 })
+  })
+
+  it('reports an offline create, which /sync/ will store without discounting', async () => {
+    online.value = false
+    const { result } = renderHook(() => useProduccion())
+
+    const out = await result.current.create({ ...LOTE, _uuid: '', id: '' })
+    expect(out).toEqual({ batchCode: '', offline: true, discounts: [] })
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+    const payload = vi.mocked(addToOutbox).mock.calls[0][3] as Record<string, unknown>
+    expect(payload).not.toHaveProperty('batch_code')
+    expect(db.supplies.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('supplies and crops offered to a batch', () => {
+  it('offers only the supplies of the facility on screen', async () => {
+    facility.id = 'f-a'
+    rows.supplies = [supply('s-a', 'f-a'), supply('s-b', 'f-b'), supply('s-none', null)]
+    const { result } = renderHook(() => useProduccion())
+
+    await waitFor(() => expect(result.current.insumos).toHaveLength(1))
+    expect(result.current.insumos[0]._uuid).toBe('s-a')
+  })
+
+  it('offers every supply in the consolidated view', async () => {
+    rows.supplies = [supply('s-a', 'f-a'), supply('s-b', 'f-b')]
+    const { result } = renderHook(() => useProduccion())
+
+    await waitFor(() => expect(result.current.insumos).toHaveLength(2))
+  })
+
+  it('reads the crops of the facility on screen', async () => {
+    facility.id = 'f-a'
+    vi.mocked(getCrops).mockResolvedValue([
+      { id: 'c-1', code: 'CAC-01' } as unknown as Awaited<ReturnType<typeof getCrops>>[number],
+    ])
+    const { result } = renderHook(() => useProduccion())
+
+    await waitFor(() => expect(result.current.crops).toHaveLength(1))
+    expect(getCrops).toHaveBeenCalledWith('f-a')
+  })
+})

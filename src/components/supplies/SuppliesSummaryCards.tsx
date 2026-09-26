@@ -2,17 +2,7 @@ import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import type { Insumo } from '@/features/insumos/types'
-
-type StockLevel = 'OK' | 'Bajo' | 'Crítico'
-
-function getStockLevel(cantidad: number, minimo: number): StockLevel {
-  const c = Number(cantidad) || 0
-  const m = Number(minimo) || 0
-  if (m <= 0) return c <= 0 ? 'Crítico' : 'OK'
-  if (c <= m) return 'Crítico'
-  if (c <= m * 1.5) return 'Bajo'
-  return 'OK'
-}
+import { getStockLevel } from '@/features/insumos/stock'
 
 function Chip({ label, value }: { label: string; value: React.ReactNode }) {
   return (

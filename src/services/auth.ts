@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/lib/apiError'
 import { clearLocalData } from '@/lib/localData'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
@@ -13,19 +14,15 @@ export class AuthError extends Error {
   }
 }
 
-function parseErrorMessage(status: number, body: Record<string, unknown>): string {
-  if (status === 401) return 'Correo o contraseña incorrectos.'
+/**
+ * The message to show for a failed auth request. A field error ("Mínimo 10
+ * caracteres.") wins over the generic `detail` the backend puts in front of it,
+ * through the shared `apiErrorMessage`.
+ */
+function parseErrorMessage(status: number, body: unknown): string {
+  if (status === 401) return 'Tu sesión expiró. Inicia sesión de nuevo.'
   if (status >= 500) return 'Error del servidor. Intenta más tarde.'
-
-  const detail = body.detail
-  if (typeof detail === 'string') return detail
-
-  const firstValue = Object.values(body)[0]
-  if (firstValue !== undefined) {
-    return Array.isArray(firstValue) ? String(firstValue[0]) : String(firstValue)
-  }
-
-  return 'Datos inválidos. Verifica los campos.'
+  return apiErrorMessage(body) ?? 'Datos inválidos. Verifica los campos.'
 }
 
 export async function loginUser(
@@ -44,12 +41,10 @@ export async function loginUser(
   }
 
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    const code = typeof body.code === 'string' ? body.code : undefined
-    const message =
-      code === 'no_active_account' ? 'ACCOUNT_INACTIVE' : parseErrorMessage(res.status, body)
-    throw new AuthError(res.status, message)
-  }
+  // The backend answers every failed login with the same 400, whether the
+  // email does not exist, the password is wrong or the account is not
+  // confirmed yet, so nobody can probe which emails have an account.
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
   return body
 }
 
@@ -224,70 +219,95 @@ export async function resetPassword(
   return body
 }
 
-export async function acceptInvitation(
-  token: string,
-  password: string,
-): Promise<{ user: Record<string, unknown>; access: string; refresh: string }> {
+/**
+ * Redeems a license code with an access token that is not stored yet: the
+ * Google onboarding holds the new user's tokens until the profile is saved.
+ */
+export async function activateLicenseWithToken(
+  access: string,
+  licenseCode: string,
+): Promise<{ detail: string; plan?: string }> {
   let res: Response
   try {
-    res = await fetch(`${BASE_URL}/auth/accept-invitation/`, {
+    res = await fetch(`${BASE_URL}/billing/activate/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, new_password: password }),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+      body: JSON.stringify({ license_code: licenseCode }),
     })
   } catch {
-    throw new Error('Sin conexión. Verifica tu red.')
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.')
   }
   const body = await res.json().catch(() => ({}))
-  if (res.status !== 200) {
-    throw new Error(typeof body?.detail === 'string' ? body.detail : 'Error al activar la cuenta.')
-  }
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
   return body
 }
 
-export async function apiFetch(input: RequestInfo, init?: RequestInit): Promise<Response> {
-  const headers = { ...(init?.headers ?? {}), ...getAuthHeader() }
-  let res = await fetch(input, { ...init, headers })
-  if (res.status === 401) {
-    const refresh = getToken('tc_refresh')
-    if (refresh) {
-      const refreshRes = await fetch(`${BASE_URL}/auth/refresh/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh }),
-      })
-      if (refreshRes.ok) {
-        const { access } = await refreshRes.json()
-        const inLocal = !!localStorage.getItem('tc_refresh')
-        ;(inLocal ? localStorage : sessionStorage).setItem('tc_access', access)
-        const retryHeaders = { ...(init?.headers ?? {}), ...getAuthHeader() }
-        res = await fetch(input, { ...init, headers: retryHeaders })
-      } else {
-        clearTokens()
-        window.location.href = '/ingresar'
-      }
-    } else {
-      clearTokens()
-      window.location.href = '/ingresar'
-    }
+type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable'
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null
+
+/**
+ * Trades the stored refresh token for a new pair.
+ *
+ * The backend rotates refresh tokens and blacklists the one it received
+ * (`ROTATE_REFRESH_TOKENS` + `BLACKLIST_AFTER_ROTATION`), so the new refresh
+ * must replace the old one, in the same storage the session lives in. Keeping
+ * the old one made the second refresh fail and logged the user out.
+ *
+ * - `refreshed`: new tokens stored.
+ * - `rejected`: the server refused the refresh token (400/401), the session is over.
+ * - `unavailable`: the server answered something else (5xx, 429): the session
+ *   may still be valid, so it is kept.
+ * A network failure rejects with the `fetch` TypeError: the server was not
+ * reached, which says nothing about the session either.
+ */
+async function runRefresh(): Promise<RefreshOutcome> {
+  const refresh = getToken('tc_refresh')
+  if (!refresh) return 'rejected'
+
+  const res = await fetch(`${BASE_URL}/auth/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  })
+
+  if (!res.ok) {
+    // Another tab may have rotated this same token a moment ago: the one it
+    // stored is the valid one, so this tab keeps the session.
+    const current = getToken('tc_refresh')
+    if (current && current !== refresh) return 'refreshed'
+    return res.status === 400 || res.status === 401 ? 'rejected' : 'unavailable'
   }
-  return res
+
+  const data = await res.json().catch(() => null)
+  if (!data || typeof data.access !== 'string') return 'unavailable'
+  // The session changed while the request was out: a logout cleared it (do
+  // not bring it back) or another tab already stored a newer pair.
+  const current = getToken('tc_refresh')
+  if (current !== refresh) return current ? 'refreshed' : 'rejected'
+  const storage = localStorage.getItem('tc_refresh') ? localStorage : sessionStorage
+  storage.setItem('tc_access', data.access)
+  if (typeof data.refresh === 'string') storage.setItem('tc_refresh', data.refresh)
+  return 'refreshed'
+}
+
+/**
+ * One refresh at a time. Several requests that get a 401 together share the
+ * refresh already in flight instead of each sending the same refresh token,
+ * which the backend would accept once and blacklist for the rest.
+ */
+function refreshSession(): Promise<RefreshOutcome> {
+  if (!refreshInFlight) {
+    refreshInFlight = runRefresh().finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
 }
 
 export async function refreshAccessToken(): Promise<boolean> {
   try {
-    const refresh = getToken('tc_refresh')
-    if (!refresh) return false
-    const res = await fetch(`${BASE_URL}/auth/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    })
-    if (!res.ok) return false
-    const data = await res.json()
-    const inLocal = !!localStorage.getItem('tc_refresh')
-    ;(inLocal ? localStorage : sessionStorage).setItem('tc_access', data.access)
-    return true
+    return (await refreshSession()) === 'refreshed'
   } catch {
     return false
   }
@@ -321,25 +341,38 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
   return all
 }
 
+/**
+ * `fetch` with the access token, renewing the session once on a 401.
+ *
+ * Only a refresh the server refuses ends the session. If the refresh cannot
+ * reach the server, the TypeError propagates like any other network failure
+ * (offline writes get queued, reads show the connection error) and the user
+ * stays signed in; if the server answers the refresh with anything else, the
+ * original 401 is returned and the session is kept.
+ */
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
   const makeHeaders = () => ({
     ...getAuthHeader(),
     ...((options.headers as Record<string, string>) ?? {}),
   })
 
-  let res = await fetch(url, { ...options, headers: makeHeaders() })
+  const sentToken = getToken('tc_access')
+  const res = await fetch(url, { ...options, headers: makeHeaders() })
+  if (res.status !== 401) return res
 
-  if (res.status === 401) {
-    const refreshed = await refreshAccessToken()
-    if (refreshed) {
-      res = await fetch(url, { ...options, headers: makeHeaders() })
-    } else {
-      clearTokens()
-      window.location.href = '/ingresar'
-      return res
-    }
+  // Another request renewed the session while this one was in flight: retry
+  // with the new token instead of spending another refresh.
+  const currentToken = getToken('tc_access')
+  if (currentToken && currentToken !== sentToken) {
+    return fetch(url, { ...options, headers: makeHeaders() })
   }
 
+  const outcome = await refreshSession()
+  if (outcome === 'refreshed') return fetch(url, { ...options, headers: makeHeaders() })
+  if (outcome === 'rejected') {
+    clearTokens()
+    window.location.href = '/ingresar'
+  }
   return res
 }
 

@@ -227,9 +227,14 @@ on screen, because only one of them is fixed by paying more.
 
 **Plan** is what the tenant bought. `useModuleAccess` reads it from
 `status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
-with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas, Sedes and the
-export button live on this axis, and so do the Finanzas tabs, which resolve
-theirs from `summary.plan_level` in `tabs.ts`.
+with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas and the export
+button live on this axis, and so do the Finanzas tabs, which resolve theirs
+from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
+plan at least one facility, so `useModuleAccess.facilities` is always `true`
+and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
+`FACILITY_LIMIT` in `lib/plan.ts` (1 / 5 / no cap) disables "Nueva sede" once
+the tenant is at its count, the same rule `FACILITY_LIMITS` enforces on the
+backend.
 
 **Operation type** is what the tenant produces: `ganadera`, `agricola` or
 `mixta`, stored on `Tenant.operation_type` and served on `/billing/status/`.
@@ -291,9 +296,10 @@ Two rules that keep the numbers honest:
   different things with no label is how a facility total gets read as the company's.
 
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
-`/production/`, `/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`,
-`/finance/summary/`, `/finance/batch-costs/`, `/finance/purchases/` and
-`/finance/losses/`. Two do not:
+`/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
+`/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
+`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
+`/finance/purchases/` and `/finance/losses/`. Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.

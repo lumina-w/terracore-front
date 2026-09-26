@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { updateMe, changePassword } from '@/features/usuarios/usuariosService'
-import { fetchWithAuth } from '@/services/auth'
+import { updateMe } from '@/features/usuarios/usuariosService'
+import { changePassword, fetchWithAuth } from '@/services/auth'
+import { isStrongPassword, passwordChecks } from '@/lib/password'
 import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
 
 const ROLE_LABEL: Record<string, string> = {
@@ -145,12 +146,8 @@ export function ProfileModal({
       profile.nit !== initialProfile.nit ||
       profile.farm_name !== initialProfile.farm_name)
 
-  const pwLong = pw.next.length >= 8
-  const pwNum = /\d/.test(pw.next)
-  const pwUpper = /[A-Z]/.test(pw.next)
-  const pwSymbol = /[^A-Za-z0-9]/.test(pw.next)
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
-  const pwValid = pw.current.length > 0 && pwLong && pwNum && pwUpper && pwSymbol && pwMatch
+  const pwValid = pw.current.length > 0 && isStrongPassword(pw.next) && pwMatch
 
   const tabCls = (active: boolean) =>
     cn(
@@ -494,13 +491,12 @@ export function ProfileModal({
               </Field>
               <div className="bg-muted rounded-lg px-4 py-3 mt-1">
                 <p className="text-xs font-semibold text-muted-foreground mb-2.5">
-                  Tu contraseña debería tener:
+                  Tu contraseña debe tener:
                 </p>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                  {reqItem(pwLong, '8 caracteres o más')}
-                  {reqItem(pwNum, 'Un número')}
-                  {reqItem(pwUpper, 'Una mayúscula')}
-                  {reqItem(pwSymbol, 'Un símbolo')}
+                  {passwordChecks(pw.next).map(({ rule, ok }) => (
+                    <React.Fragment key={rule.key}>{reqItem(ok, rule.label)}</React.Fragment>
+                  ))}
                 </div>
               </div>
               {pwError && <p className="text-xs text-destructive-700">{pwError}</p>}

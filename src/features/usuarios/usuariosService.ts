@@ -29,15 +29,17 @@ export function fromBackend(b: BackendUser): Usuario {
     id: b.code,
     nombre: b.full_name,
     rol: ROLE_MAP[b.role],
-    correo: b.email,
-    telefono: b.phone,
+    // A non-admin gets a reduced directory from GET auth/users/ (no email,
+    // phone, document or dates), so every contact field may be missing.
+    correo: b.email ?? '',
+    telefono: b.phone ?? '',
     position: normalizePosition(b.position),
     documento: b.documento ?? '',
     company_direction: b.company_direction ?? '',
     farm_name: b.farm_name ?? '',
     nit: b.nit ?? '',
     avatar: b.avatar ?? null,
-    activo: b.is_active,
+    activo: b.is_active ?? true,
     ultimoAcceso: b.last_login ?? '',
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
   }
@@ -73,37 +75,44 @@ export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   return fromBackend(await res.json())
 }
 
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/me/change-password/`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
-  })
-  if (!res.ok) await throwApiError(res)
+/** What POST auth/users/ answers: the invited user never gets a password here. */
+export type InvitationResult = {
+  user: Usuario
+  email: string
+  /** False when the user was created but the email with the access link failed. */
+  invitationSent: boolean
+  detail: string
 }
 
-export async function inviteUsuario(
-  u: Usuario,
-): Promise<{ user: Usuario; temp_password: string; email: string }> {
+export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
+  const body: Record<string, unknown> = {
+    full_name: u.nombre,
+    email: u.correo,
+    role: ROLE_MAP_INV[u.rol],
+    phone: u.telefono,
+    position: (u.position ?? '').trim(),
+    documento: u.documento ?? '',
+  }
+  // The backend accepts the joining date only on create (UserCreateSerializer).
+  if (u.ingreso) body.date_joined = u.ingreso
   const res = await fetchWithAuth(`${BASE}/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      full_name: u.nombre,
-      email: u.correo,
-      role: ROLE_MAP_INV[u.rol],
-      phone: u.telefono,
-      position: (u.position ?? '').trim(),
-      documento: u.documento ?? '',
-      company_direction: u.company_direction ?? '',
-    }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
+  const invitationSent = data.invitation_sent !== false
   return {
     user: fromBackend(data.user ?? data),
-    temp_password: data.temp_password ?? '',
     email: data.email ?? u.correo,
+    invitationSent,
+    detail:
+      typeof data.detail === 'string' && data.detail
+        ? data.detail
+        : invitationSent
+          ? `Enviamos a ${u.correo} un enlace para crear su contraseña.`
+          : 'Usuario creado, pero no pudimos enviar el correo.',
   }
 }
 
@@ -119,13 +128,15 @@ function getCurrentUserUuid(): string {
 
 export async function updateUsuario(u: Usuario): Promise<Usuario> {
   const isSelf = u._uuid === getCurrentUserUuid()
+  // No company_direction: it is the company's address, edited from the admin's
+  // profile (PATCH auth/users/me/), and the user serializers never accepted it.
+  // No date_joined either: the backend only takes it on create.
   const body: Record<string, unknown> = {
     full_name: u.nombre,
     email: u.correo,
     phone: u.telefono,
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
-    company_direction: u.company_direction ?? '',
   }
   if (!isSelf) {
     body.role = ROLE_MAP_INV[u.rol]
