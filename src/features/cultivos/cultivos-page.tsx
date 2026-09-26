@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
@@ -280,15 +280,30 @@ function CropForm({
 }
 
 function CultivosContent() {
-  const { crops, loading, error, refetch, create, update, remove } = useCultivos()
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<'all' | CropType>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | CropStatus>('all')
+
+  // Debounced the same way the animal list does it (see animales-page.tsx):
+  // `search` now hits `GET /crops/`, so a fetch per keystroke would be wasteful.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  // type/status/search are resolved server-side (`crops/services.py`
+  // `get_filtered_crops`); the client no longer re-filters the response.
+  const { crops, loading, error, refetch, create, update, remove } = useCultivos({
+    search: debouncedQuery,
+    type: typeFilter,
+    status: statusFilter,
+  })
   const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
   const { csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const { facilityId } = useActiveFacility()
 
-  const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<'all' | CropType>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | CropStatus>('all')
   const [modal, setModal] = useState<{ kind: 'new' } | { kind: 'edit'; crop: Crop } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [importErrors, setImportErrors] = useState<string[]>([])
@@ -298,23 +313,13 @@ function CultivosContent() {
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   const readOnly = !canWrite || isBlocked || isReadOnly
+  const hasActiveFilters = query.trim() !== '' || typeFilter !== 'all' || statusFilter !== 'all'
+  const filtered = crops
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return crops.filter((c) => {
-      if (typeFilter !== 'all' && c.type !== typeFilter) return false
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false
-      if (!q) return true
-      return [c.code, c.variety, CROP_TYPE_LABEL[c.type]].some((v) =>
-        (v ?? '').toLowerCase().includes(q),
-      )
-    })
-  }, [crops, query, typeFilter, statusFilter])
 
   const totalHectares = filtered.reduce((sum, c) => sum + Number(c.area_hectares || 0), 0)
 
@@ -433,7 +438,7 @@ function CultivosContent() {
         <div className="w-full min-[900px]:max-w-[320px]">
           <Input
             iconLeft={<Icon name="search" size={16} />}
-            placeholder="Buscar por código o variedad…"
+            placeholder="Buscar por código, variedad o nota…"
             value={query}
             onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
           />
@@ -471,9 +476,9 @@ function CultivosContent() {
           <div className="py-16 px-5 text-center">
             <p className="text-base font-semibold text-muted-foreground mb-1">Sin cultivos</p>
             <p className="text-sm text-muted-foreground">
-              {crops.length === 0
-                ? 'Registra tu primer cultivo o impórtalos desde una plantilla.'
-                : 'Ningún cultivo coincide con los filtros.'}
+              {hasActiveFilters
+                ? 'Ningún cultivo coincide con los filtros.'
+                : 'Registra tu primer cultivo o impórtalos desde una plantilla.'}
             </p>
           </div>
         ) : (
