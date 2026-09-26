@@ -36,6 +36,7 @@ vi.mock('@/lib/db', () => {
     filter: (fn: (r: Record<string, unknown>) => boolean) => ({
       toArray: async () => rows[key].filter(fn),
     }),
+    get: vi.fn(async (id: unknown) => rows[key].find((r) => r.id === id)),
     put: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -172,7 +173,7 @@ describe('create', () => {
     expect(db.supplies.update).toHaveBeenCalledWith('s-a', { quantity: 38 })
   })
 
-  it('reports an offline create, which /sync/ will store without discounting', async () => {
+  it('reports an offline create, which /sync/ discounts when it stores it', async () => {
     online.value = false
     const { result } = renderHook(() => useProduccion())
 
