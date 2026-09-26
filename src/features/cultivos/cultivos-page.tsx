@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -8,10 +9,14 @@ import { Input } from '@/components/ui/input'
 import { TextAction } from '@/components/ui/text-action'
 import { useActiveFacility } from '@/context/facility-context'
 import { useCultivos } from '@/hooks/useCultivos'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { exportBlockedMessage } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
+import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { importCrops } from './cultivosService'
 import {
   CROP_STATUSES,
@@ -41,6 +46,23 @@ function triggerDownload(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function csvEscape(v: unknown) {
+  const s = v == null ? '' : String(v)
+  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function toCSV(rows: Crop[]) {
+  const head = CSV_HEADERS.join(',')
+  const body = rows
+    .map((r) =>
+      [r.code, r.type, r.variety, r.area_hectares, r.planting_date, r.status, r.note]
+        .map(csvEscape)
+        .join(','),
+    )
+    .join('\n')
+  return head + '\n' + body
 }
 
 const EMPTY_DRAFT: CropDraft = {
@@ -259,7 +281,8 @@ function CropForm({
 
 function CultivosContent() {
   const { crops, loading, error, refetch, create, update, remove } = useCultivos()
-  const { canWrite, canDelete, canImport } = useRole()
+  const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
+  const { csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const { facilityId } = useActiveFacility()
 
@@ -270,6 +293,8 @@ function CultivosContent() {
   const [importOpen, setImportOpen] = useState(false)
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [importBusy, setImportBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   const readOnly = !canWrite || isBlocked || isReadOnly
@@ -303,12 +328,17 @@ function CultivosContent() {
         return
       }
       const result = await importCrops(rows.map((r) => ({ ...r, facility: facilityId })))
-      showToast(`Importados ${result.created} de ${result.total} cultivos`)
-      if (result.errors?.length) {
-        setImportErrors(result.errors.map((e) => `Fila ${e.row}: ${e.detail}`))
-      } else {
-        setImportOpen(false)
+      if (result.status === 'VALIDATION_FAILED') {
+        setImportErrors(
+          result.errors.map((e) => `Fila ${e.row}: ${Object.values(e.fields).flat().join('; ')}`),
+        )
+        return
       }
+      showToast(
+        `${result.created} ${result.created === 1 ? 'cultivo importado' : 'cultivos importados'}`,
+      )
+      logCsvActivity('importacion', 'cultivos', result.created)
+      setImportOpen(false)
       await refetch()
     } catch (e) {
       setImportErrors([e instanceof Error ? e.message : String(e)])
@@ -345,6 +375,45 @@ function CultivosContent() {
               }}
             >
               Importar
+            </Button>
+          )}
+          {canExportCsv && (
+            <Button
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="download" size={15} />}
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (!canExport) {
+                  showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                  return
+                }
+                if (!isAdmin) {
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('cultivos')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
+                    return
+                  }
+                  triggerDownload(
+                    `cultivos_${new Date().toISOString().slice(0, 10)}.csv`,
+                    toCSV(filtered),
+                  )
+                  showToast(`Exportadas ${filtered.length} filas a CSV`)
+                  logCsvActivity('exportacion', 'cultivos', filtered.length)
+                  if (id) consumeExportApproval(id)
+                  return
+                }
+                triggerDownload(
+                  `cultivos_${new Date().toISOString().slice(0, 10)}.csv`,
+                  toCSV(filtered),
+                )
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'cultivos', filtered.length)
+              }}
+            >
+              Exportar
             </Button>
           )}
           {!readOnly && (
@@ -562,6 +631,14 @@ function CultivosContent() {
             </div>
           </div>
         </div>
+      )}
+
+      {showExportReq && (
+        <ExportRequestModal
+          module="cultivos"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
       )}
 
       {toast && (
