@@ -19,6 +19,7 @@ import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
 import { PaymentRow } from '@/features/billing/billing-page'
 import { PLAN_COLOR, PAYMENT_LABEL } from '@/features/billing/labels'
 import { useRole } from '@/hooks/useRole'
+import { fetchWithAuth } from '@/services/auth'
 import type { BillingStatus, Payment } from '@/hooks/useBilling'
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -54,6 +55,9 @@ const asAdmin = (isAdmin: boolean) => {
     canImport: isAdmin,
   })
 }
+
+const jsonResponse = (body: unknown, ok = true, status = 200) =>
+  ({ ok, status, json: async () => body }) as Response
 
 const PAYMENT: Payment = {
   id: 'p1',
@@ -163,5 +167,50 @@ describe('test_card_fields_never_render_as_undefined', () => {
     render(<PaymentMethodSection status={BASE_STATUS} onChange={vi.fn()} />)
     expect(screen.getByText('•••• •••• •••• 4242')).toBeInTheDocument()
     expect(screen.getByText('visa')).toBeInTheDocument()
+  })
+})
+
+// ── "Quitar" removes the card with a confirmation, admin only (Audit 1.1) ────
+
+describe('test_remove_payment_method', () => {
+  it('never offers "Quitar" to a non-admin', () => {
+    asAdmin(false)
+    render(<PaymentMethodSection status={BASE_STATUS} onChange={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /^quitar$/i })).toBeNull()
+  })
+
+  it('asks for confirmation before calling DELETE', async () => {
+    render(<PaymentMethodSection status={BASE_STATUS} onChange={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: /^quitar$/i }))
+    expect(screen.getByRole('dialog', { name: /quitar método de pago/i })).toBeInTheDocument()
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+
+  it('calls DELETE billing/payment-method/ and refetches on confirm', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(null, true, 204))
+    const onChange = vi.fn()
+    render(<PaymentMethodSection status={BASE_STATUS} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: /^quitar$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /quitar tarjeta/i }))
+
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/v1/billing/payment-method/', {
+      method: 'DELETE',
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog', { name: /quitar método de pago/i })).toBeNull()
+  })
+
+  it('shows the backend error and does not close or refetch on failure', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse({ detail: 'No se pudo quitar la tarjeta.' }, false, 400),
+    )
+    const onChange = vi.fn()
+    render(<PaymentMethodSection status={BASE_STATUS} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: /^quitar$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /quitar tarjeta/i }))
+
+    expect(await screen.findByText('No se pudo quitar la tarjeta.')).toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: /quitar método de pago/i })).toBeInTheDocument()
   })
 })

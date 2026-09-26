@@ -1,4 +1,4 @@
-import type { Crop, CropDraft } from './types'
+import type { Crop, CropDraft, CropStatus, CropType } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { withFacility } from '@/features/facilities/facilitiesService'
 import { throwApiError } from '@/lib/apiError'
@@ -6,13 +6,36 @@ import { throwApiError } from '@/lib/apiError'
 const BASE = '/api/v1/crops'
 
 /**
+ * `GET /crops/` filters supported by `backend/crops/services.py`
+ * (`get_filtered_crops`): `search` (matches `code`, `variety` and `note`),
+ * `type`, `status`, `planting_date_min/max`, `area_min/max` and `ordering`.
+ * The page only exposes `search`/`type`/`status` today, so only those are
+ * sent; add the rest here if the UI ever grows those controls.
+ */
+export interface CropListFilters {
+  search?: string
+  type?: CropType | 'all'
+  status?: CropStatus | 'all'
+}
+
+/**
  * Crops are read straight from the API, not from Dexie: `backend/sync/views.py`
  * does not carry the model, so a local table would never be filled or drained.
  * That is also why `withFacility` applies here and not the local
  * `scopedToFacility` the offline lists use.
  */
-export async function getCrops(facilityId: string | null = null): Promise<Crop[]> {
-  return fetchAllPages<Crop>(withFacility(`${BASE}/`, facilityId))
+export async function getCrops(
+  facilityId: string | null = null,
+  filters: CropListFilters = {},
+): Promise<Crop[]> {
+  const params = new URLSearchParams()
+  const search = filters.search?.trim()
+  if (search) params.set('search', search)
+  if (filters.type && filters.type !== 'all') params.set('type', filters.type)
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status)
+  const qs = params.toString()
+  const url = qs ? `${BASE}/?${qs}` : `${BASE}/`
+  return fetchAllPages<Crop>(withFacility(url, facilityId))
 }
 
 export async function createCrop(draft: CropDraft): Promise<Crop> {

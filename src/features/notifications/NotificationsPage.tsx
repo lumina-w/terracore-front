@@ -21,7 +21,9 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { fetchWithAuth } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
+import { Icon } from '@/components/ui/icon'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -200,6 +202,7 @@ export function NotificationsPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [selected, setSelected] = useState<AppNotification | null>(null)
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   useEffect(() => {
     fetchWithAuth('/api/v1/notifications/?global=true')
@@ -225,6 +228,25 @@ export function NotificationsPage() {
     if (notif.read) return
     fetchWithAuth(`/api/v1/notifications/${notif.id}/`, { method: 'PATCH' }).catch(() => {})
     setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)))
+  }
+
+  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    setToast({ text, kind })
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  const deleteNotification = async (id: string) => {
+    const prevList = notifications
+    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    try {
+      const res = await fetchWithAuth(`/api/v1/notifications/${id}/`, { method: 'DELETE' })
+      if (!res.ok) await throwApiError(res)
+      showToast('Notificación eliminada')
+    } catch (err) {
+      setNotifications(prevList)
+      showToast(err instanceof Error ? err.message : 'No se pudo eliminar la notificación', 'error')
+      throw err
+    }
   }
 
   const actors = useMemo(
@@ -494,7 +516,25 @@ export function NotificationsPage() {
       </div>
 
       {selected && (
-        <NotificationDetailModal notification={selected} onClose={() => setSelected(null)} />
+        <NotificationDetailModal
+          notification={selected}
+          onClose={() => setSelected(null)}
+          onDelete={deleteNotification}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[500] pointer-events-none">
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+            )}
+          >
+            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+            {toast.text}
+          </div>
+        </div>
       )}
     </AppLayout>
   )

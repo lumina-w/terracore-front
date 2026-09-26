@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X, ExternalLink, Clock, Loader2, Check, XCircle } from 'lucide-react'
+import { X, ExternalLink, Clock, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
@@ -303,15 +303,25 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
 interface Props {
   notification: AppNotification
   onClose: () => void
+  /**
+   * Deletes this notification (`DELETE /api/v1/notifications/{id}/`). The
+   * caller owns its own list state, so it supplies the function that both
+   * performs the request and removes the row; this modal only drives the
+   * confirm step and surfaces a failure.
+   */
+  onDelete?: (id: string) => Promise<void>
 }
 
-export function NotificationDetailModal({ notification: initial, onClose }: Props) {
+export function NotificationDetailModal({ notification: initial, onClose, onDelete }: Props) {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
   const [notif, setNotif] = useState<AppNotification>(initial)
   const [loading, setLoading] = useState(true)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
@@ -355,6 +365,25 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
       setActionDone('rejected')
     } catch {
       setActionBusy(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!onDelete) return
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await onDelete(notif.id)
+      onClose()
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar la notificación. Intenta de nuevo.',
+      )
+      setConfirmingDelete(false)
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -410,6 +439,20 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {loading && <Loader2 size={14} className="text-muted-foreground animate-spin" />}
+            {onDelete && (
+              <button
+                onClick={() => {
+                  setDeleteError(null)
+                  setConfirmingDelete(true)
+                }}
+                aria-label="Eliminar notificación"
+                className="w-7 h-7 rounded-md flex items-center justify-center
+                           text-muted-foreground hover:bg-destructive-100 hover:text-destructive-900
+                           transition-colors cursor-pointer"
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
             <button
               onClick={onClose}
               className="w-7 h-7 rounded-md flex items-center justify-center
@@ -423,6 +466,45 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* ── DELETE confirm / error ── */}
+          {confirmingDelete && (
+            <div className="rounded-xl border border-destructive-300 bg-destructive-100 px-4 py-3.5 space-y-3">
+              <p className="text-xs text-destructive-900">
+                ¿Eliminar esta notificación? No podrás deshacerlo.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={deleteBusy}
+                  className="flex-1"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={handleDelete}
+                  disabled={deleteBusy}
+                  iconLeft={
+                    deleteBusy ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <Trash2 size={13} />
+                    )
+                  }
+                  className="flex-1"
+                >
+                  Eliminar
+                </Button>
+              </div>
+            </div>
+          )}
+          {deleteError && !confirmingDelete && (
+            <p className="text-xs text-destructive-900">{deleteError}</p>
+          )}
+
           {/* Datetime only (actor already in message) */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock size={12} className="shrink-0" />

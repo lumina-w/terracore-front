@@ -2475,6 +2475,8 @@ function ProduccionContent() {
     crops,
   } = useProduccion()
   const { facilities } = useActiveFacility()
+  const facilityName = (id: string | null | undefined): string | null =>
+    id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
   useEffect(() => {
     getUsuarios()
@@ -3464,6 +3466,9 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
+                        <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
+                          Sede
+                        </th>
                         <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden xl:table-cell">
                           Notas
                         </th>
@@ -3479,7 +3484,7 @@ function ProduccionContent() {
                 <tbody>
                   {filtered.length === 0 && (
                     <tr>
-                      <td colSpan={hasActions ? 10 : 9}>
+                      <td colSpan={hasActions ? 11 : 10}>
                         <div className="py-16 px-5 text-center text-sm text-muted-foreground">
                           <p className="text-base font-semibold text-muted-foreground mb-1">
                             Sin resultados
@@ -3545,6 +3550,9 @@ function ProduccionContent() {
                       </td>
                       <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
                         {r.horas == null ? '—' : r.horas}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                        {facilityName(r.facility) ?? '—'}
                       </td>
                       <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
                         <ExpandableNote note={r.notas || null} />
@@ -3808,7 +3816,7 @@ function ProduccionContent() {
           isOpen={!!selectedBatch}
           onClose={() => setSelectedBatch(null)}
           resolveUser={(uuid) => userNameOf(uuid) ?? uuid}
-          resolveFacility={(id) => facilities.find((f) => f.id === id)?.name ?? null}
+          resolveFacility={facilityName}
           resolveCrop={(id) => {
             const c = crops.find((x) => x.id === id)
             return c ? `${c.code} · ${CROP_TYPE_LABEL[c.type] ?? c.type}` : null
