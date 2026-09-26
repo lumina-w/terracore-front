@@ -142,13 +142,14 @@ export type ImportValidationError = {
 }
 
 export type ImportResult =
-  | { status: 'OK'; created: number; errors: { row: number; detail: string }[]; total: number }
+  | { status: 'OK' | 'SUCCESS'; created: number; message: string }
   | {
       status: 'VALIDATION_FAILED'
       error_count: number
       error_rows: number[]
       errors: ImportValidationError[]
       total_rows: number
+      message: string
     }
 
 export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
