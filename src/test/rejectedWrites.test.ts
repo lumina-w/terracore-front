@@ -120,12 +120,13 @@ describe('supply create', () => {
     )
   })
 
-  it('does not queue a second copy when the stock entry fails after the create', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(201, { id: 's-1', quantity: 0 }))
-    vi.mocked(adjustStock).mockRejectedValue(new TypeError('Failed to fetch'))
+  it('sends the initial stock with the create, so no second call can fail after it', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(201, { id: 's-1', quantity: '10' }))
     const { result } = renderHook(() => useInsumos())
 
-    await expect(result.current.create(INSUMO)).rejects.toThrow('Failed to fetch')
+    await result.current.create(INSUMO)
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(adjustStock).not.toHaveBeenCalled()
     expect(supplies.put).toHaveBeenCalledTimes(1)
     expect(addToOutbox).not.toHaveBeenCalled()
   })

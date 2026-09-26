@@ -1,7 +1,11 @@
-import { useMemo, useCallback } from 'react'
+import { useMemo, useCallback, useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { LoteProd, BackendBatch } from '@/features/produccion/types'
+import type { LoteProd, BackendBatch, SupplyDiscount } from '@/features/produccion/types'
 import { fromBackend, toBackend } from '@/features/produccion/produccionService'
+import { fromBackend as supplyFromBackend } from '@/features/insumos/insumosService'
+import type { BackendSupply, Insumo } from '@/features/insumos/types'
+import { getCrops } from '@/features/cultivos/cultivosService'
+import type { Crop } from '@/features/cultivos/types'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
@@ -10,6 +14,19 @@ import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
+
+export type CreateLoteResult = {
+  /** Code the backend assigned; empty while the batch waits in the outbox. */
+  batchCode: string
+  /** What the backend discounted from each linked supply, in the same request. */
+  discounts: SupplyDiscount[]
+  /**
+   * True when the batch was queued instead of reaching the server. Its supply
+   * lines keep their `supply_id`, but `POST /sync/` does not discount stock, so
+   * nothing was discounted for it.
+   */
+  offline: boolean
+}
 
 export function useProduccion() {
   const isOnline = useOnlineStatus()
@@ -28,19 +45,53 @@ export function useProduccion() {
     [rawBatches, facilityId],
   )
 
+  // The supplies a batch can consume: the ones of the facility on screen, read
+  // from Dexie like the Insumos list, so a namesake in another facility is
+  // never picked. The consolidated view offers them all, as the list does.
+  const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
+
+  const insumos = useMemo<Insumo[]>(
+    () =>
+      rawSupplies
+        ? scopedToFacility(rawSupplies as unknown as BackendSupply[], facilityId).map(
+            supplyFromBackend,
+          )
+        : [],
+    [rawSupplies, facilityId],
+  )
+
+  // Crops are not in Dexie (see cultivosService), so they come from the API,
+  // scoped with `?facility=` the same way the Cultivos page asks for them.
+  const [crops, setCrops] = useState<Crop[]>([])
+  useEffect(() => {
+    if (!isOnline) return
+    let cancelled = false
+    getCrops(facilityId)
+      .then((rows) => {
+        if (!cancelled) setCrops(rows)
+      })
+      .catch(() => {
+        // Linking a crop is optional: without the list the picker stays empty.
+        if (!cancelled) setCrops([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [facilityId, isOnline])
+
   const loading = rawBatches === undefined
 
   const refetch = useCallback(() => {
     /* useLiveQuery auto-refreshes */
   }, [])
 
-  const create = async (l: LoteProd) => {
+  const create = async (l: LoteProd): Promise<CreateLoteResult> => {
     const record_id = l._uuid || crypto.randomUUID()
     const payload = toBackend(l) as Record<string, unknown>
     // Born into the facility that is on screen. Without this the record lands
     // with no facility and disappears from the very list it was created in.
     if (facilityId) payload.facility = facilityId
-    await offlineMutation({
+    const result = await offlineMutation({
       model: 'production_batches',
       operation: 'create',
       record_id,
@@ -53,15 +104,36 @@ export function useProduccion() {
         }),
       isOnline,
     })
+
+    if (result.offline) return { batchCode: '', discounts: [], offline: true }
+
+    const server = (result.success ? result.data : null) as
+      (BackendBatch & { insumos_descuentos?: SupplyDiscount[] }) | null
+    const discounts = server?.insumos_descuentos ?? []
+    // The local copy of each supply catches up now instead of on the next pull,
+    // so the stock shown in the form and in Insumos matches the server.
+    for (const d of discounts) {
+      await db.supplies.update(d.supply_id, { quantity: d.remaining })
+    }
+    return { batchCode: server?.batch_code ?? '', discounts, offline: false }
   }
 
-  const update = async (l: LoteProd) => {
+  /**
+   * `responsible` is admin-only on PATCH: the backend answers 403 when anyone
+   * else sends the key, even unchanged, so it is left out for them. Same rule
+   * as `useSaludAnimal.update`.
+   */
+  const update = async (l: LoteProd, isAdmin = true) => {
     const payload = toBackend(l) as Record<string, unknown>
+    if (!isAdmin) delete payload.responsible
     await offlineMutation({
       model: 'production_batches',
       operation: 'update',
       record_id: l._uuid,
-      payload: { ...payload, id: l._uuid },
+      // The queued copy keeps the code the backend already gave the batch, so
+      // the row does not lose it on screen while it waits. `/sync/` writes it
+      // back unchanged; it never generates a new one on update.
+      payload: { ...payload, id: l._uuid, ...(l.id ? { batch_code: l.id } : {}) },
       apiCall: () =>
         fetchWithAuth(`/api/v1/production/batches/${l._uuid}/`, {
           method: 'PATCH',
@@ -104,6 +176,8 @@ export function useProduccion() {
 
   return {
     lotes,
+    insumos,
+    crops,
     loading,
     error: null as string | null,
     refetch,

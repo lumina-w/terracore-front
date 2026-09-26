@@ -243,20 +243,24 @@ export default function App() {
                       </PlanRoute>
                     }
                   />
+                  {/* No PlanRoute here: Sedes has no plan gate on the backend
+                      (Semilla is entitled to 1 facility, not zero). See
+                      FACILITY_LIMIT in lib/plan.ts for the actual per-plan cap,
+                      enforced on the "Nueva sede" button, not on the route. */}
                   <Route
                     path="/sedes"
                     element={
-                      <PlanRoute requiredModule="facilities">
+                      <ProtectedRoute>
                         <FacilitiesPage />
-                      </PlanRoute>
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/sedes/permisos"
                     element={
-                      <PlanRoute requiredModule="facilities">
+                      <ProtectedRoute>
                         <FacilityPermissionsPage />
-                      </PlanRoute>
+                      </ProtectedRoute>
                     }
                   />
                   <Route

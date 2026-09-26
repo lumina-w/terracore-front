@@ -1,6 +1,7 @@
-import type { BackendVaccineRecord, VacunaRecord, AnimalSimple } from './types'
+import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import type { Insumo } from '@/features/insumos/types'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
@@ -64,7 +65,6 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     quantity_used: b.quantity_used != null ? Number(b.quantity_used) : null,
     is_expired: b.is_expired,
     is_due_soon: b.is_due_soon,
-    can_edit: b.can_edit ?? true,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -84,6 +84,51 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     supply_used: v.supply_used ?? null,
     quantity_used: v.quantity_used != null ? String(v.quantity_used) : null,
   }
+}
+
+/**
+ * Payload of an edit. `supply_used` and `quantity_used` are fixed when the
+ * record is created, which is when the backend discounts the stock, so they
+ * are left out: the API ignores them on PUT/PATCH, and the version before that
+ * rejected an edit that resent `supply_used` without the quantity it never
+ * returned. Leaving them out works against both.
+ */
+export function toBackendUpdate(v: Partial<VacunaRecord>, isAdmin: boolean) {
+  const payload = toBackend(v)
+  delete payload.supply_used
+  delete payload.quantity_used
+  if (!isAdmin) delete payload.responsible
+  return payload
+}
+
+/** The `supply_decreased` block of a create response, or null when there is none. */
+export function supplyDecreasedOf(data: unknown): SupplyDecreased | null {
+  if (typeof data !== 'object' || data === null) return null
+  const block = (data as { supply_decreased?: unknown }).supply_decreased
+  if (typeof block !== 'object' || block === null) return null
+  const sd = block as Partial<SupplyDecreased>
+  if (typeof sd.supply_name !== 'string' || typeof sd.quantity_decreased !== 'number') return null
+  return {
+    supply_id: String(sd.supply_id ?? ''),
+    supply_name: sd.supply_name,
+    quantity_decreased: sd.quantity_decreased,
+    remaining: Number(sd.remaining ?? 0),
+  }
+}
+
+/**
+ * The stock the client still discounts after registering a vaccination: the
+ * `Vacuna` supply named like the vaccine, by the applied dose. `supply_used`
+ * never appears here, because the POST already discounted it by
+ * `quantity_used`.
+ */
+export function vaccineDoseDiscount(
+  v: Pick<VacunaRecord, 'vacuna' | 'dosis'>,
+  insumos: Insumo[],
+): { uuid: string; cantidad: number } | null {
+  const vacInsumo = insumos.find((i) => i.categoria === 'Vacuna' && i.nombre === v.vacuna)
+  if (!vacInsumo || !(v.dosis > 0)) return null
+  return { uuid: vacInsumo._uuid, cantidad: v.dosis }
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
@@ -107,8 +152,7 @@ export async function createVacuna(v: VacunaRecord): Promise<VacunaRecord> {
 }
 
 export async function updateVacuna(v: VacunaRecord, isAdmin = true): Promise<VacunaRecord> {
-  const payload = toBackend(v)
-  if (!isAdmin) delete payload.responsible
+  const payload = toBackendUpdate(v, isAdmin)
   const res = await fetchWithAuth(`${BASE_VAC}/${v._uuid}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

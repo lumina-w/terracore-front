@@ -28,12 +28,24 @@ function readStored(): string | null {
 }
 
 /**
- * Whether there is a scope to choose between. With fewer than two facilities
- * the consolidated view is the only view, which is also the condition the
- * header picker hides itself on.
+ * The facilities a user could actually pick from the header: never an
+ * inactive one. Exported so `FacilitySelector` filters its options with the
+ * same rule `canChooseFacility` uses to decide whether to show itself.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pickableFacilities(facilities: Facility[]): Facility[] {
+  return facilities.filter((f) => f.is_active)
+}
+
+/**
+ * Whether there is a scope to choose between. With fewer than two pickable
+ * (active) facilities the consolidated view is the only view, which is also
+ * the condition the header picker hides itself on. An inactive facility does
+ * not count: it cannot be picked, so it cannot be what makes the choice
+ * meaningful.
  */
 function canChooseFacility(facilities: Facility[], loading: boolean): boolean {
-  return !loading && facilities.length >= 2
+  return !loading && pickableFacilities(facilities).length >= 2
 }
 
 export function FacilityProvider({ children }: { children: React.ReactNode }) {
@@ -49,21 +61,24 @@ export function FacilityProvider({ children }: { children: React.ReactNode }) {
     else localStorage.removeItem(STORAGE_KEY)
   }, [])
 
-  // A stored id can point at a facility that was deleted, or that belongs to
-  // another account after a re-login. Sending it would earn a 400 on every
-  // request, so it is dropped as soon as the real list arrives.
+  // A stored id can point at a facility that was deleted, that belongs to
+  // another account after a re-login, or that was deactivated. Sending it
+  // would earn a 400 on every request (deleted, or gone from this tenant), and
+  // a deactivated one is not offered by the picker any more either, so both
+  // are dropped as soon as the real list arrives, back to consolidated.
   //
-  // It is dropped too once a single facility is left, even though the id still
-  // names a real one: the picker hides below two facilities, so the scope would
-  // stay active with no control left to clear it, quietly filtering out every
-  // record that has no facility assigned.
+  // It is dropped too once a single pickable facility is left, even though the
+  // id still names a real, active one: the picker hides below two, so the
+  // scope would stay active with no control left to clear it, quietly
+  // filtering out every record that has no facility assigned.
   useEffect(() => {
     if (loading || facilityId === null) return
     if (!canChooseFacility(facilities, loading)) {
       setFacilityId(null)
       return
     }
-    if (!facilities.some((f) => f.id === facilityId)) setFacilityId(null)
+    const stored = facilities.find((f) => f.id === facilityId)
+    if (!stored || !stored.is_active) setFacilityId(null)
   }, [loading, facilities, facilityId, setFacilityId])
 
   const value = useMemo<FacilityContextValue>(
