@@ -14,6 +14,9 @@ import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useInsumos } from '@/hooks/useInsumos'
 import { adjustStock, StockReason } from '@/features/insumos/insumosService'
+import { supplyDecreasedOf, vaccineDoseDiscount } from '@/features/salud-animal/saludService'
+import { parseISO, fmtDateTime } from '@/features/salud-animal/dates'
+import type { SupplyDecreased } from '@/features/salud-animal/types'
 import type { Insumo } from '@/features/insumos/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useRole } from '@/hooks/useRole'
@@ -82,17 +85,6 @@ const RESULTADOS: Resultado[] = ['exitoso', 'reacción', 'pendiente']
 const UNIDADES = ['ml', 'cc', 'ui', 'g']
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-function parseISO(s: string): Date | null {
-  if (!s || s === '—') return null
-  if (s.includes('T')) {
-    const d = new Date(s)
-    return isNaN(d.getTime()) ? null : d
-  }
-  const parts = s.split('-').map(Number)
-  if (parts.length < 3) return null
-  return new Date(parts[0], parts[1] - 1, parts[2])
-}
-
 function fmtDate(iso: string): string {
   if (!iso || iso === '—') return '—'
   const d = parseISO(iso)
@@ -100,14 +92,16 @@ function fmtDate(iso: string): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
 
-function fmtDateTime(iso: string): string {
-  if (!iso || iso === '—') return '—'
-  const d = parseISO(iso)
-  if (!d) return '—'
-  const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
-  if (!iso.includes('T')) return date
-  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  return `${date} ${time}`
+function vaccineCreatedMessage(
+  animalName: string,
+  decreased: SupplyDecreased | null,
+  insumos: Insumo[],
+): string {
+  const base = `Vacunación de ${animalName} registrada`
+  if (!decreased) return base
+  const unit = insumos.find((i) => i._uuid === decreased.supply_id)?.unidad
+  const qty = (n: number) => (unit ? `${n} ${unit}` : String(n))
+  return `${base}. Se descontaron ${qty(decreased.quantity_decreased)} de ${decreased.supply_name}; quedan ${qty(decreased.remaining)}.`
 }
 
 function fmtShort(iso: string): string {
@@ -613,7 +607,7 @@ function HistorialTab({
                     </div>
                     {hasActions && (
                       <div className="flex gap-2 pt-2 border-t border-border">
-                        {canWrite && r.can_edit && (
+                        {canWrite && (
                           <button
                             onClick={() => onEdit(r)}
                             className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer"
@@ -735,7 +729,7 @@ function HistorialTab({
                           </td>
                           {hasActions && (
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                              {canWrite && r.can_edit && (
+                              {canWrite && (
                                 <button
                                   onClick={() => onEdit(r)}
                                   title="Editar"
@@ -2087,8 +2081,9 @@ function VacunaForm({
     Number(d.dosis) > 0 &&
     d.veterinario &&
     !stockExceeded &&
-    (!d.supply_used || !!d.quantity_used) &&
-    (!d.quantity_used || !!d.supply_used)
+    // The supply and its quantity are only set when registering: an edit does
+    // not send them (see toBackendUpdate), so it must not demand them either.
+    (!!initial || ((!d.supply_used || !!d.quantity_used) && (!d.quantity_used || !!d.supply_used)))
 
   const fldCls = cn(
     'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card',
@@ -2296,12 +2291,15 @@ function VacunaForm({
             true,
           )
 
+          // Registering discounts the stock once; an edit cannot move it again,
+          // so both fields are read-only when editing.
           const fInsumo = row(
             'Insumo usado',
             <CustomSelect
               value={d.supply_used}
               onChange={(v) => set('supply_used', v)}
               placeholder="— Sin descuento de insumo —"
+              disabled={!!initial}
               searchable
               options={[
                 { value: '', label: '— Sin descuento de insumo —' },
@@ -2317,13 +2315,18 @@ function VacunaForm({
           )
 
           const fCantidad = row(
-            `Cantidad a descontar${d.supply_used && !d.quantity_used ? ' *' : ''}`,
+            initial
+              ? 'Cantidad descontada'
+              : `Cantidad a descontar${d.supply_used && !d.quantity_used ? ' *' : ''}`,
             <input
-              className={cn(fldCls, !d.supply_used && 'opacity-50 cursor-not-allowed')}
+              className={cn(
+                fldCls,
+                (!d.supply_used || !!initial) && 'opacity-50 cursor-not-allowed',
+              )}
               type="text"
               inputMode="decimal"
-              placeholder="Ej. 5"
-              disabled={!d.supply_used}
+              placeholder={initial ? '—' : 'Ej. 5'}
+              disabled={!d.supply_used || !!initial}
               value={d.quantity_used}
               onChange={(e) => set('quantity_used', e.target.value)}
             />,
@@ -2353,6 +2356,12 @@ function VacunaForm({
                   <React.Fragment key={i}>{f}</React.Fragment>
                 ))}
               </div>
+              {initial && d.supply_used && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  El insumo y la cantidad se descontaron al registrar la vacunación y no cambian al
+                  editarla. Si necesitas corregir el stock, ajústalo en Insumos.
+                </p>
+              )}
               <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
                 <span className="text-destructive font-medium">*</span> Los campos marcados con
                 asterisco son obligatorios.
@@ -2384,7 +2393,6 @@ function VacunaForm({
               quantity_used: d.quantity_used === '' ? null : Number(d.quantity_used),
               is_expired: false,
               is_due_soon: false,
-              can_edit: true,
             })
           }
         >
@@ -2567,27 +2575,19 @@ function SaludContent() {
                   onSave={async (r) => {
                     if (modal.kind === 'new') {
                       try {
-                        await create(r)
+                        const result = await create(r)
                         setCalSyncKey((k) => k + 1)
-                        // Descontar insumo medicamento si aplica
-                        if (r.supply_used && r.quantity_used && r.quantity_used > 0) {
-                          await adjustStock(
-                            r.supply_used,
-                            'salida',
-                            r.quantity_used,
-                            '',
-                            StockReason.VACUNA_REGISTRADA,
-                          )
-                        }
+                        // The POST already discounted `supply_used` by `quantity_used`
+                        // and left the stock movement: calling decrease-stock here
+                        // discounted it a second time.
+                        const decreased = supplyDecreasedOf(result.success ? result.data : null)
                         // Descontar insumo vacuna por dosis
-                        const vacInsumo = insumos.find(
-                          (i) => i.categoria === 'Vacuna' && i.nombre === r.vacuna,
-                        )
-                        if (vacInsumo && r.dosis > 0) {
+                        const doseDiscount = vaccineDoseDiscount(r, insumos)
+                        if (doseDiscount) {
                           await adjustStock(
-                            vacInsumo._uuid,
+                            doseDiscount.uuid,
                             'salida',
-                            r.dosis,
+                            doseDiscount.cantidad,
                             '',
                             StockReason.VACUNA_REGISTRADA,
                           )
@@ -2595,7 +2595,11 @@ function SaludContent() {
                         await refetchInsumos()
                         setModal(null)
                         showToast(
-                          `Vacunación de ${animalById(r.animalId, animales).nombre} registrada`,
+                          vaccineCreatedMessage(
+                            animalById(r.animalId, animales).nombre,
+                            decreased,
+                            insumos,
+                          ),
                         )
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
