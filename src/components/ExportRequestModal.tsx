@@ -90,8 +90,8 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
           ) : (
             <>
               <p className="text-sm text-foreground leading-relaxed mb-4">
-                Como operador, necesitas aprobación del administrador para exportar datos. Se
-                enviará una solicitud que el administrador podrá aprobar o rechazar.
+                Necesitas aprobación de un administrador para exportar estos datos. Se enviará una
+                solicitud que un administrador podrá aprobar o rechazar.
               </p>
               {error && (
                 <p className="text-xs text-destructive mb-3 bg-destructive/10 rounded-lg px-3 py-2">
