@@ -2409,11 +2409,16 @@ function AnimalesContent() {
     const ids = [...selectedIds]
     setBulkDeleting(true)
     try {
-      await bulkDeleteAnimalesHook(ids)
+      const result = await bulkDeleteAnimalesHook(ids)
       setSelectedIds(new Set())
       setModal(null)
       setRefreshTrigger((n) => n + 1)
-      showToast(`${ids.length} ${ids.length === 1 ? 'animal eliminado' : 'animales eliminados'}`)
+      // Online, the server's own count and message (queued offline, there is
+      // none yet: fall back to what was requested).
+      showToast(
+        result?.message ??
+          `${ids.length} ${ids.length === 1 ? 'animal eliminado' : 'animales eliminados'}`,
+      )
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
     } finally {
