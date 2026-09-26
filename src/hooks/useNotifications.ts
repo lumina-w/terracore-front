@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { fetchWithAuth } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 
 export type AppNotification = {
   id: string
@@ -60,6 +61,25 @@ export function useNotifications() {
     }
   }, [])
 
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      const removed = notifications.find((n) => n.id === id)
+      setNotifications((prev) => prev.filter((n) => n.id !== id))
+      if (removed && !removed.read) {
+        setUnreadCount((c) => Math.max(0, c - 1))
+      }
+      try {
+        const res = await fetchWithAuth(`/api/v1/notifications/${id}/`, { method: 'DELETE' })
+        if (!res.ok) await throwApiError(res)
+      } catch (err) {
+        // Rollback: bring the row (and its unread count) back before re-throwing.
+        await fetch_()
+        throw err
+      }
+    },
+    [notifications, fetch_],
+  )
+
   useEffect(() => {
     fetch_()
     intervalRef.current = setInterval(fetch_, 300_000)
@@ -68,5 +88,5 @@ export function useNotifications() {
     }
   }, [fetch_])
 
-  return { notifications, unreadCount, refetch: fetch_, markRead }
+  return { notifications, unreadCount, refetch: fetch_, markRead, deleteNotification }
 }
