@@ -32,6 +32,7 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import {
   fromBackend,
+  importVacunas,
   supplyDecreasedOf,
   toBackendUpdate,
   vaccineDoseDiscount,
@@ -120,6 +121,73 @@ describe('registering a vaccination', () => {
     expect(supplyDecreasedOf(BACKEND_RECORD)).toBeNull()
     expect(supplyDecreasedOf(null)).toBeNull()
     expect(supplyDecreasedOf(undefined)).toBeNull()
+  })
+})
+
+describe('importing vaccine records from CSV', () => {
+  it('posts to health/vaccines/import/ with the records wrapped', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, { status: 'SUCCESS', created: 2, message: '2 registros sanitarios...' }),
+    )
+    const rows = [
+      {
+        animal_code: 'BOV-001',
+        vaccine_name: 'Aftosa',
+        applied_at: '2025-03-14',
+        expires_at: '2026-03-14',
+      },
+    ]
+
+    const result = await importVacunas(rows)
+
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      '/api/v1/health/vaccines/import/',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(JSON.parse(String(vi.mocked(fetchWithAuth).mock.calls[0][1]?.body))).toEqual({
+      records: rows,
+    })
+    expect(result).toEqual({ status: 'SUCCESS', created: 2, message: '2 registros sanitarios...' })
+  })
+
+  it('returns the VALIDATION_FAILED body instead of throwing on a 400', async () => {
+    const failure = {
+      status: 'VALIDATION_FAILED',
+      total_rows: 1,
+      error_count: 1,
+      error_rows: [1],
+      errors: [{ row: 1, fields: { animal: ["Campo 'Animal': 'BOV-999' no existe en tu finca"] } }],
+      message: 'Archivo contiene errores en 1 filas. Por favor corrige y vuelve a intentar.',
+    }
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(400, failure))
+
+    const result = await importVacunas([
+      {
+        animal_code: 'BOV-999',
+        vaccine_name: 'Aftosa',
+        applied_at: '2025-03-14',
+        expires_at: '2026-03-14',
+      },
+    ])
+
+    expect(result).toEqual(failure)
+  })
+
+  it('throws on an unrelated error response', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(500, { detail: 'Tenant no identificado.' }),
+    )
+
+    await expect(
+      importVacunas([
+        {
+          animal_code: 'BOV-001',
+          vaccine_name: 'Aftosa',
+          applied_at: '2025-03-14',
+          expires_at: '2026-03-14',
+        },
+      ]),
+    ).rejects.toThrow('Tenant no identificado.')
   })
 })
 

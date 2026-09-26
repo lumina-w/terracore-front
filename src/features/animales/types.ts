@@ -8,6 +8,7 @@ export type BackendAnimal = {
   weight_kg: string | null
   health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido'
   location: string
+  facility?: string | null
   purchase_price?: string | null
   created_at?: string
   note?: string | null
@@ -24,6 +25,7 @@ export type Animal = {
   peso: number
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido'
   ubicacion: string
+  facility?: string | null
   purchase_price?: number | null
   created_at?: string
   note?: string | null

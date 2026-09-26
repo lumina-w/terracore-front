@@ -28,6 +28,7 @@ export function fromBackend(b: BackendTool): Herramienta {
     notas: b.notes,
     purchase_cost: b.purchase_cost != null ? Number(b.purchase_cost) : null,
     maintenance_cost: b.maintenance_cost != null ? Number(b.maintenance_cost) : null,
+    facility: b.facility ?? null,
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -71,13 +72,25 @@ export async function deleteHerramienta(uuid: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
+/**
+ * `facilityId` stamps every imported row with the facility on screen, unless
+ * the row already carries its own (a future CSV "sede" column, resolved to an
+ * id before calling this). Without it, imported tools land unassigned and
+ * disappear from the very view the import ran from.
+ */
 export async function importHerramientas(
   records: Herramienta[],
+  facilityId: string | null = null,
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
+    body: JSON.stringify({
+      records: records.map((r) => ({
+        ...toBackend(r),
+        facility: r.facility ?? facilityId ?? undefined,
+      })),
+    }),
   })
   if (!res.ok) await throwApiError(res)
   return res.json()

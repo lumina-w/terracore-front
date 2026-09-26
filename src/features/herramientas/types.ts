@@ -9,6 +9,7 @@ export interface BackendTool {
   notes: string
   purchase_cost?: string | null
   maintenance_cost?: string | null
+  facility?: string | null
 }
 
 export interface Herramienta {
@@ -21,4 +22,5 @@ export interface Herramienta {
   notas: string
   purchase_cost?: number | null
   maintenance_cost?: number | null
+  facility?: string | null
 }

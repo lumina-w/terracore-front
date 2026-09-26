@@ -48,6 +48,7 @@ export function fromBackend(b: BackendSupply): Insumo {
     ultimaCompra: b.last_purchase ?? '',
     unit_cost: b.unit_cost != null ? Number(b.unit_cost) : null,
     nota: b.nota ?? null,
+    facility: b.facility ?? null,
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -346,13 +347,25 @@ export async function deleteMovimiento(movId: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
+/**
+ * `facilityId` stamps every imported row with the facility on screen, unless
+ * the row already carries its own (a future CSV "sede" column, resolved to an
+ * id before calling this). Without it, imported supplies land unassigned and
+ * disappear from the very view the import ran from.
+ */
 export async function importInsumos(
   records: Insumo[],
+  facilityId: string | null = null,
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
+    body: JSON.stringify({
+      records: records.map((r) => ({
+        ...toBackend(r),
+        facility: r.facility ?? facilityId ?? undefined,
+      })),
+    }),
   })
   if (!res.ok) await throwApiError(res)
   return res.json()
