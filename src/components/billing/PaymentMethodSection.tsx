@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { CardForm } from './CardForm'
+import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
 import type { BillingStatus } from '@/hooks/useBilling'
 
@@ -54,6 +55,7 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
 export function PaymentMethodSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
   const [showCardModal, setShowCardModal] = useState(false)
+  const [showRemoveModal, setShowRemoveModal] = useState(false)
 
   return (
     <section className="bg-card border border-border rounded-xl p-5 space-y-3">
@@ -76,9 +78,14 @@ export function PaymentMethodSection({ status, onChange }: Props) {
             </div>
           </div>
           {isAdmin ? (
-            <Button variant="secondary" size="md" onClick={() => setShowCardModal(true)}>
-              Actualizar tarjeta
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="secondary" size="md" onClick={() => setShowCardModal(true)}>
+                Actualizar tarjeta
+              </Button>
+              <Button variant="danger" size="md" onClick={() => setShowRemoveModal(true)}>
+                Quitar
+              </Button>
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground text-right max-w-40">
               Solo un administrador puede actualizar la tarjeta.
@@ -114,6 +121,15 @@ export function PaymentMethodSection({ status, onChange }: Props) {
           onSuccess={() => {
             setShowCardModal(false)
             onChange()
+          }}
+        />
+      )}
+
+      {showRemoveModal && isAdmin && (
+        <RemovePaymentMethodModal
+          onClose={(removed) => {
+            setShowRemoveModal(false)
+            if (removed) onChange()
           }}
         />
       )}

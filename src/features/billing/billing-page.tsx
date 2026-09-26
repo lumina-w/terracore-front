@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
+import { PaymentHistorySection } from '@/components/billing/PaymentHistorySection'
 import { Icon } from '@/components/ui/icon'
 import { CancelSubscriptionSection } from '@/components/billing/CancelSubscriptionSection'
 import { cn } from '@/lib/utils'
@@ -226,18 +227,7 @@ export function BillingPage() {
             <PaymentMethodSection status={data} onChange={refetch} />
 
             {/* ── Payment History ──────────────────────────────────────── */}
-            <section className="bg-card border border-border rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-foreground mb-3">Historial de pagos</h2>
-              {data.recent_payments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aún no hay pagos registrados.</p>
-              ) : (
-                <div>
-                  {data.recent_payments.map((p) => (
-                    <PaymentRow key={p.id} payment={p} />
-                  ))}
-                </div>
-              )}
-            </section>
+            <PaymentHistorySection />
 
             {/* ── Cancellation ─────────────────────────────────────────── */}
             <CancelSubscriptionSection status={data} onChange={refetch} />
