@@ -12,6 +12,7 @@ vi.mock('@/hooks/useModuleAccess', () => ({ useModuleAccess: vi.fn() }))
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 vi.mock('@/hooks/useTrialGuard', () => ({ useTrialGuard: vi.fn() }))
 vi.mock('@/hooks/useProduccion', () => ({ useProduccion: vi.fn() }))
+vi.mock('@/context/facility-context', () => ({ useActiveFacility: vi.fn() }))
 vi.mock('@/features/usuarios/usuariosService', () => ({ getUsuarios: vi.fn() }))
 vi.mock('@/features/insumos/insumosService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/insumos/insumosService')>()),
@@ -23,12 +24,14 @@ import type { ModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { useProduccion } from '@/hooks/useProduccion'
+import { useActiveFacility } from '@/context/facility-context'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import { adjustStock } from '@/features/insumos/insumosService'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import type { LoteProd } from '@/features/produccion/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Usuario } from '@/features/usuarios/types'
+import type { Facility } from '@/features/facilities/types'
 
 const ALL_ACCESS: ModuleAccess = {
   animals: true,
@@ -130,6 +133,53 @@ beforeEach(() => {
     update,
     remove: vi.fn(),
     bulkDelete: vi.fn(),
+  })
+  vi.mocked(useActiveFacility).mockReturnValue({
+    facilityId: null,
+    setFacilityId: vi.fn(),
+    activeFacility: null,
+    facilities: [],
+    loading: false,
+  })
+})
+
+describe('facility column', () => {
+  it('shows the facility name in the batches table', () => {
+    mockRole(true)
+    vi.mocked(useProduccion).mockReturnValue({
+      lotes: [{ ...LOTE, facility: 'f-a' }],
+      insumos: [CONCENTRADO],
+      crops: [],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+      create,
+      update,
+      remove: vi.fn(),
+      bulkDelete: vi.fn(),
+    })
+    vi.mocked(useActiveFacility).mockReturnValue({
+      facilityId: null,
+      setFacilityId: vi.fn(),
+      activeFacility: null,
+      facilities: [{ id: 'f-a', name: 'Sede Norte' } as unknown as Facility],
+      loading: false,
+    })
+    renderPage()
+    expect(screen.getByText('Sede Norte')).toBeInTheDocument()
+  })
+
+  it('shows a dash when the batch has no facility', () => {
+    mockRole(true)
+    vi.mocked(useActiveFacility).mockReturnValue({
+      facilityId: null,
+      setFacilityId: vi.fn(),
+      activeFacility: null,
+      facilities: [],
+      loading: false,
+    })
+    renderPage()
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 })
 
