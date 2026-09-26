@@ -247,3 +247,21 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
   })
 })
+
+// ── CSV Template validation (Audit R3: example row prices) ──────────────────
+describe('CSV template example rows', () => {
+  it('parses BOV-001 example price correctly', () => {
+    // BOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,...
+    expect(parsePrecioAdqCSV('2500000')).toBe(2500000)
+  })
+
+  it('parses POR-001 example price correctly', () => {
+    // POR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,...
+    expect(parsePrecioAdqCSV('800000')).toBe(800000)
+  })
+
+  it('still correctly handles zero price', () => {
+    // Validate that 0 is accepted as a valid price (not converted to null)
+    expect(parsePrecioAdqCSV('0')).toBe(0)
+  })
+})

@@ -1329,13 +1329,12 @@ function ImportCSVModal({
           errors: result.errors,
         })
       } else {
-        const errorRowSet = new Map<number, string>()
-        result.errors?.forEach((e) => errorRowSet.set(e.row, e.detail))
+        // Success: all rows imported without backend errors
         const rows: ImportedRow[] = parsed.valid.map((animal, i) => ({
           animal,
           index: i + 1,
-          ok: !errorRowSet.has(i + 1),
-          errorMsg: errorRowSet.get(i + 1) ?? '',
+          ok: true,
+          errorMsg: '',
         }))
         setImportedRows(rows)
         setPage(1)
@@ -1516,7 +1515,7 @@ function ImportCSVModal({
     CSV_COLS.join(',') +
     ',Sede' +
     '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche,' +
-    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,,,'
+    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,,'
 
   return (
     <div
@@ -3116,21 +3115,14 @@ function AnimalesContent() {
                     setModal(null)
                     refetch()
                     setRefreshTrigger((n) => n + 1)
-                    if ((result.errors ?? []).length > 0) {
-                      showToast(
-                        `${result.created} importados · ${result.errors.length} con error`,
-                        result.created > 0 ? 'ok' : 'error',
-                      )
-                    } else {
-                      showToast(
-                        `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
-                      )
-                    }
+                    showToast(
+                      `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
+                    )
                     logCsvActivity('importacion', 'animales', result.created)
                     return result
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                    return { status: 'OK' as const, created: 0, errors: [], total: 0 }
+                    return { status: 'OK' as const, created: 0, message: '' }
                   }
                 }}
               />
