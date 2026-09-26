@@ -81,4 +81,16 @@ describe('offline supply edits', () => {
     const [entry] = await fake.outbox.toArray()
     expect(entry.payload).toMatchObject({ quantity: 30, name: 'Sal fina', version: 4 })
   })
+
+  it('a stock adjustment carries the base stock and an adjustment id', async () => {
+    const { result } = renderHook(() => useInsumos())
+
+    await result.current.adjust('s-1', 'salida', 5, '')
+    await result.current.adjust('s-1', 'entrada', 2, '')
+
+    const [entry] = await fake.outbox.toArray()
+    // Both adjustments against the 35 the device knew: /sync/ applies -3.
+    expect(entry.payload).toMatchObject({ quantity: 32, quantity_base: 35, version: 4 })
+    expect(entry.payload).toHaveProperty('adjustment_id', expect.stringMatching(/^[0-9a-f-]{36}$/))
+  })
 })

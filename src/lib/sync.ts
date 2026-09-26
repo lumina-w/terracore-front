@@ -301,9 +301,17 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     }
     if (current && current.created_at !== entry.created_at) {
       // Edited again while the push was in flight: keep the newer edit queued,
-      // on top of the version the server now has.
-      if (newVersion !== undefined) {
-        await db.outbox.update(entry.id, { payload: { ...current.payload, version: newVersion } })
+      // on top of the version the server now has. A stock adjustment is rebased
+      // too: the server already applied it up to the quantity that was sent,
+      // so only what came after is still pending.
+      const rebased: Record<string, unknown> = { ...current.payload }
+      if (newVersion !== undefined) rebased.version = newVersion
+      const sentQuantity = sent.get(entry.id)?.quantity
+      if (rebased.quantity_base !== undefined && sentQuantity !== undefined) {
+        rebased.quantity_base = sentQuantity
+      }
+      if (newVersion !== undefined || rebased.quantity_base !== current.payload.quantity_base) {
+        await db.outbox.update(entry.id, { payload: rebased })
       }
       continue
     }

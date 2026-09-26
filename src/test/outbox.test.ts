@@ -12,6 +12,66 @@ const fake = db as unknown as FakeDb
 beforeEach(() => resetFakeDb(fake))
 
 describe('addToOutbox', () => {
+  it('keeps the stock base of the first offline adjustment', async () => {
+    await fake.supplies.put({ id: 's1', quantity: 10, version: 3 })
+    await addToOutbox('supplies', 'update', 's1', {
+      id: 's1',
+      quantity: 15,
+      quantity_base: 10,
+      adjustment_id: 'adj-1',
+    })
+
+    await addToOutbox('supplies', 'update', 's1', {
+      id: 's1',
+      quantity: 12,
+      quantity_base: 15,
+      adjustment_id: 'adj-2',
+    })
+    await addToOutbox('supplies', 'update', 's1', { id: 's1', nota: 'Revisar' })
+
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.payload).toEqual({
+      id: 's1',
+      quantity: 12,
+      quantity_base: 10,
+      adjustment_id: 'adj-2',
+      nota: 'Revisar',
+      version: 3,
+    })
+  })
+
+  it('sends a supply created offline with its absolute quantity', async () => {
+    await fake.supplies.put({ id: 'n1', quantity: 4, version: 1 })
+    await addToOutbox('supplies', 'create', 'n1', { id: 'n1', quantity: 4 })
+
+    await addToOutbox('supplies', 'update', 'n1', {
+      id: 'n1',
+      quantity: 6,
+      quantity_base: 4,
+      adjustment_id: 'adj-1',
+    })
+
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.operation).toBe('create')
+    expect(entry.payload).toEqual({ id: 'n1', quantity: 6, version: 1 })
+  })
+
+  it('keeps an adjustment queued without a base absolute', async () => {
+    await fake.supplies.put({ id: 's1', quantity: 10, version: 2 })
+    // Queued by a previous version of the app: absolute quantity, no base.
+    await addToOutbox('supplies', 'update', 's1', { id: 's1', quantity: 7 })
+
+    await addToOutbox('supplies', 'update', 's1', {
+      id: 's1',
+      quantity: 5,
+      quantity_base: 7,
+      adjustment_id: 'adj-1',
+    })
+
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.payload).toEqual({ id: 's1', quantity: 5, version: 2 })
+  })
+
   it('drops a create that is deleted before it syncs', async () => {
     await fake.animals.put({ id: 'n1', version: 1 })
     await addToOutbox('animals', 'create', 'n1', { id: 'n1', name: 'Nueva' })

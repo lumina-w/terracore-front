@@ -176,12 +176,18 @@ export function useInsumos() {
       }
     }
 
-    // Offline: update quantity locally + outbox
+    // Offline: update quantity locally + outbox. `quantity_base` is the stock
+    // this device knew before adjusting, so /sync/ applies the difference on
+    // top of the server's stock instead of overwriting what another device
+    // moved meanwhile (the outbox keeps the first base across adjustments).
+    // `adjustment_id` makes a retried push count once.
     await db.supplies.update(uuid, { quantity: newQty, _dirty: true })
     if (supply) {
       await addToOutbox('supplies', 'update', uuid, {
         ...(supply as unknown as Record<string, unknown>),
         quantity: newQty,
+        quantity_base: currentQty,
+        adjustment_id: crypto.randomUUID(),
         id: uuid,
       })
     }

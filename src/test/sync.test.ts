@@ -329,4 +329,36 @@ describe('pushToServer races', () => {
     const [entry] = await fake.outbox.toArray()
     expect(entry.payload).toMatchObject({ name: 'Dos', version: 3 })
   })
+
+  it('rebases a stock adjustment made while the push was in flight', async () => {
+    await fake.supplies.put({ id: 's1', quantity: 10, version: 1 })
+    await addToOutbox('supplies', 'update', 's1', {
+      id: 's1',
+      quantity: 15,
+      quantity_base: 10,
+      adjustment_id: 'adj-1',
+    })
+    const fetch = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 2))
+      // Another +2 while the first +5 is on the wire.
+      await addToOutbox('supplies', 'update', 's1', {
+        id: 's1',
+        quantity: 17,
+        quantity_base: 15,
+        adjustment_id: 'adj-2',
+      })
+      return jsonResponse(200, { accepted: ['s1'], conflicts: [], rejected: [] })
+    })
+
+    await pushToServer(fetch)
+
+    // The server applied +5 already: only the +2 is still pending.
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.payload).toMatchObject({
+      quantity: 17,
+      quantity_base: 15,
+      adjustment_id: 'adj-2',
+      version: 2,
+    })
+  })
 })
