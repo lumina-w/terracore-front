@@ -1,8 +1,11 @@
 import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { db } from '@/lib/db'
+import { withFacility } from '@/features/facilities/facilitiesService'
 
 const BASE = '/api/v1/inventory/supplies'
+const BASE_MOV = '/api/v1/inventory/movements'
 
 const CAT_MAP: Record<BackendSupply['category'], Insumo['categoria']> = {
   alimento: 'Alimento',
@@ -64,8 +67,20 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
   }
 }
 
-export async function getInsumos(): Promise<Insumo[]> {
-  const raw = await fetchAllPages<BackendSupply>(`${BASE}/`)
+/**
+ * Payload for an update. `quantity` stays out: after the create, stock only
+ * moves through adjust-stock/decrease-stock, which leave a movement, and the
+ * backend ignores `quantity` on update anyway. Sending the local copy could
+ * only ever overwrite a newer stock with a stale one.
+ */
+export function toBackendUpdate(i: Partial<Insumo>): Record<string, unknown> {
+  const payload = toBackend(i)
+  delete payload.quantity
+  return payload
+}
+
+export async function getInsumos(facilityId: string | null = null): Promise<Insumo[]> {
+  const raw = await fetchAllPages<BackendSupply>(withFacility(`${BASE}/`, facilityId))
   return raw.map(fromBackend)
 }
 
@@ -83,7 +98,7 @@ export async function updateInsumo(i: Insumo): Promise<Insumo> {
   const res = await fetchWithAuth(`${BASE}/${i._uuid}/`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(toBackend(i)),
+    body: JSON.stringify(toBackendUpdate(i)),
   })
   if (!res.ok) await throwApiError(res)
   return fromBackend(await res.json())
@@ -183,23 +198,73 @@ export const STOCK_REASON_LABELS: Record<string, string> = {
 }
 export type StockReason = (typeof StockReason)[keyof typeof StockReason]
 
+export interface StockAdjustResult {
+  /** Stock the server left the supply with, or null if the answer did not say. */
+  quantity: number | null
+  movement: StockMovement | null
+}
+
+type StockResponse = {
+  supply?: Partial<BackendSupply>
+  cantidad_nueva?: number | string
+  movement?: BackendStockMovement
+}
+
+function toNumberOrNull(v: unknown): number | null {
+  if (v == null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+/**
+ * Writes the stock the server answered into Dexie, so the list shows it now
+ * instead of after the next /sync/ pull. Only touches a row that is already
+ * there: a supply that never reached Dexie is left for the pull to bring.
+ */
+async function storeServerStock(
+  uuid: string,
+  quantity: number,
+  supply?: Partial<BackendSupply>,
+): Promise<void> {
+  // adjust-stock returns the whole supply (an entrada also moves
+  // last_purchase); decrease-stock only the new quantity.
+  const fields: Record<string, unknown> = supply ? { ...supply } : {}
+  delete fields.id
+  await db.supplies.update(uuid, { ...fields, quantity })
+}
+
+/**
+ * `entrada` goes to adjust-stock, `salida` to decrease-stock; both keep the
+ * note on the movement they create. The server's resulting stock is written to
+ * Dexie before returning, for every caller (Insumos, Producción, Salud Animal).
+ */
 export async function adjustStock(
   uuid: string,
   tipo: 'entrada' | 'salida',
   cantidad: number,
   nota: string,
   reason: StockReason = StockReason.AJUSTE_MANUAL,
-): Promise<void> {
+): Promise<StockAdjustResult> {
   const endpoint = tipo === 'entrada' ? 'adjust-stock' : 'decrease-stock'
   const notaVal = nota || ''
   const body =
-    tipo === 'entrada' ? { tipo, cantidad, nota: notaVal } : { quantity: cantidad, reason }
+    tipo === 'entrada'
+      ? { tipo, cantidad, nota: notaVal }
+      : { quantity: cantidad, reason, nota: notaVal }
   const res = await fetchWithAuth(`${BASE}/${uuid}/${endpoint}/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
   if (!res.ok) await throwApiError(res)
+
+  const data = (await res.json().catch(() => null)) as StockResponse | null
+  const quantity =
+    toNumberOrNull(data?.supply?.quantity) ??
+    toNumberOrNull(data?.cantidad_nueva) ??
+    toNumberOrNull(data?.movement?.cantidad_nueva)
+  if (quantity != null) await storeServerStock(uuid, quantity, data?.supply)
+  return { quantity, movement: data?.movement ? movementFromBackend(data.movement) : null }
 }
 
 export async function getStockMovements(uuid: string): Promise<StockMovement[]> {
@@ -207,8 +272,37 @@ export async function getStockMovements(uuid: string): Promise<StockMovement[]> 
   return raw.map(movementFromBackend)
 }
 
-export async function getAllStockMovements(): Promise<GlobalMovement[]> {
-  const supplies = await getInsumos()
+function globalMovementFromBackend(m: BackendStockMovement): GlobalMovement {
+  return {
+    ...movementFromBackend(m),
+    supplyName: m.supply_name ?? '',
+    supplyCode: m.supply_code ?? '',
+    supplyUuid: m.supply ?? '',
+    supplyQty: Number(m.supply_quantity ?? 0),
+    supplyUnit: m.supply_unit ?? '',
+  }
+}
+
+/**
+ * Every movement of the supplies in scope, newest first, in one listing:
+ * each movement carries its supply. `facilityId` null is the consolidated view.
+ */
+export async function getAllStockMovements(
+  facilityId: string | null = null,
+): Promise<GlobalMovement[]> {
+  const raw = await fetchAllPages<BackendStockMovement>(
+    withFacility(`${BASE_MOV}/?page_size=500`, facilityId),
+  )
+  // A backend that predates the supply fields on the movement (and ignores
+  // `?facility=` there) cannot say whose movement each one is: fall back to one
+  // listing per supply of the facility. Safe to drop once every environment
+  // serves `supply` on /inventory/movements/.
+  if (raw.length > 0 && raw[0].supply === undefined) return getMovementsPerSupply(facilityId)
+  return raw.map(globalMovementFromBackend)
+}
+
+async function getMovementsPerSupply(facilityId: string | null): Promise<GlobalMovement[]> {
+  const supplies = await getInsumos(facilityId)
   const results = await Promise.all(
     supplies.map(async (s) => {
       try {
@@ -236,12 +330,14 @@ export async function deleteStockMovement(_supplyUuid: string, movId: string): P
   if (!res.ok) await throwApiError(res)
 }
 
-const BASE_MOV = '/api/v1/inventory/movements'
-
 /** POST /inventory/movements/{id}/reverse/ — crea movimiento opuesto */
 export async function invertStockMovement(movId: string): Promise<void> {
   const res = await fetchWithAuth(`${BASE_MOV}/${movId}/reverse/`, { method: 'POST' })
   if (!res.ok) await throwApiError(res)
+  // The new movement says which supply it moved and where it left the stock.
+  const m = (await res.json().catch(() => null)) as BackendStockMovement | null
+  const quantity = toNumberOrNull(m?.cantidad_nueva)
+  if (m?.supply && quantity != null) await storeServerStock(m.supply, quantity)
 }
 
 /** DELETE /inventory/movements/{id}/ (the backend checks the role) */
