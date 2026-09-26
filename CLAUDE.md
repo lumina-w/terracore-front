@@ -23,7 +23,12 @@ npm run preview      # Preview built dist/
 
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
-request. Run the four scripts locally before pushing. `cd-staging.yml`
+request. Run the four scripts locally before pushing. Since `ci.yml`'s `ci`
+job calls `lumina-w/agents`' `shared-ci-vite-react.yml`, its checks report as
+`ci / Lint, build & test` and `ci / Docker build (frontend)`, plus a new
+`ci / gate` (green only when both of the above are); branch protection's
+required checks list must use these names, not the bare ones from before
+this moved to `agents`. `cd-staging.yml`
 re-runs the same four scripts as a gate, then builds the image, scans it with
 Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the

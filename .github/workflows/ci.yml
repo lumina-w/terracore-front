@@ -1,5 +1,6 @@
 name: CI
 
+# Thin caller. Logic in lumina-w/agents (shared-ci-vite-react.yml, shared-gitleaks.yml).
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -12,34 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-build-test:
-    name: Lint, build & test
-    runs-on: [self-hosted, build, lumina-w]
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "20.x"
-          cache: "npm"
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run test
-      - run: npm run build
-
-  docker-build:
-    name: Docker build (frontend)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: false
+  ci:
+    uses: lumina-w/agents/.github/workflows/shared-ci-vite-react.yml@v4
+    with:
+      runner-label: '["self-hosted", "build", "lumina-w"]'
 
   gitleaks:
     uses: lumina-w/agents/.github/workflows/shared-gitleaks.yml@v4
