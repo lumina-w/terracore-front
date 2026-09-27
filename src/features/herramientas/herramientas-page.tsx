@@ -26,6 +26,8 @@ import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { sanitizeDecimalTyping } from '@/features/herramientas/numbers'
+import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { Facility } from '@/features/facilities/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter {
@@ -364,10 +366,12 @@ function ThSortable({
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
 function ImportCSVModal({
   existingIds,
+  facilities,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
+  facilities: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onImport: (rows: Herramienta[]) => Promise<void>
 }) {
@@ -423,6 +427,7 @@ function ImportCSVModal({
       const cCond = idx('condicion')
       const cMant = idx('ultimomantenimiento')
       const cNot = idx('notas')
+      const cSede = idx('sede')
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -437,6 +442,8 @@ function ImportCSVModal({
         const rawCond = cCond >= 0 ? (r[cCond] || '').trim() : ''
         const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
         const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
+        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
+        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const h: Herramienta = {
           _uuid: '',
           id,
@@ -444,6 +451,10 @@ function ImportCSVModal({
           condicion,
           ultimoMantenimiento,
           notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
+          // Left undefined when the CSV has no "Sede" column or the cell is
+          // blank: the caller fills it with the active facility, same as a
+          // manual create (see importHerramientas in herramientasService.ts).
+          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
         }
         const rowErrors: string[] = []
         if (!id) rowErrors.push('Columna ID: vacío — requerido')
@@ -455,6 +466,8 @@ function ImportCSVModal({
             `Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`,
           )
         if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
+        if (sedeRaw && facilityId === null)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
         else {
           seen.add(id)
@@ -467,7 +480,8 @@ function ImportCSVModal({
     reader.readAsText(file)
   }
 
-  const template = CSV_HEADERS.join(',') + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,'
+  const template =
+    CSV_HEADERS.join(',') + ',Sede' + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,,'
 
   return (
     <div
@@ -479,7 +493,8 @@ function ImportCSVModal({
           Importar herramientas desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas.{' '}
+          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas, Sede
+          (nombre exacto de una sede existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction onClick={() => triggerDownload('plantilla_herramientas.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -1078,11 +1093,11 @@ function HerramientasContent() {
             <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="Mín"
-              value={costoMin ? Number(costoMin).toLocaleString('es-CO') : ''}
+              value={costoMin}
               onChange={(e) => {
-                setCostoMin(e.target.value.replace(/\D/g, ''))
+                setCostoMin(sanitizeDecimalTyping(e.target.value))
                 setPage(1)
               }}
               className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
@@ -1090,11 +1105,11 @@ function HerramientasContent() {
             <span className="text-xs text-muted-foreground">—</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="Máx"
-              value={costoMax ? Number(costoMax).toLocaleString('es-CO') : ''}
+              value={costoMax}
               onChange={(e) => {
-                setCostoMax(e.target.value.replace(/\D/g, ''))
+                setCostoMax(sanitizeDecimalTyping(e.target.value))
                 setPage(1)
               }}
               className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
@@ -1320,6 +1335,7 @@ function HerramientasContent() {
             {modal.kind === 'import' && (
               <ImportCSVModal
                 existingIds={data.map((r) => r.id)}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {

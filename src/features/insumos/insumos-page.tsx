@@ -44,6 +44,8 @@ import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
 import { sanitizeDecimalTyping } from '@/features/insumos/numbers'
+import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { Facility } from '@/features/facilities/types'
 
 type InsumoRow = Insumo & { _stock: StockLevel }
 
@@ -496,18 +498,18 @@ function FilterPopover({
         <div className="flex gap-2">
           <input
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="Mín"
-            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            value={v.min}
+            onChange={(e) => setPending({ ...v, min: sanitizeDecimalTyping(e.target.value) })}
             className={finputCls}
           />
           <input
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="Máx"
-            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            value={v.max}
+            onChange={(e) => setPending({ ...v, max: sanitizeDecimalTyping(e.target.value) })}
             className={finputCls}
           />
         </div>
@@ -1310,10 +1312,12 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
 function ImportCSVModal({
   existingIds,
+  facilities,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
+  facilities: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onImport: (rows: Insumo[]) => Promise<void>
 }) {
@@ -1374,7 +1378,8 @@ function ImportCSVModal({
       const cProv = idx('proveedor'),
         cFecha = idx('ultimacompra'),
         cCosto = idx('costounitario'),
-        cNota = idx('nota')
+        cNota = idx('nota'),
+        cSede = idx('sede')
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -1392,6 +1397,8 @@ function ImportCSVModal({
         const id = (r[cId] || '').trim()
         const nombre = (r[cNom] || '').trim()
         const categoria = cCat >= 0 ? (r[cCat] || '').trim() : ''
+        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
+        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const insumo: Insumo = {
           _uuid: '',
           id,
@@ -1405,6 +1412,10 @@ function ImportCSVModal({
           unit_cost:
             cCosto >= 0 ? Number(String(r[cCosto] || '').replace(/[^\d.-]/g, '')) || null : null,
           nota: cNota >= 0 ? (r[cNota] || '').trim() || null : null,
+          // Left undefined when the CSV has no "Sede" column or the cell is
+          // blank: the caller fills it with the active facility, same as a
+          // manual create (see importInsumos in insumosService.ts).
+          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
         }
         const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
         const rawMin = cMin >= 0 ? String(r[cMin] || '').trim() : ''
@@ -1429,6 +1440,8 @@ function ImportCSVModal({
           rowErrors.push(
             `UltimaCompra "${insumo.ultimaCompra}" es fecha futura — debe ser hoy o anterior`,
           )
+        if (sedeRaw && facilityId === null)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (rowErrors.length > 0) {
           invalid.push({ ...insumo, _error: rowErrors.join('; '), _line: i + 2 })
         } else {
@@ -1444,7 +1457,8 @@ function ImportCSVModal({
 
   const template =
     CSV_HEADERS.join(',') +
-    '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza'
+    ',Sede' +
+    '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza,'
 
   return (
     <div
@@ -1456,7 +1470,8 @@ function ImportCSVModal({
           Importar insumos desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: todas excepto Nota · opcional: Nota.{' '}
+          Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
+          una sede existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction onClick={() => triggerDownload('plantilla_insumos.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -1572,6 +1587,13 @@ function ImportCSVModal({
                       desc: 'Observaciones sobre el insumo',
                       ex: 'Proveedor confiable',
                       note: null,
+                    },
+                    {
+                      col: 'Sede',
+                      kind: 'free' as const,
+                      desc: 'Sede a la que pertenece el insumo',
+                      ex: 'Bodega principal',
+                      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
                     },
                   ].map(({ col, kind, desc, ex, note }, i) => (
                     <tr
@@ -3155,6 +3177,7 @@ function InsumosContent() {
             {modal.kind === 'import' && (
               <ImportCSVModal
                 existingIds={data.map((r) => r.id)}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
