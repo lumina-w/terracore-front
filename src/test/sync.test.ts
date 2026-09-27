@@ -689,3 +689,316 @@ describe('pullFromServer and pending changes', () => {
     expect(left.map((e) => e.record_id)).toEqual(['same'])
   })
 })
+
+/** A refusal of the push as `POST /sync/` answers it in `rejected`. */
+function refusal(
+  model: 'animals' | 'supplies',
+  id: string,
+  errors: Record<string, string[]> | undefined,
+  record: Record<string, unknown> | null,
+) {
+  return {
+    model,
+    id,
+    detail: errors ? 'Hay errores en los campos enviados.' : 'Tu rol no te permite editar.',
+    ...(errors ? { errors } : {}),
+    record,
+  }
+}
+
+describe('pushToServer rejections and edits made in flight', () => {
+  it('keeps the edit made in flight, without the refused values, and sends it next', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Local', breed: 'Criollo', weight: 300, version: 2 })
+    await editOffline('animals', 'a1', { name: 'Sent', weight: -5 })
+    // The form is saved again in flight: the refused weight comes back with it.
+    const fetch = inFlight(
+      () => editOffline('animals', 'a1', { name: 'Sent', weight: -5, breed: 'Holstein' }),
+      {
+        accepted: [],
+        conflicts: [],
+        rejected: [
+          refusal(
+            'animals',
+            'a1',
+            { weight: ['El peso no puede ser negativo.'] },
+            serverRow('a1', { name: 'Server', breed: 'Criollo', weight: 320, version: 3 }),
+          ),
+        ],
+      },
+    )
+
+    const result = await pushToServer(fetch)
+
+    expect(result.rejected).toBe(1)
+    // Only the breed was never sent: the refused name and weight are undone.
+    const [entry] = await fake.outbox.toArray()
+    expect(entry).toMatchObject({ operation: 'update', record_id: 'a1' })
+    expect(entry.payload).toEqual({ id: 'a1', breed: 'Holstein', version: 3 })
+    expect(await fake.animals.get('a1')).toMatchObject({
+      name: 'Server',
+      weight: 320,
+      breed: 'Holstein',
+      version: 3,
+      _dirty: true,
+    })
+
+    const next = fakeFetch(jsonResponse(200, { accepted: ['a1'], conflicts: [], rejected: [] }))
+    await pushToServer(next.fetch)
+
+    expect(next.pushedBody().animals).toEqual([{ id: 'a1', breed: 'Holstein', version: 3 }])
+    expect(await fake.outbox.count()).toBe(0)
+    expect(await fake.animals.get('a1')).toMatchObject({ version: 4, _dirty: false })
+  })
+
+  it('drops a kept change refused again with nothing new queued in flight', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Local', version: 2 })
+    await editOffline('animals', 'a1', { name: '' })
+    const server = serverRow('a1', { name: 'Server', version: 2 })
+    const first = inFlight(() => editOffline('animals', 'a1', { breed: 'Rara' }), {
+      accepted: [],
+      conflicts: [],
+      rejected: [refusal('animals', 'a1', { name: ['Este campo no puede estar vacío.'] }, server)],
+    })
+
+    await pushToServer(first)
+
+    expect((await fake.outbox.toArray())[0].payload).toEqual({
+      id: 'a1',
+      breed: 'Rara',
+      version: 2,
+    })
+
+    const second = fakeFetch(
+      jsonResponse(200, {
+        accepted: [],
+        conflicts: [],
+        rejected: [refusal('animals', 'a1', { breed: ['No es una raza válida.'] }, server)],
+      }),
+    )
+    await pushToServer(second.fetch)
+
+    expect(second.pushedBody().animals).toEqual([{ id: 'a1', breed: 'Rara', version: 2 }])
+    expect(await fake.outbox.count()).toBe(0)
+    const row = await fake.animals.get('a1')
+    expect(row).toMatchObject({ name: 'Server', _dirty: false })
+    expect(row).not.toHaveProperty('breed')
+  })
+
+  it('keeps the edit made in flight only when the refusal was about the values sent', async () => {
+    await fake.animals.put({ id: 'values', name: 'Local', version: 2 })
+    await editOffline('animals', 'values', { name: '' })
+    await fake.animals.put({ id: 'role', name: 'Local', version: 2 })
+    await editOffline('animals', 'role', { name: 'Sent' })
+    const fetch = inFlight(
+      async () => {
+        await editOffline('animals', 'values', { breed: 'Holstein' })
+        await editOffline('animals', 'role', { breed: 'Holstein' })
+      },
+      {
+        accepted: [],
+        conflicts: [],
+        rejected: [
+          refusal(
+            'animals',
+            'values',
+            { name: ['Este campo no puede estar vacío.'] },
+            serverRow('values', { name: 'Server', version: 2 }),
+          ),
+          // A role that cannot write gets the same answer for any edit.
+          refusal('animals', 'role', undefined, serverRow('role', { name: 'Server', version: 2 })),
+        ],
+      },
+    )
+
+    await pushToServer(fetch)
+
+    const left = await fake.outbox.toArray()
+    expect(left.map((e) => e.record_id)).toEqual(['values'])
+    expect(left[0].payload).toEqual({ id: 'values', breed: 'Holstein', version: 2 })
+    expect(await fake.animals.get('values')).toMatchObject({ breed: 'Holstein', _dirty: true })
+    const role = await fake.animals.get('role')
+    expect(role).toMatchObject({ name: 'Server', _dirty: false })
+    expect(role).not.toHaveProperty('breed')
+  })
+
+  it('keeps only the stock adjustment made in flight when the one sent is refused', async () => {
+    await fake.supplies.put({ id: 's1', name: 'Urea', quantity: 10, version: 1 })
+    await adjustOffline('s1', -4, 'adj-1')
+    // Another device took the stock down to 2: the -4 does not fit and the
+    // server applies none of it.
+    const fetch = inFlight(() => adjustOffline('s1', -1, 'adj-2'), {
+      accepted: [],
+      conflicts: [],
+      rejected: [
+        refusal(
+          'supplies',
+          's1',
+          { quantity: ['Stock insuficiente. Disponible: 2.0.'] },
+          serverRow('s1', { name: 'Urea', quantity: '2.00', version: 1 }),
+        ),
+      ],
+    })
+
+    await pushToServer(fetch)
+
+    // Only the -1 made in flight is pending, on top of the server's 2.
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.payload).toEqual({
+      id: 's1',
+      quantity: 1,
+      quantity_base: 2,
+      adjustment_id: 'adj-2',
+      version: 1,
+    })
+    expect(await fake.supplies.get('s1')).toMatchObject({ quantity: 1, version: 1, _dirty: true })
+  })
+
+  it('keeps a delete made in flight when the edit sent is refused on a field', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Local', version: 2 })
+    await editOffline('animals', 'a1', { name: '' })
+    const fetch = inFlight(
+      async () => {
+        await addToOutbox('animals', 'delete', 'a1', {
+          id: 'a1',
+          deleted_at: '2026-09-25T11:00:00Z',
+        })
+        await fake.animals.delete('a1')
+      },
+      {
+        accepted: [],
+        conflicts: [],
+        rejected: [
+          refusal(
+            'animals',
+            'a1',
+            { name: ['Este campo no puede estar vacío.'] },
+            serverRow('a1', { name: 'Server', version: 3 }),
+          ),
+        ],
+      },
+    )
+
+    await pushToServer(fetch)
+
+    expect(await fake.animals.get('a1')).toBeUndefined()
+    const [entry] = await fake.outbox.toArray()
+    expect(entry).toMatchObject({ operation: 'delete', record_id: 'a1' })
+    expect(entry.payload).toMatchObject({ deleted_at: '2026-09-25T11:00:00Z', version: 3 })
+  })
+
+  it('retries a refused creation only when the edit made in flight changed every refused field', async () => {
+    await fake.animals.put({ id: 'fixed', name: 'Nueva', code: 'A-1', version: 1 })
+    await addToOutbox('animals', 'create', 'fixed', { id: 'fixed', name: 'Nueva', code: 'A-1' })
+    await fake.animals.put({ id: 'same', name: 'Otra', code: 'A-1', version: 1 })
+    await addToOutbox('animals', 'create', 'same', { id: 'same', name: 'Otra', code: 'A-1' })
+    const duplicate = { code: ['Ya existe un animal con este código en esta finca.'] }
+    const fetch = inFlight(
+      async () => {
+        await editOffline('animals', 'fixed', { code: 'A-2' })
+        await editOffline('animals', 'same', { name: 'Otra más' })
+      },
+      {
+        accepted: [],
+        conflicts: [],
+        rejected: [
+          refusal('animals', 'fixed', duplicate, null),
+          refusal('animals', 'same', duplicate, null),
+        ],
+      },
+    )
+
+    await pushToServer(fetch)
+
+    // `same` would send the refused code again: it is dropped like before.
+    const left = await fake.outbox.toArray()
+    expect(left).toHaveLength(1)
+    expect(left[0]).toMatchObject({ operation: 'create', record_id: 'fixed' })
+    expect(left[0].payload).toMatchObject({ id: 'fixed', name: 'Nueva', code: 'A-2' })
+    expect(await fake.animals.get('fixed')).toMatchObject({ code: 'A-2', _dirty: true })
+    expect(await fake.animals.get('same')).toBeUndefined()
+  })
+})
+
+describe('pullFromServer and a stock adjustment the server moved past', () => {
+  const readOnly = () =>
+    jsonResponse(403, {
+      detail: 'Tu acceso es de solo lectura. Actualiza tu método de pago para continuar.',
+      billing_status: 'past_due',
+    })
+
+  it('keeps it through the pull of a read-only account, rebased on the server stock', async () => {
+    await fake.supplies.put({ id: 's1', name: 'Urea', nota: 'Local', quantity: 10, version: 1 })
+    await adjustOffline('s1', 5, 'adj-1')
+    await editOffline('supplies', 's1', { nota: 'Revisar' })
+    // Queued by an older app: an absolute quantity, which the server drops too.
+    await fake.supplies.put({ id: 's2', name: 'Cal', quantity: 4, version: 1 })
+    await addToOutbox('supplies', 'update', 's2', { id: 's2', quantity: 7 })
+    // Another device moved both to version 2, and the stock of s1 to 20.
+    const page = emptyPage({
+      supplies: [
+        serverRow('s1', { name: 'Urea', nota: 'Otra', quantity: '20.00', version: 2 }),
+        serverRow('s2', { name: 'Cal', quantity: '4.00', version: 2 }),
+      ],
+    })
+    const { fetch } = fakeFetch(readOnly(), [page])
+
+    const result = await syncAll(fetch)
+
+    expect(result).toMatchObject({ success: true, readOnly: true })
+    // The push would still add the +5 on its 20 and drop the rest of the edit.
+    const left = await fake.outbox.toArray()
+    expect(left.map((e) => e.record_id)).toEqual(['s1'])
+    expect(left[0].payload).toEqual({
+      id: 's1',
+      quantity: 25,
+      quantity_base: 20,
+      adjustment_id: 'adj-1',
+      version: 2,
+    })
+    expect(await fake.supplies.get('s1')).toMatchObject({
+      nota: 'Otra',
+      quantity: 25,
+      version: 2,
+      _dirty: true,
+    })
+    expect(await fake.supplies.get('s2')).toMatchObject({ quantity: '4.00', _dirty: false })
+
+    // Still read-only a minute later: nothing moves.
+    await syncAll(fakeFetch(readOnly(), [page]).fetch)
+    expect((await fake.outbox.toArray())[0].payload).toMatchObject({
+      quantity: 25,
+      quantity_base: 20,
+      version: 2,
+    })
+
+    // Active again: the adjustment goes out on the version the server has.
+    const next = fakeFetch(jsonResponse(200, { accepted: ['s1'], conflicts: [], rejected: [] }))
+    await pushToServer(next.fetch)
+
+    expect(next.pushedBody().supplies).toEqual([
+      { id: 's1', quantity: 25, quantity_base: 20, adjustment_id: 'adj-1', version: 2 },
+    ])
+    expect(await fake.outbox.count()).toBe(0)
+  })
+
+  it('stacks a later offline adjustment on the rebased base and version', async () => {
+    await fake.supplies.put({ id: 's1', name: 'Urea', quantity: 10, version: 1 })
+    await adjustOffline('s1', 5, 'adj-1')
+    const { fetch } = fakeFetch(readOnly(), [
+      emptyPage({ supplies: [serverRow('s1', { name: 'Urea', quantity: '20.00', version: 2 })] }),
+    ])
+    await syncAll(fetch)
+
+    // `adjustOffline` copies the whole row, version included, as useInsumos.adjust does.
+    await adjustOffline('s1', 1, 'adj-2')
+
+    const [entry] = await fake.outbox.toArray()
+    expect(entry.payload).toMatchObject({
+      quantity: 26,
+      quantity_base: 20,
+      adjustment_id: 'adj-2',
+      version: 2,
+    })
+    expect(await fake.supplies.get('s1')).toMatchObject({ quantity: 26, _dirty: true })
+  })
+})
