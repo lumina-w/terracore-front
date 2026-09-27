@@ -207,11 +207,15 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
           // version (the rule the push applies), so until then the local row,
           // or its absence for a pending delete, is what stays on screen. An
           // edit kept by the push after a conflict or an accepted push lands
-          // here in the pull that follows it.
+          // here in the pull that follows it. Past that version the server's
+          // copy wins, except for a relative stock adjustment, which the push
+          // still applies (`keepStaleStockAdjustment`).
           const base = versionOf(pending.payload) ?? versionOf(local) ?? 0
           if ((versionOf(record) ?? 0) > base) {
-            await t.put({ ...record, _dirty: false, _synced_at: now })
-            await removeFromOutbox(model, record.id)
+            if (!(await keepStaleStockAdjustment(model, pending, record))) {
+              await t.put({ ...record, _dirty: false, _synced_at: now })
+              await removeFromOutbox(model, record.id)
+            }
             counts[model]++
           }
           continue
@@ -302,24 +306,96 @@ function stockOf(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
+function roundStock(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+/** The user's fields of `payload` whose value differs from the record as it was sent. */
+function changedSince(
+  sentState: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const edit: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(payload)) {
+    if (!isSyncField(key) && !sameValue(value, sentState[key])) edit[key] = value
+  }
+  return edit
+}
+
+/**
+ * Keeps the relative stock adjustment of a pending change the server has moved
+ * past. The pull finds one when the push did not send it: a read-only account,
+ * whose push is refused as a whole, or an entry the server did not answer for.
+ * Returns false when there is none, and the caller lets the server's copy win
+ * as usual.
+ *
+ * The push would not drop it: /sync/ applies `quantity - quantity_base` on top
+ * of its current stock even when the entry's `version` is old, and only the
+ * other fields lose against the server (`_apply_stale` in the backend). So
+ * the pull does the same: the row takes the server's copy, and only the
+ * adjustment stays queued, with its own difference and `adjustment_id` (a
+ * retry of an adjustment the server already recorded is skipped by that id).
+ * Its base moves to the server's stock, the one the row now shows, so a later
+ * offline adjustment adds up in the same terms, and its version to the
+ * server's, the one the row carries and an offline adjustment copies. An
+ * absolute quantity, from entries queued by an older app, is still dropped:
+ * the server would drop it too.
+ */
+async function keepStaleStockAdjustment(
+  model: SyncModel,
+  pending: OutboxEntry,
+  server: SyncRecord,
+): Promise<boolean> {
+  if (model !== 'supplies' || pending.operation !== 'update' || pending.id === undefined) {
+    return false
+  }
+  const queued = stockOf(pending.payload.quantity)
+  const base = stockOf(pending.payload.quantity_base)
+  const serverStock = stockOf(server.quantity)
+  const version = versionOf(server)
+  if (queued === undefined || base === undefined || serverStock === undefined) return false
+  // The server skips an adjustment that moves nothing.
+  if (version === undefined || queued === base) return false
+
+  const quantity = roundStock(serverStock + queued - base)
+  const adjustmentId = pending.payload.adjustment_id
+  await db.outbox.update(pending.id, {
+    payload: {
+      id: server.id,
+      quantity,
+      quantity_base: serverStock,
+      ...(adjustmentId ? { adjustment_id: adjustmentId } : {}),
+      version,
+    },
+  })
+  await table(model).put({ ...server, quantity, version, _dirty: true, _synced_at: null })
+  return true
+}
+
 /**
  * Keeps what was queued while a push was in flight when that push comes back
- * as a conflict. Returns false when there is nothing to keep, and the caller
- * lets the server's copy win as usual.
+ * as a conflict, or rejected with the server's copy (`keepAfterRejection`).
+ * Returns false when there is nothing to keep, and the caller lets the
+ * server's copy win as usual.
  *
- * What was sent lost against the server, so only what changed after it was
- * sent stays queued: the fields whose value differs from the record as it was
- * sent (`sentState`, the row plus the payload). It is rebased on the server's
- * version, so the next push is not stale again, and the row shows the server's
- * copy with that edit on top.
+ * What was sent lost against the server, or was refused by it, so only what
+ * changed after it was sent stays queued: the fields whose value differs from
+ * the record as it was sent (`sentState`, the row plus the payload). A field
+ * queued again with the value that was sent is left out, so a refused value
+ * is never sent again. It is rebased on the server's version, so the next push
+ * is not stale again, and the row shows the server's copy with that edit on
+ * top.
  *
  * A stock adjustment is kept as the difference made in flight, rebased on the
- * stock the conflict brought. /sync/ applies `quantity - quantity_base` on top
- * of its own stock, and in a conflict it has already applied the relative
- * adjustment that was sent: sending the whole queued difference again would
- * count that part twice. The base moves to the server's stock, the same stock
- * the row now shows, so a later offline adjustment (which takes the row's
- * quantity as its base and keeps this one) adds up in the same terms.
+ * stock the server's copy brought. /sync/ applies `quantity - quantity_base` on
+ * top of its own stock. In a conflict it has already applied the relative
+ * adjustment that was sent, and sending the whole queued difference again
+ * would count that part twice; in a rejection it applied none of it, and the
+ * refused part must not travel again. Either way only the difference made in
+ * flight is pending, on top of the server's stock. The base moves to that
+ * stock, the same the row now shows, so a later offline adjustment (which
+ * takes the row's quantity as its base and keeps this one) adds up in the same
+ * terms.
  *
  * A delete made in flight is kept too, on the server's version: the record
  * stays gone and the next push deletes it, unless the server refuses it.
@@ -353,10 +429,7 @@ async function keepInFlightChange(
     return false
   }
 
-  const edit: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(current.payload)) {
-    if (!isSyncField(key) && !sameValue(value, sentState[key])) edit[key] = value
-  }
+  const edit = changedSince(sentState, current.payload)
 
   if (model === 'supplies' && 'quantity' in edit) {
     const queued = stockOf(current.payload.quantity)
@@ -366,7 +439,7 @@ async function keepInFlightChange(
     const serverStock = stockOf(server.quantity)
     if (queued !== undefined && sentUpTo !== undefined && serverStock !== undefined) {
       const adjustmentId = current.payload.adjustment_id
-      edit.quantity = Math.round((serverStock + queued - sentUpTo) * 100) / 100
+      edit.quantity = roundStock(serverStock + queued - sentUpTo)
       edit.quantity_base = serverStock
       // An id the server already recorded would make it skip this adjustment.
       edit.adjustment_id =
@@ -378,7 +451,7 @@ async function keepInFlightChange(
   if (Object.keys(edit).length === 0) return false
 
   await db.outbox.update(current.id!, {
-    // The conflict proves the server has it: no longer a creation.
+    // The server's copy proves it has it: no longer a creation.
     operation: current.operation === 'create' ? 'update' : current.operation,
     payload: { id: sent.record_id, ...edit, version },
   })
@@ -391,6 +464,47 @@ async function keepInFlightChange(
     _synced_at: null,
   })
   return true
+}
+
+/**
+ * Keeps what was queued while a push was in flight when that push comes back
+ * rejected. The server refused what was sent, not what was queued after it,
+ * but nothing is kept that would only earn the same refusal. Returns false
+ * when there is nothing to keep, and the caller undoes the change as usual.
+ *
+ * - Without `errors` the refusal is about the write itself, not the values
+ *   sent (role, plan, access to the facility, a record of another tenant):
+ *   any change to the record gets the same answer, so nothing is kept.
+ * - With the server's copy (`record`), `keepInFlightChange` keeps the fields
+ *   changed in flight, rebased on that copy, and they never include a value
+ *   the server refused. A stock adjustment keeps only its difference made in
+ *   flight, on the server's stock, which the refused one never reached.
+ * - Without it the record does not exist on the server for this user, and only
+ *   a creation can be retried. It has to travel whole, refused fields
+ *   included, so it is kept only when the edit made in flight changed every
+ *   field the server refused; otherwise it would be the same creation again.
+ *
+ * A kept change is sent once more. If that push is refused too and nothing
+ * new was queued in flight, it is dropped like any rejection: each retry takes
+ * a new edit of the user, so a refused change never loops.
+ */
+async function keepAfterRejection(
+  model: SyncModel,
+  sent: OutboxEntry,
+  sentState: Record<string, unknown>,
+  current: OutboxEntry | undefined,
+  rejection: RejectedRecord,
+): Promise<boolean> {
+  const refused = Object.keys(rejection.errors ?? {})
+  if (refused.length === 0) return false
+  if (rejection.record) {
+    return keepInFlightChange(model, sent, sentState, current, rejection.record)
+  }
+  if (sent.operation !== 'create' || current?.operation !== 'create') return false
+  if (current.created_at === sent.created_at) return false
+  const edit = changedSince(sentState, current.payload)
+  // The row already shows the queued creation: it stays as it is.
+  return refused.every((field) => field in edit)
 }
 
 export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
@@ -497,11 +611,19 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
 
   // Rejections: the change is undone, back to the server's copy, or gone if the
   // server has none. Kept in the outbox it would be refused again every minute.
+  // What was queued for the record while the push was in flight was never
+  // sent, and stays queued unless it would earn the same refusal
+  // (`keepAfterRejection`).
   const rejected = response.rejected ?? []
   for (const item of rejected) {
     const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
     if (!model) continue
     console.warn('[TerraCore] sync rejected', model, item.id, item.detail ?? '')
+    const entry = entryOf.get(item.id)
+    if (entry && entry.model === model) {
+      const current = entry.id !== undefined ? await db.outbox.get(entry.id) : undefined
+      if (await keepAfterRejection(model, entry, sentState.get(item.id)!, current, item)) continue
+    }
     if (item.record) {
       await applyServerCopy(model, item.record, syncNow)
     } else {
