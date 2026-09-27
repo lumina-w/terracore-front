@@ -113,10 +113,10 @@ function money(v: number | null | undefined): string | null | undefined {
  * for REST and for a batch created offline that later arrives through
  * `/sync/`.
  *
- * `cost`, `sale_price`, `crop` and `responsible` are only written when the
- * caller set them: `undefined` leaves the stored value alone, `null` clears
- * it. The form used to send `cost: null, sale_price: null` on every edit,
- * which wiped both.
+ * `cost`, `sale_price`, `crop`, `responsible` and `facility` are only written
+ * when the caller set them: `undefined` leaves the stored value alone, `null`
+ * clears it. The form used to send `cost: null, sale_price: null` on every
+ * edit, which wiped both.
  */
 export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -134,6 +134,7 @@ export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
   }
   if (l.responsable !== undefined) body.responsible = l.responsable || null
   if (l.crop !== undefined) body.crop = l.crop
+  if (l.facility !== undefined) body.facility = l.facility
   const cost = money(l.costo)
   if (cost !== undefined) body.cost = cost
   const salePrice = money(l.sale_price)

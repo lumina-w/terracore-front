@@ -95,6 +95,19 @@ async function removeFromOutbox(model: string, recordId: string): Promise<void> 
     .delete()
 }
 
+function pendingEntry(model: string, recordId: string): Promise<OutboxEntry | undefined> {
+  return db.outbox
+    .where('record_id')
+    .equals(recordId)
+    .and((e) => e.model === model)
+    .first()
+}
+
+function versionOf(source: unknown): number | undefined {
+  const v = (source as { version?: unknown } | null | undefined)?.version
+  return typeof v === 'number' ? v : undefined
+}
+
 /** Puts the server's copy of a record in its table, or drops it if it is deleted. */
 async function applyServerCopy(model: SyncModel, record: SyncRecord, syncedAt: string) {
   if (record.deleted_at) {
@@ -186,6 +199,23 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
         }
 
         const local = await t.get(record.id)
+        const pending = await pendingEntry(model, record.id)
+
+        if (pending && (pending.operation === 'delete' || local?._dirty)) {
+          // A change still waits in the outbox, made on the version its entry
+          // carries. The server only turns it down when it holds a newer
+          // version (the rule the push applies), so until then the local row,
+          // or its absence for a pending delete, is what stays on screen. An
+          // edit kept by the push after a conflict or an accepted push lands
+          // here in the pull that follows it.
+          const base = versionOf(pending.payload) ?? versionOf(local) ?? 0
+          if ((versionOf(record) ?? 0) > base) {
+            await t.put({ ...record, _dirty: false, _synced_at: now })
+            await removeFromOutbox(model, record.id)
+            counts[model]++
+          }
+          continue
+        }
 
         if (!local) {
           await t.put({ ...record, _dirty: false, _synced_at: now })
@@ -247,6 +277,122 @@ function payloadFor(entry: OutboxEntry, local: Record<string, unknown> | undefin
   return payload
 }
 
+/** Bookkeeping of a payload or a row, never an edit of the user's. */
+const SYNC_FIELDS = new Set([
+  'id',
+  'version',
+  'updated_at',
+  'deleted_at',
+  'quantity_base',
+  'adjustment_id',
+])
+
+function isSyncField(key: string): boolean {
+  return key.startsWith('_') || SYNC_FIELDS.has(key)
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** A stock as a number: the server sends decimals as strings ("25.00"). */
+function stockOf(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const n = Number(value)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/**
+ * Keeps what was queued while a push was in flight when that push comes back
+ * as a conflict. Returns false when there is nothing to keep, and the caller
+ * lets the server's copy win as usual.
+ *
+ * What was sent lost against the server, so only what changed after it was
+ * sent stays queued: the fields whose value differs from the record as it was
+ * sent (`sentState`, the row plus the payload). It is rebased on the server's
+ * version, so the next push is not stale again, and the row shows the server's
+ * copy with that edit on top.
+ *
+ * A stock adjustment is kept as the difference made in flight, rebased on the
+ * stock the conflict brought. /sync/ applies `quantity - quantity_base` on top
+ * of its own stock, and in a conflict it has already applied the relative
+ * adjustment that was sent: sending the whole queued difference again would
+ * count that part twice. The base moves to the server's stock, the same stock
+ * the row now shows, so a later offline adjustment (which takes the row's
+ * quantity as its base and keeps this one) adds up in the same terms.
+ *
+ * A delete made in flight is kept too, on the server's version: the record
+ * stays gone and the next push deletes it, unless the server refuses it.
+ */
+async function keepInFlightChange(
+  model: SyncModel,
+  sent: OutboxEntry,
+  sentState: Record<string, unknown>,
+  current: OutboxEntry | undefined,
+  server: SyncRecord,
+): Promise<boolean> {
+  // Deleted on the server: there is nothing left to edit or delete.
+  if (server.deleted_at) return false
+  const version = versionOf(server)
+  if (version === undefined) return false
+
+  if (sent.operation !== 'delete') {
+    if (!current && sent.operation === 'create') {
+      // Its creation was queued, conflicted because the server already had it,
+      // and was deleted in flight: the outbox dropped both, the delete must go.
+      await addToOutbox(model, 'delete', sent.record_id, { id: sent.record_id, version })
+      return true
+    }
+    if (current?.operation === 'delete' && current.created_at !== sent.created_at) {
+      await db.outbox.update(current.id!, { payload: { ...current.payload, version } })
+      await table(model).delete(sent.record_id)
+      return true
+    }
+  }
+  if (!current || current.created_at === sent.created_at || current.operation === 'delete') {
+    return false
+  }
+
+  const edit: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(current.payload)) {
+    if (!isSyncField(key) && !sameValue(value, sentState[key])) edit[key] = value
+  }
+
+  if (model === 'supplies' && 'quantity' in edit) {
+    const queued = stockOf(current.payload.quantity)
+    // Where the sent part ends: the quantity sent, or the base of an
+    // adjustment that was only made in flight.
+    const sentUpTo = stockOf(sent.payload.quantity) ?? stockOf(current.payload.quantity_base)
+    const serverStock = stockOf(server.quantity)
+    if (queued !== undefined && sentUpTo !== undefined && serverStock !== undefined) {
+      const adjustmentId = current.payload.adjustment_id
+      edit.quantity = Math.round((serverStock + queued - sentUpTo) * 100) / 100
+      edit.quantity_base = serverStock
+      // An id the server already recorded would make it skip this adjustment.
+      edit.adjustment_id =
+        adjustmentId && adjustmentId !== sent.payload.adjustment_id
+          ? adjustmentId
+          : crypto.randomUUID()
+    }
+  }
+  if (Object.keys(edit).length === 0) return false
+
+  await db.outbox.update(current.id!, {
+    // The conflict proves the server has it: no longer a creation.
+    operation: current.operation === 'create' ? 'update' : current.operation,
+    payload: { id: sent.record_id, ...edit, version },
+  })
+  const shown = Object.fromEntries(Object.entries(edit).filter(([key]) => !isSyncField(key)))
+  await table(model).put({
+    ...server,
+    ...shown,
+    version,
+    _dirty: true,
+    _synced_at: null,
+  })
+  return true
+}
+
 export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
   const entries = await db.outbox.toArray()
   if (entries.length === 0) return { pushed: 0, conflicts: 0, rejected: 0 }
@@ -255,6 +401,9 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
   const body: Partial<Record<SyncModel, Record<string, unknown>[]>> = {}
   const sent = new Map<number, Record<string, unknown>>()
   const modelOf = new Map<string, SyncModel>()
+  // Per record: its outbox entry and the record as it was sent (row + payload).
+  const entryOf = new Map<string, OutboxEntry>()
+  const sentState = new Map<string, Record<string, unknown>>()
 
   for (const entry of entries) {
     const model = entry.model as SyncModel
@@ -264,6 +413,8 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     body[model]!.push(payload)
     if (entry.id !== undefined) sent.set(entry.id, payload)
     modelOf.set(entry.record_id, model)
+    entryOf.set(entry.record_id, entry)
+    sentState.set(entry.record_id, { ...(local ?? {}), ...entry.payload })
   }
 
   const res = await fetch('/api/v1/sync/', {
@@ -313,6 +464,11 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
       if (newVersion !== undefined || rebased.quantity_base !== current.payload.quantity_base) {
         await db.outbox.update(entry.id, { payload: rebased })
       }
+      // The row moves to that version too: an offline stock adjustment copies
+      // the row's version into the outbox, and the old one would be stale.
+      if (newVersion !== undefined) {
+        await table(model).update(entry.record_id, { version: newVersion })
+      }
       continue
     }
     await db.outbox.delete(entry.id)
@@ -323,11 +479,18 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     })
   }
 
-  // Conflicts: the server's copy wins.
+  // Conflicts: the server's copy wins over what was sent. Whatever was queued
+  // for the record while the push was in flight is newer than that copy and
+  // stays queued on top of it (`keepInFlightChange`).
   const conflicts = flatten(response.conflicts)
   for (const record of conflicts) {
     const model = modelOf.get(record.id)
     if (!model) continue
+    const entry = entryOf.get(record.id)!
+    const current = entry.id !== undefined ? await db.outbox.get(entry.id) : undefined
+    if (await keepInFlightChange(model, entry, sentState.get(record.id)!, current, record)) {
+      continue
+    }
     await applyServerCopy(model, record, syncNow)
     await removeFromOutbox(model, record.id)
   }

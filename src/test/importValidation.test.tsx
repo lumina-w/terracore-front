@@ -49,13 +49,13 @@ const VALIDATION_FAILED_RESPONSE: ImportResult = {
     { row: 3, fields: { birth_date: ['Formato inválido (YYYY-MM-DD)'] } },
     { row: 5, fields: { precio: ['Debe ser un número'] } },
   ],
+  message: 'Archivo contiene errores en 5 filas. Por favor corrige y vuelve a intentar.',
 }
 
 const SUCCESS_RESPONSE: ImportResult = {
   status: 'OK',
   created: 10,
-  errors: [],
-  total: 10,
+  message: '10 animales importados exitosamente',
 }
 
 // We test through a fixture that wires onImport to importAnimales mock

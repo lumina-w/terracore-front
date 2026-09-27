@@ -299,7 +299,7 @@ function CultivosContent() {
     type: typeFilter,
     status: statusFilter,
   })
-  const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
+  const { canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
   const { csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const { facilityId } = useActiveFacility()
@@ -393,21 +393,14 @@ function CultivosContent() {
                   showToast(exportBlockedMessage(exportBlockedBy), 'error')
                   return
                 }
-                if (!isAdmin) {
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('cultivos')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  triggerDownload(
-                    `cultivos_${new Date().toISOString().slice(0, 10)}.csv`,
-                    toCSV(filtered),
-                  )
-                  showToast(`Exportadas ${filtered.length} filas a CSV`)
-                  logCsvActivity('exportacion', 'cultivos', filtered.length)
-                  if (id) consumeExportApproval(id)
+                // Same request/check/consume flow for every role, admin
+                // included: skipping it for admins meant an admin's export
+                // never touched the backend at all (audit 2.13 follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('cultivos')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
                   return
                 }
                 triggerDownload(
@@ -416,6 +409,7 @@ function CultivosContent() {
                 )
                 showToast(`Exportadas ${filtered.length} filas a CSV`)
                 logCsvActivity('exportacion', 'cultivos', filtered.length)
+                if (id) consumeExportApproval(id)
               }}
             >
               Exportar
