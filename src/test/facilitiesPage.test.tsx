@@ -12,15 +12,18 @@ vi.mock('@/hooks/useTrialGuard', () => ({ useTrialGuard: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
 vi.mock('@/hooks/useFacilityPermissions', () => ({ useFacilityPermissions: vi.fn() }))
 vi.mock('@/hooks/useUsuarios', () => ({ useUsuarios: vi.fn() }))
+vi.mock('@/hooks/useTenantStatus', () => ({ useTenantStatus: vi.fn() }))
 
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { FacilitiesPage } from '@/features/facilities/facilities-page'
 import { FacilityPermissionsPage } from '@/features/facilities/facility-permissions-page'
 import type { Facility } from '@/features/facilities/types'
+import type { TenantStatus } from '@/hooks/useTenantStatus'
 
 const FACILITY: Facility = {
   id: 'f-1',
@@ -29,6 +32,33 @@ const FACILITY: Facility = {
   address: 'Km 4',
   is_active: true,
   created_at: '2026-07-24T10:00:00Z',
+}
+
+function tenantStatus(plan: string): TenantStatus {
+  return {
+    plan,
+    operation_type: 'mixta',
+    billing_status: 'active',
+    is_trial: false,
+    trial_ends_at: null,
+    trial_expired: false,
+    days_remaining: null,
+    active: true,
+    has_payment_method: true,
+    next_billing_date: null,
+  }
+}
+
+function mockFacilitiesList(facilities: Facility[]) {
+  vi.mocked(useFacilities).mockReturnValue({
+    facilities,
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+  })
 }
 
 function mockRole(isAdmin: boolean) {
@@ -63,15 +93,8 @@ describe('FacilitiesPage', () => {
       needsCard: false,
       status: null,
     })
-    vi.mocked(useFacilities).mockReturnValue({
-      facilities: [FACILITY],
-      loading: false,
-      error: null,
-      refetch: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      remove: vi.fn(),
-    })
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockFacilitiesList([FACILITY])
   })
 
   it('lists the facilities for any role', () => {
@@ -96,6 +119,67 @@ describe('FacilitiesPage', () => {
     expect(screen.getByTitle('Editar')).toBeInTheDocument()
     expect(screen.getByTitle('Eliminar')).toBeInTheDocument()
     expect(screen.getByText('Accesos por sede')).toBeInTheDocument()
+  })
+})
+
+// ── "Nueva sede" gated by FACILITY_LIMIT, not only by the backend 400 ──────
+describe('FacilitiesPage facility limit', () => {
+  beforeEach(() => {
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
+    mockRole(true)
+  })
+
+  it('opens Sedes to Semilla, disabled once its single facility is used', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
+    mockFacilitiesList([FACILITY])
+    renderFacilities()
+    const button = screen.getByText('Nueva sede').closest('button')
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Mejora a Profesional para hasta 5 sedes.')
+  })
+
+  it('lets a Semilla tenant with no facility yet create its one', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
+    mockFacilitiesList([])
+    renderFacilities()
+    const button = screen.getByText('Nueva sede').closest('button')
+    expect(button).not.toBeDisabled()
+  })
+
+  it('disables the button at the Profesional ceiling of 5, pointing at Enterprise', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockFacilitiesList(
+      Array.from({ length: 5 }, (_, i) => ({ ...FACILITY, id: `f-${i}`, name: `Sede ${i}` })),
+    )
+    renderFacilities()
+    const button = screen.getByText('Nueva sede').closest('button')
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Mejora a Enterprise para sedes ilimitadas.')
+  })
+
+  it('counts an inactive facility against the limit, same as the backend', () => {
+    // The backend only excludes soft-deleted facilities from the count, not
+    // inactive ones (`back/facilities/views.py`); the front has to agree.
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('semilla'))
+    mockFacilitiesList([{ ...FACILITY, is_active: false }])
+    renderFacilities()
+    const button = screen.getByText('Nueva sede').closest('button')
+    expect(button).toBeDisabled()
+  })
+
+  it('never disables the button for Enterprise, which sells no cap', () => {
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('enterprise'))
+    mockFacilitiesList(
+      Array.from({ length: 9 }, (_, i) => ({ ...FACILITY, id: `f-${i}`, name: `Sede ${i}` })),
+    )
+    renderFacilities()
+    const button = screen.getByText('Nueva sede').closest('button')
+    expect(button).not.toBeDisabled()
   })
 })
 

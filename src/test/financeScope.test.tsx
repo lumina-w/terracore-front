@@ -187,6 +187,85 @@ describe('usePurchases', () => {
   })
 })
 
+describe('records filed under another facility', () => {
+  const PURCHASE = {
+    supplier: 's-1',
+    date: '2026-07-25',
+    invoiceNumber: '',
+    status: 'pendiente' as const,
+    notes: '',
+    items: [],
+  }
+
+  function respondWith(body: Record<string, unknown>) {
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => body,
+    } as Response)
+  }
+
+  it('does not add a purchase created for another facility to the scoped list', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    respondWith({ id: 'p-1', facility: SOUTH.id, items: [] })
+
+    const { result } = renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(async () => {
+      await result.current.create({ ...PURCHASE, facility: SOUTH.id })
+    })
+    expect(result.current.purchases).toEqual([])
+  })
+
+  it('adds a purchase created for the active facility', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    respondWith({ id: 'p-1', facility: NORTH.id, items: [] })
+
+    const { result } = renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(async () => {
+      await result.current.create({ ...PURCHASE, facility: NORTH.id })
+    })
+    expect(result.current.purchases.map((p) => p.id)).toEqual(['p-1'])
+  })
+
+  it('drops a loss moved to another facility from the scoped list', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    vi.mocked(fetchAllPages).mockResolvedValue([
+      { id: 'l-1', cause: 'otro', facility: NORTH.id, estimated_value: '10.00', quantity: null },
+    ])
+    respondWith({ id: 'l-1', cause: 'otro', facility: SOUTH.id, quantity: null })
+
+    const { result } = renderHook(() => useLosses(), { wrapper })
+    await waitFor(() => expect(result.current.losses).toHaveLength(1))
+    await act(async () => {
+      await result.current.update('l-1', {
+        cause: 'otro',
+        facility: SOUTH.id,
+        description: '',
+        estimatedValue: 10,
+        occurredAt: '2026-07-25',
+        animal: null,
+        batch: null,
+        supply: null,
+        quantity: null,
+      })
+    })
+    expect(result.current.losses).toEqual([])
+  })
+
+  it('keeps every record in the consolidated view', async () => {
+    respondWith({ id: 'p-1', facility: SOUTH.id, items: [] })
+
+    const { result } = renderHook(() => usePurchases(), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(async () => {
+      await result.current.create({ ...PURCHASE, facility: SOUTH.id })
+    })
+    expect(result.current.purchases.map((p) => p.id)).toEqual(['p-1'])
+  })
+})
+
 describe('useLosses', () => {
   it('appends the active facility', async () => {
     localStorage.setItem(STORAGE_KEY, NORTH.id)

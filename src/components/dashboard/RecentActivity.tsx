@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { fetchWithAuth } from '@/services/auth'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import type { AppNotification } from '@/hooks/useNotifications'
 
 function relativeTime(iso: string): string {
@@ -32,6 +33,19 @@ export function RecentActivity() {
   const [error, setError] = useState(false)
 
   useEffect(() => {
+    // `Notification` (back/notifications/models.py) has no `facility` column,
+    // and `metadata` (enriched per type in back/notifications/views.py) never
+    // carries one either — an animal's entry has `ubicacion` (free text), not
+    // its facility FK, and batch/supply/tool entries carry none at all. There
+    // is nothing here to scope by, so this widget always shows tenant-wide
+    // activity regardless of the active facility; `<ScopeBadge scoped={false}>`
+    // below says so instead of silently implying it follows the picker.
+    //
+    // `?global=true` is admin-only on the backend (Notificaciones task): a
+    // non-admin gets it ignored and their own notifications instead. Both
+    // branches of `NotificationListView.get` return the same
+    // `{count, notifications}` shape, so this parsing works unchanged either
+    // way.
     fetchWithAuth('/api/v1/notifications/?global=true')
       .then((res) => {
         if (!res.ok) return null
@@ -50,22 +64,19 @@ export function RecentActivity() {
       .finally(() => setLoading(false))
   }, [])
 
+  let body: React.ReactNode
   if (loading) {
-    return (
+    body = (
       <ul className="divide-y divide-border">
         {[...Array(5)].map((_, i) => (
           <SkeletonRow key={i} />
         ))}
       </ul>
     )
-  }
-
-  if (error) {
-    return <div className="px-5 py-6 text-sm text-destructive-900">Error al cargar actividad.</div>
-  }
-
-  if (!items.length) {
-    return (
+  } else if (error) {
+    body = <div className="px-5 py-6 text-sm text-destructive-900">Error al cargar actividad.</div>
+  } else if (!items.length) {
+    body = (
       <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
         <Icon name="clock" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
         <div className="flex flex-col gap-2.5 w-full max-w-50">
@@ -84,12 +95,10 @@ export function RecentActivity() {
         </p>
       </div>
     )
-  }
-
-  return (
-    <ul className="divide-y divide-border">
-      {items.map((n) => {
-        return (
+  } else {
+    body = (
+      <ul className="divide-y divide-border">
+        {items.map((n) => (
           <li key={n.id} className="flex items-start gap-3 px-5 py-2.5">
             <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5 bg-muted">
               <Icon name="clock" size={13} strokeWidth={2} className="text-muted-foreground" />
@@ -99,8 +108,17 @@ export function RecentActivity() {
               <p className="text-xs text-muted-foreground mt-0.5">{relativeTime(n.created_at)}</p>
             </div>
           </li>
-        )
-      })}
-    </ul>
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex justify-end px-5 pt-3">
+        <ScopeBadge scoped={false} />
+      </div>
+      {body}
+    </div>
   )
 }

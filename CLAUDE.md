@@ -23,7 +23,12 @@ npm run preview      # Preview built dist/
 
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
-request. Run the four scripts locally before pushing. `cd-staging.yml`
+request. Run the four scripts locally before pushing. Since `ci.yml`'s `ci`
+job calls `lumina-w/agents`' `shared-ci-vite-react.yml`, its checks report as
+`ci / Lint, build & test` and `ci / Docker build (frontend)`, plus a new
+`ci / gate` (green only when both of the above are); branch protection's
+required checks list must use these names, not the bare ones from before
+this moved to `agents`. `cd-staging.yml`
 re-runs the same four scripts as a gate, then builds the image, scans it with
 Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the
@@ -227,9 +232,14 @@ on screen, because only one of them is fixed by paying more.
 
 **Plan** is what the tenant bought. `useModuleAccess` reads it from
 `status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
-with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas, Sedes and the
-export button live on this axis, and so do the Finanzas tabs, which resolve
-theirs from `summary.plan_level` in `tabs.ts`.
+with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas and the export
+button live on this axis, and so do the Finanzas tabs, which resolve theirs
+from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
+plan at least one facility, so `useModuleAccess.facilities` is always `true`
+and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
+`FACILITY_LIMIT` in `lib/plan.ts` (1 / 5 / no cap) disables "Nueva sede" once
+the tenant is at its count, the same rule `FACILITY_LIMITS` enforces on the
+backend.
 
 **Operation type** is what the tenant produces: `ganadera`, `agricola` or
 `mixta`, stored on `Tenant.operation_type` and served on `/billing/status/`.
@@ -255,13 +265,13 @@ you must change the other, or the menu and the routes disagree.
 ### Cultivos is not offline-first
 
 Every other inventory module writes to Dexie and syncs through the outbox.
-Cultivos does not, and it is not an oversight: `backend/sync/views.py` does not
-carry the model, so a local `crops` table would be filled by nothing and drained
-into nothing. It reads straight from `/api/v1/crops/` with `withFacility()`, the
-way `facilities/` and `finance/` do.
+Cultivos does not, and it is not an oversight: the backend sync (`backend/sync/`)
+does not carry the model, so a local `crops` table would be filled by nothing
+and drained into nothing. It reads straight from `/api/v1/crops/` with
+`withFacility()`, the way `facilities/` and `finance/` do.
 
-If crops ever join `_MODELS` on the backend, that is the moment to move it, not
-before.
+If crops ever join the synced models on the backend, that is the moment to move
+it, not before.
 
 ### Styling
 
@@ -291,9 +301,10 @@ Two rules that keep the numbers honest:
   different things with no label is how a facility total gets read as the company's.
 
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
-`/production/`, `/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`,
-`/finance/summary/`, `/finance/batch-costs/`, `/finance/purchases/` and
-`/finance/losses/`. Two do not:
+`/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
+`/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
+`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
+`/finance/purchases/` and `/finance/losses/`. Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.

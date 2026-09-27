@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
@@ -33,10 +34,10 @@ type ModalState =
   | { kind: 'rol'; row: Usuario }
   | { kind: 'delete'; row: Usuario }
   | { kind: 'deactivate'; row: Usuario }
-  | { kind: 'creds'; email: string; temp_password: string }
+  | { kind: 'invited'; email: string; invitationSent: boolean; detail: string }
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const TODAY = new Date().toISOString().split('T')[0]
+const TODAY = todayInBogota()
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
 
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
@@ -360,7 +361,7 @@ function UsuarioForm({
         position: '',
         activo: true,
         ultimoAcceso: '',
-        ingreso: new Date().toISOString().slice(0, 10),
+        ingreso: todayInBogota(),
         farm_name: '',
         nit: '',
         documento: '',
@@ -379,9 +380,7 @@ function UsuarioForm({
     d.position !== initial.position ||
     d.rol !== initial.rol ||
     d.activo !== initial.activo ||
-    d.ingreso !== initial.ingreso ||
-    d.documento !== initial.documento ||
-    d.company_direction !== initial.company_direction
+    d.documento !== initial.documento
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
 
@@ -502,9 +501,15 @@ function UsuarioForm({
             />
           </Field>
 
-          {/* Row 6: Fecha ingreso | Último acceso */}
-          <Field label="Fecha de ingreso" required>
-            <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
+          {/* Row 6: Fecha ingreso | Último acceso. The backend only takes the
+              joining date when the user is created, so here it is read-only. */}
+          <Field label="Fecha de ingreso">
+            <input
+              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
+              disabled
+              value={d.ingreso ? fmtDate(d.ingreso) : '—'}
+              readOnly
+            />
           </Field>
           <Field label="Último acceso">
             <input
@@ -542,13 +547,11 @@ function InviteForm({
   onCancel,
   onSave,
   noColaborador = false,
-  tenantCompanyDirection = '',
 }: {
   existingIds: string[]
   onCancel: () => void
   onSave: (u: Usuario) => void
   noColaborador?: boolean
-  tenantCompanyDirection?: string
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds])
   const [d, setD] = useState({
@@ -557,8 +560,7 @@ function InviteForm({
     correo: '',
     telefono: '',
     position: '',
-    activo: true,
-    ingreso: new Date().toISOString().slice(0, 10),
+    ingreso: todayInBogota(),
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
@@ -613,25 +615,18 @@ function InviteForm({
             </Field>
           </div>
 
-          {/* Row 3: Cargo | Estado */}
-          <Field label="Cargo en la finca">
-            <input
-              className={fldCls}
-              placeholder="Ej. Veterinario, Gerente"
-              value={d.position}
-              onChange={(e) => set('position', e.target.value)}
-            />
-          </Field>
-          <Field label="Estado" required>
-            <DropSelect
-              value={d.activo ? '1' : '0'}
-              onChange={(v) => set('activo', v === '1')}
-              options={[
-                { value: '1', label: 'Activo' },
-                { value: '0', label: 'Inactivo' },
-              ]}
-            />
-          </Field>
+          {/* Row 3: Cargo (2 cols). No Estado: the backend always creates the
+              invited user active, it can be deactivated later. */}
+          <div className="col-span-2">
+            <Field label="Cargo en la finca">
+              <input
+                className={fldCls}
+                placeholder="Ej. Veterinario, Gerente"
+                value={d.position}
+                onChange={(e) => set('position', e.target.value)}
+              />
+            </Field>
+          </div>
 
           {/* Row 4: Correo | Teléfono */}
           <Field label="Correo electrónico" required>
@@ -658,14 +653,8 @@ function InviteForm({
           </Field>
 
           {/* Row 5: Fecha de ingreso | Último acceso */}
-          <Field label="Fecha de ingreso" required>
-            <input
-              className={fldCls}
-              type="date"
-              max={TODAY}
-              value={d.ingreso}
-              onChange={(e) => set('ingreso', e.target.value)}
-            />
+          <Field label="Fecha de ingreso">
+            <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
           </Field>
           <Field label="Último acceso">
             <input
@@ -698,13 +687,13 @@ function InviteForm({
               correo: d.correo,
               telefono: d.telefono,
               position: d.position,
-              activo: d.activo,
+              activo: true,
               ultimoAcceso: '',
               ingreso: d.ingreso,
               farm_name: '',
               nit: '',
               documento: '',
-              company_direction: tenantCompanyDirection,
+              company_direction: '',
               avatar: null,
             })
           }
@@ -1241,130 +1230,49 @@ function ThSortable({
   )
 }
 
-// ── CredentialsReveal ─────────────────────────────────────────────────────
-function CredentialsReveal({
+// ── InvitationSent ──────────────────────────────────────────────────────────
+// POST auth/users/ never returns a password: it emails the user a link to
+// create one (the same /reset-password flow as a recovery) and says whether
+// that email went out.
+function InvitationSent({
   email,
-  temp_password,
+  invitationSent,
+  detail,
   onClose,
 }: {
   email: string
-  temp_password: string
+  invitationSent: boolean
+  detail: string
   onClose: () => void
 }) {
-  const [copied, setCopied] = useState(false)
-  const [copiedEmail, setCopiedEmail] = useState(false)
-  const [copiedPass, setCopiedPass] = useState(false)
-
-  const flash = (set: (v: boolean) => void) => {
-    set(true)
-    setTimeout(() => set(false), 2000)
-  }
-
-  const copyAll = async () => {
-    await navigator.clipboard.writeText(`Email: ${email}\nContraseña temporal: ${temp_password}`)
-    flash(setCopied)
-  }
-
   return (
     <>
-      <div className="px-6 py-5 border-b border-border shrink-0 bg-amber-50">
+      <div
+        className={cn(
+          'px-6 py-5 border-b border-border shrink-0',
+          invitationSent ? 'bg-success-100' : 'bg-amber-50',
+        )}
+      >
         <div className="flex items-center gap-3 mb-1">
-          <Icon name="key-round" size={20} />
+          <Icon name={invitationSent ? 'mail-check' : 'triangle-alert'} size={20} />
           <h2 className="text-xl font-bold text-foreground tracking-tight">
-            Usuario creado exitosamente
+            {invitationSent ? 'Invitación enviada' : 'Usuario creado sin invitación'}
           </h2>
         </div>
-        <p className="text-sm text-muted-foreground">Guarda estas credenciales antes de cerrar.</p>
+        <p className="text-sm text-muted-foreground">{email}</p>
       </div>
       <div className="px-6 py-5 flex-1 space-y-4">
-        <div className="flex flex-col gap-1.5">
-          <label className={lblCls}>Correo electrónico</label>
-          <div className="relative">
-            <input className={cn(fldCls, 'pr-10 select-all cursor-text')} value={email} readOnly />
-            <button
-              type="button"
-              title="Copiar correo"
-              onClick={() => {
-                navigator.clipboard.writeText(email)
-                flash(setCopiedEmail)
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 cursor-pointer"
-            >
-              <Icon
-                name="copy"
-                size={15}
-                className={cn(
-                  'absolute inset-0 m-auto transition-all duration-200',
-                  copiedEmail
-                    ? 'opacity-0 scale-75 text-muted-foreground'
-                    : 'opacity-100 scale-100 text-muted-foreground hover:text-foreground',
-                )}
-              />
-              <Icon
-                name="check"
-                size={15}
-                className={cn(
-                  'absolute inset-0 m-auto transition-all duration-200 text-green-600',
-                  copiedEmail ? 'opacity-100 scale-100' : 'opacity-0 scale-75',
-                )}
-              />
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className={lblCls}>Contraseña temporal</label>
-          <div className="relative">
-            <input
-              className={cn(fldCls, 'pr-10 font-mono select-all cursor-text')}
-              value={temp_password}
-              readOnly
-            />
-            <button
-              type="button"
-              title="Copiar contraseña"
-              onClick={() => {
-                navigator.clipboard.writeText(temp_password)
-                flash(setCopiedPass)
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 cursor-pointer"
-            >
-              <Icon
-                name="copy"
-                size={15}
-                className={cn(
-                  'absolute inset-0 m-auto transition-all duration-200',
-                  copiedPass
-                    ? 'opacity-0 scale-75 text-muted-foreground'
-                    : 'opacity-100 scale-100 text-muted-foreground hover:text-foreground',
-                )}
-              />
-              <Icon
-                name="check"
-                size={15}
-                className={cn(
-                  'absolute inset-0 m-auto transition-all duration-200 text-green-600',
-                  copiedPass ? 'opacity-100 scale-100' : 'opacity-0 scale-75',
-                )}
-              />
-            </button>
-          </div>
-        </div>
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-700">
+        <p className="text-sm text-foreground">{detail}</p>
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-muted border border-border text-xs text-muted-foreground">
           <Icon name="info" size={14} />
           <span>
-            Comparte estas credenciales por WhatsApp o Telegram. El usuario debe cambiar su
-            contraseña al primer inicio de sesión.
+            {invitationSent
+              ? 'El enlace vence en 1 hora. Si expira, usa "Restablecer contraseña" en el menú del usuario para enviar uno nuevo.'
+              : 'Usa "Restablecer contraseña" en el menú del usuario para reenviar el enlace de acceso.'}
           </span>
         </div>
       </div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button
-          variant="secondary"
-          iconLeft={<Icon name={copied ? 'check' : 'copy'} size={15} />}
-          onClick={copyAll}
-        >
-          {copied ? '¡Copiado!' : 'Copiar credenciales'}
-        </Button>
         <Button variant="primary" onClick={onClose}>
           Entendido
         </Button>
@@ -1931,7 +1839,7 @@ function UsuariosContent() {
         createPortal(
           <div
             className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-            onClick={() => modal.kind !== 'creds' && setModal(null)}
+            onClick={() => modal.kind !== 'invited' && setModal(null)}
           >
             <div
               className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
@@ -1941,17 +1849,15 @@ function UsuariosContent() {
                 <InviteForm
                   existingIds={data.map((r) => r.id)}
                   noColaborador={noColaborador}
-                  tenantCompanyDirection={
-                    data.find((u) => u._uuid === getCurrentUserUuid())?.company_direction ?? ''
-                  }
                   onCancel={() => setModal(null)}
                   onSave={async (u) => {
                     try {
                       const result = await invite(u)
                       setModal({
-                        kind: 'creds',
+                        kind: 'invited',
                         email: result.email,
-                        temp_password: result.temp_password,
+                        invitationSent: result.invitationSent,
+                        detail: result.detail,
                       })
                       showToast(`${u.nombre} creado`)
                     } catch (e) {
@@ -1996,10 +1902,11 @@ function UsuariosContent() {
                   }}
                 />
               )}
-              {modal.kind === 'creds' && (
-                <CredentialsReveal
+              {modal.kind === 'invited' && (
+                <InvitationSent
                   email={modal.email}
-                  temp_password={modal.temp_password}
+                  invitationSent={modal.invitationSent}
+                  detail={modal.detail}
                   onClose={() => setModal(null)}
                 />
               )}

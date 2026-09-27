@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
-import { fromBackend, toBackend } from '@/features/salud-animal/saludService'
+import { fromBackend, toBackend, toBackendUpdate } from '@/features/salud-animal/saludService'
 import { getAuthHeader, fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
@@ -110,10 +110,13 @@ export function useSaludAnimal() {
     await loadVets()
   }, [loadVets])
 
+  // Online, the POST itself discounts `supply_used` by `quantity_used` and the
+  // response carries `supply_decreased`: callers must not discount it again.
+  // Queued offline, the record reaches the server through `/sync/` instead.
   const create = async (v: VacunaRecord) => {
     const record_id = v._uuid || crypto.randomUUID()
     const payload = toBackend(v) as Record<string, unknown>
-    await offlineMutation({
+    return offlineMutation({
       model: 'vaccine_records',
       operation: 'create',
       record_id,
@@ -129,8 +132,7 @@ export function useSaludAnimal() {
   }
 
   const update = async (v: VacunaRecord, isAdmin = true) => {
-    const payload = toBackend(v) as Record<string, unknown>
-    if (!isAdmin) delete payload.responsible
+    const payload = toBackendUpdate(v, isAdmin) as Record<string, unknown>
     await offlineMutation({
       model: 'vaccine_records',
       operation: 'update',

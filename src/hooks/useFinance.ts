@@ -34,6 +34,15 @@ function message(e: unknown): string {
 }
 
 /**
+ * Mirrors `?facility=` for the rows a write returns: with a facility active,
+ * only its records belong in the list. The forms let the user file a record
+ * under another facility, and it must not show up where the refetch would not.
+ */
+function inScope(record: { facility: string | null }, facilityId: string | null): boolean {
+  return facilityId === null || record.facility === facilityId
+}
+
+/**
  * Shared fetch/loading/error wiring. `load` must keep a stable identity, so
  * pass a module-level service function or wrap it in `useCallback`: the effect
  * re-runs whenever it changes, which is what makes a facility switch refetch.
@@ -129,12 +138,16 @@ export function usePurchases() {
     // Born into the facility that is on screen. Without this the purchase lands
     // unassigned and disappears from the very list it was created in.
     const created = await createPurchase({ ...draft, facility: draft.facility ?? facilityId })
-    setItems((prev) => [created, ...prev])
+    setItems((prev) => (inScope(created, facilityId) ? [created, ...prev] : prev))
   }
 
   const update = async (id: string, draft: PurchaseDraft) => {
     const updated = await updatePurchase(id, draft)
-    setItems((prev) => prev.map((p) => (p.id === id ? updated : p)))
+    setItems((prev) =>
+      inScope(updated, facilityId)
+        ? prev.map((p) => (p.id === id ? updated : p))
+        : prev.filter((p) => p.id !== id),
+    )
   }
 
   const remove = async (id: string) => {
@@ -152,12 +165,16 @@ export function useLosses() {
 
   const create = async (draft: LossDraft) => {
     const created = await createLoss({ ...draft, facility: draft.facility ?? facilityId })
-    setItems((prev) => [created, ...prev])
+    setItems((prev) => (inScope(created, facilityId) ? [created, ...prev] : prev))
   }
 
   const update = async (id: string, draft: LossDraft) => {
     const updated = await updateLoss(id, draft)
-    setItems((prev) => prev.map((l) => (l.id === id ? updated : l)))
+    setItems((prev) =>
+      inScope(updated, facilityId)
+        ? prev.map((l) => (l.id === id ? updated : l))
+        : prev.filter((l) => l.id !== id),
+    )
   }
 
   const remove = async (id: string) => {

@@ -1,5 +1,7 @@
 import type { BackendAnimal, Animal } from './types'
 import { fetchWithAuth } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
+import { db } from '@/lib/db'
 
 const BASE = '/api/v1/animals'
 
@@ -52,6 +54,7 @@ export function fromBackend(b: BackendAnimal): Animal {
       HEALTH_MAP[(b.health_status ?? '').toLowerCase() as BackendAnimal['health_status']] ??
       'Saludable',
     ubicacion: b.location,
+    facility: b.facility ?? null,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
     created_at: b.created_at ?? '',
     note: b.note ?? null,
@@ -69,23 +72,14 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     weight_kg: a.peso != null ? String(a.peso) : null,
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,
     location: a.ubicacion,
+    // Only forward `facility` when the caller set it: `undefined` here means
+    // "don't touch it", not "unassign it" (useAnimales.create stamps the
+    // active facility itself; import.ts:animales-page.tsx does the same for
+    // rows the CSV left blank).
+    facility: a.facility !== undefined ? a.facility : undefined,
     purchase_price: a.purchase_price ?? null,
     note: a.note ?? '',
   }
-}
-
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    // body no es JSON, usar status
-  }
-  throw new Error(message)
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {
@@ -148,13 +142,14 @@ export type ImportValidationError = {
 }
 
 export type ImportResult =
-  | { status: 'OK'; created: number; errors: { row: number; detail: string }[]; total: number }
+  | { status: 'OK' | 'SUCCESS'; created: number; message: string }
   | {
       status: 'VALIDATION_FAILED'
       error_count: number
       error_rows: number[]
       errors: ImportValidationError[]
       total_rows: number
+      message: string
     }
 
 export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
@@ -173,7 +168,48 @@ export async function patchAnimalNote(uuid: string, note: string): Promise<Anima
     body: JSON.stringify({ note }),
   })
   if (!response.ok) await throwApiError(response)
-  return fromBackend(await response.json())
+  const serverRecord: BackendAnimal = await response.json()
+  // The list reads from Dexie (useLiveQuery), not from this response: without
+  // this write the saved note only shows up after the next /sync/ pull.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db.animals as any).put({
+    ...serverRecord,
+    _dirty: false,
+    _synced_at: new Date().toISOString(),
+  })
+  return fromBackend(serverRecord)
+}
+
+/**
+ * Parses the CSV "Precio_adq" column. `null` means "no valid price" (empty
+ * cell, or text that isn't a number), which the caller reports as required.
+ * A literal 0 is a valid price and must stay 0, not fall back to null: `||`
+ * would turn it into null because `0` is falsy.
+ */
+export function parsePrecioAdqCSV(raw: string): number | null {
+  if (raw === '') return null
+  const cleaned = raw.replace(/[^\d.-]/g, '')
+  // Text with no digits at all (e.g. "abc") strips down to '', and
+  // `Number('')` is 0, not NaN: without this check it would misreport as a
+  // valid price of 0 instead of "not a number".
+  if (cleaned === '') return null
+  const n = Number(cleaned)
+  return Number.isNaN(n) ? null : n
+}
+
+/**
+ * Resolves an optional "Sede" CSV cell to a facility id by exact,
+ * case-insensitive name match. Returns null for a blank cell (the caller
+ * falls back to the active facility) or a name that matches nothing.
+ */
+export function resolveFacilityIdCSV(
+  raw: string,
+  facilities: { id: string; name: string }[],
+): string | null {
+  const name = raw.trim()
+  if (!name) return null
+  const match = facilities.find((f) => f.name.toLowerCase() === name.toLowerCase())
+  return match?.id ?? null
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {

@@ -1,21 +1,21 @@
-import type { Crop, CropDraft } from './types'
+import type { Crop, CropDraft, CropStatus, CropType } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { withFacility } from '@/features/facilities/facilitiesService'
+import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/crops'
 
-async function throwApiError(response: Response): Promise<never> {
-  let message = String(response.status)
-  try {
-    const body = await response.json()
-    if (typeof body === 'object' && body !== null) {
-      const first = Object.values(body)[0]
-      message = Array.isArray(first) ? first[0] : String(first)
-    }
-  } catch {
-    /* fall back to the status code */
-  }
-  throw new Error(message)
+/**
+ * `GET /crops/` filters supported by `backend/crops/services.py`
+ * (`get_filtered_crops`): `search` (matches `code`, `variety` and `note`),
+ * `type`, `status`, `planting_date_min/max`, `area_min/max` and `ordering`.
+ * The page only exposes `search`/`type`/`status` today, so only those are
+ * sent; add the rest here if the UI ever grows those controls.
+ */
+export interface CropListFilters {
+  search?: string
+  type?: CropType | 'all'
+  status?: CropStatus | 'all'
 }
 
 /**
@@ -24,8 +24,18 @@ async function throwApiError(response: Response): Promise<never> {
  * That is also why `withFacility` applies here and not the local
  * `scopedToFacility` the offline lists use.
  */
-export async function getCrops(facilityId: string | null = null): Promise<Crop[]> {
-  return fetchAllPages<Crop>(withFacility(`${BASE}/`, facilityId))
+export async function getCrops(
+  facilityId: string | null = null,
+  filters: CropListFilters = {},
+): Promise<Crop[]> {
+  const params = new URLSearchParams()
+  const search = filters.search?.trim()
+  if (search) params.set('search', search)
+  if (filters.type && filters.type !== 'all') params.set('type', filters.type)
+  if (filters.status && filters.status !== 'all') params.set('status', filters.status)
+  const qs = params.toString()
+  const url = qs ? `${BASE}/?${qs}` : `${BASE}/`
+  return fetchAllPages<Crop>(withFacility(url, facilityId))
 }
 
 export async function createCrop(draft: CropDraft): Promise<Crop> {
@@ -53,19 +63,53 @@ export async function deleteCrop(id: string): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
-export interface CropImportResult {
-  created: number
-  errors: { row: number; detail: string }[]
-  total: number
+export interface CropImportValidationError {
+  row: number
+  fields: Record<string, string[]>
 }
 
-/** POST /crops/import/ — admin only, the backend answers 403 for anyone else. */
+/**
+ * Shape of `POST /crops/import/`, straight from `backend/crops/views.py`: a
+ * 201 carries `{status: "SUCCESS", created, message}`, and a 400 carries
+ * `{status: "VALIDATION_FAILED", total_rows, error_count, error_rows, errors,
+ * message}` with per-row field errors — not the `{created, errors, total}`
+ * shape this used to declare, which the backend never actually sends.
+ */
+export type CropImportResult =
+  | { status: 'SUCCESS'; created: number; message: string }
+  | {
+      status: 'VALIDATION_FAILED'
+      total_rows: number
+      error_count: number
+      error_rows: number[]
+      errors: CropImportValidationError[]
+      message: string
+    }
+
+/**
+ * POST /crops/import/ — admin only, the backend answers 403 for anyone else.
+ * A 400 with `VALIDATION_FAILED` is a normal result (per-row errors to show),
+ * not an exception: only a genuine failure (403, 500, ...) throws.
+ */
 export async function importCrops(records: CropDraft[]): Promise<CropImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ records }),
   })
+  if (res.status === 400) {
+    const data: unknown = await res
+      .clone()
+      .json()
+      .catch(() => null)
+    if (
+      data &&
+      typeof data === 'object' &&
+      (data as { status?: unknown }).status === 'VALIDATION_FAILED'
+    ) {
+      return data as CropImportResult
+    }
+  }
   if (!res.ok) await throwApiError(res)
   return res.json()
 }

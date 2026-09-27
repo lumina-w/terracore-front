@@ -1,9 +1,13 @@
+import { FACILITY_LIMIT } from './plan'
+
 // The ceilings each plan sells, mirrored from the landing. Profesional was read
 // here as 15 users and 3 sites, neither of which is on sale any more.
 const SEMILLA_MAX_USERS = 5
-const SEMILLA_MAX_SITES = 1
 const PROFESIONAL_MAX_USERS = 10
-const PROFESIONAL_MAX_SITES = 5
+// Sites read from FACILITY_LIMIT instead of a second hardcoded 1/5: this file
+// and `lib/plan.ts` used to each keep their own copy of the same two numbers.
+const SEMILLA_MAX_SITES = FACILITY_LIMIT.SEMILLA ?? 1
+const PROFESIONAL_MAX_SITES = FACILITY_LIMIT.PROFESIONAL ?? 5
 
 /**
  * The smallest plan the usage fits in. Both ceilings have to hold at once:

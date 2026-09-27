@@ -98,6 +98,8 @@ beforeEach(() => {
   })
   vi.mocked(useProduccion).mockReturnValue({
     lotes: [],
+    insumos: [],
+    crops: [],
     loading: false,
     error: null,
     ...crud,

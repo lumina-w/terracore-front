@@ -21,96 +21,21 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout'
 import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { fetchWithAuth } from '@/services/auth'
+import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
+import { Icon } from '@/components/ui/icon'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
+import {
+  getNotificationPriority,
+  PRIORITY_STYLE,
+  type NotificationPriority,
+} from '@/features/notifications/notificationTypes'
 
 // ── Priority ──────────────────────────────────────────────────────────────────
 
-type Priority = 'critical' | 'operational' | 'info'
-
-const PRIORITY_MAP: Record<string, Priority> = {
-  // critical
-  vacuna_vencida: 'critical',
-  animal_enfermo: 'critical',
-  vacuna_registro_deleted: 'critical',
-  dosis_programada_deleted: 'critical',
-  stock_low: 'critical',
-  stock_critico: 'critical',
-  movimiento_deleted: 'critical',
-  insumo_deleted: 'critical',
-  animal_deleted: 'critical',
-  animal_critico_estado: 'critical',
-  lote_deleted: 'critical',
-  lote_cancelado: 'critical',
-  herramienta_deleted: 'critical',
-  herramienta_dañada: 'critical',
-  trial_expired: 'critical',
-  TRIAL_EXPIRED: 'critical',
-  csv_import_rejected: 'critical',
-  export_request_rejected: 'critical',
-  usuario_permiso_eliminado: 'critical',
-  sincronizacion_fallida: 'critical',
-  // operational
-  vacuna_hoy: 'operational',
-  dosis_programada_created: 'operational',
-  dosis_programada_updated: 'operational',
-  vacuna_registro_updated: 'operational',
-  movimiento_created: 'operational',
-  insumo_created: 'operational',
-  insumo_updated: 'operational',
-  stock_bajo: 'operational',
-  animal_created: 'operational',
-  animal_updated_estado: 'operational',
-  animal_sanitario_actualizado: 'operational',
-  lote_created: 'operational',
-  lote_updated: 'operational',
-  lote_estado_cambio: 'operational',
-  lote_completado: 'operational',
-  herramienta_created: 'operational',
-  herramienta_updated: 'operational',
-  herramienta_mantenimiento: 'operational',
-  trial_5_days: 'operational',
-  TRIAL_5_DAYS: 'operational',
-  csv_import_request: 'operational',
-  csv_import_approved: 'operational',
-  csv_import_started: 'operational',
-  export_request_pending: 'operational',
-  export_request_approved: 'operational',
-  usuario_creado: 'operational',
-  usuario_permiso_actualizado: 'operational',
-  sincronizacion_iniciada: 'operational',
-  // info
-  dosis_completada: 'info',
-  vacuna_registro_created: 'info',
-  observaciones_actualizadas: 'info',
-  movimiento_auditado: 'info',
-  insumo_observaciones_actualizadas: 'info',
-  animal_observaciones_actualizadas: 'info',
-  animal_foto_actualizada: 'info',
-  lote_observaciones_actualizadas: 'info',
-  lote_foto_actualizada: 'info',
-  herramienta_observaciones_actualizadas: 'info',
-  trial_10_days: 'info',
-  TRIAL_10_DAYS: 'info',
-  plan_recommended: 'info',
-  PLAN_RECOMMENDED: 'info',
-  csv_export_completado: 'info',
-  sincronizacion_completada: 'info',
-  usuario_password_actualizado: 'info',
-  reporte_generado: 'info',
-}
-
-function getPriority(type: string): Priority {
-  return PRIORITY_MAP[type] ?? 'operational'
-}
-
-const PRIORITY_STYLE: Record<Priority, { bg: string; dot: string }> = {
-  critical: { bg: 'bg-red-50/50', dot: 'bg-red-400' },
-  operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info: { bg: 'bg-muted/60', dot: 'bg-slate-400' },
-}
+type Priority = NotificationPriority
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -277,6 +202,7 @@ export function NotificationsPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [selected, setSelected] = useState<AppNotification | null>(null)
+  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   useEffect(() => {
     fetchWithAuth('/api/v1/notifications/?global=true')
@@ -304,6 +230,25 @@ export function NotificationsPage() {
     setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)))
   }
 
+  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
+    setToast({ text, kind })
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  const deleteNotification = async (id: string) => {
+    const prevList = notifications
+    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    try {
+      const res = await fetchWithAuth(`/api/v1/notifications/${id}/`, { method: 'DELETE' })
+      if (!res.ok) await throwApiError(res)
+      showToast('Notificación eliminada')
+    } catch (err) {
+      setNotifications(prevList)
+      showToast(err instanceof Error ? err.message : 'No se pudo eliminar la notificación', 'error')
+      throw err
+    }
+  }
+
   const actors = useMemo(
     () => [...new Set(notifications.map((n) => n.actor).filter(Boolean))] as string[],
     [notifications],
@@ -311,7 +256,8 @@ export function NotificationsPage() {
 
   const filtered = useMemo(() => {
     let r = readFilter === 'unread' ? notifications.filter((n) => !n.read) : [...notifications]
-    if (priorityFilter !== 'all') r = r.filter((n) => getPriority(n.type) === priorityFilter)
+    if (priorityFilter !== 'all')
+      r = r.filter((n) => getNotificationPriority(n.type) === priorityFilter)
     if (search.trim()) {
       const q = search.toLowerCase()
       r = r.filter((n) => n.message.toLowerCase().includes(q))
@@ -518,7 +464,7 @@ export function NotificationsPage() {
           <>
             <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
               {paginated.map((n) => {
-                const pStyle = PRIORITY_STYLE[getPriority(n.type)]
+                const pStyle = PRIORITY_STYLE[getNotificationPriority(n.type)]
                 const mStyle = getModuleStyle(n.type)
                 const ModIcon = mStyle.icon
                 return (
@@ -570,7 +516,25 @@ export function NotificationsPage() {
       </div>
 
       {selected && (
-        <NotificationDetailModal notification={selected} onClose={() => setSelected(null)} />
+        <NotificationDetailModal
+          notification={selected}
+          onClose={() => setSelected(null)}
+          onDelete={deleteNotification}
+        />
+      )}
+
+      {toast && (
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[500] pointer-events-none">
+          <div
+            className={cn(
+              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+            )}
+          >
+            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
+            {toast.text}
+          </div>
+        </div>
       )}
     </AppLayout>
   )

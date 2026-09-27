@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   allowsCollaboratorRole,
   exportBlockedMessage,
+  facilityLimitBlockedMessage,
+  facilityLimitForPlan,
   isProfessionalOrEnterprise,
   userLimitForPlan,
   EXPORT_PLAN_BLOCKED_MSG,
@@ -71,6 +73,36 @@ describe('userLimitForPlan', () => {
   it('does not cap while the status is loading or the plan is unknown', () => {
     expect(userLimitForPlan(null)).toBeNull()
     expect(userLimitForPlan({ plan: 'whatever' })).toBeNull()
+  })
+})
+
+describe('facilityLimitForPlan', () => {
+  it('caps each plan at what it sells, same numbers as FACILITY_LIMITS on the backend', () => {
+    expect(facilityLimitForPlan({ plan: 'semilla' })).toBe(1)
+    expect(facilityLimitForPlan({ plan: 'profesional' })).toBe(5)
+    expect(facilityLimitForPlan({ plan: 'enterprise' })).toBeNull()
+  })
+
+  it('accepts the casing the API may return', () => {
+    expect(facilityLimitForPlan({ plan: 'SEMILLA' })).toBe(1)
+    expect(facilityLimitForPlan({ plan: 'Profesional' })).toBe(5)
+  })
+
+  it('does not cap while the status is loading or the plan is unknown', () => {
+    expect(facilityLimitForPlan(null)).toBeNull()
+    expect(facilityLimitForPlan({ plan: 'whatever' })).toBeNull()
+  })
+})
+
+describe('facilityLimitBlockedMessage', () => {
+  it('points Semilla at Profesional, naming its 5-facility cap', () => {
+    expect(facilityLimitBlockedMessage('semilla')).toBe('Mejora a Profesional para hasta 5 sedes.')
+  })
+
+  it('points Profesional at Enterprise, which sells no cap', () => {
+    expect(facilityLimitBlockedMessage('profesional')).toBe(
+      'Mejora a Enterprise para sedes ilimitadas.',
+    )
   })
 })
 

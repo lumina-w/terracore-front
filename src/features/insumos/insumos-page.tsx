@@ -31,6 +31,7 @@ import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -41,8 +42,11 @@ import { SuppliesSummaryCards } from '@/components/supplies/SuppliesSummaryCards
 import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
+import { sanitizeDecimalTyping } from '@/features/insumos/numbers'
+import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { Facility } from '@/features/facilities/types'
 
-type StockLevel = 'OK' | 'Bajo' | 'Crítico'
 type InsumoRow = Insumo & { _stock: StockLevel }
 
 interface RangeFilter {
@@ -93,15 +97,6 @@ const CSV_HEADERS = [
   'CostoUnitario',
   'Nota',
 ]
-
-function getStockLevel(cantidad: number, minimo: number): StockLevel {
-  const c = Number(cantidad) || 0
-  const m = Number(minimo) || 0
-  if (m <= 0) return c <= 0 ? 'Crítico' : 'OK'
-  if (c <= m) return 'Crítico'
-  if (c <= m * 1.5) return 'Bajo'
-  return 'OK'
-}
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -503,18 +498,18 @@ function FilterPopover({
         <div className="flex gap-2">
           <input
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="Mín"
-            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            value={v.min}
+            onChange={(e) => setPending({ ...v, min: sanitizeDecimalTyping(e.target.value) })}
             className={finputCls}
           />
           <input
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
             placeholder="Máx"
-            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            value={v.max}
+            onChange={(e) => setPending({ ...v, max: sanitizeDecimalTyping(e.target.value) })}
             className={finputCls}
           />
         </div>
@@ -948,10 +943,10 @@ function InsumoForm({
             <input
               className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="100"
-              value={d.cantidad !== '' ? Number(d.cantidad).toLocaleString('es-CO') : ''}
-              onChange={(e) => !initial && set('cantidad', e.target.value.replace(/\D/g, ''))}
+              value={d.cantidad}
+              onChange={(e) => !initial && set('cantidad', sanitizeDecimalTyping(e.target.value))}
               readOnly={!!initial}
             />,
             true,
@@ -975,10 +970,10 @@ function InsumoForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="20"
-              value={d.minimo !== '' ? Number(d.minimo).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('minimo', e.target.value.replace(/\D/g, ''))}
+              value={d.minimo}
+              onChange={(e) => set('minimo', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -997,10 +992,10 @@ function InsumoForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 15.000"
-              value={d.unit_cost ? Number(d.unit_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('unit_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 15000 o 15000,50"
+              value={d.unit_cost}
+              onChange={(e) => set('unit_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -1129,10 +1124,10 @@ function StockAdjustForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="0"
-              value={cant !== '' ? Number(cant).toLocaleString('es-CO') : ''}
-              onChange={(e) => setCant(e.target.value.replace(/\D/g, ''))}
+              value={cant}
+              onChange={(e) => setCant(sanitizeDecimalTyping(e.target.value))}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -1317,10 +1312,12 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
 function ImportCSVModal({
   existingIds,
+  facilities,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
+  facilities: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onImport: (rows: Insumo[]) => Promise<void>
 }) {
@@ -1381,7 +1378,8 @@ function ImportCSVModal({
       const cProv = idx('proveedor'),
         cFecha = idx('ultimacompra'),
         cCosto = idx('costounitario'),
-        cNota = idx('nota')
+        cNota = idx('nota'),
+        cSede = idx('sede')
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -1399,6 +1397,8 @@ function ImportCSVModal({
         const id = (r[cId] || '').trim()
         const nombre = (r[cNom] || '').trim()
         const categoria = cCat >= 0 ? (r[cCat] || '').trim() : ''
+        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
+        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const insumo: Insumo = {
           _uuid: '',
           id,
@@ -1412,6 +1412,10 @@ function ImportCSVModal({
           unit_cost:
             cCosto >= 0 ? Number(String(r[cCosto] || '').replace(/[^\d.-]/g, '')) || null : null,
           nota: cNota >= 0 ? (r[cNota] || '').trim() || null : null,
+          // Left undefined when the CSV has no "Sede" column or the cell is
+          // blank: the caller fills it with the active facility, same as a
+          // manual create (see importInsumos in insumosService.ts).
+          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
         }
         const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
         const rawMin = cMin >= 0 ? String(r[cMin] || '').trim() : ''
@@ -1436,6 +1440,8 @@ function ImportCSVModal({
           rowErrors.push(
             `UltimaCompra "${insumo.ultimaCompra}" es fecha futura — debe ser hoy o anterior`,
           )
+        if (sedeRaw && facilityId === null)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (rowErrors.length > 0) {
           invalid.push({ ...insumo, _error: rowErrors.join('; '), _line: i + 2 })
         } else {
@@ -1451,7 +1457,8 @@ function ImportCSVModal({
 
   const template =
     CSV_HEADERS.join(',') +
-    '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza'
+    ',Sede' +
+    '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza,'
 
   return (
     <div
@@ -1463,7 +1470,8 @@ function ImportCSVModal({
           Importar insumos desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: todas excepto Nota · opcional: Nota.{' '}
+          Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
+          una sede existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction onClick={() => triggerDownload('plantilla_insumos.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -1579,6 +1587,13 @@ function ImportCSVModal({
                       desc: 'Observaciones sobre el insumo',
                       ex: 'Proveedor confiable',
                       note: null,
+                    },
+                    {
+                      col: 'Sede',
+                      kind: 'free' as const,
+                      desc: 'Sede a la que pertenece el insumo',
+                      ex: 'Bodega principal',
+                      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
                     },
                   ].map(({ col, kind, desc, ex, note }, i) => (
                     <tr
@@ -1830,6 +1845,9 @@ function DeleteInsumoModal({
 // ── MovimientosTab ─────────────────────────────────────────────────────────
 function MovimientosTab() {
   const { isAdmin, currentUserId, currentUserName } = useRole()
+  // Same scope as the ScopeBadge above the tabs: the facility on screen, or
+  // every facility when none is picked.
+  const { facilityId } = useActiveFacility()
   const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null)
   const [movements, setMovements] = useState<GlobalMovement[]>([])
   const [loading, setLoading] = useState(true)
@@ -1869,11 +1887,12 @@ function MovimientosTab() {
 
   useEffect(() => {
     setLoading(true)
-    getAllStockMovements()
+    setError(null)
+    getAllStockMovements(facilityId)
       .then(setMovements)
       .catch((e) => setError(e instanceof Error ? e.message : 'Error al cargar movimientos'))
       .finally(() => setLoading(false))
-  }, [refreshKey])
+  }, [refreshKey, facilityId])
 
   const handleDelete = async (m: GlobalMovement) => {
     setDeletingId(m.id)
@@ -2249,7 +2268,8 @@ function MovimientosTab() {
 const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
 
 function InsumosContent() {
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
+  const { facilities, facilityId } = useActiveFacility()
+  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -2591,29 +2611,32 @@ function InsumosContent() {
                         showToast(exportBlockedMessage(exportBlockedBy), 'error')
                         return
                       }
-                      if (!isAdmin) {
+                      const doExport = async () => {
                         setExportBusy(true)
-                        const { approved, id } = await checkExportApproval('insumos')
-                        setExportBusy(false)
-                        if (!approved) {
-                          setShowExportReq(true)
-                          return
+                        try {
+                          triggerDownload(
+                            `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+                            toCSV(filtered),
+                          )
+                          showToast(`Exportadas ${filtered.length} filas a CSV`)
+                          logCsvActivity('exportacion', 'insumos', filtered.length)
+                        } finally {
+                          setExportBusy(false)
                         }
-                        triggerDownload(
-                          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                          toCSV(filtered),
-                        )
-                        showToast(`Exportadas ${filtered.length} filas a CSV`)
-                        logCsvActivity('exportacion', 'insumos', filtered.length)
-                        if (id) consumeExportApproval(id)
+                      }
+                      // Same request/check/consume flow for every role, admin
+                      // included: an admin auto-approving their own request
+                      // skipped the backend's actual approval gate (audit
+                      // 2.13 follow-up).
+                      setExportBusy(true)
+                      const { approved, id } = await checkExportApproval('insumos')
+                      setExportBusy(false)
+                      if (!approved) {
+                        setShowExportReq(true)
                         return
                       }
-                      triggerDownload(
-                        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'insumos', filtered.length)
+                      await doExport()
+                      if (id) consumeExportApproval(id)
                     }}
                   >
                     <span className="hidden sm:inline">Exportar CSV</span>
@@ -3139,6 +3162,7 @@ function InsumosContent() {
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => setModal({ kind: 'edit', row }) : undefined}
           onDelete={canDelete ? (_uuid) => setModal({ kind: 'delete', row: modal.row }) : undefined}
+          resolveFacility={(id) => facilities.find((f) => f.id === id)?.name ?? null}
         />
       )}
 
@@ -3153,11 +3177,15 @@ function InsumosContent() {
             {modal.kind === 'import' && (
               <ImportCSVModal
                 existingIds={data.map((r) => r.id)}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
                     const originalQtys = new Map(rows.map((r) => [r.id, r.cantidad]))
-                    const result = await importInsumos(rows.map((r) => ({ ...r, cantidad: 0 })))
+                    const result = await importInsumos(
+                      rows.map((r) => ({ ...r, cantidad: 0 })),
+                      facilityId,
+                    )
                     if (result.created > 0) {
                       const importedIds = new Set(rows.map((r) => r.id))
                       const fresh = await getInsumos()
