@@ -2,6 +2,7 @@ import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased 
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import type { Insumo } from '@/features/insumos/types'
+import type { Usuario } from '@/features/usuarios/types'
 
 const BASE_VAC = '/api/v1/health/vaccines'
 const BASE_ANI = '/api/v1/animals'
@@ -220,4 +221,74 @@ export async function importVacunas(records: VacunaImportRow[]): Promise<ImportR
     throw new Error(Array.isArray(first) ? first[0] : String(first ?? res.status))
   }
   return data as ImportResult
+}
+
+/**
+ * Columns of the exported CSV, in the same order the Historial table shows
+ * them. `Animal` carries the animal's code (not its UUID), the same value
+ * `health/vaccines/import/` reads back for its own `Animal` column, so an
+ * exported file stays re-importable; `Nombre_animal` is added only for
+ * legibility and is ignored on import.
+ */
+export const VAC_EXPORT_HEADERS = [
+  'Animal',
+  'Nombre_animal',
+  'Vacuna',
+  'Fecha_aplicacion',
+  'Fecha_vencimiento',
+  'Dosis',
+  'Unidad',
+  'Resultado',
+  'Veterinario',
+]
+
+function csvEscape(v: unknown): string {
+  const s = v == null ? '' : String(v)
+  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+/**
+ * `iso` may carry a time and the backend's UTC offset (`aplicada`, from
+ * `applied_at`); only the calendar date it names travels into the CSV, the
+ * plain `YYYY-MM-DD` shape `health/vaccines/import/` accepts for
+ * `Fecha_aplicacion`/`Fecha_vencimiento`.
+ */
+function dateOnly(iso: string): string {
+  return iso ? iso.split('T')[0] : ''
+}
+
+/**
+ * The rows the Historial tab shows, turned into the exported CSV. `animals`
+ * and `vets` resolve `animalId`/`veterinario` (UUIDs) into the code/name the
+ * screen already shows, instead of the raw id; an id with no match falls back
+ * to itself, the same way `produccionCsv.rowsToCSV` treats an unknown
+ * `Responsable`.
+ */
+export function vacunasToCSV(
+  rows: VacunaRecord[],
+  animals: AnimalSimple[],
+  vets: Usuario[],
+): string {
+  const animalMap = new Map(animals.map((a) => [a._uuid, a]))
+  const vetMap = new Map(vets.map((v) => [v._uuid, v.nombre]))
+  const head = VAC_EXPORT_HEADERS.join(',')
+  const body = rows
+    .map((r) => {
+      const a = animalMap.get(r.animalId)
+      return [
+        a?.id ?? r.animalId,
+        a?.nombre ?? '',
+        r.vacuna,
+        dateOnly(r.aplicada),
+        dateOnly(r.proxima),
+        r.dosis,
+        r.unidad,
+        r.resultado,
+        r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
+      ]
+        .map(csvEscape)
+        .join(',')
+    })
+    .join('\n')
+  return head + '\n' + body
 }

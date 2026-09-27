@@ -18,6 +18,7 @@ import {
   supplyDecreasedOf,
   vaccineDoseDiscount,
   importVacunas,
+  vacunasToCSV,
 } from '@/features/salud-animal/saludService'
 import type {
   VacunaImportRow,
@@ -31,13 +32,16 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { exportBlockedMessage } from '@/lib/plan'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { TextAction } from '@/components/ui/text-action'
 import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { fetchWithAuth } from '@/services/auth'
 import { syncAll } from '@/lib/sync'
 
@@ -439,6 +443,14 @@ function HistorialTab({
   canWrite,
   canDelete,
   canImportCsv,
+  canExportCsv,
+  canExport,
+  exportBlockedBy,
+  isBlocked,
+  isReadOnly,
+  onBlocked,
+  onPastDue,
+  onToast,
 }: {
   historial: VacunaRecord[]
   animals: AnimalSimple[]
@@ -450,11 +462,21 @@ function HistorialTab({
   canWrite?: boolean
   canDelete?: boolean
   canImportCsv?: boolean
+  canExportCsv?: boolean
+  canExport?: boolean
+  exportBlockedBy?: 'role' | 'plan' | null
+  isBlocked?: boolean
+  isReadOnly?: boolean
+  onBlocked?: () => void
+  onPastDue?: () => void
+  onToast?: (text: string, kind?: 'ok' | 'error') => void
 }) {
   const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
 
   useEffect(() => {
     setPage(1)
@@ -521,6 +543,47 @@ function HistorialTab({
               onClick={onImportCsv}
             >
               <span className="hidden sm:inline">Importar CSV</span>
+            </Button>
+          )}
+          {canExportCsv && (
+            <Button
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="upload" size={15} />}
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (isBlocked) {
+                  onBlocked?.()
+                  return
+                }
+                if (isReadOnly) {
+                  onPastDue?.()
+                  return
+                }
+                if (!canExport) {
+                  onToast?.(exportBlockedMessage(exportBlockedBy ?? null), 'error')
+                  return
+                }
+                // Same request/check/consume flow for every role, admin
+                // included: skipping it for admins meant an admin's export
+                // never touched the backend at all (audit 2.13 follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('salud')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
+                  return
+                }
+                vacTriggerDownload(
+                  `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
+                  vacunasToCSV(filtered, animals, vets),
+                )
+                onToast?.(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'salud', filtered.length)
+                if (id) consumeExportApproval(id)
+              }}
+            >
+              <span className="hidden sm:inline">Exportar CSV</span>
             </Button>
           )}
           {canWrite && (
@@ -794,6 +857,14 @@ function HistorialTab({
             />
           </div>
         </>
+      )}
+
+      {showExportReq && (
+        <ExportRequestModal
+          module="salud"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
       )}
     </div>
   )
@@ -3045,8 +3116,8 @@ function ImportVacunasCSVModal({
 
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
-  const { isAdmin, canWrite, canDelete, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3177,6 +3248,14 @@ function SaludContent() {
               canWrite={canWrite}
               canDelete={canDelete}
               canImportCsv={canImport && canImportCsv}
+              canExportCsv={canExportCsv}
+              canExport={canExport}
+              exportBlockedBy={exportBlockedBy}
+              isBlocked={isBlocked}
+              isReadOnly={isReadOnly}
+              onBlocked={() => setBlockModal(true)}
+              onPastDue={() => setPastDueModal(true)}
+              onToast={showToast}
             />
           )}
           {tab === 'por-animal' && (
