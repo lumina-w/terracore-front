@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import React from 'react'
 
@@ -142,32 +143,35 @@ beforeEach(() => {
   })
 })
 
+// Order in which the two batch codes first appear on screen. The mobile card
+// list and the desktop table both render from the same sorted rows, so the
+// first occurrence of each code gives the sort order either way.
+function renderedOrder(): string[] {
+  const text = document.body.textContent ?? ''
+  return [LOTE_ANA.id, LOTE_LUIS.id].sort((x, y) => text.indexOf(x) - text.indexOf(y))
+}
+
+function responsableHeader(): HTMLElement {
+  const btn = screen
+    .getAllByRole('button')
+    .find((b) => b.textContent?.startsWith('Responsable') && b.textContent.includes('▲'))
+  if (!btn) throw new Error('Responsable sort header not found')
+  return btn
+}
+
 describe('Responsable sort resolves by name, not UUID (ronda 4)', () => {
-  it('test data has UUIDs and names in opposite order', () => {
-    // Verify the test data is set up to catch UUID-vs-name sorting bugs:
-    // - LOTE_ANA has UUID 'u-zzz-ana' (comes LATER alphabetically)
-    //   but name 'Ana Pérez' (comes FIRST alphabetically)
-    // - LOTE_LUIS has UUID 'u-aaa-luis' (comes FIRST alphabetically)
-    //   but name 'Luis Gómez' (comes LATER alphabetically)
-    // If sorting was by UUID, order would be: LUIS then ANA
-    // If sorting is by name, order would be: ANA then LUIS (correct)
+  it('sorts by the resolved name in both directions', async () => {
+    // UUIDs sort Luis first ('u-aaa' < 'u-zzz'); names sort Ana first.
+    expect(LOTE_LUIS.responsable < LOTE_ANA.responsable).toBe(true)
+    expect(ANA.nombre < LUIS.nombre).toBe(true)
 
-    const anaUuid = LOTE_ANA.responsable // 'u-zzz-ana'
-    const anaName = ANA.nombre // 'Ana Pérez'
-    const luisUuid = LOTE_LUIS.responsable // 'u-aaa-luis'
-    const luisName = LUIS.nombre // 'Luis Gómez'
-
-    // UUIDs in opposite order from names
-    expect(luisUuid < anaUuid).toBe(true) // luis UUID comes first
-    expect(anaName < luisName).toBe(true) // ana name comes first (opposite!)
-  })
-
-  it('renders both batches', async () => {
     renderPage()
-    // Wait for both batches to appear
-    await waitFor(() => {
-      expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0)
-      expect(screen.getAllByText('HUE-2026-05-04-001').length).toBeGreaterThan(0)
-    })
+    await waitFor(() => expect(screen.getAllByText('Ana Pérez').length).toBeGreaterThan(0))
+
+    await userEvent.click(responsableHeader())
+    expect(renderedOrder()).toEqual([LOTE_ANA.id, LOTE_LUIS.id])
+
+    await userEvent.click(responsableHeader())
+    expect(renderedOrder()).toEqual([LOTE_LUIS.id, LOTE_ANA.id])
   })
 })
