@@ -2661,6 +2661,13 @@ function ProduccionContent() {
           if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
           return 0
         }
+        if (sortKey === 'responsable') {
+          const as_ = responsableName(a).toLowerCase()
+          const bs_ = responsableName(b).toLowerCase()
+          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
+          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
+          return 0
+        }
         const av = (a as Record<string, unknown>)[sortKey]
         const bv = (b as Record<string, unknown>)[sortKey]
         if (['cantidad', 'horas'].includes(sortKey)) {
