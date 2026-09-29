@@ -3342,7 +3342,12 @@ function SaludContent() {
                         // and left the stock movement: calling decrease-stock here
                         // discounted it a second time.
                         const decreased = supplyDecreasedOf(result.success ? result.data : null)
-                        // Descontar insumo vacuna por dosis
+                        // A different discount, on purpose: the `Vacuna` insumo named
+                        // like the vaccine, by the applied dose. The backend only moves
+                        // `supply_used` (a Medicamento) by `quantity_used`, on the REST
+                        // create and on the /sync/ push alike, and never touches this
+                        // one, so it stays here. It is online only: offline the record
+                        // is queued but this call cannot be.
                         const doseDiscount = vaccineDoseDiscount(r, insumos)
                         if (doseDiscount) {
                           await adjustStock(
