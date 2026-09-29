@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, renderHook, waitFor } from '@testing-library/react'
 
 // Salud Animal against the vaccine endpoint as it is now: the POST discounts
@@ -117,10 +117,71 @@ describe('registering a vaccination', () => {
     expect(vaccineDoseDiscount({ ...RECORD, vacuna: 'Otra' }, insumos)).toBeNull()
   })
 
+  it('never picks a Medicamento, the only category supply_used can name', () => {
+    // The backend already discounts supply_used by quantity_used. If the dose
+    // discount could land on the same insumo, it would be taken twice.
+    const insumos = [
+      { _uuid: 'med-1', nombre: 'Aftosa', categoria: 'Medicamento', cantidad: 10 },
+    ] as unknown as Insumo[]
+
+    expect(vaccineDoseDiscount(RECORD, insumos)).toBeNull()
+  })
+
   it('reads no supply_decreased from a response without one', () => {
     expect(supplyDecreasedOf(BACKEND_RECORD)).toBeNull()
     expect(supplyDecreasedOf(null)).toBeNull()
     expect(supplyDecreasedOf(undefined)).toBeNull()
+  })
+})
+
+describe('loading the veterinarians', () => {
+  const VETS_CACHE_KEY = 'terracore_vets_cache'
+  const vetRow = { id: 'vet-1', code: 'USR-1', full_name: 'Ana Ruiz', position: 'Veterinario' }
+  const cachedVet = { _uuid: 'vet-9', nombre: 'Luis Peña', position: 'Veterinario' }
+
+  let bareFetch: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    localStorage.clear()
+    bareFetch = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    bareFetch.mockRestore()
+  })
+
+  it('goes through fetchWithAuth so an expired token is refreshed, not a bare fetch', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, { results: [vetRow] }))
+
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await waitFor(() => expect(result.current.vets).toHaveLength(1))
+    expect(result.current.vets[0]).toMatchObject({ _uuid: 'vet-1', nombre: 'Ana Ruiz' })
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/v1/auth/users/?position=veterinario')
+    expect(bareFetch).not.toHaveBeenCalled()
+    expect(JSON.parse(localStorage.getItem(VETS_CACHE_KEY) ?? '[]')).toHaveLength(1)
+  })
+
+  it('keeps the cached list when the server answers with an error', async () => {
+    localStorage.setItem(VETS_CACHE_KEY, JSON.stringify([cachedVet]))
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(401, { detail: 'Token expirado.' }))
+
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await waitFor(() => expect(result.current.vets).toHaveLength(1))
+    expect(result.current.vets[0]).toMatchObject({ _uuid: 'vet-9' })
+    expect(result.current.error).toBeNull()
+  })
+
+  it('keeps the cached list when the request itself fails', async () => {
+    localStorage.setItem(VETS_CACHE_KEY, JSON.stringify([cachedVet]))
+    vi.mocked(fetchWithAuth).mockRejectedValue(new TypeError('Failed to fetch'))
+
+    const { result } = renderHook(() => useSaludAnimal())
+
+    await waitFor(() => expect(result.current.vets).toHaveLength(1))
+    expect(result.current.vets[0]).toMatchObject({ _uuid: 'vet-9' })
+    expect(result.current.error).toBeNull()
   })
 })
 

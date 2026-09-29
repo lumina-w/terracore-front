@@ -25,6 +25,14 @@ JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no m
 3. Si el refresh tiene éxito → reintenta la llamada original
 4. Si el refresh falla → limpia tokens + redirige a `/ingresar`
 
+### Cuenta inactiva (`403 tenant_inactive`)
+
+Si el backend responde `403` con `"code": "tenant_inactive"` (tenant con `active=False`),
+`fetchWithAuth()` lo marca en `src/lib/tenantInactive.ts` y `TenantInactiveScreen` (montada
+en `App.tsx`) muestra una sola pantalla que explica la situación y ofrece activar una
+licencia (solo admin), escribir al equipo o cerrar sesión. La respuesta se devuelve intacta
+al llamador y el `403` no dispara refresh. La marca se limpia al cerrar sesión o iniciar otra.
+
 ## Funciones principales en `src/services/auth.ts`
 
 | Función | Qué hace |
@@ -37,7 +45,6 @@ JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no m
 | `getStoredToken()` | Lee `tc_access` de localStorage o sessionStorage |
 | `loginUser(email, password)` | POST `/auth/login/` |
 | `registerUser(...)` | POST `/auth/register/` |
-| `googleLoginUser(idToken)` | POST `/auth/google/` |
 | `forgotPasswordUser(email)` | POST `/auth/forgot-password/` |
 | `resetPassword(token, newPassword)` | POST `/auth/reset-password/` |
 | `acceptInvitation(token, password)` | POST `/auth/accept-invitation/` |

@@ -1,5 +1,6 @@
 import { apiErrorMessage } from '@/lib/apiError'
 import { clearLocalData } from '@/lib/localData'
+import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
 
@@ -130,30 +131,14 @@ export async function confirmEmail(
   return body
 }
 
-export async function googleLoginUser(
-  idToken: string,
-): Promise<{ access: string; refresh: string }> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}/auth/google/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id_token: idToken }),
-    })
-  } catch {
-    throw new AuthError(0, 'Sin conexión. Verifica tu red.')
-  }
-
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
-  return body
-}
-
 function getToken(key: string): string | null {
   return localStorage.getItem(key) ?? sessionStorage.getItem(key)
 }
 
 export function saveTokens(access: string, refresh: string, remember = true): void {
+  // A new session starts from a clean slate: the "inactive account" of the
+  // previous one says nothing about the account that just signed in.
+  clearTenantInactive()
   const storage = remember ? localStorage : sessionStorage
   storage.setItem('tc_access', access)
   storage.setItem('tc_refresh', refresh)
@@ -171,6 +156,7 @@ export function getStoredToken(): string | null {
 }
 
 export function clearTokens(): void {
+  clearTenantInactive()
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
   sessionStorage.removeItem('tc_access')
@@ -349,8 +335,38 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
  * (offline writes get queued, reads show the connection error) and the user
  * stays signed in; if the server answers the refresh with anything else, the
  * original 401 is returned and the session is kept.
+ *
+ * A `403 tenant_inactive` is reported to the global store that
+ * `TenantInactiveScreen` reads. The response is still returned untouched, so
+ * each caller keeps its own error handling under the screen.
  */
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
+  const res = await fetchRenewingSession(url, options)
+  await reportTenantInactive(res)
+  return res
+}
+
+/**
+ * Flags the account as inactive when the answer is the backend's
+ * `403 {"code": "tenant_inactive"}`. Only requests made with a session get here
+ * (the login and the other public calls use `fetch` directly), and the check
+ * runs on the final answer, so a retry after a token refresh is covered too
+ * without ever calling the refresh again.
+ */
+async function reportTenantInactive(res: Response): Promise<void> {
+  if (res.status !== 403) return
+  // A response that lands after the logout must not mark the next session.
+  if (!getToken('tc_access')) return
+  try {
+    // A clone, so the caller can still read the body.
+    const body: unknown = await res.clone().json()
+    if (isTenantInactiveBody(body)) markTenantInactive()
+  } catch {
+    // Not JSON (a proxy page, an empty body): it says nothing about the tenant.
+  }
+}
+
+async function fetchRenewingSession(url: string, options: RequestInit): Promise<Response> {
   const makeHeaders = () => ({
     ...getAuthHeader(),
     ...((options.headers as Record<string, string>) ?? {}),
