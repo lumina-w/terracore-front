@@ -118,6 +118,7 @@ export function createFakeDb() {
     vaccine_records: new FakeTable(),
     outbox: new FakeTable('id', true),
     sync_meta: new FakeTable(),
+    sync_rejections: new FakeTable(),
     async transaction(_mode: string, _tables: unknown, fn: () => Promise<unknown>) {
       return fn()
     },
@@ -139,6 +140,7 @@ export function resetFakeDb(db: FakeDb) {
     db.vaccine_records,
     db.outbox,
     db.sync_meta,
+    db.sync_rejections,
   ]) {
     t.store.clear()
   }

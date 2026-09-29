@@ -1,4 +1,4 @@
-import { db, type OutboxEntry } from './db'
+import { db, type OutboxEntry, type SyncRejection } from './db'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
 import { getStoredToken } from '@/services/auth'
@@ -117,6 +117,14 @@ async function applyServerCopy(model: SyncModel, record: SyncRecord, syncedAt: s
   }
 }
 
+/** What a walk over the pages of `GET /sync/` found. */
+interface SyncWalk {
+  /** `server_timestamp` of the first page. */
+  serverTimestamp: string | null
+  /** Every model was read to its last page: none stopped with rows left unread. */
+  complete: boolean
+}
+
 /**
  * Walks every page of `GET /sync/` from `lastSync` and hands each one to
  * `onPage` together with the models it still covers.
@@ -124,20 +132,22 @@ async function applyServerCopy(model: SyncModel, record: SyncRecord, syncedAt: s
  * The first request asks for every model; the next ones only for the models
  * that reported more rows, each from its own cursor. A backend that reports
  * `<model>_has_more` without a cursor cannot page: what came is kept and the
- * loop stops there, as it did before paging existed.
+ * loop stops there, as it did before paging existed, and the walk is not
+ * `complete`.
  *
- * Returns the `server_timestamp` of the first page. That is the one to store as
+ * `serverTimestamp` is the one of the first page. That is the one to store as
  * the next `last_sync`: anything changed while the later pages were fetched is
  * newer than it and comes back in the next pull.
  */
-export async function fetchSyncPages(
+async function walkSyncPages(
   fetch: FetchFn,
   lastSync: string | null,
   onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
-): Promise<string | null> {
+): Promise<SyncWalk> {
   let pending: SyncModel[] = [...SYNC_MODELS]
   const cursors: Partial<Record<SyncModel, string>> = {}
   let serverTimestamp: string | null = null
+  let complete = true
 
   for (let page = 0; pending.length > 0; page++) {
     if (page >= MAX_PAGES) throw new Error('pull failed: too many pages')
@@ -158,22 +168,111 @@ export async function fetchSyncPages(
 
     const next: SyncModel[] = []
     for (const model of pending) {
+      if (data[`${model}_has_more`] !== true) continue
       const cursor = data[`${model}_cursor`]
-      if (data[`${model}_has_more`] !== true || typeof cursor !== 'string' || !cursor) continue
-      // A cursor that does not move would ask for the same page forever.
-      if (cursor === cursors[model]) continue
+      // No cursor, or one that does not move and would ask for the same page
+      // forever: the rows past this page stay unread.
+      if (typeof cursor !== 'string' || !cursor || cursor === cursors[model]) {
+        complete = false
+        continue
+      }
       cursors[model] = cursor
       next.push(model)
     }
     pending = next
   }
 
-  return serverTimestamp
+  return { serverTimestamp, complete }
 }
 
-export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCounts }> {
+/**
+ * `walkSyncPages` for a caller that only needs the `server_timestamp` of the
+ * first page, the one to store as the next `last_sync`.
+ */
+export async function fetchSyncPages(
+  fetch: FetchFn,
+  lastSync: string | null,
+  onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
+): Promise<string | null> {
+  return (await walkSyncPages(fetch, lastSync, onPage)).serverTimestamp
+}
+
+/** `sync_meta` row whose `last_sync` is when the last full pull ended, or null to ask for one. */
+const FULL_PULL = 'full_pull'
+const FULL_PULL_EVERY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Makes the next sync pull everything instead of what changed (see
+ * `dropOutOfScope`). For when what this user may see could have changed: a
+ * change of the facilities they have access to.
+ */
+export async function requestFullPull(): Promise<void> {
+  await db.sync_meta.put({ id: FULL_PULL, last_sync: null })
+}
+
+/**
+ * Whether the next pull has to ask for everything: when `requestFullPull`
+ * asked for it, or a day after the last one. A device that never recorded one
+ * starts counting now instead: it has just been seeded, which read everything,
+ * or it predates the full pull and gets its first one a day later.
+ */
+async function fullPullDue(): Promise<boolean> {
+  const row = await db.sync_meta.get(FULL_PULL)
+  if (!row) {
+    await db.sync_meta.put({ id: FULL_PULL, last_sync: new Date().toISOString() })
+    return false
+  }
+  if (!row.last_sync) return true
+  const last = Date.parse(row.last_sync)
+  return Number.isNaN(last) || Date.now() - last >= FULL_PULL_EVERY_MS
+}
+
+/**
+ * Drops the rows the server no longer lets this user see, after a pull that
+ * asked for everything and read every page: that pull returns exactly the
+ * records visible to the user (`build_pull` cuts them by tenant and by
+ * `scope_to_permitted_facilities`), so a row it did not bring is out of their
+ * scope, most often because they lost access to its facility. The incremental
+ * pull cannot tell: it only brings rows changed after `last_sync`, and a
+ * record that leaves the scope does not change, it just stops coming.
+ *
+ * Only rows with nothing of this device's to lose go, the conservative side:
+ * never one marked dirty, one with an entry in the outbox (its push gets the
+ * server's answer for it, a refusal if it is out of scope), or one written
+ * after the pull started (an online write the next pull brings).
+ */
+async function dropOutOfScope(
+  seen: Record<SyncModel, Set<string>>,
+  startedAt: string,
+): Promise<number> {
+  const queued = new Set((await db.outbox.toArray()).map((e) => `${e.model}:${e.record_id}`))
+  let removed = 0
+  for (const model of SYNC_MODELS) {
+    const t = table(model)
+    const rows: Record<string, unknown>[] = await t.toArray()
+    for (const row of rows) {
+      const id = String(row.id)
+      if (seen[model].has(id) || row._dirty || queued.has(`${model}:${id}`)) continue
+      if (typeof row._synced_at === 'string' && row._synced_at >= startedAt) continue
+      await t.delete(id)
+      removed++
+    }
+  }
+  return removed
+}
+
+/**
+ * Brings what changed on the server since `last_sync`, or everything when
+ * there is no `last_sync` or `full` asks for it. A full pull that reads every
+ * page also drops the rows the server no longer lets this user see
+ * (`dropOutOfScope`).
+ */
+export async function pullFromServer(
+  fetch: FetchFn,
+  { full = false }: { full?: boolean } = {},
+): Promise<{ pulled: PullCounts; removed: number }> {
   const meta = await db.sync_meta.get('global')
-  const lastSync = meta?.last_sync ?? null
+  const lastSync = full ? null : (meta?.last_sync ?? null)
   const now = new Date().toISOString()
   const counts: PullCounts = {
     animals: 0,
@@ -182,13 +281,22 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
     production_batches: 0,
     vaccine_records: 0,
   }
+  // Every id a full pull brings, deleted or not: what the user may still see.
+  const seen =
+    lastSync === null
+      ? (Object.fromEntries(SYNC_MODELS.map((m) => [m, new Set<string>()])) as Record<
+          SyncModel,
+          Set<string>
+        >)
+      : null
 
-  const serverTimestamp = await fetchSyncPages(fetch, lastSync, async (data, models) => {
+  const walk = await walkSyncPages(fetch, lastSync, async (data, models) => {
     for (const model of models) {
       const records: SyncRecord[] = data[model] ?? []
       const t = table(model)
 
       for (const record of records) {
+        seen?.[model].add(record.id)
         // Deleted on the server: whatever was queued for it is settled, a
         // delete confirmed and an edit lost to the delete.
         if (record.deleted_at !== null) {
@@ -201,7 +309,7 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
         const local = await t.get(record.id)
         const pending = await pendingEntry(model, record.id)
 
-        if (pending && (pending.operation === 'delete' || local?._dirty)) {
+        if (pending && (pending.operation === 'delete' || local)) {
           // A change still waits in the outbox, made on the version its entry
           // carries. The server only turns it down when it holds a newer
           // version (the rule the push applies), so until then the local row,
@@ -210,6 +318,10 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
           // here in the pull that follows it. Past that version the server's
           // copy wins, except for a relative stock adjustment, which the push
           // still applies (`keepStaleStockAdjustment`).
+          //
+          // The entry decides, not the row's `_dirty` mark: an online write
+          // stored before `applyServerAnswer` existed could leave the row clean
+          // with its entry still queued, and the row has to keep it too.
           const base = versionOf(pending.payload) ?? versionOf(local) ?? 0
           if ((versionOf(record) ?? 0) > base) {
             if (!(await keepStaleStockAdjustment(model, pending, record))) {
@@ -243,12 +355,16 @@ export async function pullFromServer(fetch: FetchFn): Promise<{ pulled: PullCoun
     }
   })
 
+  const reconciled = seen !== null && walk.complete
+  const removed = reconciled ? await dropOutOfScope(seen, now) : 0
+
   await db.sync_meta.put({
     id: 'global',
-    last_sync: serverTimestamp ?? now,
+    last_sync: walk.serverTimestamp ?? now,
   })
+  if (reconciled) await db.sync_meta.put({ id: FULL_PULL, last_sync: now })
 
-  return { pulled: counts }
+  return { pulled: counts, removed }
 }
 
 /**
@@ -369,6 +485,90 @@ async function keepStaleStockAdjustment(
     },
   })
   await table(model).put({ ...server, quantity, version, _dirty: true, _synced_at: null })
+  return true
+}
+
+/** A pending relative stock adjustment moved onto `serverStock`, keeping its difference. */
+function rebasedStock(
+  model: SyncModel,
+  pending: OutboxEntry,
+  serverStock: number | undefined,
+): { quantity: number; base: number } | undefined {
+  if (model !== 'supplies' || serverStock === undefined) return undefined
+  const queued = stockOf(pending.payload.quantity)
+  const base = stockOf(pending.payload.quantity_base)
+  if (queued === undefined || base === undefined) return undefined
+  return { quantity: roundStock(serverStock + queued - base), base: serverStock }
+}
+
+/**
+ * Stores what the server answered to a write made online outside `/sync/` (a
+ * REST edit, a stock movement) when a change of that record made offline still
+ * waits in the outbox. Returns false when none does, and the caller stores the
+ * answer as it always did. A row with a pending change is dirty: a clean one is
+ * not looked up in the outbox.
+ *
+ * Stored plainly, the answer left the row clean with its entry still queued:
+ * the next pull overwrote the row, and a later offline stock adjustment took
+ * its base from a quantity that no longer counted the pending one while the
+ * outbox kept the first base, so part of the stock never reached the server.
+ *
+ * The answer is a copy of the server, so it is settled the way the pull settles
+ * one for a record with a pending change:
+ * - Past the version the change was made on (a REST edit and a stock movement
+ *   move it), the server's copy wins and only a relative stock adjustment stays
+ *   queued, rebased on the stock and the version of the answer
+ *   (`keepStaleStockAdjustment`). That is what the push would make of the entry
+ *   anyway, and a later offline edit goes out on the version the server has.
+ *   `whole: false` is for an answer that carries the stock and not the record
+ *   (`decrease-stock`): the rest of the change is not dropped on its word, it
+ *   stays queued for the push and the pull to settle against a whole copy.
+ * - Otherwise the change still goes out as queued. The row takes the fields of
+ *   the answer the change does not carry, keeps its version and stays dirty,
+ *   and a pending stock adjustment is rebased on the stock of the answer.
+ */
+export async function applyServerAnswer(
+  model: SyncModel,
+  id: string,
+  answer: Record<string, unknown>,
+  { whole = true }: { whole?: boolean } = {},
+): Promise<boolean> {
+  const t = table(model)
+  const local: Record<string, unknown> | undefined = await t.get(id)
+  if (!local?._dirty) return false
+  const pending = await pendingEntry(model, id)
+  if (!pending || pending.operation === 'delete') return false
+
+  const version = versionOf(answer)
+  if (version !== undefined && version > (versionOf(pending.payload) ?? versionOf(local) ?? 0)) {
+    // The stock is the answer's or none: the row's counts the pending change.
+    const server = { ...local, ...answer, id, quantity: answer.quantity } as unknown as SyncRecord
+    if (await keepStaleStockAdjustment(model, pending, server)) return true
+    if (whole) {
+      await t.put({ ...server, _dirty: false, _synced_at: new Date().toISOString() })
+      await removeFromOutbox(model, id)
+      return true
+    }
+  }
+
+  const carried = Object.keys(pending.payload).filter((key) => !isSyncField(key))
+  const row: Record<string, unknown> = {
+    ...local,
+    ...answer,
+    ...Object.fromEntries(carried.filter((key) => key in local).map((key) => [key, local[key]])),
+    id,
+    version: versionOf(local) ?? version,
+    _dirty: true,
+    _synced_at: null,
+  }
+  const stock = rebasedStock(model, pending, stockOf(answer.quantity))
+  if (stock) {
+    await db.outbox.update(pending.id!, {
+      payload: { ...pending.payload, quantity: stock.quantity, quantity_base: stock.base },
+    })
+    row.quantity = stock.quantity
+  }
+  await t.put(row)
   return true
 }
 
@@ -507,6 +707,67 @@ async function keepAfterRejection(
   return refused.every((field) => field in edit)
 }
 
+function rejectionId(model: SyncModel, recordId: string): string {
+  return `${model}:${recordId}`
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
+/** Name and code of a record, as far as it has them: what the user knows it by. */
+function recordLabel(...sources: (Record<string, unknown> | null | undefined)[]): string | null {
+  for (const source of sources) {
+    if (!source) continue
+    const name = textOf(source.name) ?? textOf(source.vaccine_name)
+    const code = textOf(source.code) ?? textOf(source.batch_code)
+    if (name && code) return `${name} (${code})`
+    if (name || code) return name ?? code
+  }
+  return null
+}
+
+/**
+ * What the user reads for a refusal. A field refusal comes with the generic
+ * summary in `detail` ("Hay errores en los campos enviados...") and the
+ * message that says what is wrong in `errors`, so a field message wins, like
+ * `apiErrorMessage` does for REST. Only lists of messages count as one:
+ * `errors` also carries context such as `insufficient_supplies`, a list of
+ * objects whose own `detail` already says it.
+ */
+function rejectionMessage(item: RejectedRecord): string {
+  for (const value of Object.values(item.errors ?? {})) {
+    const messages = Array.isArray(value) ? value : [value]
+    const found = messages.map(textOf).find((m) => m !== null)
+    if (found) return found
+  }
+  return textOf(item.detail) ?? 'El servidor rechazó este cambio.'
+}
+
+/**
+ * Keeps a refusal where the user can see it (`useSyncRejections`): the push
+ * undoes the change on this device, and until now only the console heard why.
+ * One per record, the latest; it goes when the record syncs or the user
+ * dismisses it.
+ */
+async function recordRejection(
+  model: SyncModel,
+  item: RejectedRecord,
+  entry: OutboxEntry | undefined,
+  sentState: Record<string, unknown> | undefined,
+): Promise<void> {
+  const rejection: SyncRejection = {
+    id: rejectionId(model, item.id),
+    model,
+    record_id: item.id,
+    operation: entry?.model === model ? entry.operation : null,
+    label: recordLabel(sentState, item.record),
+    message: rejectionMessage(item),
+    rejected_at: new Date().toISOString(),
+  }
+  await db.sync_rejections.put(rejection)
+}
+
 export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
   const entries = await db.outbox.toArray()
   if (entries.length === 0) return { pushed: 0, conflicts: 0, rejected: 0 }
@@ -552,6 +813,8 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     if (entry.id === undefined || !accepted.has(entry.record_id)) continue
     pushed++
     const model = entry.model as SyncModel
+    // It synced: an earlier refusal of this record no longer applies.
+    await db.sync_rejections.delete(rejectionId(model, entry.record_id))
     const sentVersion = sent.get(entry.id)?.version
     // The server moves a record it updates one version up.
     const newVersion =
@@ -613,13 +876,22 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
   // server has none. Kept in the outbox it would be refused again every minute.
   // What was queued for the record while the push was in flight was never
   // sent, and stays queued unless it would earn the same refusal
-  // (`keepAfterRejection`).
+  // (`keepAfterRejection`). Each refusal is kept for the user to see
+  // (`recordRejection`).
   const rejected = response.rejected ?? []
   for (const item of rejected) {
     const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
     if (!model) continue
     console.warn('[TerraCore] sync rejected', model, item.id, item.detail ?? '')
     const entry = entryOf.get(item.id)
+    await recordRejection(model, item, entry, sentState.get(item.id))
+    // An edit or delete of a record this device holds, answered without the
+    // server's copy: the record is not there for this user any more, most
+    // likely out of their facilities, and others may be too. The pull of this
+    // same sync asks for everything and drops what they can no longer see.
+    if (!item.record && entry?.model === model && entry.operation !== 'create') {
+      await requestFullPull()
+    }
     if (entry && entry.model === model) {
       const current = entry.id !== undefined ? await db.outbox.get(entry.id) : undefined
       if (await keepAfterRejection(model, entry, sentState.get(item.id)!, current, item)) continue
@@ -642,18 +914,22 @@ type SyncSuccess = {
   rejected: number
   readOnly?: boolean
   pulled: PullCounts
+  /** Rows dropped because the user can no longer see them (`dropOutOfScope`). */
+  removed: number
 }
 type SyncFailure = { success: false; error: string }
 
 /**
  * Push, then pull. A read-only account cannot push, but it still pulls: its
- * outbox waits and the data on screen keeps up with the server.
+ * outbox waits and the data on screen keeps up with the server. The pull asks
+ * for everything once a day, or when something asked for it
+ * (`requestFullPull`), and then drops what the user can no longer see.
  */
 export async function syncAll(fetch: FetchFn): Promise<SyncSuccess | SyncFailure> {
   try {
     await claimLocalData(ownerFromToken(getStoredToken()))
     const pushResult = await pushToServer(fetch)
-    const pullResult = await pullFromServer(fetch)
+    const pullResult = await pullFromServer(fetch, { full: await fullPullDue() })
     return { success: true, ...pushResult, ...pullResult }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

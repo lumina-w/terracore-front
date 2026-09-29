@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 
 vi.mock('@/context/auth-context', () => ({
   useAuth: () => ({
@@ -12,9 +12,13 @@ vi.mock('@/context/auth-context', () => ({
   }),
 }))
 
+// The profile request goes through fetchWithAuth, so an expired access token is
+// renewed like everywhere else instead of leaving the footer blank.
+const fetchWithAuth = vi.hoisted(() => vi.fn())
+
 vi.mock('@/services/auth', () => ({
   logoutUser: vi.fn(),
-  getAuthHeader: () => ({}),
+  fetchWithAuth,
 }))
 
 import { SidebarNav } from '@/components/layout/SidebarNav'
@@ -45,12 +49,12 @@ const signInAsAdmin = () => signInAs('admin')
 describe('SidebarNav facilities gating', () => {
   beforeEach(() => {
     signInAsAdmin()
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+    fetchWithAuth.mockResolvedValue({ ok: false })
   })
 
   afterEach(() => {
     localStorage.clear()
-    vi.unstubAllGlobals()
+    fetchWithAuth.mockReset()
   })
 
   it('hides "Sedes" when the plan does not include facilities', () => {
@@ -77,12 +81,12 @@ describe('SidebarNav facilities gating', () => {
 
 describe('SidebarNav facilities role gating', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+    fetchWithAuth.mockResolvedValue({ ok: false })
   })
 
   afterEach(() => {
     localStorage.clear()
-    vi.unstubAllGlobals()
+    fetchWithAuth.mockReset()
   })
 
   it.each(['operator', 'readonly'])(
@@ -102,6 +106,16 @@ describe('SidebarNav facilities role gating', () => {
     expect(screen.queryByText('Administración')).toBeNull()
   })
 
+  it.each(['operator', 'readonly'])(
+    'hides "Usuarios" for role %s, the entry the /usuarios route guard backs up',
+    (role) => {
+      signInAs(role)
+      render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+      expect(screen.queryByText('Usuarios')).toBeNull()
+    },
+  )
+
   it('still shows "Sedes" for an admin', () => {
     signInAsAdmin()
     render(<SidebarNav moduleAccess={ALL_ACCESS} />)
@@ -113,12 +127,12 @@ describe('SidebarNav facilities role gating', () => {
 describe('SidebarNav operation-type gating', () => {
   beforeEach(() => {
     signInAsAdmin()
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
+    fetchWithAuth.mockResolvedValue({ ok: false })
   })
 
   afterEach(() => {
     localStorage.clear()
-    vi.unstubAllGlobals()
+    fetchWithAuth.mockReset()
   })
 
   it('a mixta tenant sees Animales, Salud Animal and Cultivos', () => {
@@ -142,5 +156,51 @@ describe('SidebarNav operation-type gating', () => {
     expect(screen.queryByText('Animales')).toBeNull()
     expect(screen.queryByText('Salud Animal')).toBeNull()
     expect(screen.getByText('Cultivos')).toBeInTheDocument()
+  })
+})
+
+describe('SidebarNav profile request', () => {
+  beforeEach(() => {
+    signInAsAdmin()
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+    fetchWithAuth.mockReset()
+  })
+
+  it('loads the profile through fetchWithAuth, so an expired token is renewed', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({ full_name: 'Ana Pérez', role: 'admin', farm_name: 'La Aurora' }),
+    })
+
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getByText('La Aurora')).toBeInTheDocument()
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/v1/auth/users/me/')
+  })
+
+  it('stays silent when the profile request fails, the role still comes from the token', async () => {
+    fetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('Administrador')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('asks for the profile again when it is edited', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: false })
+
+    render(<SidebarNav moduleAccess={ALL_ACCESS} />)
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1))
+
+    window.dispatchEvent(new Event('tc:profile-updated'))
+
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
   })
 })

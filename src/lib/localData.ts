@@ -11,12 +11,13 @@ function localTables() {
     db.vaccine_records,
     db.outbox,
     db.sync_meta,
+    db.sync_rejections,
   ]
 }
 
 /**
- * Empties the offline database: the five data tables, the outbox and
- * `sync_meta`. The `last_sync` marker has to go with the rows: left behind on
+ * Empties the offline database: the five data tables, the outbox, the sync
+ * refusals kept for the user and `sync_meta`. The `last_sync` marker has to go with the rows: left behind on
  * an empty database, the next login would ask only for changes and never get
  * back the records that were wiped.
  */
