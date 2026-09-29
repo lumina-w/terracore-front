@@ -1,3 +1,4 @@
+import type React from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { fmtMoney, productLabel } from './format'
@@ -42,9 +43,15 @@ function KpiCard({
   )
 }
 
+/** Secondary text under an amount row, for what the amount does or does not include. */
+function RowHint({ children }: { children: React.ReactNode }) {
+  return <p className="px-5 pb-3 -mt-1 text-xs text-muted-foreground">{children}</p>
+}
+
 export function SummaryTab({ summary }: { summary: FinanceSummary }) {
   const gastos = summary.gastos ?? null
   const isEnterprise = summary.plan_level === 'enterprise'
+  const perdidas = summary.perdidas ?? 0
   const ingresosDetalle = Object.entries(summary.ingresos_detalle ?? {}).sort(
     ([, a], [, b]) => b - a,
   )
@@ -92,7 +99,16 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
               label="Mantenimiento de herramientas"
               value={fmtMoney(gastos.herramientas)}
             />
-            <AmountRow label="Total gastos" value={fmtMoney(gastos.total)} strong />
+            {isEnterprise ? (
+              <div className="bg-muted">
+                <AmountRow label="Total gastos" value={fmtMoney(gastos.total)} strong />
+                <RowHint>
+                  {`Suma las cuatro líneas de arriba más las pérdidas del período (${fmtMoney(perdidas)}), que se detallan más abajo. Las pérdidas ya están incluidas en este total: no se suman otra vez.`}
+                </RowHint>
+              </div>
+            ) : (
+              <AmountRow label="Total gastos" value={fmtMoney(gastos.total)} strong />
+            )}
           </div>
         </SectionCard>
       )}
@@ -112,11 +128,12 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
           <div className="divide-y divide-border">
             <NotComputedRow label="Costos fijos" />
             <NotComputedRow label="Costos variables" />
-            <AmountRow
-              label="Pérdidas"
-              value={fmtMoney(summary.perdidas ?? 0)}
-              negative={(summary.perdidas ?? 0) > 0}
-            />
+            <div>
+              <AmountRow label="Pérdidas" value={fmtMoney(perdidas)} negative={perdidas > 0} />
+              <RowHint>
+                Ya están incluidas en el total de gastos de arriba: no se suman otra vez.
+              </RowHint>
+            </div>
           </div>
         </SectionCard>
       )}

@@ -4,6 +4,8 @@ import { Icon } from '@/components/ui/icon'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
+import { withFacility } from '@/features/facilities/facilitiesService'
+import { useActiveFacility } from '@/context/facility-context'
 import type { Animal } from '@/features/animales/types'
 
 const TIPOS = ['bovino', 'porcino', 'ovino', 'caprino', 'equino', 'avicola', 'otro'] as const
@@ -161,6 +163,7 @@ export function AnimalsSummaryCards({
   const [open, setOpen] = useState(true)
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(true)
+  const { facilityId } = useActiveFacility()
 
   const stats = useMemo<StatsResponse | null>(() => {
     if (!animals) return null
@@ -177,7 +180,7 @@ export function AnimalsSummaryCards({
 
   useEffect(() => {
     setVacLoading(true)
-    fetchWithAuth('/api/v1/health/vaccines/')
+    fetchWithAuth(withFacility('/api/v1/health/vaccines/', facilityId))
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status))
         const data = await res.json()
@@ -186,7 +189,7 @@ export function AnimalsSummaryCards({
       })
       .catch(() => setVaccines([]))
       .finally(() => setVacLoading(false))
-  }, [refreshTrigger])
+  }, [refreshTrigger, facilityId])
 
   const total = totalAnimals ?? stats?.total ?? 0
   const isLoading = animalsLoading
