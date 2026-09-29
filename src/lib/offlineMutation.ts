@@ -1,6 +1,7 @@
 import { addToOutbox } from './outbox'
 import { db } from './db'
 import { throwApiError } from './apiError'
+import { applyServerAnswer } from './sync'
 
 type Model = 'animals' | 'supplies' | 'tools' | 'production_batches' | 'vaccine_records'
 
@@ -58,18 +59,24 @@ export async function offlineMutation(opts: MutationOptions): Promise<MutationRe
 
       if (operation === 'delete') {
         await t.delete(record_id)
-      } else if (serverRecord) {
-        // The REST serializers leave out the sync fields (`version`,
-        // `updated_at`, ...): keep the ones the row already had, or the next
-        // offline edit of this record would be sent without its version.
-        const existing = await t.get(record_id)
-        await t.put({
-          ...(existing ?? {}),
-          ...serverRecord,
-          version: versionOf(serverRecord) ?? versionOf(existing) ?? 1,
-          _dirty: false,
-          _synced_at: now,
-        })
+      } else if (serverRecord && typeof serverRecord === 'object') {
+        // A change of this record made offline may still wait in the outbox:
+        // the row keeps it and stays dirty, or the entry is settled against
+        // the answer the way the pull would (`applyServerAnswer`).
+        const answer = serverRecord as Record<string, unknown>
+        if (!(await applyServerAnswer(model, record_id, answer))) {
+          // The REST serializers leave out sync fields (`updated_at`, ...,
+          // and `version` on older backends): keep the ones the row already
+          // had, or the next offline edit would be sent without its version.
+          const existing = await t.get(record_id)
+          await t.put({
+            ...(existing ?? {}),
+            ...answer,
+            version: versionOf(answer) ?? versionOf(existing) ?? 1,
+            _dirty: false,
+            _synced_at: now,
+          })
+        }
       }
       onSuccess?.(serverRecord)
       return { success: true, data: serverRecord }

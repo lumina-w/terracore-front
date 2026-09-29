@@ -5,6 +5,27 @@ import {
   grantFacilityAccess,
   revokeFacilityAccess,
 } from '@/features/facilities/facilitiesService'
+import { getStoredToken } from '@/services/auth'
+import { ownerFromToken } from '@/lib/localData'
+import { requestFullPull } from '@/lib/sync'
+
+/**
+ * An access granted to or revoked from the user of this device changes what
+ * they may see offline: the incremental pull never brings the rows of a
+ * facility gained, nor says which rows a facility lost took with it, so the
+ * next sync pulls everything (`requestFullPull`).
+ */
+async function onAccessChanged(userId: string | undefined): Promise<void> {
+  const owner = ownerFromToken(getStoredToken())
+  if (!userId || !owner?.endsWith(`:${userId}`)) return
+  try {
+    await requestFullPull()
+  } catch (e) {
+    // The access did change on the server: a failure here only delays the
+    // cleanup until the daily full pull, it is no error of the change.
+    console.error('[TerraCore] could not ask for a full pull:', e)
+  }
+}
 
 /** Admin only: /facilities/permissions/ rejects any other role with a 403. */
 export function useFacilityPermissions(enabled = true) {
@@ -32,12 +53,15 @@ export function useFacilityPermissions(enabled = true) {
   const grant = async (userId: string, facilityId: string) => {
     const created = await grantFacilityAccess(userId, facilityId)
     setPermissions((prev) => [...prev, created])
+    await onAccessChanged(userId)
     return created
   }
 
   const revoke = async (permissionId: string) => {
     await revokeFacilityAccess(permissionId)
+    const revoked = permissions.find((p) => p.id === permissionId)
     setPermissions((prev) => prev.filter((p) => p.id !== permissionId))
+    await onAccessChanged(revoked?.user)
   }
 
   return { permissions, loading, error, refetch: fetchData, grant, revoke }
