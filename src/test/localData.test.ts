@@ -24,6 +24,7 @@ async function fill() {
   await fake.vaccine_records.put({ id: 'v1' })
   await fake.outbox.add({ model: 'animals', record_id: 'a1', operation: 'update', payload: {} })
   await fake.sync_meta.put({ id: 'global', last_sync: '2026-09-25T10:00:00Z' })
+  await fake.sync_rejections.put({ id: 'animals:a1', model: 'animals', record_id: 'a1' })
 }
 
 async function total() {
@@ -35,6 +36,7 @@ async function total() {
     fake.vaccine_records,
     fake.outbox,
     fake.sync_meta,
+    fake.sync_rejections,
   ]
   const counts = await Promise.all(tables.map((t) => t.count()))
   return counts.reduce((a, b) => a + b, 0)
@@ -43,7 +45,7 @@ async function total() {
 beforeEach(() => resetFakeDb(fake))
 
 describe('clearLocalData', () => {
-  it('empties the data tables, the outbox and the last_sync marker', async () => {
+  it('empties the data tables, the outbox, the refusals and the last_sync marker', async () => {
     await fill()
 
     await clearLocalData()

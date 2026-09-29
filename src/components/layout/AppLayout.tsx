@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
+import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
 
 function SyncIndicator() {
@@ -221,6 +222,7 @@ export function AppLayout({
           <div className="flex items-center gap-1">
             <FacilitySelector className="mr-1" />
             <SyncIndicator />
+            <SyncRejectionsButton />
             <button
               type="button"
               aria-label="Iniciar tour"

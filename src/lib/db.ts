@@ -85,6 +85,26 @@ interface SyncMeta {
   owner?: string | null
 }
 
+/**
+ * A change the server refused in a push of `/sync/`, kept so the user can see
+ * it: the push already undid the change on this device (`pushToServer`). One
+ * per record, the latest refusal; it goes when the record syncs, or when the
+ * user dismisses it. Its own table and not a field of the row, because a
+ * refused creation leaves no row to hold it.
+ */
+interface SyncRejection {
+  /** `<model>:<record_id>`. */
+  id: string
+  model: OutboxEntry['model']
+  record_id: string
+  operation: OutboxEntry['operation'] | null
+  /** Name and code of the record as it was sent, or null when it has neither. */
+  label: string | null
+  /** What the server said, in Spanish, ready to show. */
+  message: string
+  rejected_at: string
+}
+
 class TerraCoreDexie extends Dexie {
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
@@ -93,6 +113,7 @@ class TerraCoreDexie extends Dexie {
   vaccine_records!: Table<LocalVaccineRecord>
   outbox!: Table<OutboxEntry>
   sync_meta!: Table<SyncMeta>
+  sync_rejections!: Table<SyncRejection>
 
   constructor() {
     super('terracore_db')
@@ -104,6 +125,11 @@ class TerraCoreDexie extends Dexie {
       vaccine_records: 'id, tenant, updated_at, deleted_at, _dirty, animal',
       outbox: '++id, model, record_id, operation, created_at',
       sync_meta: 'id',
+    })
+    // Version 2 only adds a table: Dexie keeps the ones above as they are and
+    // creates the new one empty, so there is nothing to migrate (no `upgrade`).
+    this.version(2).stores({
+      sync_rejections: 'id, model, record_id, rejected_at',
     })
   }
 }
@@ -117,4 +143,5 @@ export type {
   LocalVaccineRecord,
   OutboxEntry,
   SyncMeta,
+  SyncRejection,
 }

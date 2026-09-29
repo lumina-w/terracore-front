@@ -2,6 +2,7 @@ import type { BackendSupply, BackendStockMovement, Insumo, StockMovement } from 
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
+import { applyServerAnswer } from '@/lib/sync'
 import { withFacility } from '@/features/facilities/facilitiesService'
 
 const BASE = '/api/v1/inventory/supplies'
@@ -208,6 +209,8 @@ export interface StockAdjustResult {
 type StockResponse = {
   supply?: Partial<BackendSupply>
   cantidad_nueva?: number | string
+  /** decrease-stock answers the supply's new `version` at the root. */
+  version?: number
   movement?: BackendStockMovement
 }
 
@@ -221,17 +224,27 @@ function toNumberOrNull(v: unknown): number | null {
  * Writes the stock the server answered into Dexie, so the list shows it now
  * instead of after the next /sync/ pull. Only touches a row that is already
  * there: a supply that never reached Dexie is left for the pull to bring.
+ *
+ * The `version` goes with it (a stock movement moves it): without it an
+ * offline edit made before the next pull would go out on the old one and come
+ * back as a conflict. A backend that does not answer it leaves the row's.
  */
 async function storeServerStock(
   uuid: string,
   quantity: number,
   supply?: Partial<BackendSupply>,
+  version?: unknown,
 ): Promise<void> {
   // adjust-stock returns the whole supply (an entrada also moves
-  // last_purchase); decrease-stock only the new quantity.
+  // last_purchase, and it carries `version`); decrease-stock the new quantity
+  // and `version` at the root.
   const fields: Record<string, unknown> = supply ? { ...supply } : {}
   delete fields.id
-  await db.supplies.update(uuid, { ...fields, quantity })
+  const answer = { ...fields, quantity, ...(typeof version === 'number' ? { version } : {}) }
+  // An offline adjustment of this supply may still wait in the outbox: it stays
+  // counted on top of the new stock (`applyServerAnswer`).
+  if (await applyServerAnswer('supplies', uuid, answer, { whole: supply !== undefined })) return
+  await db.supplies.update(uuid, answer)
 }
 
 /**
@@ -264,7 +277,7 @@ export async function adjustStock(
     toNumberOrNull(data?.supply?.quantity) ??
     toNumberOrNull(data?.cantidad_nueva) ??
     toNumberOrNull(data?.movement?.cantidad_nueva)
-  if (quantity != null) await storeServerStock(uuid, quantity, data?.supply)
+  if (quantity != null) await storeServerStock(uuid, quantity, data?.supply, data?.version)
   return { quantity, movement: data?.movement ? movementFromBackend(data.movement) : null }
 }
 
