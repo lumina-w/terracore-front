@@ -4,7 +4,9 @@ import { AuthProvider, useAuth } from './context/auth-context'
 import { PageLoader } from './components/shared/PageLoader'
 import { PlanRoute } from './components/layout/PlanRoute'
 import { OperationRoute } from './components/layout/OperationRoute'
+import { AdminRoute } from './components/layout/AdminRoute'
 import { PlanBlockedToast } from './components/shared/PlanBlockedToast'
+import { TenantInactiveScreen } from './components/shared/TenantInactiveScreen'
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
 import { NotFound } from './pages/NotFound'
 import { useDBInit } from './hooks/useDBInit'
@@ -206,7 +208,9 @@ export default function App() {
                     path="/usuarios"
                     element={
                       <ProtectedRoute>
-                        <UsuariosPage />
+                        <AdminRoute>
+                          <UsuariosPage />
+                        </AdminRoute>
                       </ProtectedRoute>
                     }
                   />
@@ -273,6 +277,10 @@ export default function App() {
                   />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                {/* After the routes: at the same z-index it stacks above the
+                    layout's own overlays, and it is the one screen for a
+                    `403 tenant_inactive` from any request in the app. */}
+                <TenantInactiveScreen />
               </Suspense>
             </FacilityProvider>
           </DBInitGate>
