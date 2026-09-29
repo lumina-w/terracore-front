@@ -38,6 +38,7 @@ import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { AnimalsSummaryCards } from '@/components/animals/AnimalsSummaryCards'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { useActiveFacility } from '@/context/facility-context'
+import { withFacility } from '@/features/facilities/facilitiesService'
 import type { Facility } from '@/features/facilities/types'
 
 interface RangeFilter {
@@ -207,8 +208,9 @@ function buildQueryString(
   if (nac?.max) p.set('birth_date_max', nac.max)
 
   if (newMonthFilter) {
-    const now = new Date()
-    p.set('created_month', `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+    const today = todayInBogota()
+    const [year, month] = today.split('-')
+    p.set('created_month', `${year}-${month}`)
   }
 
   if (sortKey) {
@@ -2354,10 +2356,10 @@ function AnimalesContent() {
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
-    fetchAllPages<BackendAnimal>('/api/v1/animals/?page_size=500')
+    fetchAllPages<BackendAnimal>(withFacility('/api/v1/animals/?page_size=500', facilityId))
       .then((all) => setMetaAnimals(all.map(fromBackend)))
       .catch(() => setMetaAnimals([]))
-  }, [refreshTrigger])
+  }, [refreshTrigger, facilityId])
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
