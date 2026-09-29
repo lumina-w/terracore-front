@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend, toBackend, toBackendUpdate } from '@/features/salud-animal/saludService'
-import { getAuthHeader, fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
@@ -79,9 +79,11 @@ export function useSaludAnimal() {
   const loadVets = useCallback(async () => {
     if (isOnline) {
       try {
-        const raw = await fetch('/api/v1/auth/users/?position=veterinario', {
-          headers: getAuthHeader(),
-        }).then((r) => (r.ok ? r.json() : null))
+        // fetchWithAuth renews an expired access token; a bare fetch would get a
+        // 401 here and silently fall back to the cached list.
+        const raw = await fetchWithAuth('/api/v1/auth/users/?position=veterinario').then((r) =>
+          r.ok ? r.json() : null,
+        )
         if (raw) {
           const mapped = parseVetList(raw)
           localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped))

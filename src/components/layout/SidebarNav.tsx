@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { useAuth } from '@/context/auth-context'
-import { logoutUser, getAuthHeader } from '@/services/auth'
+import { logoutUser, fetchWithAuth } from '@/services/auth'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
 
 interface NavItem {
@@ -132,7 +132,7 @@ export function SidebarNav({
   } | null>(null)
 
   const fetchMe = () => {
-    fetch('/api/v1/auth/users/me/', { headers: getAuthHeader() })
+    fetchWithAuth('/api/v1/auth/users/me/')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setMe(data)
