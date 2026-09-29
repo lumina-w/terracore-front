@@ -16,6 +16,7 @@ import {
   Search,
   Check,
   Calendar,
+  CreditCard,
   type LucideIcon,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -28,8 +29,10 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import {
+  getNotificationModule,
   getNotificationPriority,
   PRIORITY_STYLE,
+  type NotificationModule,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
 
@@ -39,75 +42,9 @@ type Priority = NotificationPriority
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const MODULE_MAP: Record<string, string> = {
-  animal_created: 'animales',
-  animal_updated: 'animales',
-  animal_deleted: 'animales',
-  animal_updated_estado: 'animales',
-  animal_critico_estado: 'animales',
-  animal_enfermo: 'animales',
-  animal_sanitario_actualizado: 'animales',
-  animal_observaciones_actualizadas: 'animales',
-  animal_foto_actualizada: 'animales',
-  supply_created: 'insumos',
-  supply_updated: 'insumos',
-  supply_deleted: 'insumos',
-  insumo_created: 'insumos',
-  insumo_updated: 'insumos',
-  insumo_deleted: 'insumos',
-  movimiento_created: 'insumos',
-  movimiento_deleted: 'insumos',
-  movimiento_auditado: 'insumos',
-  insumo_observaciones_actualizadas: 'insumos',
-  stock_low: 'insumos',
-  stock_critico: 'insumos',
-  stock_bajo: 'insumos',
-  tool_created: 'herramientas',
-  tool_updated: 'herramientas',
-  tool_deleted: 'herramientas',
-  herramienta_created: 'herramientas',
-  herramienta_updated: 'herramientas',
-  herramienta_deleted: 'herramientas',
-  herramienta_dañada: 'herramientas',
-  herramienta_mantenimiento: 'herramientas',
-  herramienta_observaciones_actualizadas: 'herramientas',
-  batch_created: 'produccion',
-  batch_updated: 'produccion',
-  batch_deleted: 'produccion',
-  lote_created: 'produccion',
-  lote_updated: 'produccion',
-  lote_deleted: 'produccion',
-  lote_cancelado: 'produccion',
-  lote_estado_cambio: 'produccion',
-  lote_completado: 'produccion',
-  lote_observaciones_actualizadas: 'produccion',
-  lote_foto_actualizada: 'produccion',
-  vaccine_created: 'salud',
-  vaccine_updated: 'salud',
-  vaccine_deleted: 'salud',
-  vacuna_registro_created: 'salud',
-  vacuna_registro_updated: 'salud',
-  vacuna_registro_deleted: 'salud',
-  vacuna_vencida: 'salud',
-  vacuna_hoy: 'salud',
-  dosis_programada_created: 'salud',
-  dosis_programada_updated: 'salud',
-  dosis_programada_deleted: 'salud',
-  dosis_completada: 'salud',
-  observaciones_actualizadas: 'salud',
-  csv_import_request: 'importacion',
-  csv_import_approved: 'importacion',
-  csv_import_rejected: 'importacion',
-  csv_import_started: 'importacion',
-  csv_export_completado: 'exportacion',
-  export_request_pending: 'exportacion',
-  export_request_approved: 'exportacion',
-  export_request_rejected: 'exportacion',
-}
-
 type ModuleStyle = { icon: LucideIcon; bg: string; color: string }
 
-const MODULE_STYLE: Record<string, ModuleStyle> = {
+const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
   animales: {
     icon: Beef,
     bg: 'bg-emerald-100 dark:bg-emerald-500/20',
@@ -143,6 +80,11 @@ const MODULE_STYLE: Record<string, ModuleStyle> = {
     bg: 'bg-cyan-100 dark:bg-cyan-500/20',
     color: 'text-cyan-600 dark:text-cyan-400',
   },
+  suscripcion: {
+    icon: CreditCard,
+    bg: 'bg-orange-100 dark:bg-orange-500/20',
+    color: 'text-orange-500 dark:text-orange-400',
+  },
 }
 
 const DEFAULT_MODULE_STYLE: ModuleStyle = {
@@ -152,8 +94,8 @@ const DEFAULT_MODULE_STYLE: ModuleStyle = {
 }
 
 function getModuleStyle(type: string): ModuleStyle {
-  const mod = MODULE_MAP[type]
-  return MODULE_STYLE[mod] ?? DEFAULT_MODULE_STYLE
+  const mod = getNotificationModule(type)
+  return mod ? MODULE_STYLE[mod] : DEFAULT_MODULE_STYLE
 }
 
 function fmtDate(iso: string) {
@@ -262,7 +204,7 @@ export function NotificationsPage() {
       const q = search.toLowerCase()
       r = r.filter((n) => n.message.toLowerCase().includes(q))
     }
-    if (moduleFilter !== 'all') r = r.filter((n) => MODULE_MAP[n.type] === moduleFilter)
+    if (moduleFilter !== 'all') r = r.filter((n) => getNotificationModule(n.type) === moduleFilter)
     if (actorFilter !== 'all') r = r.filter((n) => n.actor === actorFilter)
     if (dateFilter.from || dateFilter.to) {
       r = r.filter((n) => {
@@ -422,6 +364,7 @@ export function NotificationsPage() {
                     { value: 'salud', label: 'Salud Animal' },
                     { value: 'importacion', label: 'Importación CSV' },
                     { value: 'exportacion', label: 'Exportación CSV' },
+                    { value: 'suscripcion', label: 'Suscripción' },
                   ]}
                 />
                 <DateRangeSelect value={dateFilter} onChange={setDate} />
