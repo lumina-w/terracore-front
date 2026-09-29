@@ -4,41 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
-
-const TYPE_ICON_CFG: Record<string, { icon: string; bg: string; color: string }> = {
-  animal_created: { icon: 'beef', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  animal_updated: { icon: 'beef', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  animal_deleted: { icon: 'beef', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  supply_created: { icon: 'package', bg: 'bg-info-100', color: 'text-info-foreground' },
-  supply_updated: { icon: 'package', bg: 'bg-info-100', color: 'text-info-foreground' },
-  supply_deleted: { icon: 'package', bg: 'bg-info-100', color: 'text-info-foreground' },
-  tool_created: { icon: 'wrench', bg: 'bg-muted', color: 'text-muted-foreground' },
-  tool_updated: { icon: 'wrench', bg: 'bg-muted', color: 'text-muted-foreground' },
-  tool_deleted: { icon: 'wrench', bg: 'bg-muted', color: 'text-muted-foreground' },
-  batch_created: { icon: 'layers', bg: 'bg-success-100', color: 'text-success-foreground' },
-  batch_updated: { icon: 'layers', bg: 'bg-success-100', color: 'text-success-foreground' },
-  batch_deleted: { icon: 'layers', bg: 'bg-success-100', color: 'text-success-foreground' },
-  vaccine_created: { icon: 'syringe', bg: 'bg-primary-100', color: 'text-primary' },
-  vaccine_updated: { icon: 'syringe', bg: 'bg-primary-100', color: 'text-primary' },
-  vaccine_deleted: { icon: 'syringe', bg: 'bg-primary-100', color: 'text-primary' },
-  stock_low: { icon: 'alert-triangle', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  csv_import_request: { icon: 'file-up', bg: 'bg-info-100', color: 'text-info-foreground' },
-  csv_import_approved: { icon: 'check', bg: 'bg-success-100', color: 'text-success-foreground' },
-  csv_import_rejected: {
-    icon: 'x-circle',
-    bg: 'bg-destructive-100',
-    color: 'text-destructive-900',
-  },
-  TRIAL_10_DAYS: { icon: 'clock', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  TRIAL_5_DAYS: { icon: 'clock', bg: 'bg-orange-100', color: 'text-orange-600' },
-  TRIAL_EXPIRED: { icon: 'x-circle', bg: 'bg-destructive-100', color: 'text-destructive-900' },
-  PLAN_RECOMMENDED: { icon: 'lightbulb', bg: 'bg-primary-100', color: 'text-primary' },
-  trial_10_days: { icon: 'clock', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  trial_5_days: { icon: 'clock', bg: 'bg-orange-100', color: 'text-orange-600' },
-  trial_expired: { icon: 'x-circle', bg: 'bg-destructive-100', color: 'text-destructive-900' },
-  plan_recommended: { icon: 'lightbulb', bg: 'bg-primary-100', color: 'text-primary' },
-}
-const FALLBACK_ICON_CFG = { icon: 'bell', bg: 'bg-muted', color: 'text-muted-foreground' }
+import { getNotificationIcon } from '@/features/notifications/notificationTypes'
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -134,7 +100,7 @@ export function NotificationBell() {
 }
 
 function NotifItem({ n }: { n: AppNotification }) {
-  const cfg = TYPE_ICON_CFG[n.type] ?? FALLBACK_ICON_CFG
+  const cfg = getNotificationIcon(n.type)
   return (
     <div
       className={cn(
