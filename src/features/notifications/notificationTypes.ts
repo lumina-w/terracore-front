@@ -1,11 +1,21 @@
 /**
- * Single source of truth for how a notification type displays: its priority
- * (used for sorting/filtering/coloring in NotificacionesCampana.tsx and
- * NotificationsPage.tsx, which used to keep two copies of this map) and its
- * title (used by NotificationDetailModal.tsx). Every key here must exist as
- * a value of `Notification.Type` in `back/notifications/models.py` — the
- * backend never emits anything else, so a type not listed here falls back
- * to a safe default instead of silently mismatching.
+ * Single source of truth for how a notification type displays. Three maps share
+ * the same keys, and NotificationBell, NotificationsPage, NotificacionesCampana
+ * and NotificationDetailModal read from here instead of keeping their own:
+ *
+ * - `PRIORITY_MAP`: priority (sorting, filtering, coloring).
+ * - `TYPE_TITLE`: the Spanish label (used by NotificationDetailModal).
+ * - `TYPE_META`: module (the page's module filter and icon) and the bell's
+ *   icon and color.
+ *
+ * Every key must exist as a value of `Notification.Type` in
+ * `back/notifications/models.py`, the only thing the backend ever puts in a
+ * notification's `type`; a type not listed falls back to a safe default
+ * instead of silently mismatching. Three of those values are in the enum but
+ * nothing in the backend emits them today (`csv_import_approved`,
+ * `csv_import_rejected`, `welcome`); they stay mapped because they are valid
+ * choices of the column, so a row or a future emitter would not fall to the
+ * generic fallback.
  */
 
 export type NotificationPriority = 'critical' | 'operational' | 'info'
@@ -100,6 +110,101 @@ export const TYPE_TITLE: Record<string, string> = {
   trial_expired: 'Trial expirado',
   plan_recommended: 'Plan recomendado',
   welcome: 'Bienvenido a TerraCore',
+}
+
+// ── Module, icon and color ────────────────────────────────────────────────────
+
+/** Section of the app a notification is about. Drives the page's module filter. */
+export type NotificationModule =
+  | 'animales'
+  | 'insumos'
+  | 'herramientas'
+  | 'produccion'
+  | 'salud'
+  | 'importacion'
+  | 'exportacion'
+  | 'suscripcion'
+
+type IconTone = 'primary' | 'success' | 'info' | 'warning' | 'orange' | 'destructive' | 'muted'
+
+const ICON_TONE: Record<IconTone, { bg: string; color: string }> = {
+  primary: { bg: 'bg-primary-100', color: 'text-primary' },
+  success: { bg: 'bg-success-100', color: 'text-success-foreground' },
+  info: { bg: 'bg-info-100', color: 'text-info-foreground' },
+  warning: { bg: 'bg-warning-100', color: 'text-warning-foreground' },
+  orange: { bg: 'bg-orange-100', color: 'text-orange-600' },
+  destructive: { bg: 'bg-destructive-100', color: 'text-destructive-900' },
+  muted: { bg: 'bg-muted', color: 'text-muted-foreground' },
+}
+
+export interface NotificationTypeMeta {
+  module: NotificationModule
+  /** lucide icon name, as `Icon` expects it (kebab-case). */
+  icon: string
+  tone: IconTone
+}
+
+export const TYPE_META: Record<string, NotificationTypeMeta> = {
+  // Animales
+  animal_created: { module: 'animales', icon: 'beef', tone: 'warning' },
+  animal_updated: { module: 'animales', icon: 'beef', tone: 'warning' },
+  animal_deleted: { module: 'animales', icon: 'beef', tone: 'warning' },
+  animal_enfermo: { module: 'animales', icon: 'heart-pulse', tone: 'destructive' },
+  // Insumos
+  supply_created: { module: 'insumos', icon: 'package', tone: 'info' },
+  supply_updated: { module: 'insumos', icon: 'package', tone: 'info' },
+  supply_deleted: { module: 'insumos', icon: 'package', tone: 'info' },
+  stock_low: { module: 'insumos', icon: 'alert-triangle', tone: 'warning' },
+  stock_critico: { module: 'insumos', icon: 'alert-triangle', tone: 'destructive' },
+  // Herramientas
+  tool_created: { module: 'herramientas', icon: 'wrench', tone: 'muted' },
+  tool_updated: { module: 'herramientas', icon: 'wrench', tone: 'muted' },
+  tool_deleted: { module: 'herramientas', icon: 'wrench', tone: 'muted' },
+  // Producción
+  batch_created: { module: 'produccion', icon: 'layers', tone: 'success' },
+  batch_updated: { module: 'produccion', icon: 'layers', tone: 'success' },
+  batch_deleted: { module: 'produccion', icon: 'layers', tone: 'success' },
+  lote_sobrecosto: { module: 'produccion', icon: 'trending-down', tone: 'destructive' },
+  // Salud animal
+  vaccine_created: { module: 'salud', icon: 'syringe', tone: 'primary' },
+  vaccine_updated: { module: 'salud', icon: 'syringe', tone: 'primary' },
+  vaccine_deleted: { module: 'salud', icon: 'syringe', tone: 'primary' },
+  dosis_completada: { module: 'salud', icon: 'check', tone: 'success' },
+  vacuna_hoy: { module: 'salud', icon: 'calendar-clock', tone: 'warning' },
+  vacuna_vencida: { module: 'salud', icon: 'calendar-x', tone: 'destructive' },
+  // CSV / exportaciones
+  csv_import_request: { module: 'importacion', icon: 'file-up', tone: 'info' },
+  csv_import_approved: { module: 'importacion', icon: 'check', tone: 'success' },
+  csv_import_rejected: { module: 'importacion', icon: 'x-circle', tone: 'destructive' },
+  csv_export_completado: { module: 'exportacion', icon: 'file-down', tone: 'info' },
+  export_request_pending: { module: 'exportacion', icon: 'file-down', tone: 'info' },
+  export_request_approved: { module: 'exportacion', icon: 'check', tone: 'success' },
+  export_request_rejected: { module: 'exportacion', icon: 'x-circle', tone: 'destructive' },
+  // Trial / plan
+  trial_10_days: { module: 'suscripcion', icon: 'clock', tone: 'warning' },
+  trial_5_days: { module: 'suscripcion', icon: 'clock', tone: 'orange' },
+  trial_expired: { module: 'suscripcion', icon: 'x-circle', tone: 'destructive' },
+  plan_recommended: { module: 'suscripcion', icon: 'lightbulb', tone: 'primary' },
+  welcome: { module: 'suscripcion', icon: 'sparkles', tone: 'primary' },
+}
+
+export interface NotificationIconStyle {
+  icon: string
+  bg: string
+  color: string
+}
+
+/** Generic bell for a type the backend does not emit (or a newer one than this build knows). */
+export const FALLBACK_ICON_STYLE: NotificationIconStyle = { icon: 'bell', ...ICON_TONE.muted }
+
+export function getNotificationIcon(type: string): NotificationIconStyle {
+  const meta = TYPE_META[type]
+  return meta ? { icon: meta.icon, ...ICON_TONE[meta.tone] } : FALLBACK_ICON_STYLE
+}
+
+/** Module of a type, or `undefined` for one this build does not know. */
+export function getNotificationModule(type: string): NotificationModule | undefined {
+  return TYPE_META[type]?.module
 }
 
 /**

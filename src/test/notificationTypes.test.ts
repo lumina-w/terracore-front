@@ -1,13 +1,30 @@
 import { describe, it, expect } from 'vitest'
 import {
+  FALLBACK_ICON_STYLE,
   PRIORITY_MAP,
+  TYPE_META,
+  getNotificationIcon,
+  getNotificationModule,
   getNotificationPriority,
   TYPE_TITLE,
   getNotificationTitle,
 } from '@/features/notifications/notificationTypes'
 
-// Mirrors `Notification.Type` in back/notifications/models.py: every value
-// the backend can actually put in a notification's `type` field.
+// Mirrors `Notification.Type` in back/notifications/models.py (terracore-back
+// @ bd20a78, 34 values): every value the backend can put in a notification's
+// `type` field. Where they are emitted:
+//   - notifications/signals.py: animal_*, supply_*, tool_*, batch_*, vaccine_*,
+//     animal_enfermo, stock_low, dosis_completada
+//   - notifications/services.py (scheduled): vacuna_hoy, vacuna_vencida,
+//     stock_critico
+//   - finance/signals.py: lote_sobrecosto
+//   - notifications/views.py (CSV activity log): csv_export_completado,
+//     csv_import_request
+//   - exports/views.py: export_request_pending / _approved / _rejected
+//   - core/management/commands/check_trial_notifications.py: trial_10_days,
+//     trial_5_days, trial_expired, plan_recommended
+// In the enum but emitted by nothing today: csv_import_approved,
+// csv_import_rejected, welcome. They stay in the maps on purpose.
 const BACKEND_TYPES = [
   'animal_created',
   'animal_updated',
@@ -111,5 +128,67 @@ describe('notification titles', () => {
 
   it('prefers the mapped title over titulo when both exist', () => {
     expect(getNotificationTitle('animal_enfermo', 'algo distinto')).toBe('Animal enfermo')
+  })
+})
+
+describe('notification module / icon map', () => {
+  const sorted = (xs: string[]) => [...xs].sort()
+
+  it('has exactly the backend types: none missing, none the backend never emits', () => {
+    expect(sorted(Object.keys(TYPE_META))).toEqual(sorted(BACKEND_TYPES))
+  })
+
+  it('keeps priority and title maps on the same set of types', () => {
+    expect(sorted(Object.keys(PRIORITY_MAP))).toEqual(sorted(BACKEND_TYPES))
+    const titled = sorted(BACKEND_TYPES.filter((t) => t !== 'csv_export_completado'))
+    expect(sorted(Object.keys(TYPE_TITLE))).toEqual(titled)
+  })
+
+  it('does not carry the legacy names the old page map had and the backend never had', () => {
+    for (const legacy of [
+      'animal_updated_estado',
+      'insumo_created',
+      'movimiento_created',
+      'herramienta_created',
+      'lote_created',
+      'lote_completado',
+      'vacuna_registro_created',
+      'dosis_programada_created',
+      'stock_bajo',
+      'csv_import_started',
+      'TRIAL_EXPIRED',
+      'PLAN_RECOMMENDED',
+    ]) {
+      expect(TYPE_META[legacy]).toBeUndefined()
+    }
+  })
+
+  it.each(BACKEND_TYPES)('gives backend type %s a module, an icon and a color', (type) => {
+    const style = getNotificationIcon(type)
+    expect(getNotificationModule(type)).toBeDefined()
+    expect(style.icon).not.toBe(FALLBACK_ICON_STYLE.icon)
+    expect(style.bg).toMatch(/^bg-/)
+    expect(style.color).toMatch(/^text-/)
+  })
+
+  it('groups the types the old page map left out under a module', () => {
+    expect(getNotificationModule('lote_sobrecosto')).toBe('produccion')
+    expect(getNotificationModule('animal_enfermo')).toBe('animales')
+    expect(getNotificationModule('stock_critico')).toBe('insumos')
+    expect(getNotificationModule('trial_expired')).toBe('suscripcion')
+    expect(getNotificationModule('plan_recommended')).toBe('suscripcion')
+    expect(getNotificationModule('welcome')).toBe('suscripcion')
+  })
+
+  it('uses the generic bell for a type it does not know', () => {
+    expect(getNotificationIcon('tipo_inventado')).toEqual(FALLBACK_ICON_STYLE)
+    expect(FALLBACK_ICON_STYLE.icon).toBe('bell')
+    expect(getNotificationModule('tipo_inventado')).toBeUndefined()
+  })
+
+  it('has no em-dash in the Spanish labels', () => {
+    for (const title of Object.values(TYPE_TITLE)) {
+      expect(title).not.toContain('\u2014')
+    }
   })
 })
