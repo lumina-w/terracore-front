@@ -603,7 +603,7 @@ function HistorialTab({
         <div className="flex-1 flex flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
           <Icon name="plus" size={36} className="text-muted-foreground/30 mb-1" />
           <p className="text-base font-semibold text-foreground">No hay vacunas registradas</p>
-          <p>Registrá la primera vacunación para verla aquí.</p>
+          <p>Registra la primera vacunación para verla aquí.</p>
           {canWrite && (
             <Button
               variant="primary"
@@ -1339,7 +1339,7 @@ function PorAnimalTab({
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
-            <p>Ajustá los filtros para ver animales.</p>
+            <p>Ajusta los filtros para ver animales.</p>
             {hasFilter && (
               <Button variant="ghost" size="sm" className="mt-3" onClick={clearFilters}>
                 Limpiar filtros
@@ -1530,7 +1530,7 @@ function PorAnimalTab({
                     <td colSpan={8}>
                       <div className="py-16 text-center text-sm text-muted-foreground">
                         <p className="text-base font-semibold mb-1">Sin resultados</p>
-                        <p>Ajustá los filtros para ver animales.</p>
+                        <p>Ajusta los filtros para ver animales.</p>
                         {hasFilter && (
                           <Button variant="ghost" size="sm" className="mt-3" onClick={clearFilters}>
                             Limpiar filtros

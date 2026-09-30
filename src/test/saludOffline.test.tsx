@@ -303,6 +303,29 @@ describe('registering a vaccination online', () => {
   })
 })
 
+describe('empty states speak to the user with tú', () => {
+  it('asks to register the first vaccination when there is none', async () => {
+    renderPage()
+    await userEvent.click(await screen.findByText('Historial'))
+
+    expect(await screen.findByText('Registra la primera vacunación para verla aquí.')).toBeVisible()
+    expect(screen.queryByText(/Registrá/)).toBeNull()
+  })
+
+  it('asks to adjust the filters when no animal matches them', async () => {
+    renderPage()
+    await userEvent.click(await screen.findByText('Por animal'))
+    await userEvent.type(
+      screen.getByPlaceholderText('Buscar nombre, código o especie…'),
+      'sin coincidencias',
+    )
+
+    // Once in the mobile cards and once in the desktop table.
+    expect(await screen.findAllByText('Ajusta los filtros para ver animales.')).toHaveLength(2)
+    expect(screen.queryByText(/Ajustá/)).toBeNull()
+  })
+})
+
 describe('deleting a vaccination online', () => {
   it('pulls the stock the backend gave back to supply_used', async () => {
     server.supplies.seed({
