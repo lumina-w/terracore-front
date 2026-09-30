@@ -23,6 +23,8 @@ import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { FacilitySelector } from './FacilitySelector'
 import { cn } from '@/lib/utils'
 import { isProfessionalOrEnterprise } from '@/lib/plan'
+import { fmtLongDate } from '@/lib/dates'
+import { isTrialReadOnly, trialNeedsCard } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
@@ -261,10 +263,14 @@ export function AppLayout({
           </div>
         )}
 
+        {/* The trial runs from the signup, so the card is not what starts it: it is
+            what lets the account continue when it ends. Inside the last 7 days
+            BillingTrialBanner above already asks for the card, so this one covers
+            the stretch before it (and an older backend that has not dated the
+            trial yet). */}
         {isAdmin &&
-          tenantStatus?.billing_status === 'trial' &&
-          !tenantStatus.has_payment_method &&
-          !tenantStatus.trial_ends_at && (
+          trialNeedsCard(tenantStatus) &&
+          (!tenantStatus?.is_trial || (tenantStatus.days_remaining ?? 0) > 7) && (
             <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-sm text-blue-900">
               <Icon
                 name="credit-card"
@@ -273,7 +279,9 @@ export function AppLayout({
                 className="shrink-0 text-blue-600"
               />
               <span className="flex-1">
-                Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.
+                {tenantStatus?.trial_ends_at
+                  ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}. Agrega tu tarjeta para poder continuar cuando termine.`
+                  : 'Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'}
               </span>
               <a
                 href="/suscripcion"
@@ -292,7 +300,11 @@ export function AppLayout({
         <main
           className={`flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}
         >
-          {isAdmin && tenantStatus?.trial_expired && (
+          {/* Full-screen only where nothing behind it can be used. A trial that ended
+              without a plan leaves the account active and readable (the backend
+              answers reads and refuses writes), so it gets the banner above with
+              the way to add a card instead of hiding the data. */}
+          {isAdmin && tenantStatus?.trial_expired && !isTrialReadOnly(tenantStatus) && (
             <div
               className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm"
