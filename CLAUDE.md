@@ -65,7 +65,7 @@ through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
 `container:`, actions that `docker run`, image builds) and no `sudo`/`apt-get`.
 
-## Git flow
+## Git
 
 <!-- shared-git-flow:start -->
 
