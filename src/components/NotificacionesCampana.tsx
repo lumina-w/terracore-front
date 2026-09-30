@@ -27,8 +27,12 @@ type FilterDef = {
 }
 
 const FILTERS: FilterDef[] = [
-  { key: 'all', label: 'Todas', activeClass: 'bg-primary-100 border-primary text-primary-800' },
-  { key: 'critical', label: 'Críticas', activeClass: 'bg-red-100 border-red-300 text-red-700' },
+  { key: 'all', label: 'Todas', activeClass: 'bg-primary border-primary text-white' },
+  {
+    key: 'critical',
+    label: 'Críticas',
+    activeClass: 'bg-destructive-100 border-destructive-300 text-destructive-900',
+  },
   {
     key: 'operational',
     label: 'Operacionales',
@@ -83,7 +87,7 @@ export function NotificacionesCampana() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative w-9 h-9 rounded-md inline-flex items-center justify-center
+        className="relative size-[38px] rounded-lg inline-flex items-center justify-center
                    text-muted-foreground hover:bg-muted hover:text-foreground
                    transition-colors duration-[120ms] cursor-pointer"
         aria-label="Notificaciones"
@@ -91,9 +95,9 @@ export function NotificacionesCampana() {
         <Bell size={18} strokeWidth={1.75} />
         {filteredUnreadCount > 0 && (
           <span
-            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
-                           rounded-full bg-red-500 text-white text-[10px] font-bold
-                           flex items-center justify-center ring-2 ring-background leading-none"
+            className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1
+                           rounded-full bg-accent text-white text-[10px] font-bold
+                           flex items-center justify-center ring-2 ring-white leading-none tabular-nums"
           >
             {filteredUnreadCount > 99 ? '99+' : filteredUnreadCount}
           </span>
@@ -108,7 +112,7 @@ export function NotificacionesCampana() {
         ref={panelRef}
         className={cn(
           'fixed top-0 right-0 h-full w-[380px] max-w-[100vw] z-[300]',
-          'bg-card border-l border-border shadow-2xl flex flex-col',
+          'bg-card border-l border-border shadow-xl flex flex-col',
           'transition-transform duration-300 ease-in-out',
           open ? 'translate-x-0' : 'translate-x-full',
         )}
@@ -119,7 +123,7 @@ export function NotificacionesCampana() {
             <span className="text-base font-semibold text-foreground">Notificaciones</span>
             {filteredUnreadCount > 0 && (
               <span
-                className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white
+                className="min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-white
                                text-[10px] font-bold flex items-center justify-center leading-none"
               >
                 {filteredUnreadCount}
@@ -130,8 +134,8 @@ export function NotificacionesCampana() {
             {hasUnread && (
               <button
                 onClick={() => markRead()}
-                className="text-xs text-primary hover:underline cursor-pointer
-                           flex items-center gap-1 transition-colors"
+                className="text-sm font-semibold text-accent hover:text-accent-hover cursor-pointer
+                           flex items-center gap-1.5 transition-colors"
               >
                 <CheckCheck size={13} />
                 Limpiar todo
@@ -139,7 +143,7 @@ export function NotificacionesCampana() {
             )}
             <button
               onClick={() => setOpen(false)}
-              className="w-7 h-7 rounded-md flex items-center justify-center
+              className="size-8 rounded-md flex items-center justify-center
                          text-muted-foreground hover:bg-muted hover:text-foreground
                          transition-colors cursor-pointer"
             >
@@ -155,7 +159,7 @@ export function NotificacionesCampana() {
               key={f.key}
               onClick={() => setFilter(f.key)}
               className={cn(
-                'px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap',
+                'h-8 px-3 rounded-full text-sm font-medium whitespace-nowrap',
                 'border transition-colors duration-[120ms] cursor-pointer inline-flex items-center gap-1',
                 filter === f.key
                   ? f.activeClass
@@ -198,8 +202,8 @@ export function NotificacionesCampana() {
               setOpen(false)
               navigate('/actividad')
             }}
-            className="w-full text-xs text-center text-primary font-medium
-                       hover:underline cursor-pointer transition-colors"
+            className="w-full text-sm text-center text-accent font-semibold
+                       hover:text-accent-hover cursor-pointer transition-colors"
           >
             Ver todas las notificaciones
           </button>

@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import { VacCalCard } from './VacCalCard'
@@ -66,28 +68,31 @@ export function VacunacionesMensual({
       {/* Navigation */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-1">
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Mes anterior"
+            className="border border-border max-md:size-10"
             onClick={onPrev}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
-            <Icon name="chevron-left" size={15} />
-          </button>
-          <span className="text-xs font-semibold text-foreground min-w-[130px] text-center select-none">
+            <Icon name="chevron-left" size={14} />
+          </IconButton>
+          <span className="text-md font-semibold text-foreground min-w-[130px] text-center select-none">
             {MONTH_NAMES_ES[month]} {year}
           </span>
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Mes siguiente"
+            className="border border-border max-md:size-10"
             onClick={onNext}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
-            <Icon name="chevron-right" size={15} />
-          </button>
+            <Icon name="chevron-right" size={14} />
+          </IconButton>
         </div>
-        <button
-          onClick={onToday}
-          className="text-xs text-accent hover:underline px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
-        >
+        <TextAction icon={<Icon name="calendar" size={14} />} onClick={onToday}>
           Mes actual
-        </button>
+        </TextAction>
       </div>
 
       {/* Day-of-week headers */}
@@ -95,7 +100,7 @@ export function VacunacionesMensual({
         {CAL_DAYS_ES.map((d) => (
           <div
             key={d}
-            className="text-center text-[9px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wide py-1 select-none"
+            className="text-center text-[9px] sm:text-2xs font-semibold text-muted-foreground uppercase tracking-[0.06em] py-1 select-none"
           >
             {d}
           </div>
@@ -123,10 +128,10 @@ export function VacunacionesMensual({
               key={iso}
               onClick={() => recs.length > 0 && setExpandedDay(iso)}
               className={cn(
-                'flex flex-col rounded-lg border transition-colors',
+                'flex flex-col rounded-xl border transition-colors',
                 'p-1 sm:p-2.5',
                 'gap-1 sm:gap-1.5',
-                isToday ? 'border-primary bg-primary-50' : 'border-border bg-card',
+                isToday ? 'border-primary bg-primary-50' : 'border-border bg-white',
                 recs.length > 0 && 'cursor-pointer hover:border-primary/40',
               )}
             >
@@ -204,24 +209,21 @@ export function VacunacionesMensual({
             onClick={() => setExpandedDay(null)}
           >
             <div
-              className="bg-card rounded-xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
+              className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">{fmtDate(expandedDay)}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <h3 className="text-lg font-bold text-foreground">{fmtDate(expandedDay)}</h3>
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     {(byDate.get(expandedDay) ?? []).length} vacunación
                     {(byDate.get(expandedDay) ?? []).length !== 1 ? 'es' : ''} programada
                     {(byDate.get(expandedDay) ?? []).length !== 1 ? 's' : ''}
                   </p>
                 </div>
-                <button
-                  onClick={() => setExpandedDay(null)}
-                  className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
-                >
-                  <Icon name="x" size={15} />
-                </button>
+                <IconButton aria-label="Cerrar" onClick={() => setExpandedDay(null)}>
+                  <Icon name="x" size={18} />
+                </IconButton>
               </div>
               <div className="p-4 flex flex-col gap-2.5 overflow-y-auto flex-1">
                 {(byDate.get(expandedDay) ?? []).map((r) => {

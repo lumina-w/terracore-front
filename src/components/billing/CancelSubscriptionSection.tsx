@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Notice } from '@/components/molecules/notice'
+import { SectionCard } from '@/components/molecules/section-card'
 import { useRole } from '@/hooks/useRole'
 import { fmtLongDate } from '@/lib/dates'
 import { revokeCancellation } from '@/features/billing/billingService'
@@ -40,44 +42,59 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
   const isScheduled = !isCancelled && status.cancellation_effective_at !== null
 
   return (
-    <section className="bg-card border border-border rounded-xl p-5 space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">Cancelar suscripción</h2>
+    <SectionCard title="Cancelar suscripción">
+      <div className="flex flex-col gap-3 p-5">
+        {isCancelled && (
+          <p className="text-sm leading-normal text-muted-foreground">
+            Tu suscripción está cancelada. Tus datos siguen disponibles en modo solo lectura.
+          </p>
+        )}
 
-      {isCancelled && (
-        <p className="text-sm text-muted-foreground">
-          Tu suscripción está cancelada. Tus datos siguen disponibles en modo solo lectura.
-        </p>
-      )}
-
-      {isScheduled && (
-        <>
-          <div className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-            <Icon name="calendar-clock" size={14} className="shrink-0 mt-0.5" />
-            <span>
+        {isScheduled && (
+          <>
+            <Notice
+              tone="warning"
+              icon={<Icon name="calendar-clock" size={14} className="shrink-0" />}
+            >
               Cancelación programada. Conservas el acceso completo hasta el{' '}
               <span className="font-semibold">{fmtLongDate(status.cancellation_effective_at)}</span>
               , y hasta entonces no se te cobra.
-            </span>
-          </div>
-          <Button variant="primary" size="md" onClick={handleRevert} disabled={reverting}>
-            {reverting ? 'Revirtiendo…' : 'Revertir cancelación'}
-          </Button>
-        </>
-      )}
+            </Notice>
+            <div>
+              <Button
+                variant="primary"
+                size="md"
+                iconLeft={<Icon name="undo-2" size={14} />}
+                onClick={handleRevert}
+                disabled={reverting}
+              >
+                {reverting ? 'Revirtiendo…' : 'Revertir cancelación'}
+              </Button>
+            </div>
+          </>
+        )}
 
-      {!isCancelled && !isScheduled && (
-        <>
-          <p className="text-sm text-muted-foreground">
-            Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin
-            cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.
-          </p>
-          <Button variant="danger" size="md" onClick={() => setShowModal(true)}>
-            Cancelar suscripción
-          </Button>
-        </>
-      )}
+        {!isCancelled && !isScheduled && (
+          <>
+            <p className="text-sm leading-normal text-muted-foreground">
+              Cancelar programa el cierre con 30 días de aviso. Sigues con acceso completo y sin
+              cobros hasta la fecha de efecto, y puedes revertirlo antes de que llegue.
+            </p>
+            <div>
+              <Button
+                variant="danger"
+                size="md"
+                iconLeft={<Icon name="circle-x" size={16} />}
+                onClick={() => setShowModal(true)}
+              >
+                Cancelar suscripción
+              </Button>
+            </div>
+          </>
+        )}
 
-      {error && <p className="text-xs text-destructive-700">{error}</p>}
+        {error && <p className="text-xs text-destructive-900">{error}</p>}
+      </div>
 
       {showModal && (
         <CancelSubscriptionModal
@@ -87,6 +104,6 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
           }}
         />
       )}
-    </section>
+    </SectionCard>
   )
 }

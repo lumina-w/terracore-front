@@ -39,7 +39,10 @@
   --color-muted-foreground: #5a615c;
   --color-border: #e5e7e1;
   --color-input: #e5e7e1;
-  --color-ring: rgba(27, 67, 50, 0.22);
+  --color-border-strong: #cfd2cc;
+  --color-placeholder: #8a918c;
+  --color-ring: rgba(27, 67, 50, 0.12);
+  --color-ring-error: rgba(244, 67, 54, 0.12);
 
   /* ── Sidebar ── */
   --color-sidebar: #0d2a1f;
@@ -59,6 +62,7 @@
   --color-warning-100: #fff8e1;
   --color-warning-300: #ffe082;
   --color-warning-foreground: #7a4f01;
+  --color-warning-dot: #e0a800;
 
   /* ── Semantic: destructive / error ── */
   --color-destructive: #f44336;
@@ -95,7 +99,7 @@
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 14px;
-  --radius-2xl: 20px;
+  --radius-2xl: 18px;
   --radius-pill: 9999px;
 
   /* ── Shadows ── */
@@ -104,16 +108,30 @@
   --shadow-md: 0 4px 12px rgba(13, 42, 31, 0.08), 0 2px 4px rgba(13, 42, 31, 0.04);
   --shadow-lg: 0 12px 32px rgba(13, 42, 31, 0.1), 0 4px 8px rgba(13, 42, 31, 0.04);
   --shadow-xl: 0 24px 64px rgba(13, 42, 31, 0.16);
+  --shadow-fab: 0 12px 32px rgba(13, 42, 31, 0.25);
+
+  /* ── Motion ── */
+  --ease-standard: cubic-bezier(0.2, 0, 0.1, 1);
+}
+
+/* ── Hero gradients (login, marketing panels) ── */
+:root {
+  --gradient-hero: radial-gradient(120% 90% at 15% 110%, #1b4332 0%, #0d2a1f 62%);
+  --gradient-hero-glow: radial-gradient(
+    closest-side,
+    rgba(217, 119, 6, 0.22),
+    rgba(217, 119, 6, 0)
+  );
 }
 
 @keyframes tc-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -150,7 +168,7 @@
 }
 
 @theme {
-  --animate-tc-fade-up: tc-fade-up 180ms ease-out both;
+  --animate-tc-fade-up: tc-fade-up 180ms cubic-bezier(0.2, 0, 0.1, 1) backwards;
   --animate-tc-float: tc-float 3.6s ease-in-out infinite;
   --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out both;
   --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out both;
@@ -167,6 +185,49 @@ html {
 }
 body {
   margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-placeholder);
+}
+
+/* ── Typography roles (design system) ── */
+@utility tc-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+@utility tc-page-title {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+@utility tc-page-title-mobile {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+@utility tc-kpi {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@utility tc-display {
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
 }
 #root {
   min-height: 100svh;

@@ -1,14 +1,22 @@
+import { Building2, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { InputGroup } from '@/components/molecules/input-group'
+import { ModalFrame } from '@/components/molecules/modal-frame'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SearchField } from '@/components/molecules/search-field'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
@@ -24,23 +32,18 @@ type ModalState =
 
 const EMPTY_DRAFT: FacilityDraft = { name: '', type: 'farm', address: '', is_active: true }
 
-function TypeBadge({ value }: { value: FacilityType }) {
-  const cls: Record<FacilityType, string> = {
-    farm: 'bg-success-100 text-success-foreground border-success-300',
-    room: 'bg-info-100 text-info-foreground border-info-300',
-    pen: 'bg-accent-50 text-accent-900 border-accent-200',
-    other: 'bg-muted text-muted-foreground border-border',
-  }
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-        cls[value],
-      )}
-    >
-      {FACILITY_TYPE_LABEL[value]}
-    </span>
-  )
+const TYPE_ICON: Record<FacilityType, string> = {
+  farm: 'tractor',
+  room: 'warehouse',
+  pen: 'fence',
+  other: 'shapes',
+}
+
+const TYPE_TONE: Record<FacilityType, Tone> = {
+  farm: 'success',
+  room: 'info',
+  pen: 'accent',
+  other: 'neutral',
 }
 
 function FacilityForm({
@@ -73,108 +76,110 @@ function FacilityForm({
     setDraft((d) => ({ ...d, [key]: value }))
 
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-        <p className="text-sm text-muted-foreground">{sub}</p>
-      </div>
-      <div className="px-6 py-5 flex-1 overflow-y-auto space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="facility-name" className="text-sm font-medium text-foreground">
-            Nombre
-          </label>
+    <ModalFrame
+      icon={<Building2 size={18} strokeWidth={1.75} aria-hidden />}
+      title={title}
+      subtitle={sub}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="save" size={15} />}
+            disabled={!valid}
+            loading={saving}
+            onClick={async () => {
+              if (!valid) return
+              setSaving(true)
+              try {
+                await onSave({ ...draft, name: draft.name.trim(), address: draft.address.trim() })
+              } finally {
+                setSaving(false)
+              }
+            }}
+          >
+            Guardar sede
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <InputGroup id="facility-name" label="Nombre" required size="lg">
           <Input
-            id="facility-name"
             autoFocus
-            placeholder="Finca La Esperanza"
+            placeholder="Ej. Finca Santa Rosa"
             value={draft.name}
             onChange={(e) => set('name', (e.target as HTMLInputElement).value)}
           />
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="facility-type" className="text-sm font-medium text-foreground">
+        </InputGroup>
+        <div className="flex flex-col gap-1.5">
+          <span id="facility-type-label" className="text-sm font-medium text-foreground">
             Tipo
-          </label>
-          <select
-            id="facility-type"
-            value={draft.type}
-            onChange={(e) => set('type', e.target.value as FacilityType)}
-            className="w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="facility-type-label"
+            className="grid grid-cols-4 gap-1.5"
           >
-            {FACILITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {FACILITY_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </select>
+            {FACILITY_TYPES.map((t) => {
+              const selected = draft.type === t
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => set('type', t)}
+                  className={cn(
+                    'flex cursor-pointer flex-col items-center gap-1.5 rounded-[10px] border px-1 py-2.5 text-xs font-semibold max-md:min-h-12',
+                    'transition-colors duration-[120ms] ease-standard',
+                    'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                    selected
+                      ? 'border-primary bg-primary-50 text-primary'
+                      : 'border-border bg-white text-foreground hover:bg-muted',
+                  )}
+                >
+                  <Icon name={TYPE_ICON[t]} size={18} />
+                  {FACILITY_TYPE_LABEL[t]}
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <label htmlFor="facility-address" className="text-sm font-medium text-foreground">
-            Dirección
-          </label>
+        <InputGroup id="facility-address" label="Dirección" optional size="lg">
           <Input
-            id="facility-address"
-            placeholder="Vereda El Roble, km 4"
+            iconLeft={<Icon name="map-pin" size={15} />}
+            placeholder="Vereda, municipio, departamento"
             value={draft.address}
             onChange={(e) => set('address', (e.target as HTMLInputElement).value)}
           />
-        </div>
-        <Checkbox
+        </InputGroup>
+        <Switch
           checked={draft.is_active}
-          onCheckedChange={(v) => set('is_active', !!v)}
+          onCheckedChange={(v) => set('is_active', v)}
           label="Sede activa"
         />
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!valid}
-          loading={saving}
-          onClick={async () => {
-            if (!valid) return
-            setSaving(true)
-            try {
-              await onSave({ ...draft, name: draft.name.trim(), address: draft.address.trim() })
-            } finally {
-              setSaving(false)
-            }
-          }}
-        >
-          Guardar
-        </Button>
-      </div>
-    </>
+    </ModalFrame>
   )
 }
 
 function LimitModal({ error, onClose }: { error: FacilityLimitError; onClose: () => void }) {
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-primary-900/40"
-      onClick={onClose}
-    >
-      <div
-        className="bg-card shadow-xl w-full max-w-[460px] rounded-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-6 py-5 border-b border-border">
-          <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-            Límite de sedes alcanzado
-          </h2>
-          <p className="text-sm text-muted-foreground">Plan {error.plan}</p>
-        </div>
-        <div className="px-6 py-5 space-y-3">
-          <p className="text-sm text-foreground">{error.message}</p>
-          <p className="text-sm text-muted-foreground">
-            Tienes {error.currentCount} de {error.limit}{' '}
-            {error.limit === 1 ? 'sede disponible' : 'sedes disponibles'}.
-          </p>
-        </div>
-        <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted">
-          <Button variant="secondary" onClick={onClose}>
+  return (
+    <ModalFrame
+      icon={<Icon name="triangle-alert" size={18} />}
+      iconTone="warning"
+      title="Límite de sedes alcanzado"
+      subtitle={`Plan ${error.plan}`}
+      onClose={onClose}
+      mobile="dialog"
+      size="sm"
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
             Cerrar
           </Button>
           <Button
@@ -184,10 +189,17 @@ function LimitModal({ error, onClose }: { error: FacilityLimitError; onClose: ()
           >
             Ver planes
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-md text-foreground">{error.message}</p>
+        <p className="text-sm text-muted-foreground">
+          Tienes {error.currentCount} de {error.limit}{' '}
+          {error.limit === 1 ? 'sede disponible' : 'sedes disponibles'}.
+        </p>
       </div>
-    </div>,
-    document.body,
+    </ModalFrame>
   )
 }
 
@@ -262,262 +274,228 @@ function FacilitiesContent() {
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando sedes…</div>
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const toggleActive = (f: Facility, is_active: boolean) =>
+    guard(async () => {
+      try {
+        await update(f.id, { name: f.name, type: f.type, address: f.address, is_active })
+        showToast(`${f.name} ${is_active ? 'activada' : 'desactivada'}`)
+      } catch (e) {
+        reportError(e)
+      }
+    })
+
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Sedes</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Fincas, salas y corrales donde opera tu producción.
-          </p>
-        </div>
-        {isAdmin && (
-          <Button
-            variant="secondary"
-            size="md"
-            iconLeft={<Icon name="users" size={15} />}
-            onClick={() => navigate('/sedes/permisos')}
-          >
-            Accesos por sede
-          </Button>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-        <div className="flex-1 min-w-0 min-[900px]:max-w-[400px]">
-          <Input
-            iconLeft={<Icon name="search" size={16} />}
-            placeholder="Buscar sede, tipo o dirección…"
-            value={query}
-            onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-          />
-        </div>
-        {isAdmin && (
-          <Button
-            variant="primary"
-            size="md"
-            iconLeft={<Icon name="plus" size={15} />}
-            disabled={atFacilityLimit}
-            title={facilityLimitTooltip}
-            onClick={() => guard(() => setModal({ kind: 'new' }))}
-          >
-            Nueva sede
-          </Button>
-        )}
-      </div>
-
-      {/* Mobile card list */}
-      <div className="md:hidden space-y-3">
-        {filtered.length === 0 && (
-          <div className="py-12 px-5 text-center text-sm text-muted-foreground">
-            <p className="text-base font-semibold text-muted-foreground mb-1">Sin sedes</p>
-            <p>No hay sedes que coincidan con la búsqueda.</p>
-          </div>
-        )}
-        {filtered.map((f) => (
-          <div key={f.id} className="bg-card border border-border rounded-lg p-4">
-            <div className="mb-3">
-              <p className="font-semibold text-foreground text-sm leading-snug">{f.name}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{f.address || 'Sin dirección'}</p>
-            </div>
-            <div className="mb-3 flex items-center gap-2">
-              <TypeBadge value={f.type} />
-              {!f.is_active && (
-                <span className="text-xs font-medium text-muted-foreground">Inactiva</span>
-              )}
-            </div>
+      <PageHeader
+        title="Sedes"
+        subtitle="Fincas, salas y corrales donde opera tu producción."
+        actions={
+          <>
             {isAdmin && (
-              <div className="flex gap-2 border-t border-border pt-3">
-                <button
-                  onClick={() => guard(() => setModal({ kind: 'edit', row: f }))}
-                  className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
-                >
-                  <Icon name="pencil" size={14} /> Editar
-                </button>
-                <button
-                  onClick={() => guard(() => setModal({ kind: 'delete', row: f }))}
-                  className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
-                >
-                  <Icon name="trash-2" size={14} /> Eliminar
-                </button>
-              </div>
+              <Button
+                variant="secondary"
+                size="md"
+                iconLeft={<Icon name="users" size={15} />}
+                onClick={() => navigate('/sedes/permisos')}
+              >
+                Accesos por sede
+              </Button>
             )}
-          </div>
-        ))}
-      </div>
+            {isAdmin && (
+              <Button
+                variant="primary"
+                size="md"
+                iconLeft={<Icon name="plus" size={15} />}
+                disabled={atFacilityLimit}
+                title={facilityLimitTooltip}
+                className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
+                onClick={() => guard(() => setModal({ kind: 'new' }))}
+              >
+                Nueva sede
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {/* Table */}
-      <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground">
-                  Nombre
-                </th>
-                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground">
-                  Tipo
-                </th>
-                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
-                  Dirección
-                </th>
-                <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground">
-                  Estado
-                </th>
-                {isAdmin && (
-                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                    Acciones
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={isAdmin ? 5 : 4}>
-                    <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                      <p className="text-base font-semibold text-muted-foreground mb-1">
-                        Sin sedes
-                      </p>
-                      <p>
-                        {facilities.length === 0
-                          ? 'Todavía no registraste ninguna sede.'
-                          : 'No hay sedes que coincidan con la búsqueda.'}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-              {filtered.map((f) => (
-                <tr
-                  key={f.id}
-                  className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
-                >
-                  <td className="px-4 py-3.5">
-                    <p className="text-sm font-semibold text-foreground">{f.name}</p>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <TypeBadge value={f.type} />
-                  </td>
-                  <td className="px-4 py-3.5 text-sm text-muted-foreground hidden lg:table-cell">
-                    {f.address || '—'}
-                  </td>
-                  <td className="px-4 py-3.5 text-sm">
-                    {f.is_active ? (
-                      <span className="text-success-foreground font-medium">Activa</span>
-                    ) : (
-                      <span className="text-muted-foreground">Inactiva</span>
-                    )}
-                  </td>
-                  {isAdmin && (
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <button
-                        title="Editar"
-                        onClick={() => guard(() => setModal({ kind: 'edit', row: f }))}
-                        className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-                      >
-                        <Icon name="pencil" size={15} />
-                      </button>
-                      <button
-                        title="Eliminar"
-                        onClick={() => guard(() => setModal({ kind: 'delete', row: f }))}
-                        className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
-                      >
-                        <Icon name="trash-2" size={15} />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <SearchField
+        className="w-full max-md:h-12 max-md:rounded-xl md:max-w-[400px]"
+        placeholder="Buscar sede, tipo o dirección…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState icon={<Search size={22} strokeWidth={1.75} aria-hidden />}>
+            <p className="m-0 text-base font-semibold">Sin sedes</p>
+            <p className="m-0">
+              {facilities.length === 0
+                ? 'Todavía no registraste ninguna sede.'
+                : 'No hay sedes que coincidan con la búsqueda.'}
+            </p>
+          </EmptyState>
         </div>
-      </div>
-
-      {modal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-            onClick={() => setModal(null)}
-          >
-            <div
-              className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
+      ) : (
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
+          {filtered.map((f) => (
+            <article
+              key={f.id}
+              className={cn(
+                'flex flex-col gap-3.5 rounded-xl border border-border bg-white p-[18px]',
+                !f.is_active && 'opacity-60',
+              )}
             >
-              {modal.kind === 'new' && (
-                <FacilityForm
-                  title="Nueva sede"
-                  sub="Registra una finca, sala o corral de tu operación."
-                  onCancel={() => setModal(null)}
-                  onSave={async (draft) => {
-                    try {
-                      await create(draft)
-                      setModal(null)
-                      showToast(`${draft.name} agregada`)
-                    } catch (e) {
-                      reportError(e)
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'edit' && (
-                <FacilityForm
-                  title={`Editar — ${modal.row.name}`}
-                  sub="Modifica los datos de la sede y guarda los cambios."
-                  initial={modal.row}
-                  onCancel={() => setModal(null)}
-                  onSave={async (draft) => {
-                    try {
-                      await update(modal.row.id, draft)
-                      setModal(null)
-                      showToast(`${draft.name} actualizada`)
-                    } catch (e) {
-                      reportError(e)
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'delete' && (
-                <>
-                  <div className="px-6 py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                      Eliminar sede
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Esta acción no se puede deshacer.
-                    </p>
-                  </div>
-                  <div className="px-6 py-5 flex-1">
-                    <p className="text-sm">
-                      ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
-                    </p>
-                  </div>
-                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>
-                      Cancelar
+              <div className="flex items-start gap-3">
+                <span
+                  className={cn(
+                    'flex size-11 shrink-0 items-center justify-center rounded-xl',
+                    toneChip[TYPE_TONE[f.type]],
+                  )}
+                >
+                  <Icon name={TYPE_ICON[f.type]} size={20} />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <h3 className="m-0 text-base font-semibold text-foreground">{f.name}</h3>
+                  <p className="m-0 flex items-center gap-1 text-xs text-muted-foreground">
+                    <Icon name="map-pin" size={14} className="shrink-0" />
+                    {f.address || 'Sin dirección'}
+                  </p>
+                </div>
+                <span className="rounded-sm bg-muted px-2 py-[3px] text-2xs font-semibold text-muted-foreground">
+                  {FACILITY_TYPE_LABEL[f.type]}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-muted pt-3">
+                {isAdmin ? (
+                  <Switch
+                    checked={f.is_active}
+                    onCheckedChange={(v) => toggleActive(f, v)}
+                    label={f.is_active ? 'Activa' : 'Inactiva'}
+                  />
+                ) : (
+                  <Badge tone={f.is_active ? 'success' : 'neutral'}>
+                    {f.is_active ? 'Activa' : 'Inactiva'}
+                  </Badge>
+                )}
+                {isAdmin && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      title="Editar"
+                      iconLeft={<Icon name="pencil" size={14} />}
+                      onClick={() => guard(() => setModal({ kind: 'edit', row: f }))}
+                    >
+                      Editar
                     </Button>
                     <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={async () => {
-                        try {
-                          await remove(modal.row.id)
-                          setModal(null)
-                          showToast(`${modal.row.name} eliminada`)
-                        } catch (e) {
-                          reportError(e)
-                        }
-                      }}
+                      variant="secondary"
+                      size="sm"
+                      iconLeft={<Icon name="users" size={14} />}
+                      onClick={() => navigate('/sedes/permisos')}
                     >
-                      Eliminar
+                      Accesos
                     </Button>
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      title="Eliminar"
+                      aria-label="Eliminar sede"
+                      className="text-destructive hover:text-destructive-900"
+                      onClick={() => guard(() => setModal({ kind: 'delete', row: f }))}
+                    >
+                      <Trash2 size={15} strokeWidth={1.75} aria-hidden />
+                    </IconButton>
                   </div>
-                </>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {facilityLimit !== null && (
+        <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Icon name="info" size={14} className="shrink-0" />
+          Tu plan permite hasta {facilityLimit} {facilityLimit === 1 ? 'sede' : 'sedes'}.
+        </p>
+      )}
+
+      {modal?.kind === 'new' && (
+        <FacilityForm
+          title="Nueva sede"
+          sub="Registra una finca, sala o corral de tu operación."
+          onCancel={() => setModal(null)}
+          onSave={async (draft) => {
+            try {
+              await create(draft)
+              setModal(null)
+              showToast(`${draft.name} agregada`)
+            } catch (e) {
+              reportError(e)
+            }
+          }}
+        />
+      )}
+      {modal?.kind === 'edit' && (
+        <FacilityForm
+          title={`Editar — ${modal.row.name}`}
+          sub="Modifica los datos de la sede y guarda los cambios."
+          initial={modal.row}
+          onCancel={() => setModal(null)}
+          onSave={async (draft) => {
+            try {
+              await update(modal.row.id, draft)
+              setModal(null)
+              showToast(`${draft.name} actualizada`)
+            } catch (e) {
+              reportError(e)
+            }
+          }}
+        />
+      )}
+      {modal?.kind === 'delete' && (
+        <ModalFrame
+          icon={<Trash2 size={18} strokeWidth={1.75} aria-hidden />}
+          iconTone="danger"
+          title="Eliminar sede"
+          subtitle="Esta acción no se puede deshacer."
+          mobile="dialog"
+          size="sm"
+          onClose={() => setModal(null)}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="x" size={15} />}
+                onClick={() => setModal(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                iconLeft={<Icon name="trash-2" size={15} />}
+                onClick={async () => {
+                  try {
+                    await remove(modal.row.id)
+                    setModal(null)
+                    showToast(`${modal.row.name} eliminada`)
+                  } catch (e) {
+                    reportError(e)
+                  }
+                }}
+              >
+                Eliminar
+              </Button>
+            </>
+          }
+        >
+          <p className="m-0 text-md text-foreground">
+            ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
+          </p>
+        </ModalFrame>
+      )}
 
       {limitError && <LimitModal error={limitError} onClose={() => setLimitError(null)} />}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}

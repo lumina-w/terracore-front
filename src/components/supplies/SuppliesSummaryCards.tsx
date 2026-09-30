@@ -1,97 +1,179 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { TextAction } from '@/components/ui/text-action'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 import type { Insumo } from '@/features/insumos/types'
 import { getStockLevel } from '@/features/insumos/stock'
 
-function Chip({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-black/10 bg-white/50">
-      <span className="text-foreground/60 break-words">{label}</span>
-      <span className="font-semibold tabular-nums text-foreground shrink-0">{value}</span>
-    </span>
-  )
+type StatTone = Extract<Tone, 'info' | 'success' | 'warning' | 'danger'>
+
+const TONE_STYLES: Record<
+  StatTone,
+  {
+    shell: string
+    value: string
+    label: string
+    chip: string
+    divider: string
+    pill: string
+    skeleton: string
+  }
+> = {
+  info: {
+    shell: 'bg-white border-border',
+    value: 'text-foreground',
+    label: 'text-muted-foreground',
+    chip: toneChip.info,
+    divider: 'border-muted',
+    pill: 'border-border bg-background text-foreground',
+    skeleton: 'bg-muted',
+  },
+  success: {
+    shell: 'bg-white border-border',
+    value: 'text-foreground',
+    label: 'text-muted-foreground',
+    chip: toneChip.success,
+    divider: 'border-muted',
+    pill: 'border-success-300 bg-success-100 text-success-foreground',
+    skeleton: 'bg-muted',
+  },
+  warning: {
+    shell: 'bg-warning-100 border-warning-300',
+    value: 'text-warning-foreground',
+    label: 'text-warning-foreground',
+    chip: 'bg-white text-warning-foreground',
+    divider: 'border-warning-300',
+    pill: 'border-warning-300 bg-white text-warning-foreground',
+    skeleton: 'bg-warning-300/50',
+  },
+  danger: {
+    shell: 'bg-destructive-100 border-destructive-300',
+    value: 'text-destructive-900',
+    label: 'text-destructive-900',
+    chip: 'bg-white text-destructive-900',
+    divider: 'border-destructive-300',
+    pill: 'border-destructive-300 bg-white text-destructive-900',
+    skeleton: 'bg-destructive-300/50',
+  },
 }
 
-function StockChip({ item, unidad }: { item: Insumo; unidad?: boolean }) {
-  return (
-    <span className="inline-flex items-start gap-1 text-xs px-2 py-0.5 rounded-full border border-black/10 bg-white/50">
-      <span className="text-foreground/60 break-words">{item.nombre}</span>
-      <span className="font-semibold tabular-nums text-foreground shrink-0">
-        {item.cantidad}
-        {unidad ? ` ${item.unidad}` : ''}
-        {item.minimo > 0 && (
-          <span className="font-normal text-foreground/50"> / {item.minimo}</span>
-        )}
-      </span>
-    </span>
-  )
-}
-
-function SummaryCard({
-  headline,
-  description,
-  bg,
-  border,
-  headlineColor,
-  descColor,
-  dividerColor,
-  open,
-  children,
+function Pill({
+  tone,
+  name,
+  detail,
 }: {
-  headline: React.ReactNode
-  description: string
-  bg: string
-  border: string
-  headlineColor: string
-  descColor: string
-  dividerColor: string
-  open: boolean
-  children: React.ReactNode
+  tone: StatTone
+  name: React.ReactNode
+  detail: React.ReactNode
 }) {
   return (
-    <div className={cn('rounded-lg border px-4 py-3.5', bg, border)}>
-      <p className={cn('text-3xl font-bold leading-none tabular-nums', headlineColor)}>
-        {headline}
-      </p>
-      <p className={cn('text-sm font-semibold mt-1', descColor)}>{description}</p>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-in-out',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className={cn('pt-2.5 mt-2.5 border-t flex flex-col gap-1.5', dividerColor)}>
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
+    <span
+      className={cn(
+        'inline-flex items-start gap-1 rounded-pill border px-2 py-0.5 text-xs',
+        TONE_STYLES[tone].pill,
+      )}
+    >
+      <span className="break-words opacity-70">{name}</span>
+      <span className="shrink-0 font-semibold tabular-nums">{detail}</span>
+    </span>
   )
 }
 
-function SkeletonCard({ bg, border, rowCls }: { bg: string; border: string; rowCls: string }) {
+function StatCard({
+  tone,
+  label,
+  icon,
+  value,
+  open,
+  className,
+  children,
+}: {
+  tone: StatTone
+  label: string
+  icon: string
+  value: React.ReactNode
+  open: boolean
+  className?: string
+  children?: React.ReactNode
+}) {
+  const styles = TONE_STYLES[tone]
   return (
     <div
       className={cn(
-        'rounded-lg border px-4 py-3.5 flex flex-col gap-2.5 animate-pulse',
-        bg,
-        border,
+        'flex flex-col rounded-xl border px-3 py-2.5 md:px-5 md:py-[18px]',
+        styles.shell,
+        className,
       )}
     >
-      <div>
-        <div className={cn('h-8 w-10 rounded mb-1.5', rowCls)} />
-        <div className={cn('h-3.5 w-32 rounded', rowCls)} />
+      <div className="flex items-center gap-3.5">
+        <span
+          className={cn(
+            'flex size-11 shrink-0 items-center justify-center rounded-xl max-md:hidden',
+            styles.chip,
+          )}
+        >
+          <Icon name={icon} size={22} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span
+            className={cn(
+              'text-xl font-bold leading-none tracking-[-0.02em] tabular-nums md:text-2xl',
+              styles.value,
+            )}
+          >
+            {value}
+          </span>
+          <span className={cn('text-2xs font-medium md:text-xs', styles.label)}>{label}</span>
+        </div>
       </div>
-      <div className="pt-2.5 border-t border-black/10 flex flex-col gap-1.5 items-start">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className={cn('h-5 w-20 rounded-full', rowCls)} />
-        ))}
+      {children && (
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows] duration-200 ease-in-out',
+            open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          )}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={cn(
+                'mt-3.5 flex flex-col items-start gap-1.5 border-t pt-3',
+                styles.divider,
+              )}
+            >
+              {children}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SkeletonCard({ tone, className }: { tone: StatTone; className?: string }) {
+  const styles = TONE_STYLES[tone]
+  return (
+    <div
+      className={cn(
+        'flex animate-pulse items-center gap-3.5 rounded-xl border px-3 py-2.5 md:px-5 md:py-[18px]',
+        styles.shell,
+        className,
+      )}
+    >
+      <div className={cn('size-11 rounded-xl max-md:hidden', styles.skeleton)} />
+      <div className="flex flex-col gap-1.5">
+        <div className={cn('h-6 w-12 rounded', styles.skeleton)} />
+        <div className={cn('h-3 w-24 rounded', styles.skeleton)} />
       </div>
     </div>
   )
 }
+
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs italic text-muted-foreground">{children}</span>
+}
+
+const compactCOP = new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 })
 
 export interface SuppliesSummaryCardsProps {
   insumos: Insumo[]
@@ -99,7 +181,7 @@ export interface SuppliesSummaryCardsProps {
 }
 
 export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsProps) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
 
   const rows = insumos.map((r) => ({ ...r, _stock: getStockLevel(r.cantidad, r.minimo) }))
   const okItems = rows.filter((r) => r._stock === 'OK')
@@ -116,141 +198,118 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
   const topCats = Object.entries(byCategoria)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
+  const inventoryValue = insumos.reduce((sum, r) => sum + r.cantidad * (r.unit_cost ?? 0), 0)
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex justify-end">
-        <button
-          type="button"
+        <TextAction
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+          icon={
+            <Icon
+              name="chevron-down"
+              size={13}
+              className={cn('transition-transform duration-200', open && 'rotate-180')}
+            />
+          }
         >
           {open ? 'Colapsar resumen' : 'Ver resumen'}
-          <Icon
-            name="chevron-down"
-            size={13}
-            className={cn('transition-transform duration-200', open && 'rotate-180')}
-          />
-        </button>
+        </TextAction>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-3 items-start gap-2.5 md:gap-4 lg:grid-cols-4">
         {loading ? (
-          <SkeletonCard
-            bg="bg-success-100"
-            border="border-success-300"
-            rowCls="bg-success-300/50"
-          />
+          <SkeletonCard tone="info" />
         ) : (
-          <SummaryCard
-            headline={insumos.length}
-            description="Total insumos"
-            bg="bg-success-100"
-            border="border-success-300"
-            headlineColor="text-success-foreground"
-            descColor="text-success-foreground"
-            dividerColor="border-success-300"
+          <StatCard
+            tone="info"
+            label="Ítems en inventario"
+            icon="package"
+            value={insumos.length}
             open={open}
           >
             {insumos.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin insumos</span>
+              <EmptyNote>Sin insumos</EmptyNote>
             ) : (
-              topCats.map(([cat, cnt]) => <Chip key={cat} label={cat} value={cnt} />)
+              <>
+                {topCats.map(([cat, cnt]) => (
+                  <Pill key={cat} tone="info" name={cat} detail={cnt} />
+                ))}
+                <Pill tone="success" name="Stock OK" detail={okItems.length} />
+              </>
             )}
-          </SummaryCard>
+          </StatCard>
         )}
 
         {loading ? (
-          <SkeletonCard bg="bg-blue-100" border="border-blue-300" rowCls="bg-blue-300/50" />
+          <SkeletonCard tone="danger" />
         ) : (
-          <SummaryCard
-            headline={okItems.length}
-            description="Stock OK"
-            bg="bg-blue-100"
-            border="border-blue-300"
-            headlineColor="text-blue-700"
-            descColor="text-blue-700"
-            dividerColor="border-blue-300"
-            open={open}
-          >
-            {okItems.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin insumos en stock OK</span>
-            ) : (
-              okItems.slice(0, 3).map((r) => <StockChip key={r._uuid} item={r} unidad />)
-            )}
-          </SummaryCard>
-        )}
-
-        {loading ? (
-          <SkeletonCard
-            bg="bg-warning-100"
-            border="border-warning-300"
-            rowCls="bg-warning-300/50"
-          />
-        ) : (
-          <SummaryCard
-            headline={bajoItems.length}
-            description="Stock bajo"
-            bg="bg-warning-100"
-            border="border-warning-300"
-            headlineColor="text-warning-foreground"
-            descColor="text-warning-foreground"
-            dividerColor="border-warning-300"
-            open={open}
-          >
-            {bajoItems.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin insumos en stock bajo</span>
-            ) : (
-              bajoItems.slice(0, 3).map((r) => (
-                <span
-                  key={r._uuid}
-                  className="inline-flex items-start gap-1 text-xs px-2 py-0.5 rounded-full border border-warning-300 bg-white/50"
-                >
-                  <span className="text-warning-foreground break-words">{r.nombre}</span>
-                  <span className="font-semibold tabular-nums text-warning-foreground shrink-0">
-                    {r.cantidad}{' '}
-                    <span className="font-normal opacity-60">
-                      / {r.minimo} {r.unidad}
-                    </span>
-                  </span>
-                </span>
-              ))
-            )}
-          </SummaryCard>
-        )}
-
-        {loading ? (
-          <SkeletonCard
-            bg="bg-destructive-100"
-            border="border-destructive-300"
-            rowCls="bg-destructive-300/50"
-          />
-        ) : (
-          <SummaryCard
-            headline={critItems.length}
-            description="Stock crítico"
-            bg="bg-destructive-100"
-            border="border-destructive-300"
-            headlineColor="text-destructive-900"
-            descColor="text-destructive-900"
-            dividerColor="border-destructive-300"
+          <StatCard
+            tone="danger"
+            label="Stock crítico"
+            icon="triangle-alert"
+            value={critItems.length}
             open={open}
           >
             {critItems.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin insumos críticos</span>
+              <EmptyNote>Sin insumos críticos</EmptyNote>
             ) : (
-              critItems.slice(0, 3).map((r) => (
-                <span
+              critItems
+                .slice(0, 3)
+                .map((r) => (
+                  <Pill
+                    key={r._uuid}
+                    tone="danger"
+                    name={r.nombre}
+                    detail={`${r.cantidad} ${r.unidad}`}
+                  />
+                ))
+            )}
+          </StatCard>
+        )}
+
+        {loading ? (
+          <SkeletonCard tone="warning" />
+        ) : (
+          <StatCard
+            tone="warning"
+            label="Stock bajo"
+            icon="package-minus"
+            value={bajoItems.length}
+            open={open}
+          >
+            {bajoItems.length === 0 ? (
+              <EmptyNote>Sin insumos en stock bajo</EmptyNote>
+            ) : (
+              bajoItems.slice(0, 3).map((r) => (
+                <Pill
                   key={r._uuid}
-                  className="inline-flex items-start gap-1 text-xs px-2 py-0.5 rounded-full border border-destructive-300 bg-white/50"
-                >
-                  <span className="text-destructive-900 break-words">{r.nombre}</span>
-                  <span className="font-semibold tabular-nums text-destructive-900 shrink-0">
-                    {r.cantidad} {r.unidad}
-                  </span>
-                </span>
+                  tone="warning"
+                  name={r.nombre}
+                  detail={
+                    <>
+                      {r.cantidad}{' '}
+                      <span className="font-normal opacity-60">
+                        / {r.minimo} {r.unidad}
+                      </span>
+                    </>
+                  }
+                />
               ))
             )}
-          </SummaryCard>
+          </StatCard>
+        )}
+
+        {loading ? (
+          <SkeletonCard tone="success" className="max-md:hidden" />
+        ) : (
+          <StatCard
+            tone="success"
+            label="Valor del inventario"
+            icon="circle-dollar-sign"
+            value={`$ ${compactCOP.format(inventoryValue)}`}
+            open={open}
+            className="max-md:hidden"
+          />
         )}
       </div>
     </div>

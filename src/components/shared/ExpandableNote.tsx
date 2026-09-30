@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
+import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { TextAction } from '@/components/ui/text-action'
 
 interface ExpandableNoteProps {
   note: string | null
@@ -25,13 +27,13 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
   if (!note) {
     if (canWrite && onEdit) {
       return (
-        <button
-          type="button"
+        <TextAction
           onClick={onEdit}
-          className="text-xs text-left w-full text-gray-400 italic hover:text-primary cursor-pointer"
+          icon={<Plus size={13} strokeWidth={1.75} aria-hidden />}
+          className="text-xs font-medium"
         >
           Agregar nota…
-        </button>
+        </TextAction>
       )
     }
     return <span className="text-xs text-muted-foreground">—</span>
@@ -43,12 +45,12 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
         <button
           type="button"
           onClick={onEdit}
-          className="text-xs text-left w-full break-words text-gray-700 hover:text-primary cursor-pointer"
+          className="w-full cursor-pointer text-left text-xs break-words text-foreground hover:text-accent-700"
         >
           <span
             ref={textRef}
             className={cn(
-              'block break-words overflow-hidden transition-[max-height] duration-300 ease-in-out',
+              'block overflow-hidden break-words transition-[max-height] duration-300 ease-in-out',
               expanded ? 'max-h-[600px]' : 'max-h-[3em]',
             )}
           >
@@ -59,7 +61,7 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
         <span
           ref={textRef}
           className={cn(
-            'block break-words overflow-hidden text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out',
+            'block overflow-hidden break-words text-xs text-muted-foreground transition-[max-height] duration-300 ease-in-out',
             expanded ? 'max-h-[600px]' : 'max-h-[3em]',
           )}
         >
@@ -67,13 +69,19 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
         </span>
       )}
       {(overflows || expanded) && (
-        <button
-          type="button"
+        <TextAction
           onClick={() => setExpanded((e) => !e)}
-          className="text-xs text-primary hover:underline mt-0.5 cursor-pointer"
+          icon={
+            expanded ? (
+              <ChevronUp size={12} strokeWidth={1.75} aria-hidden />
+            ) : (
+              <ChevronDown size={12} strokeWidth={1.75} aria-hidden />
+            )
+          }
+          className="mt-0.5 text-xs"
         >
           {expanded ? 'Ver menos' : 'Ver más'}
-        </button>
+        </TextAction>
       )}
     </div>
   )

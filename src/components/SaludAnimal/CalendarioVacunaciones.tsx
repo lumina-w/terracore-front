@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Icon } from '@/components/ui/icon'
-import { cn } from '@/lib/utils'
+import { Segmented, Segment } from '@/components/molecules/segmented'
 import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 import { VacunacionesSemanal } from './VacunacionesSemanal'
 import { VacunacionesMensual } from './VacunacionesMensual'
@@ -64,56 +64,48 @@ export function CalendarioVacunaciones({
     )
   const todayMonth = () => setMonthView({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
 
-  // ── Tab styles ─────────────────────────────────────────────────────────────
-  const subTabCls = (t: CalSubTab) =>
-    cn(
-      'px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap',
-      subTab === t
-        ? 'border-primary text-primary'
-        : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
-    )
-
   return (
-    <section className="pt-6 border-t border-border">
-      {/* Section heading */}
-      <div className="flex items-center gap-2 mb-4">
-        <Icon name="calendar-days" size={15} className="text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-foreground">Calendario de Vacunaciones</h3>
+    <section className="overflow-hidden rounded-xl border border-border bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 md:px-5">
+        <div className="flex items-center gap-2">
+          <Icon name="calendar-days" size={15} className="text-muted-foreground" />
+          <h3 className="text-md font-semibold text-foreground">Calendario de Vacunaciones</h3>
+        </div>
+        <Segmented
+          value={subTab}
+          onValueChange={(v) => setSubTab(v as CalSubTab)}
+          ariaLabel="Vista del calendario"
+          className="max-md:w-full"
+        >
+          <Segment value="semanal">Semanal</Segment>
+          <Segment value="mensual">Mensual</Segment>
+        </Segmented>
       </div>
+      <div className="flex flex-col gap-3.5 px-4 pt-4 pb-5 md:px-5">
+        {subTab === 'semanal' && (
+          <VacunacionesSemanal
+            weekStart={weekStart}
+            records={records}
+            animals={animals}
+            onPrev={prevWeek}
+            onNext={nextWeek}
+            onToday={todayWeek}
+            onAnimalDetail={onAnimalDetail}
+          />
+        )}
 
-      {/* Sub-tabs */}
-      <div className="flex border-b border-border mb-4">
-        <button className={subTabCls('semanal')} onClick={() => setSubTab('semanal')}>
-          Semanal
-        </button>
-        <button className={subTabCls('mensual')} onClick={() => setSubTab('mensual')}>
-          Mensual
-        </button>
+        {subTab === 'mensual' && (
+          <VacunacionesMensual
+            monthView={monthView}
+            records={records}
+            animals={animals}
+            onPrev={prevMonth}
+            onNext={nextMonth}
+            onToday={todayMonth}
+            onAnimalDetail={onAnimalDetail}
+          />
+        )}
       </div>
-
-      {subTab === 'semanal' && (
-        <VacunacionesSemanal
-          weekStart={weekStart}
-          records={records}
-          animals={animals}
-          onPrev={prevWeek}
-          onNext={nextWeek}
-          onToday={todayWeek}
-          onAnimalDetail={onAnimalDetail}
-        />
-      )}
-
-      {subTab === 'mensual' && (
-        <VacunacionesMensual
-          monthView={monthView}
-          records={records}
-          animals={animals}
-          onPrev={prevMonth}
-          onNext={nextMonth}
-          onToday={todayMonth}
-          onAnimalDetail={onAnimalDetail}
-        />
-      )}
     </section>
   )
 }

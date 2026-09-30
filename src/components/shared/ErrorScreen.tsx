@@ -9,11 +9,11 @@ interface ErrorScreenProps {
 export function ErrorScreen({ message, onRetry }: ErrorScreenProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-24 px-6 text-center">
-      <div className="w-12 h-12 rounded-full bg-destructive-100 flex items-center justify-center">
+      <div className="size-12 rounded-2xl bg-destructive-100 flex items-center justify-center">
         <Icon name="triangle-alert" size={22} className="text-destructive-700" />
       </div>
       <div>
-        <p className="text-base font-semibold text-foreground">Error al cargar los datos</p>
+        <p className="text-lg font-semibold text-foreground">Error al cargar los datos</p>
         {message && <p className="text-sm text-muted-foreground mt-1">{message}</p>}
       </div>
       {onRetry && (

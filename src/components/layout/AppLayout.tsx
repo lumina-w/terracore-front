@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Icon } from '@/components/ui/icon'
 import { SidebarNav } from './SidebarNav'
+import { MobileNav } from './MobileNav'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { useBilling } from '@/hooks/useBilling'
 import { showsAnimals, showsCrops } from '@/lib/operation'
@@ -35,40 +36,49 @@ function SyncIndicator() {
 
   let icon: React.ReactNode
   let title: string
+  let label: string
+  let tone: string
 
   if (isSyncing) {
-    icon = <Loader2 size={18} strokeWidth={1.75} className="animate-spin text-muted-foreground" />
+    icon = <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
     title = 'Sincronizando...'
+    label = 'Sincronizando'
+    tone = 'bg-muted border-border text-muted-foreground'
   } else if (!isOnline) {
-    icon = <CloudOff size={18} strokeWidth={1.75} className="text-red-500" />
+    icon = <CloudOff size={16} strokeWidth={1.75} />
     title = 'Sin conexión'
+    label = 'Sin conexión'
+    tone = 'bg-destructive-100 border-destructive-300 text-destructive-900'
   } else if (pendingCount > 0) {
-    icon = (
-      <span className="relative inline-flex">
-        <CloudUpload size={18} strokeWidth={1.75} className="text-amber-500" />
-        <span className="absolute -top-1 -right-1 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-500 text-white text-[9px] font-bold leading-none">
-          {pendingCount > 9 ? '9+' : pendingCount}
-        </span>
-      </span>
-    )
+    icon = <CloudUpload size={16} strokeWidth={1.75} />
     title = `${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} pendiente${pendingCount !== 1 ? 's' : ''} de sincronizar`
+    label = `${pendingCount > 9 ? '9+' : pendingCount} pendiente${pendingCount !== 1 ? 's' : ''}`
+    tone = 'bg-warning-100 border-warning-300 text-warning-foreground'
   } else if (isOnline && lastSync) {
-    icon = <CloudCheck size={18} strokeWidth={1.75} className="text-green-500" />
+    icon = <CloudCheck size={16} strokeWidth={1.75} />
     title = 'Todo sincronizado'
+    label = 'Sincronizado'
+    tone = 'bg-success-100 border-success-300 text-success-foreground'
   } else {
     // Nothing synced yet: still render, so the tour can point at the offline mode.
-    icon = <Cloud size={18} strokeWidth={1.75} className="text-muted-foreground" />
+    icon = <Cloud size={16} strokeWidth={1.75} />
     title = 'Disponible sin conexión'
+    label = 'Sin conexión'
+    tone = 'bg-muted border-border text-muted-foreground'
   }
 
   return (
     <div
       data-tour="sync"
-      className="flex items-center justify-center w-9 h-9 rounded-md cursor-default"
+      className={cn(
+        'mx-1 flex h-8 cursor-default items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold',
+        tone,
+      )}
       title={title}
       aria-label={title}
     >
       {icon}
+      <span className="hidden lg:inline">{label}</span>
     </div>
   )
 }
@@ -196,7 +206,7 @@ export function AppLayout({
 
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <OfflineBanner />
-        <header className="h-14 shrink-0 flex items-center justify-between gap-4 px-4 md:px-6 bg-card border-b border-border">
+        <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -209,7 +219,7 @@ export function AppLayout({
               }}
               aria-label="Menú"
               data-tour="menu"
-              className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
               {(window.innerWidth < 768 ? mobileOpen : expanded) ? (
                 <PanelLeftClose size={20} strokeWidth={1.75} />
@@ -217,7 +227,7 @@ export function AppLayout({
                 <PanelLeftOpen size={20} strokeWidth={1.75} />
               )}
             </button>
-            <p className="text-sm font-medium text-muted-foreground hidden sm:block">
+            <p className="text-sm font-semibold text-foreground hidden sm:block">
               Plataforma de gestión agropecuaria
             </p>
           </div>
@@ -229,7 +239,7 @@ export function AppLayout({
               type="button"
               aria-label="Iniciar tour"
               onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
-              className="flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
               title="Iniciar tour de la plataforma"
             >
               <Icon name="circle-help" size={18} strokeWidth={1.75} />
@@ -298,7 +308,7 @@ export function AppLayout({
           !tenantStatus.trial_expired && <BlockedScreen />}
 
         <main
-          className={`flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}
+          className={`flex-1 relative h-full max-md:pb-[88px]${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}
         >
           {/* Full-screen only where nothing behind it can be used. A trial that ended
               without a plan leaves the account active and readable (the backend
@@ -349,13 +359,19 @@ export function AppLayout({
             className={
               fullHeight
                 ? 'max-w-[1600px] w-full mx-auto lg:flex-1 lg:min-h-0 lg:flex lg:flex-col animate-tc-fade-up'
-                : 'max-w-[1600px] mx-auto px-4 md:px-6 animate-tc-fade-up'
+                : 'max-w-[1600px] mx-auto animate-tc-fade-up'
             }
           >
             {children}
           </div>
         </main>
       </div>
+
+      <MobileNav
+        activeNav={activeNav}
+        moduleAccess={moduleAccess}
+        onProfileClick={() => setProfileOpen(true)}
+      />
 
       {profileOpen && (
         <ProfileModal

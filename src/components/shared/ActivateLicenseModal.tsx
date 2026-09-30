@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
+import { DialogCard } from '@/components/molecules/dialog-card'
 import { fetchWithAuth } from '@/services/auth'
 
 interface Props {
@@ -36,45 +38,39 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[400] flex items-center justify-center
-                    bg-black/50 backdrop-blur-sm p-4"
-    >
-      <div className="bg-card rounded-xl shadow-xl w-full max-w-[420px] p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-foreground">Activar licencia</h2>
-          <button
+    <DialogCard
+      icon="ticket"
+      tone="brand"
+      title="Activar licencia"
+      description="Ingresa el código de licencia que recibiste después del pago."
+      footerEnd
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            iconLeft={<Icon name="arrow-left" size={16} />}
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground cursor-pointer"
           >
-            <Icon name="x" size={18} />
-          </button>
-        </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          Ingresa el código de licencia que recibiste después del pago.
-        </p>
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="Ej. A1B2C3D4E5F6G7H8I9J0K1L2"
-          className="w-full h-[42px] px-3 border border-border rounded-md
-                     text-sm font-mono mb-3 focus:outline-none
-                     focus:border-primary focus:ring-[3px] focus:ring-ring"
-        />
-        {error && <p className="text-xs text-destructive-700 mb-3">{error}</p>}
-        <div className="flex gap-2.5 justify-end">
-          <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
           <Button
             variant="primary"
+            iconLeft={<Icon name="check" size={16} />}
             disabled={code.trim().length < 8 || loading}
             onClick={handleActivate}
           >
             {loading ? 'Verificando…' : 'Activar plan'}
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <Input
+        value={code}
+        onChange={(e) => setCode(e.target.value.toUpperCase())}
+        placeholder="Ej. A1B2C3D4E5F6G7H8I9J0K1L2"
+        className="h-11 font-mono font-medium max-md:h-12 max-md:rounded-xl"
+      />
+      {error && <p className="text-xs text-destructive-900">{error}</p>}
+    </DialogCard>
   )
 }

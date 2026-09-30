@@ -38,7 +38,7 @@ export function Segmented({
         aria-label={ariaLabel}
         onKeyDown={handleKeyDown}
         className={cn(
-          'flex items-center gap-1 bg-muted p-1 rounded-md',
+          'flex items-center gap-0.5 bg-muted p-[3px] rounded-lg',
           fullWidth && 'w-full',
           className,
         )}
@@ -63,11 +63,11 @@ export function Segment({ value: segValue, children, disabled }: SegmentProps) {
       disabled={disabled}
       onClick={() => onValueChange(segValue)}
       className={cn(
-        'flex-1 px-3 py-1.5 text-sm rounded-sm cursor-pointer',
+        'flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 text-sm font-semibold rounded-md cursor-pointer',
         'transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
         'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         isActive
-          ? 'bg-white shadow-xs text-primary font-semibold'
+          ? 'bg-white text-foreground shadow-[0_1px_2px_rgba(13,42,31,0.08),0_0_0_1px_var(--color-border)]'
           : 'text-muted-foreground enabled:hover:text-foreground',
         disabled && 'opacity-45 cursor-not-allowed',
       )}

@@ -2,39 +2,17 @@ import React, { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
+import { EmptyState as SharedEmptyState } from '@/components/molecules/empty-state'
 
 export const thCls =
-  'bg-muted border-b border-border text-left px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap'
+  'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 export const tdCls = 'px-4 py-3 text-sm text-foreground align-middle'
 export const inputCls =
-  'w-full h-9 px-3 text-sm border border-border rounded-lg bg-white text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-
-export function SectionCard({
-  title,
-  subtitle,
-  action,
-  children,
-}: {
-  title: string
-  subtitle?: string
-  action?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div className="bg-card border border-border rounded-xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  )
-}
+  'w-full h-10 max-md:h-12 px-3 text-md border border-border rounded-lg max-md:rounded-xl bg-white text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
 
 export function AmountRow({
   label,
@@ -48,7 +26,7 @@ export function AmountRow({
   negative?: boolean
 }) {
   return (
-    <div className={cn('flex items-center justify-between px-5 py-3', strong && 'bg-muted')}>
+    <div className={cn('flex items-center justify-between px-5 py-3', strong && 'bg-background')}>
       <span
         className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
       >
@@ -76,11 +54,8 @@ export function NotComputedRow({ label }: { label: string }) {
   return (
     <div className="flex items-center justify-between px-5 py-3">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span
-        className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
-        title="Todavía no se calcula: no se suma en los totales."
-      >
-        En desarrollo
+      <span title="Todavía no se calcula: no se suma en los totales.">
+        <Badge dot={false}>En desarrollo</Badge>
       </span>
     </div>
   )
@@ -89,7 +64,7 @@ export function NotComputedRow({ label }: { label: string }) {
 /** Short explanatory note inside a card, above its rows or table. */
 export function CardNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-start gap-2 border-b border-border bg-muted px-5 py-2.5 text-xs text-muted-foreground">
+    <p className="flex items-start gap-2 border-b border-border bg-primary-50 px-5 py-2.5 text-xs text-primary">
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>
@@ -98,12 +73,16 @@ export function CardNote({ children }: { children: React.ReactNode }) {
 
 export function EmptyState({ icon, message }: { icon: string; message: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
-      <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
-        <Icon name={icon} size={18} className="text-muted-foreground" />
-      </div>
-      <p className="text-sm text-muted-foreground">{message}</p>
-    </div>
+    <SharedEmptyState
+      icon={
+        <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Icon name={icon} size={18} />
+        </span>
+      }
+      className="text-center"
+    >
+      {message}
+    </SharedEmptyState>
   )
 }
 
@@ -147,7 +126,7 @@ export function SelectNative({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          'appearance-none w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-white cursor-pointer',
+          'appearance-none w-full h-10 max-md:h-12 pl-3 pr-8 border border-border rounded-lg max-md:rounded-xl text-md text-foreground bg-white cursor-pointer',
           'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
           'disabled:bg-muted disabled:cursor-not-allowed',
         )}
@@ -217,7 +196,7 @@ export function ModalShell({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
       onClick={onClose}
     >
       <form
@@ -226,35 +205,30 @@ export function ModalShell({
           e.preventDefault()
           onSubmit()
         }}
-        className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+        className="bg-card shadow-xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[calc(100vh-3rem)] md:rounded-2xl flex flex-col overflow-hidden animate-tc-fade-up"
       >
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
-              <Icon name={icon} size={20} className="text-primary" />
-            </div>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary">
+              <Icon name={icon} size={20} />
+            </span>
             <h2 className="text-lg font-bold text-foreground tracking-tight truncate">{title}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
-          >
+          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
             <Icon name="x" size={16} />
-          </button>
+          </IconButton>
         </div>
 
-        <div className="overflow-y-auto flex-1 px-6 py-4 flex flex-col gap-4">
+        <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-4">
           {children}
           {error && <p className="text-sm text-destructive-900">{error}</p>}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onClose}>
+        <div className="px-6 py-3.5 border-t border-border bg-background shrink-0 flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" loading={saving}>
+          <Button type="submit" loading={saving} iconLeft={<Icon name="check" size={16} />}>
             {submitLabel}
           </Button>
         </div>
@@ -281,22 +255,32 @@ export function ConfirmDialog({
 }) {
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary-900/40"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary-900/40 backdrop-blur-[2px]"
       onClick={onCancel}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-card rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-tc-fade-up"
+        className="bg-card rounded-2xl shadow-xl w-full max-w-[400px] overflow-hidden animate-tc-fade-up"
       >
-        <div className="px-6 py-5">
-          <h2 className="text-base font-bold text-foreground">{title}</h2>
-          <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
+        <div className="flex items-start gap-3.5 px-6 py-5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-destructive-100 text-destructive-900">
+            <Icon name="trash-2" size={20} />
+          </span>
+          <div>
+            <h2 className="text-base font-bold text-foreground">{title}</h2>
+            <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
+          </div>
         </div>
-        <div className="px-6 py-3.5 border-t border-border bg-muted flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
+        <div className="px-6 py-3.5 border-t border-border bg-background flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
             Cancelar
           </Button>
-          <Button variant="danger" loading={busy} onClick={onConfirm}>
+          <Button
+            variant="danger"
+            loading={busy}
+            iconLeft={<Icon name="trash-2" size={16} />}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </div>
@@ -311,24 +295,20 @@ export function RowActions({ onEdit, onDelete }: { onEdit?: () => void; onDelete
   return (
     <div className="flex items-center justify-end gap-1">
       {onEdit && (
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label="Editar"
-          className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-        >
+        <IconButton variant="ghost" size="sm" aria-label="Editar" onClick={onEdit}>
           <Icon name="pencil" size={14} />
-        </button>
+        </IconButton>
       )}
       {onDelete && (
-        <button
-          type="button"
-          onClick={onDelete}
+        <IconButton
+          variant="ghost"
+          size="sm"
           aria-label="Eliminar"
-          className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
+          className="enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+          onClick={onDelete}
         >
           <Icon name="trash-2" size={14} />
-        </button>
+        </IconButton>
       )}
     </div>
   )
