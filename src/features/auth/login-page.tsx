@@ -139,6 +139,11 @@ function DarkField({
   )
 }
 
+// The support channel the landing already has: the WhatsApp in its footer, the
+// number behind `WHATSAPP_NUMBER` in terracore-page (`src/utils/constants.ts`).
+// The landing has no /soporte/ page to point at.
+const SUPPORT_URL = 'https://wa.me/573108283088'
+
 const DARK_INPUT =
   'h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background ' +
   'placeholder:text-background/30 text-[14.5px] group-hover:border-white/[0.18] ' +
@@ -1176,7 +1181,7 @@ export function LoginPage() {
                             <DarkField label="Confirmar contraseña">
                               <Input
                                 type={signupShowPassword ? 'text' : 'password'}
-                                placeholder="Repetí la contraseña"
+                                placeholder="Repite la contraseña"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 autoComplete="new-password"
@@ -1427,7 +1432,8 @@ export function LoginPage() {
                                 className={DARK_INPUT}
                               />
                               <p className="text-[11.5px] text-white/45 mt-1">
-                                Sin código comenzás con 14 días de prueba gratis en el plan Semilla.
+                                Sin código comienzas con 14 días de prueba gratis en el plan
+                                Semilla.
                               </p>
                             </DarkField>
 
@@ -1515,7 +1521,8 @@ export function LoginPage() {
             </a>
             <a
               target="_blank"
-              href="https://terracoreapp.co/soporte/"
+              rel="noopener noreferrer"
+              href={SUPPORT_URL}
               className="hover:text-background transition-colors"
             >
               Soporte

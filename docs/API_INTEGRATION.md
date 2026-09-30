@@ -33,23 +33,45 @@ en `App.tsx`) muestra una sola pantalla que explica la situación y ofrece activ
 licencia (solo admin), escribir al equipo o cerrar sesión. La respuesta se devuelve intacta
 al llamador y el `403` no dispara refresh. La marca se limpia al cerrar sesión o iniciar otra.
 
+### Prueba vencida sin plan (solo lectura)
+
+La prueba corre desde el alta (`trial_ends_at` = alta + 14 días). Si vence sin tarjeta ni
+licencia, la cuenta sigue `active=true` con `billing_status: "trial"`: el backend contesta
+`200` a las lecturas y `403` con `billing_status: "trial"` a las escrituras
+(`TrialExpiredMiddleware`). El frontend no la trata como cuenta inactiva: `isTrialReadOnly()`
+(`src/lib/trial.ts`) reconoce el estado y lo usan `useTrialGuard` (bloquea las escrituras en
+pantalla con el modal "Plan requerido" en vez de encolarlas), `TrialBanner` y `AppLayout`.
+Al admin le muestran un aviso con "Agregar tarjeta" hacia `/suscripcion` y los datos siguen a
+la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se puede leer.
+
 ## Funciones principales en `src/services/auth.ts`
 
 | Función | Qué hace |
 |---------|---------|
 | `getAuthHeader()` | Retorna `{ Authorization: "Bearer <token>" }` o `{}` |
-| `fetchWithAuth(url, init?)` | `fetch` con Bearer token + refresh automático en 401 |
-| `apiFetch(input, init?)` | Alias alternativo con la misma lógica |
+| `fetchWithAuth(url, init?)` | `fetch` con Bearer token + refresh automático en 401 + aviso de `tenant_inactive` |
+| `fetchAllPages<T>(url)` | Recorre un listado paginado con `fetchWithAuth` y devuelve todas las filas |
+| `refreshAccessToken()` | Canjea el refresh token por un par nuevo; `true` si lo logró |
 | `saveTokens(access, refresh, remember?)` | Persiste tokens en localStorage o sessionStorage |
 | `clearTokens()` | Elimina tokens de ambos storages |
 | `getStoredToken()` | Lee `tc_access` de localStorage o sessionStorage |
 | `loginUser(email, password)` | POST `/auth/login/` |
 | `registerUser(...)` | POST `/auth/register/` |
+| `confirmEmail(email, code)` | POST `/auth/confirm-email/` |
 | `forgotPasswordUser(email)` | POST `/auth/forgot-password/` |
 | `resetPassword(token, newPassword)` | POST `/auth/reset-password/` |
-| `acceptInvitation(token, password)` | POST `/auth/accept-invitation/` |
 | `changePassword(oldPw, newPw)` | POST `/auth/users/me/change-password/` |
-| `logoutUser()` | POST `/auth/logout/` + limpia tokens |
+| `activateLicenseWithToken(access, code)` | POST `/billing/activate/` con un access token que aún no está guardado (onboarding con Google) |
+| `logoutUser()` | POST `/auth/logout/` con el refresh token + limpia tokens y la base offline |
+
+Dos precisiones que ya no son función suelta:
+
+- **Invitaciones.** No existe `acceptInvitation()` ni un endpoint `/auth/accept-invitation/`.
+  El correo de invitación enlaza a `/reset-password?token=...` y la persona crea su clave con
+  el mismo `resetPassword()`; `/aceptar-invitacion` solo reenvía ahí cualquier enlace viejo.
+- **Cerrar sesión.** Los componentes llaman a `logout()` de `useAuth()`, no a `logoutUser()`:
+  el contexto ya lo invoca y además reinicia la sesión en memoria. Llamar a las dos ejecutaba
+  el cierre dos veces.
 
 ## Patrón de un servicio de feature
 

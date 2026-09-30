@@ -169,7 +169,7 @@ function LimitModal({ error, onClose }: { error: FacilityLimitError; onClose: ()
         <div className="px-6 py-5 space-y-3">
           <p className="text-sm text-foreground">{error.message}</p>
           <p className="text-sm text-muted-foreground">
-            Tenés {error.currentCount} de {error.limit}{' '}
+            Tienes {error.currentCount} de {error.limit}{' '}
             {error.limit === 1 ? 'sede disponible' : 'sedes disponibles'}.
           </p>
         </div>
