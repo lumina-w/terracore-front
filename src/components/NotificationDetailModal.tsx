@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X, ExternalLink, Clock, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
+import { X, ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
@@ -8,7 +8,25 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
-import { getNotificationTitle } from '@/features/notifications/notificationTypes'
+import { IconButton } from '@/components/ui/icon-button'
+import { Icon } from '@/components/ui/icon'
+import { Notice } from '@/components/molecules/notice'
+import {
+  getNotificationIcon,
+  getNotificationModule,
+  getNotificationPriority,
+  getNotificationTitle,
+  PRIORITY_STYLE,
+  type NotificationPriority,
+} from '@/features/notifications/notificationTypes'
+
+const PRIORITY_LABEL: Record<NotificationPriority, string> = {
+  critical: 'Crítica',
+  operational: 'Operacional',
+  info: 'Informativa',
+}
+
+const EYEBROW = 'text-2xs font-semibold tracking-[0.08em] text-muted-foreground uppercase'
 
 // ── titles / icons / routes ───────────────────────────────────────────────────
 
@@ -238,23 +256,25 @@ type Change = { field: string; old_value: unknown; new_value: unknown }
 
 function ChangesTable({ changes }: { changes: Change[] }) {
   return (
-    <div className="rounded-lg border border-border overflow-hidden">
-      <table className="w-full text-xs">
+    <div className="overflow-hidden rounded-xl border border-border">
+      <table className="w-full text-sm">
         <thead>
-          <tr className="bg-muted/60">
-            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Campo</th>
-            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Antes</th>
-            <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Después</th>
+          <tr className="border-b border-border bg-background">
+            <th className={cn('px-3.5 py-2 text-left', EYEBROW)}>Campo</th>
+            <th className={cn('px-3.5 py-2 text-left', EYEBROW)}>Antes</th>
+            <th className={cn('px-3.5 py-2 text-left', EYEBROW)}>Después</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody className="divide-y divide-muted">
           {changes.map((c, i) => (
-            <tr key={i} className="bg-card">
-              <td className="px-3 py-2 font-medium text-foreground">{fieldLabel(c.field)}</td>
-              <td className="px-3 py-2 text-muted-foreground line-through">
+            <tr key={i} className="bg-white">
+              <td className="px-3.5 py-2.5 font-medium text-foreground">{fieldLabel(c.field)}</td>
+              <td className="px-3.5 py-2.5 text-muted-foreground line-through">
                 {fmtField(c.old_value)}
               </td>
-              <td className="px-3 py-2 text-foreground font-medium">{fmtField(c.new_value)}</td>
+              <td className="px-3.5 py-2.5 font-semibold text-foreground">
+                {fmtField(c.new_value)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -286,13 +306,16 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
   if (!rows.length) return null
 
   return (
-    <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-border">
       {rows.map((r) => (
-        <div key={r.label} className="flex gap-3 px-4 py-2.5 bg-card">
-          <span className="text-xs font-semibold text-muted-foreground w-36 shrink-0 pt-px">
-            {r.label}
-          </span>
-          <span className="text-xs text-foreground flex-1 break-words">{r.value}</span>
+        <div
+          key={r.label}
+          className="flex justify-between gap-3 border-b border-muted bg-white px-3.5 py-2.5 text-sm last:border-b-0"
+        >
+          <span className="text-muted-foreground">{r.label}</span>
+          <strong className="text-right font-semibold break-words text-foreground">
+            {r.value}
+          </strong>
         </div>
       ))}
     </div>
@@ -441,57 +464,77 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
     return getNotificationTitle(notif.type, notif.titulo)
   }
 
+  const iconStyle = getNotificationIcon(notif.type)
+  const priority = getNotificationPriority(notif.type)
+  const moduleKey = getNotificationModule(notif.type)
+  const moduleLabel = moduleKey ? MODULE_DISPLAY[moduleKey] : undefined
+  const showApproval = isAdmin && isPendingExport && !actionDone
+
+  const spinner = <Loader2 size={16} className="animate-spin" />
+
   return (
     <div
-      className="fixed inset-0 z-[400] flex items-end sm:items-center justify-center sm:p-4 bg-black/40"
+      className="fixed inset-0 z-[400] flex items-end justify-center bg-primary-900/[0.36] md:items-center md:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div
-        className="bg-card border border-border sm:rounded-2xl rounded-t-2xl shadow-2xl w-full max-w-lg
-                      flex flex-col h-[100dvh] sm:h-auto sm:max-h-[90vh] animate-in fade-in zoom-in-95 duration-150"
-      >
+      <div className="flex max-h-[90dvh] w-full max-w-[480px] animate-tc-fade-up flex-col rounded-t-3xl bg-white shadow-xl md:rounded-2xl">
+        <span
+          aria-hidden="true"
+          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border md:hidden"
+        />
+
         {/* Header */}
-        <div className="flex items-start gap-3 px-5 py-4 border-b border-border shrink-0">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-foreground leading-snug">{getTitle()}</p>
-            <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{notif.message}</p>
+        <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5 max-md:pt-3">
+          <span
+            className={cn(
+              'flex size-11 shrink-0 items-center justify-center rounded-xl',
+              iconStyle.bg,
+              iconStyle.color,
+            )}
+          >
+            <Icon name={iconStyle.icon} size={22} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="text-lg leading-snug font-bold text-foreground">{getTitle()}</p>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className={cn('size-2 shrink-0 rounded-pill', PRIORITY_STYLE[priority].dot)}
+              />
+              {PRIORITY_LABEL[priority]}
+              {moduleLabel ? ` · ${moduleLabel}` : ''}
+            </p>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {loading && <Loader2 size={14} className="text-muted-foreground animate-spin" />}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {loading && <Loader2 size={14} className="animate-spin text-muted-foreground" />}
             {onDelete && (
-              <button
+              <IconButton
+                aria-label="Eliminar notificación"
                 onClick={() => {
                   setDeleteError(null)
                   setConfirmingDelete(true)
                 }}
-                aria-label="Eliminar notificación"
-                className="w-7 h-7 rounded-md flex items-center justify-center
-                           text-muted-foreground hover:bg-destructive-100 hover:text-destructive-900
-                           transition-colors cursor-pointer"
+                className="hover:bg-destructive-100! hover:text-destructive-900!"
               >
-                <Trash2 size={15} />
-              </button>
+                <Trash2 size={16} />
+              </IconButton>
             )}
-            <button
-              onClick={onClose}
-              aria-label="Cerrar"
-              className="w-7 h-7 rounded-md flex items-center justify-center
-                         text-muted-foreground hover:bg-muted hover:text-foreground
-                         transition-colors cursor-pointer"
-            >
+            <IconButton aria-label="Cerrar" onClick={onClose}>
               <X size={16} />
-            </button>
+            </IconButton>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-[22px] py-[18px]">
+          <p className="m-0 text-md leading-[1.6] text-foreground">{notif.message}</p>
+
           {/* ── DELETE confirm / error ── */}
           {confirmingDelete && (
-            <div className="rounded-xl border border-destructive-300 bg-destructive-100 px-4 py-3.5 space-y-3">
-              <p className="text-xs text-destructive-900">
+            <div className="flex flex-col gap-3 rounded-xl border border-destructive-300 bg-destructive-100 px-4 py-3.5">
+              <p className="text-sm text-destructive-900">
                 ¿Eliminar esta notificación? No podrás deshacerlo.
               </p>
               <div className="flex gap-2">
@@ -500,6 +543,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                   size="sm"
                   onClick={() => setConfirmingDelete(false)}
                   disabled={deleteBusy}
+                  iconLeft={<X size={14} />}
                   className="flex-1"
                 >
                   Cancelar
@@ -509,13 +553,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                   size="sm"
                   onClick={handleDelete}
                   disabled={deleteBusy}
-                  iconLeft={
-                    deleteBusy ? (
-                      <Loader2 size={12} className="animate-spin" />
-                    ) : (
-                      <Trash2 size={13} />
-                    )
-                  }
+                  iconLeft={deleteBusy ? spinner : <Trash2 size={14} />}
                   className="flex-1"
                 >
                   Eliminar
@@ -524,7 +562,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
             </div>
           )}
           {deleteError && !confirmingDelete && (
-            <p className="text-xs text-destructive-900">{deleteError}</p>
+            <p className="text-sm text-destructive-900">{deleteError}</p>
           )}
 
           {/* Datetime only (actor already in message) */}
@@ -534,91 +572,44 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           </div>
 
           {/* ── EXPORT APPROVAL (admin only, pending requests) ── */}
-          {isAdmin && isPendingExport && (
-            <div className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-3">
-              {actionDone ? (
-                <div
-                  className={cn(
-                    'flex items-center gap-2 text-sm font-semibold',
-                    actionDone === 'approved'
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-destructive',
-                  )}
-                >
-                  {actionDone === 'approved' ? (
-                    <>
-                      <Check size={16} /> Exportación aprobada
-                    </>
-                  ) : (
-                    <>
-                      <XCircle size={16} /> Exportación rechazada
-                    </>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <p className="text-xs text-muted-foreground">
-                    El operador solicita exportar datos. Revisa y decide:
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleReject}
-                      disabled={actionBusy}
-                      iconLeft={
-                        actionBusy ? (
-                          <Loader2 size={12} className="animate-spin" />
-                        ) : (
-                          <XCircle size={13} />
-                        )
-                      }
-                      className="flex-1"
-                    >
-                      Rechazar
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={handleApprove}
-                      disabled={actionBusy}
-                      iconLeft={
-                        actionBusy ? (
-                          <Loader2 size={12} className="animate-spin" />
-                        ) : (
-                          <Check size={13} />
-                        )
-                      }
-                      className="flex-1"
-                    >
-                      Aprobar
-                    </Button>
-                  </div>
-                </>
-              )}
-            </div>
+          {isAdmin && isPendingExport && actionDone && (
+            <Notice
+              tone={actionDone === 'approved' ? 'success' : 'error'}
+              icon={actionDone === 'approved' ? <Check size={16} /> : <XCircle size={16} />}
+              className="font-semibold"
+            >
+              {actionDone === 'approved' ? 'Exportación aprobada' : 'Exportación rechazada'}
+            </Notice>
+          )}
+          {showApproval && (
+            <Notice tone="warning" icon={<FileDown size={16} className="shrink-0" />}>
+              El operador solicita exportar datos. Revisa y decide:
+            </Notice>
           )}
 
           {/* ── The server refused the live detail (plan): say why, keep the rest ── */}
           {detailError && (
             <div
               role="alert"
-              className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-1"
+              className="flex flex-col gap-1 rounded-xl border border-border bg-background px-4 py-3.5"
             >
-              <p className="text-xs font-semibold text-foreground">No se pudo cargar el detalle</p>
+              <p className="text-sm font-semibold text-foreground">No se pudo cargar el detalle</p>
               <p className="text-xs text-muted-foreground">{detailError}</p>
             </div>
           )}
 
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (
-            <div className="space-y-3">
-              <div className="h-3 w-16 bg-muted animate-pulse rounded" />
-              <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+            <div className="flex flex-col gap-3">
+              <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+              <div className="overflow-hidden rounded-xl border border-border">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex gap-3 px-4 py-2.5 bg-card">
-                    <div className="h-3 w-28 bg-muted animate-pulse rounded shrink-0" />
-                    <div className="h-3 bg-muted animate-pulse rounded flex-1" />
+                  <div
+                    key={i}
+                    className="flex gap-3 border-b border-muted px-3.5 py-2.5 last:border-b-0"
+                  >
+                    <div className="h-3 w-28 shrink-0 animate-pulse rounded bg-muted" />
+                    <div className="h-3 flex-1 animate-pulse rounded bg-muted" />
                   </div>
                 ))}
               </div>
@@ -627,57 +618,71 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
 
           {/* ── UPDATE: cambios primero (solo si existen) ── */}
           {isUpdate && !loading && changes.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Qué cambió
-              </p>
+            <div className="flex flex-col gap-2">
+              <p className={EYEBROW}>Qué cambió</p>
               <ChangesTable changes={changes} />
             </div>
           )}
 
           {/* ── SNAPSHOT: estado del registro ── */}
           {hasDetail && !detailError && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                {isUpdate ? 'Estado actual del registro' : 'Detalles'}
-              </p>
+            <div className="flex flex-col gap-2">
+              <p className={EYEBROW}>{isUpdate ? 'Estado actual del registro' : 'Detalles'}</p>
               <FieldsGrid meta={meta} schema={schema} />
             </div>
           )}
 
           {/* ── NON-UPDATE: changes si existen (por si el backend los manda igualmente) ── */}
           {!isUpdate && changes.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                Cambios registrados
-              </p>
+            <div className="flex flex-col gap-2">
+              <p className={EYEBROW}>Cambios registrados</p>
               <ChangesTable changes={changes} />
             </div>
           )}
 
           {!hasDetail && !loading && !isUpdate && !detailError && (
-            <p className="text-xs text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground italic">
               Sin detalles adicionales para esta notificación.
             </p>
           )}
         </div>
 
         {/* Footer */}
-        {route && (
-          <div className="px-5 py-3 border-t border-border bg-muted/40 shrink-0">
-            <button
-              onClick={() => {
-                onClose()
-                navigate(route)
-              }}
-              className={cn(
-                'flex items-center gap-1.5 text-xs font-medium text-primary',
-                'hover:underline cursor-pointer transition-colors',
-              )}
-            >
-              <ExternalLink size={13} />
-              Ver en módulo
-            </button>
+        {(showApproval || route) && (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-background px-[22px] py-3.5">
+            {showApproval ? (
+              <>
+                <Button
+                  variant="danger"
+                  onClick={handleReject}
+                  disabled={actionBusy}
+                  iconLeft={actionBusy ? spinner : <XCircle size={16} />}
+                >
+                  Rechazar
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handleApprove}
+                  disabled={actionBusy}
+                  iconLeft={actionBusy ? spinner : <Check size={16} />}
+                >
+                  Aprobar exportación
+                </Button>
+              </>
+            ) : (
+              route && (
+                <Button
+                  variant="primary"
+                  iconLeft={<ArrowRight size={16} />}
+                  onClick={() => {
+                    onClose()
+                    navigate(route)
+                  }}
+                >
+                  {moduleLabel ? `Ir a ${moduleLabel}` : 'Ver en módulo'}
+                </Button>
+              )
+            )}
           </div>
         )}
       </div>

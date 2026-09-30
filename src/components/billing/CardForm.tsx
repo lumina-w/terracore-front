@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Notice } from '@/components/molecules/notice'
 import { tokenizeCard } from '@/lib/wompi'
 import { fetchWithAuth } from '@/services/auth'
 
@@ -98,11 +99,12 @@ export function CardForm({ onSuccess, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
       <div>
         <Label htmlFor="card-number">Número de tarjeta</Label>
         <Input
           id="card-number"
+          className="h-11 font-mono tracking-[0.04em] max-md:h-12 max-md:rounded-xl"
           value={cardNumber}
           onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
           placeholder="1234 5678 9012 3456"
@@ -117,6 +119,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         <Label htmlFor="card-holder">Nombre del titular</Label>
         <Input
           id="card-holder"
+          className="h-11 max-md:h-12 max-md:rounded-xl"
           value={holder}
           onChange={(e) => setHolder(e.target.value)}
           placeholder="Como aparece en la tarjeta"
@@ -124,11 +127,12 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3.5">
         <div>
           <Label htmlFor="card-expiry">Vencimiento</Label>
           <Input
             id="card-expiry"
+            className="h-11 max-md:h-12 max-md:rounded-xl"
             value={expiry}
             onChange={(e) => setExpiry(formatExpiry(e.target.value))}
             placeholder="MM/AA"
@@ -141,6 +145,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
           <Label htmlFor="card-cvv">CVV</Label>
           <Input
             id="card-cvv"
+            className="h-11 max-md:h-12 max-md:rounded-xl"
             type="password"
             value={cvv}
             onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -153,30 +158,39 @@ export function CardForm({ onSuccess, onCancel }: Props) {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 text-sm text-destructive-900 bg-destructive-50 border border-destructive-300 rounded-md px-3 py-2">
-          <Icon name="triangle-alert" size={14} className="shrink-0" />
+        <Notice tone="error" icon={<Icon name="triangle-alert" size={14} className="shrink-0" />}>
           {error}
-        </div>
+        </Notice>
       )}
 
-      <div className="flex gap-2 pt-1">
-        <Button type="submit" loading={loadingStep !== null} fullWidth>
-          {loadingStep === 'wompi'
-            ? 'Verificando tarjeta...'
-            : loadingStep === 'backend'
-              ? 'Guardando...'
-              : 'Guardar tarjeta'}
-        </Button>
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Icon name="lock" size={14} className="shrink-0" />
+        Los datos se tokenizan con la pasarela de pago; TerraCore no guarda el número.
+      </p>
+
+      <div className="flex justify-end gap-2 border-t border-border pt-4 max-md:[&>button]:flex-1">
         {onCancel && (
           <Button
             type="button"
             variant="secondary"
+            iconLeft={<Icon name="x" size={16} />}
             onClick={onCancel}
             disabled={loadingStep !== null}
           >
             Cancelar
           </Button>
         )}
+        <Button
+          type="submit"
+          loading={loadingStep !== null}
+          iconLeft={<Icon name="save" size={16} />}
+        >
+          {loadingStep === 'wompi'
+            ? 'Verificando tarjeta...'
+            : loadingStep === 'backend'
+              ? 'Guardando...'
+              : 'Guardar tarjeta'}
+        </Button>
       </div>
     </form>
   )

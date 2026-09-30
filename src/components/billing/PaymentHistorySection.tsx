@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { SectionCard } from '@/components/molecules/section-card'
 import { getPayments, type PaymentsPage } from '@/features/billing/billingService'
 import { PaymentRow } from '@/features/billing/billing-page'
 
@@ -36,47 +38,49 @@ export function PaymentHistorySection() {
   }, [page])
 
   return (
-    <section className="bg-card border border-border rounded-xl p-5">
-      <h2 className="text-sm font-semibold text-foreground mb-3">Historial de pagos</h2>
+    <SectionCard title="Historial de pagos">
+      <div className="px-5 py-3">
+        {loading && <p className="text-sm text-muted-foreground">Cargando…</p>}
+        {error && <p className="text-sm text-destructive-900">{error}</p>}
 
-      {loading && <p className="text-sm text-muted-foreground">Cargando…</p>}
-      {error && <p className="text-sm text-destructive-700">{error}</p>}
+        {!loading && !error && data && (
+          <>
+            {data.results.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aún no hay pagos registrados.</p>
+            ) : (
+              <div>
+                {data.results.map((p) => (
+                  <PaymentRow key={p.id} payment={p} />
+                ))}
+              </div>
+            )}
 
-      {!loading && !error && data && (
-        <>
-          {data.results.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aún no hay pagos registrados.</p>
-          ) : (
-            <div>
-              {data.results.map((p) => (
-                <PaymentRow key={p.id} payment={p} />
-              ))}
-            </div>
-          )}
-
-          {(data.previous !== null || data.next !== null) && (
-            <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={!data.previous}
-              >
-                Anterior
-              </Button>
-              <span className="text-xs text-muted-foreground">Página {page}</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={!data.next}
-              >
-                Siguiente
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
+            {(data.previous !== null || data.next !== null) && (
+              <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  iconLeft={<Icon name="chevron-left" size={14} />}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={!data.previous}
+                >
+                  Anterior
+                </Button>
+                <span className="text-xs text-muted-foreground">Página {page}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  iconRight={<Icon name="chevron-right" size={14} />}
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={!data.next}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </SectionCard>
   )
 }

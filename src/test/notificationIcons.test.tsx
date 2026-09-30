@@ -102,8 +102,8 @@ describe('NotificationsPage modules', () => {
     await screen.findByText('Animal creado')
 
     expect(rowOf('Animal creado').querySelector('svg')).toHaveClass('lucide-beef')
-    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-trending-up')
-    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-credit-card')
+    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-layers')
+    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-clock')
     expect(rowOf('Algo que el back no emite').querySelector('svg')).toHaveClass('lucide-bell')
   })
 

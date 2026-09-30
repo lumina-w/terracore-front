@@ -1,11 +1,23 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { InputGroup } from '@/components/molecules/input-group'
+import { ModalFrame } from '@/components/molecules/modal-frame'
+import { Notice } from '@/components/molecules/notice'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SearchField } from '@/components/molecules/search-field'
+import { toneChip } from '@/components/molecules/tones'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
@@ -39,6 +51,9 @@ type ModalState =
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = todayInBogota()
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
+
+// The design's danger action is a solid red button; Button's danger variant is the outlined one.
+const DANGER_SOLID = 'border-transparent bg-[#b91c1c] text-white enabled:hover:bg-destructive-900'
 
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
   Administrador: 'Acceso total a inventarios, operaciones y administración.',
@@ -103,63 +118,58 @@ function nextUsrId(existingIds: string[]) {
 }
 
 // ── RolePill ───────────────────────────────────────────────────────────────
+const ROLE_TONE: Record<Rol, 'success' | 'warning' | 'neutral'> = {
+  Administrador: 'success',
+  Operario: 'warning',
+  Colaborador: 'neutral',
+}
+
+const ROLE_ICON: Record<Rol, string> = {
+  Administrador: 'shield-check',
+  Operario: 'hard-hat',
+  Colaborador: 'book-open',
+}
+
+const ROLE_CHIP_TONE: Record<Rol, 'primary' | 'accent' | 'neutral'> = {
+  Administrador: 'primary',
+  Operario: 'accent',
+  Colaborador: 'neutral',
+}
+
+const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
+  Administrador:
+    'Acceso total: usuarios, sedes, finanzas, suscripción y aprobación de exportaciones.',
+  Operario: 'Crea y edita animales, insumos, lotes y vacunas. Pide aprobación para exportar CSV.',
+  Colaborador: 'Consulta la información sin modificarla. Útil para contadores y asesores.',
+}
+
+const ROLE_SHORT: Record<Rol, string> = {
+  Administrador: 'Todo, incluida facturación',
+  Operario: 'Registra y edita',
+  Colaborador: 'Solo lectura',
+}
+
 function RolePill({ value }: { value: Rol }) {
-  const cls: Record<Rol, string> = {
-    Administrador: 'bg-primary-100 text-primary-800 border-primary-200',
-    Operario: 'bg-accent-100 text-accent-700 border-accent-200',
-    Colaborador: 'bg-muted text-muted-foreground border-border',
-  }
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-        cls[value],
-      )}
-    >
+    <Badge tone={ROLE_TONE[value]} dot={false}>
       {value}
-    </span>
+    </Badge>
   )
 }
 
-// ── StateDot ───────────────────────────────────────────────────────────────
-function StateDot({ active }: { active: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
-      <span
-        className={cn(
-          'w-2 h-2 rounded-full shrink-0',
-          active ? 'bg-success-500' : 'bg-muted-foreground/40',
-        )}
-      />
-      <span className={active ? 'text-success-foreground' : 'text-muted-foreground'}>
-        {active ? 'Activo' : 'Inactivo'}
-      </span>
-    </span>
-  )
+// ── StateBadge ─────────────────────────────────────────────────────────────
+function StateBadge({ active }: { active: boolean }) {
+  return <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Activo' : 'Inactivo'}</Badge>
 }
 
 // ── UserAvatar ─────────────────────────────────────────────────────────────
 function UserAvatar({ nombre, rol }: { nombre: string; rol: Rol }) {
-  const bg: Record<Rol, string> = {
-    Administrador: 'bg-primary-600',
-    Operario: 'bg-accent-500',
-    Colaborador: 'bg-muted-foreground/30',
-  }
-  const fg: Record<Rol, string> = {
-    Administrador: 'text-white',
-    Operario: 'text-white',
-    Colaborador: 'text-foreground',
-  }
   return (
-    <span
-      className={cn(
-        'w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-sm font-semibold select-none',
-        bg[rol],
-        fg[rol],
-      )}
-    >
-      {initialsFrom(nombre)}
-    </span>
+    <Avatar
+      initials={initialsFrom(nombre)}
+      shape="round"
+      tone={rol === 'Administrador' ? 'brand' : 'light'}
+    />
   )
 }
 
@@ -184,7 +194,7 @@ function getCurrentUserRole(): string {
   }
 }
 
-type RowAction = 'edit' | 'rol' | 'password' | 'toggle' | 'delete'
+type RowAction = 'edit' | 'rol' | 'password' | 'access' | 'toggle' | 'delete'
 
 function RowMenu({
   row,
@@ -197,7 +207,7 @@ function RowMenu({
   const isOtherAdmin = !isSelf && row.rol === 'Administrador' && getCurrentUserRole() === 'admin'
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, right: 0 })
-  const btnRef = useRef<HTMLButtonElement>(null)
+  const btnRef = useRef<HTMLSpanElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
   const handleOpen = () => {
@@ -229,83 +239,104 @@ function RowMenu({
   }
 
   const itemCls =
-    'flex items-center gap-2 w-full px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors duration-[120ms] cursor-pointer text-left'
+    'flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors duration-[120ms] hover:bg-muted max-md:h-12 max-md:text-base'
 
   if (isSelf) {
     return (
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         title="Editar mi perfil"
+        aria-label="Editar mi perfil"
         onClick={() => onAction('edit', row)}
-        className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
       >
         <Icon name="pencil" size={15} />
-      </button>
+      </IconButton>
     )
   }
 
   if (isOtherAdmin) {
     return (
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         title="Restablecer contraseña"
+        aria-label="Restablecer contraseña"
         onClick={() => onAction('password', row)}
-        className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
       >
         <Icon name="key-round" size={15} />
-      </button>
+      </IconButton>
     )
   }
 
   return (
     <>
-      <button
-        ref={btnRef}
-        type="button"
-        title="Acciones"
-        onClick={handleOpen}
-        className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-      >
-        <Icon name="ellipsis-vertical" size={16} />
-      </button>
+      <span ref={btnRef} className="inline-flex">
+        <IconButton variant="ghost" title="Acciones" aria-label="Acciones" onClick={handleOpen}>
+          <Icon name="ellipsis-vertical" size={16} />
+        </IconButton>
+      </span>
 
       {open && (
-        <div
-          ref={menuRef}
-          className="fixed z-[200] min-w-[196px] bg-card border border-border rounded-md shadow-lg py-1 overflow-hidden"
-          style={{ top: pos.top, right: pos.right }}
-        >
-          <button className={itemCls} onClick={() => fire('edit')}>
-            <Icon name="pencil" size={15} /> Editar usuario
-          </button>
-          <button className={itemCls} onClick={() => fire('rol')}>
-            <Icon name="shield" size={15} /> Cambiar rol
-          </button>
-          <button className={itemCls} onClick={() => fire('password')}>
-            <Icon name="key-round" size={15} /> Restablecer contraseña
-          </button>
-          <button className={itemCls} onClick={() => fire('toggle')}>
-            <Icon name="power" size={15} /> {row.activo ? 'Desactivar' : 'Activar'}
-          </button>
-          <>
-            <div className="my-1 border-t border-border" />
+        <>
+          <div aria-hidden="true" className="fixed inset-0 z-[199] bg-primary-900/40 md:hidden" />
+          <div
+            ref={menuRef}
+            className={cn(
+              'fixed z-[200] overflow-hidden border border-border bg-white p-1.5 shadow-lg',
+              'max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-3xl max-md:px-3 max-md:pt-2.5 max-md:pb-[30px]',
+              'md:top-(--menu-top) md:right-(--menu-right) md:w-[230px] md:rounded-xl',
+            )}
+            style={
+              {
+                '--menu-top': `${pos.top}px`,
+                '--menu-right': `${pos.right}px`,
+              } as React.CSSProperties
+            }
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border md:hidden" />
+            <div className="mb-2 flex items-center gap-3 px-1 md:hidden">
+              <Avatar
+                initials={initialsFrom(row.nombre)}
+                shape="round"
+                size={40}
+                tone={row.rol === 'Administrador' ? 'brand' : 'light'}
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
+                <span className="truncate text-xs text-muted-foreground">{row.correo}</span>
+              </span>
+            </div>
+            <button className={itemCls} onClick={() => fire('edit')}>
+              <Icon name="pencil" size={16} /> Editar usuario
+            </button>
+            <button className={itemCls} onClick={() => fire('rol')}>
+              <Icon name="shield" size={16} /> Cambiar rol
+            </button>
+            <button className={itemCls} onClick={() => fire('password')}>
+              <Icon name="key-round" size={16} /> Restablecer contraseña
+            </button>
+            <button className={itemCls} onClick={() => fire('access')}>
+              <Icon name="map-pin" size={16} /> Accesos por sede
+            </button>
+            <button className={itemCls} onClick={() => fire('toggle')}>
+              <Icon name="power" size={16} /> {row.activo ? 'Desactivar' : 'Activar'}
+            </button>
+            <div className="my-1 border-t border-muted" />
             <button
-              className={cn(itemCls, 'text-destructive-700 hover:bg-destructive-100')}
+              className={cn(itemCls, 'text-destructive-900 hover:bg-destructive-100')}
               onClick={() => fire('delete')}
             >
-              <Icon name="trash-2" size={15} /> Eliminar
+              <Icon name="trash-2" size={16} /> Eliminar usuario
             </button>
-          </>
-        </div>
+          </div>
+        </>
       )}
     </>
   )
 }
 
 // ── Field ──────────────────────────────────────────────────────────────────
-const fldCls =
-  'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-const lblCls = 'text-xs font-semibold text-muted-foreground'
+// For controls that are not a plain Input (DropSelect, DatePickerInput, RolePicker).
+const mobileField = 'max-md:h-12 max-md:rounded-xl'
 
 function Field({
   label,
@@ -318,11 +349,67 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className={lblCls}>
+      <span className="text-sm font-semibold text-foreground">
         {label}
-        {required && <span className="text-destructive ml-0.5">*</span>}
-      </label>
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-accent">
+            *
+          </span>
+        )}
+      </span>
       {children}
+    </div>
+  )
+}
+
+const REQUIRED_NOTE = (
+  <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
+    <span className="font-medium text-accent">*</span> Los campos marcados con asterisco son
+    obligatorios.
+  </p>
+)
+
+// ── RolePicker ─────────────────────────────────────────────────────────────
+function RolePicker({
+  value,
+  roles,
+  descriptions,
+  onChange,
+}: {
+  value: Rol
+  roles: Rol[]
+  descriptions: Record<Rol, string>
+  onChange: (r: Rol) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div
+        role="radiogroup"
+        aria-label="Rol"
+        className={cn('grid gap-2', roles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}
+      >
+        {roles.map((r) => (
+          <button
+            key={r}
+            type="button"
+            role="radio"
+            aria-checked={value === r}
+            onClick={() => onChange(r)}
+            className={cn(
+              'flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2.5 text-left max-md:min-h-12',
+              'transition-[border-color,background-color] duration-[120ms]',
+              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+              value === r
+                ? 'border-primary bg-primary-50'
+                : 'border-border bg-white hover:bg-background',
+            )}
+          >
+            <span className="text-sm font-semibold text-foreground">{r}</span>
+            <span className="text-2xs text-muted-foreground">{ROLE_SHORT[r]}</span>
+          </button>
+        ))}
+      </div>
+      <span className="text-xs text-muted-foreground">{descriptions[value]}</span>
     </div>
   )
 }
@@ -385,159 +472,136 @@ function UsuarioForm({
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
 
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-        <p className="text-sm text-muted-foreground">{sub}</p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {/* Row 1: ID | Cargo */}
-          <Field label="ID" required>
-            <input
-              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed font-mono')}
-              value={d.id}
-              disabled
-              readOnly
-            />
-          </Field>
-          <Field label="Cargo en la finca">
-            <input
-              className={fldCls}
-              placeholder="Ej. Veterinario, Gerente General"
-              value={d.position}
-              onChange={(e) => set('position', e.target.value)}
-            />
-          </Field>
+    <ModalFrame
+      icon={<Icon name="user-cog" size={20} />}
+      title={title}
+      subtitle={sub}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="save" size={15} />}
+            disabled={!valid || !isDirty}
+            onClick={() => valid && isDirty && onSave({ ...d, rol: d.rol as Rol })}
+          >
+            Guardar cambios
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+        <InputGroup label="Nombre completo" required className="md:col-span-2">
+          <Input
+            className={mobileField}
+            placeholder="Ej. Carlos Mejía"
+            value={d.nombre}
+            onChange={(e) => set('nombre', e.target.value)}
+          />
+        </InputGroup>
 
-          {/* Row 2: Nombre completo (2 cols) */}
-          <div className="col-span-2">
-            <Field label="Nombre completo" required>
-              <input
-                className={fldCls}
-                placeholder="Ej. Carlos Mejía"
-                value={d.nombre}
-                onChange={(e) => set('nombre', e.target.value)}
-              />
-            </Field>
-          </div>
+        <InputGroup
+          label="Correo electrónico"
+          required
+          error={!emailOk && d.correo.length > 0 ? 'Correo inválido.' : undefined}
+        >
+          <Input
+            className={mobileField}
+            iconLeft={<Icon name="mail" size={15} />}
+            type="email"
+            placeholder="usuario@terracore.co"
+            value={d.correo}
+            onChange={(e) => set('correo', e.target.value)}
+          />
+        </InputGroup>
+        <InputGroup label="Teléfono">
+          <Input
+            className={mobileField}
+            placeholder="+57 300 000 0000"
+            value={d.telefono}
+            onChange={(e) => set('telefono', e.target.value)}
+          />
+        </InputGroup>
 
-          {/* Row 3: Rol | Estado */}
+        <InputGroup label="Cargo en la finca">
+          <Input
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente General"
+            value={d.position}
+            onChange={(e) => set('position', e.target.value)}
+          />
+        </InputGroup>
+        <InputGroup label="Documento de identidad">
+          <Input
+            className={mobileField}
+            placeholder="Ej. 1.032.000.000"
+            value={d.documento}
+            onChange={(e) => set('documento', e.target.value)}
+          />
+        </InputGroup>
+
+        <div className="md:col-span-2">
           <Field label="Rol" required>
-            <div className="flex flex-col gap-1.5">
-              {isSelf ? (
-                <input
-                  className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
-                  value={d.rol}
-                  disabled
-                  readOnly
-                />
-              ) : (
-                <DropSelect
-                  value={d.rol}
-                  onChange={(v) => set('rol', v as Rol)}
-                  options={ROLES.filter((r) => !noColaborador || r !== 'Colaborador').map((r) => ({
-                    value: r,
-                    label: r,
-                  }))}
-                />
-              )}
-              <span className="text-xs text-muted-foreground">
-                {isSelf ? 'No puedes cambiar tu propio rol.' : ROLE_DESCRIPTIONS[d.rol as Rol]}
-              </span>
-            </div>
-          </Field>
-          <Field label="Estado" required>
             {isSelf ? (
-              <input
-                className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
-                value={d.activo ? 'Activo' : 'Inactivo'}
-                disabled
-                readOnly
-              />
+              <div className="flex flex-col gap-1.5">
+                <Input className={mobileField} value={d.rol} disabled readOnly />
+                <span className="text-xs text-muted-foreground">
+                  No puedes cambiar tu propio rol.
+                </span>
+              </div>
             ) : (
-              <DropSelect
-                value={d.activo ? '1' : '0'}
-                onChange={(v) => set('activo', v === '1')}
-                options={[
-                  { value: '1', label: 'Activo' },
-                  { value: '0', label: 'Inactivo' },
-                ]}
+              <RolePicker
+                value={d.rol as Rol}
+                roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+                descriptions={ROLE_DESCRIPTIONS}
+                onChange={(r) => set('rol', r)}
               />
             )}
           </Field>
-
-          {/* Row 4: Correo | Teléfono */}
-          <Field label="Correo electrónico" required>
-            <div className="flex flex-col gap-1">
-              <input
-                className={cn(fldCls, !emailOk && d.correo.length > 0 && 'border-destructive')}
-                type="email"
-                placeholder="usuario@terracore.co"
-                value={d.correo}
-                onChange={(e) => set('correo', e.target.value)}
-              />
-              {!emailOk && d.correo.length > 0 && (
-                <span className="text-xs text-destructive-700">Correo inválido.</span>
-              )}
-            </div>
-          </Field>
-          <Field label="Teléfono">
-            <input
-              className={fldCls}
-              placeholder="+57 300 000 0000"
-              value={d.telefono}
-              onChange={(e) => set('telefono', e.target.value)}
-            />
-          </Field>
-
-          {/* Row 5: Documento | Fecha ingreso */}
-          <Field label="Documento de identidad">
-            <input
-              className={fldCls}
-              placeholder="Ej. 1.032.000.000"
-              value={d.documento}
-              onChange={(e) => set('documento', e.target.value)}
-            />
-          </Field>
-
-          {/* Row 6: Fecha ingreso | Último acceso. The backend only takes the
-              joining date when the user is created, so here it is read-only. */}
-          <Field label="Fecha de ingreso">
-            <input
-              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
-              disabled
-              value={d.ingreso ? fmtDate(d.ingreso) : '—'}
-              readOnly
-            />
-          </Field>
-          <Field label="Último acceso">
-            <input
-              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
-              disabled
-              value={ua ? ua.abs : '—'}
-              readOnly
-            />
-          </Field>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+
+        <Field label="Estado" required>
+          {isSelf ? (
+            <Input
+              className={mobileField}
+              value={d.activo ? 'Activo' : 'Inactivo'}
+              disabled
+              readOnly
+            />
+          ) : (
+            <DropSelect
+              value={d.activo ? '1' : '0'}
+              onChange={(v) => set('activo', v === '1')}
+              options={[
+                { value: '1', label: 'Activo' },
+                { value: '0', label: 'Inactivo' },
+              ]}
+            />
+          )}
+        </Field>
+        <InputGroup label="ID" required>
+          <Input className={cn(mobileField, 'font-mono')} value={d.id} disabled readOnly />
+        </InputGroup>
+
+        {/* The backend only takes the joining date when the user is created, so
+            here it is read-only. */}
+        <InputGroup label="Fecha de ingreso">
+          <Input
+            className={mobileField}
+            disabled
+            value={d.ingreso ? fmtDate(d.ingreso) : '—'}
+            readOnly
+          />
+        </InputGroup>
+        <InputGroup label="Último acceso">
+          <Input className={mobileField} disabled value={ua ? ua.abs : '—'} readOnly />
+        </InputGroup>
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!valid || !isDirty}
-          onClick={() => valid && isDirty && onSave({ ...d, rol: d.rol as Rol })}
-        >
-          Guardar
-        </Button>
-      </div>
-    </>
+      {REQUIRED_NOTE}
+    </ModalFrame>
   )
 }
 
@@ -567,141 +631,113 @@ function InviteForm({
   const valid = d.nombre.trim().length >= 2 && emailOk
 
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Invitar nuevo usuario
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Se enviará un correo con instrucciones de acceso.
-        </p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {/* Row 1: ID | Rol */}
-          <Field label="ID" required>
-            <input
-              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed font-mono')}
-              value={autoId}
-              disabled
-              readOnly
-            />
-          </Field>
+    <ModalFrame
+      icon={<Icon name="user-plus" size={20} />}
+      title="Invitar nuevo usuario"
+      subtitle="Recibirá un enlace para crear su contraseña."
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="send" size={15} />}
+            disabled={!valid}
+            onClick={() =>
+              valid &&
+              onSave({
+                _uuid: '',
+                id: autoId,
+                nombre: d.nombre,
+                rol: d.rol,
+                correo: d.correo,
+                telefono: d.telefono,
+                position: d.position,
+                activo: true,
+                ultimoAcceso: '',
+                ingreso: d.ingreso,
+                farm_name: '',
+                nit: '',
+                documento: '',
+                company_direction: '',
+                avatar: null,
+              })
+            }
+          >
+            Enviar invitación
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+        <InputGroup label="Nombre completo" required className="md:col-span-2">
+          <Input
+            className={mobileField}
+            placeholder="Ej. Carlos Mejía"
+            value={d.nombre}
+            onChange={(e) => set('nombre', e.target.value)}
+          />
+        </InputGroup>
+
+        <InputGroup
+          label="Correo electrónico"
+          required
+          error={!emailOk && d.correo.length > 0 ? 'Correo inválido.' : undefined}
+        >
+          <Input
+            className={mobileField}
+            iconLeft={<Icon name="mail" size={15} />}
+            type="email"
+            placeholder="usuario@terracore.co"
+            value={d.correo}
+            onChange={(e) => set('correo', e.target.value)}
+          />
+        </InputGroup>
+        <InputGroup label="Teléfono">
+          <Input
+            className={mobileField}
+            placeholder="+57 300 000 0000"
+            value={d.telefono}
+            onChange={(e) => set('telefono', e.target.value)}
+          />
+        </InputGroup>
+
+        {/* No Estado: the backend always creates the invited user active, it can
+            be deactivated later. */}
+        <InputGroup label="Cargo en la finca">
+          <Input
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente"
+            value={d.position}
+            onChange={(e) => set('position', e.target.value)}
+          />
+        </InputGroup>
+        <Field label="Fecha de ingreso">
+          <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
+        </Field>
+
+        <div className="md:col-span-2">
           <Field label="Rol" required>
-            <div className="flex flex-col gap-1.5">
-              <DropSelect
-                value={d.rol}
-                onChange={(v) => set('rol', v as Rol)}
-                options={ROLES.filter((r) => !noColaborador || r !== 'Colaborador').map((r) => ({
-                  value: r,
-                  label: r,
-                }))}
-              />
-              <span className="text-xs text-muted-foreground">
-                {INVITE_ROLE_DESCRIPTIONS[d.rol]}
-              </span>
-            </div>
-          </Field>
-
-          {/* Row 2: Nombre completo (2 cols) */}
-          <div className="col-span-2">
-            <Field label="Nombre completo" required>
-              <input
-                className={fldCls}
-                placeholder="Ej. Carlos Mejía"
-                value={d.nombre}
-                onChange={(e) => set('nombre', e.target.value)}
-              />
-            </Field>
-          </div>
-
-          {/* Row 3: Cargo (2 cols). No Estado: the backend always creates the
-              invited user active, it can be deactivated later. */}
-          <div className="col-span-2">
-            <Field label="Cargo en la finca">
-              <input
-                className={fldCls}
-                placeholder="Ej. Veterinario, Gerente"
-                value={d.position}
-                onChange={(e) => set('position', e.target.value)}
-              />
-            </Field>
-          </div>
-
-          {/* Row 4: Correo | Teléfono */}
-          <Field label="Correo electrónico" required>
-            <div className="flex flex-col gap-1">
-              <input
-                className={cn(fldCls, !emailOk && d.correo.length > 0 && 'border-destructive')}
-                type="email"
-                placeholder="usuario@terracore.co"
-                value={d.correo}
-                onChange={(e) => set('correo', e.target.value)}
-              />
-              {!emailOk && d.correo.length > 0 && (
-                <span className="text-xs text-destructive-700">Correo inválido.</span>
-              )}
-            </div>
-          </Field>
-          <Field label="Teléfono">
-            <input
-              className={fldCls}
-              placeholder="+57 300 000 0000"
-              value={d.telefono}
-              onChange={(e) => set('telefono', e.target.value)}
-            />
-          </Field>
-
-          {/* Row 5: Fecha de ingreso | Último acceso */}
-          <Field label="Fecha de ingreso">
-            <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
-          </Field>
-          <Field label="Último acceso">
-            <input
-              className={cn(fldCls, 'bg-muted text-muted-foreground cursor-not-allowed')}
-              disabled
-              value="—"
-              readOnly
+            <RolePicker
+              value={d.rol}
+              roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+              descriptions={INVITE_ROLE_DESCRIPTIONS}
+              onChange={(r) => set('rol', r)}
             />
           </Field>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+
+        <InputGroup label="ID" required>
+          <Input className={cn(mobileField, 'font-mono')} value={autoId} disabled readOnly />
+        </InputGroup>
+        <InputGroup label="Último acceso">
+          <Input className={mobileField} disabled value="—" readOnly />
+        </InputGroup>
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!valid}
-          onClick={() =>
-            valid &&
-            onSave({
-              _uuid: '',
-              id: autoId,
-              nombre: d.nombre,
-              rol: d.rol,
-              correo: d.correo,
-              telefono: d.telefono,
-              position: d.position,
-              activo: true,
-              ultimoAcceso: '',
-              ingreso: d.ingreso,
-              farm_name: '',
-              nit: '',
-              documento: '',
-              company_direction: '',
-              avatar: null,
-            })
-          }
-        >
-          Guardar
-        </Button>
-      </div>
-    </>
+      {REQUIRED_NOTE}
+    </ModalFrame>
   )
 }
 
@@ -721,56 +757,38 @@ function ChangeRoleForm({
   const changed = rol !== row.rol
 
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Cambiar rol — {row.nombre}
-        </h2>
-        <p className="text-sm text-muted-foreground">
+    <ModalFrame
+      icon={<Icon name="shield" size={20} />}
+      title={`Cambiar rol — ${row.nombre}`}
+      subtitle={
+        <>
           Rol actual: <strong>{row.rol}</strong>
-        </p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1 space-y-2.5">
-        {ROLES.filter((r) => !noColaborador || r !== 'Colaborador').map((r) => (
-          <label
-            key={r}
-            className={cn(
-              'flex items-start gap-3 p-3 rounded-lg border cursor-pointer',
-              'transition-[border-color,background-color] duration-[120ms]',
-              rol === r
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-card hover:border-primary/50 hover:bg-muted',
-            )}
+        </>
+      }
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="shield-check" size={15} />}
+            disabled={!changed}
+            onClick={() => changed && onSave({ ...row, rol })}
           >
-            <input
-              type="radio"
-              name="rol"
-              checked={rol === r}
-              onChange={() => setRol(r)}
-              className="mt-0.5 accent-primary"
-            />
-            <div className="flex-1 min-w-0">
-              <div className="mb-1">
-                <RolePill value={r} />
-              </div>
-              <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</p>
-            </div>
-          </label>
-        ))}
-      </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!changed}
-          onClick={() => changed && onSave({ ...row, rol })}
-        >
-          Asignar nuevo rol
-        </Button>
-      </div>
-    </>
+            Asignar nuevo rol
+          </Button>
+        </>
+      }
+    >
+      <RolePicker
+        value={rol}
+        roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+        descriptions={ROLE_DESCRIPTIONS}
+        onChange={setRol}
+      />
+    </ModalFrame>
   )
 }
 
@@ -870,7 +888,8 @@ function DatePickerInput({
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'w-full h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between',
+          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between',
+          mobileField,
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
         )}
@@ -892,7 +911,7 @@ function DatePickerInput({
               width: 280,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
               <button
@@ -917,7 +936,7 @@ function DatePickerInput({
               {DAY_NAMES_ES.map((d) => (
                 <div
                   key={d}
-                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
+                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
                 >
                   {d}
                 </div>
@@ -997,7 +1016,8 @@ function DropSelect({
           setOpen((v) => !v)
         }}
         className={cn(
-          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
+          mobileField,
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
         )}
@@ -1017,7 +1037,7 @@ function DropSelect({
               width: rect.width,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up p-1"
           >
             {options.map((o) => (
               <button
@@ -1028,7 +1048,7 @@ function DropSelect({
                   setOpen(false)
                 }}
                 className={cn(
-                  'w-full text-left px-3 py-2 text-sm transition-colors duration-[80ms]',
+                  'w-full text-left px-3 py-2 text-md rounded-lg transition-colors duration-[80ms] cursor-pointer',
                   o.value === value
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'text-foreground hover:bg-muted',
@@ -1046,7 +1066,7 @@ function DropSelect({
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
 const inputPopCls =
-  'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+  'w-full h-8 px-2.5 text-xs border border-border rounded-md bg-white focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
 
 function FilterPopover({
   colLabel,
@@ -1080,9 +1100,9 @@ function FilterPopover({
     </div>
   )
   const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
+    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5'
   const ttl =
-    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+    'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
 
   if (kind === 'text')
     return (
@@ -1183,12 +1203,12 @@ function ThSortable({
         filterValue != null &&
         ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
   return (
-    <th className={cn('bg-muted border-b border-border text-left', className)}>
-      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
+    <th className={cn('bg-background border-b border-border text-left', className)}>
+      <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
         <button
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
+            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -1246,43 +1266,36 @@ function InvitationSent({
   onClose: () => void
 }) {
   return (
-    <>
-      <div
-        className={cn(
-          'px-6 py-5 border-b border-border shrink-0',
-          invitationSent ? 'bg-success-100' : 'bg-amber-50',
-        )}
-      >
-        <div className="flex items-center gap-3 mb-1">
-          <Icon name={invitationSent ? 'mail-check' : 'triangle-alert'} size={20} />
-          <h2 className="text-xl font-bold text-foreground tracking-tight">
-            {invitationSent ? 'Invitación enviada' : 'Usuario creado sin invitación'}
-          </h2>
-        </div>
-        <p className="text-sm text-muted-foreground">{email}</p>
-      </div>
-      <div className="px-6 py-5 flex-1 space-y-4">
-        <p className="text-sm text-foreground">{detail}</p>
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-muted border border-border text-xs text-muted-foreground">
-          <Icon name="info" size={14} />
-          <span>
-            {invitationSent
-              ? 'El enlace vence en 1 hora. Si expira, usa "Restablecer contraseña" en el menú del usuario para enviar uno nuevo.'
-              : 'Usa "Restablecer contraseña" en el menú del usuario para reenviar el enlace de acceso.'}
-          </span>
-        </div>
-      </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="primary" onClick={onClose}>
+    <ModalFrame
+      icon={<Icon name={invitationSent ? 'mail-check' : 'triangle-alert'} size={20} />}
+      iconTone={invitationSent ? 'success' : 'warning'}
+      title={invitationSent ? 'Invitación enviada' : 'Usuario creado sin invitación'}
+      subtitle={email}
+      mobile="dialog"
+      size="sm"
+      dismissible={false}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" iconLeft={<Icon name="check" size={15} />} onClick={onClose}>
           Entendido
         </Button>
+      }
+    >
+      <div className="space-y-4">
+        <p className="m-0 text-md text-foreground">{detail}</p>
+        <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
+          {invitationSent
+            ? 'El enlace vence en 1 hora. Si expira, usa "Restablecer contraseña" en el menú del usuario para enviar uno nuevo.'
+            : 'Usa "Restablecer contraseña" en el menú del usuario para reenviar el enlace de acceso.'}
+        </Notice>
       </div>
-    </>
+    </ModalFrame>
   )
 }
 
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
+  const navigate = useNavigate()
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const planStatus = useTenantStatus()
@@ -1445,6 +1458,7 @@ function UsuariosContent() {
       return guard(() => setModal({ kind: 'edit', row }))
     }
     if (kind === 'rol') return guard(() => setModal({ kind: 'rol', row }))
+    if (kind === 'access') return navigate('/sedes/permisos')
     if (kind === 'delete') return guard(() => setModal({ kind: 'delete', row }))
     if (kind === 'toggle') {
       if (row.activo) {
@@ -1476,9 +1490,20 @@ function UsuariosContent() {
     setOpenFilter,
   }
 
-  const kpiChips = [
+  const roleCards = ROLES.filter((r) => !noColaborador || r !== 'Colaborador')
+  const roleCount: Record<Rol, number> = {
+    Administrador: kpis.admin,
+    Operario: kpis.oper,
+    Colaborador: kpis.lect,
+  }
+  const planName = planStatus?.plan
+    ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
+    : ''
+  const currentUuid = getCurrentUserUuid()
+
+  const filterChips = [
     {
-      label: 'Total',
+      label: 'Todos',
       count: kpis.total,
       active: rolFilter === 'all' && estadoFilter === 'all',
       onClick: () => {
@@ -1486,28 +1511,12 @@ function UsuariosContent() {
         setEstado('all')
       },
     },
-    {
-      label: 'Administrador(es)',
-      count: kpis.admin,
-      active: rolFilter === 'Administrador',
-      onClick: () => setRolFilter(rolFilter === 'Administrador' ? 'all' : 'Administrador'),
-    },
-    {
-      label: 'Operario(s)',
-      count: kpis.oper,
-      active: rolFilter === 'Operario',
-      onClick: () => setRolFilter(rolFilter === 'Operario' ? 'all' : 'Operario'),
-    },
-    ...(!noColaborador
-      ? [
-          {
-            label: 'Colaborador(es)',
-            count: kpis.lect,
-            active: rolFilter === 'Colaborador',
-            onClick: () => setRolFilter(rolFilter === 'Colaborador' ? 'all' : 'Colaborador'),
-          },
-        ]
-      : []),
+    ...roleCards.map((r) => ({
+      label: r,
+      count: roleCount[r],
+      active: rolFilter === r,
+      onClick: () => setRolFilter(rolFilter === r ? 'all' : r),
+    })),
   ]
 
   return (
@@ -1515,105 +1524,127 @@ function UsuariosContent() {
       {/* Filter popover backdrop */}
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
 
-      {/* Page header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Usuarios</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gestiona el equipo que tiene acceso a TerraCore.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          size="md"
-          className="w-full justify-center sm:w-auto"
-          onClick={() => window.dispatchEvent(new CustomEvent('tc:open-profile'))}
-        >
-          Mi perfil
-        </Button>
-      </div>
-
-      {/* KPI strip */}
-      <div className="flex flex-wrap gap-2">
-        {kpiChips.map((chip) => (
-          <button
-            key={chip.label}
-            onClick={chip.onClick}
-            className={cn(
-              'inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold',
-              'transition-[border-color,background-color,color] duration-[120ms] cursor-pointer',
-              chip.active
-                ? 'bg-primary-100 border-primary text-primary-800'
-                : 'bg-card border-border text-muted-foreground hover:border-primary/50 hover:text-foreground',
+      <PageHeader
+        title="Usuarios"
+        subtitle="Gestiona el equipo que accede a TerraCore y su rol."
+        className="max-md:flex-col max-md:items-stretch"
+        actions={
+          <>
+            {userLimit !== null && (
+              <span className="flex items-center gap-1.5 self-center text-xs text-muted-foreground max-md:w-full max-md:rounded-xl max-md:border max-md:border-border max-md:bg-white max-md:px-3.5 max-md:py-3">
+                <Icon name="users" size={14} />
+                {data.length} de {userLimit} usuarios del plan {planName}
+              </span>
             )}
-          >
-            <span
-              className={cn(
-                'text-sm font-bold tabular-nums',
-                chip.active ? 'text-primary' : 'text-foreground',
-              )}
-            >
-              {chip.count}
-            </span>
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Sticky search + table ─────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4">
-        {/* Search + actions */}
-        <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-          <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[500px]">
-            <Input
-              iconLeft={<Icon name="search" size={16} />}
-              placeholder="Buscar por nombre, correo, rol…"
-              value={query}
-              onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-            />
-          </div>
-          <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
             <Button
               variant="secondary"
               size="md"
-              iconLeft={<Icon name="x" size={15} />}
-              className="flex-1 sm:flex-none justify-center"
-              disabled={!hasFilter}
-              onClick={clearAll}
+              iconLeft={<Icon name="user" size={15} />}
+              onClick={() => window.dispatchEvent(new CustomEvent('tc:open-profile'))}
             >
-              <span className="hidden sm:inline">Limpiar filtros</span>
+              Mi perfil
             </Button>
-            <span className="relative group/tip inline-flex flex-1 sm:flex-none">
+            <span className="group/tip relative inline-flex max-md:contents">
               <Button
                 variant="primary"
                 size="md"
-                iconLeft={<Icon name="plus" size={15} />}
-                className="w-full justify-center"
+                iconLeft={<Icon name="user-plus" size={15} className="max-md:size-5" />}
+                className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
                 onClick={() => !atUserLimit && guard(() => setModal({ kind: 'new' }))}
                 disabled={atUserLimit}
               >
-                <span className="hidden sm:inline">Invitar usuario</span>
+                <span className="md:hidden">Invitar</span>
+                <span className="max-md:hidden">Invitar usuario</span>
               </Button>
               {atUserLimit && (
-                <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-foreground px-2 py-1 text-2xs leading-tight text-background opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150 z-50">
+                <span className="pointer-events-none absolute right-0 bottom-full z-50 mb-1.5 rounded bg-foreground px-2 py-1 text-2xs leading-tight whitespace-nowrap text-background opacity-0 transition-opacity duration-150 group-hover/tip:opacity-100 max-md:hidden">
                   Mejora tu plan para invitar más usuarios
                 </span>
               )}
             </span>
+          </>
+        }
+      />
+
+      {/* Role cards */}
+      <div
+        className={cn(
+          'hidden gap-4 md:grid',
+          roleCards.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2',
+        )}
+      >
+        {roleCards.map((r) => (
+          <div
+            key={r}
+            className="flex items-start gap-3.5 rounded-xl border border-border bg-white px-[18px] py-4"
+          >
+            <span
+              className={cn(
+                'flex size-10 shrink-0 items-center justify-center rounded-[11px]',
+                toneChip[ROLE_CHIP_TONE[r]],
+              )}
+            >
+              <Icon name={ROLE_ICON[r]} size={20} />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex items-baseline gap-2">
+                <h3 className="m-0 text-md font-semibold text-foreground">{r}</h3>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {roleCount[r]} {roleCount[r] === 1 ? 'usuario' : 'usuarios'}
+                </span>
+              </div>
+              <p className="m-0 text-xs leading-normal text-muted-foreground">
+                {ROLE_CARD_DESCRIPTIONS[r]}
+              </p>
+            </div>
           </div>
+        ))}
+      </div>
+
+      {/* ── Chips + search + list ─────────────────────────────────────────── */}
+      <div className="flex flex-col gap-3 md:gap-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:border-b md:border-border md:px-4 md:py-3.5">
+          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5">
+            {filterChips.map((chip) => (
+              <Chip
+                key={chip.label}
+                active={chip.active}
+                count={chip.count}
+                onClick={chip.onClick}
+                className="max-md:h-9"
+              >
+                {chip.label}
+              </Chip>
+            ))}
+          </div>
+          <SearchField
+            className="w-full max-md:h-12 max-md:rounded-xl md:w-[280px]"
+            placeholder="Buscar por nombre, correo, rol…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
 
         {/* Mobile card list */}
-        <div className="md:hidden space-y-3">
+        <div className="space-y-3 md:hidden">
           {filtered.length === 0 && (
-            <div className="py-12 px-5 text-center text-sm text-muted-foreground">
-              <p className="text-base font-semibold mb-1">Sin resultados</p>
-              <p>No hay usuarios que coincidan con los filtros actuales.</p>
-              {hasFilter && (
-                <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
-                  Limpiar filtros
-                </Button>
-              )}
+            <div className="rounded-xl border border-border bg-white">
+              <EmptyState icon={<Icon name="search" size={22} />}>
+                <p className="m-0 text-base font-semibold">Sin resultados</p>
+                <p className="m-0 text-center">
+                  No hay usuarios que coincidan con los filtros actuales.
+                </p>
+                {hasFilter && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    iconLeft={<Icon name="x" size={14} />}
+                    onClick={clearAll}
+                  >
+                    Limpiar filtros
+                  </Button>
+                )}
+              </EmptyState>
             </div>
           )}
           {filtered.map((r) => {
@@ -1622,28 +1653,27 @@ function UsuariosContent() {
               <div
                 key={r._uuid}
                 className={cn(
-                  'bg-card border border-border rounded-lg p-4',
+                  'rounded-xl border border-border bg-white p-4',
                   !r.activo && 'opacity-60',
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex min-w-0 items-center gap-3">
                     <UserAvatar nombre={r.nombre} rol={r.rol} />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-foreground text-sm truncate">{r.nombre}</p>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {r.id}
-                        {r.position ? ` · ${r.position}` : ''}
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="m-0 text-base font-semibold text-foreground">{r.nombre}</p>
+                        <RolePill value={r.rol} />
+                      </div>
+                      <p className="m-0 text-xs text-muted-foreground">
+                        <span className="font-mono">{r.id}</span>
+                        {r.position ? ` · ${r.position}` : ''} · {r.activo ? 'Activo' : 'Inactivo'}
                       </p>
                     </div>
                   </div>
                   {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2 items-center">
-                  <RolePill value={r.rol} />
-                  <StateDot active={r.activo} />
-                </div>
-                <div className="mt-2 text-xs">
+                <div className="mt-3 text-xs">
                   <span className="font-medium text-foreground">{r.correo}</span>
                   {r.telefono && <span className="ml-2 text-muted-foreground">{r.telefono}</span>}
                 </div>
@@ -1675,7 +1705,7 @@ function UsuariosContent() {
         </div>
 
         {/* Desktop table */}
-        <div className="hidden md:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+        <div className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 z-[35]">
@@ -1741,7 +1771,7 @@ function UsuariosContent() {
                     filterValue={colFilters['ultimoAcceso'] ?? null}
                     className="hidden lg:table-cell"
                   />
-                  <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                  <th className="border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase">
                     Acciones
                   </th>
                 </tr>
@@ -1750,15 +1780,22 @@ function UsuariosContent() {
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={10}>
-                      <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                        <p className="text-base font-semibold mb-1">Sin resultados</p>
-                        <p>No hay usuarios que coincidan con los filtros actuales.</p>
+                      <EmptyState icon={<Icon name="search" size={22} />} className="py-12">
+                        <p className="m-0 text-base font-semibold">Sin resultados</p>
+                        <p className="m-0">
+                          No hay usuarios que coincidan con los filtros actuales.
+                        </p>
                         {hasFilter && (
-                          <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            iconLeft={<Icon name="x" size={14} />}
+                            onClick={clearAll}
+                          >
                             Limpiar filtros
                           </Button>
                         )}
-                      </div>
+                      </EmptyState>
                     </td>
                   </tr>
                 )}
@@ -1768,43 +1805,51 @@ function UsuariosContent() {
                     <tr
                       key={r._uuid}
                       className={cn(
-                        'border-b border-border last:border-0 transition-colors duration-[120ms] hover:bg-muted/50',
+                        'border-b border-muted transition-colors duration-[120ms] last:border-0 hover:bg-background',
                         !r.activo && 'opacity-60',
                       )}
                     >
-                      <td className="px-4 py-3.5 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                      <td className="px-5 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
                         {r.id}
                       </td>
-                      <td className="px-4 py-3.5 text-sm font-semibold text-foreground whitespace-nowrap">
-                        {r.nombre}
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          <UserAvatar nombre={r.nombre} rol={r.rol} />
+                          <span className="text-sm font-semibold text-foreground">{r.nombre}</span>
+                          {r._uuid === currentUuid && (
+                            <span className="rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
+                              Tú
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm whitespace-nowrap text-muted-foreground">
                         {r.position || '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-foreground">{r.correo}</td>
-                      <td className="px-4 py-3.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-3 text-sm text-foreground">{r.correo}</td>
+                      <td className="px-5 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {r.telefono || '—'}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-5 py-3">
                         <RolePill value={r.rol} />
                       </td>
-                      <td className="px-4 py-3.5">
-                        <StateDot active={r.activo} />
+                      <td className="px-5 py-3">
+                        <StateBadge active={r.activo} />
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-muted-foreground tabular-nums hidden lg:table-cell">
+                      <td className="hidden px-5 py-3 text-sm text-muted-foreground tabular-nums lg:table-cell">
                         {fmtDate(r.ingreso)}
                       </td>
-                      <td className="px-4 py-3.5 hidden lg:table-cell">
+                      <td className="hidden px-5 py-3 lg:table-cell">
                         {ua ? (
                           <>
-                            <p className="text-xs text-foreground tabular-nums">{ua.abs}</p>
-                            <p className="text-xs text-muted-foreground">{ua.rel}</p>
+                            <p className="m-0 text-xs text-foreground tabular-nums">{ua.abs}</p>
+                            <p className="m-0 text-xs text-muted-foreground">{ua.rel}</p>
                           </>
                         ) : (
                           <span className="text-xs text-muted-foreground">Nunca</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-5 py-3 text-right">
                         {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
                       </td>
                     </tr>
@@ -1813,11 +1858,11 @@ function UsuariosContent() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between px-5 py-3.5 border-t border-border bg-muted text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-border px-5 py-3 text-sm text-muted-foreground">
             <span>
               {filtered.length === data.length
                 ? `${data.length} usuarios en total`
-                : `Mostrando ${filtered.length} de ${data.length}`}
+                : `Mostrando ${filtered.length} de ${data.length} usuarios`}
             </span>
             {hasFilter && (
               <Button
@@ -1832,199 +1877,179 @@ function UsuariosContent() {
           </div>
         </div>
       </div>
-      {/* end sticky section */}
 
       {/* Modals */}
-      {modal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-            onClick={() => modal.kind !== 'invited' && setModal(null)}
-          >
-            <div
-              className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {modal.kind === 'new' && (
-                <InviteForm
-                  existingIds={data.map((r) => r.id)}
-                  noColaborador={noColaborador}
-                  onCancel={() => setModal(null)}
-                  onSave={async (u) => {
-                    try {
-                      const result = await invite(u)
-                      setModal({
-                        kind: 'invited',
-                        email: result.email,
-                        invitationSent: result.invitationSent,
-                        detail: result.detail,
-                      })
-                      showToast(`${u.nombre} creado`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'edit' && (
-                <UsuarioForm
-                  title={`Editar ${modal.row.nombre}`}
-                  sub="Modifica los datos del usuario."
-                  initial={modal.row}
-                  isSelf={modal.row._uuid === getCurrentUserUuid()}
-                  noColaborador={noColaborador}
-                  onCancel={() => setModal(null)}
-                  now={now}
-                  onSave={async (u) => {
-                    try {
-                      await update(u)
-                      setModal(null)
-                      showToast(`${u.nombre} actualizado`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'rol' && (
-                <ChangeRoleForm
-                  row={modal.row}
-                  noColaborador={noColaborador}
-                  onCancel={() => setModal(null)}
-                  onSave={async (u) => {
-                    try {
-                      await update(u)
-                      setModal(null)
-                      showToast(`${u.nombre} ahora es ${u.rol}`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    }
-                  }}
-                />
-              )}
-              {modal.kind === 'invited' && (
-                <InvitationSent
-                  email={modal.email}
-                  invitationSent={modal.invitationSent}
-                  detail={modal.detail}
-                  onClose={() => setModal(null)}
-                />
-              )}
-              {modal.kind === 'deactivate' && (
-                <>
-                  <div className="px-6 py-5 border-b border-border shrink-0">
-                    <div className="flex items-center gap-3 mb-1">
-                      <span className="w-9 h-9 rounded-full bg-warning-100 flex items-center justify-center shrink-0">
-                        <Icon name="power" size={18} className="text-warning-700" />
-                      </span>
-                      <div>
-                        <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">
-                          Desactivar usuario
-                        </h2>
-                        <p className="text-sm text-muted-foreground">{modal.row.nombre}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="px-6 py-5 flex-1 space-y-4">
-                    <p className="text-sm text-foreground">
-                      ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
-                    </p>
-                    <div className="rounded-lg border border-border bg-muted p-4 space-y-2 text-sm text-muted-foreground">
-                      <p className="font-semibold text-foreground text-xs uppercase tracking-wide">
-                        ¿Qué significa desactivar un usuario?
-                      </p>
-                      <ul className="space-y-1.5 list-none">
-                        <li className="flex items-start gap-2">
-                          <Icon
-                            name="x-circle"
-                            size={14}
-                            className="text-destructive-500 mt-0.5 shrink-0"
-                          />
-                          No podrá iniciar sesión ni acceder a TerraCore.
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Icon
-                            name="database"
-                            size={14}
-                            className="text-muted-foreground/70 mt-0.5 shrink-0"
-                          />
-                          Sus datos e historial se conservan en el sistema.
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Icon
-                            name="rotate-ccw"
-                            size={14}
-                            className="text-success-600 mt-0.5 shrink-0"
-                          />
-                          Puedes reactivarlo en cualquier momento.
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="power" size={15} />}
-                      onClick={async () => {
-                        try {
-                          await update({ ...modal.row, activo: false })
-                          setModal(null)
-                          showToast(`${modal.row.nombre} desactivado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }}
-                    >
-                      Desactivar
-                    </Button>
-                  </div>
-                </>
-              )}
-              {modal.kind === 'delete' && (
-                <>
-                  <div className="px-6 py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                      Eliminar usuario
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Esta acción no se puede deshacer.
-                    </p>
-                  </div>
-                  <div className="px-6 py-5 flex-1">
-                    <p className="text-sm">
-                      ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> (
-                      {modal.row.correo}) del sistema? Perderá acceso inmediatamente.
-                    </p>
-                  </div>
-                  <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={15} />}
-                      onClick={async () => {
-                        try {
-                          await remove(modal.row._uuid)
-                          setModal(null)
-                          showToast(`${modal.row.nombre} eliminado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }}
-                    >
-                      Eliminar
-                    </Button>
-                  </div>
-                </>
-              )}
+      {modal?.kind === 'new' && (
+        <InviteForm
+          existingIds={data.map((r) => r.id)}
+          noColaborador={noColaborador}
+          onCancel={() => setModal(null)}
+          onSave={async (u) => {
+            try {
+              const result = await invite(u)
+              setModal({
+                kind: 'invited',
+                email: result.email,
+                invitationSent: result.invitationSent,
+                detail: result.detail,
+              })
+              showToast(`${u.nombre} creado`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
+      )}
+      {modal?.kind === 'edit' && (
+        <UsuarioForm
+          title={`Editar ${modal.row.nombre}`}
+          sub="Modifica los datos del usuario."
+          initial={modal.row}
+          isSelf={modal.row._uuid === getCurrentUserUuid()}
+          noColaborador={noColaborador}
+          onCancel={() => setModal(null)}
+          now={now}
+          onSave={async (u) => {
+            try {
+              await update(u)
+              setModal(null)
+              showToast(`${u.nombre} actualizado`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
+      )}
+      {modal?.kind === 'rol' && (
+        <ChangeRoleForm
+          row={modal.row}
+          noColaborador={noColaborador}
+          onCancel={() => setModal(null)}
+          onSave={async (u) => {
+            try {
+              await update(u)
+              setModal(null)
+              showToast(`${u.nombre} ahora es ${u.rol}`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
+      )}
+      {modal?.kind === 'invited' && (
+        <InvitationSent
+          email={modal.email}
+          invitationSent={modal.invitationSent}
+          detail={modal.detail}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === 'deactivate' && (
+        <ModalFrame
+          icon={<Icon name="power" size={20} />}
+          iconTone="danger"
+          title="Desactivar usuario"
+          subtitle={modal.row.nombre}
+          mobile="dialog"
+          size="sm"
+          onClose={() => setModal(null)}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="x" size={15} />}
+                onClick={() => setModal(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                className={DANGER_SOLID}
+                iconLeft={<Icon name="power" size={15} />}
+                onClick={async () => {
+                  try {
+                    await update({ ...modal.row, activo: false })
+                    setModal(null)
+                    showToast(`${modal.row.nombre} desactivado`)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}
+              >
+                Desactivar
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3.5">
+            <p className="m-0 text-md leading-normal text-foreground">
+              ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
+            </p>
+            <div className="space-y-2 rounded-xl bg-background px-3.5 py-3 text-xs text-muted-foreground">
+              <p className="m-0 font-semibold text-foreground">
+                ¿Qué significa desactivar un usuario?
+              </p>
+              <ul className="m-0 list-none space-y-1.5 p-0">
+                <li className="flex items-start gap-2">
+                  <Icon name="x-circle" size={14} className="mt-0.5 shrink-0 text-destructive" />
+                  No podrá iniciar sesión ni acceder a TerraCore.
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="database" size={14} className="mt-0.5 shrink-0" />
+                  Sus datos e historial se conservan en el sistema.
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="rotate-ccw" size={14} className="mt-0.5 shrink-0 text-success" />
+                  Puedes reactivarlo en cualquier momento.
+                </li>
+              </ul>
             </div>
-          </div>,
-          document.body,
-        )}
+          </div>
+        </ModalFrame>
+      )}
+      {modal?.kind === 'delete' && (
+        <ModalFrame
+          icon={<Icon name="trash-2" size={20} />}
+          iconTone="danger"
+          title="Eliminar usuario"
+          subtitle="Esta acción no se puede deshacer."
+          mobile="dialog"
+          size="sm"
+          onClose={() => setModal(null)}
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="x" size={15} />}
+                onClick={() => setModal(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                className={DANGER_SOLID}
+                iconLeft={<Icon name="trash-2" size={15} />}
+                onClick={async () => {
+                  try {
+                    await remove(modal.row._uuid)
+                    setModal(null)
+                    showToast(`${modal.row.nombre} eliminado`)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}
+              >
+                Eliminar
+              </Button>
+            </>
+          }
+        >
+          <p className="m-0 text-md leading-normal text-foreground">
+            ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo})
+            del sistema? Perderá acceso inmediatamente.
+          </p>
+        </ModalFrame>
+      )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}

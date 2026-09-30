@@ -53,11 +53,11 @@ function TenantInactiveDialog() {
         aria-modal="true"
         aria-labelledby="tenant-inactive-title"
         aria-describedby="tenant-inactive-desc"
-        className="fixed inset-0 z-[400] flex items-center justify-center bg-background/95 backdrop-blur-sm p-4"
+        className="fixed inset-0 z-[400] flex items-center justify-center overflow-y-auto bg-background/95 backdrop-blur-sm md:p-4"
       >
-        <div className="text-center max-w-[420px] px-6">
-          <div className="w-16 h-16 rounded-full bg-destructive-50 flex items-center justify-center mx-auto mb-4">
-            <Icon name="lock" size={28} className="text-destructive-900" />
+        <div className="w-full max-w-[420px] bg-white p-6 text-center max-md:min-h-full max-md:max-w-none max-md:px-6 max-md:pt-16 md:rounded-[20px] md:border md:border-border md:p-8 md:shadow-[0_12px_32px_rgba(13,42,31,0.08)]">
+          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-destructive-100">
+            <Icon name="lock" size={26} className="text-destructive-900" />
           </div>
           <h2 id="tenant-inactive-title" className="text-xl font-bold text-foreground mb-2">
             Tu cuenta está inactiva
@@ -76,6 +76,7 @@ function TenantInactiveDialog() {
                 variant="primary"
                 size="lg"
                 fullWidth
+                className="h-12 rounded-xl"
                 iconLeft={<Icon name="key-round" size={16} />}
                 onClick={() => setActivating(true)}
               >
@@ -84,7 +85,7 @@ function TenantInactiveDialog() {
             )}
             <a
               href={SUPPORT_MAILTO}
-              className="inline-flex items-center justify-center gap-2 w-full h-11 px-[18px] text-md font-medium rounded-md bg-white text-foreground border border-border cursor-pointer transition-colors duration-[120ms] hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+              className="inline-flex items-center justify-center gap-2 w-full h-12 px-5 text-base font-semibold rounded-xl bg-white text-foreground border border-border cursor-pointer transition-colors duration-[120ms] hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               <Icon name="mail" size={16} />
               Escribir al equipo
@@ -93,6 +94,7 @@ function TenantInactiveDialog() {
               variant="ghost"
               size="lg"
               fullWidth
+              className="h-12 rounded-xl"
               loading={loggingOut}
               iconLeft={<Icon name="log-out" size={16} />}
               onClick={handleLogout}

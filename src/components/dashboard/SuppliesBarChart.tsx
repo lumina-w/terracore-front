@@ -49,25 +49,25 @@ interface RawBatch {
 }
 
 const BAR_COLORS = [
-  '#059669',
-  '#2563EB',
-  '#D97706',
-  '#7C3AED',
-  '#DC2626',
-  '#0891B2',
-  '#65A30D',
-  '#DB2777',
-  '#EA580C',
-  '#4F46E5',
-  '#0D9488',
-  '#B45309',
+  '#1b4332',
+  '#d97706',
+  '#5c9a78',
+  '#0891b2',
+  '#7c3aed',
+  '#b36110',
+  '#285a44',
+  '#be185d',
+  '#1d4ed8',
+  '#8fbfa5',
+  '#374151',
+  '#65a30d',
 ]
 
 function SkeletonChart() {
   return (
-    <div className="px-4 py-4 flex items-end gap-2" style={{ height: 300 }}>
+    <div className="flex items-end gap-2 px-5 py-4" style={{ height: 300 }}>
       {[80, 120, 60, 140, 90, 110].map((h, i) => (
-        <div key={i} className="flex-1 bg-muted animate-pulse rounded-t" style={{ height: h }} />
+        <div key={i} className="flex-1 animate-pulse rounded-t-lg bg-muted" style={{ height: h }} />
       ))}
     </div>
   )
@@ -84,32 +84,13 @@ function BarTooltip({
   const entry = payload[0]
   const unit = entry.payload.unit
   return (
-    <div
-      style={{
-        background: '#0F3D2A',
-        borderRadius: 8,
-        padding: '8px 12px 10px',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
-        fontFamily: 'var(--font-sans)',
-      }}
-    >
-      <p
-        style={{
-          fontSize: 10,
-          fontWeight: 600,
-          color: 'rgba(255,255,255,0.55)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          marginBottom: 4,
-        }}
-      >
+    <div className="rounded-lg bg-foreground px-3 pt-2 pb-2.5 shadow-lg">
+      <p className="mb-1 text-2xs font-semibold tracking-[0.06em] text-white/55 uppercase">
         {entry.payload.label.charAt(0).toUpperCase() + entry.payload.label.slice(1)}
       </p>
-      <p style={{ fontSize: 15, fontWeight: 700, color: '#fff', margin: 0 }}>
+      <p className="m-0 text-base font-bold text-white">
         {entry.value?.toLocaleString()}{' '}
-        <span style={{ fontSize: 11, fontWeight: 400, color: 'rgba(255,255,255,0.7)' }}>
-          {unit ?? 'unidades'}
-        </span>
+        <span className="text-2xs font-normal text-white/70">{unit ?? 'unidades'}</span>
       </p>
     </div>
   )
@@ -216,11 +197,11 @@ export function SuppliesBarChart() {
             type="button"
             onClick={() => setOpen((v) => !v)}
             className={cn(
-              'h-[30px] pl-3 pr-7 rounded-full border text-xs font-semibold cursor-pointer',
+              'h-8 pl-3.5 pr-7 rounded-full border text-sm font-medium cursor-pointer',
               'focus:outline-none transition-[border-color,box-shadow] duration-[120ms]',
               open
-                ? 'bg-primary-100 border-primary text-primary-800'
-                : 'bg-card border-border text-muted-foreground hover:border-border/80',
+                ? 'bg-primary border-primary text-white'
+                : 'bg-white border-border text-foreground hover:bg-muted',
             )}
           >
             {selectedLote === 'todos'
@@ -231,12 +212,12 @@ export function SuppliesBarChart() {
             size={11}
             className={cn(
               'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]',
-              open ? 'rotate-180 text-primary-700' : 'text-muted-foreground',
+              open ? 'rotate-180 text-white' : 'text-muted-foreground',
             )}
           />
 
           {open && (
-            <div className="absolute top-full right-0 mt-1.5 z-40 w-64 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+            <div className="absolute top-full right-0 mt-1.5 z-40 w-64 bg-white border border-border rounded-xl shadow-lg overflow-hidden">
               <div className="p-2 border-b border-border">
                 <div className="relative">
                   <Search
@@ -249,7 +230,7 @@ export function SuppliesBarChart() {
                     placeholder="Buscar lote…"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-[28px] pl-7 pr-2.5 rounded-md border border-border bg-muted/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]"
+                    className="w-full h-8 pl-7 pr-2.5 rounded-lg border border-border bg-muted/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]"
                   />
                 </div>
               </div>
@@ -338,20 +319,23 @@ export function SuppliesBarChart() {
         </div>
       ) : (
         <>
-          <div className="flex-1 px-4 pt-2">
+          <div className="flex-1 px-5 pt-2">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
+                <CartesianGrid stroke="var(--color-muted)" vertical={false} />
                 <XAxis dataKey="label" tick={false} axisLine={false} tickLine={false} />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#5A615C', dx: 4 }}
+                  tick={{ fontSize: 11, fill: 'var(--color-muted-foreground)', dx: 4 }}
                   axisLine={false}
                   tickLine={false}
                   width={72}
                   tickFormatter={(v: number) => v.toLocaleString('es-CO')}
                 />
-                <Tooltip content={<BarTooltip />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
-                <Bar dataKey="quantity" radius={[4, 4, 0, 0]}>
+                <Tooltip
+                  content={<BarTooltip />}
+                  cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
+                />
+                <Bar dataKey="quantity" radius={[8, 8, 3, 3]}>
                   {chartData.map((_, i) => (
                     <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
                   ))}
@@ -360,14 +344,14 @@ export function SuppliesBarChart() {
             </ResponsiveContainer>
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pb-3 justify-center">
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pb-4 justify-center">
             {chartData.map((entry, i) => (
               <div
                 key={entry.label}
-                className="flex items-center gap-1.5 text-xs text-foreground/75"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  className="size-2.5 shrink-0 rounded-[3px]"
                   style={{ background: BAR_COLORS[i % BAR_COLORS.length] }}
                 />
                 {entry.label.charAt(0).toUpperCase() + entry.label.slice(1)}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { SectionCard } from '@/components/molecules/section-card'
 import { CardForm } from './CardForm'
 import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
@@ -15,21 +17,27 @@ interface Props {
 function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-120 md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-          <h2 className="text-base font-semibold text-foreground">Método de pago</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
+      <div className="bg-card shadow-xl w-full h-full md:rounded-2xl md:max-w-[440px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
+              <Icon name="credit-card" size={20} />
+            </span>
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-lg font-bold text-foreground">Método de pago</h2>
+              <span className="text-xs text-muted-foreground">
+                Cobro mensual en pesos colombianos.
+              </span>
+            </div>
+          </div>
+          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
             <Icon name="x" size={18} />
-          </button>
+          </IconButton>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <CardForm
@@ -58,62 +66,73 @@ export function PaymentMethodSection({ status, onChange }: Props) {
   const [showRemoveModal, setShowRemoveModal] = useState(false)
 
   return (
-    <section className="bg-card border border-border rounded-xl p-5 space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">Método de pago</h2>
-      {status.has_payment_method ? (
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center">
-              <Icon name="credit-card" size={16} className="text-muted-foreground" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {status.last_four ? `•••• •••• •••• ${status.last_four}` : 'Tarjeta guardada'}
-              </p>
-              {status.card_brand && (
-                <p className="text-xs text-muted-foreground capitalize">
-                  {status.card_brand.toLowerCase()}
+    <SectionCard title="Método de pago">
+      <div className="p-5">
+        {status.has_payment_method ? (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-[52px] shrink-0 items-center justify-center rounded-[7px] bg-primary-900 text-2xs font-bold uppercase tracking-[0.06em] text-white">
+                {status.card_brand ?? <Icon name="credit-card" size={16} />}
+              </span>
+              <div>
+                <p className="text-md font-semibold text-foreground">
+                  {status.last_four ? `•••• •••• •••• ${status.last_four}` : 'Tarjeta guardada'}
                 </p>
-              )}
+                {status.card_brand && (
+                  <p className="text-xs text-muted-foreground capitalize">
+                    {status.card_brand.toLowerCase()}
+                  </p>
+                )}
+              </div>
             </div>
+            {isAdmin ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  iconLeft={<Icon name="refresh-cw" size={14} />}
+                  onClick={() => setShowCardModal(true)}
+                >
+                  Actualizar tarjeta
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  iconLeft={<Icon name="trash-2" size={14} />}
+                  onClick={() => setShowRemoveModal(true)}
+                >
+                  Quitar
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground text-right max-w-40">
+                Solo un administrador puede actualizar la tarjeta.
+              </p>
+            )}
           </div>
-          {isAdmin ? (
-            <div className="flex items-center gap-2 shrink-0">
-              <Button variant="secondary" size="md" onClick={() => setShowCardModal(true)}>
-                Actualizar tarjeta
-              </Button>
-              <Button variant="danger" size="md" onClick={() => setShowRemoveModal(true)}>
-                Quitar
-              </Button>
+        ) : (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border-strong p-4">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Icon name="credit-card" size={16} className="shrink-0" />
+              No tienes un método de pago registrado.
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground text-right max-w-40">
-              Solo un administrador puede actualizar la tarjeta.
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-            <Icon name="triangle-alert" size={14} className="shrink-0" />
-            No tienes un método de pago registrado.
+            {isAdmin ? (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => setShowCardModal(true)}
+                iconLeft={<Icon name="plus" size={16} />}
+              >
+                Agregar tarjeta
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Solo un administrador puede agregar un método de pago.
+              </p>
+            )}
           </div>
-          {isAdmin ? (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => setShowCardModal(true)}
-              iconLeft={<Icon name="plus" size={15} />}
-            >
-              Agregar tarjeta
-            </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Solo un administrador puede agregar un método de pago.
-            </p>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {showCardModal && isAdmin && (
         <CardModal
@@ -133,6 +152,6 @@ export function PaymentMethodSection({ status, onChange }: Props) {
           }}
         />
       )}
-    </section>
+    </SectionCard>
   )
 }

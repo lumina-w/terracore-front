@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { TextAction } from '@/components/ui/text-action'
+import { SummaryCard } from '@/components/molecules/summary-card'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
@@ -27,6 +29,14 @@ const SALUD_LABEL: Record<string, string> = {
   fallecido: 'Fallecido',
 }
 
+const SALUD_DOT: Record<(typeof SALUDES)[number], string> = {
+  sano: 'bg-success',
+  enfermo: 'bg-destructive',
+  en_tratamiento: 'bg-warning-dot',
+  cuarentena: 'bg-info',
+  fallecido: 'bg-muted-foreground',
+}
+
 interface StatsResponse {
   total: number
   by_type: Record<string, number>
@@ -40,91 +50,54 @@ function daysUntil(iso: string): number {
   return Math.round((d.getTime() - now.getTime()) / 86400000)
 }
 
-function Chip({
-  label,
-  value,
-  valueColor,
-  bg,
-}: {
-  label: string
-  value: React.ReactNode
-  valueColor?: string
-  bg?: string
-}) {
+function SummarySkeleton() {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-black/10',
-        bg ?? 'bg-white/50',
-      )}
-    >
-      <span className="text-foreground/60">{label}</span>
-      <span className={cn('font-semibold tabular-nums text-foreground', valueColor)}>{value}</span>
-    </span>
-  )
-}
-
-function SummaryCard({
-  headline,
-  description,
-  bg,
-  border,
-  headlineColor,
-  descColor,
-  dividerColor,
-  open,
-  children,
-}: {
-  headline: React.ReactNode
-  description: string
-  bg: string
-  border: string
-  headlineColor: string
-  descColor: string
-  dividerColor: string
-  open: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <div className={cn('rounded-lg border px-4 py-3.5', bg, border)}>
-      <p className={cn('text-3xl font-bold leading-none tabular-nums', headlineColor)}>
-        {headline}
-      </p>
-      <p className={cn('text-sm font-semibold mt-1', descColor)}>{description}</p>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-in-out',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className={cn('pt-2.5 mt-2.5 border-t flex flex-wrap gap-1.5', dividerColor)}>
-            {children}
-          </div>
-        </div>
+    <div className="flex animate-pulse flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]">
+      <div className="h-3.5 w-28 rounded bg-muted" />
+      <div className="h-[30px] w-14 rounded bg-muted" />
+      <div className="flex flex-wrap gap-1.5">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-5 w-16 rounded-pill bg-muted" />
+        ))}
       </div>
     </div>
   )
 }
 
-function SkeletonCard({ bg, border, rowCls }: { bg: string; border: string; rowCls: string }) {
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs italic text-muted-foreground">{children}</span>
+}
+
+function MobileTile({
+  value,
+  label,
+  tone,
+}: {
+  value: React.ReactNode
+  label: string
+  tone?: 'error' | 'accent'
+}) {
   return (
     <div
       className={cn(
-        'rounded-lg border px-4 py-3.5 flex flex-col gap-2.5 animate-pulse',
-        bg,
-        border,
+        'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5',
+        tone === 'accent' ? 'border-accent-100 bg-accent-50' : 'border-border bg-white',
       )}
     >
-      <div>
-        <div className={cn('h-8 w-10 rounded mb-1.5', rowCls)} />
-        <div className={cn('h-3.5 w-28 rounded', rowCls)} />
-      </div>
-      <div className="pt-2.5 border-t border-black/10 flex flex-wrap gap-1.5">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className={cn('h-5 w-16 rounded-full', rowCls)} />
-        ))}
-      </div>
+      <span
+        className={cn(
+          'text-xl font-bold tabular-nums',
+          tone === 'error' && 'text-destructive-900',
+          tone === 'accent' && 'text-accent-900',
+        )}
+      >
+        {value}
+      </span>
+      <span
+        className={cn('text-2xs', tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground')}
+      >
+        {label}
+      </span>
     </div>
   )
 }
@@ -203,103 +176,133 @@ export function AnimalsSummaryCards({
     return d >= 0 && d < 5
   })
 
+  const healthSegments = SALUDES.filter((s) => (stats?.by_health[s] ?? 0) > 0)
+  const withAlerts =
+    (stats?.by_health.enfermo ?? 0) +
+    (stats?.by_health.en_tratamiento ?? 0) +
+    (stats?.by_health.cuarentena ?? 0)
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
-        <button
-          type="button"
+      {/* Mobile: three compact tiles */}
+      <div className="grid grid-cols-3 gap-2 md:hidden">
+        <MobileTile value={isLoading ? '…' : total} label="Total" />
+        <MobileTile value={isLoading ? '…' : withAlerts} label="Con alertas" tone="error" />
+        <MobileTile value={vacLoading ? '…' : upcoming.length} label="Refuerzos" tone="accent" />
+      </div>
+
+      {/* Desktop: full summary cards */}
+      <div className="flex justify-end max-md:hidden">
+        <TextAction
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors duration-120ms cursor-pointer"
+          icon={
+            <Icon
+              name="chevron-down"
+              size={13}
+              className={cn('transition-transform duration-200', open && 'rotate-180')}
+            />
+          }
+          className="text-xs"
         >
           {open ? 'Colapsar resumen' : 'Ver resumen'}
-          <Icon
-            name="chevron-down"
-            size={13}
-            className={cn('transition-transform duration-200', open && 'rotate-180')}
-          />
-        </button>
+        </TextAction>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Por tipo */}
+      <div className="grid grid-cols-1 gap-4 max-md:hidden md:grid-cols-3">
+        {/* Card 1: total + por tipo */}
         {isLoading ? (
-          <SkeletonCard
-            bg="bg-success-100"
-            border="border-success-300"
-            rowCls="bg-success-300/50"
-          />
+          <SummarySkeleton />
         ) : (
           <SummaryCard
-            headline={total}
-            description="Total de animales"
-            bg="bg-success-100"
-            border="border-success-300"
-            headlineColor="text-success-foreground"
-            descColor="text-success-foreground"
-            dividerColor="border-success-300"
-            open={open}
+            label="Total de animales"
+            icon={<Icon name="beef" size={18} />}
+            value={total}
           >
+            {open &&
+              (total === 0 ? (
+                <EmptyNote>No hay animales registrados</EmptyNote>
+              ) : (
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  {TIPOS.filter((t) => (stats?.by_type[t] ?? 0) > 0).map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-pill bg-muted px-[9px] py-[3px] text-muted-foreground"
+                    >
+                      {TIPOS_LABEL[t]}{' '}
+                      <strong className="font-semibold text-foreground">{stats!.by_type[t]}</strong>
+                    </span>
+                  ))}
+                </div>
+              ))}
+          </SummaryCard>
+        )}
+
+        {/* Card 2: por salud */}
+        {isLoading ? (
+          <SummarySkeleton />
+        ) : (
+          <SummaryCard label="Estado de salud" icon={<Icon name="activity" size={18} />}>
             {total === 0 ? (
-              <span className="text-xs italic text-foreground/50">No hay animales registrados</span>
+              <EmptyNote>No hay animales registrados</EmptyNote>
             ) : (
-              TIPOS.filter((t) => (stats?.by_type[t] ?? 0) > 0).map((t) => (
-                <Chip key={t} label={TIPOS_LABEL[t]} value={stats!.by_type[t]} />
-              ))
+              open && (
+                <>
+                  <div
+                    className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
+                    role="img"
+                    aria-label="Distribución por estado de salud"
+                  >
+                    {healthSegments.map((s) => (
+                      <span
+                        key={s}
+                        className={SALUD_DOT[s]}
+                        style={{ flex: stats!.by_health[s] }}
+                      />
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                    {healthSegments.map((s) => (
+                      <span key={s} className="flex items-center gap-1.5">
+                        <span className={cn('size-2 rounded-pill', SALUD_DOT[s])} />
+                        {SALUD_LABEL[s]}
+                        <strong className="ml-auto font-semibold text-foreground">
+                          {stats!.by_health[s]}
+                        </strong>
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )
             )}
           </SummaryCard>
         )}
 
-        {/* Card 2: Por salud */}
-        {isLoading ? (
-          <SkeletonCard bg="bg-blue-100" border="border-blue-300" rowCls="bg-blue-300/50" />
-        ) : (
-          <SummaryCard
-            headline={total}
-            description="Por estado de salud"
-            bg="bg-blue-100"
-            border="border-blue-300"
-            headlineColor="text-blue-700"
-            descColor="text-blue-700"
-            dividerColor="border-blue-300"
-            open={open}
-          >
-            {total === 0 ? (
-              <span className="text-xs italic text-foreground/50">No hay animales registrados</span>
-            ) : (
-              SALUDES.filter((s) => (stats?.by_health[s] ?? 0) > 0).map((s) => (
-                <Chip key={s} label={SALUD_LABEL[s]} value={stats!.by_health[s]} />
-              ))
-            )}
-          </SummaryCard>
-        )}
-
-        {/* Card 3: Vacunas */}
+        {/* Card 3: refuerzos de vacunas */}
         {vacLoading ? (
-          <SkeletonCard bg="bg-orange-100" border="border-orange-300" rowCls="bg-orange-300/50" />
+          <SummarySkeleton />
         ) : (
           <SummaryCard
-            headline={upcoming.length}
-            description="Próximos a refuerzo (30 días)"
-            bg="bg-orange-100"
-            border="border-orange-300"
-            headlineColor="text-orange-700"
-            descColor="text-orange-700"
-            dividerColor="border-orange-300"
-            open={open}
+            tone="accent"
+            label="Refuerzos próximos 30 días"
+            icon={<Icon name="syringe" size={18} />}
+            value={upcoming.length}
           >
-            {vaccines.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">No hay vacunas registradas</span>
-            ) : upcoming.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin refuerzos próximos</span>
-            ) : (
-              <>
-                <Chip label="Próximos 30 días" value={upcoming.length} />
-                <Chip
-                  label="Críticos <5 días"
-                  value={critical.length}
-                  valueColor={critical.length > 0 ? 'text-red-600' : undefined}
-                />
-              </>
-            )}
+            {open &&
+              (vaccines.length === 0 ? (
+                <EmptyNote>No hay vacunas registradas</EmptyNote>
+              ) : upcoming.length === 0 ? (
+                <EmptyNote>Sin refuerzos próximos</EmptyNote>
+              ) : (
+                <span
+                  className={cn(
+                    'flex items-center gap-1.5 text-xs font-semibold',
+                    critical.length > 0 ? 'text-accent-800' : 'text-muted-foreground',
+                  )}
+                >
+                  <Icon name="circle-alert" size={14} />
+                  {critical.length} {critical.length === 1 ? 'crítico' : 'críticos'} en menos de 5
+                  días
+                </span>
+              ))}
           </SummaryCard>
         )}
       </div>

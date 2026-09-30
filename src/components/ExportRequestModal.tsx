@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { X, FileDown, CheckCircle2 } from 'lucide-react'
+import { Check, X, FileDown, CheckCircle2, Send } from 'lucide-react'
 import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 
 // One entry per module `backend/exports/views.py` accepts in `_VALID_MODULES`.
 const MODULE_LABEL: Record<string, string> = {
@@ -40,75 +41,77 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-black/40"
+      className="fixed inset-0 z-[500] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
       onClick={(e) => {
         if (!busy && e.target === e.currentTarget) onClose()
       }}
     >
-      <div
-        className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm
-                      flex flex-col animate-in fade-in zoom-in-95 duration-150"
-      >
-        {/* Header */}
-        <div className="flex items-start gap-3 px-5 py-4 border-b border-border">
-          <div
-            className="w-9 h-9 rounded-xl bg-cyan-100 dark:bg-cyan-500/20 flex items-center
-                          justify-center shrink-0"
-          >
-            <FileDown size={18} className="text-cyan-600 dark:text-cyan-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-foreground leading-snug">
+      <div className="flex w-full max-w-[400px] flex-col gap-3.5 rounded-2xl border border-border bg-card p-6 shadow-xl animate-tc-fade-up">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-600">
+            <FileDown size={18} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-base font-bold leading-snug text-foreground">
               Solicitud de exportación
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground">
               {MODULE_LABEL[module] ?? module} · {rowCount} registros
             </p>
           </div>
           {!busy && (
-            <button
-              onClick={onClose}
-              className="w-7 h-7 rounded-md flex items-center justify-center shrink-0
-                         text-muted-foreground hover:bg-muted hover:text-foreground
-                         transition-colors cursor-pointer"
-            >
+            <IconButton variant="ghost" size="sm" aria-label="Cerrar" onClick={onClose}>
               <X size={16} />
-            </button>
+            </IconButton>
           )}
         </div>
 
-        {/* Body */}
-        <div className="px-5 py-5">
-          {done ? (
-            <div className="flex flex-col items-center gap-3 py-3 text-center">
-              <CheckCircle2 size={36} className="text-green-500" />
-              <p className="text-sm font-semibold text-foreground">Solicitud enviada</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+        {done ? (
+          <>
+            <div className="flex flex-col items-center gap-2.5 py-2 text-center">
+              <CheckCircle2 size={36} className="text-success" />
+              <p className="text-md font-semibold text-foreground">Solicitud enviada</p>
+              <p className="text-xs leading-normal text-muted-foreground">
                 El administrador recibirá una notificación para aprobar la exportación.
               </p>
             </div>
-          ) : (
-            <>
-              <p className="text-sm text-foreground leading-relaxed mb-4">
-                Necesitas aprobación de un administrador para exportar estos datos. Se enviará una
-                solicitud que un administrador podrá aprobar o rechazar.
+            <Button variant="primary" iconLeft={<Check size={16} />} onClick={onClose}>
+              Listo
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-md leading-normal text-foreground">
+              Necesitas aprobación de un administrador para exportar estos datos. Se enviará una
+              solicitud que un administrador podrá aprobar o rechazar.
+            </p>
+            {error && (
+              <p className="rounded-lg bg-destructive-100 px-3 py-2 text-xs text-destructive-900">
+                {error}
               </p>
-              {error && (
-                <p className="text-xs text-destructive mb-3 bg-destructive/10 rounded-lg px-3 py-2">
-                  {error}
-                </p>
-              )}
-              <div className="flex gap-2 justify-end">
-                <Button variant="secondary" size="md" onClick={onClose} disabled={busy}>
-                  Cancelar
-                </Button>
-                <Button variant="primary" size="md" onClick={handleRequest} loading={busy}>
-                  Solicitar exportación
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="md"
+                iconLeft={<X size={16} />}
+                onClick={onClose}
+                disabled={busy}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                iconLeft={<Send size={16} />}
+                onClick={handleRequest}
+                loading={busy}
+              >
+                Solicitar exportación
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

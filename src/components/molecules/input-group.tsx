@@ -1,6 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
 import { Label } from '@/components/ui/label'
+import { CircleAlert } from 'lucide-react'
 import type { InputProps } from '@/components/ui/input'
 
 type InputGroupProps = {
@@ -11,7 +12,7 @@ type InputGroupProps = {
   helper?: React.ReactNode
   error?: React.ReactNode
   hint?: React.ReactNode
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'lg'
   children: React.ReactElement<InputProps>
   className?: string
 }
@@ -41,9 +42,15 @@ export function InputGroup({
   } as Partial<InputProps>)
 
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
+    <div className={cn('flex flex-col gap-1.5', className)}>
       <div className="flex items-center justify-between">
-        <Label htmlFor={fieldId} required={required} optional={optional}>
+        <Label
+          htmlFor={fieldId}
+          required={required}
+          optional={optional}
+          size={size === 'sm' ? 'sm' : 'md'}
+          className="mb-0"
+        >
           {label}
         </Label>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -54,9 +61,12 @@ export function InputGroup({
           id={helpId}
           className={cn(
             'text-xs',
-            hasError ? 'font-medium text-destructive-900' : 'text-muted-foreground',
+            hasError
+              ? 'flex items-center gap-1.5 font-medium text-destructive-900'
+              : 'text-muted-foreground',
           )}
         >
+          {hasError && <CircleAlert size={14} strokeWidth={1.75} aria-hidden />}
           {hasError ? error : helper}
         </p>
       )}

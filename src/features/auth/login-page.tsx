@@ -1,22 +1,38 @@
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Beef,
   Check,
   CheckCircle2,
-  Eye,
-  EyeOff,
+  Cloud,
+  FileText,
+  KeyRound,
+  LifeBuoy,
+  Lock,
+  LogIn,
+  Mail,
   MailCheck,
+  Package,
+  RotateCw,
+  ShieldCheck,
+  Sprout,
   UserCheck,
-  X,
+  UserPlus,
+  WifiOff,
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { cn } from '@/lib/utils'
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
+import { Notice } from '@/components/molecules/notice'
+import { Segment, Segmented } from '@/components/molecules/segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { TextAction } from '@/components/ui/text-action'
+import { AUTH_INPUT_CLASS, PasswordToggle, PwRule } from '@/features/auth/password-parts'
 import { useAuth } from '@/context/auth-context'
 import {
   AuthError,
@@ -29,19 +45,6 @@ import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/pa
 import { apiErrorMessage } from '@/lib/apiError'
 
 // ────────────────────────────────────────────────────────────────────
-
-function useLiveClock() {
-  const fmt = () => {
-    const n = new Date()
-    return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`
-  }
-  const [time, setTime] = useState(fmt)
-  useEffect(() => {
-    const id = setInterval(() => setTime(fmt()), 30000)
-    return () => clearInterval(id)
-  }, [])
-  return time
-}
 
 function GoogleIcon() {
   return (
@@ -66,13 +69,15 @@ function GoogleIcon() {
   )
 }
 
+const TERMS_LINK = 'font-semibold text-primary underline-offset-2 hover:underline'
+
 const TermsLabel = () => (
   <>
     Acepto los{' '}
     <a
       target="_blank"
       href="https://terracoreapp.co/terminos/"
-      className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
+      className={TERMS_LINK}
       onClick={(e) => e.stopPropagation()}
     >
       Términos
@@ -81,7 +86,7 @@ const TermsLabel = () => (
     <a
       target="_blank"
       href="https://terracoreapp.co/privacidad/"
-      className="inline-block text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150"
+      className={TERMS_LINK}
       onClick={(e) => e.stopPropagation()}
     >
       Política de privacidad
@@ -91,35 +96,34 @@ const TermsLabel = () => (
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-[10px] border border-destructive/30 bg-destructive/[0.12] px-3.5 py-3 text-sm text-[#EF9A9A] mb-3.5">
-      <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
-      <span>{message}</span>
-    </div>
+    <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />} className="mb-3.5">
+      {message}
+    </Notice>
   )
 }
 
 function InactiveAccountBanner() {
   return (
-    <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-500/30 bg-amber-500/[0.12] px-3.5 py-3 text-sm text-amber-300 mb-3.5">
-      <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0 shrink-0" />
-      <span>
-        Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de tu
-        organización para que lo reactive.
-      </span>
-    </div>
+    <Notice tone="warning" icon={<AlertCircle size={16} className="shrink-0" />} className="mb-3.5">
+      Tu usuario ha sido <strong>desactivado</strong>. Contacta al administrador de tu organización
+      para que lo reactive.
+    </Notice>
   )
 }
 
 function SuccessBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-[10px] border border-success/30 bg-success-100/[0.15] px-3.5 py-3 text-sm text-success-300 mb-3.5">
-      <CheckCircle2 size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
-      <span>{message}</span>
-    </div>
+    <Notice
+      tone="success"
+      icon={<CheckCircle2 size={16} className="shrink-0" />}
+      className="mb-3.5"
+    >
+      {message}
+    </Notice>
   )
 }
 
-function DarkField({
+function AuthField({
   label,
   children,
   required = true,
@@ -130,9 +134,9 @@ function DarkField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[12.5px] font-medium text-background/90">
+      <label className="text-sm font-semibold text-foreground">
         {label}
-        {required && <span className="text-accent-400 ml-0.5">*</span>}
+        {required && <span className="text-accent ml-0.5">*</span>}
       </label>
       {children}
     </div>
@@ -144,29 +148,16 @@ function DarkField({
 // The landing has no /soporte/ page to point at.
 const SUPPORT_URL = 'https://wa.me/573108283088'
 
-const DARK_INPUT =
-  'h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background ' +
-  'placeholder:text-background/30 text-[14.5px] group-hover:border-white/[0.18] ' +
-  'focus:border-accent/65 focus:ring-accent/[0.12]'
+const AUTH_SUBMIT = 'mt-1 rounded-[10px] max-md:min-h-[52px] max-md:rounded-[14px] max-md:text-md'
 
-const SSO_BTN =
-  'h-[46px] rounded-[11px] border border-white/10 bg-white/[0.03] text-background ' +
-  'inline-flex items-center justify-center gap-2.5 text-[13.5px] font-medium ' +
-  'hover:bg-white/[0.07] hover:border-white/[0.18] transition-all duration-200 ' +
-  'cursor-pointer active:scale-[0.98]'
-
-const SUBMIT_BTN =
-  'mt-1 h-[50px] rounded-xl bg-[linear-gradient(180deg,#ffffff_0%,#f0e9da_100%)] ' +
-  'text-foreground border-0 shadow-[0_8px_22px_rgba(0,0,0,0.2),inset_0_-1px_0_rgba(0,0,0,0.08)] ' +
-  'hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(0,0,0,0.28)] ' +
-  'transition-all duration-150 text-[14.5px] font-semibold ' +
-  'cursor-pointer active:scale-[0.98]'
+const AUTH_LINK_BUTTON =
+  'inline-flex h-[46px] items-center justify-center gap-2 rounded-[10px] bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover max-md:min-h-[52px] max-md:rounded-[14px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring'
 
 const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
 function FieldError({ msg }: { msg: string | undefined }) {
   if (!msg) return null
-  return <p className="text-[11.5px] text-red-400 mt-0.5">{msg}</p>
+  return <p className="text-xs font-medium text-destructive-900 mt-0.5">{msg}</p>
 }
 
 // Input filter helpers
@@ -179,11 +170,11 @@ const filterLegal = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜ
 function SsoDivider() {
   return (
     <div className="flex items-center gap-3.5 my-5">
-      <span className="flex-1 h-px bg-white/10" />
-      <span className="text-[11.5px] tracking-[0.2em] uppercase text-background/55">
+      <span className="flex-1 h-px bg-border" />
+      <span className="text-2xs font-semibold tracking-[0.12em] uppercase text-muted-foreground">
         o continúa con
       </span>
-      <span className="flex-1 h-px bg-white/10" />
+      <span className="flex-1 h-px bg-border" />
     </div>
   )
 }
@@ -196,91 +187,23 @@ function SsoButtons({
   disabled?: boolean
 }) {
   return (
-    <button
-      type="button"
-      className={cn(SSO_BTN, 'w-full', disabled && 'opacity-50 cursor-not-allowed')}
+    <Button
+      variant="secondary"
+      size="lg"
+      fullWidth
+      className="rounded-[10px]"
+      iconLeft={<GoogleIcon />}
       onClick={onGoogleClick}
       disabled={disabled}
     >
-      <GoogleIcon />
       Google
-    </button>
-  )
-}
-
-function MosaicTile({
-  src,
-  caption,
-  className,
-}: {
-  src: string
-  caption: string
-  className: string
-}) {
-  return (
-    <div
-      className={`relative rounded-2xl overflow-hidden bg-[#1a1a1a] border border-white/[0.04] ${className}`}
-    >
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        className="absolute inset-0 w-full h-full object-cover [filter:grayscale(1)_contrast(1.05)_brightness(.88)] hover:[filter:grayscale(.4)_contrast(1.05)_brightness(.95)] hover:scale-[1.03] transition-all duration-[1200ms]"
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/55 pointer-events-none" />
-      <span className="absolute left-3.5 bottom-3 z-10 font-mono text-[10.5px] tracking-[0.04em] text-white/85">
-        <span className="text-accent-400">▢ </span>
-        {caption}
-      </span>
-    </div>
-  )
-}
-
-function StatBadge({
-  label,
-  value,
-  sub,
-  position,
-  delay = '0s',
-}: {
-  label: string
-  value: React.ReactNode
-  sub: string
-  position: string
-  delay?: string
-}) {
-  return (
-    <div
-      className={`absolute ${position} bg-black/[0.78] border border-white/10 backdrop-blur-[10px] rounded-xl px-3.5 py-3 text-background z-[3] shadow-[0_16px_40px_rgba(0,0,0,0.5)] animate-tc-float`}
-      style={{ animationDelay: delay }}
-    >
-      <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] text-accent-400 uppercase mb-1.5">
-        <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.18)] flex-shrink-0" />
-        {label}
-      </div>
-      <div className="font-sans font-bold text-[24px] tracking-[-0.02em] leading-none">{value}</div>
-      <div className="text-background/62 text-[11.5px] mt-1">{sub}</div>
-    </div>
-  )
-}
-
-function PwRule({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div className="flex items-center gap-1.5 text-[11.5px]">
-      {ok ? (
-        <Check size={12} className="text-green-400 shrink-0" />
-      ) : (
-        <X size={12} className="text-white/30 shrink-0" />
-      )}
-      <span className={ok ? 'text-green-400' : 'text-white/40'}>{label}</span>
-    </div>
+    </Button>
   )
 }
 
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const clock = useLiveClock()
 
   const [tab, setTab] = useState<'login' | 'signup'>('login')
 
@@ -595,48 +518,88 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
-      {/* ── LEFT: dark form panel ───────────────────────────── */}
-      <section className="relative overflow-hidden flex flex-col text-background px-10 lg:px-14 py-10 bg-[radial-gradient(120%_80%_at_110%_110%,rgba(217,119,6,0.55),transparent_55%),radial-gradient(90%_70%_at_0%_0%,rgba(40,90,68,0.85),transparent_60%),linear-gradient(155deg,#0D2A1F_0%,#1B4332_45%,#6B3705_95%)]">
-        {/* Brand */}
-        <header className="flex items-center gap-3 relative z-10 flex-shrink-0">
-          <div className="w-[42px] h-[42px]grid place-items-center flex-shrink-0">
-            <img
-              src="/logo.png"
-              alt="TerraCore"
-              className="w-[42h-[30px] object-contain brightness-110"
-            />
+    <div className="min-h-screen flex flex-col bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] lg:grid lg:grid-cols-[1.1fr_1fr] lg:bg-none">
+      {/* ── Brand panel: full on desktop, compact header on mobile ── */}
+      <section className="relative flex flex-col justify-between gap-12 overflow-hidden px-6 pt-8 pb-7 text-white lg:bg-[radial-gradient(120%_90%_at_15%_110%,var(--color-primary)_0%,var(--color-sidebar)_62%)] lg:px-14 lg:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-36 -top-36 hidden size-[460px] rounded-full bg-[radial-gradient(closest-side,rgba(217,119,6,0.22),rgba(217,119,6,0))] lg:block"
+        />
+        <header className="relative flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-[11px] bg-white lg:size-11 lg:rounded-xl">
+            <img src="/logo.png" alt="TerraCore" className="size-[30px] lg:size-[34px]" />
           </div>
-          <div>
-            <p className="font-sans font-bold text-base leading-none tracking-tight text-background">
-              TerraCore
-            </p>
-            <p className="text-[10.5px] tracking-[0.18em] uppercase font-medium text-accent mt-[5px]">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-lg font-bold tracking-[-0.01em]">TerraCore</span>
+            <span className="text-2xs font-semibold uppercase tracking-[0.12em] text-accent-400">
               Campo inteligente
-            </p>
+            </span>
           </div>
         </header>
 
-        {/* Form area */}
-        <div className="flex-1 flex items-center justify-center py-8 relative z-10">
-          <div className="w-full max-w-[440px]">
+        <div className="relative flex max-w-[520px] flex-col gap-6 max-lg:-mt-8">
+          <span className="hidden items-center gap-2 self-start rounded-full border border-white/12 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/85 lg:inline-flex">
+            <Sprout size={14} />
+            Plataforma de gestión agropecuaria
+          </span>
+          <h1 className="text-balance text-[32px] font-bold leading-[1.08] tracking-[-0.03em] lg:text-[52px] lg:leading-[1.04]">
+            Gestión inteligente para tu finca.
+          </h1>
+          <p className="hidden text-lg leading-[1.55] text-white/72 lg:block">
+            Controla inventario, producción y salud animal en una sola plataforma diseñada para el
+            campo moderno.
+          </p>
+          <ul className="mt-2 hidden flex-col gap-3 lg:flex">
+            {[
+              { icon: Beef, text: 'Animales, salud y vacunación' },
+              { icon: Package, text: 'Insumos, herramientas y producción' },
+              { icon: WifiOff, text: 'Funciona sin conexión y sincroniza después' },
+            ].map(({ icon: FeatureIcon, text }) => (
+              <li key={text} className="flex items-center gap-3 text-md text-white/88">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-accent/16 text-accent-400">
+                  <FeatureIcon size={16} />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <dl className="relative hidden grid-cols-3 gap-6 border-t border-white/10 pt-6 lg:grid">
+          {[
+            { value: '100 %', label: 'tu información, privada' },
+            { value: 'Offline', label: 'trabaja desde el potrero' },
+            { value: '24/7', label: 'siempre accesible' },
+          ].map(({ value, label }) => (
+            <div key={label} className="flex flex-col gap-1">
+              <dt className="text-[22px] font-bold tabular-nums">{value}</dt>
+              <dd className="text-xs text-white/62">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* ── Form panel: light sheet on mobile, half screen on desktop ── */}
+      <section className="flex flex-1 flex-col bg-background text-foreground max-lg:rounded-t-[28px] px-6 py-7 lg:px-8 lg:py-12">
+        <div className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-[400px]">
             {awaitingConfirmation ? (
               <div key="confirm" className="animate-tc-fade-up">
                 <div className="mb-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
-                    <MailCheck size={22} className="text-accent" />
+                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+                    <MailCheck size={22} />
                   </div>
-                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">
+                  <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
                     Confirma tu correo
                   </h2>
-                  <p className="text-sm text-background/62">
+                  <p className="text-sm text-muted-foreground">
                     Ingresa el código que enviamos a{' '}
-                    <span className="font-medium text-background">{confirmationEmail}</span>
+                    <span className="font-semibold text-foreground">{confirmationEmail}</span>
                   </p>
                 </div>
                 <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
                   {confirmError && <ErrorBanner message={confirmError} />}
-                  <DarkField label="Código de confirmación">
+                  <AuthField label="Código de confirmación">
                     <Input
                       type="text"
                       inputMode="numeric"
@@ -647,16 +610,18 @@ export function LoginPage() {
                         setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                       }
                       autoComplete="one-time-code"
-                      className={DARK_INPUT}
+                      className={AUTH_INPUT_CLASS}
                     />
-                  </DarkField>
+                  </AuthField>
                   <Button
                     type="submit"
                     variant="primary"
+                    size="lg"
                     fullWidth
                     loading={confirmLoading}
                     disabled={confirmCode.length !== 6}
-                    className={SUBMIT_BTN}
+                    iconLeft={<Check size={16} />}
+                    className={AUTH_SUBMIT}
                   >
                     Confirmar
                   </Button>
@@ -665,23 +630,24 @@ export function LoginPage() {
                 {resendSuccess && <SuccessBanner message={resendSuccess} />}
                 {resendError && <ErrorBanner message={resendError} />}
 
-                <div className="mt-4 flex items-center justify-center gap-4 text-[13px]">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-sm">
                   {countdown > 0 ? (
-                    <span className="text-background/45">Reenviar en {countdown}s</span>
+                    <span className="text-muted-foreground">Reenviar en {countdown}s</span>
                   ) : (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       disabled={resending}
                       onClick={handleResend}
-                      className="text-accent-400 hover:underline hover:text-accent-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      iconLeft={<RotateCw size={14} />}
                     >
                       {resending ? 'Enviando…' : '¿No recibiste el código? Reenviar'}
-                    </button>
+                    </Button>
                   )}
-                  <span className="text-white/20">|</span>
-                  <button
-                    type="button"
-                    className="text-white/55 hover:text-accent-400 hover:underline transition-colors cursor-pointer"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    iconLeft={<ArrowLeft size={14} />}
                     onClick={() => {
                       setAwaitingConfirmation(false)
                       setConfirmCode('')
@@ -692,20 +658,18 @@ export function LoginPage() {
                     }}
                   >
                     Volver al registro
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : forgotPassword ? (
-              <div className="bg-card rounded-xl p-6 shadow-lg">
-                <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
-              </div>
+              <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
             ) : googleOnboarding ? (
               <div className="animate-tc-fade-up">
                 <div className="mb-5">
-                  <h2 className="font-bold text-[28px] text-background leading-tight mb-1">
+                  <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-foreground mb-1 max-md:text-[22px]">
                     Completa tu perfil
                   </h2>
-                  <p className="text-background/60 text-sm">
+                  <p className="text-md text-muted-foreground">
                     {onboardingStep === 1
                       ? 'Paso 1 de 2 — Datos personales'
                       : 'Paso 2 de 2 — Datos de empresa / finca'}
@@ -724,12 +688,12 @@ export function LoginPage() {
                 >
                   {onboardingStep === 1 ? (
                     <div className="space-y-3.5">
-                      <DarkField label="Tu nombre" required={false}>
+                      <AuthField label="Tu nombre" required={false}>
                         <Input
                           placeholder="Nombre completo"
                           value={onboardingName}
                           onChange={(e) => setOnboardingName(filterName(e.target.value))}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingName.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -739,14 +703,14 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="Teléfono">
+                      <AuthField label="Teléfono">
                         <Input
                           placeholder="+57 300 000 0000"
                           value={onboardingPhone}
                           onChange={(e) => setOnboardingPhone(filterPhone(e.target.value))}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingPhone.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -756,28 +720,28 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="Documento de identidad">
+                      <AuthField label="Documento de identidad">
                         <Input
                           placeholder="Ej. 1032000000"
                           value={onboardingDoc}
                           onChange={(e) => setOnboardingDoc(filterDocId(e.target.value))}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingDoc.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
                             <PwRule ok={onboardingDoc.length >= 4} label="Al menos 4 dígitos" />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="Cargo">
+                      <AuthField label="Cargo">
                         <Input
                           placeholder="Ej. Capataz, Veterinario"
                           value={onboardingCargo}
                           onChange={(e) => setOnboardingCargo(e.target.value)}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingCargo.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -787,30 +751,32 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
                       <Button
                         type="button"
                         variant="primary"
+                        size="lg"
                         fullWidth
+                        iconLeft={<ArrowRight size={16} />}
                         disabled={!onboardingStep1Valid}
                         onClick={() => {
                           setOnboardingStepDir('forward')
                           setOnboardingStep(2)
                         }}
-                        className={SUBMIT_BTN}
+                        className={AUTH_SUBMIT}
                       >
                         Continuar
                       </Button>
                     </div>
                   ) : (
                     <div className="space-y-3.5">
-                      <DarkField label="Nombre legal de la empresa / finca">
+                      <AuthField label="Nombre legal de la empresa / finca">
                         <Input
                           placeholder="Hacienda La Esperanza S.A.S."
                           value={onboardingNombreLegal}
                           onChange={(e) => setOnboardingNombreLegal(filterLegal(e.target.value))}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingNombreLegal.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -820,14 +786,14 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="NIT">
+                      <AuthField label="NIT">
                         <Input
                           placeholder="900123456-7"
                           value={onboardingNit}
                           onChange={(e) => setOnboardingNit(filterNitStr(e.target.value))}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingNit.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -841,14 +807,14 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="Dirección">
+                      <AuthField label="Dirección">
                         <Input
                           placeholder="Calle, ciudad"
                           value={onboardingCompanyDir}
                           onChange={(e) => setOnboardingCompanyDir(e.target.value)}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
                         {onboardingCompanyDir.length > 0 && (
                           <div className="mt-1.5 flex flex-col gap-1">
@@ -858,22 +824,25 @@ export function LoginPage() {
                             />
                           </div>
                         )}
-                      </DarkField>
+                      </AuthField>
 
-                      <DarkField label="Código de licencia" required={false}>
+                      <AuthField label="Código de licencia" required={false}>
                         <Input
                           placeholder="Opcional"
                           value={onboardingLicense}
                           onChange={(e) => setOnboardingLicense(e.target.value.toUpperCase())}
-                          className={DARK_INPUT}
+                          className={AUTH_INPUT_CLASS}
                         />
-                      </DarkField>
+                      </AuthField>
 
                       <div className="flex gap-3 mt-1">
                         <Button
                           type="button"
                           variant="secondary"
+                          size="lg"
                           fullWidth
+                          iconLeft={<ArrowLeft size={16} />}
+                          className="rounded-[10px]"
                           onClick={() => {
                             setOnboardingStepDir('back')
                             setOnboardingStep(1)
@@ -884,10 +853,12 @@ export function LoginPage() {
                         <Button
                           type="button"
                           variant="primary"
+                          size="lg"
                           fullWidth
+                          iconLeft={<Sprout size={16} />}
                           loading={onboardingLoading}
                           disabled={!onboardingStep2Valid || onboardingLoading}
-                          className={SUBMIT_BTN}
+                          className={AUTH_SUBMIT}
                           onClick={handleOnboardingSubmit}
                         >
                           Empezar
@@ -900,23 +871,23 @@ export function LoginPage() {
             ) : duplicateAccount ? (
               <div key="duplicate" className="animate-tc-fade-up">
                 <div className="mb-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
-                    <UserCheck size={22} className="text-accent" />
+                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+                    <UserCheck size={22} />
                   </div>
-                  <h2 className="text-xl font-semibold text-background leading-snug mb-1">
+                  <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
                     Ya tienes una cuenta
                   </h2>
-                  <p className="text-sm text-background/62 mt-2 leading-relaxed">
+                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
                     El número de identificación{' '}
-                    <span className="font-semibold text-background">{duplicateDoc}</span> ya está
+                    <span className="font-semibold text-foreground">{duplicateDoc}</span> ya está
                     asociado a{' '}
-                    <span className="font-semibold text-background">{duplicateEmpresa}</span>.
+                    <span className="font-semibold text-foreground">{duplicateEmpresa}</span>.
                   </p>
-                  <p className="text-sm text-background/55 mt-3 leading-relaxed max-w-[360px] mx-auto">
+                  <p className="text-sm text-muted-foreground mt-3 leading-relaxed max-w-[360px] mx-auto">
                     Si quieres crear otra cuenta para otra empresa, contáctanos en{' '}
                     <a
                       href="mailto:contact@luminaw.co"
-                      className="text-accent-400 hover:text-accent-300 transition-colors"
+                      className="font-semibold text-accent hover:text-accent-hover transition-colors"
                     >
                       contact@luminaw.co
                     </a>{' '}
@@ -925,72 +896,56 @@ export function LoginPage() {
                 </div>
 
                 <div className="flex flex-col gap-2.5 mt-6">
-                  <a
-                    href="mailto:contact@luminaw.co"
-                    className={cn(SUBMIT_BTN, 'flex items-center justify-center no-underline')}
-                  >
+                  <a href="mailto:contact@luminaw.co" className={AUTH_LINK_BUTTON}>
+                    <Mail size={16} />
                     Contáctanos
                   </a>
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    fullWidth
+                    iconLeft={<LogIn size={16} />}
+                    className="rounded-[10px]"
                     onClick={() => {
                       setDuplicateAccount(false)
                       setDuplicateDoc('')
                       setDuplicateEmpresa('')
                       setTab('login')
                     }}
-                    className="h-[46px] rounded-xl border border-white/15 bg-white/[0.04] text-background text-[14px] font-medium hover:bg-white/[0.08] hover:border-white/25 transition-all duration-150 cursor-pointer active:scale-[0.98]"
                   >
                     Volver al login
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <>
-                {/* Eyebrow */}
-                <span className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase text-accent-300 bg-accent/[0.12] border border-accent/[0.32] px-3 py-[7px] rounded-full font-medium">
-                  <span className="w-[6px] h-[6px] rounded-full bg-accent shadow-[0_0_0_4px_rgba(217,119,6,0.2)] flex-shrink-0" />
-                  Plataforma agrícola
-                </span>
-
-                {/* Hero title */}
-                <h1 className="font-sans font-bold text-[46px] leading-[1.05] tracking-[-0.025em] mt-[22px] mb-3 text-background">
-                  Campo <em className="not-italic text-accent-400 font-bold">inteligente</em>
-                </h1>
-
-                <p className="text-background/66 text-base leading-[1.55] mb-7 max-w-[380px]">
-                  Controla inventario, producción y salud animal en una sola plataforma diseñada
-                  para el campo moderno.
-                </p>
-
-                {/* Glass tabs */}
-                <div
-                  className="relative grid grid-cols-2 gap-1 bg-white/[0.05] border border-white/10 rounded-xl p-1 mb-[22px]"
-                  role="tablist"
-                >
-                  <span
-                    className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-background rounded-[9px] shadow-[0_2px_8px_rgba(0,0,0,0.18)] z-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.6,0.05,0.2,1)] ${tab === 'signup' ? 'translate-x-full' : 'translate-x-0'}`}
-                    aria-hidden="true"
-                  />
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'login'}
-                    onClick={() => setTab('login')}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === 'login' ? 'text-foreground' : 'text-background/62'}`}
-                  >
-                    Iniciar sesión
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === 'signup'}
-                    onClick={() => setTab('signup')}
-                    className={`relative z-10 py-[11px] px-3.5 rounded-[9px] text-[13.5px] font-medium transition-colors duration-[250ms] cursor-pointer ${tab === 'signup' ? 'text-foreground' : 'text-background/62'}`}
-                  >
-                    Crear cuenta
-                  </button>
+                <div className="mb-5 flex flex-col gap-1.5">
+                  <h1 className="text-[28px] font-bold tracking-[-0.02em] text-foreground max-md:text-[22px]">
+                    {tab === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta'}
+                  </h1>
+                  <p className="text-md text-muted-foreground">
+                    {tab === 'login'
+                      ? 'Ingresa tus credenciales para continuar.'
+                      : 'Completa tus datos para comenzar con TerraCore.'}
+                  </p>
                 </div>
+
+                <Segmented
+                  value={tab}
+                  onValueChange={(v) => setTab(v as 'login' | 'signup')}
+                  fullWidth
+                  ariaLabel="Acceso"
+                  className="mb-5"
+                >
+                  <Segment value="login">
+                    <LogIn size={14} />
+                    Iniciar sesión
+                  </Segment>
+                  <Segment value="signup">
+                    <UserPlus size={14} />
+                    Crear cuenta
+                  </Segment>
+                </Segmented>
 
                 {/* Tab content */}
                 <div key={tab} className="animate-tc-fade-up">
@@ -1004,7 +959,7 @@ export function LoginPage() {
                       )}
 
                       <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
-                        <DarkField label="Correo electrónico">
+                        <AuthField label="Correo electrónico">
                           <Input
                             type="email"
                             placeholder="tu@finca.com"
@@ -1012,12 +967,13 @@ export function LoginPage() {
                             onChange={(e) => setEmail(e.target.value)}
                             onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
                             autoComplete="email"
-                            className={DARK_INPUT}
+                            iconLeft={<Mail size={16} />}
+                            className={AUTH_INPUT_CLASS}
                           />
                           <FieldError msg={loginTouched.email ? loginErrors.email : undefined} />
-                        </DarkField>
+                        </AuthField>
 
-                        <DarkField label="Contraseña">
+                        <AuthField label="Contraseña">
                           <Input
                             type={showPassword ? 'text' : 'password'}
                             placeholder="Mínimo 10 caracteres"
@@ -1025,55 +981,47 @@ export function LoginPage() {
                             onChange={(e) => setPassword(e.target.value)}
                             onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
                             autoComplete="current-password"
-                            className={DARK_INPUT}
+                            iconLeft={<Lock size={16} />}
+                            className={AUTH_INPUT_CLASS}
                             iconRight={
-                              <button
-                                type="button"
-                                onClick={() => setShowPassword((v) => !v)}
-                                aria-label={
-                                  showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                                }
-                                className="text-background/60 hover:text-background transition-colors"
-                              >
-                                {showPassword ? (
-                                  <EyeOff size={16} strokeWidth={1.75} />
-                                ) : (
-                                  <Eye size={16} strokeWidth={1.75} />
-                                )}
-                              </button>
+                              <PasswordToggle
+                                shown={showPassword}
+                                onToggle={() => setShowPassword((v) => !v)}
+                              />
                             }
                           />
                           <FieldError
                             msg={loginTouched.password ? loginErrors.password : undefined}
                           />
-                        </DarkField>
+                        </AuthField>
 
-                        <div className="flex items-center justify-between gap-4 mt-1.5 mb-[22px]">
+                        <div className="flex items-center justify-between gap-4 mt-1.5 mb-5">
                           <Checkbox
                             checked={rememberMe}
                             onCheckedChange={setRememberMe}
                             label="Recordarme"
-                            className="[&>span:last-child>span]:text-white"
                           />
-                          <button
-                            type="button"
+                          <TextAction
                             onClick={() => setForgotPassword(true)}
-                            className="text-[13px] font-medium flex-shrink-0 text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
+                            icon={<KeyRound size={14} />}
+                            className="shrink-0"
                           >
                             ¿Olvidaste tu contraseña?
-                          </button>
+                          </TextAction>
                         </div>
-                        <p className="text-[11.5px] text-white/40 -mt-1">
-                          <span className="text-accent-400">*</span> Campos obligatorios
+                        <p className="text-xs text-muted-foreground -mt-1">
+                          <span className="text-accent">*</span> Campos obligatorios
                         </p>
 
                         <Button
                           type="submit"
                           variant="primary"
+                          size="lg"
                           fullWidth
                           loading={loginLoading}
                           disabled={loginLoading}
-                          className={SUBMIT_BTN}
+                          iconLeft={<LogIn size={16} />}
+                          className={AUTH_SUBMIT}
                         >
                           Entrar a TerraCore
                         </Button>
@@ -1085,15 +1033,19 @@ export function LoginPage() {
                         />
                       </form>
 
-                      <p className="mt-[22px] text-[13px] text-white/55 text-center">
-                        ¿Primera vez en TerraCore?{' '}
-                        <button
-                          type="button"
-                          onClick={() => setTab('signup')}
-                          className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                        >
+                      <Notice
+                        tone="brand"
+                        icon={<Cloud size={16} className="shrink-0" />}
+                        className="mt-5 max-md:hidden"
+                      >
+                        Tus datos quedan disponibles sin conexión en este dispositivo.
+                      </Notice>
+
+                      <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
+                        ¿Primera vez en TerraCore?
+                        <TextAction onClick={() => setTab('signup')} icon={<UserPlus size={14} />}>
                           Crea tu cuenta
-                        </button>
+                        </TextAction>
                       </p>
                     </>
                   ) : (
@@ -1108,14 +1060,14 @@ export function LoginPage() {
                       >
                         {signupStep === 1 ? (
                           <div className="space-y-3.5">
-                            <DarkField label="Nombre completo">
+                            <AuthField label="Nombre completo">
                               <Input
                                 type="text"
                                 placeholder="María González"
                                 value={fullName}
                                 onChange={(e) => setFullName(filterName(e.target.value))}
                                 autoComplete="name"
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.full_name && <FieldError msg={fieldErrors.full_name} />}
                               {!fieldErrors.full_name && fullName.length > 0 && (
@@ -1126,16 +1078,16 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Correo electrónico">
+                            <AuthField label="Correo electrónico">
                               <Input
                                 type="email"
                                 placeholder="tu@finca.com"
                                 value={signupEmail}
                                 onChange={(e) => setSignupEmail(e.target.value)}
                                 autoComplete="email"
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.email && <FieldError msg={fieldErrors.email} />}
                               {!fieldErrors.email && signupEmail.length > 0 && (
@@ -1146,63 +1098,39 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Contraseña">
+                            <AuthField label="Contraseña">
                               <Input
                                 type={signupShowPassword ? 'text' : 'password'}
                                 placeholder={PASSWORD_PLACEHOLDER}
                                 value={signupPassword}
                                 onChange={(e) => setSignupPassword(e.target.value)}
                                 autoComplete="new-password"
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                                 iconRight={
-                                  <button
-                                    type="button"
-                                    onClick={() => setSignupShowPassword((v) => !v)}
-                                    aria-label={
-                                      signupShowPassword
-                                        ? 'Ocultar contraseña'
-                                        : 'Mostrar contraseña'
-                                    }
-                                    className="text-background/60 hover:text-background transition-colors"
-                                  >
-                                    {signupShowPassword ? (
-                                      <EyeOff size={16} strokeWidth={1.75} />
-                                    ) : (
-                                      <Eye size={16} strokeWidth={1.75} />
-                                    )}
-                                  </button>
+                                  <PasswordToggle
+                                    shown={signupShowPassword}
+                                    onToggle={() => setSignupShowPassword((v) => !v)}
+                                  />
                                 }
                               />
                               {fieldErrors.password && <FieldError msg={fieldErrors.password} />}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Confirmar contraseña">
+                            <AuthField label="Confirmar contraseña">
                               <Input
                                 type={signupShowPassword ? 'text' : 'password'}
                                 placeholder="Repite la contraseña"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 autoComplete="new-password"
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                                 iconRight={
-                                  <button
-                                    type="button"
-                                    onClick={() => setSignupShowPassword((v) => !v)}
-                                    aria-label={
-                                      signupShowPassword
-                                        ? 'Ocultar contraseña'
-                                        : 'Mostrar contraseña'
-                                    }
-                                    className="text-background/60 hover:text-background transition-colors"
-                                  >
-                                    {signupShowPassword ? (
-                                      <EyeOff size={16} strokeWidth={1.75} />
-                                    ) : (
-                                      <Eye size={16} strokeWidth={1.75} />
-                                    )}
-                                  </button>
+                                  <PasswordToggle
+                                    shown={signupShowPassword}
+                                    onToggle={() => setSignupShowPassword((v) => !v)}
+                                  />
                                 }
                               />
                               {confirmPassword.length > 0 && (
@@ -1210,7 +1138,7 @@ export function LoginPage() {
                                   <PwRule ok={passwordsMatch} label="Las contraseñas coinciden" />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
                             {signupPassword.length > 0 && (
                               <div className="flex flex-col gap-1 px-0.5">
@@ -1220,14 +1148,16 @@ export function LoginPage() {
                               </div>
                             )}
 
-                            <p className="text-[11.5px] text-white/40">
-                              <span className="text-accent-400">*</span> Campos obligatorios
+                            <p className="text-xs text-muted-foreground">
+                              <span className="text-accent">*</span> Campos obligatorios
                             </p>
 
                             <Button
                               type="button"
                               variant="primary"
+                              size="lg"
                               fullWidth
+                              iconLeft={<ArrowRight size={16} />}
                               disabled={!step1Valid}
                               onClick={() => {
                                 if (step1Valid) {
@@ -1235,7 +1165,7 @@ export function LoginPage() {
                                   setSignupStep(2)
                                 }
                               }}
-                              className={SUBMIT_BTN}
+                              className={AUTH_SUBMIT}
                             >
                               Continuar
                             </Button>
@@ -1248,18 +1178,18 @@ export function LoginPage() {
                           </div>
                         ) : signupStep === 2 ? (
                           <div className="space-y-3.5">
-                            <p className="text-[11.5px] text-white/50">
+                            <p className="text-xs font-semibold text-muted-foreground">
                               Paso 2 de 3 — Datos de perfil
                             </p>
 
-                            <DarkField label="Teléfono">
+                            <AuthField label="Teléfono">
                               <Input
                                 type="tel"
                                 placeholder="+57 300 000 0000"
                                 value={phone}
                                 onChange={(e) => setPhone(filterPhone(e.target.value))}
                                 autoComplete="tel"
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.phone && <FieldError msg={fieldErrors.phone} />}
                               {!fieldErrors.phone && phone.length > 0 && (
@@ -1270,15 +1200,15 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Documento de identidad">
+                            <AuthField label="Documento de identidad">
                               <Input
                                 type="text"
                                 placeholder="CC, Pasaporte…"
                                 value={documento}
                                 onChange={(e) => setDocumento(filterDocId(e.target.value))}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.documento && <FieldError msg={fieldErrors.documento} />}
                               {!fieldErrors.documento && documento.length > 0 && (
@@ -1289,15 +1219,15 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Cargo">
+                            <AuthField label="Cargo">
                               <Input
                                 type="text"
                                 placeholder="Administrador, Capataz…"
                                 value={position}
                                 onChange={(e) => setPosition(filterName(e.target.value))}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.position && <FieldError msg={fieldErrors.position} />}
                               {!fieldErrors.position && position.length > 0 && (
@@ -1308,16 +1238,18 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <p className="text-[11.5px] text-white/40">
-                              <span className="text-accent-400">*</span> Campos obligatorios
+                            <p className="text-xs text-muted-foreground">
+                              <span className="text-accent">*</span> Campos obligatorios
                             </p>
 
                             <Button
                               type="button"
                               variant="primary"
+                              size="lg"
                               fullWidth
+                              iconLeft={<ArrowRight size={16} />}
                               disabled={!step2Valid}
                               onClick={() => {
                                 if (step2Valid) {
@@ -1325,37 +1257,38 @@ export function LoginPage() {
                                   setSignupStep(3)
                                 }
                               }}
-                              className={SUBMIT_BTN}
+                              className={AUTH_SUBMIT}
                             >
                               Continuar
                             </Button>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStepDir('back')
-                                setSignupStep(1)
-                              }}
-                              className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                            >
-                              Volver al paso anterior
-                            </button>
+                            <div className="flex justify-center">
+                              <TextAction
+                                onClick={() => {
+                                  setStepDir('back')
+                                  setSignupStep(1)
+                                }}
+                                icon={<ArrowLeft size={14} />}
+                              >
+                                Volver al paso anterior
+                              </TextAction>
+                            </div>
                           </div>
                         ) : signupStep === 3 ? (
                           <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
-                            <p className="text-[11.5px] text-white/50">
+                            <p className="text-xs font-semibold text-muted-foreground">
                               Paso 3 de 3 — Datos de empresa / finca
                             </p>
 
                             {signupError && <ErrorBanner message={signupError} />}
 
-                            <DarkField label="Nombre legal de la empresa">
+                            <AuthField label="Nombre legal de la empresa">
                               <Input
                                 type="text"
                                 placeholder="Agropecuaria La Esperanza S.A.S."
                                 value={nombreLegal}
                                 onChange={(e) => setNombreLegal(filterLegal(e.target.value))}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.nombre_legal && (
                                 <FieldError msg={fieldErrors.nombre_legal} />
@@ -1368,9 +1301,9 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="NIT">
+                            <AuthField label="NIT">
                               <Input
                                 type="text"
                                 placeholder="900123456-7"
@@ -1384,7 +1317,7 @@ export function LoginPage() {
                                     return updated
                                   })
                                 }}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.nit && <FieldError msg={fieldErrors.nit} />}
                               {!fieldErrors.nit && nitError && <FieldError msg={nitError} />}
@@ -1400,15 +1333,15 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Dirección">
+                            <AuthField label="Dirección">
                               <Input
                                 type="text"
                                 placeholder="Vereda El Progreso, km 3"
                                 value={company_direction}
                                 onChange={(e) => setCompanyDirection(e.target.value)}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.company_direction && (
                                 <FieldError msg={fieldErrors.company_direction} />
@@ -1421,77 +1354,75 @@ export function LoginPage() {
                                   />
                                 </div>
                               )}
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Código de licencia" required={false}>
+                            <AuthField label="Código de licencia" required={false}>
                               <Input
                                 type="text"
                                 placeholder="Opcional — si ya compraste un plan"
                                 value={licenseCode}
                                 onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
-                              <p className="text-[11.5px] text-white/45 mt-1">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 Sin código comienzas con 14 días de prueba gratis en el plan
                                 Semilla.
                               </p>
-                            </DarkField>
+                            </AuthField>
 
-                            <DarkField label="Código de referido (opcional)" required={false}>
+                            <AuthField label="Código de referido (opcional)" required={false}>
                               <Input
                                 type="text"
                                 placeholder="Ej: DANI"
                                 value={referralCode}
                                 onChange={(e) => setReferralCode(e.target.value)}
-                                className={DARK_INPUT}
+                                className={AUTH_INPUT_CLASS}
                               />
-                            </DarkField>
+                            </AuthField>
 
                             <Checkbox
                               checked={signupAcceptTerms}
                               onCheckedChange={setSignupAcceptTerms}
                               label={<TermsLabel />}
-                              className="[&>span:last-child>span]:text-white"
                             />
 
-                            <p className="text-[11.5px] text-white/40">
-                              <span className="text-accent-400">*</span> Campos obligatorios
+                            <p className="text-xs text-muted-foreground">
+                              <span className="text-accent">*</span> Campos obligatorios
                             </p>
 
                             <Button
                               type="submit"
                               variant="primary"
+                              size="lg"
                               fullWidth
+                              iconLeft={<UserPlus size={16} />}
                               loading={signupLoading}
                               disabled={!step3Valid || !signupAcceptTerms || signupLoading}
-                              className={SUBMIT_BTN}
+                              className={AUTH_SUBMIT}
                             >
                               Crear mi cuenta
                             </Button>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStepDir('back')
-                                setSignupStep(2)
-                              }}
-                              className="text-[13px] mt-2 w-full text-center text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                            >
-                              Volver al paso anterior
-                            </button>
+                            <div className="flex justify-center">
+                              <TextAction
+                                onClick={() => {
+                                  setStepDir('back')
+                                  setSignupStep(2)
+                                }}
+                                icon={<ArrowLeft size={14} />}
+                              >
+                                Volver al paso anterior
+                              </TextAction>
+                            </div>
                           </form>
                         ) : null}
                       </div>
 
-                      <p className="mt-[22px] text-[13px] text-white/55 text-center">
-                        ¿Ya tienes cuenta?{' '}
-                        <button
-                          type="button"
-                          onClick={() => setTab('login')}
-                          className="font-medium text-white hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer"
-                        >
+                      <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
+                        ¿Ya tienes cuenta?
+                        <TextAction onClick={() => setTab('login')} icon={<LogIn size={14} />}>
                           Inicia sesión
-                        </button>
+                        </TextAction>
                       </p>
                     </>
                   )}
@@ -1502,117 +1433,37 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <footer className="relative z-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-between sm:items-center text-background/55 text-xs pt-6 border-t border-white/10 flex-shrink-0">
+        <footer className="mt-8 flex flex-col items-center gap-3 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
             <a
               target="_blank"
               href="https://terracoreapp.co/privacidad/"
-              className="hover:text-background transition-colors"
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
             >
+              <ShieldCheck size={12} />
               Privacidad
             </a>
             <a
               target="_blank"
               href="https://terracoreapp.co/terminos/"
-              className="hover:text-background transition-colors"
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
             >
+              <FileText size={12} />
               Términos
             </a>
             <a
               target="_blank"
               rel="noopener noreferrer"
               href={SUPPORT_URL}
-              className="hover:text-background transition-colors"
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
             >
+              <LifeBuoy size={12} />
               Soporte
             </a>
           </div>
         </footer>
       </section>
-
-      {/* ── RIGHT: photo mosaic ─────────────────────────────── */}
-      <aside
-        className="hidden lg:block relative bg-black overflow-hidden"
-        aria-label="Galería de campo"
-      >
-        {/* Live clock */}
-        <div className="absolute top-[30px] left-[30px] z-[4] inline-flex items-center gap-2.5 font-mono text-[10.5px] tracking-[0.22em] text-background uppercase bg-black/55 border border-white/10 px-3 py-2 rounded-full backdrop-blur-sm">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
-          Vista en vivo · {clock}
-        </div>
-
-        {/* Mosaic */}
-        <div className="absolute inset-0 grid grid-cols-[1.2fr_.9fr_1fr] grid-rows-[1.1fr_.9fr_1.1fr] gap-2.5 p-2.5">
-          <MosaicTile
-            src="https://images.unsplash.com/photo-1596733430284-f7437764b1a9?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-            caption="ganadería bovina · colombia"
-            className="col-start-1 row-start-1 row-end-3"
-          />
-          <MosaicTile
-            src="https://images.unsplash.com/photo-1606677661991-446cea8ee182?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-            caption="ganado de carne · antioquia"
-            className="col-start-2 row-start-1"
-          />
-          <MosaicTile
-            src="https://images.unsplash.com/photo-1777875095420-c7724bfce2a5?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-            caption="cultivo de plátano · urabá"
-            className="col-start-3 row-start-1 row-end-3"
-          />
-          <MosaicTile
-            src="https://images.unsplash.com/photo-1694105073180-9e7dc1a83fbe?q=80&w=1476&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-            caption="almacenamiento · insumos agrícolas"
-            className="col-start-2 row-start-2"
-          />
-          <MosaicTile
-            src="https://plus.unsplash.com/premium_photo-1754337748729-c4af037b9152?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
-            caption="vista aérea · colombia agropecuaria"
-            className="col-start-2 col-end-4 row-start-3"
-          />
-        </div>
-
-        {/* Floating badges */}
-        <StatBadge
-          position="top-[46px] right-[46px] min-w-[200px]"
-          delay="0s"
-          label="sector agropecuario · colombia"
-          value={
-            <>
-              8.4
-              <span className="text-[13px] text-background/62 font-normal"> % del PIB</span>
-            </>
-          }
-          sub="crecimiento 2024 · DANE"
-        />
-        <StatBadge
-          position="bottom-[215px] left-8 min-w-[210px]"
-          delay="1.2s"
-          label="hato bovino · colombia"
-          value="+29.6M"
-          sub="cabezas de ganado · ICA 2023"
-        />
-        <StatBadge
-          position="bottom-[34px] right-[34px] min-w-[230px]"
-          label="producción láctea · colombia"
-          value={
-            <>
-              7.300
-              <span className="text-[13px] text-background/62 font-normal">M L</span>
-            </>
-          }
-          sub="litros anuales · Fedegán"
-        />
-
-        {/* Quote */}
-        <div className="absolute left-[30px] bottom-[120px] z-[4] max-w-[340px] font-sans italic font-normal text-[22px] leading-[1.3] text-background">
-          "El campo no espera.
-          <br />
-          Tu información tampoco."
-          <span className="block mt-2.5 font-mono text-[10.5px] tracking-[0.16em] text-background/55 not-italic uppercase">
-            — TerraCore · campo inteligente
-          </span>
-        </div>
-      </aside>
     </div>
   )
 }

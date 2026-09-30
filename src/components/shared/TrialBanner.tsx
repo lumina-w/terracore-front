@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
 import { isTrialReadOnly } from '@/lib/trial'
 
 const PRECIOS_URL = 'https://terracoreapp.co/#precios'
+const LINK_CLASS =
+  'inline-flex items-center gap-1.5 text-xs font-semibold underline-offset-2 hover:underline cursor-pointer'
 
 interface Props {
   status: TenantStatus
@@ -25,7 +29,7 @@ export function TrialBanner({ status }: Props) {
     // it keeps the plain message.
     const readOnly = isTrialReadOnly(status)
     return (
-      <div className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm bg-red-600 text-white">
+      <div className="flex w-full items-center justify-between gap-3 border-b border-destructive-300 bg-destructive-100 px-4 py-2.5 text-sm text-destructive-900">
         <div className="flex items-center gap-2">
           <Icon name="clock" size={15} />
           <span>
@@ -37,20 +41,14 @@ export function TrialBanner({ status }: Props) {
         </div>
         <div className="flex items-center gap-4 shrink-0">
           {readOnly && (
-            <a
-              href="/suscripcion"
-              className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer"
-            >
-              {status.has_payment_method ? 'Ver suscripción →' : 'Agregar tarjeta →'}
+            <a href="/suscripcion" className={LINK_CLASS}>
+              <Icon name="credit-card" size={14} />
+              {status.has_payment_method ? 'Ver suscripción' : 'Agregar tarjeta'}
             </a>
           )}
-          <a
-            href={PRECIOS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer"
-          >
-            Ver planes →
+          <a href={PRECIOS_URL} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+            <Icon name="external-link" size={14} />
+            Ver planes
           </a>
         </div>
       </div>
@@ -64,8 +62,10 @@ export function TrialBanner({ status }: Props) {
   return (
     <div
       className={cn(
-        'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
-        isUrgent ? 'bg-orange-500 text-white' : 'bg-primary-800 text-white/90',
+        'flex w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-sm',
+        isUrgent
+          ? 'border-warning-300 bg-warning-100 text-warning-foreground'
+          : 'border-primary-100 bg-primary-50 text-primary',
       )}
     >
       <div className="flex items-center gap-2">
@@ -77,20 +77,23 @@ export function TrialBanner({ status }: Props) {
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <button
-          type="button"
+        <TextAction
           onClick={() => navigate('/suscripcion')}
-          className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
+          icon={<Icon name="sparkles" size={14} />}
+          className="text-xs text-current hover:text-current hover:underline"
         >
-          Mejorar plan →
-        </button>
+          Mejorar plan
+        </TextAction>
         {!isUrgent && (
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
             onClick={() => setDismissed(true)}
-            className="opacity-70 hover:opacity-100 cursor-pointer"
+            aria-label="Cerrar"
+            className="text-current"
           >
             <Icon name="x" size={14} />
-          </button>
+          </IconButton>
         )}
       </div>
     </div>

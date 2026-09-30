@@ -4,8 +4,13 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Icon } from '@/components/ui/icon'
+import { Badge } from '@/components/ui/badge'
+import { IconButton } from '@/components/ui/icon-button'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { PageHeader } from '@/components/molecules/page-header'
+import { Segmented, Segment } from '@/components/molecules/segmented'
+import { SearchField } from '@/components/molecules/search-field'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import type { Usuario } from '@/features/usuarios/types'
@@ -175,34 +180,82 @@ function nextId(records: VacunaRecord[]): string {
   return `VAC-${String(next).padStart(3, '0')}`
 }
 
-// ── AlertStrip ────────────────────────────────────────────────────────────
-function AlertStrip({ historial }: { historial: VacunaRecord[] }) {
-  const expired = historial.filter((r) => r.is_expired)
-  const dueSoon = historial.filter((r) => r.is_due_soon)
-  if (expired.length === 0 && dueSoon.length === 0) return null
+// ── KpiStrip ──────────────────────────────────────────────────────────────
+function HealthKpi({
+  icon,
+  value,
+  label,
+  tone,
+}: {
+  icon: string
+  value: number
+  label: string
+  tone: 'danger' | 'warning' | 'info' | 'success'
+}) {
+  const shell = {
+    danger: 'bg-destructive-100 border-destructive-300 text-destructive-900',
+    warning: 'bg-warning-100 border-warning-300 text-warning-foreground',
+    info: 'bg-white border-border text-foreground',
+    success: 'bg-white border-border text-foreground',
+  }[tone]
+  const chip = {
+    danger: 'bg-white text-destructive-900',
+    warning: 'bg-white text-warning-foreground',
+    info: 'bg-info-100 text-info-foreground',
+    success: 'bg-success-100 text-success-foreground',
+  }[tone]
+  const tinted = tone === 'danger' || tone === 'warning'
   return (
-    <div className="flex flex-col sm:flex-row gap-3">
-      {expired.length > 0 && (
-        <div className="flex items-center gap-2.5 flex-1 min-w-[200px] px-4 py-3 rounded-md bg-destructive-100 border border-destructive-300 text-destructive-900">
-          <Icon name="triangle-alert" size={16} className="text-destructive-700 shrink-0" />
-          <span className="text-sm font-semibold">
-            {expired.length} vacuna{expired.length !== 1 ? 's' : ''} vencida
-            {expired.length !== 1 ? 's' : ''}
-          </span>
-          <span className="text-xs text-destructive-700 hidden sm:inline">
-            · Requieren atención inmediata
-          </span>
-        </div>
+    <div
+      className={cn(
+        'flex items-center gap-3.5 rounded-xl border px-5 py-[18px]',
+        'max-md:w-[132px] max-md:shrink-0 max-md:flex-col max-md:items-start max-md:gap-2 max-md:p-3',
+        shell,
       )}
-      {dueSoon.length > 0 && (
-        <div className="flex items-center gap-2.5 flex-1 min-w-[200px] px-4 py-3 rounded-md bg-warning-100 border border-warning-300 text-warning-foreground">
-          <Icon name="clock" size={16} className="text-warning-700 shrink-0" />
-          <span className="text-sm font-semibold">
-            {dueSoon.length} próxima{dueSoon.length !== 1 ? 's' : ''} a vencer
-          </span>
-          <span className="text-xs text-warning-700 hidden sm:inline">· Próximas a vencer</span>
-        </div>
-      )}
+    >
+      <span
+        className={cn(
+          'flex size-11 shrink-0 items-center justify-center rounded-[12px]',
+          'max-md:size-auto max-md:bg-transparent',
+          chip,
+        )}
+      >
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-[26px] font-bold leading-none tabular-nums max-md:text-[22px]">
+          {value}
+        </span>
+        <span
+          className={cn('text-xs', tinted ? 'font-semibold' : 'font-medium text-muted-foreground')}
+        >
+          {label}
+        </span>
+      </span>
+    </div>
+  )
+}
+
+function KpiStrip({ historial }: { historial: VacunaRecord[] }) {
+  const expired = historial.filter((r) => r.is_expired).length
+  const dueSoon = historial.filter((r) => r.is_due_soon)
+  const inFiveDays = dueSoon.filter((r) => {
+    const d = daysBetween(r.proxima)
+    return d !== null && d >= 0 && d <= 5
+  }).length
+  const monthPrefix = TODAY_ISO.slice(0, 7)
+  const appliedThisMonth = historial.filter((r) => r.aplicada.startsWith(monthPrefix)).length
+  return (
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0">
+      <HealthKpi icon="circle-alert" value={expired} label="Vacunas vencidas" tone="danger" />
+      <HealthKpi icon="clock" value={inFiveDays} label="Vencen en 5 días" tone="warning" />
+      <HealthKpi icon="calendar-days" value={dueSoon.length} label="Próximos 30 días" tone="info" />
+      <HealthKpi
+        icon="circle-check"
+        value={appliedThisMonth}
+        label="Aplicadas este mes"
+        tone="success"
+      />
     </div>
   )
 }
@@ -210,79 +263,68 @@ function AlertStrip({ historial }: { historial: VacunaRecord[] }) {
 // ── AlertasTab ────────────────────────────────────────────────────────────
 type AlertRow = VacunaRecord & { rel: RelDays }
 
-function VacunaAlertCard({
+function VacunaAlertRow({
   row,
   kind,
   animals,
+  onDetail,
   onEdit,
   canWrite,
 }: {
   row: AlertRow
   kind: 'overdue' | 'upcoming'
   animals: AnimalSimple[]
+  onDetail: (a: AnimalSimple) => void
   onEdit?: (r: VacunaRecord) => void
   canWrite?: boolean
 }) {
   const a = animalById(row.animalId, animals)
-  if (kind === 'overdue') {
-    return (
-      <div
-        className={cn(
-          'rounded-lg border p-4 flex flex-col gap-3',
-          'bg-destructive-100 border-destructive-300',
-        )}
-      >
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-md flex items-center justify-center shrink-0 bg-destructive-200 text-destructive-900">
-            <Icon name="plus" size={20} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground leading-snug">{row.vacuna}</p>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-              <span className="font-medium text-foreground">{a.nombre}</span>
-              <span>·</span>
-              <span className="font-mono">{a.id}</span>
-            </div>
-            <div className="text-xs font-semibold text-destructive-700 mt-1.5">{row.rel.text}</div>
-          </div>
-        </div>
-        {canWrite && onEdit && (
-          <button
-            onClick={() => onEdit(row)}
-            className="w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive-900 bg-destructive-200 hover:bg-destructive-300 rounded-md border border-destructive-400 transition-colors cursor-pointer"
-          >
-            <Icon name="check" size={13} />
-            Marcar como aplicada
-          </button>
-        )}
-      </div>
-    )
-  }
+  const soon = row.rel.kind === 'today' || row.rel.kind === 'tomorrow'
+  const tone = kind === 'overdue' ? 'error' : soon ? 'warning' : 'info'
+  const chipCls =
+    kind === 'overdue'
+      ? 'bg-destructive-100 text-destructive-900'
+      : soon
+        ? 'bg-warning-100 text-warning-foreground'
+        : 'bg-info-100 text-info-foreground'
   return (
-    <div className="rounded-lg border p-4 flex flex-col gap-2.5 bg-card border-border shadow-xs">
-      <div className="flex items-start justify-between gap-2">
-        <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0 bg-primary-100 text-primary">
-          <Icon name="plus" size={15} />
-        </div>
-        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-100 text-primary shrink-0">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-muted px-4 py-3.5 last:border-b-0 md:px-5">
+      <span
+        className={cn('flex size-10 shrink-0 items-center justify-center rounded-[11px]', chipCls)}
+      >
+        <Icon name="syringe" size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+        <span className="text-md font-semibold text-foreground">{row.vacuna}</span>
+        <span className="text-xs text-muted-foreground">
+          {a.nombre} · <span className="font-mono">{a.id}</span> · Fecha de refuerzo{' '}
           {fmtShort(row.proxima)}
         </span>
-      </div>
-      <p className="text-sm font-semibold text-foreground leading-snug">{row.vacuna}</p>
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{a.nombre}</span>
-        <span>·</span>
-        <span className="font-mono">{a.id}</span>
-      </div>
-      <div
-        className={cn(
-          'text-xs font-semibold',
-          row.rel.kind === 'today' || row.rel.kind === 'tomorrow'
-            ? 'text-warning-700'
-            : 'text-muted-foreground',
-        )}
-      >
+      </span>
+      <Badge tone={tone} dot={false}>
         {row.rel.text}
+      </Badge>
+      <div className="flex gap-2 max-md:w-full">
+        <Button
+          variant="secondary"
+          size="sm"
+          iconLeft={<Icon name="eye" size={14} />}
+          className="max-md:min-h-12 max-md:flex-1"
+          onClick={() => onDetail(a)}
+        >
+          Ver animal
+        </Button>
+        {kind === 'overdue' && canWrite && onEdit && (
+          <Button
+            variant="primary"
+            size="sm"
+            iconLeft={<Icon name="check" size={14} />}
+            className="max-md:min-h-12 max-md:flex-1"
+            onClick={() => onEdit(row)}
+          >
+            Marcar como aplicada
+          </Button>
+        )}
       </div>
     </div>
   )
@@ -333,10 +375,12 @@ function AlertasTab({
 
   if (overdue.length === 0 && upcoming.length === 0) {
     return (
-      <div className="space-y-6">
-        <div className="text-center py-10 text-muted-foreground">
-          <p className="text-base font-semibold mb-1">Sin alertas activas</p>
-          <p className="text-sm">No hay vacunas vencidas ni próximas en los próximos 30 días.</p>
+      <div className="flex flex-col gap-6">
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState icon={<Icon name="circle-check" size={36} className="text-success" />}>
+            <p className="text-base font-semibold text-foreground">Sin alertas activas</p>
+            <p>No hay vacunas vencidas ni próximas en los próximos 30 días.</p>
+          </EmptyState>
         </div>
         {calendario}
       </div>
@@ -344,86 +388,47 @@ function AlertasTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {overdue.length > 0 && (
-        <section>
-          <div className="flex items-center gap-2 mb-3">
+        <section className="overflow-hidden rounded-xl border border-border bg-white">
+          <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-2.5 md:px-5">
             <Icon name="triangle-alert" size={15} className="text-destructive-700" />
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
               Vacunas vencidas ({overdue.length})
             </h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
-            {overdue.map((r) => (
-              <VacunaAlertCard
-                key={r._uuid}
-                row={r}
-                kind="overdue"
-                animals={animals}
-                onEdit={onEdit}
-                canWrite={canWrite}
-              />
-            ))}
-          </div>
+          {overdue.map((r) => (
+            <VacunaAlertRow
+              key={r._uuid}
+              row={r}
+              kind="overdue"
+              animals={animals}
+              onDetail={onDetail}
+              onEdit={onEdit}
+              canWrite={canWrite}
+            />
+          ))}
         </section>
       )}
       {upcoming.length > 0 && (
-        <section>
-          <div className="flex items-center gap-2 mb-3">
+        <section className="overflow-hidden rounded-xl border border-border bg-white">
+          <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-2.5 md:px-5">
             <Icon name="calendar" size={15} className="text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
               Próximas vacunaciones — 30 días ({upcoming.length})
             </h3>
           </div>
-          <div className="relative">
-            <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border" />
-            <div className="flex flex-col">
-              {upcoming.map((r, i) => {
-                const a = animalById(r.animalId, animals)
-                const rel = relDays(r.proxima)
-                const isLast = i === upcoming.length - 1
-                return (
-                  <div key={r._uuid} className={cn('flex items-start gap-4', !isLast && 'pb-4')}>
-                    <div className="relative z-10 flex-shrink-0 w-[38px] flex justify-center pt-[3px]">
-                      <div
-                        className={cn(
-                          'w-[14px] h-[14px] rounded-full border-2 bg-orange-50',
-                          rel?.kind === 'today' || rel?.kind === 'tomorrow'
-                            ? 'border-orange-500'
-                            : 'border-orange-400',
-                        )}
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0 flex items-start justify-between gap-4 py-0.5">
-                      <div className="min-w-0">
-                        <span className="inline-block text-[11px] font-semibold text-muted-foreground mb-1">
-                          {fmtShort(r.proxima)}
-                        </span>
-                        <p className="text-sm font-semibold text-foreground leading-snug">
-                          {r.vacuna}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {a.nombre} · <span className="font-mono">{a.id}</span> · {a.especie}
-                        </p>
-                      </div>
-                      {rel && (
-                        <span
-                          className={cn(
-                            'text-xs font-medium whitespace-nowrap shrink-0 pt-[3px]',
-                            rel.kind === 'today' || rel.kind === 'tomorrow'
-                              ? 'text-warning-700 font-semibold'
-                              : 'text-muted-foreground',
-                          )}
-                        >
-                          {rel.text}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          {upcoming.map((r) => (
+            <VacunaAlertRow
+              key={r._uuid}
+              row={r}
+              kind="upcoming"
+              animals={animals}
+              onDetail={onDetail}
+              onEdit={onEdit}
+              canWrite={canWrite}
+            />
+          ))}
         </section>
       )}
       {calendario}
@@ -504,25 +509,25 @@ function HistorialTab({
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
   const hasActions = canWrite || canDelete
 
-  const RESULTADO_STYLE: Record<string, string> = {
-    exitoso: 'bg-success-100 text-success-foreground border-success-300',
-    reacción: 'bg-destructive-100 text-destructive-900 border-destructive-300',
-    pendiente: 'bg-muted text-muted-foreground border-border',
+  const RESULTADO_TONE: Record<string, 'success' | 'error' | 'neutral'> = {
+    exitoso: 'success',
+    reacción: 'error',
+    pendiente: 'neutral',
   }
 
   const thCls =
-    'bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap'
+    'bg-background border-b border-border text-left px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 
   return (
     <div className="flex flex-col gap-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full shrink-0">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-          <Input
-            iconLeft={<Icon name="search" size={16} />}
+          <SearchField
+            className="max-md:h-12 max-md:rounded-xl"
             placeholder="Buscar animal o vacuna…"
             value={q}
-            onChange={(e) => setQ((e.target as HTMLInputElement).value)}
+            onChange={(e) => setQ(e.target.value)}
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -539,7 +544,7 @@ function HistorialTab({
             <Button
               variant="secondary"
               size="md"
-              iconLeft={<Icon name="download" size={15} />}
+              iconLeft={<Icon name="upload" size={15} />}
               onClick={onImportCsv}
             >
               <span className="hidden sm:inline">Importar CSV</span>
@@ -549,7 +554,7 @@ function HistorialTab({
             <Button
               variant="secondary"
               size="md"
-              iconLeft={<Icon name="upload" size={15} />}
+              iconLeft={<Icon name="download" size={15} />}
               disabled={filtered.length === 0 || exportBusy}
               onClick={async () => {
                 if (isBlocked) {
@@ -586,35 +591,30 @@ function HistorialTab({
               <span className="hidden sm:inline">Exportar CSV</span>
             </Button>
           )}
-          {canWrite && (
-            <Button
-              variant="primary"
-              size="md"
-              iconLeft={<Icon name="plus" size={15} />}
-              onClick={() => onNew()}
-            >
-              <span className="hidden sm:inline">Registrar vacuna</span>
-            </Button>
-          )}
         </div>
       </div>
 
       {historial.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
-          <Icon name="plus" size={36} className="text-muted-foreground/30 mb-1" />
-          <p className="text-base font-semibold text-foreground">No hay vacunas registradas</p>
-          <p>Registra la primera vacunación para verla aquí.</p>
-          {canWrite && (
-            <Button
-              variant="primary"
-              size="md"
-              iconLeft={<Icon name="plus" size={15} />}
-              className="mt-2"
-              onClick={() => onNew()}
-            >
-              Registrar vacuna
-            </Button>
-          )}
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState
+            icon={<Icon name="syringe" size={36} className="text-muted-foreground/40" />}
+            action={
+              canWrite ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="plus" size={15} />}
+                  className="mt-2"
+                  onClick={() => onNew()}
+                >
+                  Registrar vacuna
+                </Button>
+              ) : undefined
+            }
+          >
+            <p className="text-base font-semibold text-foreground">No hay vacunas registradas</p>
+            <p>Registra la primera vacunación para verla aquí.</p>
+          </EmptyState>
         </div>
       ) : (
         <>
@@ -640,7 +640,7 @@ function HistorialTab({
                 return (
                   <div
                     key={r._uuid}
-                    className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-2"
+                    className="bg-white border border-border rounded-xl p-4 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -652,14 +652,9 @@ function HistorialTab({
                           {a?.nombre ?? '—'} · <span className="font-mono">{a?.id ?? '—'}</span>
                         </p>
                       </div>
-                      <span
-                        className={cn(
-                          'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize',
-                          RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente,
-                        )}
-                      >
+                      <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'} className="capitalize">
                         {r.resultado}
-                      </span>
+                      </Badge>
                     </div>
                     <div className="text-xs space-y-1 pt-2 border-t border-border">
                       <div className="flex justify-between">
@@ -700,20 +695,26 @@ function HistorialTab({
                     {hasActions && (
                       <div className="flex gap-2 pt-2 border-t border-border">
                         {canWrite && (
-                          <button
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            iconLeft={<Icon name="pencil" size={14} />}
+                            className="flex-1 max-md:min-h-12"
                             onClick={() => onEdit(r)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors cursor-pointer"
                           >
-                            <Icon name="pencil" size={13} /> Editar
-                          </button>
+                            Editar
+                          </Button>
                         )}
                         {canDelete && (
-                          <button
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            iconLeft={<Icon name="trash-2" size={14} />}
+                            className="flex-1 max-md:min-h-12"
                             onClick={() => onDelete(r)}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors cursor-pointer"
                           >
-                            <Icon name="trash-2" size={13} /> Eliminar
-                          </button>
+                            Eliminar
+                          </Button>
                         )}
                       </div>
                     )}
@@ -731,7 +732,7 @@ function HistorialTab({
           </div>
 
           {/* Desktop table */}
-          <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+          <div className="hidden lg:flex lg:flex-col flex-1 min-h-0 bg-white border border-border rounded-xl overflow-hidden">
             <div className="overflow-auto flex-1 min-h-0">
               <table className="w-full border-collapse text-sm">
                 <thead className="sticky top-0 z-[35]">
@@ -744,7 +745,7 @@ function HistorialTab({
                     <th className={thCls}>Resultado</th>
                     <th className={thCls}>Veterinario</th>
                     {hasActions && (
-                      <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                      <th className="bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
                         Acciones
                       </th>
                     )}
@@ -770,7 +771,7 @@ function HistorialTab({
                       return (
                         <tr
                           key={r._uuid}
-                          className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
+                          className="border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]"
                         >
                           <td className="px-4 py-3.5">
                             <p className="font-semibold text-foreground">{a?.nombre ?? '—'}</p>
@@ -807,14 +808,12 @@ function HistorialTab({
                             {r.dosis} {r.unidad}
                           </td>
                           <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap capitalize',
-                                RESULTADO_STYLE[r.resultado] ?? RESULTADO_STYLE.pendiente,
-                              )}
+                            <Badge
+                              tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}
+                              className="capitalize"
                             >
                               {r.resultado}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
                             {vetMap.get(r.veterinario) ?? '—'}
@@ -822,22 +821,27 @@ function HistorialTab({
                           {hasActions && (
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
                               {canWrite && (
-                                <button
-                                  onClick={() => onEdit(r)}
+                                <IconButton
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label="Editar"
                                   title="Editar"
-                                  className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                                  onClick={() => onEdit(r)}
                                 >
                                   <Icon name="pencil" size={15} />
-                                </button>
+                                </IconButton>
                               )}
                               {canDelete && (
-                                <button
-                                  onClick={() => onDelete(r)}
+                                <IconButton
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label="Eliminar"
                                   title="Eliminar"
-                                  className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors cursor-pointer"
+                                  className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive"
+                                  onClick={() => onDelete(r)}
                                 >
                                   <Icon name="trash-2" size={15} />
-                                </button>
+                                </IconButton>
                               )}
                             </td>
                           )}
@@ -908,7 +912,7 @@ function FilterPopover({
     </div>
   )
   const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
+    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5'
   const ttl =
     'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
 
@@ -1045,12 +1049,12 @@ function ThSortable({
         filterValue != null &&
         ((filterValue as NumRangeFilter).min || (filterValue as NumRangeFilter).max)))
   return (
-    <th className={cn('bg-muted border-b border-border text-left', className)}>
-      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
+    <th className={cn('bg-background border-b border-border text-left', className)}>
+      <div className="relative inline-flex items-center gap-1 px-4 py-2.5">
         <button
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
+            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -1115,24 +1119,15 @@ function buildAnimalSummary(animal: AnimalSimple, historial: VacunaRecord[]) {
 }
 
 function AnimalStateBadge({ estado }: { estado: string }) {
-  const styles: Record<string, string> = {
-    Saludable: 'bg-success-100 text-success-foreground border-success-300',
-    Enfermo: 'bg-destructive-100 text-destructive-900 border-destructive-300',
-    'En cuarentena': 'bg-warning-100 text-warning-foreground border-warning-300',
-    'En tratamiento': 'bg-info-100 text-info-foreground border-info-300',
-    'Vacunación pendiente': 'bg-muted text-muted-foreground border-border',
-    'Recién nacido': 'bg-primary-100 text-primary border-primary-200',
+  const tones: Record<string, 'success' | 'error' | 'warning' | 'info' | 'neutral'> = {
+    Saludable: 'success',
+    Enfermo: 'error',
+    'En cuarentena': 'warning',
+    'En tratamiento': 'info',
+    'Vacunación pendiente': 'neutral',
+    'Recién nacido': 'info',
   }
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap',
-        styles[estado] ?? 'bg-muted text-muted-foreground border-border',
-      )}
-    >
-      {estado}
-    </span>
-  )
+  return <Badge tone={tones[estado] ?? 'neutral'}>{estado}</Badge>
 }
 
 function PorAnimalTab({
@@ -1300,11 +1295,11 @@ function PorAnimalTab({
       {/* Toolbar */}
       <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full shrink-0">
         <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-          <Input
-            iconLeft={<Icon name="search" size={16} />}
+          <SearchField
+            className="max-md:h-12 max-md:rounded-xl"
             placeholder="Buscar nombre, código o especie…"
             value={q}
-            onChange={(e) => setQ((e.target as HTMLInputElement).value)}
+            onChange={(e) => setQ(e.target.value)}
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -1317,16 +1312,6 @@ function PorAnimalTab({
           >
             <span className="hidden sm:inline">Limpiar filtros</span>
           </Button>
-          {canWrite && (
-            <Button
-              variant="primary"
-              size="md"
-              iconLeft={<Icon name="plus" size={15} />}
-              onClick={() => onNew()}
-            >
-              <span className="hidden sm:inline">Registrar vacuna</span>
-            </Button>
-          )}
         </div>
       </div>
       {/* Mobile cards */}
@@ -1350,10 +1335,7 @@ function PorAnimalTab({
           paginated.map((a) => {
             const s = buildAnimalSummary(a, historial)
             return (
-              <div
-                key={a._uuid}
-                className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-2"
-              >
+              <div key={a._uuid} className="bg-white border border-border rounded-xl p-4 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <button
@@ -1393,12 +1375,15 @@ function PorAnimalTab({
                 </div>
                 {canWrite && (
                   <div className="flex gap-2 pt-2 border-t border-border">
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconLeft={<Icon name="syringe" size={14} />}
+                      className="flex-1 max-md:min-h-12"
                       onClick={() => onNew(a._uuid)}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-primary bg-primary-50 rounded-md hover:bg-primary-100 border border-primary-200 transition-colors cursor-pointer"
                     >
-                      <Icon name="plus" size={13} /> Vacuna
-                    </button>
+                      Vacuna
+                    </Button>
                   </div>
                 )}
               </div>
@@ -1415,7 +1400,7 @@ function PorAnimalTab({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+      <div className="hidden lg:block bg-white border border-border rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[35]">
@@ -1509,7 +1494,7 @@ function PorAnimalTab({
                   setOpenFilter={setOpenFilter}
                   minDate={todayStr}
                 />
-                <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                <th className="bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
                   Acciones
                 </th>
               </tr>
@@ -1546,7 +1531,7 @@ function PorAnimalTab({
                 return (
                   <tr
                     key={a._uuid}
-                    className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]"
+                    className="border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]"
                   >
                     <td className="px-4 py-3.5">
                       <button
@@ -1579,13 +1564,16 @@ function PorAnimalTab({
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       {canWrite && (
-                        <button
-                          onClick={() => onNew(a._uuid)}
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label="Registrar vacuna"
                           title="Registrar vacuna"
-                          className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-primary hover:bg-primary-50 transition-colors duration-[120ms] cursor-pointer"
+                          className="text-primary"
+                          onClick={() => onNew(a._uuid)}
                         >
-                          <Icon name="plus" size={15} />
-                        </button>
+                          <Icon name="syringe" size={15} />
+                        </IconButton>
                       )}
                     </td>
                   </tr>
@@ -1716,7 +1704,7 @@ function DatePickerInput({
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 max-md:h-12 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
           className,
@@ -1739,7 +1727,7 @@ function DatePickerInput({
               width: 280,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-xl overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
               <button
@@ -1886,7 +1874,7 @@ function TimePickerInput({
         data-tp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 max-md:h-12 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
         )}
@@ -1908,7 +1896,7 @@ function TimePickerInput({
               width: 160,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-xl overflow-hidden animate-tc-fade-up"
           >
             <div className="flex border-b border-border">
               <div className="flex-1 text-center text-[11px] font-semibold text-muted-foreground py-1.5 border-r border-border select-none">
@@ -2017,7 +2005,7 @@ function CustomSelect({
           setOpen((o) => !o)
         }}
         className={cn(
-          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 max-md:h-12 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
           disabled && 'opacity-50 cursor-not-allowed bg-muted',
@@ -2047,7 +2035,7 @@ function CustomSelect({
               width: Math.max(rect.width, 220),
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up flex flex-col"
+            className="bg-white border border-border rounded-xl shadow-xl overflow-hidden animate-tc-fade-up flex flex-col"
           >
             {searchable && (
               <div className="px-2 pt-2 pb-1 border-b border-border">
@@ -2186,7 +2174,7 @@ function VacunaForm({
     (!!initial || ((!d.supply_used || !!d.quantity_used) && (!d.quantity_used || !!d.supply_used)))
 
   const fldCls = cn(
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card',
+    'w-full h-10 max-md:h-12 px-3 border border-border rounded-lg text-md text-foreground bg-white',
     'transition-[border-color,box-shadow] duration-[120ms]',
     'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
   )
@@ -2202,39 +2190,41 @@ function VacunaForm({
   )
   return (
     <>
-      <div className="px-4 py-4 md:px-6 md:py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight">
-          {initial ? 'Editar vacunación' : 'Registrar vacuna'}
-        </h2>
-        {defaultAnimalId ? (
-          (() => {
-            const a = animals.find((x) => x._uuid === d.animalId)
-            if (!a) return null
-            return (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground leading-snug truncate">
-                    {a.nombre}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    <span className="font-mono">{a.id}</span>
+      <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-3 md:px-6 shrink-0">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
+            <Icon name="syringe" size={20} />
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
+              {initial ? 'Editar vacunación' : 'Registrar vacuna'}
+            </h2>
+            {defaultAnimalId ? (
+              (() => {
+                const a = animals.find((x) => x._uuid === d.animalId)
+                if (!a) return null
+                return (
+                  <p className="text-sm text-muted-foreground truncate">
+                    {a.nombre} · <span className="font-mono">{a.id}</span>
                     {a.especie && <> · {a.especie}</>}
                     {a.raza && <> · {a.raza}</>}
                   </p>
-                </div>
-                <AnimalStateBadge estado={a.estado} />
-              </div>
-            )
-          })()
-        ) : (
-          <p className="text-sm text-muted-foreground mt-1">
-            {initial
-              ? 'Actualiza los detalles del registro.'
-              : 'Registra una vacunación aplicada al animal.'}
-          </p>
-        )}
+                )
+              })()
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {initial
+                  ? 'Actualiza los detalles del registro.'
+                  : 'Registra una vacunación aplicada al animal.'}
+              </p>
+            )}
+          </div>
+        </div>
+        <IconButton aria-label="Cerrar" onClick={onCancel}>
+          <Icon name="x" size={18} />
+        </IconButton>
       </div>
-      <div className="px-4 py-4 md:px-6 md:py-5 overflow-y-auto flex-1">
+      <div className="px-4 py-3 md:px-6 overflow-y-auto flex-1">
         {(() => {
           const sort = (arr: { label: string; value: string; sub?: string }[]) =>
             [...arr].sort((a, b) => a.label.localeCompare(b.label, 'es'))
@@ -2470,12 +2460,13 @@ function VacunaForm({
           )
         })()}
       </div>
-      <div className="flex justify-end gap-2.5 px-4 py-3 md:px-6 md:py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
+        <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
           Cancelar
         </Button>
         <Button
           variant="primary"
+          iconLeft={<Icon name={initial ? 'save' : 'check'} size={16} />}
           disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
@@ -2787,25 +2778,36 @@ function ImportVacunasCSVModal({
 
   return (
     <div
-      className="bg-card rounded-xl shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+      className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Importar historiales sanitarios desde CSV
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
-          Dosis, Unidad, Resultado, Costo. No descuenta insumos: es historial, no una vacunación
-          nueva.{' '}
-          <TextAction
-            onClick={() => vacTriggerDownload('plantilla_historiales_sanitarios.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
-        </p>
+      <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-3 md:px-6 shrink-0">
+        <div className="flex items-start gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
+            <Icon name="upload" size={20} />
+          </span>
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-lg font-bold text-foreground tracking-tight">
+              Importar historiales sanitarios desde CSV
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
+              Dosis, Unidad, Resultado, Costo. No descuenta insumos: es historial, no una vacunación
+              nueva.{' '}
+              <TextAction
+                icon={<Icon name="download" size={14} />}
+                onClick={() => vacTriggerDownload('plantilla_historiales_sanitarios.csv', template)}
+              >
+                Descargar plantilla
+              </TextAction>
+            </p>
+          </div>
+        </div>
+        <IconButton aria-label="Cerrar" onClick={onCancel}>
+          <Icon name="x" size={18} />
+        </IconButton>
       </div>
-      <div className="px-6 pt-4 pb-0 shrink-0">
+      <div className="px-4 md:px-6 pt-2 pb-0 shrink-0">
         <button
           type="button"
           onClick={() => setSpecsOpen((v) => !v)}
@@ -2828,10 +2830,10 @@ function ImportVacunasCSVModal({
           )}
         >
           <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
+            <div className="mt-2 mb-1 border border-border rounded-lg overflow-hidden overflow-x-auto text-xs">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border text-muted-foreground">
+                  <tr className="bg-background border-b border-border text-muted-foreground">
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
                       Columna <span className="text-destructive-600 font-bold">*</span> oblig.
                     </th>
@@ -2914,7 +2916,7 @@ function ImportVacunasCSVModal({
           </div>
         </div>
       </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
+      <div className="px-4 md:px-6 py-4 overflow-y-auto flex-1">
         {stage === 'drop' && (
           <div
             onClick={() => fileRef.current?.click()}
@@ -2930,7 +2932,7 @@ function ImportVacunasCSVModal({
               if (f) handleFile(f)
             }}
             className={cn(
-              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
+              'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
               'transition-[border-color,background-color] duration-[120ms]',
               drag
                 ? 'border-primary bg-primary-50'
@@ -2974,10 +2976,10 @@ function ImportVacunasCSVModal({
                   </p>
                 </div>
                 <p className="text-xs font-semibold text-foreground mb-2">Errores encontrados:</p>
-                <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-64">
+                <div className="border border-border rounded-lg overflow-hidden overflow-x-auto max-h-64">
                   <table className="w-full text-xs border-collapse">
                     <thead>
-                      <tr className="bg-muted border-b border-border">
+                      <tr className="bg-background border-b border-border">
                         <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
                           Fila
                         </th>
@@ -3012,7 +3014,9 @@ function ImportVacunasCSVModal({
                   </table>
                 </div>
                 <div className="mt-3">
-                  <TextAction onClick={downloadErrorCSV}>Descargar errores en CSV</TextAction>
+                  <TextAction icon={<Icon name="download" size={14} />} onClick={downloadErrorCSV}>
+                    Descargar errores en CSV
+                  </TextAction>
                 </div>
               </>
             ) : (
@@ -3029,10 +3033,10 @@ function ImportVacunasCSVModal({
                   ))}
                 </div>
                 {(parsed.valid.length > 0 || parsed.invalid.length > 0) && (
-                  <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-72 overflow-y-auto">
+                  <div className="border border-border rounded-lg overflow-hidden overflow-x-auto max-h-72 overflow-y-auto">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-muted border-b border-border">
+                        <tr className="bg-background border-b border-border">
                           <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
                             #
                           </th>
@@ -3098,12 +3102,17 @@ function ImportVacunasCSVModal({
           </>
         )}
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
+        <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
           Cancelar
         </Button>
         {stage === 'preview' && parsed && parsed.valid.length > 0 && !backendErrors && (
-          <Button variant="primary" disabled={importing} onClick={handleImport}>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="upload" size={16} />}
+            disabled={importing}
+            onClick={handleImport}
+          >
             {importing
               ? 'Importando…'
               : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'registro' : 'registros'}`}
@@ -3176,53 +3185,58 @@ function SaludContent() {
     setTimeout(() => setToast(null), 3000)
   }
 
-  const expiredCount = data.filter((r) => r.is_expired).length
-  const soonCount = data.filter((r) => r.is_due_soon).length
-  const alertBadge = expiredCount + soonCount
-
-  const tabCls = (t: Tab) =>
-    cn(
-      'flex items-center gap-2 px-3 py-2 md:px-4 md:py-2.5 text-sm font-medium border-b-2 whitespace-nowrap',
-      'transition-[color,border-color] duration-[120ms] cursor-pointer',
-      tab === t
-        ? 'border-primary text-primary'
-        : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
-    )
+  const alertBadge =
+    data.filter((r) => r.is_expired).length + data.filter((r) => r.is_due_soon).length
 
   return (
-    <div className="p-4 md:p-8 space-y-6">
-      {/* Page header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Salud Animal</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gestiona vacunaciones y seguimiento sanitario por animal.
-          </p>
-        </div>
-        <ScopeBadge />
-      </div>
+    <div className="p-4 md:p-6 lg:p-8 space-y-6">
+      <PageHeader
+        title="Salud Animal"
+        subtitle="Gestiona vacunaciones y seguimiento sanitario por animal."
+        actions={
+          <>
+            <ScopeBadge className="self-center" />
+            {canWrite && (
+              <Button
+                variant="accent"
+                iconLeft={<Icon name="syringe" size={16} />}
+                className="max-md:hidden"
+                onClick={() => guard(() => setModal({ kind: 'new' }))}
+              >
+                Registrar vacuna
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {/* Alert strip */}
-      <AlertStrip historial={data} />
+      <KpiStrip historial={data} />
 
-      {/* ── Sticky tabs + content ─────────────────────────────────────────── */}
       <div className="flex flex-col gap-4">
-        <div className="flex border-b border-border overflow-x-auto">
-          <button className={tabCls('alertas')} onClick={() => setTab('alertas')}>
+        <Segmented
+          value={tab}
+          onValueChange={(v) => setTab(v as Tab)}
+          ariaLabel="Secciones de salud animal"
+          className="w-full md:w-fit"
+        >
+          <Segment value="alertas">
+            <Icon name="triangle-alert" size={15} />
             Alertas
             {alertBadge > 0 && (
-              <span className="ml-1 px-1.5 py-px rounded-full text-[10px] font-bold bg-destructive-700 text-primary-900 leading-none">
+              <span className="ml-1 px-1.5 py-px rounded-full text-[10px] font-bold bg-destructive-700 text-white leading-none">
                 {alertBadge}
               </span>
             )}
-          </button>
-          <button className={tabCls('por-animal')} onClick={() => setTab('por-animal')}>
+          </Segment>
+          <Segment value="por-animal">
+            <Icon name="beef" size={15} />
             Por animal
-          </button>
-          <button className={tabCls('historial')} onClick={() => setTab('historial')}>
+          </Segment>
+          <Segment value="historial">
+            <Icon name="history" size={15} />
             Historial
-          </button>
-        </div>
+          </Segment>
+        </Segmented>
 
         <div key={tab} className="animate-tc-fade-up">
           {tab === 'alertas' && (
@@ -3319,7 +3333,7 @@ function SaludContent() {
             onClick={() => setModal(null)}
           >
             <div
-              className="bg-card md:rounded-xl shadow-xl w-full md:max-w-[560px] h-full md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+              className="bg-white md:rounded-2xl shadow-xl w-full md:max-w-[560px] h-full md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               {(modal.kind === 'new' || modal.kind === 'edit') && (
@@ -3401,16 +3415,26 @@ function SaludContent() {
               )}
               {modal.kind === 'delete' && (
                 <>
-                  <div className="px-4 py-4 md:px-6 md:py-5 border-b border-border shrink-0">
-                    <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                      ¿Eliminar este registro?
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Esta acción no se puede deshacer.
-                    </p>
+                  <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-3 md:px-6 shrink-0">
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive-100 text-destructive-900">
+                        <Icon name="trash-2" size={20} />
+                      </span>
+                      <div className="flex flex-col gap-0.5">
+                        <h2 className="text-lg font-bold text-foreground tracking-tight">
+                          ¿Eliminar este registro?
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                          Esta acción no se puede deshacer.
+                        </p>
+                      </div>
+                    </div>
+                    <IconButton aria-label="Cerrar" onClick={() => setModal(null)}>
+                      <Icon name="x" size={18} />
+                    </IconButton>
                   </div>
-                  <div className="px-4 py-4 md:px-6 md:py-5 flex-1">
-                    <div className="p-4 bg-muted rounded-md border border-border">
+                  <div className="px-4 py-3 md:px-6 flex-1">
+                    <div className="p-4 bg-background rounded-xl border border-border">
                       <p className="text-sm font-semibold">{modal.row.vacuna}</p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {animalById(modal.row.animalId, animales).nombre} · {modal.row.animalId} ·
@@ -3418,8 +3442,12 @@ function SaludContent() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2.5 px-4 py-3 md:px-6 md:py-3.5 border-t border-border bg-muted shrink-0">
-                    <Button variant="secondary" onClick={() => setModal(null)}>
+                  <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={16} />}
+                      onClick={() => setModal(null)}
+                    >
                       Cancelar
                     </Button>
                     <Button
@@ -3476,6 +3504,18 @@ function SaludContent() {
             />
           )
         })()}
+
+      {canWrite && (
+        <Button
+          variant="accent"
+          size="fab"
+          iconLeft={<Icon name="syringe" size={20} />}
+          className="fixed bottom-[102px] right-4 z-20 md:hidden"
+          onClick={() => guard(() => setModal({ kind: 'new' }))}
+        >
+          Registrar vacuna
+        </Button>
+      )}
 
       {/* Toast */}
       {toast && (

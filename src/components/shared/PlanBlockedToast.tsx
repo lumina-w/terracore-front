@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { Notice } from '@/components/molecules/notice'
 
 export function PlanBlockedToast() {
   const location = useLocation()
@@ -22,10 +23,11 @@ export function PlanBlockedToast() {
   return (
     <div
       role="alert"
-      className="fixed top-4 right-4 z-[500] bg-red-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 pointer-events-none animate-tc-fade-up"
+      className="pointer-events-none fixed top-4 right-4 z-[500] animate-tc-fade-up shadow-lg"
     >
-      <Icon name="triangle-alert" size={16} />
-      {msg}
+      <Notice tone="error" icon={<Icon name="triangle-alert" size={16} />}>
+        {msg}
+      </Notice>
     </div>
   )
 }

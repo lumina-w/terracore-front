@@ -9,6 +9,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
+import { Badge } from '@/components/ui/badge'
+import { Chip } from '@/components/ui/chip'
+import { IconButton } from '@/components/ui/icon-button'
+import { InputGroup } from '@/components/molecules/input-group'
+import { Notice } from '@/components/molecules/notice'
+import { PageHeader } from '@/components/molecules/page-header'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
@@ -179,44 +187,47 @@ function parseCSV(text: string): string[][] {
 
 // ── CategoryPill ───────────────────────────────────────────────────────────
 function CategoryPill({ value }: { value: string }) {
-  const cls: Record<string, string> = {
-    Alimento: 'bg-primary-50 text-primary-700 border-primary-200',
-    Medicamento: 'bg-info-100 text-info-foreground border-info-300',
-    Vacuna: 'bg-blue-100 text-blue-700 border-blue-300',
-    Fertilizante: 'bg-success-100 text-success-foreground border-success-300',
-    Pesticida: 'bg-orange-100 text-orange-700 border-orange-300',
-    Combustible: 'bg-accent-50 text-accent-700 border-accent-200',
-    Forraje: 'bg-primary-50 text-primary-700 border-primary-200',
-    Semillas: 'bg-warning-100 text-warning-foreground border-warning-300',
-    Limpieza: 'bg-primary-100 text-primary-800 border-primary-200',
-    Suplementos: 'bg-muted text-muted-foreground border-border',
-    Otro: 'bg-muted text-muted-foreground border-border',
+  const tones: Record<string, 'success' | 'warning' | 'info' | 'neutral'> = {
+    Alimento: 'success',
+    Medicamento: 'info',
+    Vacuna: 'info',
+    Fertilizante: 'success',
+    Pesticida: 'warning',
+    Combustible: 'warning',
+    Forraje: 'success',
+    Semillas: 'warning',
   }
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-        cls[value] ?? 'bg-muted text-muted-foreground border-border',
-      )}
-    >
+    <Badge tone={tones[value] ?? 'neutral'} dot={false}>
       {value}
-    </span>
+    </Badge>
   )
 }
 
 // ── StockPill ──────────────────────────────────────────────────────────────
 function StockPill({ level }: { level: StockLevel }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap',
-        level === 'OK' && 'bg-success-100 text-success-foreground border-success-300',
-        level === 'Bajo' && 'bg-warning-100 text-warning-foreground border-warning-300',
-        level === 'Crítico' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
-      )}
-    >
+    <Badge tone={level === 'OK' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
       {level}
-    </span>
+    </Badge>
+  )
+}
+
+const STOCK_TONE: Record<StockLevel, { text: string; bar: string }> = {
+  OK: { text: 'text-success-foreground', bar: 'bg-success' },
+  Bajo: { text: 'text-warning-foreground', bar: 'bg-warning-dot' },
+  Crítico: { text: 'text-destructive-900', bar: 'bg-destructive' },
+}
+
+function StockBar({ row }: { row: InsumoRow }) {
+  const pct = row.minimo > 0 ? Math.min(100, (row.cantidad / (row.minimo * 2)) * 100) : 100
+  return (
+    <div className="h-1.5 w-full min-w-[60px] overflow-hidden rounded-pill bg-muted" aria-hidden>
+      <div
+        className={cn('h-full rounded-pill', STOCK_TONE[row._stock].bar)}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
   )
 }
 
@@ -324,7 +335,7 @@ function DatePickerInput({
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'w-full h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between',
+          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between max-md:h-12 max-md:rounded-xl',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
         )}
@@ -632,7 +643,7 @@ function ThSortable({
   return (
     <th
       className={cn(
-        'bg-muted border-b border-border',
+        'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
       )}
@@ -641,7 +652,7 @@ function ThSortable({
         <button
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
+            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -691,6 +702,96 @@ function ThSortable({
 }
 
 // ── InsumoForm ─────────────────────────────────────────────────────────────
+function ModalHeader({
+  icon,
+  tone = 'primary',
+  title,
+  subtitle,
+  onClose,
+}: {
+  icon: string
+  tone?: Tone
+  title: React.ReactNode
+  subtitle?: React.ReactNode
+  onClose: () => void
+}) {
+  return (
+    <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-6 py-5">
+      <span
+        className={cn(
+          'flex size-10 shrink-0 items-center justify-center rounded-lg',
+          toneChip[tone],
+        )}
+      >
+        <Icon name={icon} size={20} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-xl font-bold leading-tight tracking-tight text-foreground">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
+      </div>
+      <IconButton variant="ghost" aria-label="Cerrar ventana" onClick={onClose}>
+        <Icon name="x" size={16} />
+      </IconButton>
+    </div>
+  )
+}
+
+function ModalFooter({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 justify-end gap-2.5 border-t border-border bg-background px-6 py-4 max-md:pb-6">
+      {children}
+    </div>
+  )
+}
+
+const MODAL_SHELL =
+  'bg-white rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up'
+const MODAL_FULLSCREEN = 'max-md:h-dvh max-md:max-h-none max-md:rounded-none'
+const FULLSCREEN_KINDS: ModalState['kind'][] = ['new', 'edit', 'import']
+
+const MOBILE_FIELD = 'max-md:h-12 max-md:rounded-xl'
+
+function Field({
+  label,
+  required,
+  optional,
+  className,
+  children,
+}: {
+  label: React.ReactNode
+  required?: boolean
+  optional?: boolean
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <span className="text-sm font-semibold text-foreground">
+        {label}
+        {required && (
+          <span aria-hidden="true" className="ml-0.5 text-accent">
+            *
+          </span>
+        )}
+        {optional && <span className="ml-1 font-normal text-muted-foreground">(opcional)</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+const TEXTAREA_CLS =
+  'w-full min-h-10 resize-none rounded-lg border border-border bg-white px-3 py-2 text-md text-foreground placeholder:text-placeholder field-sizing-content transition-[border-color,box-shadow] duration-[120ms] focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring max-md:rounded-xl'
+
+function RequiredNote() {
+  return (
+    <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
+      <span className="font-medium text-accent">*</span> Los campos marcados con asterisco son
+      obligatorios.
+    </p>
+  )
+}
+
 type InsumoDraft = {
   _uuid: string
   id: string
@@ -750,7 +851,7 @@ function CustomSelect({
         data-cs-trigger=""
         onClick={open ? () => setOpen(false) : openMenu}
         className={cn(
-          'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card text-left flex items-center justify-between',
+          'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between max-md:h-12 max-md:rounded-xl',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
           triggerCls,
@@ -777,7 +878,7 @@ function CustomSelect({
               width: rect.width,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="overflow-y-auto max-h-[220px] py-1">
               {options.map((opt) => (
@@ -789,9 +890,9 @@ function CustomSelect({
                     setOpen(false)
                   }}
                   className={cn(
-                    'w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]',
+                    'w-full text-left px-3 py-2 text-md flex items-center gap-2 transition-colors duration-[100ms]',
                     opt === value
-                      ? 'bg-primary/10 text-primary font-semibold'
+                      ? 'bg-primary-50 text-primary font-semibold'
                       : 'text-foreground hover:bg-muted',
                   )}
                 >
@@ -884,125 +985,88 @@ function InsumoForm({
     !ultimaCompraFutura
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
-  const fldCls =
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const req = <span className="text-destructive ml-0.5">*</span>
-  const row = (lbl: string, children: React.ReactNode, required = false) => (
-    <div className="flex flex-col gap-1.5">
-      <label className={lblCls}>
-        {lbl}
-        {required && req}
-      </label>
-      {children}
-    </div>
-  )
   const sel = (key: keyof InsumoDraft, opts: string[]) => (
     <CustomSelect value={d[key] as string} options={opts} onChange={(v) => set(key, v)} />
   )
 
   return (
     <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-        <p className="text-sm text-muted-foreground">{sub}</p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {row(
-            'ID',
-            <input
-              className={cn(fldCls, 'bg-muted cursor-not-allowed font-mono')}
-              value={d.id}
-              readOnly
-            />,
-            true,
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>
-              Nombre<span className="text-destructive ml-0.5">*</span>
-            </label>
-            <input
-              className={cn(
-                fldCls,
-                isDuplicateName &&
-                  'border-destructive focus:border-destructive focus:ring-destructive/20',
-              )}
+      <ModalHeader
+        icon={initial ? 'pencil' : 'package-plus'}
+        tone="info"
+        title={title}
+        subtitle={sub}
+        onClose={onCancel}
+      />
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
+          <InputGroup label="ID" required>
+            <Input className={cn('font-mono', MOBILE_FIELD)} value={d.id} readOnly />
+          </InputGroup>
+          <InputGroup
+            label="Nombre"
+            required
+            error={isDuplicateName ? 'Ya existe un insumo con ese nombre.' : undefined}
+          >
+            <Input
+              className={MOBILE_FIELD}
               placeholder="Ej. Concentrado 18%"
               value={d.nombre}
               onChange={(e) => set('nombre', e.target.value)}
             />
-            {isDuplicateName && (
-              <p className="text-xs text-destructive flex items-center gap-1">
-                <Icon name="circle-alert" size={11} /> Ya existe un insumo con ese nombre.
-              </p>
-            )}
-          </div>
-          {row(
-            'Cantidad',
-            <input
-              className={cn(fldCls, initial && 'bg-muted cursor-not-allowed')}
+          </InputGroup>
+          <InputGroup label="Cantidad" required>
+            <Input
+              className={MOBILE_FIELD}
               type="text"
               inputMode="decimal"
               placeholder="100"
               value={d.cantidad}
               onChange={(e) => !initial && set('cantidad', sanitizeDecimalTyping(e.target.value))}
               readOnly={!!initial}
-            />,
-            true,
+            />
+          </InputGroup>
+          {initial ? (
+            <InputGroup label="Unidad" required>
+              <Input className={MOBILE_FIELD} value={d.unidad} readOnly />
+            </InputGroup>
+          ) : (
+            <Field label="Unidad" required>
+              {sel('unidad', UNIDADES)}
+            </Field>
           )}
-          {row(
-            'Unidad',
-            initial ? (
-              <input
-                className={cn(fldCls, 'bg-muted cursor-not-allowed')}
-                value={d.unidad}
-                readOnly
-              />
-            ) : (
-              sel('unidad', UNIDADES)
-            ),
-            true,
-          )}
-          {row('Categoría', sel('categoria', CATEGORIAS), true)}
-          {row(
-            'Mínimo (alerta)',
-            <input
-              className={fldCls}
+          <Field label="Categoría" required>
+            {sel('categoria', CATEGORIAS)}
+          </Field>
+          <InputGroup label="Mínimo (alerta)" required>
+            <Input
+              className={MOBILE_FIELD}
               type="text"
               inputMode="decimal"
               placeholder="20"
               value={d.minimo}
               onChange={(e) => set('minimo', sanitizeDecimalTyping(e.target.value))}
-            />,
-            true,
-          )}
-          {row(
-            'Proveedor',
-            <input
-              className={fldCls}
+            />
+          </InputGroup>
+          <InputGroup label="Proveedor" required>
+            <Input
+              className={MOBILE_FIELD}
               placeholder="Ej. Solla"
               value={d.proveedor}
               onChange={(e) => set('proveedor', e.target.value)}
-            />,
-            true,
-          )}
-          {row(
-            'Costo unitario (COP)',
-            <input
-              className={fldCls}
+            />
+          </InputGroup>
+          <InputGroup label="Costo unitario (COP)" required>
+            <Input
+              className={MOBILE_FIELD}
               type="text"
               inputMode="decimal"
               placeholder="Ej. 15000 o 15000,50"
               value={d.unit_cost}
               onChange={(e) => set('unit_cost', sanitizeDecimalTyping(e.target.value))}
-            />,
-            true,
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>
-              Última compra<span className="text-destructive ml-0.5">*</span>
-            </label>
+            />
+          </InputGroup>
+          <Field label="Última compra" required>
             <DatePickerInput
               value={d.ultimaCompra}
               onChange={(v) => set('ultimaCompra', v)}
@@ -1011,33 +1075,28 @@ function InsumoForm({
             {ultimaCompraFutura && (
               <p className="text-xs text-destructive">La fecha no puede ser futura.</p>
             )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>
-              Notas <span className="font-normal text-muted-foreground/70">(opcional)</span>
-            </label>
+          </Field>
+          <Field label="Notas" optional>
             <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+              className={TEXTAREA_CLS}
               rows={1}
               maxLength={500}
               placeholder="Observaciones sobre este insumo…"
               value={d.nota}
               onChange={(e) => set('nota', e.target.value)}
             />
-            <span className="text-xs text-muted-foreground text-right">{d.nota.length}/500</span>
-          </div>
+            <span className="text-right text-xs text-muted-foreground">{d.nota.length}/500</span>
+          </Field>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+        <RequiredNote />
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <ModalFooter>
+        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
           Cancelar
         </Button>
         <Button
           variant="primary"
+          iconLeft={<Icon name="check" size={15} />}
           disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
@@ -1053,7 +1112,7 @@ function InsumoForm({
         >
           Guardar
         </Button>
-      </div>
+      </ModalFooter>
     </>
   )
 }
@@ -1081,103 +1140,88 @@ function StockAdjustForm({
   const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
   const valid = n > 0 && newCantidad >= 0
 
-  const fldCls =
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const req = <span className="text-destructive ml-0.5">*</span>
-
   return (
     <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Ajustar stock — {row.nombre}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Stock actual:{' '}
-          <strong>
-            {row.cantidad} {row.unidad}
-          </strong>{' '}
-          · Mínimo: {row.minimo} {row.unidad}
-        </p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Tipo de movimiento</label>
-            <Segmented value={tipo} onValueChange={(v) => setTipo(v as 'entrada' | 'salida')}>
+      <ModalHeader
+        icon="arrow-left-right"
+        tone="info"
+        title={`Ajustar stock — ${row.nombre}`}
+        subtitle={
+          <>
+            Stock actual:{' '}
+            <strong>
+              {row.cantidad} {row.unidad}
+            </strong>{' '}
+            · Mínimo: {row.minimo} {row.unidad}
+          </>
+        }
+        onClose={onCancel}
+      />
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
+          <Field label="Tipo de movimiento" className="md:col-span-2">
+            <Segmented
+              value={tipo}
+              onValueChange={(v) => setTipo(v as 'entrada' | 'salida')}
+              fullWidth
+            >
               <Segment value="entrada">
-                <span className="flex items-center justify-center gap-1.5">
-                  <Icon name="plus" size={13} /> Entrada
-                </span>
+                <Icon name="plus" size={13} /> Entrada
               </Segment>
               <Segment value="salida">
-                <span className="flex items-center justify-center gap-1.5">
-                  <Icon name="minus" size={13} /> Salida
-                </span>
+                <Icon name="minus" size={13} /> Salida
               </Segment>
             </Segmented>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>
-              Cantidad ({row.unidad}){req}
-            </label>
-            <input
-              className={fldCls}
+          </Field>
+          <InputGroup label={`Cantidad (${row.unidad})`} required>
+            <Input
+              className={MOBILE_FIELD}
               type="text"
               inputMode="decimal"
               placeholder="0"
               value={cant}
               onChange={(e) => setCant(sanitizeDecimalTyping(e.target.value))}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Resultado</label>
-            <input
-              className={cn(fldCls, 'bg-muted cursor-not-allowed')}
+          </InputGroup>
+          <InputGroup label="Resultado">
+            <Input
+              className={MOBILE_FIELD}
               disabled
               value={newCantidad < 0 ? '—' : `${newCantidad} ${row.unidad}`}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Motivo</label>
-            <input
-              className={cn(fldCls, 'bg-muted cursor-not-allowed')}
-              disabled
-              value={STOCK_REASON_LABELS[reason]}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Nota (opcional)</label>
-            <input
-              className={fldCls}
+          </InputGroup>
+          <InputGroup label="Motivo">
+            <Input className={MOBILE_FIELD} disabled value={STOCK_REASON_LABELS[reason]} />
+          </InputGroup>
+          <InputGroup label="Nota" optional>
+            <Input
+              className={MOBILE_FIELD}
               placeholder="Ej. Compra a Solla, factura #1234"
               value={nota}
               onChange={(e) => setNota(e.target.value)}
             />
-          </div>
+          </InputGroup>
         </div>
         {n > 0 && newCantidad < 0 && (
-          <div className="mt-3 flex items-center gap-2 text-sm text-warning-foreground bg-warning-100 border border-warning-300 rounded-md px-3 py-2.5">
-            <Icon name="triangle-alert" size={14} /> La salida supera el stock disponible.
-          </div>
+          <Notice tone="warning" icon={<Icon name="triangle-alert" size={14} />} className="mt-3">
+            La salida supera el stock disponible.
+          </Notice>
         )}
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+        <RequiredNote />
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <ModalFooter>
+        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
           Cancelar
         </Button>
         <Button
           variant="primary"
+          iconLeft={<Icon name={tipo === 'entrada' ? 'plus' : 'minus'} size={15} />}
           disabled={!valid}
           onClick={() => valid && onSave({ tipo, cantidad: n, nota, reason })}
         >
           Confirmar {tipo}
         </Button>
-      </div>
+      </ModalFooter>
     </>
   )
 }
@@ -1207,17 +1251,20 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 
   return (
     <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Historial de stock
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {row.nombre} · Stock actual:{' '}
-          <strong>
-            {row.cantidad} {row.unidad}
-          </strong>
-        </p>
-      </div>
+      <ModalHeader
+        icon="history"
+        tone="info"
+        title="Historial de stock"
+        subtitle={
+          <>
+            {row.nombre} · Stock actual:{' '}
+            <strong>
+              {row.cantidad} {row.unidad}
+            </strong>
+          </>
+        }
+        onClose={onClose}
+      />
       <div className="px-5 py-4 overflow-y-auto max-h-[520px]">
         {loading && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
@@ -1232,7 +1279,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
           </div>
         )}
         {!loading && !error && movements.length > 0 && (
-          <div className="flex flex-col divide-y divide-border">
+          <div className="flex flex-col divide-y divide-muted">
             {movements.map((m) => {
               const mv = motivo(m)
               const user = userLabel(m)
@@ -1245,8 +1292,8 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                     className={cn(
                       'mt-0.5 shrink-0 w-7 h-7 rounded-full flex items-center justify-center',
                       isEntrada
-                        ? 'bg-success-100 text-success-700'
-                        : 'bg-destructive-100 text-destructive-700',
+                        ? 'bg-success-100 text-success-foreground'
+                        : 'bg-destructive-100 text-destructive-900',
                     )}
                   >
                     <Icon
@@ -1260,7 +1307,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                       <span
                         className={cn(
                           'text-sm font-semibold',
-                          isEntrada ? 'text-success-700' : 'text-destructive-700',
+                          isEntrada ? 'text-success-foreground' : 'text-destructive-900',
                         )}
                       >
                         {isEntrada ? '+' : '-'}
@@ -1272,9 +1319,9 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                     </div>
                     {mv && (
                       <div className="mt-0.5">
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">
+                        <Badge tone="neutral" dot={false}>
                           {mv}
-                        </span>
+                        </Badge>
                       </div>
                     )}
                     {nota && (
@@ -1300,11 +1347,11 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
           </div>
         )}
       </div>
-      <div className="flex justify-end px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onClose}>
+      <ModalFooter>
+        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
           Cerrar
         </Button>
-      </div>
+      </ModalFooter>
     </>
   )
 }
@@ -1462,26 +1509,32 @@ function ImportCSVModal({
 
   return (
     <div
-      className="bg-card rounded-xl shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+      className={cn(MODAL_SHELL, MODAL_FULLSCREEN, 'max-w-4xl')}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Importar insumos desde CSV
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
-          una sede existente; si se deja vacía se usa la sede activa).{' '}
-          <TextAction onClick={() => triggerDownload('plantilla_insumos.csv', template)}>
-            Descargar plantilla
-          </TextAction>
-        </p>
-      </div>
+      <ModalHeader
+        icon="upload"
+        tone="primary"
+        title="Importar insumos desde CSV"
+        subtitle={
+          <>
+            Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
+            una sede existente; si se deja vacía se usa la sede activa).{' '}
+            <TextAction
+              onClick={() => triggerDownload('plantilla_insumos.csv', template)}
+              icon={<Icon name="download" size={13} />}
+            >
+              Descargar plantilla
+            </TextAction>
+          </>
+        }
+        onClose={onCancel}
+      />
       <div className="px-6 pt-4 pb-0 shrink-0">
         <button
           type="button"
           onClick={() => setSpecsOpen((v) => !v)}
-          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
+          className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent transition-colors duration-[120ms] hover:text-accent-hover"
         >
           <span
             className={cn(
@@ -1500,12 +1553,12 @@ function ImportCSVModal({
           )}
         >
           <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
+            <div className="mb-1 mt-2 overflow-hidden overflow-x-auto rounded-xl border border-border text-xs">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border text-muted-foreground">
+                  <tr className="border-b border-border bg-background text-muted-foreground">
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="text-destructive-600 font-bold">*</span> oblig.
+                      Columna <span className="font-bold text-accent">*</span> oblig.
                     </th>
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
@@ -1600,32 +1653,25 @@ function ImportCSVModal({
                       key={col}
                       className={cn(
                         'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
+                        i % 2 === 0 ? 'bg-white' : 'bg-background',
                       )}
                     >
                       <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
                         {col}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
-                            kind === 'free'
-                              ? 'bg-sky-100 text-sky-700'
-                              : 'bg-amber-100 text-amber-700',
-                          )}
-                        >
+                        <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
                           {kind === 'free' ? 'texto libre' : 'formato específico'}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">
                         {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
                       </td>
                       <td className="px-3 py-2">
                         {note ? (
-                          <span className="text-amber-600 font-medium">{note}</span>
+                          <span className="font-medium text-warning-foreground">{note}</span>
                         ) : (
-                          <span className="text-muted-foreground/50 italic">Sin restricciones</span>
+                          <span className="italic text-muted-foreground">Sin restricciones</span>
                         )}
                       </td>
                     </tr>
@@ -1652,15 +1698,15 @@ function ImportCSVModal({
               if (f) handleFile(f)
             }}
             className={cn(
-              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
+              'cursor-pointer rounded-xl border-[1.5px] border-dashed px-5 py-10 text-center',
               'transition-[border-color,background-color] duration-[120ms]',
               drag
                 ? 'border-primary bg-primary-50'
-                : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
+                : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
             )}
           >
             <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="mb-0.5 text-md font-semibold text-foreground">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -1679,10 +1725,10 @@ function ImportCSVModal({
         )}
         {stage === 'preview' && parsed && (
           <>
-            <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
-              Archivo: <strong className="text-accent-600">{parsed.filename}</strong> ·{' '}
-              <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas ·{' '}
-              <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
+            <div className="mb-3.5 rounded-xl border border-accent-100 bg-accent-50 px-3.5 py-3 text-xs text-accent-700">
+              Archivo: <strong className="text-accent-700">{parsed.filename}</strong> ·{' '}
+              <strong className="text-accent-700">{parsed.valid.length}</strong> filas listas ·{' '}
+              <strong className="text-accent-700">{parsed.invalid.length}</strong> con errores
               {parsed.errors.map((e, i) => (
                 <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
                   <Icon name="alert-triangle" size={12} />
@@ -1690,10 +1736,10 @@ function ImportCSVModal({
                 </div>
               ))}
             </div>
-            <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto overflow-x-auto">
+            <div className="max-h-72 overflow-auto rounded-xl border border-border">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border">
+                  <tr className="border-b border-border bg-background">
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
                       Estado
@@ -1723,17 +1769,17 @@ function ImportCSVModal({
                       <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap max-w-xs">
                         {r._ok ? (
-                          <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
+                          <span className="inline-flex items-center gap-1 font-semibold text-success-foreground">
                             <Icon name="check" size={12} />
                             OK
                           </span>
                         ) : (
                           <div>
-                            <span className="inline-flex items-center gap-1 text-destructive-700 font-semibold">
+                            <span className="inline-flex items-center gap-1 font-semibold text-destructive-900">
                               <Icon name="x" size={12} />
                               Error
                             </span>
-                            <p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">
+                            <p className="mt-0.5 break-words text-2xs leading-snug text-destructive-900">
                               {r._error}
                             </p>
                           </div>
@@ -1757,18 +1803,23 @@ function ImportCSVModal({
           </>
         )}
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <ModalFooter>
+        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
           Cancelar
         </Button>
         {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-          <Button variant="primary" disabled={importing} onClick={handleImport}>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="upload" size={15} />}
+            disabled={importing}
+            onClick={handleImport}
+          >
             {importing
               ? 'Importando…'
               : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
           </Button>
         )}
-      </div>
+      </ModalFooter>
     </div>
   )
 }
@@ -1793,12 +1844,15 @@ function DeleteInsumoModal({
 
   return (
     <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Eliminar insumo</h2>
-        <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-      </div>
-      <div className="px-6 py-5 flex-1 flex flex-col gap-3">
-        <p className="text-sm">
+      <ModalHeader
+        icon="trash-2"
+        tone="danger"
+        title="Eliminar insumo"
+        subtitle="Esta acción no se puede deshacer."
+        onClose={onCancel}
+      />
+      <div className="flex flex-1 flex-col gap-3 px-6 py-5">
+        <p className="text-md leading-relaxed text-muted-foreground">
           ¿Seguro que quieres eliminar <strong>{row.nombre}</strong> ({row.id}) del inventario?
         </p>
         {movCount === null && (
@@ -1808,36 +1862,34 @@ function DeleteInsumoModal({
           </p>
         )}
         {movCount !== null && movCount > 0 && (
-          <div className="flex items-start gap-2.5 bg-warning-100 border border-warning-300 rounded-md px-3.5 py-3">
-            <Icon
-              name="triangle-alert"
-              size={15}
-              className="shrink-0 mt-0.5 text-warning-foreground"
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold text-warning-foreground">
+          <Notice
+            tone="warning"
+            icon={<Icon name="triangle-alert" size={15} className="shrink-0" />}
+          >
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold">
                 Este insumo tiene {movCount} movimiento{movCount !== 1 ? 's' : ''} de stock
                 registrado{movCount !== 1 ? 's' : ''}.
               </span>
-              <span className="text-xs text-warning-foreground/80">
+              <span className="text-xs">
                 Se eliminarán todos sus movimientos. Los lotes de producción que lo referencien
                 conservarán su historial.
               </span>
-            </div>
-          </div>
+            </span>
+          </Notice>
         )}
         {movCount === 0 && (
           <p className="text-xs text-muted-foreground">Sin movimientos de stock asociados.</p>
         )}
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
+      <ModalFooter>
+        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
           Cancelar
         </Button>
         <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />} onClick={onConfirm}>
           Eliminar
         </Button>
-      </div>
+      </ModalFooter>
     </>
   )
 }
@@ -2024,19 +2076,20 @@ function MovimientosTab() {
   }
 
   if (loading)
-    return <p className="text-sm text-muted-foreground py-6 text-center">Cargando movimientos…</p>
-  if (error) return <p className="text-sm text-destructive py-6">{error}</p>
+    return <p className="py-6 text-center text-md text-muted-foreground">Cargando movimientos…</p>
+  if (error) return <p className="py-6 text-md text-destructive">{error}</p>
 
   return (
     <div className="flex flex-col gap-3">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">
+      <div className="flex items-center gap-3 rounded-xl border border-accent-100 bg-accent-50 px-4 py-3 text-sm text-accent-700">
+        <Icon name="info" size={16} className="shrink-0" />
+        <div className="flex-1">
+          <p>
             Registro de todas las entradas y salidas de stock — ajustes manuales, consumos por
             producción y aplicación de vacunas.
           </p>
-          <p className="text-xs text-muted-foreground/70 mt-0.5">
+          <p className="mt-0.5 text-xs opacity-80">
             {filtered.length !== movements.length
               ? `${filtered.length} de ${movements.length} movimientos`
               : `${movements.length} movimiento${movements.length !== 1 ? 's' : ''} en total`}
@@ -2044,26 +2097,26 @@ function MovimientosTab() {
         </div>
         <Button
           variant="secondary"
-          size="md"
-          iconLeft={<Icon name="x" size={15} />}
+          size="sm"
+          iconLeft={<Icon name="x" size={14} />}
           disabled={!hasFilter}
           onClick={() => setCols({})}
-          className="hidden sm:inline-flex"
+          className="max-md:hidden"
         >
-          <span>Limpiar filtros</span>
+          Limpiar filtros
         </Button>
       </div>
 
       {movements.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic py-6 text-center">
-          Sin movimientos registrados.
-        </p>
+        <EmptyState icon={<Icon name="history" size={22} />}>
+          <p>Sin movimientos registrados.</p>
+        </EmptyState>
       ) : (
         <>
           {/* Desktop */}
-          <div className="hidden sm:block border border-border rounded-lg overflow-hidden">
+          <div className="hidden overflow-hidden rounded-xl border border-border md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full border-collapse text-md">
                 <thead>
                   <tr>
                     <ThSortable
@@ -2090,10 +2143,10 @@ function MovimientosTab() {
                       filterValue={colFilters['cantidad'] ?? null}
                       numeric
                     />
-                    <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Anterior
                     </th>
-                    <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Nuevo
                     </th>
                     <ThSortable
@@ -2119,10 +2172,10 @@ function MovimientosTab() {
                       filterKind="daterange"
                       filterValue={colFilters['fecha'] ?? null}
                     />
-                    <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Nota
                     </th>
-                    <th className="bg-muted border-b border-border text-center px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-center text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Acciones
                     </th>
                   </tr>
@@ -2156,7 +2209,7 @@ function MovimientosTab() {
           </div>
 
           {/* Mobile cards */}
-          <div className="flex sm:hidden flex-col gap-2">
+          <div className="flex flex-col gap-2 md:hidden">
             <MovimientosMobileCards
               paginated={paginated}
               filteredCount={filtered.length}
@@ -2188,22 +2241,22 @@ function MovimientosTab() {
       {confirmInvert &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-primary-900/40"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-primary-900/40 p-4"
             onClick={() => {
               if (!invertBusy) setConfirmInvert(null)
             }}
           >
-            <div
-              className="bg-card rounded-xl shadow-xl w-full max-w-[420px] flex flex-col overflow-hidden animate-tc-fade-up"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-5 py-4 border-b border-border">
-                <h3 className="text-base font-bold text-foreground tracking-tight">
-                  ¿Invertir movimiento?
-                </h3>
-              </div>
-              <div className="px-5 py-4 flex flex-col gap-2.5">
-                <p className="text-sm text-foreground">
+            <div className={cn(MODAL_SHELL, 'max-w-[440px]')} onClick={(e) => e.stopPropagation()}>
+              <ModalHeader
+                icon="arrow-left-right"
+                tone="warning"
+                title="¿Invertir movimiento?"
+                onClose={() => {
+                  if (!invertBusy) setConfirmInvert(null)
+                }}
+              />
+              <div className="flex flex-col gap-2.5 px-6 py-5">
+                <p className="text-md leading-relaxed text-muted-foreground">
                   Se creará{' '}
                   <strong>{confirmInvert.tipo === 'entrada' ? 'salida' : 'entrada'}</strong> de{' '}
                   <strong>
@@ -2213,16 +2266,16 @@ function MovimientosTab() {
                 </p>
                 {confirmInvert.tipo === 'entrada' &&
                   confirmInvert.supplyQty < confirmInvert.cantidad && (
-                    <div className="flex items-center gap-2 text-sm text-warning-foreground bg-warning-100 border border-warning-300 rounded-md px-3 py-2">
-                      <Icon name="triangle-alert" size={14} />
+                    <Notice tone="warning" icon={<Icon name="triangle-alert" size={14} />}>
                       Stock insuficiente — {confirmInvert.supplyQty} {confirmInvert.supplyUnit}{' '}
                       disponibles.
-                    </div>
+                    </Notice>
                   )}
               </div>
-              <div className="flex justify-end gap-2 px-5 py-3.5 border-t border-border bg-muted">
+              <ModalFooter>
                 <Button
                   variant="secondary"
+                  iconLeft={<Icon name="x" size={15} />}
                   disabled={invertBusy}
                   onClick={() => setConfirmInvert(null)}
                 >
@@ -2230,6 +2283,7 @@ function MovimientosTab() {
                 </Button>
                 <Button
                   variant="primary"
+                  iconLeft={<Icon name="arrow-left-right" size={15} />}
                   disabled={
                     invertBusy ||
                     (confirmInvert.tipo === 'entrada' &&
@@ -2239,7 +2293,7 @@ function MovimientosTab() {
                 >
                   {invertBusy ? 'Procesando…' : 'Confirmar inversión'}
                 </Button>
-              </div>
+              </ModalFooter>
             </div>
           </div>,
           document.body,
@@ -2250,7 +2304,7 @@ function MovimientosTab() {
           <div className="fixed right-6 top-6 z-[200] pointer-events-none">
             <div
               className={cn(
-                'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+                'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md text-white',
                 actionMsg.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
               )}
             >
@@ -2489,385 +2543,403 @@ function InsumosContent() {
 
   if (loading)
     return (
-      <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gestiona alimentos, medicamentos y suministros del inventario.
-          </p>
-        </div>
+      <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
+        <PageHeader
+          title="Insumos"
+          subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
+        />
         <SuppliesSummaryCards insumos={[]} loading />
       </div>
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const emptyState = (
+    <EmptyState
+      icon={<Icon name={data.length === 0 ? 'package' : 'search-x'} size={22} />}
+      action={
+        data.length === 0 ? (
+          canWrite && (
+            <Button
+              variant="primary"
+              iconLeft={<Icon name="plus" size={15} />}
+              onClick={() => guard(() => setModal({ kind: 'new' }))}
+            >
+              Nuevo insumo
+            </Button>
+          )
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconLeft={<Icon name="x" size={14} />}
+            onClick={clearAll}
+          >
+            Limpiar filtros
+          </Button>
+        )
+      }
+    >
+      <p className="text-base font-semibold text-foreground">
+        {data.length === 0 ? 'Sin insumos registrados' : 'Sin resultados'}
+      </p>
+      {data.length === 0 && <p>Agrega tu primer insumo para comenzar.</p>}
+    </EmptyState>
+  )
+
+  const searchBox = (
+    <Input
+      className="h-9 max-md:h-12 max-md:rounded-xl"
+      iconLeft={<Icon name="search" size={16} />}
+      placeholder="Buscar insumo, proveedor o categoría…"
+      value={query}
+      onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+    />
+  )
+
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
-      {/* ── Page header ───────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Insumos</h1>
-            {selectedIds.size > 0 && (
-              <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gestiona alimentos, medicamentos y suministros del inventario.
-          </p>
-        </div>
-        <ScopeBadge />
-      </div>
+      <PageHeader
+        eyebrow={<ScopeBadge />}
+        title="Insumos"
+        subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
+        actions={
+          activeTab === 'inventario' ? (
+            <>
+              {canImport && canImportCsv && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  iconLeft={<Icon name="upload" size={15} />}
+                  aria-label="Importar CSV"
+                  className="max-md:w-12 max-md:px-0"
+                  onClick={() => guard(() => setModal({ kind: 'import' }))}
+                >
+                  <span className="max-md:hidden">Importar CSV</span>
+                </Button>
+              )}
+              {canExportCsv && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  iconLeft={<Icon name="download" size={15} />}
+                  aria-label="Exportar CSV"
+                  className="max-md:w-12 max-md:px-0"
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
+                    }
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        triggerDownload(
+                          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+                          toCSV(filtered),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'insumos', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: an admin auto-approving their own request
+                    // skipped the backend's actual approval gate (audit
+                    // 2.13 follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('insumos')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                >
+                  <span className="max-md:hidden">Exportar CSV</span>
+                </Button>
+              )}
+              {canWrite && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="plus" size={15} />}
+                  className="max-md:hidden"
+                  onClick={() => guard(() => setModal({ kind: 'new' }))}
+                >
+                  Nuevo insumo
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
-      {/* ── Tabs ───────────────────────────────────────────────────────── */}
-      <div className="flex gap-1 border-b border-border -mb-2">
-        {(['inventario', 'movimientos'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'px-4 py-2 text-sm font-medium border-b-2 transition-colors duration-[120ms] -mb-px cursor-pointer',
-              activeTab === tab
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tab === 'inventario' ? 'Inventario' : 'Movimientos'}
-          </button>
-        ))}
-      </div>
+      {activeTab === 'inventario' && <SuppliesSummaryCards insumos={data} loading={false} />}
 
-      {activeTab === 'movimientos' && (
-        <div key="movimientos" className="animate-tc-fade-up flex flex-col">
-          <MovimientosTab />
-        </div>
-      )}
-
-      {activeTab === 'inventario' && (
-        <div
-          key="inventario"
-          className="animate-tc-fade-up flex flex-col gap-4 lg:gap-6 flex-1 min-h-0"
-        >
-          {/* ── Summary cards ──────────────────────────────────────────────── */}
-          <SuppliesSummaryCards insumos={data} loading={false} />
-          {/* ── Sticky search + table ─────────────────────────────────────── */}
-          <div className="flex flex-col gap-4">
-            {/* ── Search + actions ───────────────────────────────────────────── */}
-            <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-              <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-                <Input
-                  iconLeft={<Icon name="search" size={16} />}
-                  placeholder="Buscar insumo, proveedor o categoría…"
-                  value={query}
-                  onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-                />
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex flex-col gap-4 md:gap-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
+        <div className="flex flex-col gap-3 md:border-b md:border-border md:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Segmented
+              ariaLabel="Sección de insumos"
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v as 'inventario' | 'movimientos')}
+              className="max-md:w-full max-md:rounded-xl"
+            >
+              <Segment value="inventario">
+                <Icon name="rows-3" size={15} /> Inventario
+              </Segment>
+              <Segment value="movimientos">
+                <Icon name="history" size={15} /> Movimientos
+              </Segment>
+            </Segmented>
+            {activeTab === 'inventario' && (
+              <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+                {selectedIds.size > 0 && (
+                  <Badge tone="info" dot={false}>
+                    {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                  </Badge>
+                )}
                 {selectedIds.size > 0 && canDelete && (
                   <Button
                     variant="danger"
-                    size="md"
-                    iconLeft={<Icon name="trash-2" size={15} />}
-                    className="flex-1 sm:flex-none justify-center"
+                    size="sm"
+                    iconLeft={<Icon name="trash-2" size={14} />}
+
                     onClick={() => setModal({ kind: 'bulk-delete' })}
                   >
-                    <span className="hidden sm:inline">
+                    <span>
                       Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'insumo' : 'insumos'}
                     </span>
                   </Button>
                 )}
-                {canImport && canImportCsv && (
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    iconLeft={<Icon name="download" size={15} />}
-                    className="flex-1 sm:flex-none justify-center"
-                    onClick={() => guard(() => setModal({ kind: 'import' }))}
-                  >
-                    <span className="hidden sm:inline">Importar CSV</span>
-                  </Button>
-                )}
-                {canExportCsv && (
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    iconLeft={<Icon name="upload" size={15} />}
-                    className="flex-1 sm:flex-none justify-center"
-                    disabled={filtered.length === 0 || exportBusy}
-                    onClick={async () => {
-                      if (isBlocked) {
-                        setBlockModal(true)
-                        return
-                      }
-                      if (isReadOnly) {
-                        setPastDueModal(true)
-                        return
-                      }
-                      if (!canExport) {
-                        showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                        return
-                      }
-                      const doExport = async () => {
-                        setExportBusy(true)
-                        try {
-                          triggerDownload(
-                            `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                            toCSV(filtered),
-                          )
-                          showToast(`Exportadas ${filtered.length} filas a CSV`)
-                          logCsvActivity('exportacion', 'insumos', filtered.length)
-                        } finally {
-                          setExportBusy(false)
-                        }
-                      }
-                      // Same request/check/consume flow for every role, admin
-                      // included: an admin auto-approving their own request
-                      // skipped the backend's actual approval gate (audit
-                      // 2.13 follow-up).
-                      setExportBusy(true)
-                      const { approved, id } = await checkExportApproval('insumos')
-                      setExportBusy(false)
-                      if (!approved) {
-                        setShowExportReq(true)
-                        return
-                      }
-                      await doExport()
-                      if (id) consumeExportApproval(id)
-                    }}
-                  >
-                    <span className="hidden sm:inline">Exportar CSV</span>
-                  </Button>
-                )}
                 <Button
                   variant="secondary"
-                  size="md"
-                  iconLeft={<Icon name="x" size={15} />}
-                  className="flex-1 sm:flex-none justify-center"
+                  size="sm"
+                  iconLeft={<Icon name="x" size={14} />}
                   disabled={!hasActiveFilter}
                   onClick={clearAll}
                 >
-                  <span className="hidden sm:inline">Limpiar filtros</span>
+                  Limpiar filtros
                 </Button>
-                {canWrite && (
-                  <Button
-                    variant="primary"
-                    size="md"
-                    iconLeft={<Icon name="plus" size={15} />}
-                    className="flex-1 sm:flex-none justify-center"
-                    onClick={() => guard(() => setModal({ kind: 'new' }))}
-                  >
-                    <span className="hidden sm:inline">Nuevo insumo</span>
-                  </Button>
-                )}
-              </div>
-            </div>
 
-            {/* ── Mobile filters (< lg) ─────────────────────────────────────── */}
-            <div className="lg:hidden space-y-2">
-              <div className="flex flex-wrap gap-1.5 items-center">
-                <span className="text-xs text-primary font-bold mr-0.5">Categoría:</span>
+                <div className="min-w-0 flex-1 md:w-[280px] md:flex-none">{searchBox}</div>
+              </div>
+            )}
+          </div>
+          {activeTab === 'inventario' && (
+            <>
+              {/* ── Category chips ───────────────────────────────────────────── */}
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+                <Chip
+                  active={!((colFilters.categoria as string[] | undefined)?.length ?? 0)}
+                  className="max-md:h-9"
+                  onClick={() => setColFilter('categoria', null)}
+                >
+                  Todas
+                </Chip>
                 {CATEGORIAS.map((c) => {
                   const active =
                     (colFilters.categoria as string[] | undefined)?.includes(c) ?? false
                   return (
-                    <button
+                    <Chip
                       key={c}
+                      active={active}
+                      className="max-md:h-9"
                       onClick={() => {
                         const cur = (colFilters.categoria as string[]) ?? []
                         setColFilter('categoria', active ? cur.filter((x) => x !== c) : [...cur, c])
                       }}
-                      className={cn(
-                        'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                        active
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                      )}
                     >
                       {c}
-                    </button>
+                    </Chip>
                   )
                 })}
               </div>
-              <div className="flex flex-wrap gap-1.5 items-center">
-                <span className="text-xs text-primary font-bold mr-0.5">Stock:</span>
-                {STOCK_LEVELS.map((s) => {
-                  const active = (colFilters._stock as string[] | undefined)?.includes(s) ?? false
-                  return (
-                    <button
-                      key={s}
-                      onClick={() => {
-                        const cur = (colFilters._stock as string[]) ?? []
-                        setColFilter('_stock', active ? cur.filter((x) => x !== s) : [...cur, s])
-                      }}
-                      className={cn(
-                        'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                        active
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                      )}
-                    >
-                      {s}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="flex flex-wrap gap-2 items-center">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-primary font-bold mr-0.5">Nombre:</span>
-                  <button
-                    onClick={() => {
-                      if (sortKey === 'nombre' && sortDir === 'desc') {
-                        setSortKey(null)
-                        setSortDir('asc')
-                      } else onSort('nombre')
-                    }}
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                      sortKey === 'nombre'
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                    )}
-                  >
-                    <Icon name="arrow-up-down" size={12} />
-                    {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
-                  <button
-                    onClick={() => {
-                      if (sortKey === 'ultimaCompra' && sortDir === 'desc') {
-                        setSortKey(null)
-                        setSortDir('asc')
-                      } else onSort('ultimaCompra')
-                    }}
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                      sortKey === 'ultimaCompra'
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                    )}
-                  >
-                    <Icon name="calendar" size={12} />
-                    {sortKey === 'ultimaCompra'
-                      ? sortDir === 'asc'
-                        ? 'Ant. → Rec.'
-                        : 'Rec. → Ant.'
-                      : 'Sin orden'}
-                  </button>
-                </div>
-              </div>
-            </div>
 
-            {/* ── Mobile card list (< lg) ────────────────────────────────────── */}
-            <div className="lg:hidden space-y-3">
-              {filtered.length === 0 ? (
-                <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center gap-1.5">
-                  {data.length === 0 ? (
-                    <>
-                      <p className="text-base font-semibold text-foreground">
-                        Sin insumos registrados
-                      </p>
-                      <p>Agrega tu primer insumo para comenzar.</p>
-                      {canWrite && (
-                        <Button
-                          variant="primary"
-                          size="md"
-                          iconLeft={<Icon name="plus" size={15} />}
-                          className="mt-2"
-                          onClick={() => guard(() => setModal({ kind: 'new' }))}
-                        >
-                          Nuevo insumo
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-base font-semibold text-foreground">Sin resultados</p>
-                      <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
-                        Limpiar filtros
-                      </Button>
-                    </>
-                  )}
+              {/* ── Mobile filters (< lg) ─────────────────────────────────────── */}
+              <div className="flex flex-col gap-2 lg:hidden">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-xs font-semibold text-muted-foreground">Stock:</span>
+                  {STOCK_LEVELS.map((lv) => {
+                    const active =
+                      (colFilters._stock as string[] | undefined)?.includes(lv) ?? false
+                    return (
+                      <Chip
+                        key={lv}
+                        active={active}
+                        onClick={() => {
+                          const cur = (colFilters._stock as string[]) ?? []
+                          setColFilter(
+                            '_stock',
+                            active ? cur.filter((x) => x !== lv) : [...cur, lv],
+                          )
+                        }}
+                      >
+                        {lv}
+                      </Chip>
+                    )
+                  })}
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-0.5 text-xs font-semibold text-muted-foreground">
+                      Nombre:
+                    </span>
+                    <Chip
+                      active={sortKey === 'nombre'}
+                      onClick={() => {
+                        if (sortKey === 'nombre' && sortDir === 'desc') {
+                          setSortKey(null)
+                          setSortDir('asc')
+                        } else onSort('nombre')
+                      }}
+                    >
+                      <Icon name="arrow-up-down" size={12} />
+                      {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
+                    </Chip>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-0.5 text-xs font-semibold text-muted-foreground">
+                      Fecha:
+                    </span>
+                    <Chip
+                      active={sortKey === 'ultimaCompra'}
+                      onClick={() => {
+                        if (sortKey === 'ultimaCompra' && sortDir === 'desc') {
+                          setSortKey(null)
+                          setSortDir('asc')
+                        } else onSort('ultimaCompra')
+                      }}
+                    >
+                      <Icon name="calendar" size={12} />
+                      {sortKey === 'ultimaCompra'
+                        ? sortDir === 'asc'
+                          ? 'Ant. → Rec.'
+                          : 'Rec. → Ant.'
+                        : 'Sin orden'}
+                    </Chip>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {activeTab === 'movimientos' && (
+          <div key="movimientos" className="animate-tc-fade-up flex flex-col md:p-4">
+            <MovimientosTab />
+          </div>
+        )}
+
+        {activeTab === 'inventario' && (
+          <div key="inventario" className="animate-tc-fade-up flex min-h-0 flex-1 flex-col">
+            {/* ── Mobile card list (< lg) ────────────────────────────────────── */}
+            <div className="flex flex-col gap-3 md:p-4 lg:hidden">
+              {filtered.length === 0 ? (
+                emptyState
               ) : (
                 <>
                   {paginated.map((r) => (
                     <div
                       key={r._uuid}
                       className={cn(
-                        'bg-card border border-border rounded-lg p-4',
-                        r._stock === 'Crítico' && 'border-destructive-300 bg-destructive-100/40',
+                        'rounded-xl border bg-white p-3.5',
+                        r._stock === 'Crítico'
+                          ? 'border-destructive-300 bg-destructive-100/40'
+                          : 'border-border',
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <button
                             type="button"
                             onClick={() => setModal({ kind: 'detail', row: r })}
-                            className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 truncate cursor-pointer transition-colors duration-[120ms] text-left inline-flex items-center gap-0"
+                            className="inline-flex cursor-pointer items-center gap-0 truncate text-left text-base font-semibold text-foreground"
                           >
                             {r.nombre}
                             <DirtyIndicator isDirty={r._dirty} />
                           </button>
-                          <p className="text-xs text-muted-foreground">
-                            {r.categoria} · {r.unidad}
+                          <p className="truncate text-xs text-muted-foreground">
+                            {r.categoria} · {r.proveedor || r.unidad}
                           </p>
                         </div>
-                        <StockPill level={r._stock} />
-                      </div>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground mt-1.5">
-                        <span>
-                          Cantidad:{' '}
-                          <strong className="text-foreground">
-                            {r.cantidad} {r.unidad}
-                          </strong>
-                        </span>
-                        <span>
-                          Mínimo: {r.minimo} {r.unidad}
-                        </span>
-                        <span className="truncate">Proveedor: {r.proveedor || '—'}</span>
-                        {r.unit_cost != null && (
-                          <span>
-                            {fmtCOP(r.unit_cost)} / {r.unidad}
-                          </span>
-                        )}
-                      </div>
-                      {hasActions && (
-                        <div className="flex gap-2 mt-3 pt-3 border-t border-border">
-                          {canWrite && (
-                            <button
-                              onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
-                              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
-                            >
-                              <Icon name="package-open" size={13} /> Stock
-                            </button>
+                        <span
+                          className={cn(
+                            'shrink-0 text-base font-bold tabular-nums',
+                            STOCK_TONE[r._stock].text,
                           )}
-                          <button
-                            onClick={() => setModal({ kind: 'history', row: r })}
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
-                          >
-                            <Icon name="history" size={13} /> Historial
-                          </button>
+                        >
+                          {r.cantidad} {r.unidad}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center gap-2.5">
+                        <StockBar row={r} />
+                        <StockPill level={r._stock} />
+                        <span className="shrink-0 text-2xs text-muted-foreground">
+                          mín. {r.minimo} {r.unidad}
+                        </span>
+                      </div>
+                      {r.unit_cost != null && (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          {fmtCOP(r.unit_cost)} / {r.unidad}
+                        </p>
+                      )}
+                      {hasActions && (
+                        <div className="mt-3 flex gap-2 border-t border-muted pt-3">
                           {canWrite && (
-                            <button
-                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="max-md:min-h-10 flex-1"
+                              iconLeft={<Icon name="arrow-up-down" size={13} />}
+                              onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
                             >
-                              <Icon name="pencil" size={13} /> Editar
-                            </button>
+                              Stock
+                            </Button>
+                          )}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="max-md:min-h-10 flex-1"
+                            iconLeft={<Icon name="history" size={13} />}
+                            onClick={() => setModal({ kind: 'history', row: r })}
+                          >
+                            Historial
+                          </Button>
+                          {canWrite && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="max-md:min-h-10 flex-1"
+                              iconLeft={<Icon name="pencil" size={13} />}
+                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                            >
+                              Editar
+                            </Button>
                           )}
                           {canDelete && (
-                            <button
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              className="max-md:min-h-10 flex-1"
+                              iconLeft={<Icon name="trash-2" size={13} />}
                               onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
                             >
-                              <Icon name="trash-2" size={13} /> Eliminar
-                            </button>
+                              Eliminar
+                            </Button>
                           )}
                         </div>
                       )}
@@ -2888,49 +2960,20 @@ function InsumosContent() {
             </div>
 
             {/* ── Desktop table (lg+) ────────────────────────────────────────── */}
-            <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+            <div className="hidden lg:block">
               {filtered.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
-                  {data.length === 0 ? (
-                    <>
-                      <Icon name="package" size={36} className="text-muted-foreground/40 mb-1" />
-                      <p className="text-base font-semibold text-foreground">
-                        Sin insumos registrados
-                      </p>
-                      <p>Agrega tu primer insumo para comenzar.</p>
-                      {canWrite && (
-                        <Button
-                          variant="primary"
-                          size="md"
-                          iconLeft={<Icon name="plus" size={15} />}
-                          className="mt-2"
-                          onClick={() => guard(() => setModal({ kind: 'new' }))}
-                        >
-                          Nuevo insumo
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="search-x" size={36} className="text-muted-foreground/40 mb-1" />
-                      <p className="text-base font-semibold text-foreground">Sin resultados</p>
-                      <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
-                        Limpiar filtros
-                      </Button>
-                    </>
-                  )}
-                </div>
+                emptyState
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-sm">
+                  <table className="w-full border-collapse text-md">
                     <thead className="sticky top-0 z-[35]">
                       <tr>
                         {canDelete && (
-                          <th className="bg-muted border-b border-border px-3 py-3.5 w-[44px]">
+                          <th className="w-[44px] border-b border-border bg-background px-3 py-3.5">
                             <input
                               ref={headerCheckRef}
                               type="checkbox"
-                              className="accent-blue-600 cursor-pointer"
+                              className="cursor-pointer accent-primary"
                               checked={allSelectedOnPage}
                               onChange={toggleSelectAll}
                             />
@@ -3007,11 +3050,11 @@ function InsumosContent() {
                           numeric
                           className="hidden xl:table-cell"
                         />
-                        <th className="bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                        <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="bg-muted border-b border-border text-center px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                          <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                             Acciones
                           </th>
                         )}
@@ -3022,31 +3065,31 @@ function InsumosContent() {
                         <tr
                           key={r._uuid}
                           className={cn(
-                            'border-b border-border last:border-0 transition-colors duration-[120ms]',
+                            'border-b border-muted last:border-0 transition-colors duration-[120ms]',
                             r._stock === 'Crítico'
                               ? 'hover:bg-destructive-100/60'
-                              : 'hover:bg-muted/50',
-                            selectedIds.has(r._uuid) && 'bg-blue-50',
+                              : 'hover:bg-background',
+                            selectedIds.has(r._uuid) && 'bg-primary-50',
                           )}
                         >
                           {canDelete && (
                             <td className="px-3 py-4">
                               <input
                                 type="checkbox"
-                                className="accent-blue-600 cursor-pointer"
+                                className="cursor-pointer accent-primary"
                                 checked={selectedIds.has(r._uuid)}
                                 onChange={() => toggleSelect(r._uuid)}
                               />
                             </td>
                           )}
-                          <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
+                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-muted-foreground">
                             {r.id}
                           </td>
                           <td className="px-4 py-3.5">
                             <button
                               type="button"
                               onClick={() => setModal({ kind: 'detail', row: r })}
-                              className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left inline-flex items-center gap-0"
+                              className="inline-flex cursor-pointer items-center gap-0 text-left font-semibold text-foreground underline-offset-2 transition-colors duration-[120ms] hover:text-primary hover:underline"
                             >
                               {r.nombre}
                               <DirtyIndicator isDirty={r._dirty} />
@@ -3056,23 +3099,26 @@ function InsumosContent() {
                             <CategoryPill value={r.categoria} />
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
-                            <span className="font-semibold text-foreground">{r.cantidad}</span>{' '}
+                            <span className={cn('font-semibold', STOCK_TONE[r._stock].text)}>
+                              {r.cantidad}
+                            </span>{' '}
                             <span className="text-xs text-muted-foreground">{r.unidad}</span>
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
                             <span className="text-foreground">{r.minimo}</span>{' '}
                             <span className="text-xs text-muted-foreground">{r.unidad}</span>
                           </td>
-                          <td className="px-4 py-3.5">
-                            <StockPill level={r._stock} />
+                          <td className="min-w-[140px] px-4 py-3.5">
+                            <div className="flex flex-col gap-1.5">
+                              <StockPill level={r._stock} />
+                              <StockBar row={r} />
+                            </div>
                           </td>
-                          <td className="hidden xl:table-cell px-4 py-3.5 text-sm">
-                            {r.proveedor || '—'}
-                          </td>
-                          <td className="hidden xl:table-cell px-4 py-3.5 text-sm whitespace-nowrap">
+                          <td className="hidden px-4 py-3.5 xl:table-cell">{r.proveedor || '—'}</td>
+                          <td className="hidden whitespace-nowrap px-4 py-3.5 xl:table-cell">
                             {fmtDate(r.ultimaCompra)}
                           </td>
-                          <td className="hidden xl:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                          <td className="hidden whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-muted-foreground xl:table-cell">
                             <div>{fmtCOP(r.unit_cost)}</div>
                             {r.unit_cost != null && (
                               <p className="text-xs text-muted-foreground">
@@ -3093,41 +3139,54 @@ function InsumosContent() {
                             />
                           </td>
                           {hasActions && (
-                            <td className="px-4 py-4 text-right whitespace-nowrap">
-                              {canWrite && (
-                                <button
-                                  title="Ajustar stock"
-                                  onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
-                                  className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <span className="inline-flex items-center gap-1">
+                                {canWrite && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    title="Ajustar stock"
+                                    iconLeft={<Icon name="arrow-up-down" size={14} />}
+                                    onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
+                                  >
+                                    Ajustar
+                                  </Button>
+                                )}
+                                <IconButton
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Historial de stock"
+                                  aria-label="Historial de stock"
+                                  onClick={() => setModal({ kind: 'history', row: r })}
                                 >
-                                  <Icon name="package-open" size={15} />
-                                </button>
-                              )}
-                              <button
-                                title="Historial de stock"
-                                onClick={() => setModal({ kind: 'history', row: r })}
-                                className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-                              >
-                                <Icon name="history" size={15} />
-                              </button>
-                              {canWrite && (
-                                <button
-                                  title="Editar"
-                                  onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                                  className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-                                >
-                                  <Icon name="pencil" size={15} />
-                                </button>
-                              )}
-                              {canDelete && (
-                                <button
-                                  title="Eliminar"
-                                  onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                                  className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
-                                >
-                                  <Icon name="trash-2" size={15} />
-                                </button>
-                              )}
+                                  <Icon name="history" size={15} />
+                                </IconButton>
+                                {canWrite && (
+                                  <IconButton
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Editar"
+                                    aria-label="Editar"
+                                    onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                                  >
+                                    <Icon name="pencil" size={15} />
+                                  </IconButton>
+                                )}
+                                {canDelete && (
+                                  <IconButton
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Eliminar"
+                                    aria-label="Eliminar"
+                                    className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+                                    onClick={() =>
+                                      guard(() => setModal({ kind: 'delete', row: r }))
+                                    }
+                                  >
+                                    <Icon name="trash-2" size={15} />
+                                  </IconButton>
+                                )}
+                              </span>
                             </td>
                           )}
                         </tr>
@@ -3150,8 +3209,19 @@ function InsumosContent() {
               )}
             </div>
           </div>
-          {/* end sticky section */}
-        </div>
+        )}
+      </div>
+
+      {canWrite && (
+        <Button
+          variant="primary"
+          size="fab"
+          iconLeft={<Icon name="plus" size={20} />}
+          className="fixed bottom-[102px] right-4 z-20 md:hidden"
+          onClick={() => guard(() => setModal({ kind: 'new' }))}
+        >
+          Nuevo insumo
+        </Button>
       )}
 
       {/* Detail modal */}
@@ -3161,6 +3231,7 @@ function InsumosContent() {
           isOpen
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => setModal({ kind: 'edit', row }) : undefined}
+          onAdjust={canWrite ? (row) => guard(() => setModal({ kind: 'stock', row })) : undefined}
           onDelete={canDelete ? (_uuid) => setModal({ kind: 'delete', row: modal.row }) : undefined}
           resolveFacility={(id) => facilities.find((f) => f.id === id)?.name ?? null}
         />
@@ -3171,7 +3242,10 @@ function InsumosContent() {
         modal.kind !== 'detail' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+            className={cn(
+              'fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 p-4 md:p-6',
+              FULLSCREEN_KINDS.includes(modal.kind) && 'max-md:p-0',
+            )}
             onClick={() => setModal(null)}
           >
             {modal.kind === 'import' && (
@@ -3227,8 +3301,11 @@ function InsumosContent() {
             {modal.kind !== 'import' && (
               <div
                 className={cn(
-                  'bg-card rounded-xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up',
+                  MODAL_SHELL,
                   modal.kind === 'history' ? 'max-w-3xl' : 'max-w-[560px]',
+                  modal.kind === 'stock' && 'max-w-[480px]',
+                  (modal.kind === 'delete' || modal.kind === 'bulk-delete') && 'max-w-[440px]',
+                  FULLSCREEN_KINDS.includes(modal.kind) && MODAL_FULLSCREEN,
                 )}
                 onClick={(e) => e.stopPropagation()}
               >
@@ -3310,34 +3387,33 @@ function InsumosContent() {
                 )}
                 {modal.kind === 'bulk-delete' && (
                   <>
-                    <div className="px-6 py-5 border-b border-border shrink-0">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                        Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'insumo' : 'insumos'}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Esta acción no se puede deshacer.
-                      </p>
-                    </div>
-                    <div className="px-6 py-5 flex-1 flex flex-col gap-3">
-                      <p className="text-sm">
+                    <ModalHeader
+                      icon="trash-2"
+                      tone="danger"
+                      title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'insumo' : 'insumos'}`}
+                      subtitle="Esta acción no se puede deshacer."
+                      onClose={() => setModal(null)}
+                    />
+                    <div className="flex flex-1 flex-col gap-3 px-6 py-5">
+                      <p className="text-md leading-relaxed text-muted-foreground">
                         ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                         {selectedIds.size === 1 ? 'insumo' : 'insumos'} del inventario?
                       </p>
-                      <div className="flex items-start gap-2.5 bg-warning-100 border border-warning-300 rounded-md px-3.5 py-3">
-                        <Icon
-                          name="triangle-alert"
-                          size={15}
-                          className="shrink-0 mt-0.5 text-warning-foreground"
-                        />
-                        <span className="text-xs text-warning-foreground/90">
-                          Se eliminarán todos los movimientos de stock asociados a{' '}
-                          {selectedIds.size === 1 ? 'este insumo' : 'estos insumos'}. Los lotes de
-                          producción que los referencien conservarán su historial.
-                        </span>
-                      </div>
+                      <Notice
+                        tone="warning"
+                        icon={<Icon name="triangle-alert" size={15} className="shrink-0" />}
+                      >
+                        Se eliminarán todos los movimientos de stock asociados a{' '}
+                        {selectedIds.size === 1 ? 'este insumo' : 'estos insumos'}. Los lotes de
+                        producción que los referencien conservarán su historial.
+                      </Notice>
                     </div>
-                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                      <Button variant="secondary" onClick={() => setModal(null)}>
+                    <ModalFooter>
+                      <Button
+                        variant="secondary"
+                        iconLeft={<Icon name="x" size={15} />}
+                        onClick={() => setModal(null)}
+                      >
                         Cancelar
                       </Button>
                       <Button
@@ -3348,22 +3424,21 @@ function InsumosContent() {
                       >
                         {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
                       </Button>
-                    </div>
+                    </ModalFooter>
                   </>
                 )}
                 {modal.kind === 'note' && (
                   <>
-                    <div className="px-6 py-5 border-b border-border shrink-0">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                        Notas — {modal.row.nombre}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Editar observaciones del insumo.
-                      </p>
-                    </div>
-                    <div className="px-6 py-5 flex-1">
+                    <ModalHeader
+                      icon="notebook-pen"
+                      tone="info"
+                      title={`Notas — ${modal.row.nombre}`}
+                      subtitle="Editar observaciones del insumo."
+                      onClose={() => setModal(null)}
+                    />
+                    <div className="flex flex-1 flex-col gap-1 px-6 py-5">
                       <textarea
-                        className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+                        className={TEXTAREA_CLS}
                         rows={1}
                         maxLength={500}
                         autoFocus
@@ -3371,14 +3446,21 @@ function InsumosContent() {
                         value={noteText}
                         onChange={(e) => setNoteText(e.target.value)}
                       />
-                      <span className="text-xs text-muted-foreground">{noteText.length}/500</span>
+                      <span className="text-right text-xs text-muted-foreground">
+                        {noteText.length}/500
+                      </span>
                     </div>
-                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                      <Button variant="secondary" onClick={() => setModal(null)}>
+                    <ModalFooter>
+                      <Button
+                        variant="secondary"
+                        iconLeft={<Icon name="x" size={15} />}
+                        onClick={() => setModal(null)}
+                      >
                         Cancelar
                       </Button>
                       <Button
                         variant="primary"
+                        iconLeft={<Icon name="check" size={15} />}
                         onClick={async () => {
                           try {
                             await patchNote(modal.row._uuid, noteText)
@@ -3394,7 +3476,7 @@ function InsumosContent() {
                       >
                         Guardar
                       </Button>
-                    </div>
+                    </ModalFooter>
                   </>
                 )}
               </div>
@@ -3417,7 +3499,7 @@ function InsumosContent() {
         <div className="fixed right-6 top-6 z-[200] pointer-events-none">
           <div
             className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
+              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md text-white',
               toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
             )}
           >
