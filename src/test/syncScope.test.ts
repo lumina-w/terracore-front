@@ -63,8 +63,6 @@ async function seedDevice() {
     operation: 'update',
     payload: { id: 'queued', name: 'Mine', version: 1 },
     created_at: '2026-09-28T00:00:00Z',
-    attempts: 0,
-    last_error: null,
   })
   // Written by an online edit after the pull started: the next pull says.
   await fake.animals.put({ ...row('fresh'), _dirty: false, _synced_at: '2999-01-01T00:00:00Z' })
@@ -156,8 +154,6 @@ describe('an incremental pull', () => {
       operation: 'update',
       payload: { id: 's1', quantity: 15, quantity_base: 10, adjustment_id: 'adj-1', version: 1 },
       created_at: '2026-09-28T00:00:00Z',
-      attempts: 0,
-      last_error: null,
     })
     await fake.sync_meta.put({ id: 'global', last_sync: '2026-09-29T11:00:00Z' })
     const { fetch } = server([page({ supplies: [row('s1', { quantity: '10.00', version: 1 })] })])
