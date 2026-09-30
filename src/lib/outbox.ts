@@ -90,8 +90,6 @@ export async function addToOutbox(
       operation: entryOperation,
       payload: entryPayload,
       created_at: new Date().toISOString(),
-      attempts: 0,
-      last_error: null,
     })
   } else {
     await db.outbox.add({
@@ -100,8 +98,6 @@ export async function addToOutbox(
       record_id,
       payload: entryPayload,
       created_at: new Date().toISOString(),
-      attempts: 0,
-      last_error: null,
     })
   }
 

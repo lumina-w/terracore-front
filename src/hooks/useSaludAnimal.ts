@@ -6,6 +6,7 @@ import { fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
+import { pullFromServer } from '@/lib/sync'
 import { useActiveFacility } from '@/context/facility-context'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -151,7 +152,7 @@ export function useSaludAnimal() {
   }
 
   const remove = async (uuid: string) => {
-    await offlineMutation({
+    const result = await offlineMutation({
       model: 'vaccine_records',
       operation: 'delete',
       record_id: uuid,
@@ -159,6 +160,18 @@ export function useSaludAnimal() {
       apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${uuid}/`, { method: 'DELETE' }),
       isOnline,
     })
+    // The DELETE gives `supply_used` back what the create took from it, but
+    // answers 204 with no stock: pull it now, or Insumos keeps the old stock
+    // until the next sync. A delete queued offline gets the same from the push
+    // and the pull that follows it.
+    if (result.success && !result.offline) {
+      try {
+        await pullFromServer(fetchWithAuth)
+      } catch (e) {
+        // The record is deleted all the same; the periodic sync brings the stock.
+        console.warn('[TerraCore] pull after deleting a vaccine record failed', e)
+      }
+    }
   }
 
   return { vacunas, vets, loading, error, refetch, create, update, remove }

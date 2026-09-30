@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
+import { isTrialReadOnly } from '@/lib/trial'
 
 const PRECIOS_URL = 'https://terracoreapp.co/#precios'
 
@@ -18,23 +19,40 @@ export function TrialBanner({ status }: Props) {
   if (!status.is_trial) return null
 
   if (status.trial_expired) {
+    // A trial that ended without a plan leaves the account active but read-only:
+    // the data is still there and the way out is a card (or a plan) from
+    // Suscripción. The account that is not active cannot reach that screen, so
+    // it keeps the plain message.
+    const readOnly = isTrialReadOnly(status)
     return (
       <div className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm bg-red-600 text-white">
         <div className="flex items-center gap-2">
           <Icon name="clock" size={15} />
           <span>
-            Tu trial ha expirado. Compra un plan para continuar usando TerraCore. Te recomendamos:{' '}
-            <strong>PROFESIONAL</strong>
+            {readOnly
+              ? 'Tu trial ha expirado y tu cuenta está en solo lectura: puedes consultar tus datos, pero no registrar cambios hasta que actives un plan.'
+              : 'Tu trial ha expirado. Compra un plan para continuar usando TerraCore.'}{' '}
+            Te recomendamos: <strong>PROFESIONAL</strong>
           </span>
         </div>
-        <a
-          href={PRECIOS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs font-semibold underline underline-offset-2 hover:no-underline shrink-0 cursor-pointer"
-        >
-          Ver planes →
-        </a>
+        <div className="flex items-center gap-4 shrink-0">
+          {readOnly && (
+            <a
+              href="/suscripcion"
+              className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer"
+            >
+              {status.has_payment_method ? 'Ver suscripción →' : 'Agregar tarjeta →'}
+            </a>
+          )}
+          <a
+            href={PRECIOS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer"
+          >
+            Ver planes →
+          </a>
+        </div>
       </div>
     )
   }

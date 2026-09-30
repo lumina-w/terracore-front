@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
+import { ApiError } from '@/lib/apiError'
 import type { Animal } from '@/features/animales/types'
 import {
   importAnimales,
@@ -2480,6 +2481,14 @@ function AnimalesContent() {
       )
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+      // A 403 does not change by asking again (the token says admin, the
+      // server says otherwise): close the confirmation and drop the selection
+      // instead of leaving a button that can only fail the same way. Any other
+      // failure keeps both, so it can be retried.
+      if (e instanceof ApiError && e.status === 403) {
+        setSelectedIds(new Set())
+        setModal(null)
+      }
     } finally {
       setBulkDeleting(false)
     }
@@ -3224,7 +3233,7 @@ function AnimalesContent() {
                     </div>
                     <div className="px-6 py-5 flex-1">
                       <p className="text-sm">
-                        ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                        ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                         {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
                       </p>
                     </div>
@@ -3291,7 +3300,7 @@ function AnimalesContent() {
                   }}
                   rows={1}
                   className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
-                  placeholder="Escribí una nota sobre este animal…"
+                  placeholder="Escribe una nota sobre este animal…"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>

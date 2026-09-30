@@ -41,15 +41,58 @@ describe('useTrialGuard', () => {
     expect(result.current.isBlocked).toBe(true)
   })
 
-  it('isBlocked=false when trial_expired but subscription active', () => {
-    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, trial_expired: true, active: true })
+  it('isBlocked=false when trial_expired but a paid subscription took over', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({
+      ...BASE,
+      billing_status: 'active',
+      trial_expired: true,
+      active: true,
+    })
     const { result } = renderHook(() => useTrialGuard())
     expect(result.current.isBlocked).toBe(false)
+  })
+
+  it('isBlocked=true when the trial ended without a plan and the account is still active', () => {
+    // Day 14 with no card: the backend keeps the account active, answers reads
+    // and refuses writes (403 with billing_status "trial").
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, trial_expired: true, active: true })
+    const { result } = renderHook(() => useTrialGuard())
+    expect(result.current.isBlocked).toBe(true)
+    expect(result.current.isReadOnly).toBe(false)
   })
 
   it('exposes status from useTenantStatus', () => {
     vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, days_remaining: 7 })
     const { result } = renderHook(() => useTrialGuard())
     expect(result.current.status?.days_remaining).toBe(7)
+  })
+})
+
+describe('useTrialGuard needsCard', () => {
+  const RUNNING = { ...BASE, active: true, trial_ends_at: '2026-10-14T15:00:00Z' }
+
+  it('is true for a running trial with no card, dated or not', () => {
+    // The trial runs from the signup, so it is dated from day one; an older
+    // backend leaves it undated until the first card.
+    vi.mocked(useTenantStatus).mockReturnValue(RUNNING)
+    expect(renderHook(() => useTrialGuard()).result.current.needsCard).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...RUNNING, trial_ends_at: null })
+    expect(renderHook(() => useTrialGuard()).result.current.needsCard).toBe(true)
+  })
+
+  it('is false once there is a card', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...RUNNING, has_payment_method: true })
+    expect(renderHook(() => useTrialGuard()).result.current.needsCard).toBe(false)
+  })
+
+  it('is false when the trial is over: the account is read-only, not waiting to start', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...RUNNING, trial_expired: true })
+    expect(renderHook(() => useTrialGuard()).result.current.needsCard).toBe(false)
+  })
+
+  it('is false for an account that cannot add a card because it is inactive', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...RUNNING, active: false })
+    expect(renderHook(() => useTrialGuard()).result.current.needsCard).toBe(false)
   })
 })

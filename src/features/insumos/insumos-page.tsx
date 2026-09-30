@@ -3320,7 +3320,7 @@ function InsumosContent() {
                     </div>
                     <div className="px-6 py-5 flex-1 flex flex-col gap-3">
                       <p className="text-sm">
-                        ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                        ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                         {selectedIds.size === 1 ? 'insumo' : 'insumos'} del inventario?
                       </p>
                       <div className="flex items-start gap-2.5 bg-warning-100 border border-warning-300 rounded-md px-3.5 py-3">

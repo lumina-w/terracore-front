@@ -1,7 +1,8 @@
 import React, { Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/auth-context'
 import { PageLoader } from './components/shared/PageLoader'
+import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { PlanRoute } from './components/layout/PlanRoute'
 import { OperationRoute } from './components/layout/OperationRoute'
 import { AdminRoute } from './components/layout/AdminRoute'
@@ -72,17 +73,6 @@ const FacilityPermissionsPage = React.lazy(() =>
   })),
 )
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { token, authReady, mustChangePassword } = useAuth()
-  const location = useLocation()
-  if (!token) return <Navigate to="/ingresar" replace />
-  if (!authReady) return <PageLoader visible={true} />
-  if (mustChangePassword && location.pathname !== '/cambiar-clave') {
-    return <Navigate to="/cambiar-clave" replace />
-  }
-  return <>{children}</>
-}
-
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth()
   return token ? <Navigate to="/panel" replace /> : <>{children}</>
@@ -101,7 +91,7 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
         <div className="space-y-1.5">
           <p className="text-xl font-semibold text-foreground">Sin conexión</p>
           <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-            Necesitás conectarte a internet la primera vez para configurar TerraCore en este
+            Necesitas conectarte a internet la primera vez para configurar TerraCore en este
             dispositivo.
           </p>
         </div>
@@ -250,7 +240,17 @@ export default function App() {
                   {/* No PlanRoute here: Sedes has no plan gate on the backend
                       (Semilla is entitled to 1 facility, not zero). See
                       FACILITY_LIMIT in lib/plan.ts for the actual per-plan cap,
-                      enforced on the "Nueva sede" button, not on the route. */}
+                      enforced on the "Nueva sede" button, not on the route.
+                      No AdminRoute either, and not because it was forgotten: the
+                      sidebar hides Sedes, Finanzas and Suscripción from a non-admin,
+                      but the backend lets every role read them (FacilityViewSet is
+                      `IsAdminRole | IsSafeMethodOnly`, billing/status/ and the
+                      payment list are `IsAuthenticated`, finance reads are open to
+                      every role) and the three pages already hide their write
+                      actions behind `isAdmin`. Closing the route would take away a
+                      read the backend allows. /sedes/permisos is the admin-only one
+                      (`IsAdminRole` on every method) and its page sends a non-admin
+                      back to /sedes itself. */}
                   <Route
                     path="/sedes"
                     element={
