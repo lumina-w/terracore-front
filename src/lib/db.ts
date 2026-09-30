@@ -1,4 +1,4 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { type Table, type Transaction } from 'dexie'
 
 interface SyncBase {
   id: string
@@ -74,8 +74,6 @@ interface OutboxEntry {
   record_id: string
   payload: Record<string, unknown>
   created_at: string
-  attempts: number
-  last_error: string | null
 }
 
 interface SyncMeta {
@@ -105,6 +103,26 @@ interface SyncRejection {
   rejected_at: string
 }
 
+/**
+ * Upgrade to version 3: takes `attempts` and `last_error` off the outbox rows.
+ * They were written as `0` and `null` on every entry and nothing ever read or
+ * updated them: a network failure leaves the entry as it is for the next push,
+ * and a refusal from the server goes to `sync_rejections`, not to the entry.
+ *
+ * It only edits the rows in place: every entry stays, with its `id`, `model`,
+ * `operation`, `record_id`, `payload` and `created_at` untouched, so nothing
+ * pending is lost. Neither field was ever an index, so the stores do not change.
+ */
+export function dropOutboxBookkeeping(tx: Transaction) {
+  return tx
+    .table('outbox')
+    .toCollection()
+    .modify((entry: Record<string, unknown>) => {
+      delete entry.attempts
+      delete entry.last_error
+    })
+}
+
 class TerraCoreDexie extends Dexie {
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
@@ -131,6 +149,8 @@ class TerraCoreDexie extends Dexie {
     this.version(2).stores({
       sync_rejections: 'id, model, record_id, rejected_at',
     })
+    // Version 3 changes no store, only the outbox rows (see the function).
+    this.version(3).upgrade(dropOutboxBookkeeping)
   }
 }
 

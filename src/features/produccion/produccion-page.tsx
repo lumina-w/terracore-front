@@ -61,6 +61,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
+import { ApiError } from '@/lib/apiError'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 function getCurrentUserUuid(): string {
@@ -3348,17 +3349,19 @@ function ProduccionContent() {
               >
                 <div className="mb-2">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <Checkbox
-                      checked={selectedIds.has(r._uuid)}
-                      onCheckedChange={(checked) =>
-                        setSelectedIds((s) => {
-                          const n = new Set(s)
-                          if (checked) n.add(r._uuid)
-                          else n.delete(r._uuid)
-                          return n
-                        })
-                      }
-                    />
+                    {canDelete && (
+                      <Checkbox
+                        checked={selectedIds.has(r._uuid)}
+                        onCheckedChange={(checked) =>
+                          setSelectedIds((s) => {
+                            const n = new Set(s)
+                            if (checked) n.add(r._uuid)
+                            else n.delete(r._uuid)
+                            return n
+                          })
+                        }
+                      />
+                    )}
                     <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
                       {r.id || 'Sin código aún'}
                       <DirtyIndicator isDirty={r._dirty} />
@@ -3432,20 +3435,22 @@ function ProduccionContent() {
                       allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
                     return (
                       <tr>
-                        <th className="bg-muted border-b border-border w-10 px-4">
-                          <Checkbox
-                            checked={allSelectedOnPage}
-                            onCheckedChange={(checked) => {
-                              if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
-                              else
-                                setSelectedIds((s) => {
-                                  const n = new Set(s)
-                                  allPageUuids.forEach((id) => n.delete(id))
-                                  return n
-                                })
-                            }}
-                          />
-                        </th>
+                        {canDelete && (
+                          <th className="bg-muted border-b border-border w-10 px-4">
+                            <Checkbox
+                              checked={allSelectedOnPage}
+                              onCheckedChange={(checked) => {
+                                if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
+                                else
+                                  setSelectedIds((s) => {
+                                    const n = new Set(s)
+                                    allPageUuids.forEach((id) => n.delete(id))
+                                    return n
+                                  })
+                              }}
+                            />
+                          </th>
+                        )}
                         <ThSortable
                           col="id"
                           label="Lote"
@@ -3518,7 +3523,7 @@ function ProduccionContent() {
                 <tbody>
                   {filtered.length === 0 && (
                     <tr>
-                      <td colSpan={hasActions ? 11 : 10}>
+                      <td colSpan={9 + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)}>
                         <div className="py-16 px-5 text-center text-sm text-muted-foreground">
                           <p className="text-base font-semibold text-muted-foreground mb-1">
                             Sin resultados
@@ -3541,19 +3546,21 @@ function ProduccionContent() {
                         selectedIds.has(r._uuid) && 'bg-blue-50',
                       )}
                     >
-                      <td className="px-4 py-3.5 w-10">
-                        <Checkbox
-                          checked={selectedIds.has(r._uuid)}
-                          onCheckedChange={(checked) =>
-                            setSelectedIds((s) => {
-                              const n = new Set(s)
-                              if (checked) n.add(r._uuid)
-                              else n.delete(r._uuid)
-                              return n
-                            })
-                          }
-                        />
-                      </td>
+                      {canDelete && (
+                        <td className="px-4 py-3.5 w-10">
+                          <Checkbox
+                            checked={selectedIds.has(r._uuid)}
+                            onCheckedChange={(checked) =>
+                              setSelectedIds((s) => {
+                                const n = new Set(s)
+                                if (checked) n.add(r._uuid)
+                                else n.delete(r._uuid)
+                                return n
+                              })
+                            }
+                          />
+                        </td>
+                      )}
                       <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-0">
                           <button
@@ -3686,7 +3693,7 @@ function ProduccionContent() {
                 </div>
                 <div className="px-6 py-5 flex-1">
                   <p className="text-sm">
-                    ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                     {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
                   </p>
                 </div>
@@ -3710,6 +3717,15 @@ function ProduccionContent() {
                         )
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
+                        // A 403 does not change by asking again (the token says
+                        // admin, the server says otherwise): close the
+                        // confirmation and drop the selection instead of
+                        // leaving a button that can only fail the same way.
+                        // Any other failure keeps both, so it can be retried.
+                        if (e instanceof ApiError && e.status === 403) {
+                          setSelectedIds(new Set())
+                          setModal(null)
+                        }
                       } finally {
                         setBulkDeleting(false)
                       }
