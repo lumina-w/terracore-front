@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
+import { ApiError } from '@/lib/apiError'
 import type { Animal } from '@/features/animales/types'
 import {
   importAnimales,
@@ -2480,6 +2481,14 @@ function AnimalesContent() {
       )
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+      // A 403 does not change by asking again (the token says admin, the
+      // server says otherwise): close the confirmation and drop the selection
+      // instead of leaving a button that can only fail the same way. Any other
+      // failure keeps both, so it can be retried.
+      if (e instanceof ApiError && e.status === 403) {
+        setSelectedIds(new Set())
+        setModal(null)
+      }
     } finally {
       setBulkDeleting(false)
     }
