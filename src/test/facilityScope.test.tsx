@@ -22,6 +22,7 @@ const NORTH: Facility = {
   created_at: '2026-07-24T10:00:00Z',
 }
 const SOUTH: Facility = { ...NORTH, id: 'f-south', name: 'Finca Sur', type: 'pen' }
+const INACTIVE = { ...NORTH, id: 'f-inactive', name: 'Finca Vieja', is_active: false }
 
 function mockFacilities(facilities: Facility[], loading = false) {
   vi.mocked(useFacilities).mockReturnValue({
@@ -132,6 +133,22 @@ describe('FacilityProvider', () => {
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
+  it('drops a stored id once its facility is deactivated, back to consolidated', () => {
+    localStorage.setItem('tc_active_facility', 'f-south')
+    mockFacilities([NORTH, { ...SOUTH, is_active: false }])
+    renderWithProvider(<Probe />)
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(localStorage.getItem('tc_active_facility')).toBeNull()
+  })
+
+  it('drops the stored id when only one active facility is left, inactive ones do not count', () => {
+    localStorage.setItem('tc_active_facility', 'f-north')
+    mockFacilities([NORTH, INACTIVE])
+    renderWithProvider(<Probe />)
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(localStorage.getItem('tc_active_facility')).toBeNull()
+  })
+
   it('keeps the stored id while the list is still loading', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([], true)
@@ -192,6 +209,20 @@ describe('FacilitySelector', () => {
     const options = screen.getAllByRole('option').map((o) => o.textContent)
     expect(options[0]).toBe('Todas las sedes')
     expect(options).toHaveLength(3)
+  })
+
+  it('does not list an inactive facility as an option', () => {
+    mockFacilities([NORTH, SOUTH, INACTIVE])
+    renderWithProvider(<FacilitySelector />)
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(options).toHaveLength(3)
+    expect(options).not.toContain('Finca Vieja (Finca)')
+  })
+
+  it('stays hidden with only one active facility, even with inactive ones around', () => {
+    mockFacilities([NORTH, INACTIVE])
+    renderWithProvider(<FacilitySelector />)
+    expect(screen.queryByLabelText('Sede activa')).toBeNull()
   })
 
   it('selecting a facility updates the context and persists it', async () => {

@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
+import { getStockLevel } from '@/features/insumos/stock'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -77,13 +78,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function StockBadge({ cantidad, minimo }: { cantidad: number; minimo: number }) {
-  const c = Number(cantidad) || 0
-  const m = Number(minimo) || 0
-  let level: 'OK' | 'Bajo' | 'Crítico' = 'OK'
-  if (m <= 0) {
-    level = c <= 0 ? 'Crítico' : 'OK'
-  } else if (c <= m) level = 'Crítico'
-  else if (c <= m * 1.5) level = 'Bajo'
+  const level = getStockLevel(cantidad, minimo)
 
   return (
     <span
@@ -105,6 +100,8 @@ export interface SupplyDetailModalProps {
   onClose: () => void
   onEdit?: (supply: Insumo) => void
   onDelete?: (supplyId: string) => void
+  /** Resolves a facility id to its display name. Absent supply.facility reads as unassigned. */
+  resolveFacility?: (facilityId: string) => string | null
 }
 
 function fmtDateTime(iso: string): string {
@@ -120,6 +117,7 @@ export function SupplyDetailModal({
   onClose,
   onEdit,
   onDelete,
+  resolveFacility,
 }: SupplyDetailModalProps) {
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [movLoading, setMovLoading] = useState(false)
@@ -187,6 +185,22 @@ export function SupplyDetailModal({
           <div className="px-5 py-4 flex flex-col gap-3">
             <Accordion title="Información Básica" defaultOpen>
               <InfoRow label="Categoría" value={supply.categoria} />
+              <InfoRow
+                label="Sede"
+                value={
+                  supply.facility ? (
+                    (resolveFacility?.(supply.facility) ?? (
+                      <span className="text-muted-foreground italic font-normal">
+                        Sede no disponible
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-muted-foreground italic font-normal">
+                      Todas las sedes
+                    </span>
+                  )
+                }
+              />
               <InfoRow label="Unidad" value={supply.unidad} />
               <InfoRow
                 label="Cantidad"

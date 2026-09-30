@@ -5,10 +5,123 @@ import { fromBackend, toBackend } from '@/features/animales/animalesService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
+import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
+import { todayInBogota } from '@/lib/dates'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
+
+export type BulkDeleteResult = { deleted_count: number; message: string }
+
+// Fields a numeric `ordering` value can sort by: everything else compares as
+// text. Matches the shape stored in Dexie (BackendAnimal), not the mapped
+// display fields the table shows.
+const NUMERIC_ORDER_FIELDS = new Set(['weight_kg', 'purchase_price'])
+
+/**
+ * Same semantics as `back/animals/services.py::get_filtered_animals`, applied
+ * to the local Dexie rows instead of a queryset: multi-value filters are OR'd
+ * within the field, ranges are inclusive, and `search` matches across
+ * name/code/breed/location (split on whitespace so the header search box and
+ * the per-column code/name filters, which `buildQueryString` joins into one
+ * string, all still match independently).
+ */
+export function applyAnimalFilters(
+  rows: BackendAnimal[],
+  params: URLSearchParams,
+): BackendAnimal[] {
+  let filtered = rows
+
+  const searchRaw = params.get('search')?.trim()
+  if (searchRaw) {
+    const terms = searchRaw.toLowerCase().split(/\s+/).filter(Boolean)
+    filtered = filtered.filter((a) => {
+      const haystacks = [a.name, a.code, a.breed, a.location].map((v) =>
+        String(v ?? '').toLowerCase(),
+      )
+      return terms.every((term) => haystacks.some((h) => h.includes(term)))
+    })
+  }
+
+  const types = params.getAll('type')
+  if (types.length > 0) {
+    filtered = filtered.filter((a) => types.includes(String(a.type ?? '')))
+  }
+
+  const statuses = params.getAll('health_status')
+  if (statuses.length > 0) {
+    filtered = filtered.filter((a) => statuses.includes(String(a.health_status ?? '')))
+  }
+
+  const locations = params.getAll('location')
+  if (locations.length > 0) {
+    filtered = filtered.filter((a) =>
+      locations.some((loc) =>
+        String(a.location ?? '')
+          .toLowerCase()
+          .includes(loc.toLowerCase()),
+      ),
+    )
+  }
+
+  const breeds = params.getAll('breed')
+  if (breeds.length > 0) {
+    filtered = filtered.filter((a) =>
+      breeds.some((b) =>
+        String(a.breed ?? '')
+          .toLowerCase()
+          .includes(b.toLowerCase()),
+      ),
+    )
+  }
+
+  const weightMin = params.get('weight_min')
+  if (weightMin) filtered = filtered.filter((a) => Number(a.weight_kg ?? 0) >= Number(weightMin))
+  const weightMax = params.get('weight_max')
+  if (weightMax) filtered = filtered.filter((a) => Number(a.weight_kg ?? 0) <= Number(weightMax))
+
+  // `buildQueryString` (animales-page.tsx) uses `purchase_price_min/max`;
+  // `price_min/max` (the backend's own names) are accepted too, for a caller
+  // that queries this hook the way it would query the REST endpoint.
+  const priceMin = params.get('purchase_price_min') ?? params.get('price_min')
+  if (priceMin) filtered = filtered.filter((a) => Number(a.purchase_price ?? 0) >= Number(priceMin))
+  const priceMax = params.get('purchase_price_max') ?? params.get('price_max')
+  if (priceMax) filtered = filtered.filter((a) => Number(a.purchase_price ?? 0) <= Number(priceMax))
+
+  const birthMin = params.get('birth_date_min')
+  if (birthMin) filtered = filtered.filter((a) => (a.birth_date ?? '') >= birthMin)
+  const birthMax = params.get('birth_date_max')
+  if (birthMax) filtered = filtered.filter((a) => (a.birth_date ?? '') <= birthMax)
+
+  const newMonth = params.get('new_month') === 'true'
+  const createdMonth =
+    params.get('created_month') ?? (newMonth ? todayInBogota().slice(0, 7) : null)
+  if (createdMonth) {
+    filtered = filtered.filter((a) => String(a.created_at ?? '').slice(0, 7) === createdMonth)
+  }
+
+  if (params.get('exclude_dead') === 'true') {
+    filtered = filtered.filter((a) => String(a.health_status ?? '') !== 'fallecido')
+  }
+
+  const ordering = params.get('ordering')
+  if (ordering) {
+    const desc = ordering.startsWith('-')
+    const field = (desc ? ordering.slice(1) : ordering) as keyof BackendAnimal
+    const numeric = NUMERIC_ORDER_FIELDS.has(field)
+    filtered = [...filtered].sort((a, b) => {
+      const av = a[field]
+      const bv = b[field]
+      const cmp = numeric
+        ? Number(av ?? 0) - Number(bv ?? 0)
+        : String(av ?? '').localeCompare(String(bv ?? ''), 'es')
+      return desc ? -cmp : cmp
+    })
+  }
+
+  return filtered
+}
 
 export function useAnimales() {
   const isOnline = useOnlineStatus()
@@ -22,30 +135,8 @@ export function useAnimales() {
   const { animals, total } = useMemo(() => {
     if (!rawAnimals) return { animals: [] as Animal[], total: 0 }
 
-    let filtered = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId)
-
-    const search = activeParams.get('search')?.toLowerCase()
-    if (search) {
-      filtered = filtered.filter(
-        (a) =>
-          String(a.name ?? '')
-            .toLowerCase()
-            .includes(search) ||
-          String(a.code ?? '')
-            .toLowerCase()
-            .includes(search),
-      )
-    }
-
-    const healthStatus = activeParams.get('health_status')
-    if (healthStatus) {
-      filtered = filtered.filter((a) => String(a.health_status ?? '') === healthStatus)
-    }
-
-    const type = activeParams.get('type')
-    if (type) {
-      filtered = filtered.filter((a) => String(a.type ?? '') === type)
-    }
+    const scoped = scopedToFacility(rawAnimals as unknown as BackendAnimal[], facilityId)
+    const filtered = applyAnimalFilters(scoped, activeParams)
 
     return {
       animals: filtered.map((r) => fromBackend(r)),
@@ -115,24 +206,26 @@ export function useAnimales() {
     })
   }
 
-  const bulkDelete = async (uuids: string[]) => {
+  const bulkDelete = async (uuids: string[]): Promise<BulkDeleteResult | undefined> => {
     if (isOnline) {
       const res = await fetchWithAuth('/api/v1/animals/bulk-delete/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
       })
-      if (res.ok) {
-        await db.animals.bulkDelete(uuids)
-        return
-      }
+      // The server answered: a rejection is shown, never queued for /sync/.
+      if (!res.ok) await throwApiError(res)
+      const result: BulkDeleteResult = await res.json()
+      await db.animals.bulkDelete(uuids)
+      return result
     }
-    // Offline or API failed
+    // Offline: queue the deletes for /sync/. No server response to report yet.
     const now = new Date().toISOString()
     for (const uuid of uuids) {
       await addToOutbox('animals', 'delete', uuid, { id: uuid, deleted_at: now })
       await db.animals.delete(uuid)
     }
+    return undefined
   }
 
   return { animals, total, loading, error, load, refetch, create, update, remove, bulkDelete }

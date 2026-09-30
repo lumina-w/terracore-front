@@ -23,21 +23,31 @@ npm run preview      # Preview built dist/
 
 CI (`.github/workflows/ci.yml`) runs `format:check`, `lint`, `test` and `build`,
 plus a build-only Docker check and a gitleaks secret scan, on every pull
-request. Run the four scripts locally before pushing. `cd-staging.yml`
-re-runs the same four scripts as a gate, then builds the image, scans it with
-Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
+request. Run the four scripts locally before pushing. Since `ci.yml`'s `ci`
+job calls `lumina-w/agents`' `shared-ci-vite-react.yml`, its checks report as
+`ci / Lint, build & test` and `ci / Docker build (frontend)`, plus a new
+`ci / gate` (green only when both of the above are); branch protection's
+required checks list must use these names, not the bare ones from before
+this moved to `agents`. `cd-staging.yml` re-runs the same four scripts as a
+gate (`lint-build-test`), then its `docker-publish` job calls `lumina-w/agents`'
+`shared-cd-docker-publish.yml`, which builds the image, scans it with Trivy
+(fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the
 same, tagged `main-<full commit sha>`, on every push to `main`. Each image gets
 exactly one tag, no floating `staging`/`latest`/short-sha tags. `cd-staging.yml`'s
-publish job runs in the `staging` GitHub Environment, so its `VITE_*` build-args
-and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment's own
-secrets. `cd-production.yml`'s publish job does **not** declare an
-`environment: production` pin: the `production` Environment has a protection
-rule that rejects the job outright (fails in 0s, no runner assigned) — unlike
-`staging`, which works fine pinned. Its secrets already come from the
-repo-level ones regardless of any environment pin, so the pin only cost an
-outage. Don't re-add it without first fixing or confirming that rule in
-Settings → Environments → production.
+`docker-publish` job sets `environment: staging` on the caller job itself, not
+just the reusable workflow's `with: environment` input: that is what makes the
+`VITE_*` build-args and `TERRACORE_BACK_DISPATCH_TOKEN`, read in that job's own
+`secrets:` mapping before being handed to the reusable workflow, resolve
+through that environment's own secrets, same as before this moved to the
+reusable workflow. `cd-production.yml`'s `docker-publish` job does **not** set
+`environment: production` (neither on the caller job nor the `with:
+environment` input): the `production` Environment has a protection rule that
+rejects the job outright (fails in 0s, no runner assigned), unlike `staging`,
+which works fine pinned. Its secrets already come from the repo-level ones
+regardless of any environment pin, so the pin only cost an outage. Don't
+re-add it without first fixing or confirming that rule in Settings →
+Environments → production.
 
 ## CI runner: ephemeral `[self-hosted, build, lumina-w]`
 
@@ -61,37 +71,7 @@ A job can only move to the ephemeral runner if it needs no Docker daemon (`servi
 
 ### Shared git flow
 
-This section is identical in the eight Lúmina W repos: `terracore-back`, `terracore-front`, `terracore-page`, `okroot-back`, `okroot-front`, `okroot-page`, `luminaw-page` and `blog-w`. Change it in all eight in the same task, or not at all.
-
-**Branches.** Flow `dev -> stg -> main`. Every task starts from an up-to-date `dev`, never from `stg` or `main`, on a branch named `<type>/<short-kebab-case-description>`. Types: `feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. Dependabot's `dependabot/` branches are exempt. Branch names are a convention: no CI check enforces them.
-
-**Commits and PR titles.** Conventional Commits: `<type>(<scope>): <imperative summary>`, in English, lowercase after the colon, no trailing period, at most 72 characters, no em-dash (U+2014). The scope is mandatory.
-
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`, `seo`, `a11y`.
-
-`.commitlintrc.json` enforces both lists, the mandatory scope and the length. `commit-lint.yml` checks every pushed commit and `pr-title.yml` checks the PR title, which is what lands on the base branch after the squash merge. No tool checks the em-dash rule: apply it by hand. Where a repo has a `.github/dependabot.yml`, its commit prefixes are `chore(deps)` for packages and images and `chore(ci)` for GitHub Actions, so its PRs pass the same checks.
-
-**Pull requests.** Base `dev`, not a draft, one branch and one PR per task. The body is in English with `## What`, `## Why`, `## Test plan` and `## Not verified`; only tick a test-plan item that was actually run, naming the command and its result. Promotion is PR-only and one stage at a time, `dev -> stg` then `stg -> main`, and `validate-pr-base.yml` rejects any other base and head pair. The one exception is a head whose tree is identical to `dev` or `stg` (`git diff --quiet`), the only way to resolve a promotion conflict while both branches are protected. That check reads the base from the event payload, so after retargeting a PR, edit its title or body to fire a fresh `edited` event instead of re-running the old job.
-
-**Claude.** Claude may commit, push and open the PR without asking: this flow is the standing authorization, for the autonomous dev agent (`claude.yml`) and interactive runs alike. Four layers apply, each one only narrowing the one above it:
-
-1. `~/.claude/CLAUDE.md` on the user's machine: cross-repo defaults.
-2. Global hooks on the user's machine: what runs or is blocked before a tool call.
-3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
-4. The `claude_args` of `claude.yml` (its `--allowedTools` list, where it has one), the hard ceiling for the autonomous run its label triggers.
-
-Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
-
-**Merging into `dev` is automatic.** `automerge-dev.yml` arms squash auto-merge on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependabot PRs (author `dependabot[bot]`), which wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
-
-Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by `github-actions[bot]`, and GitHub starts no workflow for what that token does: no `push` workflow ran on `dev` and the head branch was not deleted. With `PROMOTE_TOKEN` the merge is made by the token's owner, like a manual merge. If the secret is missing, the job fails with an explicit error and the PR stays open.
-
-**Promotions.** `dev -> stg`: `promote-dev-to-stg.yml` opens the PR daily at 10:00 UTC (05:00 Colombia) and merges it once the required checks pass. It opens and merges with the same `PROMOTE_TOKEN`, but waits on the checks with the workflow's own `GITHUB_TOKEN` (`checks: read`, `statuses: read`, `actions: read`): a fine-grained token cannot be granted read access to checks, so `gh pr checks` fails with it and the PR stays open. GitHub may start the scheduled run hours late. Outside that scheduled job, only the user merges it. `stg -> main`: always merged by the user, by hand, with no exception; green checks are a precondition, never a trigger.
-
-**Branch cleanup.** "Automatically delete head branches" is on. On top of it, `delete-merged-branches.yml` runs every 12 hours (04:30 and 16:30 UTC) and deletes the branches of PRs merged into `dev`, skipping `dev`, `stg`, `main`, the default branch, protected and fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. Run it by hand from Actions with `dry_run` to list what it would delete.
-
-**Shared files.** `automerge-dev.yml`, `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` and `.commitlintrc.json` are byte-identical in the eight repos. What differs per repo is `ci.yml`, which runs that stack's gates on every PR (see this repo's done criteria), and the list of required checks in branch protection.
+@.claude/shared-git-flow.md
 
 <!-- shared-git-flow:end -->
 
@@ -154,9 +134,23 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 
 ### Routing & Auth
 
-`App.tsx` holds all routes. Two guards:
-- `ProtectedRoute` — requires `token` from `useAuth()`, else redirects to `/ingresar`
-- `PublicRoute` — redirects to `/panel` if already authenticated
+`App.tsx` holds all routes. Five guards:
+- `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`): the session gate. No `token` from `useAuth()`
+  redirects to `/ingresar`, `authReady=false` waits behind the loader, and `mustChangePassword` redirects to
+  `/cambiar-clave`. `PlanRoute` and `OperationRoute` render it themselves, so they never decide before the
+  session is known and a temporary password cannot be skipped by typing the url
+- `PublicRoute`: redirects to `/panel` if already authenticated
+- `PlanRoute`: the tenant's plan (`tools`, `finance`, `facilities`); sends to `/panel` with `PLAN_BLOCKED_MSG`
+- `OperationRoute`: what the tenant produces (`animals`, `crops`, `healthAnimals`); sends to `/panel` with
+  `OPERATION_BLOCKED_MSG`
+- `AdminRoute`: the role, only `/usuarios` today. It checks the role and nothing else, so wrap it in
+  `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the sidebar
+  hides Sedes, Finanzas and Suscripción from a non-admin, but the backend lets every role read them and their pages
+  hide the write actions themselves
+
+Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the routes) covers the whole app when a
+request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
+with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
 All protected routes render inside `AppLayout` (sidebar + header).
 
@@ -227,9 +221,14 @@ on screen, because only one of them is fixed by paying more.
 
 **Plan** is what the tenant bought. `useModuleAccess` reads it from
 `status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
-with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas, Sedes and the
-export button live on this axis, and so do the Finanzas tabs, which resolve
-theirs from `summary.plan_level` in `tabs.ts`.
+with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas and the export
+button live on this axis, and so do the Finanzas tabs, which resolve theirs
+from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
+plan at least one facility, so `useModuleAccess.facilities` is always `true`
+and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
+`FACILITY_LIMIT` in `lib/plan.ts` (1 / 5 / no cap) disables "Nueva sede" once
+the tenant is at its count, the same rule `FACILITY_LIMITS` enforces on the
+backend.
 
 **Operation type** is what the tenant produces: `ganadera`, `agricola` or
 `mixta`, stored on `Tenant.operation_type` and served on `/billing/status/`.
@@ -255,13 +254,13 @@ you must change the other, or the menu and the routes disagree.
 ### Cultivos is not offline-first
 
 Every other inventory module writes to Dexie and syncs through the outbox.
-Cultivos does not, and it is not an oversight: `backend/sync/views.py` does not
-carry the model, so a local `crops` table would be filled by nothing and drained
-into nothing. It reads straight from `/api/v1/crops/` with `withFacility()`, the
-way `facilities/` and `finance/` do.
+Cultivos does not, and it is not an oversight: the backend sync (`backend/sync/`)
+does not carry the model, so a local `crops` table would be filled by nothing
+and drained into nothing. It reads straight from `/api/v1/crops/` with
+`withFacility()`, the way `facilities/` and `finance/` do.
 
-If crops ever join `_MODELS` on the backend, that is the moment to move it, not
-before.
+If crops ever join the synced models on the backend, that is the moment to move
+it, not before.
 
 ### Styling
 
@@ -291,9 +290,10 @@ Two rules that keep the numbers honest:
   different things with no label is how a facility total gets read as the company's.
 
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
-`/production/`, `/inventory/supplies/`, `/inventory/tools/`, `/health/vaccines/`,
-`/finance/summary/`, `/finance/batch-costs/`, `/finance/purchases/` and
-`/finance/losses/`. Two do not:
+`/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
+`/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
+`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
+`/finance/purchases/` and `/finance/losses/`. Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.

@@ -18,7 +18,15 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/auth-context'
-import { AuthError, confirmEmail, loginUser, registerUser } from '@/services/auth'
+import {
+  AuthError,
+  activateLicenseWithToken,
+  confirmEmail,
+  loginUser,
+  registerUser,
+} from '@/services/auth'
+import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
+import { apiErrorMessage } from '@/lib/apiError'
 
 // ────────────────────────────────────────────────────────────────────
 
@@ -130,6 +138,11 @@ function DarkField({
     </div>
   )
 }
+
+// The support channel the landing already has: the WhatsApp in its footer, the
+// number behind `WHATSAPP_NUMBER` in terracore-page (`src/utils/constants.ts`).
+// The landing has no /soporte/ page to point at.
+const SUPPORT_URL = 'https://wa.me/573108283088'
 
 const DARK_INPUT =
   'h-[46px] rounded-[10px] bg-white/[0.04] border-white/10 text-background ' +
@@ -507,7 +520,6 @@ export function LoginPage() {
         company_direction: onboardingCompanyDir,
       }
       if (onboardingName.trim()) body.full_name = onboardingName.trim()
-      if (onboardingLicense.trim()) body.license_code = onboardingLicense.trim().toUpperCase()
       const res = await fetch('/api/v1/auth/users/me/', {
         method: 'PATCH',
         headers: {
@@ -517,14 +529,30 @@ export function LoginPage() {
         body: JSON.stringify(body),
       })
       if (!res.ok) {
-        const d = await res.json()
-        setOnboardingError(d.detail || 'Error al guardar los datos.')
+        const d = await res.json().catch(() => null)
+        setOnboardingError(apiErrorMessage(d) ?? 'Error al guardar los datos.')
         return
+      }
+      // PATCH /me/ ignores license_code: the license is redeemed on its own
+      // endpoint. The profile is saved first, and saving it again is harmless,
+      // so a mistyped code can be fixed (or cleared) and submitted again.
+      const code = onboardingLicense.trim().toUpperCase()
+      if (code) {
+        try {
+          await activateLicenseWithToken(pendingAccess, code)
+        } catch (err) {
+          const reason = err instanceof AuthError ? err.message : 'Error inesperado.'
+          setOnboardingError(
+            `Guardamos tus datos, pero no pudimos activar la licencia: ${reason} ` +
+              'Corrige el código o déjalo vacío para continuar.',
+          )
+          return
+        }
       }
       login(pendingAccess, pendingRefresh)
       navigate('/panel')
     } catch {
-      setOnboardingError('Error de conexión. Intentá de nuevo.')
+      setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
       setOnboardingLoading(false)
     }
@@ -542,11 +570,7 @@ export function LoginPage() {
     isValidOnboardingNit(onboardingNit) &&
     onboardingCompanyDir.trim().length >= 5
 
-  const isPasswordValid =
-    signupPassword.length >= 10 &&
-    /[A-Z]/.test(signupPassword) &&
-    /[a-z]/.test(signupPassword) &&
-    /[^A-Za-z0-9]/.test(signupPassword)
+  const isPasswordValid = isStrongPassword(signupPassword)
 
   const passwordsMatch = signupPassword === confirmPassword && confirmPassword.length > 0
 
@@ -1127,7 +1151,7 @@ export function LoginPage() {
                             <DarkField label="Contraseña">
                               <Input
                                 type={signupShowPassword ? 'text' : 'password'}
-                                placeholder="Mínimo 10 caracteres"
+                                placeholder={PASSWORD_PLACEHOLDER}
                                 value={signupPassword}
                                 onChange={(e) => setSignupPassword(e.target.value)}
                                 autoComplete="new-password"
@@ -1157,7 +1181,7 @@ export function LoginPage() {
                             <DarkField label="Confirmar contraseña">
                               <Input
                                 type={signupShowPassword ? 'text' : 'password'}
-                                placeholder="Repetí la contraseña"
+                                placeholder="Repite la contraseña"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 autoComplete="new-password"
@@ -1190,13 +1214,9 @@ export function LoginPage() {
 
                             {signupPassword.length > 0 && (
                               <div className="flex flex-col gap-1 px-0.5">
-                                <PwRule ok={signupPassword.length >= 10} label="10 caracteres" />
-                                <PwRule ok={/[A-Z]/.test(signupPassword)} label="Una mayúscula" />
-                                <PwRule ok={/[a-z]/.test(signupPassword)} label="Una minúscula" />
-                                <PwRule
-                                  ok={/[^A-Za-z0-9]/.test(signupPassword)}
-                                  label="Un símbolo"
-                                />
+                                {passwordChecks(signupPassword).map(({ rule, ok }) => (
+                                  <PwRule key={rule.key} ok={ok} label={rule.label} />
+                                ))}
                               </div>
                             )}
 
@@ -1412,7 +1432,8 @@ export function LoginPage() {
                                 className={DARK_INPUT}
                               />
                               <p className="text-[11.5px] text-white/45 mt-1">
-                                Sin código comenzás con 14 días de prueba gratis en el plan Semilla.
+                                Sin código comienzas con 14 días de prueba gratis en el plan
+                                Semilla.
                               </p>
                             </DarkField>
 
@@ -1500,7 +1521,8 @@ export function LoginPage() {
             </a>
             <a
               target="_blank"
-              href="https://terracoreapp.co/soporte/"
+              rel="noopener noreferrer"
+              href={SUPPORT_URL}
               className="hover:text-background transition-colors"
             >
               Soporte

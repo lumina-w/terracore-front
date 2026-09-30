@@ -9,7 +9,7 @@ export const EXPORT_PLAN_BLOCKED_MSG =
   'Exportar datos no está disponible en tu plan. Mejora a Profesional.'
 
 /** Shown when the blocked user is a Colaborador, whose way out is an admin. */
-export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitás permiso del administrador para exportar datos.'
+export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitas permiso del administrador para exportar datos.'
 
 /**
  * Both rules used to answer with the role message, which reads as a lie to an
@@ -64,4 +64,38 @@ const USER_LIMIT: Record<string, number | null> = {
 export function userLimitForPlan(status: { plan: string } | null): number | null {
   if (status === null) return null
   return USER_LIMIT[status.plan.toUpperCase()] ?? null
+}
+
+/**
+ * How many facilities each plan sells. `null` means the plan sets no cap.
+ * Mirrors `FACILITY_LIMITS` in `back/facilities/views.py`; exported (unlike
+ * `USER_LIMIT`) because `planRecommendation.ts` used to hardcode these same
+ * two numbers on its own.
+ */
+export const FACILITY_LIMIT: Record<string, number | null> = {
+  SEMILLA: 1,
+  PROFESIONAL: 5,
+  ENTERPRISE: null,
+}
+
+/**
+ * The facility cap for the plan being tried, same rule as `userLimitForPlan`:
+ * gated by the plan under trial, not by the trial flag itself. `null` while
+ * the status is loading or the plan is unknown, which leaves the "Nueva sede"
+ * button enabled and the decision to the backend.
+ */
+export function facilityLimitForPlan(status: { plan: string } | null): number | null {
+  if (status === null) return null
+  return FACILITY_LIMIT[status.plan.toUpperCase()] ?? null
+}
+
+/**
+ * Tooltip on the disabled "Nueva sede" button once the tenant is at its cap.
+ * Only called for Semilla or Profesional, the two plans that have a cap to
+ * hit; Enterprise sells no limit, so its button is never disabled.
+ */
+export function facilityLimitBlockedMessage(plan: string): string {
+  return plan.toUpperCase() === 'SEMILLA'
+    ? 'Mejora a Profesional para hasta 5 sedes.'
+    : 'Mejora a Enterprise para sedes ilimitadas.'
 }

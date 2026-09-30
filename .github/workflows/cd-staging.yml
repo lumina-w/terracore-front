@@ -27,87 +27,31 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  # Logic in lumina-w/agents (shared-cd-docker-publish.yml). environment:
+  # staging is set here, on the caller job itself, not just passed through
+  # the `with: environment` input below: that is what makes the VITE_*
+  # build-args and the dispatch token in `secrets:` resolve from the staging
+  # GitHub Environment's own secrets when this job's expressions evaluate,
+  # same as when this was an inline job pinned to that environment. The
+  # `with: environment` input additionally binds the reusable workflow's own
+  # job to staging.
   docker-publish:
     name: Build, scan and push image to GHCR
     needs: [lint-build-test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Secrets resolve from the staging environment first, so the build-args
-    # and the dispatch token below are the staging ones.
+    uses: lumina-w/agents/.github/workflows/shared-cd-docker-publish.yml@v4
     environment: staging
     permissions:
       contents: read
       packages: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=stg-${{ github.sha }}
-
-      # Build into the local daemon first so Trivy scans the image before
-      # anything reaches GHCR.
-      - name: Build image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          load: true
-          push: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VITE_API_URL=${{ secrets.VITE_API_URL }}
-            VITE_GOOGLE_OAUTH_CLIENT_ID=${{ secrets.VITE_GOOGLE_OAUTH_CLIENT_ID }}
-            VITE_WOMPI_PUBLIC_KEY=${{ secrets.VITE_WOMPI_PUBLIC_KEY }}
-            VITE_WOMPI_BASE_URL=${{ secrets.VITE_WOMPI_BASE_URL }}
-
-      # Unfixed findings are ignored: a CRITICAL with no patched package would
-      # block every deploy with nothing to upgrade to.
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
-          scanners: vuln
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          format: table
-
-      # Same inputs as "Build image", so every layer comes from the local
-      # cache and the pushed image is the one that was scanned.
-      - name: Push image
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VITE_API_URL=${{ secrets.VITE_API_URL }}
-            VITE_GOOGLE_OAUTH_CLIENT_ID=${{ secrets.VITE_GOOGLE_OAUTH_CLIENT_ID }}
-            VITE_WOMPI_PUBLIC_KEY=${{ secrets.VITE_WOMPI_PUBLIC_KEY }}
-            VITE_WOMPI_BASE_URL=${{ secrets.VITE_WOMPI_BASE_URL }}
-
-      # Only on an actual push to stg: a manual workflow_dispatch run has no
-      # guaranteed target branch, so it never notifies back.
-      - name: Notify terracore-back of the new image
-        if: github.event_name == 'push'
-        uses: peter-evans/repository-dispatch@v4
-        with:
-          token: ${{ secrets.TERRACORE_BACK_DISPATCH_TOKEN }}
-          repository: lumina-w/terracore-back
-          event-type: front-image-updated
-          client-payload: |-
-            {"environment": "stg", "image_digest": "${{ steps.build.outputs.digest }}"}
+    with:
+      tag-prefix: stg
+      environment: staging
+      dispatch-event: front-image-updated
+      dispatch-target-repo: lumina-w/terracore-back
+    secrets:
+      BUILD_ARGS: |
+        VITE_API_URL=${{ secrets.VITE_API_URL }}
+        VITE_GOOGLE_OAUTH_CLIENT_ID=${{ secrets.VITE_GOOGLE_OAUTH_CLIENT_ID }}
+        VITE_WOMPI_PUBLIC_KEY=${{ secrets.VITE_WOMPI_PUBLIC_KEY }}
+        VITE_WOMPI_BASE_URL=${{ secrets.VITE_WOMPI_BASE_URL }}
+      DISPATCH_TOKEN: ${{ secrets.TERRACORE_BACK_DISPATCH_TOKEN }}

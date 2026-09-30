@@ -1,5 +1,9 @@
 import { Icon } from '@/components/ui/icon'
-import { useActiveFacility, useFacilityChoice } from '@/context/facility-context'
+import {
+  pickableFacilities,
+  useActiveFacility,
+  useFacilityChoice,
+} from '@/context/facility-context'
 import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { cn } from '@/lib/utils'
 
@@ -32,7 +36,7 @@ export function FacilitySelector({ className }: { className?: string }) {
         title="Sede activa"
       >
         <option value="">Todas las sedes</option>
-        {facilities.map((f) => (
+        {pickableFacilities(facilities).map((f) => (
           <option key={f.id} value={f.id}>
             {f.name} ({FACILITY_TYPE_LABEL[f.type]})
           </option>

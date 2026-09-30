@@ -121,7 +121,7 @@ function PermissionsContent() {
         <div className="bg-card border border-border rounded-lg py-16 px-5 text-center">
           <p className="text-base font-semibold text-muted-foreground mb-1">Sin sedes</p>
           <p className="text-sm text-muted-foreground mb-4">
-            Necesitás al menos una sede registrada para asignar accesos.
+            Necesitas al menos una sede registrada para asignar accesos.
           </p>
           <Button variant="primary" size="md" onClick={() => navigate('/sedes')}>
             Ir a sedes

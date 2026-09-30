@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -8,9 +9,14 @@ import { Input } from '@/components/ui/input'
 import { TextAction } from '@/components/ui/text-action'
 import { useActiveFacility } from '@/context/facility-context'
 import { useCultivos } from '@/hooks/useCultivos'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { exportBlockedMessage } from '@/lib/plan'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
+import { logCsvActivity } from '@/services/csvActivity'
+import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { importCrops } from './cultivosService'
 import {
   CROP_STATUSES,
@@ -40,6 +46,23 @@ function triggerDownload(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function csvEscape(v: unknown) {
+  const s = v == null ? '' : String(v)
+  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function toCSV(rows: Crop[]) {
+  const head = CSV_HEADERS.join(',')
+  const body = rows
+    .map((r) =>
+      [r.code, r.type, r.variety, r.area_hectares, r.planting_date, r.status, r.note]
+        .map(csvEscape)
+        .join(','),
+    )
+    .join('\n')
+  return head + '\n' + body
 }
 
 const EMPTY_DRAFT: CropDraft = {
@@ -209,7 +232,7 @@ function CropForm({
             required
             type="date"
             value={draft.planting_date}
-            max={new Date().toISOString().slice(0, 10)}
+            max={todayInBogota()}
             onChange={(e) => set('planting_date', (e.target as HTMLInputElement).value)}
           />
         </div>
@@ -257,38 +280,46 @@ function CropForm({
 }
 
 function CultivosContent() {
-  const { crops, loading, error, refetch, create, update, remove } = useCultivos()
-  const { canWrite, canDelete, canImport } = useRole()
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<'all' | CropType>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | CropStatus>('all')
+
+  // Debounced the same way the animal list does it (see animales-page.tsx):
+  // `search` now hits `GET /crops/`, so a fetch per keystroke would be wasteful.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  // type/status/search are resolved server-side (`crops/services.py`
+  // `get_filtered_crops`); the client no longer re-filters the response.
+  const { crops, loading, error, refetch, create, update, remove } = useCultivos({
+    search: debouncedQuery,
+    type: typeFilter,
+    status: statusFilter,
+  })
+  const { canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
+  const { csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const { facilityId } = useActiveFacility()
 
-  const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<'all' | CropType>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | CropStatus>('all')
   const [modal, setModal] = useState<{ kind: 'new' } | { kind: 'edit'; crop: Crop } | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [importBusy, setImportBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [showExportReq, setShowExportReq] = useState(false)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   const readOnly = !canWrite || isBlocked || isReadOnly
+  const hasActiveFilters = query.trim() !== '' || typeFilter !== 'all' || statusFilter !== 'all'
+  const filtered = crops
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return crops.filter((c) => {
-      if (typeFilter !== 'all' && c.type !== typeFilter) return false
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false
-      if (!q) return true
-      return [c.code, c.variety, CROP_TYPE_LABEL[c.type]].some((v) =>
-        (v ?? '').toLowerCase().includes(q),
-      )
-    })
-  }, [crops, query, typeFilter, statusFilter])
 
   const totalHectares = filtered.reduce((sum, c) => sum + Number(c.area_hectares || 0), 0)
 
@@ -302,12 +333,17 @@ function CultivosContent() {
         return
       }
       const result = await importCrops(rows.map((r) => ({ ...r, facility: facilityId })))
-      showToast(`Importados ${result.created} de ${result.total} cultivos`)
-      if (result.errors?.length) {
-        setImportErrors(result.errors.map((e) => `Fila ${e.row}: ${e.detail}`))
-      } else {
-        setImportOpen(false)
+      if (result.status === 'VALIDATION_FAILED') {
+        setImportErrors(
+          result.errors.map((e) => `Fila ${e.row}: ${Object.values(e.fields).flat().join('; ')}`),
+        )
+        return
       }
+      showToast(
+        `${result.created} ${result.created === 1 ? 'cultivo importado' : 'cultivos importados'}`,
+      )
+      logCsvActivity('importacion', 'cultivos', result.created)
+      setImportOpen(false)
       await refetch()
     } catch (e) {
       setImportErrors([e instanceof Error ? e.message : String(e)])
@@ -346,6 +382,39 @@ function CultivosContent() {
               Importar
             </Button>
           )}
+          {canExportCsv && (
+            <Button
+              variant="secondary"
+              size="md"
+              iconLeft={<Icon name="download" size={15} />}
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (!canExport) {
+                  showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                  return
+                }
+                // Same request/check/consume flow for every role, admin
+                // included: skipping it for admins meant an admin's export
+                // never touched the backend at all (audit 2.13 follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('cultivos')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
+                  return
+                }
+                triggerDownload(
+                  `cultivos_${new Date().toISOString().slice(0, 10)}.csv`,
+                  toCSV(filtered),
+                )
+                showToast(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'cultivos', filtered.length)
+                if (id) consumeExportApproval(id)
+              }}
+            >
+              Exportar
+            </Button>
+          )}
           {!readOnly && (
             <Button
               variant="primary"
@@ -363,7 +432,7 @@ function CultivosContent() {
         <div className="w-full min-[900px]:max-w-[320px]">
           <Input
             iconLeft={<Icon name="search" size={16} />}
-            placeholder="Buscar por código o variedad…"
+            placeholder="Buscar por código, variedad o nota…"
             value={query}
             onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
           />
@@ -401,9 +470,9 @@ function CultivosContent() {
           <div className="py-16 px-5 text-center">
             <p className="text-base font-semibold text-muted-foreground mb-1">Sin cultivos</p>
             <p className="text-sm text-muted-foreground">
-              {crops.length === 0
-                ? 'Registra tu primer cultivo o impórtalos desde una plantilla.'
-                : 'Ningún cultivo coincide con los filtros.'}
+              {hasActiveFilters
+                ? 'Ningún cultivo coincide con los filtros.'
+                : 'Registra tu primer cultivo o impórtalos desde una plantilla.'}
             </p>
           </div>
         ) : (
@@ -561,6 +630,14 @@ function CultivosContent() {
             </div>
           </div>
         </div>
+      )}
+
+      {showExportReq && (
+        <ExportRequestModal
+          module="cultivos"
+          rowCount={filtered.length}
+          onClose={() => setShowExportReq(false)}
+        />
       )}
 
       {toast && (

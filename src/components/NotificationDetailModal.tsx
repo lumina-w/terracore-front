@@ -1,47 +1,16 @@
 import { useEffect, useState } from 'react'
-import { X, ExternalLink, Clock, Loader2, Check, XCircle } from 'lucide-react'
+import { X, ExternalLink, Clock, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
+import { ApiError, throwApiError } from '@/lib/apiError'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
+import { getNotificationTitle } from '@/features/notifications/notificationTypes'
 
 // ── titles / icons / routes ───────────────────────────────────────────────────
-
-const TYPE_TITLE: Record<string, string> = {
-  animal_created: 'Animal registrado',
-  animal_updated: 'Animal actualizado',
-  animal_deleted: 'Animal eliminado',
-  supply_created: 'Insumo registrado',
-  supply_updated: 'Insumo actualizado',
-  supply_deleted: 'Insumo eliminado',
-  stock_low: 'Stock bajo',
-  tool_created: 'Herramienta registrada',
-  tool_updated: 'Herramienta actualizada',
-  tool_deleted: 'Herramienta eliminada',
-  batch_created: 'Lote creado',
-  batch_updated: 'Lote actualizado',
-  batch_deleted: 'Lote eliminado',
-  vaccine_created: 'Vacuna registrada',
-  vaccine_updated: 'Vacuna actualizada',
-  vaccine_deleted: 'Vacuna eliminada',
-  csv_import_request: 'Solicitud de importación CSV',
-  csv_import_approved: 'Importación CSV aprobada',
-  csv_import_rejected: 'Importación CSV rechazada',
-  export_request_pending: 'Solicitud de exportación pendiente',
-  export_request_approved: 'Exportación aprobada',
-  export_request_rejected: 'Exportación rechazada',
-  TRIAL_10_DAYS: 'Trial — 10 días restantes',
-  trial_10_days: 'Trial — 10 días restantes',
-  TRIAL_5_DAYS: 'Trial — 5 días restantes',
-  trial_5_days: 'Trial — 5 días restantes',
-  TRIAL_EXPIRED: 'Trial expirado',
-  trial_expired: 'Trial expirado',
-  PLAN_RECOMMENDED: 'Plan recomendado',
-  plan_recommended: 'Plan recomendado',
-}
 
 const MODULE_ROUTE: Record<string, string> = {
   animal_created: '/animales',
@@ -74,7 +43,7 @@ type Fmt = 'currency' | 'date' | 'qty' | 'default'
 type FieldDef = { key: string; label: string; fmt?: Fmt }
 
 // Fields that should absorb the 'unidad' suffix when it exists in metadata
-const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso', 'horas'])
+const QTY_FIELDS = new Set(['cantidad', 'cantidad_minima', 'dosis', 'peso_kg', 'horas_trabajadas'])
 
 // Fields never shown: already in message, meta-only, or handled separately
 const ALWAYS_EXCLUDE = new Set([
@@ -93,8 +62,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'codigo', label: 'Código' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'raza', label: 'Raza' },
-    { key: 'sexo', label: 'Sexo' },
-    { key: 'peso', label: 'Peso', fmt: 'qty' },
+    { key: 'peso_kg', label: 'Peso', fmt: 'qty' },
     { key: 'estado_salud', label: 'Estado de salud' },
     { key: 'ubicacion', label: 'Ubicación' },
     { key: 'fecha_nacimiento', label: 'Fecha de nacimiento', fmt: 'date' },
@@ -113,14 +81,15 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'codigo', label: 'Código' },
     { key: 'condicion', label: 'Condición' },
     { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
-    { key: 'costos', label: 'Costos', fmt: 'currency' },
+    { key: 'costo_adquisicion', label: 'Costo de adquisición', fmt: 'currency' },
+    { key: 'costo_mantenimiento', label: 'Costo de mantenimiento', fmt: 'currency' },
   ],
   batch: [
     { key: 'codigo_lote', label: 'Código de lote' },
     { key: 'fecha', label: 'Fecha', fmt: 'date' },
     { key: 'tipo_producto', label: 'Tipo de producto' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
-    { key: 'horas', label: 'Horas de trabajo', fmt: 'qty' },
+    { key: 'horas_trabajadas', label: 'Horas de trabajo', fmt: 'qty' },
     { key: 'costo', label: 'Costo', fmt: 'currency' },
     { key: 'precio_venta', label: 'Precio de venta', fmt: 'currency' },
   ],
@@ -131,7 +100,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'fecha_vencimiento', label: 'Fecha de vencimiento', fmt: 'date' },
     { key: 'dosis', label: 'Dosis', fmt: 'qty' },
     { key: 'resultado', label: 'Resultado' },
-    { key: 'costo', label: 'Costo', fmt: 'currency' },
+    { key: 'costo_tratamiento', label: 'Costo', fmt: 'currency' },
   ],
   vaccine_dose: [
     { key: 'vacuna', label: 'Vacuna' },
@@ -335,19 +304,34 @@ function FieldsGrid({ meta, schema }: { meta: Record<string, unknown>; schema: F
 interface Props {
   notification: AppNotification
   onClose: () => void
+  /**
+   * Deletes this notification (`DELETE /api/v1/notifications/{id}/`). The
+   * caller owns its own list state, so it supplies the function that both
+   * performs the request and removes the row; this modal only drives the
+   * confirm step and surfaces a failure.
+   */
+  onDelete?: (id: string) => Promise<void>
 }
 
-export function NotificationDetailModal({ notification: initial, onClose }: Props) {
+export function NotificationDetailModal({ notification: initial, onClose, onDelete }: Props) {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
   const [notif, setNotif] = useState<AppNotification>(initial)
   const [loading, setLoading] = useState(true)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Why the live detail could not be read, when the server refused it (403).
+  const [detailError, setDetailError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (!r.ok) await throwApiError(r)
+        return r.json()
+      })
       .then((data) => {
         if (data) {
           // merge: keep initial fields, overlay fresh metadata
@@ -361,7 +345,15 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
           }))
         }
       })
-      .catch(() => {})
+      .catch((e) => {
+        // The detail of a tool notification reads the live row, which a plan
+        // without Herramientas cannot open (403 `module_not_available`). The
+        // list, mark-as-read and delete stay open, so the modal keeps what it
+        // was given and says why the rest is missing, in the words of the
+        // server. Any other failure keeps the modal as it always was: without
+        // the extra detail and without a notice.
+        if (e instanceof ApiError && e.status === 403) setDetailError(e.message)
+      })
       .finally(() => setLoading(false))
   }, [initial.id])
 
@@ -390,6 +382,25 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
     }
   }
 
+  async function handleDelete() {
+    if (!onDelete) return
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await onDelete(notif.id)
+      onClose()
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar la notificación. Intenta de nuevo.',
+      )
+      setConfirmingDelete(false)
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   const meta = notif.metadata ?? {}
   const modelKey = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
   const schema = MODEL_FIELDS[modelKey] ?? []
@@ -409,6 +420,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
   const MODULE_LABEL: Record<string, string> = {
     animales: 'Animales',
+    cultivos: 'Cultivos',
     insumos: 'Insumos',
     herramientas: 'Herramientas',
     produccion: 'Producción',
@@ -420,7 +432,13 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
       const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
       return label ? `${label} exportado` : 'CSV exportado'
     }
-    return TYPE_TITLE[notif.type] ?? notif.type
+    if (notif.type === 'csv_import_request') {
+      const mod = meta.module as string | undefined
+      const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
+      const done = getNotificationTitle(notif.type, notif.titulo)
+      return label ? `${done}: ${label}` : done
+    }
+    return getNotificationTitle(notif.type, notif.titulo)
   }
 
   return (
@@ -442,8 +460,23 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {loading && <Loader2 size={14} className="text-muted-foreground animate-spin" />}
+            {onDelete && (
+              <button
+                onClick={() => {
+                  setDeleteError(null)
+                  setConfirmingDelete(true)
+                }}
+                aria-label="Eliminar notificación"
+                className="w-7 h-7 rounded-md flex items-center justify-center
+                           text-muted-foreground hover:bg-destructive-100 hover:text-destructive-900
+                           transition-colors cursor-pointer"
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
             <button
               onClick={onClose}
+              aria-label="Cerrar"
               className="w-7 h-7 rounded-md flex items-center justify-center
                          text-muted-foreground hover:bg-muted hover:text-foreground
                          transition-colors cursor-pointer"
@@ -455,6 +488,45 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* ── DELETE confirm / error ── */}
+          {confirmingDelete && (
+            <div className="rounded-xl border border-destructive-300 bg-destructive-100 px-4 py-3.5 space-y-3">
+              <p className="text-xs text-destructive-900">
+                ¿Eliminar esta notificación? No podrás deshacerlo.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={deleteBusy}
+                  className="flex-1"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={handleDelete}
+                  disabled={deleteBusy}
+                  iconLeft={
+                    deleteBusy ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <Trash2 size={13} />
+                    )
+                  }
+                  className="flex-1"
+                >
+                  Eliminar
+                </Button>
+              </div>
+            </div>
+          )}
+          {deleteError && !confirmingDelete && (
+            <p className="text-xs text-destructive-900">{deleteError}</p>
+          )}
+
           {/* Datetime only (actor already in message) */}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock size={12} className="shrink-0" />
@@ -527,6 +599,17 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
             </div>
           )}
 
+          {/* ── The server refused the live detail (plan): say why, keep the rest ── */}
+          {detailError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-1"
+            >
+              <p className="text-xs font-semibold text-foreground">No se pudo cargar el detalle</p>
+              <p className="text-xs text-muted-foreground">{detailError}</p>
+            </div>
+          )}
+
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (
             <div className="space-y-3">
@@ -553,7 +636,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
           )}
 
           {/* ── SNAPSHOT: estado del registro ── */}
-          {hasDetail && (
+          {hasDetail && !detailError && (
             <div className="space-y-3">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
                 {isUpdate ? 'Estado actual del registro' : 'Detalles'}
@@ -572,7 +655,7 @@ export function NotificationDetailModal({ notification: initial, onClose }: Prop
             </div>
           )}
 
-          {!hasDetail && !loading && !isUpdate && (
+          {!hasDetail && !loading && !isUpdate && !detailError && (
             <p className="text-xs text-muted-foreground italic">
               Sin detalles adicionales para esta notificación.
             </p>

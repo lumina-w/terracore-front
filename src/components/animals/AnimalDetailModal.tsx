@@ -186,7 +186,7 @@ export function AnimalDetailModal({
     setVacError(null)
     setVaccines([])
     fetchAllPages<BackendVaccineRecord>(
-      `/api/v1/health/vaccines/?animal=${animal._uuid}&page_size=200`,
+      `/api/v1/health/vaccines/?animal_id=${encodeURIComponent(animal._uuid)}&page_size=200`,
     )
       .then((raw) => {
         setVaccines(raw.filter((v) => String(v.animal) === String(animal._uuid)).map(fromBackend))

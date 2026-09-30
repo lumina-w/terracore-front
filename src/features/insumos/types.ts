@@ -22,10 +22,18 @@ export interface BackendSupply {
   is_low_stock: boolean
   unit_cost?: string | null
   nota?: string | null
+  facility?: string | null
 }
 
 export interface BackendStockMovement {
   id: string
+  /** Supply uuid and a few of its fields. Absent on backends that predate them. */
+  supply?: string
+  supply_name?: string
+  supply_code?: string
+  supply_unit?: string
+  /** The supply's current stock, not the stock after this movement. */
+  supply_quantity?: string
   tipo: 'entrada' | 'salida'
   cantidad: string
   cantidad_anterior: string
@@ -77,4 +85,5 @@ export interface Insumo {
   ultimaCompra: string
   unit_cost?: number | null
   nota?: string | null
+  facility?: string | null
 }

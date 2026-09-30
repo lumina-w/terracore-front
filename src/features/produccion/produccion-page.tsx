@@ -12,15 +12,40 @@ import { productTypeFromLabel } from '@/features/produccion/produccionService'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
+import {
+  IMPORT_HEADERS,
+  IMPORT_TEMPLATE_ROW,
+  formatSupplies,
+  parseCSV,
+  parseImportRows,
+  rowsToCSV,
+  type ParsedImport,
+} from '@/features/produccion/produccionCsv'
+import {
+  DECIMAL_INPUT_HINT,
+  DECIMAL_LIMITS,
+  fmtCOP,
+  parseDecimalInput,
+} from '@/features/produccion/numbers'
 import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
+import {
+  createErrorMessage,
+  createdBatchMessage,
+  resolveSupply,
+  supplyDeltas,
+  supplyKey,
+} from '@/features/produccion/produccionStock'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
-import { getInsumos, adjustStock, StockReason } from '@/features/insumos/insumosService'
+import { adjustStock, StockReason } from '@/features/insumos/insumosService'
 import type { Insumo } from '@/features/insumos/types'
+import type { Crop } from '@/features/cultivos/types'
+import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
+import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -35,6 +60,8 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
+import { ApiError } from '@/lib/apiError'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 function getCurrentUserUuid(): string {
@@ -71,15 +98,26 @@ type DateRangeFilter = { from: string; to: string }
 type ColFilterVal = string | string[] | DateRangeFilter | RangeFilter | null
 type FilterKind = 'text' | 'multi' | 'daterange' | 'range'
 
+type SupplyDraft = {
+  /** Inventory supply picked; empty for a line that is not linked to one. */
+  supplyId: string
+  name: string
+  quantity: string
+  unit: string
+}
+
 type LoteDraft = {
   id: string
   fecha: string
   producto: string
   cantidad: string
   unidad: string
-  supplies: Array<{ name: string; quantity: string; unit: string }>
+  supplies: SupplyDraft[]
   responsable: string
   horas: string
+  costo: string
+  salePrice: string
+  crop: string
   notas: string
 }
 
@@ -91,10 +129,9 @@ type ModalState =
   | { kind: 'bulk-delete' }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const TODAY = (() => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-})()
+// Colombia's day, not the browser's: it caps the batch date the backend
+// rejects as future against America/Bogota.
+const TODAY = todayInBogota()
 const MONTH_NAMES_ES = [
   'Enero',
   'Febrero',
@@ -139,17 +176,20 @@ const UNIDAD_DEFAULT: Record<string, string> = {
   Café: 'kg',
 }
 
+// Mirrors TYPE_PREFIX in backend/production/models.py, which is what builds the
+// real code (`LCH-2026-05-03-001`). The form only previews it: the backend
+// assigns the sequence when the batch is saved.
 const PROD_PREFIX: Record<string, string> = {
-  Leche: 'LEC',
-  Huevos: 'HUE',
-  Cultivo: 'CUL',
-  Carne: 'CAR',
-  Queso: 'QUE',
-  Miel: 'MIE',
-  Lana: 'LAN',
+  Leche: 'LCH',
+  Huevos: 'HVO',
+  Cultivo: 'CTL',
+  Carne: 'CRN',
+  Queso: 'QSO',
+  Miel: 'MIL',
+  Lana: 'LNA',
   Frutas: 'FRU',
-  Hortalizas: 'HOR',
-  Café: 'CAF',
+  Hortalizas: 'HRT',
+  Café: 'CFE',
   Otro: 'OTR',
 }
 
@@ -166,18 +206,6 @@ const PROD_COLORS: Record<string, string> = {
   Hortalizas: '#5C9A78',
   Café: '#5D4037',
 }
-
-const CSV_HEADERS = [
-  'Lote',
-  'Fecha',
-  'Producto',
-  'Cantidad',
-  'Unidad',
-  'Insumos',
-  'Responsable',
-  'Horas',
-  'Notas',
-]
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function startOfWeekISO(iso: string) {
@@ -243,68 +271,6 @@ function fmtQty(v: number) {
     : Math.round(v).toLocaleString('es-CO')
 }
 
-function csvEscape(v: unknown) {
-  const s = v == null ? '' : String(v)
-  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-function rowsToCSV(rows: LoteProd[]) {
-  const head = CSV_HEADERS.join(',')
-  const body = rows
-    .map((r) =>
-      [
-        r.id,
-        r.fecha,
-        r.producto,
-        r.cantidad,
-        r.unidad,
-        formatSupplies(r.suppliesUsed),
-        r.responsable || '',
-        r.horas != null ? r.horas : '',
-        r.notas || '',
-      ]
-        .map(csvEscape)
-        .join(','),
-    )
-    .join('\n')
-  return head + '\n' + body
-}
-
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
-}
-
 function downloadFile(filename: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
@@ -312,11 +278,6 @@ function downloadFile(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function formatSupplies(supplies: SupplyItem[]): string {
-  if (!supplies || supplies.length === 0) return '—'
-  return supplies.map((s) => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
 }
 
 // ── BarChart (SVG) ─────────────────────────────────────────────────────────────
@@ -1532,6 +1493,8 @@ function ThSortable({
 }
 
 // ── LoteForm ───────────────────────────────────────────────────────────────────
+const LEGACY_PREFIX = 'legacy:'
+
 function LoteForm({
   initial,
   onCancel,
@@ -1540,6 +1503,7 @@ function LoteForm({
   sub,
   teamUsers,
   insumos,
+  crops,
   isAdmin,
   currentUserId,
 }: {
@@ -1550,10 +1514,11 @@ function LoteForm({
   sub: string
   teamUsers: Usuario[]
   insumos: Insumo[]
+  crops: Crop[]
   isAdmin: boolean
   currentUserId: string
 }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInBogota()
   const [draft, setDraft] = useState<LoteDraft>(() =>
     initial
       ? {
@@ -1565,13 +1530,17 @@ function LoteForm({
           supplies:
             (initial.suppliesUsed ?? []).length > 0
               ? (initial.suppliesUsed ?? []).map((s) => ({
+                  supplyId: s.supply_id ?? resolveSupply(s, insumos)?._uuid ?? '',
                   name: s.name ?? '',
                   quantity: String(s.quantity ?? ''),
                   unit: s.unit ?? '',
                 }))
-              : [{ name: '', quantity: '', unit: '' }],
+              : [{ supplyId: '', name: '', quantity: '', unit: '' }],
           responsable: initial.responsable ?? '',
           horas: initial.horas != null ? String(initial.horas) : '',
+          costo: initial.costo != null ? String(initial.costo) : '',
+          salePrice: initial.sale_price != null ? String(initial.sale_price) : '',
+          crop: initial.crop ?? '',
           notas: initial.notas ?? '',
         }
       : {
@@ -1580,58 +1549,159 @@ function LoteForm({
           producto: 'Leche',
           cantidad: '',
           unidad: 'L',
-          supplies: [{ name: '', quantity: '', unit: '' }],
+          supplies: [{ supplyId: '', name: '', quantity: '', unit: '' }],
           responsable: isAdmin ? '' : currentUserId,
           horas: '',
+          costo: '',
+          salePrice: '',
+          crop: '',
           notas: '',
         },
   )
   const initialRef = useRef(draft)
 
-  const set = (k: keyof LoteDraft, v: string) => setDraft((d) => ({ ...d, [k]: v }))
+  const set = <K extends keyof LoteDraft>(k: K, v: LoteDraft[K]) =>
+    setDraft((d) => ({ ...d, [k]: v }))
+
+  const allowsCrop = isInCategoryGroup(productTypeFromLabel(draft.producto), 'cultivos')
 
   const onProdChange = (v: string) => {
-    set('producto', v)
-    if (UNIDAD_DEFAULT[v] && !initial) set('unidad', UNIDAD_DEFAULT[v])
+    setDraft((d) => ({
+      ...d,
+      producto: v,
+      unidad: UNIDAD_DEFAULT[v] && !initial ? UNIDAD_DEFAULT[v] : d.unidad,
+      // Only the cultivos family may point at a crop; the backend rejects the rest.
+      crop: isInCategoryGroup(productTypeFromLabel(v), 'cultivos') ? d.crop : '',
+    }))
   }
 
-  React.useEffect(() => {
-    const prefix =
-      PROD_PREFIX[draft.producto] ??
-      (draft.producto.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3).toUpperCase() || 'LOT')
-    set('id', draft.fecha ? `${prefix}-${draft.fecha}` : prefix)
-  }, [draft.producto, draft.fecha])
+  const setSupply = (i: number, patch: Partial<SupplyDraft>) =>
+    setDraft((d) => ({
+      ...d,
+      supplies: d.supplies.map((s, j) => (j === i ? { ...s, ...patch } : s)),
+    }))
+
+  // On edit the stock already paid for the original consumption, so only the
+  // increase has to fit in what is left.
+  const originalQty = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const s of initial?.suppliesUsed ?? []) {
+      const k = supplyKey(s, insumos)
+      m.set(k, (m.get(k) ?? 0) + Number(s.quantity || 0))
+    }
+    return m
+  }, [initial, insumos])
+
+  const prefix =
+    PROD_PREFIX[draft.producto] ??
+    (draft.producto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .slice(0, 3)
+      .toUpperCase() ||
+      'OTR')
+  const codePreview = initial
+    ? initial.id
+    : draft.fecha
+      ? `${prefix}-${draft.fecha}-###`
+      : `${prefix}-###`
+
+  const cantidadNum = parseDecimalInput(draft.cantidad)
+  const horasNum = parseDecimalInput(draft.horas)
+  const costoNum = parseDecimalInput(draft.costo)
+  const salePriceNum = parseDecimalInput(draft.salePrice)
+
+  const cantidadError =
+    draft.cantidad.trim() === ''
+      ? null
+      : cantidadNum === null
+        ? DECIMAL_INPUT_HINT
+        : cantidadNum <= 0 || cantidadNum > DECIMAL_LIMITS.quantity
+          ? 'La cantidad debe ser mayor que 0.'
+          : null
+  const horasError =
+    draft.horas.trim() === ''
+      ? null
+      : horasNum === null
+        ? DECIMAL_INPUT_HINT
+        : horasNum < 0 || horasNum > DECIMAL_LIMITS.hours
+          ? 'Las horas deben estar entre 0 y 999,99.'
+          : null
+  const moneyError = (raw: string, n: number | null) =>
+    raw.trim() === ''
+      ? null
+      : n === null
+        ? DECIMAL_INPUT_HINT
+        : n < 0 || n > DECIMAL_LIMITS.money
+          ? 'El valor debe ser positivo y menor a 10.000 millones.'
+          : null
+  const costoError = moneyError(draft.costo, costoNum)
+  const salePriceError = moneyError(draft.salePrice, salePriceNum)
+
+  const lineQty = (s: SupplyDraft) => parseDecimalInput(s.quantity)
+  const lineError = (s: SupplyDraft) => {
+    if (!s.name || s.quantity.trim() === '') return null
+    const q = lineQty(s)
+    if (q === null) return DECIMAL_INPUT_HINT
+    if (q <= 0) return 'La cantidad debe ser mayor que 0.'
+    return null
+  }
+  const overStockFor = (s: SupplyDraft) => {
+    const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
+    const q = lineQty(s)
+    if (!ins || q === null) return false
+    return q - (originalQty.get(ins._uuid) ?? 0) > ins.cantidad
+  }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
-  const noOverStock = draft.supplies.every((s) => {
-    if (!s.name || s.quantity === '') return true
-    const ins = insumos.find((x) => x.nombre === s.name)
-    return !ins || Number(s.quantity) <= ins.cantidad
-  })
-  const hasValidInsumo = draft.supplies.some((s) => s.name.trim() && s.quantity !== '')
+  const noOverStock = draft.supplies.every((s) => !overStockFor(s))
+  const suppliesOk = draft.supplies.every((s) => !lineError(s))
+  const hasValidInsumo = draft.supplies.some((s) => s.name.trim() && (lineQty(s) ?? 0) > 0)
   const valid =
-    draft.id.trim() &&
     draft.fecha &&
     draft.producto.trim() &&
-    draft.cantidad !== '' &&
+    cantidadNum !== null &&
+    !cantidadError &&
     draft.unidad &&
-    draft.responsable.trim() &&
-    draft.horas !== '' &&
+    // A non-admin cannot choose the responsible: the backend assigns them on
+    // create and refuses the key on edit, so the form does not demand it.
+    (!isAdmin || draft.responsable.trim()) &&
+    horasNum !== null &&
+    !horasError &&
+    !costoError &&
+    !salePriceError &&
     hasValidInsumo &&
+    suppliesOk &&
     noOverStock
   const fldCls =
     'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+  const errCls = 'border-destructive focus:border-destructive'
   const lblCls = 'text-xs font-semibold text-muted-foreground'
   const req = <span className="text-destructive ml-0.5">*</span>
-  const row = (lbl: string, children: React.ReactNode, required = false) => (
+  const opt = <span className="font-normal text-muted-foreground/70">(opcional)</span>
+  const fieldError = (msg: string | null) =>
+    msg ? <span className="text-[11px] text-destructive">{msg}</span> : null
+  const row = (lbl: string, children: React.ReactNode, required = false, htmlFor?: string) => (
     <div className="flex flex-col gap-1.5">
-      <label className={lblCls}>
+      <label className={lblCls} htmlFor={htmlFor}>
         {lbl}
         {required && req}
       </label>
       {children}
     </div>
   )
+
+  const cropOptions = [
+    { label: 'Sin cultivo', value: '' },
+    ...crops.map((c) => ({
+      label: `${c.code} · ${CROP_TYPE_LABEL[c.type] ?? c.type}${c.variety ? ` ${c.variety}` : ''}`,
+      value: c.id,
+    })),
+    // The crop stored on the batch may be out of this view (another facility).
+    ...(draft.crop && !crops.some((c) => c.id === draft.crop)
+      ? [{ label: 'Cultivo actual (no visible en esta sede)', value: draft.crop }]
+      : []),
+  ]
 
   return (
     <>
@@ -1645,8 +1715,15 @@ function LoteForm({
           <div className="flex flex-col gap-1.5">
             <label className={lblCls}>Lote (ID)</label>
             <div className="h-[38px] px-3 border border-border/50 rounded-md text-sm font-mono text-muted-foreground bg-muted flex items-center select-all overflow-hidden">
-              {draft.id || <span className="italic font-sans opacity-40">Autogenerado…</span>}
+              {codePreview || (
+                <span className="italic font-sans opacity-60">Pendiente de sincronizar</span>
+              )}
             </div>
+            {!initial && (
+              <span className="text-[11px] text-muted-foreground">
+                El número final se asigna al guardar.
+              </span>
+            )}
           </div>
           {row(
             'Responsable',
@@ -1678,13 +1755,13 @@ function LoteForm({
                     ? u.position
                       ? `${u.nombre} - ${u.position}`
                       : u.nombre
-                    : draft.responsable
+                    : draft.responsable || 'Sin asignar'
                 })()}
                 disabled
                 readOnly
               />
             ),
-            true,
+            isAdmin,
           )}
           {/* Row 2: Producto | Fecha */}
           {row(
@@ -1709,15 +1786,20 @@ function LoteForm({
           {/* Row 3: Cantidad | Unidad */}
           {row(
             'Cantidad',
-            <input
-              className={fldCls}
-              type="text"
-              inputMode="decimal"
-              placeholder="0"
-              value={draft.cantidad}
-              onChange={(e) => set('cantidad', e.target.value)}
-            />,
+            <>
+              <input
+                id="lote-cantidad"
+                className={cn(fldCls, cantidadError && errCls)}
+                type="text"
+                inputMode="decimal"
+                placeholder="0"
+                value={draft.cantidad}
+                onChange={(e) => set('cantidad', e.target.value)}
+              />
+              {fieldError(cantidadError)}
+            </>,
             true,
+            'lote-cantidad',
           )}
           {row(
             'Unidad',
@@ -1728,35 +1810,63 @@ function LoteForm({
             />,
             true,
           )}
-          {/* Row 4: Insumos consumidos (full width) */}
+          {/* Row 4: Cultivo (only the cultivos family can point at one) */}
+          {allowsCrop && (
+            <div className="col-span-2 flex flex-col gap-1.5">
+              <label className={lblCls}>Cultivo {opt}</label>
+              <CustomSelect
+                value={draft.crop}
+                onChange={(v) => set('crop', v)}
+                options={cropOptions}
+                placeholder="Sin cultivo"
+                searchable
+              />
+              {crops.length === 0 && (
+                <span className="text-[11px] text-muted-foreground">
+                  No hay cultivos registrados en esta vista.
+                </span>
+              )}
+            </div>
+          )}
+          {/* Row 5: Insumos consumidos (full width) */}
           <div className="col-span-2 flex flex-col gap-1.5">
             <label className={lblCls}>Insumos consumidos{req}</label>
             <div className="flex flex-col gap-2">
               {draft.supplies.map((s, i) => {
-                const ins = insumos.find((x) => x.nombre === s.name)
-                const enteredQty = s.quantity !== '' ? Number(s.quantity) : null
-                const overStock = ins && enteredQty !== null && enteredQty > ins.cantidad
-                const usedNames = new Set(
-                  draft.supplies
-                    .filter((_, j) => j !== i && draft.supplies[j].name)
-                    .map((x) => x.name),
+                const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
+                const overStock = overStockFor(s)
+                const qtyError = lineError(s)
+                const usedIds = new Set(
+                  draft.supplies.filter((x, j) => j !== i && x.supplyId).map((x) => x.supplyId),
                 )
+                const selectValue = s.supplyId || (s.name ? `${LEGACY_PREFIX}${s.name}` : '')
+                const options = insumos
+                  .filter((x) => !usedIds.has(x._uuid))
+                  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                  .map((x) => ({ label: x.nombre, value: x._uuid, sub: x.unidad }))
+                if (!s.supplyId && s.name) {
+                  options.unshift({
+                    label: `${s.name} (sin vínculo al inventario)`,
+                    value: selectValue,
+                    sub: s.unit,
+                  })
+                }
                 return (
                   <div key={i} className="flex flex-col gap-1">
                     <div className="flex gap-2 items-center">
                       <div className="flex-1 min-w-0">
                         <CustomSelect
-                          value={s.name}
+                          value={selectValue}
                           onChange={(v) => {
-                            const found = insumos.find((x) => x.nombre === v)
-                            const next = [...draft.supplies]
-                            next[i] = { ...next[i], name: v, unit: found?.unidad ?? next[i].unit }
-                            set('supplies', next as unknown as string)
+                            if (v.startsWith(LEGACY_PREFIX)) return
+                            const found = insumos.find((x) => x._uuid === v)
+                            setSupply(i, {
+                              supplyId: v,
+                              name: found?.nombre ?? '',
+                              unit: found?.unidad ?? s.unit,
+                            })
                           }}
-                          options={insumos
-                            .filter((x) => !usedNames.has(x.nombre))
-                            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                            .map((x) => ({ label: x.nombre, value: x.nombre, sub: x.unidad }))}
+                          options={options}
                           placeholder="Seleccionar insumo…"
                           searchable
                         />
@@ -1764,28 +1874,27 @@ function LoteForm({
                       <input
                         type="text"
                         inputMode="decimal"
+                        aria-label={`Cantidad de ${s.name || 'insumo'}`}
                         className={cn(
                           fldCls,
                           'w-24',
                           overStock && 'border-amber-400 ring-[3px] ring-amber-100',
+                          qtyError && errCls,
                         )}
                         placeholder="Cant."
                         value={s.quantity}
-                        onChange={(e) => {
-                          const next = [...draft.supplies]
-                          next[i] = { ...next[i], quantity: e.target.value }
-                          set('supplies', next as unknown as string)
-                        }}
+                        onChange={(e) => setSupply(i, { quantity: e.target.value })}
                       />
                       <div className="h-[38px] w-20 px-2 border border-border/50 rounded-md text-xs text-muted-foreground bg-muted flex items-center shrink-0">
                         {s.unit || '—'}
                       </div>
                       <button
                         type="button"
+                        aria-label="Quitar insumo"
                         onClick={() =>
                           set(
                             'supplies',
-                            draft.supplies.filter((_, j) => j !== i) as unknown as string,
+                            draft.supplies.filter((_, j) => j !== i),
                           )
                         }
                         className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
@@ -1793,6 +1902,7 @@ function LoteForm({
                         <Icon name="x" size={14} />
                       </button>
                     </div>
+                    {fieldError(qtyError)}
                     {ins && (
                       <div className="pl-1 flex items-center gap-2">
                         <span className="text-[11px] text-muted-foreground">
@@ -1821,38 +1931,87 @@ function LoteForm({
                 onClick={() =>
                   set('supplies', [
                     ...draft.supplies,
-                    { name: '', quantity: '', unit: '' },
-                  ] as unknown as string)
+                    { supplyId: '', name: '', quantity: '', unit: '' },
+                  ])
                 }
                 className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
               >
                 <Icon name="plus" size={13} /> Agregar insumo
               </button>
+              {!initial && (
+                <span className="text-[11px] text-muted-foreground">
+                  Al guardar se descuenta del stock de cada insumo lo que registres aquí.
+                </span>
+              )}
             </div>
           </div>
-          {/* Row 5: Horas de trabajo | Notas */}
+          {/* Row 6: Horas de trabajo | Notas */}
           {row(
             'Horas de trabajo',
-            <input
-              className={fldCls}
-              type="text"
-              inputMode="decimal"
-              placeholder="0"
-              value={draft.horas}
-              onChange={(e) => set('horas', e.target.value)}
-            />,
+            <>
+              <input
+                id="lote-horas"
+                className={cn(fldCls, horasError && errCls)}
+                type="text"
+                inputMode="decimal"
+                placeholder="0"
+                value={draft.horas}
+                onChange={(e) => set('horas', e.target.value)}
+              />
+              {fieldError(horasError)}
+            </>,
             true,
+            'lote-horas',
           )}
           <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>
-              Notas <span className="font-normal text-muted-foreground/70">(opcional)</span>
-            </label>
+            <label className={lblCls}>Notas {opt}</label>
             <input
               className={fldCls}
               placeholder="Observaciones, lote, condiciones…"
               value={draft.notas}
               onChange={(e) => set('notas', e.target.value)}
             />
+          </div>
+          {/* Row 7: Costo | Precio de venta */}
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls} htmlFor="lote-costo">
+              Costo de producción (COP) {opt}
+            </label>
+            <input
+              id="lote-costo"
+              className={cn(fldCls, costoError && errCls)}
+              type="text"
+              inputMode="decimal"
+              placeholder="Costo total del lote"
+              value={draft.costo}
+              onChange={(e) => set('costo', e.target.value)}
+            />
+            {costoError
+              ? fieldError(costoError)
+              : costoNum !== null && (
+                  <span className="text-[11px] text-muted-foreground">{fmtCOP(costoNum)}</span>
+                )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className={lblCls} htmlFor="lote-precio">
+              Precio de venta por unidad (COP) {opt}
+            </label>
+            <input
+              id="lote-precio"
+              className={cn(fldCls, salePriceError && errCls)}
+              type="text"
+              inputMode="decimal"
+              placeholder={`Precio por ${draft.unidad || 'unidad'}`}
+              value={draft.salePrice}
+              onChange={(e) => set('salePrice', e.target.value)}
+            />
+            {salePriceError
+              ? fieldError(salePriceError)
+              : salePriceNum !== null && (
+                  <span className="text-[11px] text-muted-foreground">
+                    {fmtCOP(salePriceNum)} por {draft.unidad || 'unidad'}
+                  </span>
+                )}
           </div>
         </div>
         <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
@@ -1871,22 +2030,26 @@ function LoteForm({
             valid &&
             onSave({
               _uuid: initial?._uuid ?? '',
-              id: draft.id.trim(),
+              id: initial?.id ?? '',
               fecha: draft.fecha,
               producto: draft.producto.trim(),
-              cantidad: Number(draft.cantidad) || 0,
+              cantidad: cantidadNum ?? 0,
               unidad: draft.unidad,
               suppliesUsed: draft.supplies
                 .filter((s) => s.name.trim())
                 .map((s) => ({
                   name: s.name.trim(),
-                  quantity: Number(s.quantity) || 0,
+                  quantity: lineQty(s) ?? 0,
                   unit: s.unit.trim() || 'unidad',
+                  ...(s.supplyId ? { supply_id: s.supplyId } : {}),
                 })),
               responsable: draft.responsable,
-              horas: draft.horas === '' ? null : Number(draft.horas),
-              costo: null,
-              sale_price: null,
+              horas: horasNum,
+              // The current value goes back as it is, so an edit that does not
+              // touch them keeps them; an emptied field clears it on purpose.
+              costo: draft.costo.trim() === '' ? null : costoNum,
+              sale_price: draft.salePrice.trim() === '' ? null : salePriceNum,
+              crop: allowsCrop ? draft.crop || null : null,
               notas: draft.notas,
             })
           }
@@ -1900,21 +2063,18 @@ function LoteForm({
 
 // ── ImportProdModal ────────────────────────────────────────────────────────────
 function ImportProdModal({
-  existingIds,
+  users,
+  facilities,
   onCancel,
   onImport,
 }: {
-  existingIds: string[]
+  users: Usuario[]
+  facilities: { id: string; name: string }[]
   onCancel: () => void
   onImport: (rows: LoteProd[]) => void
 }) {
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<{
-    filename: string
-    valid: LoteProd[]
-    invalid: Array<LoteProd & { _ok: false; _error: string; _line: number }>
-    errors: string[]
-  } | null>(null)
+  const [parsed, setParsed] = useState<(ParsedImport & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
   const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -1922,106 +2082,18 @@ function ImportProdModal({
   const handleFile = (file: File) => {
     const reader = new FileReader()
     reader.onload = () => {
-      const text = String(reader.result || '')
-      const rows = parseCSV(text)
-      if (rows.length < 2) {
-        setParsed({
-          filename: file.name,
-          valid: [],
-          invalid: [],
-          errors: ['El archivo está vacío o sin datos.'],
-        })
-        setStage('preview')
-        return
-      }
-      const norm = (s: string) =>
-        s
-          .trim()
-          .toLowerCase()
-          .replace(
-            /[áéíóú]/g,
-            (m: string) =>
-              (({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }) as Record<string, string>)[m] || m,
-          )
-      const hdr = rows[0].map(norm)
-      const idx = (n: string) => hdr.indexOf(norm(n))
-      const cId = idx('lote'),
-        cFecha = idx('fecha'),
-        cProd = idx('producto'),
-        cCant = idx('cantidad')
-      const cUni = idx('unidad'),
-        cIns = idx('insumos'),
-        cResp = idx('responsable')
-      const cHor = idx('horas'),
-        cNot = idx('notas')
-
-      const errors: string[] = []
-      if (cId < 0) errors.push("Falta columna 'Lote'.")
-      if (cFecha < 0) errors.push("Falta columna 'Fecha'.")
-      if (cProd < 0) errors.push("Falta columna 'Producto'.")
-      if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
-      if (cUni < 0) errors.push("Falta columna 'Unidad'.")
-      if (cIns < 0) errors.push("Falta columna 'Insumos'.")
-      if (cResp < 0) errors.push("Falta columna 'Responsable'.")
-      if (cHor < 0) errors.push("Falta columna 'Horas'.")
-
-      const seen = new Set(existingIds)
-      const valid: LoteProd[] = []
-      const invalid: Array<LoteProd & { _ok: false; _error: string; _line: number }> = []
-
-      rows.slice(1).forEach((r, i) => {
-        const id = (r[cId] || '').trim()
-        const fecha = (r[cFecha] || '').trim()
-        const producto = cProd >= 0 ? (r[cProd] || '').trim() : ''
-        const cantidad = cCant >= 0 ? Number((r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0
-        const rawUni = cUni >= 0 ? String(r[cUni] || '').trim() : ''
-        const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
-        const rawHor = cHor >= 0 ? String(r[cHor] || '').trim() : ''
-        const unidad = rawUni || 'unidades'
-        const responsable = cResp >= 0 ? (r[cResp] || '').trim() : ''
-        const horas = rawHor !== '' ? Number(rawHor) || 0 : null
-        const notas = cNot >= 0 ? (r[cNot] || '').trim() : ''
-        const row: LoteProd = {
-          _uuid: '',
-          id,
-          fecha,
-          producto,
-          cantidad,
-          unidad,
-          suppliesUsed: [],
-          responsable,
-          horas,
-          costo: null,
-          sale_price: null,
-          notas,
-        }
-
-        const rowErrors: string[] = []
-        if (!id) rowErrors.push('Columna Lote: vacío — requerido')
-        else if (seen.has(id)) rowErrors.push('Lote duplicado')
-        if (!fecha) rowErrors.push('Columna Fecha: vacío — requerido')
-        else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha debe ser YYYY-MM-DD')
-        if (!producto) rowErrors.push('Columna Producto: vacío — requerido')
-        if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
-        if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
-        if (!rawHor) rowErrors.push('Columna Horas: vacío — requerido')
-        if (rowErrors.length > 0)
-          invalid.push({ ...row, _ok: false, _error: rowErrors.join('; '), _line: i + 2 })
-        else {
-          seen.add(id)
-          valid.push(row)
-        }
-      })
-      setParsed({ filename: file.name, valid, invalid, errors })
+      const rows = parseCSV(String(reader.result || ''))
+      setParsed({ filename: file.name, ...parseImportRows(rows, users, facilities) })
       setStage('preview')
     }
     reader.readAsText(file)
   }
 
+  const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
   const template =
-    CSV_HEADERS.join(',') +
+    IMPORT_HEADERS.join(',') +
     '\n' +
-    'LCH-2026-05-01,2026-05-01,Leche,180,L,Concentrado 44kg,Hernán Quintero,4.5,Ordeño matutino'
+    IMPORT_TEMPLATE_ROW.map((v) => (/[,"]/.test(v) ? `"${v}"` : v)).join(',')
 
   return (
     <div
@@ -2033,8 +2105,9 @@ function ImportProdModal({
           Importar lotes desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: Lote, Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · Insumos
-          y Responsable: incluir columna pero dejar vacíos · opcional: Notas.{' '}
+          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
+          Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
+          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.{' '}
           <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -2083,60 +2156,53 @@ function ImportProdModal({
                   {(
                     [
                       {
-                        col: 'Lote *',
-                        kind: 'exact',
-                        desc: 'Identificador único del lote',
-                        ex: 'LCH-2026-05-01',
-                        note: 'No puede repetirse en el archivo ni en el sistema',
-                      },
-                      {
                         col: 'Fecha *',
                         kind: 'exact',
                         desc: 'Fecha de producción',
                         ex: '2026-05-01',
-                        note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
+                        note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
                       },
                       {
                         col: 'Producto *',
                         kind: 'exact',
                         desc: 'Tipo de producto producido',
                         ex: 'Leche',
-                        note: `Exactamente uno de: ${PRODUCTOS_BASE.join(', ')}`,
+                        note: `Uno de: ${PRODUCTOS_BASE.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
                       },
                       {
                         col: 'Cantidad *',
                         kind: 'exact',
                         desc: 'Cantidad producida',
-                        ex: '180.5',
-                        note: 'Solo números — punto para decimales, sin unidades ni texto',
+                        ex: '180,5',
+                        note: 'Solo números, máximo 2 decimales con coma o punto, sin unidades',
                       },
                       {
-                        col: 'Unidad',
+                        col: 'Unidad *',
                         kind: 'exact',
                         desc: 'Unidad de medida del producto',
                         ex: 'L',
-                        note: `Exactamente uno de: ${UNIDADES_PROD.join(', ')}`,
+                        note: `Por ejemplo: ${UNIDADES_PROD.join(', ')}`,
                       },
                       {
                         col: 'Insumos',
-                        kind: 'linked',
-                        desc: 'Dejar vacío — se vincula desde el CRUD de Insumos',
-                        ex: '',
-                        note: 'No completar: los insumos deben registrarse desde el módulo de Insumos',
+                        kind: 'free',
+                        desc: 'Insumos usados, separados por punto y coma',
+                        ex: 'Concentrado 44 kg; Sal 1,5 kg',
+                        note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
                       },
                       {
                         col: 'Responsable',
                         kind: 'linked',
-                        desc: 'Dejar vacío — se vincula desde el CRUD de Usuarios',
-                        ex: '',
-                        note: 'No completar: el responsable debe existir en el módulo de Usuarios',
+                        desc: 'Nombre o correo de un usuario de tu equipo',
+                        ex: 'ana@finca.co',
+                        note: 'Debe existir en Usuarios; déjalo vacío si el lote no tiene responsable',
                       },
                       {
-                        col: 'Horas',
+                        col: 'Horas *',
                         kind: 'exact',
                         desc: 'Horas de trabajo invertidas',
-                        ex: '4.5',
-                        note: 'Solo números — punto para decimales',
+                        ex: '4,5',
+                        note: 'Solo números, máximo 2 decimales',
                       },
                       {
                         col: 'Notas',
@@ -2144,6 +2210,13 @@ function ImportProdModal({
                         desc: 'Observaciones sobre el lote',
                         ex: 'Ordeño matutino',
                         note: null,
+                      },
+                      {
+                        col: 'Sede',
+                        kind: 'linked',
+                        desc: 'Sede a la que pertenece el lote',
+                        ex: 'Finca norte',
+                        note: 'Nombre exacto de una sede existente; vacía o ausente usa la sede activa',
                       },
                     ] as const
                   ).map(({ col, kind, desc, ex, note }, i) => (
@@ -2255,7 +2328,7 @@ function ImportProdModal({
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
                       Estado
                     </th>
-                    {CSV_HEADERS.map((h) => (
+                    {IMPORT_HEADERS.map((h) => (
                       <th
                         key={h}
                         className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
@@ -2293,13 +2366,14 @@ function ImportProdModal({
                           <span className="text-destructive-700">{r._error}</span>
                         )}
                       </td>
-                      <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.fecha}</td>
                       <td className="px-2.5 py-1.5">{r.producto}</td>
                       <td className="px-2.5 py-1.5">{r.cantidad}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{formatSupplies(r.suppliesUsed)}</td>
-                      <td className="px-2.5 py-1.5">{r.responsable}</td>
+                      <td className="px-2.5 py-1.5">
+                        {r.responsable ? userName(r.responsable) : ''}
+                      </td>
                       <td className="px-2.5 py-1.5">{r.horas ?? ''}</td>
                       <td className="px-2.5 py-1.5">{r.notas}</td>
                     </tr>
@@ -2408,19 +2482,19 @@ function ProduccionContent() {
     remove,
     refetch,
     bulkDelete: bulkDeleteLotesHook,
+    insumos,
+    crops,
   } = useProduccion()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityName = (id: string | null | undefined): string | null =>
+    id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
-  const [insumos, setInsumos] = useState<Insumo[]>([])
   useEffect(() => {
     getUsuarios()
       .then((users) => setTeamUsers(users))
       .catch(() => {})
   }, [])
-  useEffect(() => {
-    getInsumos()
-      .then(setInsumos)
-      .catch(() => {})
-  }, [])
+  const userNameOf = (uuid: string) => teamUsers.find((u) => u._uuid === uuid)?.nombre ?? null
   const [searchParams] = useSearchParams()
   const [period, setPeriod] = useState('30d')
   const [customFrom, setCustomFrom] = useState('2026-01-01')
@@ -2512,6 +2586,17 @@ function ProduccionContent() {
     if (categoryGroup !== 'all') {
       rows = rows.filter((r) => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
     }
+    // `r.responsable` is the user's UUID; the chips, the column filter and
+    // this search all work with the name a person types or clicks, so every
+    // comparison resolves the UUID to a name first. A responsable with no
+    // match (removed user) falls back to the raw UUID, same as the table cell.
+    // Reads `teamUsers` directly (not the `userNameOf` closure) so this memo's
+    // own dependency list stays exhaustive-deps clean.
+    const responsableName = (r: LoteProd) => {
+      if (!r.responsable) return ''
+      return teamUsers.find((u) => u._uuid === r.responsable)?.nombre ?? r.responsable
+    }
+
     const q = query.trim().toLowerCase()
     if (q)
       rows = rows.filter((r) =>
@@ -2520,7 +2605,7 @@ function ProduccionContent() {
           r.producto,
           r.unidad,
           formatSupplies(r.suppliesUsed),
-          r.responsable,
+          responsableName(r),
           r.notas,
           String(r.cantidad),
           String(r.horas),
@@ -2537,7 +2622,10 @@ function ProduccionContent() {
       if (col === 'insumos') {
         const v = String(val).toLowerCase()
         rows = rows.filter((r) => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
-      } else if (['id', 'responsable', 'notas'].includes(col)) {
+      } else if (col === 'responsable') {
+        const v = String(val).toLowerCase()
+        rows = rows.filter((r) => responsableName(r).toLowerCase().includes(v))
+      } else if (['id', 'notas'].includes(col)) {
         const v = String(val).toLowerCase()
         rows = rows.filter((r) =>
           String((r as Record<string, unknown>)[col] || '')
@@ -2574,6 +2662,13 @@ function ProduccionContent() {
           if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
           return 0
         }
+        if (sortKey === 'responsable') {
+          const as_ = responsableName(a).toLowerCase()
+          const bs_ = responsableName(b).toLowerCase()
+          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
+          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
+          return 0
+        }
         const av = (a as Record<string, unknown>)[sortKey]
         const bv = (b as Record<string, unknown>)[sortKey]
         if (['cantidad', 'horas'].includes(sortKey)) {
@@ -2589,7 +2684,7 @@ function ProduccionContent() {
       })
     }
     return rows
-  }, [data, query, colFilters, sortKey, sortDir, categoryGroup])
+  }, [data, query, colFilters, sortKey, sortDir, categoryGroup, teamUsers])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -3077,29 +3172,32 @@ function ProduccionContent() {
                       showToast(exportBlockedMessage(exportBlockedBy), 'error')
                       return
                     }
-                    if (!isAdmin) {
+                    const doExport = async () => {
                       setExportBusy(true)
-                      const { approved, id } = await checkExportApproval('produccion')
-                      setExportBusy(false)
-                      if (!approved) {
-                        setShowExportReq(true)
-                        return
+                      try {
+                        downloadFile(
+                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                          rowsToCSV(filtered, userNameOf),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'produccion', filtered.length)
+                      } finally {
+                        setExportBusy(false)
                       }
-                      downloadFile(
-                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                        rowsToCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'produccion', filtered.length)
-                      if (id) consumeExportApproval(id)
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: skipping it for admins meant an admin's
+                    // export never touched the backend at all (audit 2.13
+                    // follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('produccion')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
                       return
                     }
-                    downloadFile(
-                      `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                      rowsToCSV(filtered),
-                    )
-                    showToast(`Exportadas ${filtered.length} filas a CSV`)
-                    logCsvActivity('exportacion', 'produccion', filtered.length)
+                    await doExport()
+                    if (id) consumeExportApproval(id)
                   }}
                 >
                   <span className="hidden sm:inline">Exportar CSV</span>
@@ -3251,19 +3349,21 @@ function ProduccionContent() {
               >
                 <div className="mb-2">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <Checkbox
-                      checked={selectedIds.has(r._uuid)}
-                      onCheckedChange={(checked) =>
-                        setSelectedIds((s) => {
-                          const n = new Set(s)
-                          if (checked) n.add(r._uuid)
-                          else n.delete(r._uuid)
-                          return n
-                        })
-                      }
-                    />
+                    {canDelete && (
+                      <Checkbox
+                        checked={selectedIds.has(r._uuid)}
+                        onCheckedChange={(checked) =>
+                          setSelectedIds((s) => {
+                            const n = new Set(s)
+                            if (checked) n.add(r._uuid)
+                            else n.delete(r._uuid)
+                            return n
+                          })
+                        }
+                      />
+                    )}
                     <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
-                      {r.id}
+                      {r.id || 'Sin código aún'}
                       <DirtyIndicator isDirty={r._dirty} />
                     </p>
                   </div>
@@ -3335,20 +3435,22 @@ function ProduccionContent() {
                       allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
                     return (
                       <tr>
-                        <th className="bg-muted border-b border-border w-10 px-4">
-                          <Checkbox
-                            checked={allSelectedOnPage}
-                            onCheckedChange={(checked) => {
-                              if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
-                              else
-                                setSelectedIds((s) => {
-                                  const n = new Set(s)
-                                  allPageUuids.forEach((id) => n.delete(id))
-                                  return n
-                                })
-                            }}
-                          />
-                        </th>
+                        {canDelete && (
+                          <th className="bg-muted border-b border-border w-10 px-4">
+                            <Checkbox
+                              checked={allSelectedOnPage}
+                              onCheckedChange={(checked) => {
+                                if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
+                                else
+                                  setSelectedIds((s) => {
+                                    const n = new Set(s)
+                                    allPageUuids.forEach((id) => n.delete(id))
+                                    return n
+                                  })
+                              }}
+                            />
+                          </th>
+                        )}
                         <ThSortable
                           col="id"
                           label="Lote"
@@ -3403,6 +3505,9 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
+                        <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
+                          Sede
+                        </th>
                         <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden xl:table-cell">
                           Notas
                         </th>
@@ -3418,7 +3523,7 @@ function ProduccionContent() {
                 <tbody>
                   {filtered.length === 0 && (
                     <tr>
-                      <td colSpan={hasActions ? 10 : 9}>
+                      <td colSpan={9 + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)}>
                         <div className="py-16 px-5 text-center text-sm text-muted-foreground">
                           <p className="text-base font-semibold text-muted-foreground mb-1">
                             Sin resultados
@@ -3441,19 +3546,21 @@ function ProduccionContent() {
                         selectedIds.has(r._uuid) && 'bg-blue-50',
                       )}
                     >
-                      <td className="px-4 py-3.5 w-10">
-                        <Checkbox
-                          checked={selectedIds.has(r._uuid)}
-                          onCheckedChange={(checked) =>
-                            setSelectedIds((s) => {
-                              const n = new Set(s)
-                              if (checked) n.add(r._uuid)
-                              else n.delete(r._uuid)
-                              return n
-                            })
-                          }
-                        />
-                      </td>
+                      {canDelete && (
+                        <td className="px-4 py-3.5 w-10">
+                          <Checkbox
+                            checked={selectedIds.has(r._uuid)}
+                            onCheckedChange={(checked) =>
+                              setSelectedIds((s) => {
+                                const n = new Set(s)
+                                if (checked) n.add(r._uuid)
+                                else n.delete(r._uuid)
+                                return n
+                              })
+                            }
+                          />
+                        </td>
+                      )}
                       <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-0">
                           <button
@@ -3461,7 +3568,7 @@ function ProduccionContent() {
                             onClick={() => setSelectedBatch(r)}
                             className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
                           >
-                            {r.id}
+                            {r.id || 'Sin código aún'}
                           </button>
                           <DirtyIndicator isDirty={r._dirty} />
                         </span>
@@ -3484,6 +3591,9 @@ function ProduccionContent() {
                       </td>
                       <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
                         {r.horas == null ? '—' : r.horas}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                        {facilityName(r.facility) ?? '—'}
                       </td>
                       <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
                         <ExpandableNote note={r.notas || null} />
@@ -3540,11 +3650,18 @@ function ProduccionContent() {
           >
             {modal.kind === 'import' ? (
               <ImportProdModal
-                existingIds={data.map((r) => r.id)}
+                users={teamUsers}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const result = await importLotes(rows)
+                    // Rows with no facility of their own (no "Sede" column, or
+                    // a blank cell) are born into the facility on screen, same
+                    // as a manual create in useProduccion.create.
+                    const stamped = facilityId
+                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
+                      : rows
+                    const result = await importLotes(stamped)
                     setModal(null)
                     refetch()
                     if (result.errors.length > 0) {
@@ -3576,7 +3693,7 @@ function ProduccionContent() {
                 </div>
                 <div className="px-6 py-5 flex-1">
                   <p className="text-sm">
-                    ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                     {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
                   </p>
                 </div>
@@ -3600,6 +3717,15 @@ function ProduccionContent() {
                         )
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
+                        // A 403 does not change by asking again (the token says
+                        // admin, the server says otherwise): close the
+                        // confirmation and drop the selection instead of
+                        // leaving a button that can only fail the same way.
+                        // Any other failure keeps both, so it can be retried.
+                        if (e instanceof ApiError && e.status === 403) {
+                          setSelectedIds(new Set())
+                          setModal(null)
+                        }
                       } finally {
                         setBulkDeleting(false)
                       }
@@ -3620,59 +3746,20 @@ function ProduccionContent() {
                     sub="Registra un nuevo lote producido en tu finca."
                     teamUsers={teamUsers}
                     insumos={insumos}
+                    crops={crops}
                     isAdmin={isAdmin}
                     currentUserId={currentUserId}
                     onCancel={() => setModal(null)}
                     onSave={async (row) => {
+                      let result
                       try {
-                        await create(row)
+                        result = await create(row)
                       } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                        showToast(createErrorMessage(e), 'error')
                         return
                       }
                       setModal(null)
-                      showToast(`Lote ${row.id || 'nuevo'} creado`)
-                      try {
-                        const suppliesWithQty = row.suppliesUsed.filter(
-                          (s) => Number(s.quantity) > 0,
-                        )
-                        if (suppliesWithQty.length > 0) {
-                          const fresh = await getInsumos().catch(() => insumos)
-                          setInsumos(fresh)
-                          for (const s of suppliesWithQty) {
-                            const sName = (s.name ?? '').trim()
-                            const ins = fresh.find(
-                              (x) => (x.nombre ?? '').trim().toLowerCase() === sName.toLowerCase(),
-                            )
-                            if (!ins) {
-                              showToast(`Insumo "${sName}" no encontrado en inventario`, 'error')
-                              continue
-                            }
-                            try {
-                              await adjustStock(
-                                ins._uuid,
-                                'salida',
-                                Number(s.quantity),
-                                `Lote ${row.id || 'nuevo'}`,
-                                StockReason.PRODUCCION_REGISTRADA,
-                              )
-                            } catch (adjErr) {
-                              showToast(
-                                `Error stock ${sName}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
-                                'error',
-                              )
-                            }
-                          }
-                          getInsumos()
-                            .then(setInsumos)
-                            .catch(() => {})
-                        }
-                      } catch (stockErr) {
-                        showToast(
-                          `Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`,
-                          'error',
-                        )
-                      }
+                      showToast(createdBatchMessage(row, result))
                     }}
                   />
                 )}
@@ -3683,78 +3770,55 @@ function ProduccionContent() {
                     initial={modal.row}
                     teamUsers={teamUsers}
                     insumos={insumos}
+                    crops={crops}
                     isAdmin={isAdmin}
                     currentUserId={currentUserId}
                     onCancel={() => setModal(null)}
                     onSave={async (row) => {
                       const prevSupplies = modal.row.suppliesUsed ?? []
                       try {
-                        await update(row)
+                        await update(row, isAdmin)
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
                         return
                       }
                       setModal(null)
                       showToast(`Lote ${row.id} actualizado`)
-                      try {
-                        const nameOf = (s: { name: string }) => (s.name ?? '').trim()
-                        const oldMap = new Map(
-                          prevSupplies.map((s) => [nameOf(s), Number(s.quantity)]),
-                        )
-                        const newMap = new Map(
-                          row.suppliesUsed.map((s) => [nameOf(s), Number(s.quantity)]),
-                        )
-                        const allNames = [...new Set([...oldMap.keys(), ...newMap.keys()])].filter(
-                          Boolean,
-                        )
-                        const toAdjust = allNames.filter(
-                          (n) => (newMap.get(n) ?? 0) !== (oldMap.get(n) ?? 0),
-                        )
-                        if (toAdjust.length > 0) {
-                          const fresh = await getInsumos().catch(() => insumos)
-                          setInsumos(fresh)
-                          for (const name of toAdjust) {
-                            const delta = (newMap.get(name) ?? 0) - (oldMap.get(name) ?? 0)
-                            const ins = fresh.find(
-                              (x) => (x.nombre ?? '').trim().toLowerCase() === name.toLowerCase(),
-                            )
-                            if (!ins) {
-                              showToast(`Insumo "${name}" no encontrado en inventario`, 'error')
-                              continue
-                            }
-                            try {
-                              if (delta > 0)
-                                await adjustStock(
-                                  ins._uuid,
-                                  'salida',
-                                  delta,
-                                  `Lote ${row.id}`,
-                                  StockReason.PRODUCCION_REGISTRADA,
-                                )
-                              else
-                                await adjustStock(
-                                  ins._uuid,
-                                  'entrada',
-                                  -delta,
-                                  `Corrección lote ${row.id}`,
-                                  StockReason.AJUSTE_MANUAL,
-                                )
-                            } catch (adjErr) {
-                              showToast(
-                                `Error stock ${name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
-                                'error',
-                              )
-                            }
-                          }
-                          getInsumos()
-                            .then(setInsumos)
-                            .catch(() => {})
+                      // The backend only discounts stock when the batch is
+                      // created, so a change of consumption on edit is settled
+                      // here, supply by supply, by id within this facility.
+                      const deltas = supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
+                      for (const d of deltas) {
+                        if (!d.supply) {
+                          showToast(
+                            `Insumo "${d.name}" no encontrado en el inventario de esta sede`,
+                            'error',
+                          )
+                          continue
                         }
-                      } catch (stockErr) {
-                        showToast(
-                          `Error al ajustar stock: ${stockErr instanceof Error ? stockErr.message : String(stockErr)}`,
-                          'error',
-                        )
+                        try {
+                          if (d.delta > 0)
+                            await adjustStock(
+                              d.supply._uuid,
+                              'salida',
+                              d.delta,
+                              `Lote ${row.id}`,
+                              StockReason.PRODUCCION_REGISTRADA,
+                            )
+                          else
+                            await adjustStock(
+                              d.supply._uuid,
+                              'entrada',
+                              -d.delta,
+                              `Corrección lote ${row.id}`,
+                              StockReason.AJUSTE_MANUAL,
+                            )
+                        } catch (adjErr) {
+                          showToast(
+                            `Error stock ${d.name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
+                            'error',
+                          )
+                        }
                       }
                     }}
                   />
@@ -3808,7 +3872,12 @@ function ProduccionContent() {
           batch={selectedBatch}
           isOpen={!!selectedBatch}
           onClose={() => setSelectedBatch(null)}
-          resolveUser={(uuid) => teamUsers.find((u) => u._uuid === uuid)?.nombre ?? uuid}
+          resolveUser={(uuid) => userNameOf(uuid) ?? uuid}
+          resolveFacility={facilityName}
+          resolveCrop={(id) => {
+            const c = crops.find((x) => x.id === id)
+            return c ? `${c.code} · ${CROP_TYPE_LABEL[c.type] ?? c.type}` : null
+          }}
           onEdit={
             canWrite
               ? (batch) => {

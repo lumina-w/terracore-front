@@ -9,6 +9,7 @@ import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
+import { useActiveFacility } from '@/context/facility-context'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
@@ -24,6 +25,9 @@ import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { sanitizeDecimalTyping } from '@/features/herramientas/numbers'
+import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { Facility } from '@/features/facilities/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter {
@@ -362,10 +366,12 @@ function ThSortable({
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
 function ImportCSVModal({
   existingIds,
+  facilities,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
+  facilities: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onImport: (rows: Herramienta[]) => Promise<void>
 }) {
@@ -421,6 +427,7 @@ function ImportCSVModal({
       const cCond = idx('condicion')
       const cMant = idx('ultimomantenimiento')
       const cNot = idx('notas')
+      const cSede = idx('sede')
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -435,6 +442,8 @@ function ImportCSVModal({
         const rawCond = cCond >= 0 ? (r[cCond] || '').trim() : ''
         const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
         const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
+        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
+        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const h: Herramienta = {
           _uuid: '',
           id,
@@ -442,6 +451,10 @@ function ImportCSVModal({
           condicion,
           ultimoMantenimiento,
           notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
+          // Left undefined when the CSV has no "Sede" column or the cell is
+          // blank: the caller fills it with the active facility, same as a
+          // manual create (see importHerramientas in herramientasService.ts).
+          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
         }
         const rowErrors: string[] = []
         if (!id) rowErrors.push('Columna ID: vacío — requerido')
@@ -453,6 +466,8 @@ function ImportCSVModal({
             `Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`,
           )
         if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
+        if (sedeRaw && facilityId === null)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
         else {
           seen.add(id)
@@ -465,7 +480,8 @@ function ImportCSVModal({
     reader.readAsText(file)
   }
 
-  const template = CSV_HEADERS.join(',') + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,'
+  const template =
+    CSV_HEADERS.join(',') + ',Sede' + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,,'
 
   return (
     <div
@@ -477,7 +493,8 @@ function ImportCSVModal({
           Importar herramientas desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas.{' '}
+          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas, Sede
+          (nombre exacto de una sede existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction onClick={() => triggerDownload('plantilla_herramientas.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -736,10 +753,10 @@ function HerramientaForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 800.000"
-              value={d.purchase_cost ? Number(d.purchase_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('purchase_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 800000 o 800000,50"
+              value={d.purchase_cost}
+              onChange={(e) => set('purchase_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -748,10 +765,10 @@ function HerramientaForm({
             <input
               className={fldCls}
               type="text"
-              inputMode="numeric"
-              placeholder="Ej. 50.000"
-              value={d.maintenance_cost ? Number(d.maintenance_cost).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('maintenance_cost', e.target.value.replace(/\D/g, ''))}
+              inputMode="decimal"
+              placeholder="Ej. 50000 o 50000,50"
+              value={d.maintenance_cost}
+              onChange={(e) => set('maintenance_cost', sanitizeDecimalTyping(e.target.value))}
             />,
             true,
           )}
@@ -801,7 +818,8 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
+  const { facilities, facilityId } = useActiveFacility()
+  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -1004,29 +1022,32 @@ function HerramientasContent() {
                     showToast(exportBlockedMessage(exportBlockedBy), 'error')
                     return
                   }
-                  if (!isAdmin) {
+                  const doExport = async () => {
                     setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('herramientas')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
+                    try {
+                      triggerDownload(
+                        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+                        toCSV(filtered),
+                      )
+                      showToast(`Exportadas ${filtered.length} filas a CSV`)
+                      logCsvActivity('exportacion', 'herramientas', filtered.length)
+                    } finally {
+                      setExportBusy(false)
                     }
-                    triggerDownload(
-                      `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                      toCSV(filtered),
-                    )
-                    showToast(`Exportadas ${filtered.length} filas a CSV`)
-                    logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    if (id) consumeExportApproval(id)
+                  }
+                  // Same request/check/consume flow for every role, admin
+                  // included: an admin auto-approving their own request
+                  // skipped the backend's actual approval gate (audit 2.13
+                  // follow-up).
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('herramientas')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
                     return
                   }
-                  triggerDownload(
-                    `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                    toCSV(filtered),
-                  )
-                  showToast(`Exportadas ${filtered.length} filas a CSV`)
-                  logCsvActivity('exportacion', 'herramientas', filtered.length)
+                  await doExport()
+                  if (id) consumeExportApproval(id)
                 }}
               >
                 <span className="hidden sm:inline">Exportar CSV</span>
@@ -1072,11 +1093,11 @@ function HerramientasContent() {
             <span className="text-xs text-muted-foreground whitespace-nowrap">Costo adq.:</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="Mín"
-              value={costoMin ? Number(costoMin).toLocaleString('es-CO') : ''}
+              value={costoMin}
               onChange={(e) => {
-                setCostoMin(e.target.value.replace(/\D/g, ''))
+                setCostoMin(sanitizeDecimalTyping(e.target.value))
                 setPage(1)
               }}
               className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
@@ -1084,11 +1105,11 @@ function HerramientasContent() {
             <span className="text-xs text-muted-foreground">—</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               placeholder="Máx"
-              value={costoMax ? Number(costoMax).toLocaleString('es-CO') : ''}
+              value={costoMax}
               onChange={(e) => {
-                setCostoMax(e.target.value.replace(/\D/g, ''))
+                setCostoMax(sanitizeDecimalTyping(e.target.value))
                 setPage(1)
               }}
               className="w-24 h-9 px-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-card"
@@ -1201,6 +1222,9 @@ function HerramientasContent() {
                     className="hidden lg:table-cell"
                     filterValue={null}
                   />
+                  <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap hidden xl:table-cell">
+                    Sede
+                  </th>
                   {hasActions && (
                     <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
                       Acciones
@@ -1255,6 +1279,11 @@ function HerramientasContent() {
                     <td className="hidden lg:table-cell px-4 py-3.5 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
                       {fmtCOP(r.purchase_cost)}
                     </td>
+                    <td className="hidden xl:table-cell px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
+                      {r.facility
+                        ? (facilities.find((f) => f.id === r.facility)?.name ?? '—')
+                        : '—'}
+                    </td>
                     {hasActions && (
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         {canWrite && (
@@ -1306,10 +1335,11 @@ function HerramientasContent() {
             {modal.kind === 'import' && (
               <ImportCSVModal
                 existingIds={data.map((r) => r.id)}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const result = await importHerramientas(rows)
+                    const result = await importHerramientas(rows, facilityId)
                     setModal(null)
                     refetch()
                     if (result.errors.length > 0) {

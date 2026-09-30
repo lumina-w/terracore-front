@@ -3,88 +3,12 @@ import { Bell, X, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
+import {
+  getNotificationPriority,
+  PRIORITY_STYLE,
+  type NotificationPriority,
+} from '@/features/notifications/notificationTypes'
 import { NotificationDetailModal } from './NotificationDetailModal'
-
-type Priority = 'critical' | 'operational' | 'info'
-
-const PRIORITY_MAP: Record<string, Priority> = {
-  // critical
-  vacuna_vencida: 'critical',
-  animal_enfermo: 'critical',
-  vacuna_registro_deleted: 'critical',
-  dosis_programada_deleted: 'critical',
-  stock_low: 'critical',
-  stock_critico: 'critical',
-  movimiento_deleted: 'critical',
-  insumo_deleted: 'critical',
-  animal_deleted: 'critical',
-  animal_critico_estado: 'critical',
-  lote_deleted: 'critical',
-  lote_cancelado: 'critical',
-  herramienta_deleted: 'critical',
-  herramienta_dañada: 'critical',
-  trial_expired: 'critical',
-  TRIAL_EXPIRED: 'critical',
-  csv_import_rejected: 'critical',
-  usuario_permiso_eliminado: 'critical',
-  sincronizacion_fallida: 'critical',
-  // operational
-  vacuna_hoy: 'operational',
-  dosis_programada_created: 'operational',
-  dosis_programada_updated: 'operational',
-  vacuna_registro_updated: 'operational',
-  movimiento_created: 'operational',
-  insumo_created: 'operational',
-  insumo_updated: 'operational',
-  stock_bajo: 'operational',
-  animal_created: 'operational',
-  animal_updated_estado: 'operational',
-  animal_sanitario_actualizado: 'operational',
-  lote_created: 'operational',
-  lote_updated: 'operational',
-  lote_estado_cambio: 'operational',
-  lote_completado: 'operational',
-  herramienta_created: 'operational',
-  herramienta_updated: 'operational',
-  herramienta_mantenimiento: 'operational',
-  trial_5_days: 'operational',
-  TRIAL_5_DAYS: 'operational',
-  csv_import_request: 'operational',
-  csv_import_approved: 'operational',
-  csv_import_started: 'operational',
-  usuario_creado: 'operational',
-  usuario_permiso_actualizado: 'operational',
-  sincronizacion_iniciada: 'operational',
-  // info
-  dosis_completada: 'info',
-  vacuna_registro_created: 'info',
-  observaciones_actualizadas: 'info',
-  movimiento_auditado: 'info',
-  insumo_observaciones_actualizadas: 'info',
-  animal_observaciones_actualizadas: 'info',
-  animal_foto_actualizada: 'info',
-  lote_observaciones_actualizadas: 'info',
-  lote_foto_actualizada: 'info',
-  herramienta_observaciones_actualizadas: 'info',
-  trial_10_days: 'info',
-  TRIAL_10_DAYS: 'info',
-  plan_recommended: 'info',
-  PLAN_RECOMMENDED: 'info',
-  csv_export_completado: 'info',
-  sincronizacion_completada: 'info',
-  usuario_password_actualizado: 'info',
-  reporte_generado: 'info',
-}
-
-function getPriority(type: string): Priority {
-  return PRIORITY_MAP[type] ?? 'operational'
-}
-
-const PRIORITY_STYLE: Record<Priority, { bg: string; dot: string }> = {
-  critical: { bg: 'bg-red-50/50', dot: 'bg-red-400' },
-  operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info: { bg: 'bg-muted/60', dot: 'bg-slate-400' },
-}
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -94,7 +18,7 @@ function fmtAgo(iso: string) {
   return `hace ${Math.floor(diff / 1440)} d`
 }
 
-type PriorityFilter = 'all' | Priority
+type PriorityFilter = 'all' | NotificationPriority
 
 type FilterDef = {
   key: PriorityFilter
@@ -118,16 +42,22 @@ const FILTERS: FilterDef[] = [
 ]
 
 export function NotificacionesCampana() {
-  const { notifications, markRead } = useNotifications()
+  const { notifications, markRead, deleteNotification } = useNotifications()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<PriorityFilter>('all')
   const [selected, setSelected] = useState<AppNotification | null>(null)
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const PRIORITY_ORDER: Record<Priority, number> = { critical: 0, operational: 1, info: 2 }
+  const PRIORITY_ORDER: Record<NotificationPriority, number> = {
+    critical: 0,
+    operational: 1,
+    info: 2,
+  }
   const sorted = [...notifications].sort((a, b) => {
-    const pd = PRIORITY_ORDER[getPriority(a.type)] - PRIORITY_ORDER[getPriority(b.type)]
+    const pd =
+      PRIORITY_ORDER[getNotificationPriority(a.type)] -
+      PRIORITY_ORDER[getNotificationPriority(b.type)]
     if (pd !== 0) return pd
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   })
@@ -139,7 +69,7 @@ export function NotificacionesCampana() {
       ? [...sorted].sort(
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
         )
-      : sorted.filter((n) => getPriority(n.type) === filter)
+      : sorted.filter((n) => getNotificationPriority(n.type) === filter)
 
   const hasUnread = sorted.some((n) => !n.read)
 
@@ -277,7 +207,11 @@ export function NotificacionesCampana() {
       </div>
 
       {selected && (
-        <NotificationDetailModal notification={selected} onClose={() => setSelected(null)} />
+        <NotificationDetailModal
+          notification={selected}
+          onClose={() => setSelected(null)}
+          onDelete={deleteNotification}
+        />
       )}
     </>
   )
@@ -292,7 +226,7 @@ function NotifItem({
   onMarkRead: () => void
   onClick: () => void
 }) {
-  const style = PRIORITY_STYLE[getPriority(n.type)]
+  const style = PRIORITY_STYLE[getNotificationPriority(n.type)]
 
   return (
     <div

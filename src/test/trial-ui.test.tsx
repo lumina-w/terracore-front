@@ -182,6 +182,7 @@ describe('test_notification_bell_shows_count', () => {
       unreadCount: 1,
       refetch: vi.fn(),
       markRead: vi.fn(),
+      deleteNotification: vi.fn(),
     })
   })
 
@@ -203,6 +204,7 @@ describe('test_notification_bell_shows_count', () => {
       unreadCount: 0,
       refetch: vi.fn(),
       markRead: vi.fn(),
+      deleteNotification: vi.fn(),
     })
     render(<NotificationBell />)
     const button = screen.getByRole('button', { name: /notificaciones/i })
@@ -217,6 +219,7 @@ describe('test_notification_click_marks_read', () => {
       unreadCount: 1,
       refetch: vi.fn(),
       markRead: vi.fn(),
+      deleteNotification: vi.fn(),
     })
     render(<NotificationBell />)
     await userEvent.click(screen.getByRole('button', { name: /notificaciones/i }))
@@ -230,6 +233,7 @@ describe('test_notification_click_marks_read', () => {
       unreadCount: 1,
       refetch: vi.fn(),
       markRead,
+      deleteNotification: vi.fn(),
     })
     render(<NotificationBell />)
     await userEvent.click(screen.getByRole('button', { name: /notificaciones/i }))
@@ -240,12 +244,13 @@ describe('test_notification_click_marks_read', () => {
   it('shows trial notification messages', async () => {
     vi.mocked(useNotifications).mockReturnValue({
       notifications: [
-        mockNotif({ type: 'TRIAL_EXPIRED', message: 'Trial expirado' }),
-        mockNotif({ id: '2', type: 'PLAN_RECOMMENDED', message: 'Te recomendamos PROFESIONAL' }),
+        mockNotif({ type: 'trial_expired', message: 'Trial expirado' }),
+        mockNotif({ id: '2', type: 'plan_recommended', message: 'Te recomendamos PROFESIONAL' }),
       ],
       unreadCount: 2,
       refetch: vi.fn(),
       markRead: vi.fn(),
+      deleteNotification: vi.fn(),
     })
     render(<NotificationBell />)
     await userEvent.click(screen.getByRole('button', { name: /notificaciones/i }))
@@ -259,6 +264,7 @@ describe('test_notification_click_marks_read', () => {
       unreadCount: 0,
       refetch: vi.fn(),
       markRead: vi.fn(),
+      deleteNotification: vi.fn(),
     })
     render(<NotificationBell />)
     await userEvent.click(screen.getByRole('button', { name: /notificaciones/i }))

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthError, resetPassword } from '@/services/auth'
+import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -31,12 +32,7 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
-  const isValid =
-    password.length >= 10 &&
-    /[A-Z]/.test(password) &&
-    /[a-z]/.test(password) &&
-    /[^A-Za-z0-9]/.test(password) &&
-    password === confirm
+  const isValid = isStrongPassword(password) && password === confirm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -67,7 +63,7 @@ export function ResetPasswordPage() {
           <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-foreground mb-1">Nueva contraseña</h1>
           <p className="text-sm text-muted-foreground">
-            Ingresá tu nueva contraseña para TerraCore.
+            Ingresa tu nueva contraseña para TerraCore.
           </p>
         </div>
 
@@ -95,7 +91,7 @@ export function ResetPasswordPage() {
               </label>
               <Input
                 type={showPass ? 'text' : 'password'}
-                placeholder="Mínimo 10 caracteres"
+                placeholder={PASSWORD_PLACEHOLDER}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
@@ -111,10 +107,9 @@ export function ResetPasswordPage() {
               />
               {password.length > 0 && (
                 <div className="mt-1 flex flex-col gap-1">
-                  <PwRule ok={password.length >= 10} label="10 caracteres" />
-                  <PwRule ok={/[A-Z]/.test(password)} label="Una mayúscula" />
-                  <PwRule ok={/[a-z]/.test(password)} label="Una minúscula" />
-                  <PwRule ok={/[^A-Za-z0-9]/.test(password)} label="Un símbolo" />
+                  {passwordChecks(password).map(({ rule, ok }) => (
+                    <PwRule key={rule.key} ok={ok} label={rule.label} />
+                  ))}
                 </div>
               )}
             </div>
@@ -125,7 +120,7 @@ export function ResetPasswordPage() {
               </label>
               <Input
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Repetí la contraseña"
+                placeholder="Repite la contraseña"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"

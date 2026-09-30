@@ -1,10 +1,17 @@
 import { useMemo, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Insumo, BackendSupply } from '@/features/insumos/types'
-import { fromBackend, toBackend, adjustStock, StockReason } from '@/features/insumos/insumosService'
+import {
+  fromBackend,
+  toBackend,
+  toBackendUpdate,
+  adjustStock,
+  type StockReason,
+} from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
-import { offlineMutation } from '@/lib/offlineMutation'
+import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
+import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
@@ -37,30 +44,26 @@ export function useInsumos() {
     const scope = facilityId ? { facility: facilityId } : {}
 
     if (isOnline) {
+      let created = false
       try {
-        // Original pattern: create with qty=0, then adjust stock
+        // One request: the backend records a quantity > 0 as the supply's
+        // "Inventario inicial" movement in the same transaction as the create,
+        // so there is no second call that can fail after the supply exists.
         const createRes = await fetchWithAuth('/api/v1/inventory/supplies/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...toBackend({ ...i, cantidad: 0 }), ...scope }),
+          body: JSON.stringify({ ...toBackend(i), ...scope }),
         })
-        if (!createRes.ok) throw new Error(String(createRes.status))
+        if (!createRes.ok) await throwApiError(createRes)
+        created = true
         const serverRecord = await createRes.json()
         await db.supplies.put({ ...serverRecord, _dirty: false, _synced_at: now })
-
-        if (i.cantidad > 0) {
-          await adjustStock(
-            serverRecord.id,
-            'entrada',
-            i.cantidad,
-            StockReason.INVENTARIO_INICIAL,
-            StockReason.INVENTARIO_INICIAL,
-          )
-          await db.supplies.update(serverRecord.id, { quantity: i.cantidad })
-        }
         return
-      } catch {
-        /* fall through */
+      } catch (e) {
+        // Only a create that never reached the server falls through to the
+        // outbox. A rejection, or a failure after the server already saved the
+        // supply, is shown: queuing it would replay it through /sync/.
+        if (created || !isNetworkError(e)) throw e
       }
     }
 
@@ -81,17 +84,22 @@ export function useInsumos() {
   }
 
   const update = async (i: Insumo) => {
-    const payload = toBackend(i) as Record<string, unknown>
+    // Neither the PATCH nor the outbox carry quantity: stock only changes
+    // through a stock movement. /sync/ turns a quantity it receives into an
+    // "Ajuste manual" against the server's stock, so a stale local quantity
+    // sent along with an edit would undo someone else's movement. The offline
+    // path merges the edit into the Dexie row, which keeps its quantity.
+    const body = toBackendUpdate(i)
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
       record_id: i._uuid,
-      payload: { ...payload, id: i._uuid },
+      payload: { ...body, id: i._uuid },
       apiCall: () =>
         fetchWithAuth(`/api/v1/inventory/supplies/${i._uuid}/`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(body),
         }),
       isOnline,
     })
@@ -115,10 +123,10 @@ export function useInsumos() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: uuids }),
       })
-      if (res.ok) {
-        await db.supplies.bulkDelete(uuids)
-        return
-      }
+      // The server answered: a rejection is shown, never queued for /sync/.
+      if (!res.ok) await throwApiError(res)
+      await db.supplies.bulkDelete(uuids)
+      return
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {
@@ -128,12 +136,9 @@ export function useInsumos() {
   }
 
   const patchNote = async (uuid: string, nota: string) => {
-    const supply = await db.supplies.get(uuid)
-    const payload: Record<string, unknown> = {
-      ...((supply as unknown as Record<string, unknown>) ?? {}),
-      nota,
-      id: uuid,
-    }
+    // Only the note: the offline path merges it into the Dexie row, and a
+    // quantity in the outbox would reach /sync/ as a stock adjustment.
+    const payload: Record<string, unknown> = { nota, id: uuid }
     await offlineMutation({
       model: 'supplies',
       operation: 'update',
@@ -162,21 +167,27 @@ export function useInsumos() {
 
     if (isOnline) {
       try {
+        // adjustStock writes the stock the server answered into Dexie.
         await adjustStock(uuid, tipo, cantidad, nota, reason)
-        // Optimistically update Dexie with computed quantity
-        await db.supplies.update(uuid, { quantity: newQty })
         return
-      } catch {
-        /* fall through to offline path */
+      } catch (e) {
+        // Only a network failure falls through to the offline path.
+        if (!isNetworkError(e)) throw e
       }
     }
 
-    // Offline: update quantity locally + outbox
+    // Offline: update quantity locally + outbox. `quantity_base` is the stock
+    // this device knew before adjusting, so /sync/ applies the difference on
+    // top of the server's stock instead of overwriting what another device
+    // moved meanwhile (the outbox keeps the first base across adjustments).
+    // `adjustment_id` makes a retried push count once.
     await db.supplies.update(uuid, { quantity: newQty, _dirty: true })
     if (supply) {
       await addToOutbox('supplies', 'update', uuid, {
         ...(supply as unknown as Record<string, unknown>),
         quantity: newQty,
+        quantity_base: currentQty,
+        adjustment_id: crypto.randomUUID(),
         id: uuid,
       })
     }

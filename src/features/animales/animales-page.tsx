@@ -10,8 +10,16 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
+import { todayInBogota } from '@/lib/dates'
+import { ApiError } from '@/lib/apiError'
 import type { Animal } from '@/features/animales/types'
-import { importAnimales, patchAnimalNote, fromBackend } from '@/features/animales/animalesService'
+import {
+  importAnimales,
+  patchAnimalNote,
+  fromBackend,
+  parsePrecioAdqCSV,
+  resolveFacilityIdCSV,
+} from '@/features/animales/animalesService'
 import { fetchAllPages } from '@/services/auth'
 import type { BackendAnimal } from '@/features/animales/types'
 import { logCsvActivity } from '@/services/csvActivity'
@@ -30,6 +38,9 @@ import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { AnimalsSummaryCards } from '@/components/animals/AnimalsSummaryCards'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { useActiveFacility } from '@/context/facility-context'
+import { withFacility } from '@/features/facilities/facilitiesService'
+import type { Facility } from '@/features/facilities/types'
 
 interface RangeFilter {
   min: string
@@ -45,7 +56,7 @@ type ModalState =
   | { kind: 'detail'; row: Animal }
   | { kind: 'bulk-delete' }
 
-const TODAY = new Date().toISOString().split('T')[0]
+const TODAY = todayInBogota()
 const TIPOS = ['Bovino', 'Porcino', 'Ovino', 'Caprino', 'Equino', 'Avícola', 'Otro']
 
 const RAZAS_BY_TIPO: Record<string, string[]> = {
@@ -198,8 +209,9 @@ function buildQueryString(
   if (nac?.max) p.set('birth_date_max', nac.max)
 
   if (newMonthFilter) {
-    const now = new Date()
-    p.set('created_month', `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
+    const today = todayInBogota()
+    const [year, month] = today.split('-')
+    p.set('created_month', `${year}-${month}`)
   }
 
   if (sortKey) {
@@ -993,6 +1005,7 @@ type AnimalDraft = {
   ubicacion: string
   purchase_price: string
   note: string
+  facility: string
 }
 
 interface AnimalFormProps {
@@ -1004,6 +1017,7 @@ interface AnimalFormProps {
   onSave: (a: Animal) => void
   ubicaciones?: string[]
   razas?: string[]
+  facilities?: Pick<Facility, 'id' | 'name'>[]
 }
 
 function AnimalForm({
@@ -1015,6 +1029,7 @@ function AnimalForm({
   onSave,
   ubicaciones = [],
   razas: _razas = [],
+  facilities = [],
 }: AnimalFormProps) {
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
@@ -1023,6 +1038,7 @@ function AnimalForm({
           peso: String(initial.peso),
           purchase_price: String(initial.purchase_price ?? ''),
           note: initial.note ?? '',
+          facility: initial.facility ?? '',
         }
       : {
           id: nextAnimalId('Porcino', existingAnimals),
@@ -1035,6 +1051,7 @@ function AnimalForm({
           ubicacion: '',
           purchase_price: '',
           note: '',
+          facility: '',
         },
   )
   const initialRef = useRef(d)
@@ -1076,6 +1093,11 @@ function AnimalForm({
       {children}
     </div>
   )
+
+  const NO_FACILITY = 'Sin sede'
+  const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
+  const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
+  const facilityOptions = [NO_FACILITY, ...facilities.map((f) => f.name)]
 
   const enumSelect = (key: keyof AnimalDraft, opts: string[]) => (
     <CustomSelect
@@ -1184,6 +1206,19 @@ function AnimalForm({
             />,
             true,
           )}
+          {initial &&
+            facilities.length > 0 &&
+            field(
+              'Sede',
+              <CustomSelect
+                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
+                options={facilityOptions}
+                onChange={(v) =>
+                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
+                }
+                triggerCls={fieldCls}
+              />,
+            )}
           <div className="flex flex-col gap-1.5">
             <label className={labelCls}>
               Notas <span className="font-normal text-muted-foreground/70">(opcional)</span>
@@ -1221,6 +1256,7 @@ function AnimalForm({
               peso: Number(d.peso) || 0,
               salud: d.salud as Animal['salud'],
               purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
+              facility: d.facility || null,
             })
           }
         >
@@ -1260,10 +1296,12 @@ function getPageTabs(current: number, total: number): (number | '...')[] {
 
 function ImportCSVModal({
   existingIds,
+  facilities,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
+  facilities: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onImport: (rows: Animal[]) => Promise<ImportResult>
 }) {
@@ -1294,13 +1332,12 @@ function ImportCSVModal({
           errors: result.errors,
         })
       } else {
-        const errorRowSet = new Map<number, string>()
-        result.errors?.forEach((e) => errorRowSet.set(e.row, e.detail))
+        // Success: all rows imported without backend errors
         const rows: ImportedRow[] = parsed.valid.map((animal, i) => ({
           animal,
           index: i + 1,
-          ok: !errorRowSet.has(i + 1),
-          errorMsg: errorRowSet.get(i + 1) ?? '',
+          ok: true,
+          errorMsg: '',
         }))
         setImportedRows(rows)
         setPage(1)
@@ -1378,7 +1415,8 @@ function ImportCSVModal({
       const cSal = idx('salud'),
         cUbi = idx('ubicacion'),
         cPriceAdq = idx('precio_adq'),
-        cNotas = idx('notas')
+        cNotas = idx('notas'),
+        cSede = idx('sede')
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -1400,11 +1438,12 @@ function ImportCSVModal({
         const salud = normalize(cSal >= 0 ? r[cSal] || '' : '') as Animal['salud']
         const ubicacion = normalize(cUbi >= 0 ? r[cUbi] || '' : '')
         const priceRaw = cPriceAdq >= 0 ? String(r[cPriceAdq] || '').trim() : ''
-        const purchase_price =
-          priceRaw !== '' ? Number(priceRaw.replace(/[^\d.-]/g, '')) || null : null
+        const purchase_price = parsePrecioAdqCSV(priceRaw)
         const raza = cRaz >= 0 ? (r[cRaz] || '').trim() : ''
         const nacimiento = cNac >= 0 ? (r[cNac] || '').trim() : ''
         const rawPeso = cPes >= 0 ? String(r[cPes] || '').trim() : ''
+        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
+        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const row: Animal = {
           _uuid: '',
           id,
@@ -1415,6 +1454,10 @@ function ImportCSVModal({
           peso: rawPeso !== '' ? Number(rawPeso.replace(/[^\d.-]/g, '')) || 0 : 0,
           salud,
           ubicacion,
+          // Left undefined when the CSV has no "Sede" column or the cell is
+          // blank: the caller (onImport in the page) fills it with the
+          // active facility, same as a manual create.
+          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
           purchase_price,
           note: cNotas >= 0 ? (r[cNotas] || '').trim() || null : null,
         }
@@ -1432,7 +1475,11 @@ function ImportCSVModal({
             `Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`,
           )
         if (!ubicacion) rowErrors.push('Columna Ubicacion: vacío — requerido')
-        if (purchase_price === null) rowErrors.push('Columna Precio_adq: vacío — requerido')
+        if (priceRaw === '') rowErrors.push('Columna Precio_adq: vacío — requerido')
+        else if (purchase_price === null)
+          rowErrors.push(`Columna Precio_adq: "${priceRaw}" no es un número válido`)
+        if (sedeRaw && facilityId === null)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (id) {
           if (!ID_RE.test(id)) {
             rowErrors.push(
@@ -1469,8 +1516,9 @@ function ImportCSVModal({
 
   const template =
     CSV_COLS.join(',') +
-    '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche' +
-    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,,'
+    ',Sede' +
+    '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche,' +
+    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,,'
 
   return (
     <div
@@ -1482,7 +1530,8 @@ function ImportCSVModal({
           Importar animales desde CSV
         </h2>
         <p className="text-sm text-muted-foreground">
-          Columnas requeridas: todas excepto Notas · opcional: Notas.{' '}
+          Columnas requeridas: todas excepto Notas y Sede · opcional: Notas, Sede (nombre exacto de
+          una sede existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction onClick={() => triggerDownload('plantilla_animales.csv', template)}>
             Descargar plantilla
           </TextAction>
@@ -1630,6 +1679,13 @@ function ImportCSVModal({
                         desc: 'Observaciones sobre el animal',
                         ex: 'Buena producción de leche',
                         note: null,
+                      },
+                      {
+                        col: 'Sede',
+                        kind: 'free' as const,
+                        desc: 'Sede a la que pertenece el animal',
+                        ex: 'Establo norte',
+                        note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
                       },
                     ].map(({ col, kind, desc, ex, note }, i) => (
                       <tr
@@ -2197,8 +2253,9 @@ const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarenten
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
+  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { facilityId, facilities } = useActiveFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -2260,6 +2317,10 @@ function AnimalesContent() {
     () => [...new Set(metaAnimals.map((r) => r.raza).filter(Boolean))].sort(),
     [metaAnimals],
   )
+  const facilityNameById = useMemo(
+    () => new Map(facilities.map((f) => [f.id, f.name])),
+    [facilities],
+  )
   const [toast, setToast] = useState<{
     text: string
     kind: 'ok' | 'error'
@@ -2296,10 +2357,10 @@ function AnimalesContent() {
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
-    fetchAllPages<BackendAnimal>('/api/v1/animals/?page_size=500')
+    fetchAllPages<BackendAnimal>(withFacility('/api/v1/animals/?page_size=500', facilityId))
       .then((all) => setMetaAnimals(all.map(fromBackend)))
       .catch(() => setMetaAnimals([]))
-  }, [refreshTrigger])
+  }, [refreshTrigger, facilityId])
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
@@ -2408,13 +2469,26 @@ function AnimalesContent() {
     const ids = [...selectedIds]
     setBulkDeleting(true)
     try {
-      await bulkDeleteAnimalesHook(ids)
+      const result = await bulkDeleteAnimalesHook(ids)
       setSelectedIds(new Set())
       setModal(null)
       setRefreshTrigger((n) => n + 1)
-      showToast(`${ids.length} ${ids.length === 1 ? 'animal eliminado' : 'animales eliminados'}`)
+      // Online, the server's own count and message (queued offline, there is
+      // none yet: fall back to what was requested).
+      showToast(
+        result?.message ??
+          `${ids.length} ${ids.length === 1 ? 'animal eliminado' : 'animales eliminados'}`,
+      )
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
+      // A 403 does not change by asking again (the token says admin, the
+      // server says otherwise): close the confirmation and drop the selection
+      // instead of leaving a button that can only fail the same way. Any other
+      // failure keeps both, so it can be retried.
+      if (e instanceof ApiError && e.status === 403) {
+        setSelectedIds(new Set())
+        setModal(null)
+      }
     } finally {
       setBulkDeleting(false)
     }
@@ -2558,19 +2632,19 @@ function AnimalesContent() {
                       setExportBusy(false)
                     }
                   }
-                  if (!isAdmin) {
-                    setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('animales')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
-                    }
-                    await doExport()
-                    if (id) consumeExportApproval(id)
+                  // Same request/check/consume flow for every role, admin
+                  // included: building the CSV straight from Dexie here
+                  // without it meant an admin's export never touched the
+                  // backend at all (audit 2.13).
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('animales')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
                     return
                   }
                   await doExport()
+                  if (id) consumeExportApproval(id)
                 }}
               >
                 <span className="hidden sm:inline">Exportar CSV</span>
@@ -2905,6 +2979,9 @@ function AnimalesContent() {
                       filterValue={colFilters['ubicacion'] ?? null}
                       className="hidden lg:table-cell"
                     />
+                    <th className="hidden lg:table-cell bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                      Sede
+                    </th>
                     <th className="bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
                       Notas
                     </th>
@@ -2968,6 +3045,9 @@ function AnimalesContent() {
                         <HealthBadge value={r.salud} />
                       </td>
                       <td className="hidden lg:table-cell px-4 py-4 text-sm">{r.ubicacion}</td>
+                      <td className="hidden lg:table-cell px-4 py-4 text-sm text-muted-foreground">
+                        {r.facility ? (facilityNameById.get(r.facility) ?? '—') : '—'}
+                      </td>
                       <td className="px-4 py-3.5 max-w-[200px]">
                         <ExpandableNote
                           note={r.note ?? null}
@@ -3031,29 +3111,29 @@ function AnimalesContent() {
             {modal.kind === 'import' && (
               <ImportCSVModal
                 existingIds={data.map((r) => r.id)}
+                facilities={facilities}
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const result = await importAnimales(rows)
+                    // Rows with no facility of their own (no "Sede" column, or
+                    // a blank cell) are born into the facility on screen, same
+                    // as a manual create in useAnimales.create.
+                    const stamped = facilityId
+                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
+                      : rows
+                    const result = await importAnimales(stamped)
                     if (result.status === 'VALIDATION_FAILED') return result
                     setModal(null)
                     refetch()
                     setRefreshTrigger((n) => n + 1)
-                    if ((result.errors ?? []).length > 0) {
-                      showToast(
-                        `${result.created} importados · ${result.errors.length} con error`,
-                        result.created > 0 ? 'ok' : 'error',
-                      )
-                    } else {
-                      showToast(
-                        `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
-                      )
-                    }
+                    showToast(
+                      `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
+                    )
                     logCsvActivity('importacion', 'animales', result.created)
                     return result
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                    return { status: 'OK' as const, created: 0, errors: [], total: 0 }
+                    return { status: 'OK' as const, created: 0, message: '' }
                   }
                 }}
               />
@@ -3076,6 +3156,7 @@ function AnimalesContent() {
                     existingAnimals={modal.kind === 'new' ? data : undefined}
                     ubicaciones={ubicaciones}
                     razas={razas}
+                    facilities={facilities}
                     onCancel={() => setModal(null)}
                     onSave={async (row) => {
                       if (modal.kind === 'new') {
@@ -3152,7 +3233,7 @@ function AnimalesContent() {
                     </div>
                     <div className="px-6 py-5 flex-1">
                       <p className="text-sm">
-                        ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                        ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                         {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
                       </p>
                     </div>
@@ -3219,7 +3300,7 @@ function AnimalesContent() {
                   }}
                   rows={1}
                   className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
-                  placeholder="Escribí una nota sobre este animal…"
+                  placeholder="Escribe una nota sobre este animal…"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>

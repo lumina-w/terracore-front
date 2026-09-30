@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthError, changePassword } from '@/services/auth'
 import { useAuth } from '@/context/auth-context'
+import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 
 function PwRule({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -33,13 +34,7 @@ export function ChangePasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
-  const isValid =
-    oldPassword.length > 0 &&
-    newPassword.length >= 10 &&
-    /[A-Z]/.test(newPassword) &&
-    /[a-z]/.test(newPassword) &&
-    /[^A-Za-z0-9]/.test(newPassword) &&
-    newPassword === confirm
+  const isValid = oldPassword.length > 0 && isStrongPassword(newPassword) && newPassword === confirm
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -114,7 +109,7 @@ export function ChangePasswordPage() {
               </label>
               <Input
                 type={showNew ? 'text' : 'password'}
-                placeholder="Mínimo 10 caracteres"
+                placeholder={PASSWORD_PLACEHOLDER}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
@@ -130,10 +125,9 @@ export function ChangePasswordPage() {
               />
               {newPassword.length > 0 && (
                 <div className="mt-1 flex flex-col gap-1">
-                  <PwRule ok={newPassword.length >= 10} label="10 caracteres" />
-                  <PwRule ok={/[A-Z]/.test(newPassword)} label="Una mayúscula" />
-                  <PwRule ok={/[a-z]/.test(newPassword)} label="Una minúscula" />
-                  <PwRule ok={/[^A-Za-z0-9]/.test(newPassword)} label="Un símbolo" />
+                  {passwordChecks(newPassword).map(({ rule, ok }) => (
+                    <PwRule key={rule.key} ok={ok} label={rule.label} />
+                  ))}
                 </div>
               )}
             </div>
@@ -144,7 +138,7 @@ export function ChangePasswordPage() {
               </label>
               <Input
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Repetí la contraseña"
+                placeholder="Repite la contraseña"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"

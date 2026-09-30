@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import type { LoteProd } from './types'
+import { fmtCOP } from './numbers'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -70,7 +71,15 @@ export interface BatchDetailModalProps {
   onEdit?: (batch: LoteProd) => void
   onDelete?: (batchId: string) => void
   resolveUser?: (uuid: string) => string
+  /** Facility name for an id, or null when it is not in the list. */
+  resolveFacility?: (id: string) => string | null
+  /** Crop label (code and type) for an id, or null when it is not visible. */
+  resolveCrop?: (id: string) => string | null
 }
+
+const muted = (text: string) => (
+  <span className="text-muted-foreground italic font-normal">{text}</span>
+)
 
 export function BatchDetailModal({
   batch,
@@ -79,6 +88,8 @@ export function BatchDetailModal({
   onEdit,
   onDelete,
   resolveUser,
+  resolveFacility,
+  resolveCrop,
 }: BatchDetailModalProps) {
   useEffect(() => {
     if (!isOpen) return
@@ -113,7 +124,7 @@ export function BatchDetailModal({
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
-                {batch.id}
+                {batch.id || 'Sin código aún'}
               </p>
               <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
                 {batch.producto}
@@ -136,10 +147,30 @@ export function BatchDetailModal({
             {/* Lote es read-only (generado por backend) */}
             <InfoRow
               label="Lote"
-              value={<span className="font-mono text-muted-foreground">{batch.id}</span>}
+              value={
+                batch.id ? (
+                  <span className="font-mono text-muted-foreground">{batch.id}</span>
+                ) : (
+                  muted('Pendiente de sincronizar')
+                )
+              }
+            />
+            <InfoRow
+              label="Sede"
+              value={
+                batch.facility
+                  ? (resolveFacility?.(batch.facility) ?? muted('Sede no disponible'))
+                  : muted('Sin sede asignada')
+              }
             />
             <InfoRow label="Fecha" value={fmtDateLong(batch.fecha)} />
             <InfoRow label="Producto" value={batch.producto} />
+            {batch.crop && (
+              <InfoRow
+                label="Cultivo"
+                value={resolveCrop?.(batch.crop) ?? muted('Cultivo no visible en esta sede')}
+              />
+            )}
             <InfoRow
               label="Cantidad"
               value={
@@ -156,6 +187,23 @@ export function BatchDetailModal({
             <InfoRow
               label="Horas trabajadas"
               value={batch.horas != null ? `${batch.horas} h` : '—'}
+            />
+            <InfoRow
+              label="Costo de producción"
+              value={batch.costo != null ? fmtCOP(batch.costo) : muted('Sin registrar')}
+            />
+            <InfoRow
+              label="Precio de venta"
+              value={
+                batch.sale_price != null ? (
+                  <span>
+                    {fmtCOP(batch.sale_price)}{' '}
+                    <span className="text-muted-foreground font-normal">por {batch.unidad}</span>
+                  </span>
+                ) : (
+                  muted('Sin registrar')
+                )
+              }
             />
             <InfoRow
               label="Notas"

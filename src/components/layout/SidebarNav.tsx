@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { useAuth } from '@/context/auth-context'
-import { logoutUser, getAuthHeader } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
 
 interface NavItem {
@@ -132,7 +132,7 @@ export function SidebarNav({
   } | null>(null)
 
   const fetchMe = () => {
-    fetch('/api/v1/auth/users/me/', { headers: getAuthHeader() })
+    fetchWithAuth('/api/v1/auth/users/me/')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setMe(data)
@@ -153,9 +153,17 @@ export function SidebarNav({
   const userRole = getRoleFromToken()
   const { logout } = useAuth()
   async function handleLogout() {
-    await logoutUser()
-    logout()
-    window.location.href = '/ingresar'
+    // `logout()` of the auth context already does everything: it asks the server
+    // to invalidate the refresh token, clears the tokens and the offline data,
+    // and resets the session in memory. Calling `logoutUser()` first ran all of
+    // that twice.
+    try {
+      await logout()
+    } catch (err) {
+      console.error('[TerraCore] could not sign out cleanly:', err)
+    } finally {
+      window.location.href = '/ingresar'
+    }
   }
 
   return (
