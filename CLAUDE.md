@@ -134,9 +134,23 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 
 ### Routing & Auth
 
-`App.tsx` holds all routes. Two guards:
-- `ProtectedRoute` — requires `token` from `useAuth()`, else redirects to `/ingresar`
-- `PublicRoute` — redirects to `/panel` if already authenticated
+`App.tsx` holds all routes. Five guards:
+- `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`): the session gate. No `token` from `useAuth()`
+  redirects to `/ingresar`, `authReady=false` waits behind the loader, and `mustChangePassword` redirects to
+  `/cambiar-clave`. `PlanRoute` and `OperationRoute` render it themselves, so they never decide before the
+  session is known and a temporary password cannot be skipped by typing the url
+- `PublicRoute`: redirects to `/panel` if already authenticated
+- `PlanRoute`: the tenant's plan (`tools`, `finance`, `facilities`); sends to `/panel` with `PLAN_BLOCKED_MSG`
+- `OperationRoute`: what the tenant produces (`animals`, `crops`, `healthAnimals`); sends to `/panel` with
+  `OPERATION_BLOCKED_MSG`
+- `AdminRoute`: the role, only `/usuarios` today. It checks the role and nothing else, so wrap it in
+  `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the sidebar
+  hides Sedes, Finanzas and Suscripción from a non-admin, but the backend lets every role read them and their pages
+  hide the write actions themselves
+
+Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the routes) covers the whole app when a
+request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
+with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
 All protected routes render inside `AppLayout` (sidebar + header).
 
