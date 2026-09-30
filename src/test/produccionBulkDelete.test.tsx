@@ -162,6 +162,18 @@ describe('Producción: bulk delete by role', () => {
     expect(screen.getByRole('button', { name: 'Eliminar 1 lote' })).toBeInTheDocument()
   })
 
+  it('asks for the confirmation in tú, not in voseo', async () => {
+    const user = userEvent.setup()
+    mockRole('admin')
+    renderPage()
+
+    await selectFirstBatch(user)
+    const confirmation = await openBulkDeleteConfirmation(user)
+
+    expect(confirmation.getByText(/¿Seguro que quieres eliminar/)).toBeInTheDocument()
+    expect(confirmation.queryByText(/querés/)).not.toBeInTheDocument()
+  })
+
   it('deletes the selection when the server accepts it', async () => {
     const user = userEvent.setup()
     mockRole('admin')

@@ -160,6 +160,18 @@ describe('Animales: bulk delete by role', () => {
     expect(screen.getByRole('button', { name: 'Eliminar 1 animal' })).toBeInTheDocument()
   })
 
+  it('asks for the confirmation in tú, not in voseo', async () => {
+    const user = userEvent.setup()
+    mockRole('admin')
+    renderPage()
+
+    await selectFirstAnimal(user)
+    const confirmation = await openBulkDeleteConfirmation(user)
+
+    expect(confirmation.getByText(/¿Seguro que quieres eliminar/)).toBeInTheDocument()
+    expect(confirmation.queryByText(/querés/)).not.toBeInTheDocument()
+  })
+
   it('shows the count of the server when it accepts the selection', async () => {
     const user = userEvent.setup()
     mockRole('admin')
@@ -217,5 +229,20 @@ describe('Animales: the server refuses the bulk delete', () => {
     expect(await screen.findByText('Error interno.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Eliminar 1 animal' })).toBeInTheDocument()
     expect(confirmation.getByRole('button', { name: 'Eliminar' })).toBeEnabled()
+  })
+})
+
+describe('Animales: the note editor speaks in tú', () => {
+  it('invites to write with an imperative in tú, not in voseo', async () => {
+    const user = userEvent.setup()
+    mockRole('operator')
+    renderPage()
+
+    await user.click(screen.getAllByText('Agregar nota…')[0])
+
+    expect(
+      await screen.findByPlaceholderText('Escribe una nota sobre este animal…'),
+    ).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Escribí/)).not.toBeInTheDocument()
   })
 })

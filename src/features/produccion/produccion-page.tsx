@@ -3693,7 +3693,7 @@ function ProduccionContent() {
                 </div>
                 <div className="px-6 py-5 flex-1">
                   <p className="text-sm">
-                    ¿Seguro que querés eliminar <strong>{selectedIds.size}</strong>{' '}
+                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
                     {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
                   </p>
                 </div>
