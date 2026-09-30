@@ -27,9 +27,9 @@ export function ScopeBadge({ scoped = true, className }: { scoped?: boolean; cla
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium whitespace-nowrap',
+        'inline-flex h-7 items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold whitespace-nowrap',
         facility
-          ? 'bg-primary-100 text-primary-800 border-primary-200'
+          ? 'bg-primary-50 text-primary border-primary-100'
           : 'bg-muted text-muted-foreground border-border',
         className,
       )}

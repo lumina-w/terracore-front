@@ -8,15 +8,18 @@ import {
   Beef,
   Package,
   Wrench,
-  TrendingUp,
-  Stethoscope,
+  Layers,
+  Syringe,
   FileUp,
   FileDown,
   Bell,
+  BellOff,
   Search,
   Check,
+  CheckCheck,
   Calendar,
-  CreditCard,
+  Clock,
+  FilterX,
   type LucideIcon,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -24,7 +27,13 @@ import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
+import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SearchField } from '@/components/molecules/search-field'
+import { Segment, Segmented } from '@/components/molecules/segmented'
+import { EmptyState } from '@/components/molecules/empty-state'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -42,58 +51,53 @@ type Priority = NotificationPriority
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-type ModuleStyle = { icon: LucideIcon; bg: string; color: string }
+type ModuleStyle = { icon: LucideIcon; label: string; bg: string; color: string }
 
 const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
   animales: {
     icon: Beef,
-    bg: 'bg-emerald-100 dark:bg-emerald-500/20',
-    color: 'text-emerald-500 dark:text-emerald-400',
+    label: 'Animales',
+    bg: 'bg-warning-100',
+    color: 'text-warning-foreground',
   },
-  insumos: {
-    icon: Package,
-    bg: 'bg-blue-100 dark:bg-blue-500/20',
-    color: 'text-blue-500 dark:text-blue-400',
-  },
+  insumos: { icon: Package, label: 'Insumos', bg: 'bg-info-100', color: 'text-info-foreground' },
   herramientas: {
     icon: Wrench,
-    bg: 'bg-amber-100 dark:bg-amber-500/20',
-    color: 'text-amber-500 dark:text-amber-400',
+    label: 'Herramientas',
+    bg: 'bg-muted',
+    color: 'text-muted-foreground',
   },
   produccion: {
-    icon: TrendingUp,
-    bg: 'bg-violet-100 dark:bg-violet-500/20',
-    color: 'text-violet-500 dark:text-violet-400',
+    icon: Layers,
+    label: 'Producción',
+    bg: 'bg-success-100',
+    color: 'text-success-foreground',
   },
-  salud: {
-    icon: Stethoscope,
-    bg: 'bg-rose-100 dark:bg-rose-500/20',
-    color: 'text-rose-500 dark:text-rose-400',
-  },
+  salud: { icon: Syringe, label: 'Salud Animal', bg: 'bg-primary-50', color: 'text-primary' },
   importacion: {
     icon: FileUp,
-    bg: 'bg-slate-100 dark:bg-slate-500/20',
-    color: 'text-slate-500 dark:text-slate-400',
+    label: 'Importación CSV',
+    bg: 'bg-info-100',
+    color: 'text-info-foreground',
   },
   exportacion: {
     icon: FileDown,
-    bg: 'bg-cyan-100 dark:bg-cyan-500/20',
-    color: 'text-cyan-600 dark:text-cyan-400',
+    label: 'Exportación CSV',
+    bg: 'bg-info-100',
+    color: 'text-info-foreground',
   },
-  suscripcion: {
-    icon: CreditCard,
-    bg: 'bg-orange-100 dark:bg-orange-500/20',
-    color: 'text-orange-500 dark:text-orange-400',
-  },
+  suscripcion: { icon: Clock, label: 'Suscripción', bg: 'bg-orange-100', color: 'text-orange-700' },
 }
 
-const DEFAULT_MODULE_STYLE: ModuleStyle = {
+const MODULE_ORDER = Object.keys(MODULE_STYLE) as NotificationModule[]
+
+const DEFAULT_MODULE_STYLE: Omit<ModuleStyle, 'label'> = {
   icon: Bell,
   bg: 'bg-muted',
   color: 'text-muted-foreground',
 }
 
-function getModuleStyle(type: string): ModuleStyle {
+function getModuleStyle(type: string): Omit<ModuleStyle, 'label'> {
   const mod = getNotificationModule(type)
   return mod ? MODULE_STYLE[mod] : DEFAULT_MODULE_STYLE
 }
@@ -108,23 +112,31 @@ function fmtDate(iso: string) {
   })
 }
 
+type Group = 'today' | 'week' | 'older'
+
+const GROUPS: { key: Group; label: string }[] = [
+  { key: 'today', label: 'Hoy' },
+  { key: 'week', label: 'Esta semana' },
+  { key: 'older', label: 'Anteriores' },
+]
+
+function groupOf(iso: string): Group {
+  const startOfToday = new Date()
+  startOfToday.setHours(0, 0, 0, 0)
+  const created = new Date(iso).getTime()
+  if (created >= startOfToday.getTime()) return 'today'
+  if (created >= startOfToday.getTime() - 6 * 86_400_000) return 'week'
+  return 'older'
+}
+
 // ── Filter defs ───────────────────────────────────────────────────────────────
 
 type PriorityFilter = 'all' | Priority
 
-const PRIORITY_FILTERS: { key: PriorityFilter; label: string; activeClass: string }[] = [
-  { key: 'all', label: 'Todas', activeClass: 'bg-primary-100 border-primary text-primary-800' },
-  { key: 'critical', label: 'Críticas', activeClass: 'bg-red-100 border-red-300 text-red-700' },
-  {
-    key: 'operational',
-    label: 'Operacionales',
-    activeClass: 'bg-orange-100 border-orange-300 text-orange-700',
-  },
-  {
-    key: 'info',
-    label: 'Informativas',
-    activeClass: 'bg-muted border-border text-muted-foreground',
-  },
+const PRIORITY_CARDS: { key: Priority; label: string; border: string }[] = [
+  { key: 'critical', label: 'Críticas', border: 'border-red-400' },
+  { key: 'operational', label: 'Operacionales', border: 'border-orange-400' },
+  { key: 'info', label: 'Informativas', border: 'border-slate-400' },
 ]
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -196,6 +208,12 @@ export function NotificationsPage() {
     [notifications],
   )
 
+  const priorityCounts = useMemo(() => {
+    const counts: Record<Priority, number> = { critical: 0, operational: 0, info: 0 }
+    for (const n of notifications) counts[getNotificationPriority(n.type)] += 1
+    return counts
+  }, [notifications])
+
   const filtered = useMemo(() => {
     let r = readFilter === 'unread' ? notifications.filter((n) => !n.read) : [...notifications]
     if (priorityFilter !== 'all')
@@ -235,161 +253,144 @@ export function NotificationsPage() {
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
-  const CHIP = (active: boolean, activeClass: string) =>
-    cn(
-      'px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer',
-      active ? activeClass : 'bg-card border-border text-muted-foreground hover:border-border/80',
-    )
-
-  const GROUP_LABEL =
-    'text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5'
+  const hasActiveFilters =
+    readFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    moduleFilter !== 'all' ||
+    Boolean(dateFilter.from) ||
+    Boolean(dateFilter.to) ||
+    actorFilter !== 'all' ||
+    Boolean(search.trim())
 
   return (
     <AppLayout activeNav="">
-      <div className="p-4 md:p-6 lg:p-8 max-w-3xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">
-              Historial de actividad
-            </h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Registro completo de notificaciones y movimientos en TerraCore.
-            </p>
-          </div>
-          {notifications.some((n) => !n.read) && (
-            <button
-              onClick={markAllRead}
-              className="text-sm text-primary font-medium hover:underline cursor-pointer"
-            >
-              Marcar todas como leídas
-            </button>
-          )}
+      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
+        <PageHeader
+          className="max-md:justify-end max-md:[&>div:first-child]:hidden"
+          title="Notificaciones"
+          subtitle="Alertas, solicitudes y actividad de tu equipo."
+          actions={
+            notifications.some((n) => !n.read) && (
+              <Button variant="secondary" iconLeft={<CheckCheck size={16} />} onClick={markAllRead}>
+                Marcar todas como leídas
+              </Button>
+            )
+          }
+        />
+
+        {/* Prioridad */}
+        <div className="grid grid-cols-3 gap-2.5">
+          {PRIORITY_CARDS.map((p) => {
+            const active = priorityFilter === p.key
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPriority(active ? 'all' : p.key)}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                  active
+                    ? cn(PRIORITY_STYLE[p.key].bg, p.border)
+                    : 'border-border bg-white hover:bg-background',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn('size-2.5 shrink-0 rounded-pill', PRIORITY_STYLE[p.key].dot)}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <strong className="text-lg text-foreground">{priorityCounts[p.key]}</strong>
+                  <span className="text-xs text-muted-foreground">{p.label}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
 
-        {/* Filtros */}
-        <div className="space-y-4">
-          <input
-            type="text"
+        {/* Módulo */}
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <Chip
+            active={moduleFilter === 'all'}
+            aria-label="Todos los módulos"
+            onClick={() => setModule('all')}
+            className="h-[34px] shrink-0"
+          >
+            Todos
+          </Chip>
+          {MODULE_ORDER.filter((m) => !(hideHerramientas && m === 'herramientas')).map((m) => {
+            const ModIcon = MODULE_STYLE[m].icon
+            return (
+              <Chip
+                key={m}
+                active={moduleFilter === m}
+                onClick={() => setModule(m)}
+                className="h-[34px] shrink-0 gap-1.5"
+              >
+                <ModIcon size={14} strokeWidth={1.75} aria-hidden="true" />
+                {MODULE_STYLE[m].label}
+              </Chip>
+            )
+          })}
+        </div>
+
+        {/* Búsqueda y otros filtros */}
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField
+            className="w-full md:w-72 max-md:h-12 max-md:rounded-xl"
             placeholder="Buscar en notificaciones…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-9 px-3 border border-border rounded-lg text-sm
-                       focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring
-                       bg-card text-foreground placeholder:text-muted-foreground
-                       transition-[border-color,box-shadow] duration-[120ms]"
           />
-
-          <div className="space-y-3">
-            {/* Fila 1: Estado + Prioridad + Limpiar filtros */}
-            <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-6">
-              <div className="shrink-0">
-                <p className={GROUP_LABEL}>Estado</p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setReadFilter('all')}
-                    className={CHIP(
-                      readFilter === 'all',
-                      'bg-primary-100 border-primary text-primary-800',
-                    )}
-                  >
-                    Todas
-                  </button>
-                  <button
-                    onClick={() => setReadFilter('unread')}
-                    className={CHIP(
-                      readFilter === 'unread',
-                      'bg-primary-100 border-primary text-primary-800',
-                    )}
-                  >
-                    No leídas
-                  </button>
-                </div>
-              </div>
-
-              <div className="min-w-0">
-                <p className={GROUP_LABEL}>Prioridad</p>
-                <div className="flex gap-2">
-                  {PRIORITY_FILTERS.map((f) => (
-                    <button
-                      key={f.key}
-                      onClick={() => setPriority(f.key)}
-                      className={CHIP(priorityFilter === f.key, f.activeClass)}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {(readFilter !== 'all' ||
-                priorityFilter !== 'all' ||
-                moduleFilter !== 'all' ||
-                dateFilter.from ||
-                dateFilter.to ||
-                actorFilter !== 'all' ||
-                search.trim()) && (
-                <TextAction
-                  className="sm:ml-auto pb-[7px]"
-                  onClick={() => {
-                    setReadFilter('all')
-                    setPriority('all')
-                    setModule('all')
-                    setDate({ from: '', to: '' })
-                    setActor('all')
-                    setSearch('')
-                  }}
-                >
-                  Limpiar filtros
-                </TextAction>
-              )}
-            </div>
-
-            {/* Fila 2: Otros filtros (ancho completo) */}
-            <div>
-              <p className={GROUP_LABEL}>Otros filtros</p>
-              <div className="flex flex-wrap gap-2">
-                <FilterSelect
-                  value={moduleFilter}
-                  onChange={setModule}
-                  active={moduleFilter !== 'all'}
-                  options={[
-                    { value: 'all', label: 'Todos los módulos' },
-                    { value: 'animales', label: 'Animales' },
-                    { value: 'insumos', label: 'Insumos' },
-                    ...(!hideHerramientas
-                      ? [{ value: 'herramientas', label: 'Herramientas' }]
-                      : []),
-                    { value: 'produccion', label: 'Producción' },
-                    { value: 'salud', label: 'Salud Animal' },
-                    { value: 'importacion', label: 'Importación CSV' },
-                    { value: 'exportacion', label: 'Exportación CSV' },
-                    { value: 'suscripcion', label: 'Suscripción' },
-                  ]}
-                />
-                <DateRangeSelect value={dateFilter} onChange={setDate} />
-                {actors.length > 0 && (
-                  <FilterSelect
-                    value={actorFilter}
-                    onChange={setActor}
-                    active={actorFilter !== 'all'}
-                    options={[
-                      { value: 'all', label: 'Todos los usuarios' },
-                      ...actors.map((a) => ({ value: a, label: a })),
-                    ]}
-                  />
-                )}
-              </div>
-            </div>
-          </div>
+          <Segmented
+            ariaLabel="Estado"
+            value={readFilter}
+            onValueChange={(v) => setReadFilter(v as 'all' | 'unread')}
+            className="w-full md:w-52"
+          >
+            <Segment value="all">Todas</Segment>
+            <Segment value="unread">No leídas</Segment>
+          </Segmented>
+          <DateRangeSelect value={dateFilter} onChange={setDate} />
+          {actors.length > 0 && (
+            <FilterSelect
+              value={actorFilter}
+              onChange={setActor}
+              active={actorFilter !== 'all'}
+              options={[
+                { value: 'all', label: 'Todos los usuarios' },
+                ...actors.map((a) => ({ value: a, label: a })),
+              ]}
+            />
+          )}
+          {hasActiveFilters && (
+            <TextAction
+              className="md:ml-auto"
+              icon={<FilterX size={14} />}
+              onClick={() => {
+                setReadFilter('all')
+                setPriority('all')
+                setModule('all')
+                setDate({ from: '', to: '' })
+                setActor('all')
+                setSearch('')
+              }}
+            >
+              Limpiar filtros
+            </TextAction>
+          )}
         </div>
 
         {/* Lista */}
         {loading ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
         ) : fetchError ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            <p className="font-semibold text-base text-foreground mb-1">
+          <EmptyState
+            icon={<BellOff size={22} strokeWidth={1.75} />}
+            className="rounded-xl border border-border bg-white py-14 text-center"
+          >
+            <p className="text-base font-semibold text-foreground">
               {fetchError === 'sin_permiso' ? 'Sin acceso' : 'Error al cargar'}
             </p>
             <p>
@@ -397,51 +398,85 @@ export function NotificationsPage() {
                 ? 'Tu rol no tiene permisos para ver el historial global.'
                 : 'No se pudo cargar el historial. Intenta de nuevo.'}
             </p>
-          </div>
+          </EmptyState>
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            <p className="font-semibold text-base text-foreground mb-1">Sin notificaciones</p>
+          <EmptyState
+            icon={<BellOff size={22} strokeWidth={1.75} />}
+            className="rounded-xl border border-border bg-white py-14 text-center"
+          >
+            <p className="text-base font-semibold text-foreground">Sin notificaciones</p>
             <p>Cuando haya actividad en TerraCore, aparecerá aquí.</p>
-          </div>
+          </EmptyState>
         ) : (
           <>
-            <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
-              {paginated.map((n) => {
-                const pStyle = PRIORITY_STYLE[getNotificationPriority(n.type)]
-                const mStyle = getModuleStyle(n.type)
-                const ModIcon = mStyle.icon
+            <section className="overflow-hidden rounded-xl border border-border bg-white">
+              {GROUPS.map((g) => {
+                const rows = paginated.filter((n) => groupOf(n.created_at) === g.key)
+                if (rows.length === 0) return null
                 return (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => {
-                      setSelected(n)
-                      markOneRead(n)
-                    }}
-                    className={cn(
-                      'w-full flex items-start gap-3 px-5 py-4 text-left transition-colors cursor-pointer hover:bg-muted/50',
-                      !n.read && pStyle.bg,
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        'shrink-0 mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center',
-                        mStyle.bg,
-                      )}
-                    >
-                      <ModIcon size={15} strokeWidth={1.75} className={mStyle.color} />
+                  <div key={g.key}>
+                    <div className="border-b border-border bg-background px-[18px] py-2.5 text-2xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                      {g.label}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground leading-snug">{n.message}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{fmtDate(n.created_at)}</p>
-                    </div>
-                    {!n.read && (
-                      <span className={cn('w-2 h-2 rounded-full shrink-0 mt-2', pStyle.dot)} />
-                    )}
-                  </button>
+                    {rows.map((n) => {
+                      const pStyle = PRIORITY_STYLE[getNotificationPriority(n.type)]
+                      const mStyle = getModuleStyle(n.type)
+                      const ModIcon = mStyle.icon
+                      const moduleKey = getNotificationModule(n.type)
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            setSelected(n)
+                            markOneRead(n)
+                          }}
+                          className={cn(
+                            'flex w-full cursor-pointer items-start gap-3 border-b border-muted px-[18px] py-3.5 text-left text-foreground transition-colors hover:bg-background',
+                            !n.read && pStyle.bg,
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex size-[38px] shrink-0 items-center justify-center rounded-[10px]',
+                              mStyle.bg,
+                              mStyle.color,
+                            )}
+                          >
+                            <ModIcon size={18} strokeWidth={1.75} />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                            <span
+                              className={cn(
+                                'flex items-center gap-2 text-md leading-snug',
+                                n.read ? 'font-semibold' : 'font-bold',
+                              )}
+                            >
+                              {n.message}
+                              {!n.read && (
+                                <span
+                                  aria-hidden="true"
+                                  className={cn('size-2 shrink-0 rounded-pill', pStyle.dot)}
+                                />
+                              )}
+                            </span>
+                            <span className="text-xs text-placeholder">
+                              {moduleKey ? `${MODULE_STYLE[moduleKey].label} · ` : ''}
+                              {fmtDate(n.created_at)}
+                            </span>
+                          </span>
+                          {n.type === 'export_request_pending' && (
+                            <span className="shrink-0 rounded-pill border border-accent-100 bg-accent-50 px-2 py-[3px] text-2xs font-semibold text-accent-700">
+                              Requiere acción
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 )
               })}
-            </div>
+            </section>
 
             {/* Paginación */}
             <Pagination
@@ -467,10 +502,10 @@ export function NotificationsPage() {
       )}
 
       {toast && (
-        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[500] pointer-events-none">
+        <div className="pointer-events-none fixed top-4 right-4 z-[500] sm:top-6 sm:right-6">
           <div
             className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
+              'flex animate-tc-fade-up items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-white shadow-lg',
               toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
             )}
           >
@@ -766,11 +801,11 @@ function DateRangeSelect({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'h-[30px] pl-3 pr-7 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap',
+          'h-8 pl-3 pr-7 rounded-pill border text-sm font-medium cursor-pointer whitespace-nowrap',
           'focus:outline-none transition-[border-color,box-shadow] duration-[120ms]',
           active || open
-            ? 'bg-primary-100 border-primary text-primary-800'
-            : 'bg-card border-border text-muted-foreground hover:border-border/80',
+            ? 'bg-primary-50 border-primary text-primary'
+            : 'bg-white border-border text-foreground hover:bg-muted',
         )}
       >
         {label}
@@ -779,12 +814,12 @@ function DateRangeSelect({
         size={11}
         className={cn(
           'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]',
-          active || open ? 'rotate-180 text-primary-700' : 'text-muted-foreground',
+          active || open ? 'rotate-180 text-primary' : 'text-muted-foreground',
         )}
       />
 
       {open && (
-        <div className="absolute top-full left-0 mt-1.5 z-40 w-60 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+        <div className="absolute top-full left-0 mt-1.5 z-40 w-60 bg-white border border-border rounded-xl shadow-lg overflow-hidden">
           <div className="p-3 flex flex-col gap-2.5">
             <div className="flex flex-col gap-1.5">
               <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
@@ -880,11 +915,11 @@ function FilterSelect({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'h-[30px] pl-3 pr-7 rounded-full border text-xs font-semibold cursor-pointer',
+          'h-8 pl-3 pr-7 rounded-pill border text-sm font-medium cursor-pointer',
           'focus:outline-none transition-[border-color,box-shadow] duration-[120ms]',
           active || open
-            ? 'bg-primary-100 border-primary text-primary-800'
-            : 'bg-card border-border text-muted-foreground hover:border-border/80',
+            ? 'bg-primary-50 border-primary text-primary'
+            : 'bg-white border-border text-foreground hover:bg-muted',
         )}
       >
         {currentLabel}
@@ -893,12 +928,12 @@ function FilterSelect({
         size={11}
         className={cn(
           'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]',
-          active || open ? 'rotate-180 text-primary-700' : 'text-muted-foreground',
+          active || open ? 'rotate-180 text-primary' : 'text-muted-foreground',
         )}
       />
 
       {open && (
-        <div className="absolute top-full left-0 mt-1.5 z-40 w-52 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+        <div className="absolute top-full left-0 mt-1.5 z-40 w-52 bg-white border border-border rounded-xl shadow-lg overflow-hidden">
           <div className="p-2 border-b border-border">
             <div className="relative">
               <Search

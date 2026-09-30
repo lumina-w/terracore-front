@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { IconButton } from '@/components/ui/icon-button'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import { getStockLevel } from '@/features/insumos/stock'
@@ -38,13 +40,13 @@ function Accordion({
 }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-border bg-white">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-muted text-left hover:bg-border/60 transition-colors duration-[120ms] cursor-pointer"
+        className="flex w-full cursor-pointer items-center justify-between bg-background px-4 py-3 text-left transition-colors duration-[120ms] hover:bg-muted"
       >
-        <span className="text-sm font-semibold text-foreground">{title}</span>
+        <span className="text-md font-semibold text-foreground">{title}</span>
         <Icon
           name="chevron-down"
           size={15}
@@ -61,7 +63,7 @@ function Accordion({
         )}
       >
         <div className="overflow-hidden">
-          <div className="px-4 py-3 border-t border-border">{children}</div>
+          <div className="border-t border-border px-4 py-2">{children}</div>
         </div>
       </div>
     </div>
@@ -70,9 +72,61 @@ function Accordion({
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-2 text-sm py-1.5 border-b border-border last:border-0">
+    <div className="flex gap-2 border-b border-muted py-2.5 text-md last:border-0">
       <span className="text-muted-foreground w-32 shrink-0">{label}</span>
       <span className="text-foreground font-medium flex-1">{value}</span>
+    </div>
+  )
+}
+
+const STOCK_BOX = {
+  OK: {
+    shell: 'bg-success-100 border-success-300',
+    text: 'text-success-foreground',
+    bar: 'bg-success',
+    label: 'Stock suficiente',
+  },
+  Bajo: {
+    shell: 'bg-warning-100 border-warning-300',
+    text: 'text-warning-foreground',
+    bar: 'bg-warning-dot',
+    label: 'Stock bajo',
+  },
+  Crítico: {
+    shell: 'bg-destructive-100 border-destructive-300',
+    text: 'text-destructive-900',
+    bar: 'bg-destructive',
+    label: 'Stock crítico',
+  },
+} as const
+
+function StockBox({
+  cantidad,
+  minimo,
+  unidad,
+}: {
+  cantidad: number
+  minimo: number
+  unidad: string
+}) {
+  const level = getStockLevel(cantidad, minimo)
+  const tone = STOCK_BOX[level]
+  const pct = minimo > 0 ? Math.min(100, (cantidad / (minimo * 2)) * 100) : 100
+  return (
+    <div className={cn('flex flex-col gap-2.5 rounded-xl border p-4', tone.shell, tone.text)}>
+      <div className="flex items-center justify-between text-sm font-semibold">
+        <span>Stock actual</span>
+        <span>{tone.label}</span>
+      </div>
+      <span className="text-[28px] font-bold leading-none tabular-nums max-md:text-[26px]">
+        {cantidad} <span className="text-md font-medium">{unidad}</span>
+      </span>
+      <div className="h-2 overflow-hidden rounded-pill bg-white/70" aria-hidden>
+        <div className={cn('h-full rounded-pill', tone.bar)} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-xs">
+        Mínimo {minimo} {unidad}
+      </span>
     </div>
   )
 }
@@ -81,16 +135,9 @@ function StockBadge({ cantidad, minimo }: { cantidad: number; minimo: number }) 
   const level = getStockLevel(cantidad, minimo)
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border',
-        level === 'OK' && 'bg-success-100 text-success-foreground border-success-300',
-        level === 'Bajo' && 'bg-warning-100 text-warning-foreground border-warning-300',
-        level === 'Crítico' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
-      )}
-    >
+    <Badge tone={level === 'OK' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
       {level}
-    </span>
+    </Badge>
   )
 }
 
@@ -100,6 +147,7 @@ export interface SupplyDetailModalProps {
   onClose: () => void
   onEdit?: (supply: Insumo) => void
   onDelete?: (supplyId: string) => void
+  onAdjust?: (supply: Insumo) => void
   /** Resolves a facility id to its display name. Absent supply.facility reads as unassigned. */
   resolveFacility?: (facilityId: string) => string | null
 }
@@ -117,6 +165,7 @@ export function SupplyDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onAdjust,
   resolveFacility,
 }: SupplyDetailModalProps) {
   const [movements, setMovements] = useState<StockMovement[]>([])
@@ -148,41 +197,38 @@ export function SupplyDetailModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+      className="fixed inset-0 z-50 bg-primary-900/40 max-md:flex max-md:items-end"
       onClick={onClose}
     >
       <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+        className="flex max-h-[90vh] w-full animate-tc-fade-up flex-col overflow-hidden rounded-t-3xl bg-card shadow-xl md:fixed md:inset-y-3 md:right-3 md:max-h-none md:w-[440px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border md:hidden" />
         {/* Header */}
-        <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-info-100 flex items-center justify-center shrink-0">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-info-100">
               <Icon name="package" size={20} strokeWidth={1.75} className="text-info-foreground" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
+              <p className="font-mono text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {supply.id}
               </p>
-              <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
+              <h2 className="truncate text-lg font-bold leading-tight tracking-tight text-foreground">
                 {supply.nombre}
               </h2>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
-          >
+          <IconButton variant="ghost" onClick={onClose} aria-label="Cerrar">
             <Icon name="x" size={16} />
-          </button>
+          </IconButton>
         </div>
 
         {/* Body — scroll container, inner div toma alto natural */}
         <div className="overflow-y-auto flex-1 min-h-0">
-          <div className="px-5 py-4 flex flex-col gap-3">
+          <div className="flex flex-col gap-3 p-5">
+            <StockBox cantidad={supply.cantidad} minimo={supply.minimo} unidad={supply.unidad} />
             <Accordion title="Información Básica" defaultOpen>
               <InfoRow label="Categoría" value={supply.categoria} />
               <InfoRow
@@ -273,21 +319,18 @@ export function SupplyDetailModal({
                       key={m.id}
                       className={cn(
                         'flex items-start justify-between gap-3 px-2 py-2.5 rounded-lg',
-                        i % 2 === 0 ? 'bg-muted/50' : '',
+                        i % 2 === 0 ? 'bg-background' : '',
                       )}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <span
-                          className={cn(
-                            'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shrink-0 mt-0.5 border',
-                            m.tipo === 'entrada'
-                              ? 'bg-success-100 text-success-700 border-success-300'
-                              : 'bg-destructive-100 text-destructive-700 border-destructive-300',
-                          )}
+                        <Badge
+                          tone={m.tipo === 'entrada' ? 'success' : 'error'}
+                          dot={false}
+                          className="mt-0.5 shrink-0"
                         >
                           {m.tipo === 'entrada' ? '+' : '−'}
                           {m.cantidad}
-                        </span>
+                        </Badge>
                         <div className="min-w-0">
                           <p className="text-xs text-muted-foreground tabular-nums">
                             {m.cantidadAnterior} → {m.cantidadNueva}{' '}
@@ -324,7 +367,17 @@ export function SupplyDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-border bg-background px-5 py-3.5 max-md:pb-6">
+          {onAdjust && (
+            <Button
+              variant="primary"
+              className="max-md:order-first max-md:w-full"
+              iconLeft={<Icon name="arrow-up-down" size={14} />}
+              onClick={() => onAdjust(supply)}
+            >
+              Ajustar stock
+            </Button>
+          )}
           {onEdit && (
             <Button
               variant="secondary"

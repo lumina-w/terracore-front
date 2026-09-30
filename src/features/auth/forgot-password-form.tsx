@@ -1,19 +1,13 @@
-import { AlertCircle, Mail, MailCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Mail, MailCheck, Send } from 'lucide-react'
 import React, { useState } from 'react'
 
 import { InputGroup } from '@/components/molecules/input-group'
+import { Notice } from '@/components/molecules/notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { TextAction } from '@/components/ui/text-action'
+import { CARD_BUTTON_CLASS, CARD_INPUT_CLASS } from '@/features/auth/password-parts'
 import { AuthError, forgotPasswordUser } from '@/services/auth'
-
-function ErrorBanner({ message }: { message: string }) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/8 px-3.5 py-3 text-sm text-destructive mb-4">
-      <AlertCircle size={15} strokeWidth={2} className="mt-0.5 flex-shrink-0" />
-      <span>{message}</span>
-    </div>
-  )
-}
 
 interface Props {
   onBack: () => void
@@ -43,24 +37,25 @@ export function ForgotPasswordForm({ onBack }: Props) {
     return (
       <div key="forgot-success" className="animate-tc-fade-up">
         <div className="mb-6 text-center">
-          <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
-            <MailCheck size={22} className="text-accent" />
+          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+            <MailCheck size={22} />
           </div>
-          <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
-            Revisa tu correo
-          </h2>
+          <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">Revisa tu correo</h2>
           <p className="text-sm text-muted-foreground">
-            Si <span className="font-medium text-foreground">{email}</span> está registrado,
+            Si <span className="font-semibold text-foreground">{email}</span> está registrado,
             recibirás un enlace para restablecer tu contraseña.
           </p>
         </div>
-        <button
-          type="button"
-          className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer w-full"
+        <Button
+          variant="secondary"
+          size="lg"
+          fullWidth
+          iconLeft={<ArrowLeft size={16} />}
+          className={CARD_BUTTON_CLASS}
           onClick={onBack}
         >
           Volver al inicio de sesión
-        </button>
+        </Button>
       </div>
     )
   }
@@ -68,10 +63,10 @@ export function ForgotPasswordForm({ onBack }: Props) {
   return (
     <div key="forgot-form" className="animate-tc-fade-up">
       <div className="mb-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-accent/15 flex items-center justify-center mx-auto mb-4">
-          <Mail size={22} className="text-accent" />
+        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+          <Mail size={22} />
         </div>
-        <h2 className="text-xl font-semibold text-foreground leading-snug mb-1">
+        <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
           ¿Olvidaste tu contraseña?
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -80,36 +75,42 @@ export function ForgotPasswordForm({ onBack }: Props) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {error && <ErrorBanner message={error} />}
-        <InputGroup label="Correo electrónico">
+        {error && (
+          <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
+            {error}
+          </Notice>
+        )}
+        <InputGroup label="Correo electrónico" size="lg">
           <Input
             type="email"
             placeholder="tu@finca.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
+            iconLeft={<Mail size={16} />}
+            className={CARD_INPUT_CLASS}
           />
         </InputGroup>
 
         <Button
           type="submit"
           variant="primary"
+          size="lg"
           fullWidth
           loading={loading}
           disabled={!email.trim()}
-          className="mt-2"
+          iconLeft={<Send size={16} />}
+          className={CARD_BUTTON_CLASS}
         >
           Enviar enlace
         </Button>
       </form>
 
-      <button
-        type="button"
-        className="text-[13px] font-medium flex-shrink-0 text-accent hover:text-accent-400 hover:scale-[1.03] transition-all duration-150 cursor-pointer w-full mt-5"
-        onClick={onBack}
-      >
-        Volver al inicio de sesión
-      </button>
+      <div className="mt-5 flex justify-center">
+        <TextAction onClick={onBack} icon={<ArrowLeft size={14} />}>
+          Volver al inicio de sesión
+        </TextAction>
+      </div>
     </div>
   )
 }

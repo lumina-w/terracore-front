@@ -1,23 +1,20 @@
-import { Eye, EyeOff, CheckCircle2, Check, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { InputGroup } from '@/components/molecules/input-group'
+import { Notice } from '@/components/molecules/notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { TextAction } from '@/components/ui/text-action'
+import {
+  CARD_BUTTON_CLASS,
+  CARD_INPUT_CLASS,
+  AuthShell,
+  PasswordToggle,
+  PwRule,
+} from '@/features/auth/password-parts'
 import { AuthError, resetPassword } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
-
-function PwRule({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div className="flex items-center gap-1.5 text-[12px]">
-      {ok ? (
-        <Check size={12} className="text-green-600 shrink-0" />
-      ) : (
-        <X size={12} className="text-muted-foreground shrink-0" />
-      )}
-      <span className={ok ? 'text-green-600' : 'text-muted-foreground'}>{label}</span>
-    </div>
-  )
-}
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()
@@ -57,103 +54,91 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-[420px] bg-card border border-border rounded-2xl p-8 shadow-lg">
-        <div className="mb-6 text-center">
-          <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-foreground mb-1">Nueva contraseña</h1>
-          <p className="text-sm text-muted-foreground">
-            Ingresa tu nueva contraseña para TerraCore.
+    <AuthShell title="Nueva contraseña" subtitle="Ingresa tu nueva contraseña para TerraCore.">
+      {done ? (
+        <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-success-100 text-success-foreground">
+            <CheckCircle2 size={28} />
+          </span>
+          <p className="text-md font-semibold text-foreground">
+            ¡Contraseña actualizada! Redirigiendo…
           </p>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {error && (
+            <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
+              {error}
+            </Notice>
+          )}
 
-        {done ? (
-          <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <CheckCircle2 size={40} className="text-success" />
-            <p className="text-sm font-medium text-foreground">
-              ¡Contraseña actualizada! Redirigiendo…
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {error && (
-              <div
-                className="text-sm text-destructive-700 bg-destructive-100
-                              border border-destructive-200 rounded-lg px-3 py-2.5"
-              >
-                {error}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-medium text-foreground">
-                Nueva contraseña <span className="text-orange-500">*</span>
-              </label>
+          <div>
+            <InputGroup label="Nueva contraseña" required size="lg">
               <Input
                 type={showPass ? 'text' : 'password'}
                 placeholder={PASSWORD_PLACEHOLDER}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
+                iconLeft={<Lock size={16} />}
                 iconRight={
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((v) => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+                  <PasswordToggle shown={showPass} onToggle={() => setShowPass((v) => !v)} />
                 }
+                className={CARD_INPUT_CLASS}
               />
-              {password.length > 0 && (
-                <div className="mt-1 flex flex-col gap-1">
-                  {passwordChecks(password).map(({ rule, ok }) => (
-                    <PwRule key={rule.key} ok={ok} label={rule.label} />
-                  ))}
-                </div>
-              )}
-            </div>
+            </InputGroup>
+            {password.length > 0 && (
+              <div className="mt-2 flex flex-col gap-1">
+                {passwordChecks(password).map(({ rule, ok }) => (
+                  <PwRule key={rule.key} ok={ok} label={rule.label} />
+                ))}
+              </div>
+            )}
+          </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[12.5px] font-medium text-foreground">
-                Confirmar contraseña <span className="text-orange-500">*</span>
-              </label>
-              <Input
-                type={showConfirm ? 'text' : 'password'}
-                placeholder="Repite la contraseña"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                autoComplete="new-password"
-                iconRight={
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((v) => !v)}
-                    className="text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                }
-              />
-              {confirm.length > 0 && password !== confirm && (
-                <p className="text-[11.5px] text-destructive-700 mt-0.5">
-                  Las contraseñas no coinciden.
-                </p>
-              )}
-            </div>
+          <InputGroup
+            label="Confirmar contraseña"
+            required
+            size="lg"
+            error={
+              confirm.length > 0 && password !== confirm
+                ? 'Las contraseñas no coinciden.'
+                : undefined
+            }
+          >
+            <Input
+              type={showConfirm ? 'text' : 'password'}
+              placeholder="Repite la contraseña"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="new-password"
+              iconLeft={<Lock size={16} />}
+              iconRight={
+                <PasswordToggle shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
+              }
+              className={CARD_INPUT_CLASS}
+            />
+          </InputGroup>
 
-            <Button
-              type="submit"
-              variant="primary"
-              fullWidth
-              loading={loading}
-              disabled={!isValid || loading}
-              className="mt-2 cursor-pointer"
-            >
-              Guardar nueva contraseña
-            </Button>
-          </form>
-        )}
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={!isValid || loading}
+            iconLeft={<KeyRound size={16} />}
+            className={CARD_BUTTON_CLASS}
+          >
+            Guardar nueva contraseña
+          </Button>
+        </form>
+      )}
+      <div className="flex justify-center">
+        <TextAction onClick={() => navigate('/ingresar')} icon={<ArrowLeft size={14} />}>
+          Volver a ingresar
+        </TextAction>
       </div>
-    </div>
+    </AuthShell>
   )
 }

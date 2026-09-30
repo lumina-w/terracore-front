@@ -10,11 +10,15 @@ export type LabelProps = {
   className?: string
 }
 
-export function Label({ htmlFor, required, optional, children, className }: LabelProps) {
+export function Label({ htmlFor, required, optional, size, children, className }: LabelProps) {
   return (
     <label
       htmlFor={htmlFor}
-      className={cn('block text-xs font-semibold text-foreground mb-1', className)}
+      className={cn(
+        'block font-semibold text-foreground mb-1',
+        size === 'md' ? 'text-sm' : 'text-xs',
+        className,
+      )}
     >
       {children}
       {required && (

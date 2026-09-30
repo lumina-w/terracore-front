@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import { VacCalCard } from './VacCalCard'
@@ -63,35 +65,93 @@ export function VacunacionesSemanal({
       {/* Navigation */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-1">
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Semana anterior"
+            className="border border-border max-md:size-10"
             onClick={onPrev}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
-            <Icon name="chevron-left" size={15} />
-          </button>
-          <span className="text-xs font-semibold text-foreground min-w-[160px] text-center select-none">
+            <Icon name="chevron-left" size={14} />
+          </IconButton>
+          <span className="text-md font-semibold text-foreground min-w-[160px] text-center select-none">
             {fmtShort(isoDateStr(weekStart))} – {fmtShort(isoDateStr(addDays(weekStart, 6)))}{' '}
             {weekStart.getFullYear()}
           </span>
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label="Semana siguiente"
+            className="border border-border max-md:size-10"
             onClick={onNext}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
-            <Icon name="chevron-right" size={15} />
-          </button>
+            <Icon name="chevron-right" size={14} />
+          </IconButton>
         </div>
-        <button
-          onClick={onToday}
-          className="text-xs text-accent hover:underline px-2 py-1 rounded hover:bg-muted transition-colors cursor-pointer"
-        >
+        <TextAction icon={<Icon name="calendar" size={14} />} onClick={onToday}>
           Semana actual
-        </button>
+        </TextAction>
+      </div>
+
+      {/* Day list (mobile) */}
+      <div
+        className={cn(
+          'flex flex-col gap-2.5 md:hidden transition-opacity',
+          loading && 'opacity-50 pointer-events-none',
+        )}
+      >
+        {weekDays.map((day, i) => {
+          const iso = isoDateStr(day)
+          const recs = byDate.get(iso) ?? []
+          const isToday = iso === TODAY_ISO
+          return (
+            <div
+              key={iso}
+              className={cn(
+                'flex gap-3 rounded-xl border px-3 py-2.5',
+                isToday ? 'border-primary bg-primary-50' : 'border-border bg-white',
+              )}
+            >
+              <div className="flex w-10 shrink-0 flex-col items-center gap-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  {CAL_DAYS_ES[i]}
+                </span>
+                <span
+                  className={cn(
+                    'flex size-[30px] items-center justify-center rounded-full text-md font-bold',
+                    isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
+                  )}
+                >
+                  {day.getDate()}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-col justify-center gap-1.5">
+                {recs.length === 0 ? (
+                  <span className="text-xs text-placeholder">Sin vacunas programadas</span>
+                ) : (
+                  recs.map((r) => {
+                    const a = animalById(r.animalId, animals)
+                    return (
+                      <VacCalCard
+                        key={r._uuid}
+                        animalNombre={a.nombre}
+                        vacuna={r.vacuna}
+                        badge={calBadge(iso)}
+                        onClick={() => onAnimalDetail(a)}
+                      />
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
       {/* 7-column grid */}
       <div
         className={cn(
-          'grid grid-cols-7 gap-1 sm:gap-2 transition-opacity',
+          'hidden md:grid grid-cols-7 gap-2 transition-opacity',
           loading && 'opacity-50 pointer-events-none',
         )}
       >
@@ -106,21 +166,20 @@ export function VacunacionesSemanal({
               key={iso}
               onClick={() => recs.length > 0 && setExpandedDay(iso)}
               className={cn(
-                'flex flex-col gap-1.5 rounded-lg border transition-colors',
-                'p-1.5 sm:p-2.5',
-                isToday ? 'border-primary bg-primary-50' : 'border-border bg-card',
+                'flex min-h-[200px] flex-col gap-2 rounded-xl border p-2.5 transition-colors',
+                isToday ? 'border-primary bg-primary-50' : 'border-border bg-white',
                 recs.length > 0 && 'cursor-pointer hover:border-primary/40',
               )}
             >
               {/* Day header */}
-              <div className="flex flex-col items-center gap-0.5 pb-1.5 sm:pb-2 border-b border-border shrink-0">
-                <span className="text-[9px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+              <div className="flex items-center justify-between pb-2 border-b border-border shrink-0">
+                <span className="text-2xs font-semibold text-muted-foreground uppercase tracking-[0.06em]">
                   {CAL_DAYS_ES[i]}
                 </span>
                 <span
                   className={cn(
                     'font-bold rounded-full flex items-center justify-center',
-                    'text-xs w-6 h-6 sm:text-sm sm:w-7 sm:h-7',
+                    'text-sm size-7',
                     isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
                   )}
                 >
@@ -128,39 +187,11 @@ export function VacunacionesSemanal({
                 </span>
               </div>
 
-              {/* Dot indicators (mobile) */}
-              {recs.length > 0 && (
-                <div className="flex flex-wrap gap-0.5 justify-center sm:hidden mt-0.5">
-                  {recs.slice(0, 3).map((r) => (
-                    <span
-                      key={r._uuid}
-                      className={cn(
-                        'w-1.5 h-1.5 rounded-full',
-                        badge === 'overdue'
-                          ? 'bg-destructive-600'
-                          : badge === 'today'
-                            ? 'bg-warning-500'
-                            : badge === 'soon'
-                              ? 'bg-orange-500'
-                              : 'bg-yellow-500',
-                      )}
-                    />
-                  ))}
-                  {recs.length > 3 && (
-                    <span className="text-[8px] text-muted-foreground leading-none self-center">
-                      +{recs.length - 3}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Cards (desktop) — large (non-compact) */}
+              {/* Cards */}
               {recs.length === 0 ? (
-                <p className="text-[10px] text-muted-foreground/40 text-center pt-1 hidden sm:block">
-                  —
-                </p>
+                <p className="text-[10px] text-muted-foreground/40 text-center pt-1">—</p>
               ) : (
-                <div className="hidden sm:flex flex-col gap-2 overflow-y-auto max-h-[280px]">
+                <div className="flex flex-col gap-2 overflow-y-auto max-h-[280px]">
                   {recs.map((r) => {
                     const a = animalById(r.animalId, animals)
                     return (
@@ -180,7 +211,7 @@ export function VacunacionesSemanal({
         })}
       </div>
 
-      {/* Expanded day modal (mobile) */}
+      {/* Expanded day modal */}
       {expandedDay &&
         createPortal(
           <div
@@ -188,24 +219,21 @@ export function VacunacionesSemanal({
             onClick={() => setExpandedDay(null)}
           >
             <div
-              className="bg-card rounded-xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
+              className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">{fmtDate(expandedDay)}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <h3 className="text-lg font-bold text-foreground">{fmtDate(expandedDay)}</h3>
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     {(byDate.get(expandedDay) ?? []).length} vacunación
                     {(byDate.get(expandedDay) ?? []).length !== 1 ? 'es' : ''} programada
                     {(byDate.get(expandedDay) ?? []).length !== 1 ? 's' : ''}
                   </p>
                 </div>
-                <button
-                  onClick={() => setExpandedDay(null)}
-                  className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors cursor-pointer"
-                >
-                  <Icon name="x" size={15} />
-                </button>
+                <IconButton aria-label="Cerrar" onClick={() => setExpandedDay(null)}>
+                  <Icon name="x" size={18} />
+                </IconButton>
               </div>
               <div className="p-4 flex flex-col gap-2.5 overflow-y-auto flex-1">
                 {(byDate.get(expandedDay) ?? []).map((r) => {

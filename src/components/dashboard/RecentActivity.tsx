@@ -17,8 +17,8 @@ function relativeTime(iso: string): string {
 
 function SkeletonRow() {
   return (
-    <li className="flex items-start gap-3 px-5 py-2.5">
-      <div className="w-7 h-7 rounded-md bg-muted animate-pulse shrink-0 mt-0.5" />
+    <li className="flex items-start gap-3 py-2.5">
+      <div className="size-7 shrink-0 animate-pulse rounded-full bg-muted" />
       <div className="flex-1 space-y-1.5 py-0.5">
         <div className="h-3 bg-muted animate-pulse rounded w-4/5" />
         <div className="h-2.5 bg-muted animate-pulse rounded w-1/3" />
@@ -67,7 +67,7 @@ export function RecentActivity() {
   let body: React.ReactNode
   if (loading) {
     body = (
-      <ul className="divide-y divide-border">
+      <ul className="flex flex-col px-5 pb-3">
         {[...Array(5)].map((_, i) => (
           <SkeletonRow key={i} />
         ))}
@@ -82,7 +82,7 @@ export function RecentActivity() {
         <div className="flex flex-col gap-2.5 w-full max-w-50">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3" style={{ opacity: 1 - i * 0.18 }}>
-              <div className="w-7 h-7 rounded-md bg-border/50 shrink-0" />
+              <div className="size-7 shrink-0 rounded-full bg-border/50" />
               <div className="flex-1 flex flex-col gap-1">
                 <div className="h-2.5 rounded-full bg-border/60 w-4/5" />
                 <div className="h-2 rounded-full bg-border/40 w-1/3" />
@@ -97,15 +97,15 @@ export function RecentActivity() {
     )
   } else {
     body = (
-      <ul className="divide-y divide-border">
+      <ul className="flex flex-col px-5 pb-3">
         {items.map((n) => (
-          <li key={n.id} className="flex items-start gap-3 px-5 py-2.5">
-            <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5 bg-muted">
-              <Icon name="clock" size={13} strokeWidth={2} className="text-muted-foreground" />
+          <li key={n.id} className="flex items-start gap-3 py-2.5">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
+              <Icon name="clock" size={14} />
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-foreground leading-snug">{n.message}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{relativeTime(n.created_at)}</p>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="text-sm font-medium text-foreground leading-snug">{n.message}</p>
+              <p className="text-xs text-muted-foreground">{relativeTime(n.created_at)}</p>
             </div>
           </li>
         ))}
@@ -115,7 +115,7 @@ export function RecentActivity() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex justify-end px-5 pt-3">
+      <div className="flex justify-end px-5 pt-3 pb-1">
         <ScopeBadge scoped={false} />
       </div>
       {body}

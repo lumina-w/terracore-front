@@ -11,7 +11,9 @@
  */
 import type { ReactNode } from 'react'
 import { Icon } from '@/components/ui/icon'
-import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
@@ -61,17 +63,10 @@ function isOwnMovement(
 
 function TipoBadge({ tipo }: { tipo: 'entrada' | 'salida' }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium',
-        tipo === 'entrada'
-          ? 'bg-success-100 text-success-700'
-          : 'bg-destructive-100 text-destructive-700',
-      )}
-    >
-      {tipo === 'entrada' ? <Icon name="plus" size={10} /> : <Icon name="minus" size={10} />}
+    <Badge tone={tipo === 'entrada' ? 'success' : 'error'} dot={false} className="gap-1">
+      <Icon name={tipo === 'entrada' ? 'plus' : 'minus'} size={10} />
       {tipo === 'entrada' ? 'Entrada' : 'Salida'}
-    </span>
+    </Badge>
   )
 }
 
@@ -116,35 +111,27 @@ function ActionBtns({
   const canInvert = isAdmin || (own && inWindow)
   const canDelete = isAdmin || (own && inWindow)
   const isDeleting = deletingId === m.id
-  const btnSize = size === 'sm' ? 'w-[26px] h-[26px]' : 'w-[30px] h-[30px]'
   const iconSize = size === 'sm' ? 12 : 14
   const disabledTip = getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)
+  const disabledCls =
+    'inline-flex size-8 items-center justify-center text-muted-foreground/25 cursor-not-allowed'
 
   return (
     <>
       {/* ── Invertir — conditional ──────────────────────────────────── */}
       {canInvert ? (
-        <button
+        <IconButton
+          variant="ghost"
+          size="sm"
           title="Crear movimiento opuesto"
+          aria-label="Invertir movimiento"
           onClick={() => onInvert(m)}
-          className={cn(
-            btnSize,
-            'rounded-md inline-flex items-center justify-center',
-            'text-muted-foreground hover:bg-muted hover:text-foreground',
-            'transition-colors duration-[120ms] cursor-pointer',
-          )}
         >
           <Icon name="arrow-left-right" size={iconSize} />
-        </button>
+        </IconButton>
       ) : (
         <TooltipWrap tip={disabledTip}>
-          <span
-            className={cn(
-              btnSize,
-              'inline-flex items-center justify-center',
-              'text-muted-foreground/25 cursor-not-allowed',
-            )}
-          >
+          <span className={disabledCls}>
             <Icon name="arrow-left-right" size={iconSize} />
           </span>
         </TooltipWrap>
@@ -152,32 +139,24 @@ function ActionBtns({
 
       {/* ── Borrar — conditional ────────────────────────────────────── */}
       {canDelete ? (
-        <button
+        <IconButton
+          variant="ghost"
+          size="sm"
           title="Eliminar movimiento"
+          aria-label="Eliminar movimiento"
           disabled={isDeleting}
           onClick={() => onDelete(m)}
-          className={cn(
-            btnSize,
-            'rounded-md inline-flex items-center justify-center',
-            'text-destructive hover:bg-destructive-100 hover:text-destructive-900',
-            'transition-colors duration-[120ms] cursor-pointer disabled:opacity-40',
-          )}
+          className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
         >
           {isDeleting ? (
             <Icon name="loader-circle" size={iconSize} className="animate-spin" />
           ) : (
             <Icon name="trash-2" size={iconSize} />
           )}
-        </button>
+        </IconButton>
       ) : (
         <TooltipWrap tip={disabledTip}>
-          <span
-            className={cn(
-              btnSize,
-              'inline-flex items-center justify-center',
-              'text-muted-foreground/25 cursor-not-allowed',
-            )}
-          >
+          <span className={disabledCls}>
             <Icon name="trash-2" size={iconSize} />
           </span>
         </TooltipWrap>
@@ -230,49 +209,49 @@ export function MovimientosTable({
         {filteredCount === 0
           ? emptyRow
           : paginated.map((m) => (
-              <tr key={m.id} className="border-b border-border/50 hover:bg-muted/40">
+              <tr key={m.id} className="border-b border-muted last:border-0 hover:bg-background">
                 {/* Insumo */}
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-3">
                   <span className="font-medium text-foreground">{m.supplyName}</span>
-                  <span className="ml-1.5 text-xs text-muted-foreground font-mono">
+                  <span className="ml-1.5 font-mono text-xs text-muted-foreground">
                     {m.supplyCode}
                   </span>
                 </td>
                 {/* Tipo */}
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-3">
                   <TipoBadge tipo={m.tipo} />
                 </td>
                 {/* Cantidad */}
-                <td className="px-4 py-2.5 text-right font-medium tabular-nums">{m.cantidad}</td>
+                <td className="px-4 py-3 text-right font-semibold tabular-nums">{m.cantidad}</td>
                 {/* Anterior */}
-                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
                   {m.cantidadAnterior}
                 </td>
                 {/* Nuevo */}
-                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
                   {m.cantidadNueva}
                 </td>
                 {/* Motivo */}
-                <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">
+                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                   {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '—'}
                 </td>
                 {/* Usuario */}
-                <td className="px-4 py-2.5 text-muted-foreground">
+                <td className="px-4 py-3 text-muted-foreground">
                   {m.userFullName ?? m.userName ?? '—'}
                 </td>
                 {/* Fecha */}
-                <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground text-xs">
+                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
                   {fmtDateTime(m.createdAt)}
                 </td>
                 {/* Nota */}
                 <td
-                  className="px-4 py-2.5 text-muted-foreground max-w-[160px] truncate"
+                  className="px-4 py-3 text-muted-foreground max-w-[160px] truncate"
                   title={m.nota ?? undefined}
                 >
                   {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '—'}
                 </td>
                 {/* Acciones */}
-                <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                <td className="px-4 py-3 text-center whitespace-nowrap">
                   <ActionBtns
                     m={m}
                     isAdmin={isAdmin}
@@ -320,22 +299,22 @@ export function MovimientosMobileCards({
   return (
     <>
       {paginated.map((m) => (
-        <div key={m.id} className="border border-border rounded-lg p-3 flex flex-col gap-1.5">
+        <div
+          key={m.id}
+          className="flex flex-col gap-1.5 rounded-xl border border-border bg-white p-3.5"
+        >
           {/* Header row */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium shrink-0',
-                  m.tipo === 'entrada'
-                    ? 'bg-success-100 text-success-700'
-                    : 'bg-destructive-100 text-destructive-700',
-                )}
+              <Badge
+                tone={m.tipo === 'entrada' ? 'success' : 'error'}
+                dot={false}
+                className="shrink-0"
               >
                 {m.tipo === 'entrada' ? '+' : '−'}
                 {m.cantidad}
-              </span>
-              <span className="text-sm font-medium text-foreground truncate">{m.supplyName}</span>
+              </Badge>
+              <span className="truncate text-md font-semibold text-foreground">{m.supplyName}</span>
             </div>
             <span className="text-xs text-muted-foreground shrink-0">
               {fmtDateTime(m.createdAt)}
@@ -360,22 +339,25 @@ export function MovimientosMobileCards({
           )}
 
           {/* Action buttons */}
-          <div className="flex gap-1.5 mt-1.5 pt-1.5 border-t border-border">
+          <div className="flex gap-1.5 mt-1.5 border-t border-muted pt-2.5">
             {/* Invertir — conditional */}
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
+                className="flex-1 max-md:min-h-10"
+                iconLeft={<Icon name="arrow-left-right" size={12} />}
                 onClick={() => onInvert(m)}
-                className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground bg-muted rounded hover:bg-border transition-colors cursor-pointer"
               >
-                <Icon name="arrow-left-right" size={12} /> Invertir
-              </button>
+                Invertir
+              </Button>
             ) : (
               <TooltipWrap
                 tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}
               >
-                <span className="flex-1 flex items-center justify-center gap-1 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
+                <span className="flex h-8 flex-1 select-none items-center justify-center gap-2 rounded-md bg-muted/50 text-sm font-semibold text-muted-foreground/30 cursor-not-allowed">
                   <Icon name="arrow-left-right" size={12} /> Invertir
                 </span>
               </TooltipWrap>
@@ -385,24 +367,28 @@ export function MovimientosMobileCards({
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
-              <button
+              <Button
+                variant="danger"
+                size="sm"
+                className="max-md:min-h-10"
                 disabled={deletingId === m.id}
                 onClick={() => onDelete(m)}
-                className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-destructive bg-destructive-100 rounded hover:bg-destructive-200 transition-colors cursor-pointer disabled:opacity-40"
                 title="Eliminar movimiento"
+                iconLeft={
+                  deletingId === m.id ? (
+                    <Icon name="loader-circle" size={12} className="animate-spin" />
+                  ) : (
+                    <Icon name="trash-2" size={12} />
+                  )
+                }
               >
-                {deletingId === m.id ? (
-                  <Icon name="loader-circle" size={12} className="animate-spin" />
-                ) : (
-                  <Icon name="trash-2" size={12} />
-                )}
                 Eliminar
-              </button>
+              </Button>
             ) : (
               <TooltipWrap
                 tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}
               >
-                <span className="flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium text-muted-foreground/30 bg-muted/50 rounded cursor-not-allowed select-none">
+                <span className="flex h-8 select-none items-center justify-center gap-2 rounded-md bg-muted/50 px-3 text-sm font-semibold text-muted-foreground/30 cursor-not-allowed">
                   <Icon name="trash-2" size={12} />
                   Eliminar
                 </span>

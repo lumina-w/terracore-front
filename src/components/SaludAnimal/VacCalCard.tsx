@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import type { CalBadge } from './utils'
 
@@ -12,56 +13,50 @@ interface VacCalCardProps {
 export function VacCalCard({ animalNombre, vacuna, badge, onClick, compact }: VacCalCardProps) {
   const s = {
     overdue: {
-      bg: 'bg-destructive-100',
-      chip: 'bg-destructive-200 text-destructive-900',
+      tone: 'bg-destructive-100 border-destructive-300 text-destructive-900',
       label: 'Vencida',
     },
-    today: { bg: 'bg-warning-100', chip: 'bg-warning-200 text-warning-foreground', label: 'Hoy' },
-    soon: { bg: 'bg-orange-50', chip: 'bg-orange-100 text-orange-700', label: 'Próxima' },
-    future: { bg: 'bg-yellow-50', chip: 'bg-yellow-200 text-yellow-800', label: 'Futura' },
+    today: {
+      tone: 'bg-warning-100 border-warning-300 text-warning-foreground',
+      label: 'Hoy',
+    },
+    soon: { tone: 'bg-accent-50 border-accent-100 text-accent-800', label: 'Próxima' },
+    future: { tone: 'bg-info-100 border-info-300 text-info-foreground', label: 'Futura' },
   }[badge]
 
   return (
     <button
+      type="button"
       onClick={(e) => {
         e.stopPropagation()
         onClick()
       }}
       className={cn(
-        'text-left w-full rounded-md border border-border hover:opacity-75 transition-opacity cursor-pointer',
-        compact ? 'px-2 py-1.5' : 'px-3 py-2.5',
-        s.bg,
+        'flex w-full cursor-pointer flex-col gap-0.5 rounded-lg border text-left transition-opacity hover:opacity-75',
+        compact ? 'px-2 py-1.5' : 'px-3 py-2',
+        s.tone,
       )}
     >
-      <div className="flex items-start justify-between gap-1.5 min-w-0">
-        <p
+      <span className="flex min-w-0 items-center justify-between gap-1.5">
+        <span
           className={cn(
-            'font-bold text-foreground leading-snug truncate flex-1 min-w-0',
-            compact ? 'text-xs' : 'text-sm',
+            'flex min-w-0 flex-1 items-center gap-1.5 font-semibold leading-snug',
+            compact ? 'text-2xs' : 'text-xs',
           )}
         >
-          {animalNombre}
-        </p>
-        {s.label && (
-          <span
-            className={cn(
-              'font-bold shrink-0 rounded-full leading-none',
-              compact ? 'text-[9px] px-1 py-0.5' : 'text-[10px] px-1.5 py-0.5',
-              s.chip,
-            )}
-          >
-            {s.label}
-          </span>
-        )}
-      </div>
-      <p
-        className={cn(
-          'text-muted-foreground truncate',
-          compact ? 'text-[10px] mt-0.5' : 'text-xs mt-0.5',
-        )}
-      >
-        {vacuna}
-      </p>
+          <Icon name="syringe" size={compact ? 11 : 14} className="shrink-0" />
+          <span className="truncate">{animalNombre}</span>
+        </span>
+        <span
+          className={cn(
+            'shrink-0 rounded-pill bg-white/70 font-bold leading-none',
+            compact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]',
+          )}
+        >
+          {s.label}
+        </span>
+      </span>
+      <span className={cn('truncate', compact ? 'text-[10px]' : 'text-2xs')}>{vacuna}</span>
     </button>
   )
 }

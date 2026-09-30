@@ -1,7 +1,11 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Notice } from '@/components/molecules/notice'
 import { updateMe } from '@/features/usuarios/usuariosService'
 import { changePassword, fetchWithAuth } from '@/services/auth'
 import { isStrongPassword, passwordChecks } from '@/lib/password'
@@ -21,14 +25,31 @@ function initialsFrom(name: string) {
   return (a + b).toUpperCase()
 }
 
-const fldCls =
-  'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed'
-const lblCls = 'text-xs font-semibold text-muted-foreground'
+const fldCls = 'h-[42px] rounded-[10px] max-md:h-12 max-md:rounded-xl'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: (id: string) => React.ReactNode
+}) {
+  const id = useId()
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className={lblCls}>{label}</label>
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <Label htmlFor={id} className="mb-0 text-muted-foreground">
+        {label}
+      </Label>
+      {children(id)}
+    </div>
+  )
+}
+
+function FooterBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 justify-end gap-2.5 border-t border-border bg-muted px-6 py-3.5 max-md:pb-[30px] [&>button]:max-md:flex-1">
       {children}
     </div>
   )
@@ -37,14 +58,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function RoleBadge({ role }: { role: string }) {
   const cls =
     role === 'Administrador'
-      ? 'bg-primary-100 text-primary-800 border-primary-200'
+      ? 'bg-primary-50 text-primary border-primary-200'
       : role === 'Operario'
         ? 'bg-accent-100 text-accent-700 border-accent-200'
         : 'bg-muted text-muted-foreground border-border'
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
+        'inline-flex items-center px-2.5 py-[3px] rounded-pill text-xs font-semibold border whitespace-nowrap',
         cls,
       )}
     >
@@ -151,7 +172,8 @@ export function ProfileModal({
 
   const tabCls = (active: boolean) =>
     cn(
-      'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors duration-[120ms] cursor-pointer whitespace-nowrap',
+      'flex h-11 -mb-px shrink-0 items-center gap-2 border-b-2 px-4 text-md font-semibold whitespace-nowrap cursor-pointer',
+      'transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
       active
         ? 'border-primary text-primary'
         : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -161,47 +183,48 @@ export function ProfileModal({
     <div className="flex items-center gap-1.5 text-xs">
       <Icon
         name={ok ? 'check' : 'x'}
-        size={13}
-        className={ok ? 'text-success-500' : 'text-muted-foreground/50'}
+        size={14}
+        className={ok ? 'text-success-foreground' : 'text-placeholder'}
       />
       <span className={ok ? 'text-success-foreground' : 'text-muted-foreground'}>{label}</span>
     </div>
   )
 
+  const planLabel = planStatus
+    ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
+    : ''
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
+      className="fixed inset-0 z-[300] flex items-center justify-center bg-primary-900/40 md:p-6"
       onClick={onClose}
     >
       <div
-        className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl max-md:pt-12 md:h-auto md:max-h-full md:max-w-[560px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-border shrink-0">
+        <div className="shrink-0 border-b border-border px-6 pt-5">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
+            <div className="flex flex-col gap-1">
+              <h2 className="m-0 text-xl font-bold tracking-[-0.01em] text-foreground">
                 Editar perfil
               </h2>
-              <p className="text-sm text-muted-foreground">
+              <p className="m-0 text-sm text-muted-foreground">
                 Actualiza tu información personal y credenciales.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer shrink-0 mt-0.5"
-            >
-              <Icon name="x" size={16} />
-            </button>
+            <IconButton aria-label="Cerrar" variant="ghost" onClick={onClose} className="size-10">
+              <Icon name="x" size={18} />
+            </IconButton>
           </div>
-          <div className="flex gap-0 mt-4 -mb-5 border-b border-border">
+          <div className="mt-3.5 flex overflow-x-auto">
             <button
               type="button"
               className={tabCls(tab === 'personal')}
               onClick={() => setTab('personal')}
             >
+              <Icon name="user" size={16} />
               Personal
             </button>
             <button
@@ -209,6 +232,7 @@ export function ProfileModal({
               className={tabCls(tab === 'empresarial')}
               onClick={() => setTab('empresarial')}
             >
+              <Icon name="building-2" size={16} />
               Empresarial
             </button>
             <button
@@ -216,6 +240,7 @@ export function ProfileModal({
               className={tabCls(tab === 'password')}
               onClick={() => setTab('password')}
             >
+              <Icon name="key-round" size={16} />
               Contraseña
             </button>
           </div>
@@ -223,56 +248,55 @@ export function ProfileModal({
 
         {/* Tab: Personal */}
         {tab === 'personal' && (
-          <div key="personal" className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up">
-            <div className="px-6 py-5 overflow-y-auto flex-1">
+          <div key="personal" className="flex flex-1 animate-tc-fade-up flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-6 py-[22px]">
               {/* Avatar card */}
-              <div className="flex items-center gap-4 mb-6">
+              <div className="mb-[22px] flex items-center gap-4">
                 <div className="shrink-0">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl.startsWith('data:') ? avatarUrl : `/media/${avatarUrl}`}
                       alt="Avatar"
-                      className="w-16 h-16 rounded-full object-cover border-2 border-border"
+                      className="size-16 rounded-pill border-2 border-border object-cover"
                     />
                   ) : (
-                    <div className="w-16 h-16 rounded-full bg-primary-600 flex items-center justify-center text-xl font-bold text-white select-none">
+                    <div className="flex size-16 items-center justify-center rounded-pill bg-primary-600 text-2xl font-bold text-white select-none">
                       {initialsFrom(profile.nombre)}
                     </div>
                   )}
                 </div>
-                <div>
-                  <p className="font-semibold text-foreground">{profile.nombre || '—'}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{profile.rol}</p>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-lg font-semibold text-foreground">
+                    {profile.nombre || '—'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{profile.rol}</span>
                   {planStatus && (
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span
                         className={cn(
-                          'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border',
-                          planStatus.is_trial && 'bg-blue-100 text-blue-700 border-blue-200',
+                          'inline-flex items-center rounded-pill border px-2 py-0.5 font-semibold',
+                          planStatus.is_trial && 'border-info-300 bg-info-100 text-info-foreground',
                           !planStatus.is_trial &&
                             planStatus.plan === 'semilla' &&
-                            'bg-success-100 text-success-foreground border-success-300',
+                            'border-success-300 bg-success-100 text-success-foreground',
                           !planStatus.is_trial &&
                             planStatus.plan === 'profesional' &&
-                            'bg-primary-100 text-primary-800 border-primary-200',
+                            'border-primary-200 bg-primary-50 text-primary',
                           !planStatus.is_trial &&
                             planStatus.plan === 'enterprise' &&
-                            'bg-orange-100 text-orange-700 border-orange-300',
+                            'border-orange-300 bg-orange-100 text-orange-700',
                         )}
                       >
-                        {planStatus.is_trial
-                          ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
-                          : planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)}
+                        {planLabel}
                       </span>
                       {planStatus.is_trial && (
-                        <span className="text-xs text-muted-foreground">· Prueba gratuita</span>
+                        <span className="text-muted-foreground">· Prueba gratuita</span>
                       )}
                       {planStatus.is_trial && planStatus.trial_ends_at && (
                         <span
                           className={cn(
-                            'text-xs',
                             planStatus.days_remaining !== null && planStatus.days_remaining <= 7
-                              ? 'text-orange-600 font-semibold'
+                              ? 'font-semibold text-orange-700'
                               : 'text-muted-foreground',
                           )}
                         >
@@ -291,8 +315,9 @@ export function ProfileModal({
                           href="https://terracoreapp.co/#precios"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-medium text-accent underline underline-offset-2 hover:no-underline"
+                          className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2 hover:no-underline"
                         >
+                          <Icon name="sparkles" size={12} />
                           Probar profesional
                         </a>
                       )}
@@ -301,52 +326,84 @@ export function ProfileModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
                 <Field label="Nombre completo">
-                  <input className={fldCls} value={profile.nombre} disabled />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      iconLeft={<Icon name="lock" size={14} />}
+                      value={profile.nombre}
+                      disabled
+                    />
+                  )}
                 </Field>
                 <Field label="Cargo">
-                  <input
-                    className={fldCls}
-                    placeholder="Capataz, Veterinario…"
-                    value={profile.position}
-                    onChange={(e) => setF('position', e.target.value)}
-                    disabled={!isAdmin}
-                  />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      placeholder="Capataz, Veterinario…"
+                      value={profile.position}
+                      onChange={(e) => setF('position', e.target.value)}
+                      disabled={!isAdmin}
+                    />
+                  )}
                 </Field>
                 <Field label="Correo electrónico">
-                  <input className={fldCls} value={profile.correo} disabled />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      iconLeft={<Icon name="lock" size={14} />}
+                      value={profile.correo}
+                      disabled
+                    />
+                  )}
                 </Field>
                 <Field label="Teléfono">
-                  <input
-                    className={fldCls}
-                    placeholder="+57 300 000 0000"
-                    value={profile.phone}
-                    onChange={(e) => setF('phone', e.target.value)}
-                    disabled={!isAdmin}
-                  />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      placeholder="+57 300 000 0000"
+                      value={profile.phone}
+                      onChange={(e) => setF('phone', e.target.value)}
+                      disabled={!isAdmin}
+                    />
+                  )}
                 </Field>
                 <Field label="Documento de identidad">
-                  <input
-                    className={fldCls}
-                    placeholder="Cédula o NIT personal"
-                    value={profile.documento}
-                    onChange={(e) => setF('documento', e.target.value)}
-                  />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      placeholder="Cédula o NIT personal"
+                      value={profile.documento}
+                      onChange={(e) => setF('documento', e.target.value)}
+                    />
+                  )}
                 </Field>
                 <Field label="Rol">
-                  <div className="h-[38px] flex items-center">
-                    <RoleBadge role={profile.rol || '—'} />
-                  </div>
+                  {() => (
+                    <div className="flex h-[42px] items-center">
+                      <RoleBadge role={profile.rol || '—'} />
+                    </div>
+                  )}
                 </Field>
               </div>
+              <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Icon name="info" size={14} />
+                Solo un administrador puede editar cargo y teléfono.
+              </p>
             </div>
-            <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>
+            <FooterBar>
+              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
                 variant="primary"
+                iconLeft={<Icon name="save" size={16} />}
                 disabled={!isDirty}
                 onClick={async () => {
                   try {
@@ -366,7 +423,7 @@ export function ProfileModal({
               >
                 Guardar cambios
               </Button>
-            </div>
+            </FooterBar>
           </div>
         )}
 
@@ -374,47 +431,59 @@ export function ProfileModal({
         {tab === 'empresarial' && (
           <div
             key="empresarial"
-            className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up"
+            className="flex flex-1 animate-tc-fade-up flex-col overflow-hidden"
           >
-            <div className="px-6 py-5 overflow-y-auto flex-1">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+            <div className="flex-1 overflow-y-auto px-6 py-[22px]">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
                 <Field label="Nombre de la finca / empresa">
-                  <input
-                    className={fldCls}
-                    placeholder="Hacienda El Encanto"
-                    value={profile.farm_name}
-                    onChange={(e) => setF('farm_name', e.target.value)}
-                    disabled={!isAdmin}
-                  />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      placeholder="Hacienda El Encanto"
+                      value={profile.farm_name}
+                      onChange={(e) => setF('farm_name', e.target.value)}
+                      disabled={!isAdmin}
+                    />
+                  )}
                 </Field>
                 <Field label="NIT">
-                  <input
-                    className={fldCls}
-                    placeholder="900.000.000-0"
-                    value={profile.nit}
-                    onChange={(e) => setF('nit', e.target.value)}
-                    disabled={!isAdmin}
-                  />
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      placeholder="900.000.000-0"
+                      value={profile.nit}
+                      onChange={(e) => setF('nit', e.target.value)}
+                      disabled={!isAdmin}
+                    />
+                  )}
                 </Field>
-                <div className="col-span-2">
-                  <Field label="Dirección empresa">
-                    <input
+                <Field label="Dirección empresa" className="md:col-span-2">
+                  {(id) => (
+                    <Input
+                      id={id}
                       className={fldCls}
                       placeholder="Calle, ciudad, departamento"
                       value={profile.company_direction}
                       onChange={(e) => setF('company_direction', e.target.value)}
                       disabled={!isAdmin}
                     />
-                  </Field>
-                </div>
+                  )}
+                </Field>
               </div>
+              <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Icon name="file-text" size={14} />
+                Estos datos aparecen en exportaciones y estados financieros.
+              </p>
             </div>
-            <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>
+            <FooterBar>
+              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
                 variant="primary"
+                iconLeft={<Icon name="save" size={16} />}
                 disabled={!isDirty}
                 onClick={async () => {
                   try {
@@ -434,79 +503,91 @@ export function ProfileModal({
               >
                 Guardar cambios
               </Button>
-            </div>
+            </FooterBar>
           </div>
         )}
 
         {/* Tab: Contraseña */}
         {tab === 'password' && (
-          <div key="password" className="flex flex-col flex-1 overflow-hidden animate-tc-fade-up">
-            <div className="px-6 py-5 overflow-y-auto flex-1 space-y-3.5">
+          <div key="password" className="flex flex-1 animate-tc-fade-up flex-col overflow-hidden">
+            <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto px-6 py-[22px]">
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Icon name={showPw ? 'eye-off' : 'eye'} size={14} />
                   {showPw ? 'Ocultar' : 'Mostrar'} contraseñas
                 </button>
               </div>
               <Field label="Contraseña actual">
-                <input
-                  className={fldCls}
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={pw.current}
-                  onChange={(e) => setPwF('current', e.target.value)}
-                />
-              </Field>
-              <Field label="Nueva contraseña">
-                <input
-                  className={fldCls}
-                  type={showPw ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={pw.next}
-                  onChange={(e) => setPwF('next', e.target.value)}
-                />
-              </Field>
-              <Field label="Confirmar nueva contraseña">
-                <div className="flex flex-col gap-1">
-                  <input
-                    className={cn(
-                      fldCls,
-                      pw.confirm.length > 0 && !pwMatch && 'border-destructive',
-                    )}
+                {(id) => (
+                  <Input
+                    id={id}
+                    className={fldCls}
                     type={showPw ? 'text' : 'password'}
                     placeholder="••••••••"
-                    value={pw.confirm}
-                    onChange={(e) => setPwF('confirm', e.target.value)}
+                    value={pw.current}
+                    onChange={(e) => setPwF('current', e.target.value)}
                   />
-                  {pw.confirm.length > 0 && !pwMatch && (
-                    <span className="text-xs text-destructive-700">
-                      Las contraseñas no coinciden.
-                    </span>
-                  )}
-                </div>
+                )}
               </Field>
-              <div className="bg-muted rounded-lg px-4 py-3 mt-1">
-                <p className="text-xs font-semibold text-muted-foreground mb-2.5">
+              <Field label="Nueva contraseña">
+                {(id) => (
+                  <Input
+                    id={id}
+                    className={fldCls}
+                    type={showPw ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    value={pw.next}
+                    onChange={(e) => setPwF('next', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Confirmar nueva contraseña">
+                {(id) => (
+                  <>
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      invalid={pw.confirm.length > 0 && !pwMatch}
+                      type={showPw ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={pw.confirm}
+                      onChange={(e) => setPwF('confirm', e.target.value)}
+                    />
+                    {pw.confirm.length > 0 && !pwMatch && (
+                      <span className="text-xs font-medium text-destructive-900">
+                        Las contraseñas no coinciden.
+                      </span>
+                    )}
+                  </>
+                )}
+              </Field>
+              <div className="rounded-xl bg-muted px-4 py-3">
+                <p className="mb-2.5 text-xs font-semibold text-muted-foreground">
                   Tu contraseña debe tener:
                 </p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 min-[400px]:grid-cols-2">
                   {passwordChecks(pw.next).map(({ rule, ok }) => (
                     <React.Fragment key={rule.key}>{reqItem(ok, rule.label)}</React.Fragment>
                   ))}
                 </div>
               </div>
-              {pwError && <p className="text-xs text-destructive-700">{pwError}</p>}
+              {pwError && (
+                <Notice tone="error" icon={<Icon name="circle-alert" size={16} />}>
+                  {pwError}
+                </Notice>
+              )}
             </div>
-            <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-              <Button variant="secondary" onClick={onClose}>
+            <FooterBar>
+              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
                 variant="primary"
+                iconLeft={<Icon name="key-round" size={16} />}
                 disabled={!pwValid}
                 onClick={async () => {
                   if (!pwValid) return
@@ -522,7 +603,7 @@ export function ProfileModal({
               >
                 Actualizar contraseña
               </Button>
-            </div>
+            </FooterBar>
           </div>
         )}
       </div>

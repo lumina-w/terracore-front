@@ -1,3 +1,4 @@
+import { SectionCard } from '@/components/molecules/section-card'
 import { useEffect, useState } from 'react'
 import { useFinanceStatements } from '@/hooks/useFinance'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
@@ -8,7 +9,6 @@ import {
   EmptyState,
   Field,
   NotComputedRow,
-  SectionCard,
   SelectNative,
   StateMessage,
 } from './ui'
@@ -48,7 +48,7 @@ function StatementDetail({
         title="Resultado del período"
         subtitle={`Generado el ${fmtDate(statement.generatedAt)}${statement.isClosed ? ' · Período cerrado' : ''}`}
       >
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-muted">
           <AmountRow label="Ingresos" value={fmtMoney(statement.revenueTotal)} />
           <AmountRow label="Gastos" value={fmtMoney(statement.expensesTotal)} />
           <AmountRow
@@ -62,7 +62,7 @@ function StatementDetail({
 
       {ingresos.length > 0 && (
         <SectionCard title="Ingresos por tipo de producto">
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-muted">
             {ingresos.map(([tipo, valor]) => (
               <AmountRow key={tipo} label={productLabel(tipo)} value={fmtMoney(valor)} />
             ))}
@@ -76,7 +76,7 @@ function StatementDetail({
             {`Este período se generó con el plan ${PLAN_NAMES[statement.planLevel] ?? statement.planLevel}: solo incluye el detalle de gastos que ese plan calculaba.`}
           </CardNote>
         )}
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-muted">
           <AmountRow label="Salud animal" value={fmtMoney(statement.healthExpenses)} />
           {statement.supplyExpenses !== null && (
             <AmountRow label="Insumos (compras)" value={fmtMoney(statement.supplyExpenses)} />
@@ -105,7 +105,7 @@ function StatementDetail({
       </SectionCard>
 
       <SectionCard title="Patrimonio al cierre del período">
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-muted">
           <AmountRow label="Valor inventario insumos" value={fmtMoney(statement.inventoryValue)} />
           <AmountRow label="Valor herramientas" value={fmtMoney(statement.toolsValue)} />
           <AmountRow label="Valor del hato" value={fmtMoney(statement.livestockValue)} />

@@ -5,12 +5,11 @@ import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
   [
-    'inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap select-none',
+    'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap select-none',
     'cursor-pointer transition-[background-color,border-color,color,box-shadow,scale] duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
     'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
     'disabled:opacity-45 disabled:cursor-not-allowed',
     'active:scale-[0.97] active:translate-y-px',
-    'enabled:hover:scale-[1.02]',
   ].join(' '),
   {
     variants: {
@@ -23,9 +22,10 @@ const buttonVariants = cva(
           'bg-white text-destructive-900 border border-destructive-300 enabled:hover:bg-destructive-100',
       },
       size: {
-        sm: 'h-7 px-[10px] text-xs rounded-sm',
-        md: 'h-9 px-[14px] text-sm rounded-sm',
-        lg: 'h-11 px-[18px] text-md rounded-md',
+        sm: 'h-8 px-3 text-sm rounded-md',
+        md: 'h-10 px-4 text-md rounded-lg max-md:min-h-12',
+        lg: 'h-[46px] px-5 text-base rounded-lg max-md:min-h-12',
+        fab: 'h-13 px-5 text-base rounded-[16px] shadow-fab',
       },
     },
     defaultVariants: { variant: 'primary', size: 'md' },

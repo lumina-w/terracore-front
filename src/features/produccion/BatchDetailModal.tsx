@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import type { LoteProd } from './types'
 import { fmtCOP } from './numbers'
 
@@ -14,50 +14,29 @@ function fmtDateLong(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-function Accordion({
-  title,
-  defaultOpen,
+function DataTile({
+  label,
+  icon,
   children,
 }: {
-  title: string
-  defaultOpen?: boolean
+  label: string
+  icon: string
   children: React.ReactNode
 }) {
-  const [open, setOpen] = useState(defaultOpen ?? false)
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-muted text-left hover:bg-border/60 transition-colors duration-[120ms] cursor-pointer"
-      >
-        <span className="text-sm font-semibold text-foreground">{title}</span>
-        <Icon
-          name="chevron-down"
-          size={15}
-          className={cn(
-            'text-muted-foreground transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="px-4 py-3 border-t border-border">{children}</div>
-        </div>
-      </div>
+    <div className="flex flex-col gap-1 rounded-xl bg-background px-3.5 py-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon name={icon} size={14} />
+        {label}
+      </span>
+      <span className="text-md font-bold text-foreground break-words">{children}</span>
     </div>
   )
 }
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-2 text-sm py-1.5 border-b border-border last:border-0">
+    <div className="flex gap-2 text-sm py-2.5 border-b border-muted last:border-0">
       <span className="text-muted-foreground w-36 shrink-0">{label}</span>
       <span className="text-foreground font-medium flex-1">{value}</span>
     </div>
@@ -103,18 +82,18 @@ export function BatchDetailModal({
   if (!isOpen) return null
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-end bg-primary-900/40 md:block" onClick={onClose}>
       <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+        role="dialog"
+        aria-label={`Detalle del lote ${batch.id || batch.producto}`}
+        className="bg-card shadow-xl w-full max-h-[88vh] rounded-t-3xl md:rounded-2xl md:fixed md:top-3 md:right-3 md:bottom-3 md:w-[460px] md:max-h-none flex flex-col overflow-hidden animate-tc-fade-up"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border-strong md:hidden" />
         {/* Header */}
-        <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-success-100 flex items-center justify-center shrink-0">
+            <div className="size-10 rounded-lg bg-success-100 flex items-center justify-center shrink-0">
               <Icon
                 name="layers"
                 size={20}
@@ -123,7 +102,7 @@ export function BatchDetailModal({
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
+              <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-[0.06em] font-mono">
                 {batch.id || 'Sin código aún'}
               </p>
               <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
@@ -131,145 +110,132 @@ export function BatchDetailModal({
               </h2>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
-          >
+          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
             <Icon name="x" size={16} />
-          </button>
+          </IconButton>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 px-5 py-4 flex flex-col gap-3">
-          <Accordion title="Información Básica" defaultOpen>
-            {/* Lote es read-only (generado por backend) */}
-            <InfoRow
-              label="Lote"
-              value={
-                batch.id ? (
-                  <span className="font-mono text-muted-foreground">{batch.id}</span>
-                ) : (
-                  muted('Pendiente de sincronizar')
-                )
-              }
-            />
-            <InfoRow
-              label="Sede"
-              value={
-                batch.facility
-                  ? (resolveFacility?.(batch.facility) ?? muted('Sede no disponible'))
-                  : muted('Sin sede asignada')
-              }
-            />
-            <InfoRow label="Fecha" value={fmtDateLong(batch.fecha)} />
-            <InfoRow label="Producto" value={batch.producto} />
+        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <DataTile label="Cantidad" icon="package">
+              <span className="text-lg font-bold tabular-nums">{batch.cantidad}</span>{' '}
+              <span className="text-sm font-normal text-muted-foreground">{batch.unidad}</span>
+            </DataTile>
+            <DataTile label="Horas de trabajo" icon="clock">
+              {batch.horas != null ? `${batch.horas} h` : '—'}
+            </DataTile>
+            <DataTile label="Responsable" icon="user">
+              {resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '—'}
+            </DataTile>
             {batch.crop && (
-              <InfoRow
-                label="Cultivo"
-                value={resolveCrop?.(batch.crop) ?? muted('Cultivo no visible en esta sede')}
-              />
+              <DataTile label="Cultivo de origen" icon="sprout">
+                {resolveCrop?.(batch.crop) ?? muted('Cultivo no visible en esta sede')}
+              </DataTile>
             )}
-            <InfoRow
-              label="Cantidad"
-              value={
-                <span>
-                  {batch.cantidad}{' '}
-                  <span className="text-muted-foreground font-normal">{batch.unidad}</span>
-                </span>
-              }
-            />
-            <InfoRow
-              label="Responsable"
-              value={resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '—'}
-            />
-            <InfoRow
-              label="Horas trabajadas"
-              value={batch.horas != null ? `${batch.horas} h` : '—'}
-            />
-            <InfoRow
-              label="Costo de producción"
-              value={batch.costo != null ? fmtCOP(batch.costo) : muted('Sin registrar')}
-            />
-            <InfoRow
-              label="Precio de venta"
-              value={
-                batch.sale_price != null ? (
-                  <span>
-                    {fmtCOP(batch.sale_price)}{' '}
-                    <span className="text-muted-foreground font-normal">por {batch.unidad}</span>
-                  </span>
-                ) : (
-                  muted('Sin registrar')
-                )
-              }
-            />
-            <InfoRow
-              label="Notas"
-              value={
-                batch.notas ? (
-                  <span className="whitespace-pre-wrap">{batch.notas}</span>
-                ) : (
-                  <span className="text-muted-foreground italic font-normal">Sin notas.</span>
-                )
-              }
-            />
-          </Accordion>
+          </div>
 
-          <Accordion
-            title={`Insumos Usados${batch.suppliesUsed.length > 0 ? ` (${batch.suppliesUsed.length})` : ''}`}
-            defaultOpen
-          >
+          <section className="flex flex-col gap-2">
+            <h3 className="tc-eyebrow">Información básica</h3>
+            <div className="rounded-xl border border-border px-3.5">
+              {/* Lote es read-only (generado por backend) */}
+              <InfoRow
+                label="Lote"
+                value={
+                  batch.id ? (
+                    <span className="font-mono text-muted-foreground">{batch.id}</span>
+                  ) : (
+                    muted('Pendiente de sincronizar')
+                  )
+                }
+              />
+              <InfoRow
+                label="Sede"
+                value={
+                  batch.facility
+                    ? (resolveFacility?.(batch.facility) ?? muted('Sede no disponible'))
+                    : muted('Sin sede asignada')
+                }
+              />
+              <InfoRow label="Fecha" value={fmtDateLong(batch.fecha)} />
+              <InfoRow label="Producto" value={batch.producto} />
+              <InfoRow
+                label="Costo de producción"
+                value={batch.costo != null ? fmtCOP(batch.costo) : muted('Sin registrar')}
+              />
+              <InfoRow
+                label="Precio de venta"
+                value={
+                  batch.sale_price != null ? (
+                    <span>
+                      {fmtCOP(batch.sale_price)}{' '}
+                      <span className="text-muted-foreground font-normal">por {batch.unidad}</span>
+                    </span>
+                  ) : (
+                    muted('Sin registrar')
+                  )
+                }
+              />
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="tc-eyebrow">
+              {`Insumos usados${batch.suppliesUsed.length > 0 ? ` (${batch.suppliesUsed.length})` : ''}`}
+            </h3>
             {batch.suppliesUsed.length === 0 ? (
               <p className="text-sm text-muted-foreground italic">Sin insumos registrados.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="text-left text-muted-foreground font-medium pb-2 pr-3">
-                      Nombre
-                    </th>
-                    <th className="text-right text-muted-foreground font-medium pb-2 pr-3">
-                      Cantidad
-                    </th>
-                    <th className="text-left text-muted-foreground font-medium pb-2">Unidad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {batch.suppliesUsed.map((s, i) => (
-                    <tr key={i} className="border-b border-border/50 last:border-0">
-                      <td className="py-1.5 pr-3 text-foreground">{s.name}</td>
-                      <td className="py-1.5 pr-3 text-right text-foreground font-medium">
-                        {s.quantity}
-                      </td>
-                      <td className="py-1.5 text-muted-foreground">{s.unit}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="rounded-xl border border-border">
+                {batch.suppliesUsed.map((s, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 border-b border-muted px-3.5 py-3 last:border-0"
+                  >
+                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-md bg-info-100 text-info-foreground">
+                      <Icon name="package" size={15} />
+                    </span>
+                    <span className="flex-1 text-sm font-semibold text-foreground">{s.name}</span>
+                    <span className="text-sm font-bold text-warning-foreground tabular-nums">
+                      {s.quantity} {s.unit}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
-          </Accordion>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="tc-eyebrow">Notas</h3>
+            <p className="rounded-xl bg-background px-3.5 py-3 text-sm leading-[1.55] text-foreground">
+              {batch.notas ? (
+                <span className="whitespace-pre-wrap">{batch.notas}</span>
+              ) : (
+                muted('Sin notas.')
+              )}
+            </p>
+          </section>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
-          {onEdit && (
-            <Button
-              variant="secondary"
-              iconLeft={<Icon name="pencil" size={14} />}
-              onClick={() => onEdit(batch)}
-            >
-              Editar
-            </Button>
-          )}
+        <div className="px-5 py-4 border-t border-border shrink-0 flex items-center gap-2 max-md:pb-6">
           {onDelete && (
             <Button
               variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
+              iconLeft={<Icon name="trash-2" size={16} />}
               onClick={() => onDelete(batch._uuid)}
             >
               Eliminar
+            </Button>
+          )}
+          {onEdit && (
+            <Button
+              variant="primary"
+              className="flex-1"
+              iconLeft={<Icon name="pencil" size={16} />}
+              onClick={() => onEdit(batch)}
+            >
+              Editar lote
             </Button>
           )}
         </div>

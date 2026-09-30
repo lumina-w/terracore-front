@@ -1,5 +1,7 @@
+import { SectionCard } from '@/components/molecules/section-card'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
@@ -11,7 +13,6 @@ import {
   Field,
   ModalShell,
   RowActions,
-  SectionCard,
   StateMessage,
   inputCls,
   tdCls,
@@ -181,6 +182,7 @@ export function SuppliersTab() {
   return (
     <>
       <SectionCard
+        className="overflow-hidden"
         title="Proveedores"
         subtitle="Contactos con los que se registran las compras"
         action={
@@ -211,25 +213,18 @@ export function SuppliersTab() {
                   <th className={cn(thCls, 'text-right')} />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-muted">
                 {suppliers.map((s) => (
-                  <tr key={s.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
+                  <tr key={s.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={cn(tdCls, 'font-medium')}>{s.name}</td>
                     <td className={tdCls}>{s.nit || '—'}</td>
                     <td className={tdCls}>{s.contactName || '—'}</td>
                     <td className={tdCls}>{s.phone || '—'}</td>
                     <td className={tdCls}>{s.email || '—'}</td>
                     <td className={tdCls}>
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                          s.isActive
-                            ? 'bg-success-100 text-success-foreground'
-                            : 'bg-muted text-muted-foreground',
-                        )}
-                      >
+                      <Badge tone={s.isActive ? 'success' : 'neutral'}>
                         {s.isActive ? 'Activo' : 'Inactivo'}
-                      </span>
+                      </Badge>
                     </td>
                     <td className={tdCls}>
                       <RowActions

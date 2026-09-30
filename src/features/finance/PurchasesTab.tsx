@@ -1,6 +1,8 @@
+import { SectionCard } from '@/components/molecules/section-card'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
+import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
@@ -16,7 +18,6 @@ import {
   Field,
   ModalShell,
   RowActions,
-  SectionCard,
   SelectNative,
   StateMessage,
   inputCls,
@@ -32,11 +33,11 @@ const STATUS_LABELS: Record<PurchaseStatus, string> = {
   cancelada: 'Cancelada',
 }
 
-const STATUS_STYLES: Record<PurchaseStatus, string> = {
-  pendiente: 'bg-muted text-muted-foreground',
-  recibida: 'bg-primary-50 text-primary',
-  pagada: 'bg-success-100 text-success-foreground',
-  cancelada: 'bg-destructive-100 text-destructive-900',
+const STATUS_TONES: Record<PurchaseStatus, BadgeProps['tone']> = {
+  pendiente: 'neutral',
+  recibida: 'info',
+  pagada: 'success',
+  cancelada: 'error',
 }
 
 const EMPTY_ITEM: PurchaseItem = {
@@ -342,6 +343,7 @@ export function PurchasesTab() {
   return (
     <>
       <SectionCard
+        className="overflow-hidden"
         title="Compras"
         subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
         action={
@@ -380,9 +382,9 @@ export function PurchasesTab() {
                   <th className={cn(thCls, 'text-right')} />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-muted">
                 {purchases.map((p) => (
-                  <tr key={p.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
+                  <tr key={p.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>{p.supplierName || '—'}</td>
                     <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '—'}</td>
@@ -393,14 +395,7 @@ export function PurchasesTab() {
                       {fmtMoney(p.totalAmount)}
                     </td>
                     <td className={tdCls}>
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                          STATUS_STYLES[p.status],
-                        )}
-                      >
-                        {STATUS_LABELS[p.status]}
-                      </span>
+                      <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
                     </td>
                     <td className={tdCls}>
                       <RowActions
