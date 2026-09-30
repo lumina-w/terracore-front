@@ -28,21 +28,26 @@ job calls `lumina-w/agents`' `shared-ci-vite-react.yml`, its checks report as
 `ci / Lint, build & test` and `ci / Docker build (frontend)`, plus a new
 `ci / gate` (green only when both of the above are); branch protection's
 required checks list must use these names, not the bare ones from before
-this moved to `agents`. `cd-staging.yml`
-re-runs the same four scripts as a gate, then builds the image, scans it with
-Trivy (fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
+this moved to `agents`. `cd-staging.yml` re-runs the same four scripts as a
+gate (`lint-build-test`), then its `docker-publish` job calls `lumina-w/agents`'
+`shared-cd-docker-publish.yml`, which builds the image, scans it with Trivy
+(fails on any fixable CRITICAL) and only then pushes it to GHCR tagged
 `stg-<full commit sha>`, on every push to `stg`. `cd-production.yml` does the
 same, tagged `main-<full commit sha>`, on every push to `main`. Each image gets
 exactly one tag, no floating `staging`/`latest`/short-sha tags. `cd-staging.yml`'s
-publish job runs in the `staging` GitHub Environment, so its `VITE_*` build-args
-and `TERRACORE_BACK_DISPATCH_TOKEN` resolve through that environment's own
-secrets. `cd-production.yml`'s publish job does **not** declare an
-`environment: production` pin: the `production` Environment has a protection
-rule that rejects the job outright (fails in 0s, no runner assigned) — unlike
-`staging`, which works fine pinned. Its secrets already come from the
-repo-level ones regardless of any environment pin, so the pin only cost an
-outage. Don't re-add it without first fixing or confirming that rule in
-Settings → Environments → production.
+`docker-publish` job sets `environment: staging` on the caller job itself, not
+just the reusable workflow's `with: environment` input: that is what makes the
+`VITE_*` build-args and `TERRACORE_BACK_DISPATCH_TOKEN`, read in that job's own
+`secrets:` mapping before being handed to the reusable workflow, resolve
+through that environment's own secrets, same as before this moved to the
+reusable workflow. `cd-production.yml`'s `docker-publish` job does **not** set
+`environment: production` (neither on the caller job nor the `with:
+environment` input): the `production` Environment has a protection rule that
+rejects the job outright (fails in 0s, no runner assigned), unlike `staging`,
+which works fine pinned. Its secrets already come from the repo-level ones
+regardless of any environment pin, so the pin only cost an outage. Don't
+re-add it without first fixing or confirming that rule in Settings →
+Environments → production.
 
 ## CI runner: ephemeral `[self-hosted, build, lumina-w]`
 
