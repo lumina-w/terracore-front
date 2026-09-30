@@ -29,7 +29,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
       }
       onSuccess()
     } catch {
-      setError('Error de conexión. Intentá de nuevo.')
+      setError('Error de conexión. Intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -51,7 +51,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
           </button>
         </div>
         <p className="text-sm text-muted-foreground mb-4">
-          Ingresá el código de licencia que recibiste después del pago.
+          Ingresa el código de licencia que recibiste después del pago.
         </p>
         <input
           value={code}

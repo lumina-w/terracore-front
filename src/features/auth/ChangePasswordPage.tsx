@@ -138,7 +138,7 @@ export function ChangePasswordPage() {
               </label>
               <Input
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Repetí la contraseña"
+                placeholder="Repite la contraseña"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"

@@ -9,7 +9,7 @@ export const EXPORT_PLAN_BLOCKED_MSG =
   'Exportar datos no está disponible en tu plan. Mejora a Profesional.'
 
 /** Shown when the blocked user is a Colaborador, whose way out is an admin. */
-export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitás permiso del administrador para exportar datos.'
+export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitas permiso del administrador para exportar datos.'
 
 /**
  * Both rules used to answer with the role message, which reads as a lie to an

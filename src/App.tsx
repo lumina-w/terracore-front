@@ -91,7 +91,7 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
         <div className="space-y-1.5">
           <p className="text-xl font-semibold text-foreground">Sin conexión</p>
           <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-            Necesitás conectarte a internet la primera vez para configurar TerraCore en este
+            Necesitas conectarte a internet la primera vez para configurar TerraCore en este
             dispositivo.
           </p>
         </div>

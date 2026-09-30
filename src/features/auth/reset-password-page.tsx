@@ -63,7 +63,7 @@ export function ResetPasswordPage() {
           <img src="/logo.png" alt="TerraCore" className="h-10 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-foreground mb-1">Nueva contraseña</h1>
           <p className="text-sm text-muted-foreground">
-            Ingresá tu nueva contraseña para TerraCore.
+            Ingresa tu nueva contraseña para TerraCore.
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export function ResetPasswordPage() {
               </label>
               <Input
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Repetí la contraseña"
+                placeholder="Repite la contraseña"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
