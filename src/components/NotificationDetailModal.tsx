@@ -3,6 +3,7 @@ import { X, ExternalLink, Clock, Loader2, Check, XCircle, Trash2 } from 'lucide-
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
+import { ApiError, throwApiError } from '@/lib/apiError'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
@@ -322,10 +323,15 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  // Why the live detail could not be read, when the server refused it (403).
+  const [detailError, setDetailError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchWithAuth(`/api/v1/notifications/${initial.id}/`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (!r.ok) await throwApiError(r)
+        return r.json()
+      })
       .then((data) => {
         if (data) {
           // merge: keep initial fields, overlay fresh metadata
@@ -339,7 +345,15 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           }))
         }
       })
-      .catch(() => {})
+      .catch((e) => {
+        // The detail of a tool notification reads the live row, which a plan
+        // without Herramientas cannot open (403 `module_not_available`). The
+        // list, mark-as-read and delete stay open, so the modal keeps what it
+        // was given and says why the rest is missing, in the words of the
+        // server. Any other failure keeps the modal as it always was: without
+        // the extra detail and without a notice.
+        if (e instanceof ApiError && e.status === 403) setDetailError(e.message)
+      })
       .finally(() => setLoading(false))
   }, [initial.id])
 
@@ -406,6 +420,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
 
   const MODULE_LABEL: Record<string, string> = {
     animales: 'Animales',
+    cultivos: 'Cultivos',
     insumos: 'Insumos',
     herramientas: 'Herramientas',
     produccion: 'Producción',
@@ -416,6 +431,12 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
       const mod = meta.module as string | undefined
       const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
       return label ? `${label} exportado` : 'CSV exportado'
+    }
+    if (notif.type === 'csv_import_request') {
+      const mod = meta.module as string | undefined
+      const label = mod ? (MODULE_LABEL[mod] ?? mod) : null
+      const done = getNotificationTitle(notif.type, notif.titulo)
+      return label ? `${done}: ${label}` : done
     }
     return getNotificationTitle(notif.type, notif.titulo)
   }
@@ -455,6 +476,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
             )}
             <button
               onClick={onClose}
+              aria-label="Cerrar"
               className="w-7 h-7 rounded-md flex items-center justify-center
                          text-muted-foreground hover:bg-muted hover:text-foreground
                          transition-colors cursor-pointer"
@@ -577,6 +599,17 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
             </div>
           )}
 
+          {/* ── The server refused the live detail (plan): say why, keep the rest ── */}
+          {detailError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 space-y-1"
+            >
+              <p className="text-xs font-semibold text-foreground">No se pudo cargar el detalle</p>
+              <p className="text-xs text-muted-foreground">{detailError}</p>
+            </div>
+          )}
+
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (
             <div className="space-y-3">
@@ -603,7 +636,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           )}
 
           {/* ── SNAPSHOT: estado del registro ── */}
-          {hasDetail && (
+          {hasDetail && !detailError && (
             <div className="space-y-3">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
                 {isUpdate ? 'Estado actual del registro' : 'Detalles'}
@@ -622,7 +655,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
             </div>
           )}
 
-          {!hasDetail && !loading && !isUpdate && (
+          {!hasDetail && !loading && !isUpdate && !detailError && (
             <p className="text-xs text-muted-foreground italic">
               Sin detalles adicionales para esta notificación.
             </p>

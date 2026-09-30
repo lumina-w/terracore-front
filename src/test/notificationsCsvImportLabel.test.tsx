@@ -25,45 +25,83 @@ vi.mock('@/services/auth', () => ({ fetchWithAuth }))
 
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 
+interface ListedNotification {
+  id: string
+  type: string
+  titulo: string
+  message: string
+  read: boolean
+  created_at: string
+  actor: string
+  metadata: Record<string, unknown>
+}
+
 // What notifications/views.py builds for an import of 12 animals.
-const importNotification = {
+const importNotification: ListedNotification = {
   id: 'n-import',
   type: 'csv_import_request',
-  titulo: 'Importación CSV: Animales',
-  message: 'Ana importó 12 registros en Animales',
+  titulo: 'Importación CSV: animales',
+  message: 'Ana importó 12 registros en animales',
   read: false,
   created_at: '2026-09-29T15:00:00Z',
   actor: 'Ana',
   metadata: { action: 'importacion', module: 'animales', row_count: 12 },
 }
 
-describe('NotificationsPage: csv_import_request', () => {
-  beforeEach(() => {
-    fetchWithAuth.mockReset()
-    fetchWithAuth.mockImplementation((url: string, opts?: RequestInit) => {
-      if (url === '/api/v1/notifications/?global=true') {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ results: [importNotification] }),
-        } as Response)
-      }
-      if (url === '/api/v1/notifications/n-import/' && !opts) {
-        return Promise.resolve({ ok: true, json: async () => importNotification } as Response)
-      }
-      if (url === '/api/v1/notifications/n-import/' && opts?.method === 'PATCH') {
-        return Promise.resolve({ ok: true, json: async () => ({}) } as Response)
-      }
-      return Promise.resolve({ ok: false, status: 404 } as Response)
-    })
+/** Opens a notification of the list and returns once the modal shows it. */
+async function open(notification: ListedNotification) {
+  fetchWithAuth.mockImplementation((url: string, opts?: RequestInit) => {
+    if (url === '/api/v1/notifications/?global=true') {
+      return Promise.resolve({ ok: true, json: async () => ({ results: [notification] }) })
+    }
+    if (url === `/api/v1/notifications/${notification.id}/` && !opts) {
+      return Promise.resolve({ ok: true, json: async () => notification })
+    }
+    if (url === `/api/v1/notifications/${notification.id}/` && opts?.method === 'PATCH') {
+      return Promise.resolve({ ok: true, json: async () => ({}) })
+    }
+    return Promise.resolve({ ok: false, status: 404 })
   })
+  const user = userEvent.setup()
+  render(<NotificationsPage />)
+  await user.click(await screen.findByText(notification.message))
+}
+
+describe('NotificationsPage: csv_import_request', () => {
+  beforeEach(() => fetchWithAuth.mockReset())
 
   it('titles an import that already happened as done, not as a request', async () => {
-    const user = userEvent.setup()
-    render(<NotificationsPage />)
+    await open(importNotification)
 
-    await user.click(await screen.findByText('Ana importó 12 registros en Animales'))
+    expect(await screen.findByText('Importación CSV realizada: Animales')).toBeInTheDocument()
+    expect(screen.queryByText(/Solicitud de importación/)).not.toBeInTheDocument()
+  })
+
+  it('names the module the way an export does, also for cultivos', async () => {
+    await open({
+      ...importNotification,
+      message: 'Ana importó 3 registros en cultivos',
+      metadata: { action: 'importacion', module: 'cultivos', row_count: 3 },
+    })
+
+    expect(await screen.findByText('Importación CSV realizada: Cultivos')).toBeInTheDocument()
+  })
+
+  it('keeps the plain title when the notification does not say the module', async () => {
+    await open({ ...importNotification, metadata: {} })
 
     expect(await screen.findByText('Importación CSV realizada')).toBeInTheDocument()
-    expect(screen.queryByText(/Solicitud de importación/)).not.toBeInTheDocument()
+  })
+
+  it('titles the export of cultivos with its name, not the raw key', async () => {
+    await open({
+      ...importNotification,
+      id: 'n-export',
+      type: 'csv_export_completado',
+      message: 'Ana exportó 8 filas de cultivos',
+      metadata: { action: 'exportacion', module: 'cultivos', row_count: 8 },
+    })
+
+    expect(await screen.findByText('Cultivos exportado')).toBeInTheDocument()
   })
 })
