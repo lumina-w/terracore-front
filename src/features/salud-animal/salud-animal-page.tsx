@@ -13,7 +13,7 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useInsumos } from '@/hooks/useInsumos'
-import { adjustStock, StockReason } from '@/features/insumos/insumosService'
+import { StockReason } from '@/features/insumos/insumosService'
 import {
   supplyDecreasedOf,
   vaccineDoseDiscount,
@@ -3148,7 +3148,7 @@ function SaludContent() {
   useEffect(() => {
     loadAnimales('')
   }, [loadAnimales])
-  const { insumos, refetch: refetchInsumos } = useInsumos()
+  const { insumos, adjust: adjustSupply } = useInsumos()
   const animales: AnimalSimple[] = animalesRaw.map((a) => ({
     _uuid: a._uuid,
     id: a.id,
@@ -3335,40 +3335,57 @@ function SaludContent() {
                   onCancel={() => setModal(null)}
                   onSave={async (r) => {
                     if (modal.kind === 'new') {
+                      let result: Awaited<ReturnType<typeof create>>
                       try {
-                        const result = await create(r)
-                        setCalSyncKey((k) => k + 1)
-                        // The POST already discounted `supply_used` by `quantity_used`
-                        // and left the stock movement: calling decrease-stock here
-                        // discounted it a second time.
-                        const decreased = supplyDecreasedOf(result.success ? result.data : null)
-                        // A different discount, on purpose: the `Vacuna` insumo named
-                        // like the vaccine, by the applied dose. The backend only moves
-                        // `supply_used` (a Medicamento) by `quantity_used`, on the REST
-                        // create and on the /sync/ push alike, and never touches this
-                        // one, so it stays here. It is online only: offline the record
-                        // is queued but this call cannot be.
-                        const doseDiscount = vaccineDoseDiscount(r, insumos)
-                        if (doseDiscount) {
-                          await adjustStock(
+                        result = await create(r)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                        return
+                      }
+                      // From here the record exists, on the server or in the
+                      // outbox: the modal closes whatever the dose discount does,
+                      // or saving again would register the vaccination twice.
+                      setCalSyncKey((k) => k + 1)
+                      // The POST already discounted `supply_used` by `quantity_used`
+                      // and left the stock movement: calling decrease-stock here
+                      // discounted it a second time.
+                      const decreased = supplyDecreasedOf(result.success ? result.data : null)
+                      // A different discount, on purpose: the `Vacuna` insumo named
+                      // like the vaccine, by the applied dose. The backend only moves
+                      // `supply_used` (a Medicamento) by `quantity_used`, on the REST
+                      // create and on the /sync/ push alike, and never touches this
+                      // one, so it stays here. `adjustSupply` sends it to
+                      // decrease-stock online and, without connection, queues it in
+                      // the outbox as a relative adjustment that travels with the
+                      // record on the next push.
+                      const doseDiscount = vaccineDoseDiscount(r, insumos)
+                      let doseError: string | null = null
+                      if (doseDiscount) {
+                        try {
+                          await adjustSupply(
                             doseDiscount.uuid,
                             'salida',
                             doseDiscount.cantidad,
                             '',
                             StockReason.VACUNA_REGISTRADA,
                           )
+                        } catch (e) {
+                          doseError = e instanceof Error ? e.message : String(e)
                         }
-                        await refetchInsumos()
-                        setModal(null)
+                      }
+                      setModal(null)
+                      const animalName = animalById(r.animalId, animales).nombre
+                      if (doseError) {
                         showToast(
-                          vaccineCreatedMessage(
-                            animalById(r.animalId, animales).nombre,
-                            decreased,
-                            insumos,
-                          ),
+                          `Vacunación de ${animalName} registrada, pero la dosis no se descontó de ${r.vacuna} (${doseError}). Ajusta el stock en Insumos.`,
+                          'error',
                         )
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                      } else if (result.offline) {
+                        showToast(
+                          `Vacunación de ${animalName} guardada sin conexión. Se enviará al reconectar.`,
+                        )
+                      } else {
+                        showToast(vaccineCreatedMessage(animalName, decreased, insumos))
                       }
                     } else {
                       try {
