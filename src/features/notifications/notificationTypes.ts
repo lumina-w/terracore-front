@@ -16,6 +16,11 @@
  * `csv_import_rejected`, `welcome`); they stay mapped because they are valid
  * choices of the column, so a row or a future emitter would not fall to the
  * generic fallback.
+ *
+ * `csv_import_request` is not a request: `POST /notifications/log-csv/` writes
+ * it (action `importacion`) once an import has already been done, so its label
+ * says the import was made. Nothing in the backend asks anyone to approve an
+ * import.
  */
 
 export type NotificationPriority = 'critical' | 'operational' | 'info'
@@ -99,7 +104,7 @@ export const TYPE_TITLE: Record<string, string> = {
   dosis_completada: 'Dosis aplicada',
   vacuna_hoy: 'Vacuna programada para mañana',
   vacuna_vencida: 'Vacuna vencida',
-  csv_import_request: 'Solicitud de importación CSV',
+  csv_import_request: 'Importación CSV realizada',
   csv_import_approved: 'Importación CSV aprobada',
   csv_import_rejected: 'Importación CSV rechazada',
   export_request_pending: 'Solicitud de exportación pendiente',
