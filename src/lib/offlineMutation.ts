@@ -1,9 +1,9 @@
 import { addToOutbox } from './outbox'
-import { db } from './db'
+import { db, type SyncModelKey } from './db'
 import { throwApiError } from './apiError'
 import { applyServerAnswer } from './sync'
 
-type Model = 'animals' | 'supplies' | 'tools' | 'production_batches' | 'vaccine_records'
+type Model = SyncModelKey
 
 interface MutationOptions {
   model: Model

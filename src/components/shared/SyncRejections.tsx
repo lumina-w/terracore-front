@@ -13,6 +13,12 @@ const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   tools: 'Herramientas',
   production_batches: 'Producción',
   vaccine_records: 'Salud animal',
+  crops: 'Cultivos',
+  facilities: 'Sedes',
+  suppliers: 'Proveedores',
+  purchases: 'Compras',
+  losses: 'Pérdidas',
+  action: 'Acción',
 }
 
 const OPERATION_LABELS: Record<NonNullable<SyncRejection['operation']>, string> = {
@@ -60,7 +66,7 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
           <li key={r.id} className="flex items-start gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-2xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                {MODEL_LABELS[r.model] ?? r.model}
+                {r.module ?? MODEL_LABELS[r.model] ?? r.model}
                 {r.operation ? ` · ${OPERATION_LABELS[r.operation]}` : ''}
               </p>
               <p className="truncate text-sm font-medium text-foreground">{label}</p>

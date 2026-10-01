@@ -4,8 +4,11 @@ import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
-import { logCsvActivity } from '@/services/csvActivity'
+import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
@@ -24,6 +27,7 @@ import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Label } from '@/components/ui/label'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -34,7 +38,6 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { sanitizeDecimalTyping } from '@/features/herramientas/numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import type { Facility } from '@/features/facilities/types'
 
@@ -485,7 +488,7 @@ function ImportCSVModal({
 
   return (
     <ModalFrame
-      icon={<Icon name="upload" size={18} />}
+      icon={<Icon name="arrow-down" size={18} />}
       title="Importar herramientas desde CSV"
       subtitle={
         <>
@@ -509,7 +512,7 @@ function ImportCSVModal({
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="upload" size={15} />}
+              iconLeft={<Icon name="arrow-down" size={15} />}
               disabled={importing}
               onClick={handleImport}
             >
@@ -543,7 +546,7 @@ function ImportCSVModal({
               : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
           )}
         >
-          <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+          <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
           <p className="mb-0.5 text-md font-semibold">Arrastra tu CSV aquí</p>
           <p className="text-sm text-muted-foreground">
             o <span className="font-semibold text-accent">selecciona un archivo</span> desde tu
@@ -751,25 +754,21 @@ function HerramientaForm({
           />
         </InputGroup>
         <InputGroup label="Costo de adquisición (COP)" required>
-          <Input
+          <NumberInput
             className={MOBILE_FIELD}
             prefix="$"
-            type="text"
-            inputMode="decimal"
             placeholder="Ej. 800000 o 800000,50"
             value={d.purchase_cost}
-            onChange={(e) => set('purchase_cost', sanitizeDecimalTyping(e.target.value))}
+            onValueChange={(nv) => set('purchase_cost', nv)}
           />
         </InputGroup>
         <InputGroup label="Costo último mant. (COP)" required>
-          <Input
+          <NumberInput
             className={MOBILE_FIELD}
             prefix="$"
-            type="text"
-            inputMode="decimal"
             placeholder="Ej. 50000 o 50000,50"
             value={d.maintenance_cost}
-            onChange={(e) => set('maintenance_cost', sanitizeDecimalTyping(e.target.value))}
+            onValueChange={(nv) => set('maintenance_cost', nv)}
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5 md:col-span-2">
@@ -805,7 +804,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 function HerramientasContent() {
   const { facilities, facilityId } = useActiveFacility()
   const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -994,63 +993,51 @@ function HerramientasContent() {
           <div className="flex flex-wrap items-center gap-2">
             <ScopeBadge />
             {canImport && canImportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="upload" size={15} />}
-                onClick={() => guard(() => setModal({ kind: 'import' }))}
-              >
-                Importar CSV
-              </Button>
+              <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
             )}
-            {canExportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="download" size={15} />}
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    } finally {
-                      setExportBusy(false)
-                    }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: an admin auto-approving their own request
-                  // skipped the backend's actual approval gate (audit 2.13
-                  // follow-up).
+            <ExportButton
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (isBlocked) {
+                  setBlockModal(true)
+                  return
+                }
+                if (isReadOnly) {
+                  setPastDueModal(true)
+                  return
+                }
+                if (!canExport) {
+                  showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                  return
+                }
+                const doExport = async () => {
                   setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('herramientas')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
+                  try {
+                    triggerDownload(
+                      `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+                      toCSV(filtered),
+                    )
+                    showToast(`Exportadas ${filtered.length} filas a CSV`)
+                    logCsvActivity('exportacion', 'herramientas', filtered.length)
+                  } finally {
+                    setExportBusy(false)
                   }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              >
-                Exportar CSV
-              </Button>
-            )}
+                }
+                // Same request/check/consume flow for every role, admin
+                // included: an admin auto-approving their own request
+                // skipped the backend's actual approval gate (audit 2.13
+                // follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('herramientas')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
+                  return
+                }
+                await doExport()
+                if (id) consumeExportApproval(id)
+              }}
+            />
             {canWrite && (
               <Button
                 variant="primary"
@@ -1136,26 +1123,22 @@ function HerramientasContent() {
             </div>
             <div className="flex items-center gap-2">
               <span className="whitespace-nowrap text-sm text-muted-foreground">Costo adq.:</span>
-              <Input
+              <NumberInput
                 className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                type="text"
-                inputMode="decimal"
                 placeholder="Mín"
                 value={costoMin}
-                onChange={(e) => {
-                  setCostoMin(sanitizeDecimalTyping(e.target.value))
+                onValueChange={(nv) => {
+                  setCostoMin(nv)
                   setPage(1)
                 }}
               />
               <span className="text-xs text-muted-foreground">—</span>
-              <Input
+              <NumberInput
                 className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                type="text"
-                inputMode="decimal"
                 placeholder="Máx"
                 value={costoMax}
-                onChange={(e) => {
-                  setCostoMax(sanitizeDecimalTyping(e.target.value))
+                onValueChange={(nv) => {
+                  setCostoMax(nv)
                   setPage(1)
                 }}
               />
@@ -1417,6 +1400,7 @@ function HerramientasContent() {
             try {
               const result = await importHerramientas(rows, facilityId)
               setModal(null)
+              await syncAfterImport()
               refetch()
               if (result.errors.length > 0) {
                 showToast(
@@ -1428,7 +1412,7 @@ function HerramientasContent() {
                   `${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`,
                 )
               }
-              logCsvActivity('importacion', 'herramientas', result.created)
+              logCsvImport('herramientas', result)
             } catch (e) {
               showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
             }

@@ -7,7 +7,7 @@ export const ADMIN_ONLY_MSG = 'Esta sección es solo para administradores.'
 
 /**
  * Same shape as PlanRoute and OperationRoute, for the third reason a screen can
- * be off: the role. The sidebar already hides these entries from anyone who is
+ * be off: the role. The menus already hide these entries from anyone who is
  * not an admin and the backend trims what a non-admin could read, so this only
  * stops the address bar from opening a screen the menu never offered.
  *

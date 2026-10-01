@@ -142,7 +142,7 @@ describe('Insumos: the "Cantidad" range filter keeps decimals', () => {
     await userEvent.click(screen.getByLabelText('Filtrar Cantidad'))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '10,5')
-    expect(min).toHaveValue('10.5')
+    expect(min).toHaveValue('10,5')
     await userEvent.click(screen.getByText('Listo'))
 
     expect(screen.queryAllByRole('button', { name: 'Bajo el corte' })).toHaveLength(0)
@@ -173,7 +173,7 @@ describe('Herramientas: the "Costo adq." range filter keeps decimals', () => {
 
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '100,5')
-    expect(min).toHaveValue('100.5')
+    expect(min).toHaveValue('100,5')
 
     expect(screen.queryAllByText('Bajo el corte')).toHaveLength(0)
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)

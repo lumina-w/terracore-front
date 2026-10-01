@@ -12,14 +12,15 @@ En desarrollo, Vite hace proxy de `/api/*` → `http://127.0.0.1:8000` (ver `vit
 
 JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no marcó "recordarme"):
 
-| Key | Contenido |
-|-----|-----------|
-| `tc_access` | JWT de corta duración |
-| `tc_refresh` | Token de refresh |
+| Key          | Contenido             |
+| ------------ | --------------------- |
+| `tc_access`  | JWT de corta duración |
+| `tc_refresh` | Token de refresh      |
 
 ### Flujo de refresh automático
 
 `fetchWithAuth()` en `src/services/auth.ts`:
+
 1. Llama al endpoint con `Authorization: Bearer <tc_access>`
 2. Si la respuesta es `401`, intenta renovar con `/auth/refresh/`
 3. Si el refresh tiene éxito → reintenta la llamada original
@@ -46,23 +47,23 @@ la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se pue
 
 ## Funciones principales en `src/services/auth.ts`
 
-| Función | Qué hace |
-|---------|---------|
-| `getAuthHeader()` | Retorna `{ Authorization: "Bearer <token>" }` o `{}` |
-| `fetchWithAuth(url, init?)` | `fetch` con Bearer token + refresh automático en 401 + aviso de `tenant_inactive` |
-| `fetchAllPages<T>(url)` | Recorre un listado paginado con `fetchWithAuth` y devuelve todas las filas |
-| `refreshAccessToken()` | Canjea el refresh token por un par nuevo; `true` si lo logró |
-| `saveTokens(access, refresh, remember?)` | Persiste tokens en localStorage o sessionStorage |
-| `clearTokens()` | Elimina tokens de ambos storages |
-| `getStoredToken()` | Lee `tc_access` de localStorage o sessionStorage |
-| `loginUser(email, password)` | POST `/auth/login/` |
-| `registerUser(...)` | POST `/auth/register/` |
-| `confirmEmail(email, code)` | POST `/auth/confirm-email/` |
-| `forgotPasswordUser(email)` | POST `/auth/forgot-password/` |
-| `resetPassword(token, newPassword)` | POST `/auth/reset-password/` |
-| `changePassword(oldPw, newPw)` | POST `/auth/users/me/change-password/` |
+| Función                                  | Qué hace                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `getAuthHeader()`                        | Retorna `{ Authorization: "Bearer <token>" }` o `{}`                                           |
+| `fetchWithAuth(url, init?)`              | `fetch` con Bearer token + refresh automático en 401 + aviso de `tenant_inactive`              |
+| `fetchAllPages<T>(url)`                  | Recorre un listado paginado con `fetchWithAuth` y devuelve todas las filas                     |
+| `refreshAccessToken()`                   | Canjea el refresh token por un par nuevo; `true` si lo logró                                   |
+| `saveTokens(access, refresh, remember?)` | Persiste tokens en localStorage o sessionStorage                                               |
+| `clearTokens()`                          | Elimina tokens de ambos storages                                                               |
+| `getStoredToken()`                       | Lee `tc_access` de localStorage o sessionStorage                                               |
+| `loginUser(email, password)`             | POST `/auth/login/`                                                                            |
+| `registerUser(...)`                      | POST `/auth/register/`                                                                         |
+| `confirmEmail(email, code)`              | POST `/auth/confirm-email/`                                                                    |
+| `forgotPasswordUser(email)`              | POST `/auth/forgot-password/`                                                                  |
+| `resetPassword(token, newPassword)`      | POST `/auth/reset-password/`                                                                   |
+| `changePassword(oldPw, newPw)`           | POST `/auth/users/me/change-password/`                                                         |
 | `activateLicenseWithToken(access, code)` | POST `/billing/activate/` con un access token que aún no está guardado (onboarding con Google) |
-| `logoutUser()` | POST `/auth/logout/` con el refresh token + limpia tokens y la base offline |
+| `logoutUser()`                           | POST `/auth/logout/` con el refresh token + limpia tokens y la base offline                    |
 
 Dos precisiones que ya no son función suelta:
 
@@ -124,10 +125,12 @@ un proveedor se contrata a nivel de empresa y se le compra desde cualquier sede,
 comprueba en el backend que su `get_queryset` filtra por `facility`: si lo ignora,
 devolverá todas las sedes y ese es el caso peligroso, porque parece haber funcionado.
 
-Las listas offline (animales, insumos, herramientas, producción) no pasan por aquí:
-se pintan desde Dexie y recortan las filas con `scopedToFacility()`. El detalle está en
-la sección "Active facility" de `CLAUDE.md`. Cultivos sí pasa por `withFacility()`,
-porque es el único módulo de inventario que lee del API en vez de Dexie.
+Las listas offline (animales, insumos, herramientas, producción, cultivos y los registros
+de finanzas: compras y pérdidas) no pasan por aquí: se pintan desde Dexie y recortan las
+filas con `scopedToFacility()`. El detalle está en la sección "Active facility" de
+`CLAUDE.md`. `withFacility()` queda para lo que todavía se lee del API: el resumen y la
+rentabilidad de finanzas cuando hay conexión (sin ella se calculan desde Dexie, ver
+"Offline" en `docs/ARCHITECTURE.md`).
 
 ## Tipo de operación
 
@@ -192,13 +195,13 @@ function toBackend(animal: AnimalForm): Partial<BackendAnimal> {
 
 ## Manejo de errores
 
-| Status | Comportamiento |
-|--------|---------------|
-| `401` | `fetchWithAuth` intenta refresh; si falla → `/ingresar` |
-| `403` | El componente muestra mensaje de acceso denegado |
-| `4xx` | El hook captura el error y lo expone en `error` state |
-| `5xx` | Mismo que 4xx; mensaje genérico al usuario |
-| red caída | `catch` en `fetchWithAuth`; `AuthError` con status `0` |
+| Status    | Comportamiento                                          |
+| --------- | ------------------------------------------------------- |
+| `401`     | `fetchWithAuth` intenta refresh; si falla → `/ingresar` |
+| `403`     | El componente muestra mensaje de acceso denegado        |
+| `4xx`     | El hook captura el error y lo expone en `error` state   |
+| `5xx`     | Mismo que 4xx; mensaje genérico al usuario              |
+| red caída | `catch` en `fetchWithAuth`; `AuthError` con status `0`  |
 
 ## Hooks de estado (patrón CRUD)
 

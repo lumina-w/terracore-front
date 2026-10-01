@@ -94,9 +94,9 @@ describe('useModuleAccess', () => {
     expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(false)
   })
 
-  it('csvExport: optimistic while the status is still loading', () => {
+  it('csvExport: closed while the plan is unknown, it is a plan feature', () => {
     vi.mocked(useTenantStatus).mockReturnValue(null)
-    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(true)
+    expect(renderHook(() => useModuleAccess()).result.current.csvExport).toBe(false)
   })
 
   it('test_module_access_semilla: base modules always true', () => {
@@ -145,12 +145,17 @@ describe('useModuleAccess', () => {
     expect(result.current.tools).toBe(false)
   })
 
-  it('allows all when status is null (loading)', () => {
+  it('plan unknown (loading, or offline with nothing saved): the plan modules stay closed', () => {
     vi.mocked(useTenantStatus).mockReturnValue(null)
     const { result } = renderHook(() => useModuleAccess())
-    expect(result.current.tools).toBe(true)
+    // Herramientas is sold from Profesional: guessing "open" showed it to a
+    // Semilla tenant that opened the app without a connection.
+    expect(result.current.tools).toBe(false)
+    expect(result.current.planKnown).toBe(false)
     expect(result.current.finance).toBe(true)
     expect(result.current.facilities).toBe(true)
+    expect(result.current.animals).toBe(true)
+    expect(result.current.crops).toBe(true)
   })
 
   it('TRIAL plan: tools=false', () => {

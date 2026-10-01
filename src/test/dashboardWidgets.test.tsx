@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
+vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
@@ -11,7 +13,9 @@ vi.mock('@/services/auth', () => ({
 
 import { useAuth } from '@/context/auth-context'
 import { useFacilities } from '@/hooks/useFacilities'
-import { fetchAllPages, fetchWithAuth } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { resetFakeDb, type FakeDb } from './fakeDexie'
 import { FacilityProvider } from '@/context/facility-context'
 import { FacilitySelector } from '@/components/layout/FacilitySelector'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
@@ -32,12 +36,14 @@ const NORTH: Facility = {
 const SOUTH: Facility = { ...NORTH, id: 'f-south', name: 'Finca Sur', type: 'pen' }
 
 const STORAGE_KEY = 'tc_active_facility'
+const fake = db as unknown as FakeDb
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return <FacilityProvider>{children}</FacilityProvider>
 }
 
 beforeEach(() => {
+  resetFakeDb(fake)
   vi.mocked(useAuth).mockReturnValue({
     token: 'tok',
     login: vi.fn(),
@@ -62,46 +68,59 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+function supply(id: string, facility: string | null, category: string, quantity: string) {
+  return { id, name: id, category, quantity, facility, deleted_at: null }
+}
+
+function batch(id: string, facility: string | null, date: string) {
+  return {
+    id,
+    batch_code: id,
+    date,
+    product_type: 'leche',
+    quantity: '10',
+    unit: 'L',
+    supplies_used: [{ name: 'Sal', quantity: 3, unit: 'kg' }],
+    facility,
+    deleted_at: null,
+  }
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+
 describe('SuppliesBarChart', () => {
-  beforeEach(() => {
-    vi.mocked(fetchWithAuth).mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ categories: ['concentrado'], data: [12] }),
-    } as Response)
-    vi.mocked(fetchAllPages).mockResolvedValue([])
-  })
+  // The chart reads Dexie, like every other figure of the panel: no request,
+  // so it keeps working offline and counts what was done offline.
+  it('sums the stock per category of every facility when none is active', async () => {
+    await fake.supplies.put(supply('a', NORTH.id, 'alimento', '12'))
+    await fake.supplies.put(supply('b', SOUTH.id, 'alimento', '8'))
+    await fake.supplies.put(supply('c', null, 'vacuna', '3'))
 
-  it('asks for the consolidated stats and batches when no facility is active', async () => {
     render(<SuppliesBarChart />, { wrapper })
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe('/api/v1/inventory/supplies/stats/')
-    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
-    expect(vi.mocked(fetchAllPages).mock.calls[0][0] as string).toMatch(
-      /^\/api\/v1\/production\/batches\/\?date__gte=.+&date__lte=.+$/,
-    )
+
+    expect(await screen.findByText('Todos los lotes')).toBeInTheDocument()
+    expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 
-  it('appends the active facility to both the stats and the batches request', async () => {
+  it('offers the batches of the facility on screen only', async () => {
+    await fake.supplies.put(supply('a', NORTH.id, 'alimento', '12'))
+    await fake.production_batches.put(batch('LOTE-N', NORTH.id, today()))
+    await fake.production_batches.put(batch('LOTE-S', SOUTH.id, today()))
     localStorage.setItem(STORAGE_KEY, NORTH.id)
+
     render(<SuppliesBarChart />, { wrapper })
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe(
-      '/api/v1/inventory/supplies/stats/?facility=f-north',
-    )
-    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
-    expect(vi.mocked(fetchAllPages).mock.calls[0][0] as string).toMatch(/facility=f-north$/)
+    await screen.findByText('Todos los lotes')
+    await act(async () => {
+      await userEvent.click(screen.getByText('Todos los lotes'))
+    })
+
+    expect(await screen.findByText(/^LOTE-N/)).toBeInTheDocument()
+    expect(screen.queryByText(/^LOTE-S/)).toBeNull()
   })
 
-  it('fetches every page of batches instead of only the first', async () => {
-    render(<SuppliesBarChart />, { wrapper })
-    await waitFor(() => expect(fetchAllPages).toHaveBeenCalled())
-    // fetchAllPages, not fetchWithAuth, is what walks `next` until exhausted;
-    // asserting the batches url went through it is what pins this down.
-    expect(vi.mocked(fetchAllPages)).toHaveBeenCalledTimes(1)
-  })
-
-  it('re-fetches both sources when the active facility changes', async () => {
+  it('follows the facility picker: switching it cuts the batches without a request', async () => {
+    await fake.production_batches.put(batch('LOTE-N', NORTH.id, today()))
+    await fake.production_batches.put(batch('LOTE-S', SOUTH.id, today()))
     render(
       <>
         <FacilitySelector />
@@ -109,19 +128,32 @@ describe('SuppliesBarChart', () => {
       </>,
       { wrapper },
     )
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1))
-    expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe('/api/v1/inventory/supplies/stats/')
+    await screen.findByText('Todos los lotes')
 
     await act(async () => {
-      await userEvent.selectOptions(screen.getByLabelText('Sede activa'), NORTH.id)
+      await userEvent.selectOptions(screen.getByLabelText('Sede activa'), SOUTH.id)
+    })
+    await act(async () => {
+      await userEvent.click(screen.getByText('Todos los lotes'))
     })
 
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(fetchWithAuth).mock.calls[1][0]).toBe(
-      '/api/v1/inventory/supplies/stats/?facility=f-north',
-    )
-    expect(vi.mocked(fetchAllPages)).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(fetchAllPages).mock.calls[1][0] as string).toMatch(/facility=f-north$/)
+    await waitFor(() => expect(screen.getByText(/^LOTE-S/)).toBeInTheDocument())
+    expect(screen.queryByText(/^LOTE-N/)).toBeNull()
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+
+  it('updates by itself when a row changes, offline included', async () => {
+    render(<SuppliesBarChart />, { wrapper })
+    await screen.findByText('Todos los lotes')
+
+    await act(async () => {
+      await fake.production_batches.put(batch('LOTE-NUEVO', null, today()))
+    })
+    await act(async () => {
+      await userEvent.click(screen.getByText('Todos los lotes'))
+    })
+
+    expect(await screen.findByText(/^LOTE-NUEVO/)).toBeInTheDocument()
   })
 })
 

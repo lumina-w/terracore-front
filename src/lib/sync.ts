@@ -1,17 +1,32 @@
-import { db, type OutboxEntry, type SyncRejection } from './db'
+import { db, type OutboxEntry, type SyncModelKey, type SyncRejection } from './db'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
+import { processPendingActions } from './pendingActions'
+import { nextPlanOf, PLAN_DISPLAY_NAME } from './plan'
+import { readStatusCache } from './statusCache'
 import { getStoredToken } from '@/services/auth'
 
 type FetchFn = (url: string, options?: RequestInit) => Promise<Response>
 
+/**
+ * Every model `/sync/` carries, in the order they are pushed. A record goes
+ * after what it points at: facilities first (everything can live in one), then
+ * crops and suppliers, the inventory and animals, and last what refers to
+ * those (purchases, losses). The server applies the batch in its own order,
+ * which is the same.
+ */
 export const SYNC_MODELS = [
+  'facilities',
+  'crops',
+  'suppliers',
   'animals',
   'supplies',
   'tools',
   'production_batches',
   'vaccine_records',
-] as const
+  'purchases',
+  'losses',
+] as const satisfies readonly SyncModelKey[]
 export type SyncModel = (typeof SYNC_MODELS)[number]
 
 interface SyncRecord extends Record<string, unknown> {
@@ -33,6 +48,8 @@ export type SyncPage = { server_timestamp?: string } & Partial<Record<SyncModel,
 interface RejectedRecord {
   model?: string
   id: string
+  /** Stable code of a refusal that has one (today `plan_limit_reached`). */
+  code?: string
   detail?: string
   errors?: Record<string, unknown>
   /** The server's copy, or null when the record does not exist there for you. */
@@ -49,15 +66,11 @@ interface PushResponse {
   accepted?: string[] | Record<string, string[]>
   conflicts?: SyncRecord[] | Record<string, SyncRecord[]>
   rejected?: RejectedRecord[]
+  /** What the server changed in a creation it accepted (a crop code that was taken). */
+  reconciled?: { model?: string; id: string; record?: SyncRecord | null }[]
 }
 
-interface PullCounts {
-  animals: number
-  supplies: number
-  tools: number
-  production_batches: number
-  vaccine_records: number
-}
+type PullCounts = Record<SyncModel, number>
 
 /** Pages a single pull may take before giving up: 500 rows each, per model. */
 const MAX_PAGES = 1000
@@ -274,13 +287,7 @@ export async function pullFromServer(
   const meta = await db.sync_meta.get('global')
   const lastSync = full ? null : (meta?.last_sync ?? null)
   const now = new Date().toISOString()
-  const counts: PullCounts = {
-    animals: 0,
-    supplies: 0,
-    tools: 0,
-    production_batches: 0,
-    vaccine_records: 0,
-  }
+  const counts = Object.fromEntries(SYNC_MODELS.map((m) => [m, 0])) as PullCounts
   // Every id a full pull brings, deleted or not: what the user may still see.
   const seen =
     lastSync === null
@@ -719,8 +726,12 @@ function textOf(value: unknown): string | null {
 function recordLabel(...sources: (Record<string, unknown> | null | undefined)[]): string | null {
   for (const source of sources) {
     if (!source) continue
-    const name = textOf(source.name) ?? textOf(source.vaccine_name)
-    const code = textOf(source.code) ?? textOf(source.batch_code)
+    const name =
+      textOf(source.name) ??
+      textOf(source.vaccine_name) ??
+      textOf(source.variety) ??
+      textOf(source.description)
+    const code = textOf(source.code) ?? textOf(source.batch_code) ?? textOf(source.invoice_number)
     if (name && code) return `${name} (${code})`
     if (name || code) return name ?? code
   }
@@ -736,12 +747,40 @@ function recordLabel(...sources: (Record<string, unknown> | null | undefined)[])
  * objects whose own `detail` already says it.
  */
 function rejectionMessage(item: RejectedRecord): string {
+  // A refusal with a stable code carries its context in `errors` (resource,
+  // limit, next_plan...): the message is `detail`, not the first of those.
+  if (item.code && textOf(item.detail)) return textOf(item.detail)!
   for (const value of Object.values(item.errors ?? {})) {
     const messages = Array.isArray(value) ? value : [value]
     const found = messages.map(textOf).find((m) => m !== null)
     if (found) return found
   }
   return textOf(item.detail) ?? 'El servidor rechazó este cambio.'
+}
+
+/**
+ * A facility created offline can exceed the cap of the plan, which only the
+ * server counts. Its refusal reads like the "Mejorar a X" modal the online
+ * create opens: the server's text plus the way out for the plan last known.
+ */
+function withUpgradeHint(
+  model: SyncModel,
+  operation: string | null,
+  message: string,
+  item: RejectedRecord,
+): string {
+  if (model !== 'facilities' || operation !== 'create') return message
+  const isCap =
+    item.code === 'plan_limit_reached' || /plan|l[ií]mite|m[aá]ximo|sedes/i.test(message)
+  if (!isCap) return message
+  // The server says which plan is next; without it, the plan this device knew.
+  const served = item.errors?.next_plan
+  const next =
+    typeof served === 'string' && served
+      ? served.toUpperCase()
+      : nextPlanOf(readStatusCache<{ plan?: string }>()?.plan)
+  const name = next ? PLAN_DISPLAY_NAME[next] : null
+  return name ? `${message} Mejorar a ${name} para tener más sedes.` : message
 }
 
 /**
@@ -762,7 +801,12 @@ async function recordRejection(
     record_id: item.id,
     operation: entry?.model === model ? entry.operation : null,
     label: recordLabel(sentState, item.record),
-    message: rejectionMessage(item),
+    message: withUpgradeHint(
+      model,
+      entry?.model === model ? entry.operation : null,
+      rejectionMessage(item),
+      item,
+    ),
     rejected_at: new Date().toISOString(),
   }
   await db.sync_rejections.put(rejection)
@@ -856,6 +900,18 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     })
   }
 
+  // Reconciled: the server accepted a creation but changed a field (a crop
+  // code another device had taken). Its copy replaces the row, unless the user
+  // edited the record again while the push was in flight (that edit stays queued).
+  for (const item of response.reconciled ?? []) {
+    const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
+    if (!model || !item.record) continue
+    const entry = entryOf.get(item.id)
+    const current = entry?.id !== undefined ? await db.outbox.get(entry.id) : undefined
+    if (current && entry && current.created_at !== entry.created_at) continue
+    await applyServerCopy(model, item.record, syncNow)
+  }
+
   // Conflicts: the server's copy wins over what was sent. Whatever was queued
   // for the record while the push was in flight is newer than that copy and
   // stays queued on top of it (`keepInFlightChange`).
@@ -916,21 +972,37 @@ type SyncSuccess = {
   pulled: PullCounts
   /** Rows dropped because the user can no longer see them (`dropOutOfScope`). */
   removed: number
+  /** Deferred REST actions sent and refused in this run (`lib/pendingActions.ts`). */
+  actions?: { sent: number; rejected: number; remaining: number }
 }
 type SyncFailure = { success: false; error: string }
 
 /**
- * Push, then pull. A read-only account cannot push, but it still pulls: its
- * outbox waits and the data on screen keeps up with the server. The pull asks
- * for everything once a day, or when something asked for it
- * (`requestFullPull`), and then drops what the user can no longer see.
+ * Push, then the deferred actions, then pull. A read-only account cannot push,
+ * but it still pulls: its outbox waits and the data on screen keeps up with the
+ * server. The pull asks for everything once a day, or when something asked for
+ * it (`requestFullPull`), and then drops what the user can no longer see.
+ *
+ * `sendAction` is how the queue of deferred REST actions reaches the network
+ * (`fetchLive`: no offline fallback, so a failed replay stays queued). Without
+ * it the queue is not touched, which is what a caller that only wants the
+ * records (the import that syncs right after) does. The actions go after the
+ * push, so what they point at (a facility created offline) already exists, and
+ * before the pull, so what comes back already counts them.
  */
-export async function syncAll(fetch: FetchFn): Promise<SyncSuccess | SyncFailure> {
+export async function syncAll(
+  fetch: FetchFn,
+  { sendAction }: { sendAction?: FetchFn } = {},
+): Promise<SyncSuccess | SyncFailure> {
   try {
     await claimLocalData(ownerFromToken(getStoredToken()))
     const pushResult = await pushToServer(fetch)
+    let actions: SyncSuccess['actions']
+    if (sendAction) {
+      actions = await processPendingActions(sendAction)
+    }
     const pullResult = await pullFromServer(fetch, { full: await fullPullDue() })
-    return { success: true, ...pushResult, ...pullResult }
+    return { success: true, ...pushResult, ...pullResult, ...(actions ? { actions } : {}) }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[TerraCore] sync failed:', message)

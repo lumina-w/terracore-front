@@ -1,6 +1,6 @@
 import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { showsAnimals, showsCrops } from '@/lib/operation'
-import { useTenantStatus } from './useTenantStatus'
+import { useTenantStatus, type TenantStatus } from './useTenantStatus'
 
 export type ModuleAccess = {
   animals: boolean
@@ -14,11 +14,26 @@ export type ModuleAccess = {
   facilities: boolean
   csvImport: boolean
   csvExport: boolean
+  /** False while the plan is unknown; `PlanRoute` does not redirect on a guess. */
+  planKnown?: boolean
 }
 
-export function useModuleAccess(): ModuleAccess {
-  const status = useTenantStatus()
-
+/**
+ * What each plan and operation type unlocks, in one place: the route guards
+ * (`useModuleAccess`) and the bottom menu (`AppLayout`) both call it, so they
+ * cannot disagree.
+ *
+ * `status === null` means the plan is not known yet (first load, or a cold
+ * start offline with nothing saved). The operation-type modules stay visible so
+ * a slow request does not blank the menu, but the two things the plan sells,
+ * Herramientas and CSV export, stay closed: showing them to a Semilla tenant
+ * that is offline is exactly the bug this guards against. The last known plan
+ * is read from `lib/statusCache.ts`, so this only happens before the very
+ * first successful status request.
+ */
+export function computeModuleAccess(
+  status: Pick<TenantStatus, 'plan' | 'operation_type' | 'tools_enabled'> | null,
+): ModuleAccess {
   if (status === null) {
     return {
       animals: true,
@@ -27,11 +42,12 @@ export function useModuleAccess(): ModuleAccess {
       healthAnimals: true,
       production: true,
       dashboard: true,
-      tools: true,
+      tools: false,
       finance: true,
       facilities: true,
       csvImport: true,
-      csvExport: true,
+      csvExport: false,
+      planKnown: false,
     }
   }
 
@@ -39,8 +55,8 @@ export function useModuleAccess(): ModuleAccess {
 
   // Access follows the plan being tried, never the trial itself: a trial of
   // Profesional gets what Profesional sells, and a trial of Semilla is short of
-  // Tools and Facilities because Semilla does not include them. This mirrors how
-  // Finanzas already resolves its tabs, from `plan_level` alone.
+  // Tools because Semilla does not include them. This mirrors how Finanzas
+  // already resolves its tabs, from `plan_level` alone.
   return {
     // What the tenant produces, a separate axis from the plan: an agrícola
     // tenant loses Animales at any plan level, and Salud Animal goes with it,
@@ -52,7 +68,12 @@ export function useModuleAccess(): ModuleAccess {
     supplies: true,
     production: true,
     dashboard: true,
-    tools: isProfOrEnterprise,
+    // Herramientas is sold from Profesional up: the backend answers 403
+    // `module_not_available` on /inventory/tools/ for Semilla
+    // (`IsProfessionalOrEnterprise` in core/permissions.py).
+    // The server says it in `tools_enabled`; a status saved before that field
+    // existed falls back to the plan.
+    tools: typeof status.tools_enabled === 'boolean' ? status.tools_enabled : isProfOrEnterprise,
     // Finance and CSV import are open to every plan. CSV import is gated by
     // role in the backend (IsAdminRole on the import actions). Finance is not:
     // every role reads it, writing needs operator or admin, and the payload is
@@ -66,11 +87,15 @@ export function useModuleAccess(): ModuleAccess {
     csvExport: isProfOrEnterprise,
     // Sedes has no plan gate on the backend (`back/facilities/views.py`):
     // Semilla is entitled to 1 facility, Profesional to 5, Enterprise to no
-    // cap. The module stays open at every plan; `FACILITY_LIMIT` in
-    // `lib/plan.ts` is what actually varies, on the "Nueva sede" button.
+    // cap. The module stays open at every plan; `limits.facilities` of
+    // /billing/status/ is what actually varies, on the "Nueva sede" button.
     facilities: true,
     csvImport: true,
   }
+}
+
+export function useModuleAccess(): ModuleAccess {
+  return computeModuleAccess(useTenantStatus())
 }
 
 export default useModuleAccess

@@ -1,3 +1,5 @@
+import { db } from '@/lib/db'
+import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -198,7 +200,13 @@ export type ImportRowError = { row: number; fields: Record<string, string[]> }
  * unlike some other imports.
  */
 export type ImportResult =
-  | { status: 'SUCCESS'; created: number; message: string }
+  | {
+      status: 'SUCCESS'
+      created: number
+      message: string
+      /** The backend already wrote the activity entry of this import. */
+      activity_logged?: boolean
+    }
   | {
       status: 'VALIDATION_FAILED'
       total_rows: number
@@ -209,6 +217,55 @@ export type ImportResult =
     }
 
 export async function importVacunas(records: VacunaImportRow[]): Promise<ImportResult> {
+  return importWithFallback(
+    () => importVacunasOnline(records),
+    () => importVacunasOffline(records),
+  )
+}
+
+/**
+ * Offline the animal of each row (a code in the CSV) is resolved in Dexie and
+ * every row is saved like a manual record; a code that is not on this device
+ * comes back as a row error, the same shape the server uses.
+ */
+async function importVacunasOffline(records: VacunaImportRow[]): Promise<ImportResult> {
+  const animals = (await db.animals.toArray()) as unknown as { id: string; code: string }[]
+  const byCode = new Map(animals.map((a) => [String(a.code).toLowerCase(), a.id]))
+  const errors: ImportRowError[] = []
+  const payloads: Record<string, unknown>[] = []
+  records.forEach((r, i) => {
+    const animal = byCode.get(
+      String(r.animal_code ?? '')
+        .trim()
+        .toLowerCase(),
+    )
+    if (!animal) {
+      errors.push({ row: i + 1, fields: { animal_code: ['No existe un animal con este código.'] } })
+      return
+    }
+    const { animal_code: _code, ...rest } = r
+    payloads.push({ ...rest, animal })
+  })
+  if (errors.length > 0) {
+    return {
+      status: 'VALIDATION_FAILED',
+      total_rows: records.length,
+      error_count: errors.length,
+      error_rows: errors.map((e) => e.row),
+      errors,
+      message: 'Hay filas con errores. No se importó ninguna.',
+    }
+  }
+  await queueImportedRows('vaccine_records', payloads)
+  return {
+    status: 'SUCCESS',
+    created: payloads.length,
+    message: offlineImportMessage(payloads.length, 'registro', 'registros'),
+    activity_logged: true,
+  }
+}
+
+async function importVacunasOnline(records: VacunaImportRow[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE_VAC}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

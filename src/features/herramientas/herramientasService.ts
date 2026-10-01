@@ -1,3 +1,4 @@
+import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendTool, Herramienta } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -82,16 +83,23 @@ export async function importHerramientas(
   records: Herramienta[],
   facilityId: string | null = null,
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetchWithAuth(`${BASE}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      records: records.map((r) => ({
-        ...toBackend(r),
-        facility: r.facility ?? facilityId ?? undefined,
-      })),
-    }),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+  const payloads = records.map((r) => ({
+    ...toBackend(r),
+    facility: r.facility ?? facilityId ?? undefined,
+  }))
+  return importWithFallback(
+    async () => {
+      const res = await fetchWithAuth(`${BASE}/import/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: payloads }),
+      })
+      if (!res.ok) await throwApiError(res)
+      return res.json()
+    },
+    async () => {
+      await queueImportedRows('tools', payloads)
+      return { created: payloads.length, errors: [], total: payloads.length }
+    },
+  )
 }

@@ -46,9 +46,13 @@ export interface Crop {
   status: CropStatus
   facility: string | null
   note: string
+  /** Set by the server; only present on rows read from Dexie. */
+  created_at?: string
+  /** True while the row waits in the outbox to reach the server. */
+  _dirty?: boolean
 }
 
-export type CropDraft = Omit<Crop, 'id'>
+export type CropDraft = Omit<Crop, 'id' | 'created_at' | '_dirty'>
 
 export function isCropType(value: string): value is CropType {
   return (CROP_TYPES as readonly string[]).includes(value)
@@ -57,3 +61,14 @@ export function isCropType(value: string): value is CropType {
 export function isCropStatus(value: string): value is CropStatus {
   return (CROP_STATUSES as readonly string[]).includes(value)
 }
+
+/** Badge tone of each status, shared by the table, the cards and the detail sheet. */
+export const CROP_STATUS_TONE: Record<CropStatus, 'success' | 'info' | 'error' | 'neutral'> = {
+  activo: 'success',
+  cosechado: 'info',
+  perdido: 'error',
+  otro: 'neutral',
+}
+
+/** `2,5` / `12,5`: es-CO decimals, no trailing zeros. */
+export const fmtHa = (n: number) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 })

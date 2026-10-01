@@ -14,7 +14,9 @@ import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
 import {
   IMPORT_HEADERS,
-  IMPORT_TEMPLATE_ROW,
+  productLabelsForOperation,
+  exampleRowsForOperation,
+  templateForOperation,
   formatSupplies,
   parseCSV,
   parseImportRows,
@@ -27,8 +29,11 @@ import {
   fmtCOP,
   parseDecimalInput,
 } from '@/features/produccion/numbers'
-import { logCsvActivity } from '@/services/csvActivity'
+import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
@@ -49,6 +54,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
 import { exportBlockedMessage } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
@@ -57,6 +63,7 @@ import { BatchDetailModal } from '@/features/produccion/BatchDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -1310,20 +1317,20 @@ function FilterPopover({
       <div className={box} style={pos}>
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
-          <input
-            type="text"
-            inputMode="numeric"
+          <NumberInput
+            bare
+            decimals={0}
             placeholder="Mín"
-            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={(e) => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            value={v.min}
+            onValueChange={(nv) => onChange({ ...v, min: nv })}
             className={inputCls}
           />
-          <input
-            type="text"
-            inputMode="numeric"
+          <NumberInput
+            bare
+            decimals={0}
             placeholder="Máx"
-            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={(e) => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            value={v.max}
+            onValueChange={(nv) => onChange({ ...v, max: nv })}
             className={inputCls}
           />
         </div>
@@ -1893,15 +1900,13 @@ function LoteForm({
         {row(
           'Cantidad',
           <>
-            <Input
+            <NumberInput
               id="lote-cantidad"
               className={fldCls}
               invalid={!!cantidadError}
-              type="text"
-              inputMode="decimal"
               placeholder="0"
               value={draft.cantidad}
-              onChange={(e) => set('cantidad', e.target.value)}
+              onValueChange={(nv) => set('cantidad', nv)}
             />
             {fieldError(cantidadError)}
           </>,
@@ -1920,15 +1925,13 @@ function LoteForm({
         {row(
           'Horas de trabajo',
           <>
-            <Input
+            <NumberInput
               id="lote-horas"
               className={fldCls}
               invalid={!!horasError}
-              type="text"
-              inputMode="decimal"
               placeholder="0"
               value={draft.horas}
-              onChange={(e) => set('horas', e.target.value)}
+              onValueChange={(nv) => set('horas', nv)}
             />
             {fieldError(horasError)}
           </>,
@@ -2000,9 +2003,7 @@ function LoteForm({
                       />
                     </div>
                     <div className="w-24 shrink-0">
-                      <Input
-                        type="text"
-                        inputMode="decimal"
+                      <NumberInput
                         aria-label={`Cantidad de ${s.name || 'insumo'}`}
                         className={cn(
                           fldCls,
@@ -2011,7 +2012,7 @@ function LoteForm({
                         invalid={!!qtyError}
                         placeholder="Cant."
                         value={s.quantity}
-                        onChange={(e) => setSupply(i, { quantity: e.target.value })}
+                        onValueChange={(nv) => setSupply(i, { quantity: nv })}
                       />
                     </div>
                     <div className="h-10 max-md:h-12 w-20 px-2 border border-border rounded-lg max-md:rounded-xl text-sm text-muted-foreground bg-muted flex items-center shrink-0">
@@ -2079,15 +2080,13 @@ function LoteForm({
           <Label htmlFor="lote-costo" optional className="mb-0">
             Costo de producción (COP)
           </Label>
-          <Input
+          <NumberInput
             id="lote-costo"
             className={fldCls}
             invalid={!!costoError}
-            type="text"
-            inputMode="decimal"
             placeholder="Costo total del lote"
             value={draft.costo}
-            onChange={(e) => set('costo', e.target.value)}
+            onValueChange={(nv) => set('costo', nv)}
           />
           {costoError
             ? fieldError(costoError)
@@ -2099,15 +2098,13 @@ function LoteForm({
           <Label htmlFor="lote-precio" optional className="mb-0">
             Precio de venta por unidad (COP)
           </Label>
-          <Input
+          <NumberInput
             id="lote-precio"
             className={fldCls}
             invalid={!!salePriceError}
-            type="text"
-            inputMode="decimal"
             placeholder={`Precio por ${draft.unidad || 'unidad'}`}
             value={draft.salePrice}
-            onChange={(e) => set('salePrice', e.target.value)}
+            onValueChange={(nv) => set('salePrice', nv)}
           />
           {salePriceError
             ? fieldError(salePriceError)
@@ -2167,14 +2164,14 @@ function ImportProdModal({
   }
 
   const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
-  const template =
-    IMPORT_HEADERS.join(',') +
-    '\n' +
-    IMPORT_TEMPLATE_ROW.map((v) => (/[,"]/.test(v) ? `"${v}"` : v)).join(',')
+  const operationType = useTenantStatus()?.operation_type
+  const template = templateForOperation(operationType)
+  const productLabels = productLabelsForOperation(operationType)
+  const exampleRows = exampleRowsForOperation(operationType)
 
   return (
     <ModalShell
-      icon="upload"
+      icon="arrow-down"
       tone="info"
       title="Importar lotes desde CSV"
       onClose={onCancel}
@@ -2200,7 +2197,7 @@ function ImportProdModal({
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="upload" size={15} />}
+              iconLeft={<Icon name="arrow-down" size={15} />}
               onClick={() => onImport(parsed.valid)}
             >
               Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'lote' : 'lotes'}
@@ -2259,8 +2256,8 @@ function ImportProdModal({
                         col: 'Producto *',
                         kind: 'exact',
                         desc: 'Tipo de producto producido',
-                        ex: 'Leche',
-                        note: `Uno de: ${PRODUCTOS_BASE.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
+                        ex: exampleRows.map((r) => r[1]).join(' / '),
+                        note: `Uno de: ${productLabels.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
                       },
                       {
                         col: 'Cantidad *',
@@ -2273,14 +2270,14 @@ function ImportProdModal({
                         col: 'Unidad *',
                         kind: 'exact',
                         desc: 'Unidad de medida del producto',
-                        ex: 'L',
+                        ex: exampleRows.map((r) => r[3]).join(' / '),
                         note: `Por ejemplo: ${UNIDADES_PROD.join(', ')}`,
                       },
                       {
                         col: 'Insumos',
                         kind: 'free',
                         desc: 'Insumos usados, separados por punto y coma',
-                        ex: 'Concentrado 44 kg; Sal 1,5 kg',
+                        ex: exampleRows.map((r) => r[4]).join(' / '),
                         note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
                       },
                       {
@@ -2301,7 +2298,7 @@ function ImportProdModal({
                         col: 'Notas',
                         kind: 'free',
                         desc: 'Observaciones sobre el lote',
-                        ex: 'Ordeño matutino',
+                        ex: exampleRows.map((r) => r[7]).join(' / '),
                         note: null,
                       },
                       {
@@ -2356,6 +2353,10 @@ function ImportProdModal({
                 </tbody>
               </table>
             </div>
+            <p className="mb-1 mt-3 text-xs font-semibold text-foreground">Ejemplo de archivo</p>
+            <pre className="overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
+              {template}
+            </pre>
           </div>
         </div>
       </div>
@@ -2382,7 +2383,7 @@ function ImportProdModal({
                 : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
             )}
           >
-            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
             <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
@@ -2504,7 +2505,7 @@ function KpiChips({ open, children }: { open: boolean; children: React.ReactNode
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3030,7 +3031,7 @@ function ProduccionContent() {
             <div className="flex items-center gap-2 shrink-0">
               <Segmented
                 value={chartMode}
-                onValueChange={(v) => setChartMode(v as 'stacked' | 'lines')}
+                onValueChange={(nv) => setChartMode(nv as 'stacked' | 'lines')}
                 ariaLabel="Tipo de gráfico"
               >
                 <Segment value="stacked">
@@ -3042,7 +3043,7 @@ function ProduccionContent() {
               </Segmented>
               <Segmented
                 value={granularity}
-                onValueChange={(v) => setGranularity(v as 'week' | 'month')}
+                onValueChange={(nv) => setGranularity(nv as 'week' | 'month')}
                 ariaLabel="Agrupar por"
               >
                 <Segment value="week">Semana</Segment>
@@ -3098,7 +3099,7 @@ function ProduccionContent() {
           1350px+ → donut hidden here (shown in charts row) */}
       <div className="grid grid-cols-1 gap-4">
         {/* Donut — hidden at 1350px+ */}
-        <div className="min-[1350px]:hidden bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
+        <div className="min-[1350px]:hidden bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 md:h-[380px]">
           <div className="mb-2 shrink-0">
             <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
               Distribución por producto
@@ -3107,7 +3108,7 @@ function ProduccionContent() {
               Período visible · {fmtQty(totalRange)} unidades
             </p>
           </div>
-          <div className="overflow-y-auto flex-1">
+          <div className="md:overflow-y-auto md:flex-1">
             <DonutChart data={donutData} totalLabel="UNIDADES" />
             <MesVsMes rows={mvmRows} />
           </div>
@@ -3168,67 +3169,55 @@ function ProduccionContent() {
                 </Button>
               )}
               {canImport && canImportCsv && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  iconLeft={<Icon name="upload" size={15} />}
+                <ImportButton
                   className="flex-1 sm:flex-none justify-center"
                   onClick={() => guard(() => setModal({ kind: 'import' }))}
-                >
-                  <span className="hidden sm:inline">Importar CSV</span>
-                </Button>
+                />
               )}
-              {canExportCsv && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  iconLeft={<Icon name="download" size={15} />}
-                  className="flex-1 sm:flex-none justify-center"
-                  disabled={filtered.length === 0 || exportBusy}
-                  onClick={async () => {
-                    if (isBlocked) {
-                      setBlockModal(true)
-                      return
-                    }
-                    if (isReadOnly) {
-                      setPastDueModal(true)
-                      return
-                    }
-                    if (!canExport) {
-                      showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                      return
-                    }
-                    const doExport = async () => {
-                      setExportBusy(true)
-                      try {
-                        downloadFile(
-                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                          rowsToCSV(filtered, userNameOf),
-                        )
-                        showToast(`Exportadas ${filtered.length} filas a CSV`)
-                        logCsvActivity('exportacion', 'produccion', filtered.length)
-                      } finally {
-                        setExportBusy(false)
-                      }
-                    }
-                    // Same request/check/consume flow for every role, admin
-                    // included: skipping it for admins meant an admin's
-                    // export never touched the backend at all (audit 2.13
-                    // follow-up).
+              <ExportButton
+                className="flex-1 sm:flex-none justify-center"
+                disabled={filtered.length === 0 || exportBusy}
+                onClick={async () => {
+                  if (isBlocked) {
+                    setBlockModal(true)
+                    return
+                  }
+                  if (isReadOnly) {
+                    setPastDueModal(true)
+                    return
+                  }
+                  if (!canExport) {
+                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                    return
+                  }
+                  const doExport = async () => {
                     setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('produccion')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
+                    try {
+                      downloadFile(
+                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                        rowsToCSV(filtered, userNameOf),
+                      )
+                      showToast(`Exportadas ${filtered.length} filas a CSV`)
+                      logCsvActivity('exportacion', 'produccion', filtered.length)
+                    } finally {
+                      setExportBusy(false)
                     }
-                    await doExport()
-                    if (id) consumeExportApproval(id)
-                  }}
-                >
-                  <span className="hidden sm:inline">Exportar CSV</span>
-                </Button>
-              )}
+                  }
+                  // Same request/check/consume flow for every role, admin
+                  // included: skipping it for admins meant an admin's
+                  // export never touched the backend at all (audit 2.13
+                  // follow-up).
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('produccion')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
+                    return
+                  }
+                  await doExport()
+                  if (id) consumeExportApproval(id)
+                }}
+              />
               <Button
                 variant="secondary"
                 size="md"
@@ -3686,6 +3675,7 @@ function ProduccionContent() {
                       : rows
                     const result = await importLotes(stamped)
                     setModal(null)
+                    await syncAfterImport()
                     refetch()
                     if (result.errors.length > 0) {
                       showToast(
@@ -3697,7 +3687,7 @@ function ProduccionContent() {
                         `${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`,
                       )
                     }
-                    logCsvActivity('importacion', 'produccion', result.created)
+                    logCsvImport('produccion', result)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                   }

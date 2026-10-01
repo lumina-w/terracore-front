@@ -1,3 +1,4 @@
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { Building2, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +10,7 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Badge } from '@/components/ui/badge'
@@ -21,7 +23,8 @@ import { useFacilities } from '@/hooks/useFacilities'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
-import { facilityLimitBlockedMessage, facilityLimitForPlan } from '@/lib/plan'
+import { resolvePlanLimit } from '@/lib/plan'
+import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { cn } from '@/lib/utils'
 import { FacilityLimitError } from './facilitiesService'
 import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
@@ -167,42 +170,6 @@ function FacilityForm({
   )
 }
 
-function LimitModal({ error, onClose }: { error: FacilityLimitError; onClose: () => void }) {
-  return (
-    <ModalFrame
-      icon={<Icon name="triangle-alert" size={18} />}
-      iconTone="warning"
-      title="Límite de sedes alcanzado"
-      subtitle={`Plan ${error.plan}`}
-      onClose={onClose}
-      mobile="dialog"
-      size="sm"
-      footer={
-        <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
-            Cerrar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="arrow-up-right" size={15} />}
-            onClick={() => window.open(error.upgradeUrl, '_blank', 'noopener')}
-          >
-            Ver planes
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <p className="text-md text-foreground">{error.message}</p>
-        <p className="text-sm text-muted-foreground">
-          Tienes {error.currentCount} de {error.limit}{' '}
-          {error.limit === 1 ? 'sede disponible' : 'sedes disponibles'}.
-        </p>
-      </div>
-    </ModalFrame>
-  )
-}
-
 function FacilitiesContent() {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
@@ -218,20 +185,26 @@ function FacilitiesContent() {
     remove,
   } = useFacilities()
 
-  // Client-side mirror of `FACILITY_LIMITS` in `back/facilities/views.py`, so
-  // the button is disabled before the request instead of only after the 400.
-  // `facilities` already excludes soft-deleted rows (same as the backend
-  // queryset the limit counts against) and keeps inactive ones, so its length
-  // is the same count the backend would reject on.
-  const facilityLimit = facilityLimitForPlan(tenantStatus)
-  const atFacilityLimit = facilityLimit !== null && facilities.length >= facilityLimit
-  const facilityLimitTooltip =
-    atFacilityLimit && tenantStatus ? facilityLimitBlockedMessage(tenantStatus.plan) : undefined
+  // `limits.facilities` of /billing/status/ says whether the plan is at its cap
+  // and which plan is next, so the upgrade modal opens before the request
+  // instead of only after the 400 `plan_limit_reached`. A status saved before
+  // the backend sent it falls back to the plan table and the rows on screen.
+  // Offline, or with facilities still waiting to sync, the served count is out
+  // of date: the cap is checked against the last known limit and the facilities
+  // on this device.
+  const facilityLimit = resolvePlanLimit(
+    tenantStatus,
+    'facilities',
+    facilities.length,
+    !navigator.onLine || facilities.some((f) => f._dirty),
+  )
+  const atFacilityLimit = facilityLimit?.reached === true
 
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState<ModalState | null>(null)
-  const [limitError, setLimitError] = useState<FacilityLimitError | null>(null)
   const [blockModal, setBlockModal] = useState(false)
+  // `undefined`: closed. Otherwise the plan to upgrade to, `null` when there is none.
+  const [planLimit, setPlanLimit] = useState<{ nextPlan: string | null } | undefined>(undefined)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
@@ -252,12 +225,13 @@ function FacilitiesContent() {
     action()
   }
 
-  // The plan cap only applies on create, so the error surfaces as its own modal
-  // with the upgrade link the backend sends; everything else is a toast.
+  // The plan cap only applies on create, so the error opens the upgrade modal
+  // with the `next_plan` the backend sends; everything else is a toast.
   const reportError = (e: unknown) => {
     if (e instanceof FacilityLimitError) {
       setModal(null)
-      setLimitError(e)
+      setPlanLimit({ nextPlan: e.nextPlan })
+      window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
       return
     }
     showToast(e instanceof Error ? e.message : String(e), 'error')
@@ -306,10 +280,14 @@ function FacilitiesContent() {
                 variant="primary"
                 size="md"
                 iconLeft={<Icon name="plus" size={15} />}
-                disabled={atFacilityLimit}
-                title={facilityLimitTooltip}
                 className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
-                onClick={() => guard(() => setModal({ kind: 'new' }))}
+                onClick={() =>
+                  guard(() =>
+                    atFacilityLimit
+                      ? setPlanLimit({ nextPlan: facilityLimit?.next_plan ?? null })
+                      : setModal({ kind: 'new' }),
+                  )
+                }
               >
                 Nueva sede
               </Button>
@@ -356,7 +334,10 @@ function FacilitiesContent() {
                   <Icon name={TYPE_ICON[f.type]} size={20} />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <h3 className="m-0 text-base font-semibold text-foreground">{f.name}</h3>
+                  <h3 className="m-0 text-base font-semibold text-foreground">
+                    {f.name}
+                    <DirtyIndicator isDirty={f._dirty} />
+                  </h3>
                   <p className="m-0 flex items-center gap-1 text-xs text-muted-foreground">
                     <Icon name="map-pin" size={14} className="shrink-0" />
                     {f.address || 'Sin dirección'}
@@ -415,10 +396,11 @@ function FacilitiesContent() {
         </div>
       )}
 
-      {facilityLimit !== null && (
+      {facilityLimit?.limit != null && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon name="info" size={14} className="shrink-0" />
-          Tu plan permite hasta {facilityLimit} {facilityLimit === 1 ? 'sede' : 'sedes'}.
+          Tu plan permite hasta {facilityLimit.limit} {facilityLimit.limit === 1 ? 'sede' : 'sedes'}
+          .
         </p>
       )}
 
@@ -497,7 +479,14 @@ function FacilitiesContent() {
         </ModalFrame>
       )}
 
-      {limitError && <LimitModal error={limitError} onClose={() => setLimitError(null)} />}
+      {planLimit && tenantStatus && (
+        <PlanLimitModal
+          kind="facilities"
+          plan={tenantStatus.plan}
+          nextPlan={planLimit.nextPlan}
+          onClose={() => setPlanLimit(undefined)}
+        />
+      )}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
 

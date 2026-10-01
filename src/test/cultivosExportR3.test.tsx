@@ -100,6 +100,7 @@ beforeEach(() => {
     create: noop,
     update: noop,
     remove: noop,
+    bulkRemove: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',
@@ -122,7 +123,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('opens the export-request modal when not yet approved, instead of downloading straight away', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: false, id: null })
     renderPage()
-    await userEvent.click(await screen.findByText('Exportar'))
+    await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('cultivos'))
     await waitFor(() => expect(screen.getByText('Solicitud de exportación')).toBeInTheDocument())
     expect(requestExport).not.toHaveBeenCalled()
@@ -132,7 +133,7 @@ describe('Admin export goes through the request/check/consume flow (Audit 2.13)'
   it('downloads and consumes the approval once the backend approved it, without self-approving', async () => {
     vi.mocked(checkExportApproval).mockResolvedValue({ approved: true, id: 'exp-1' })
     renderPage()
-    await userEvent.click(await screen.findByText('Exportar'))
+    await userEvent.click(await screen.findByText('Exportar CSV'))
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('cultivos'))
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
     expect(requestExport).not.toHaveBeenCalled()

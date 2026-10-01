@@ -1,3 +1,4 @@
+import { useDataSynced } from './useDataSynced'
 import { useState, useEffect, useCallback } from 'react'
 import type { Usuario } from '@/features/usuarios/types'
 import {
@@ -6,6 +7,12 @@ import {
   updateUsuario,
   deleteUsuario,
 } from '@/features/usuarios/usuariosService'
+import { TENANT_STATUS_CHANGED } from '@/lib/operation'
+
+/** `limits.users` of /billing/status/ counts the team: ask for it again. */
+function refreshLimits() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
+}
 
 export function useUsuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
@@ -28,10 +35,14 @@ export function useUsuarios() {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+  useDataSynced(() => {
+    void fetchData()
+  })
 
   const invite = async (u: Usuario) => {
     const result = await inviteUsuario(u)
     await fetchData()
+    refreshLimits()
     return result
   }
 
@@ -43,6 +54,7 @@ export function useUsuarios() {
   const remove = async (uuid: string) => {
     await deleteUsuario(uuid)
     setUsuarios((prev) => prev.filter((r) => r._uuid !== uuid))
+    refreshLimits()
   }
 
   return { usuarios, loading, error, refetch: fetchData, invite, update, remove }

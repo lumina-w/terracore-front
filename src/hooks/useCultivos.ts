@@ -1,59 +1,149 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useMemo, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import type { Crop, CropDraft } from '@/features/cultivos/types'
 import {
-  getCrops,
-  createCrop,
-  updateCrop,
-  deleteCrop,
+  cropFromRow,
+  cropToPayload,
+  filterCropsLocally,
   type CropListFilters,
 } from '@/features/cultivos/cultivosService'
+import { fetchWithAuth } from '@/services/auth'
+import { db } from '@/lib/db'
+import { offlineMutation } from '@/lib/offlineMutation'
 import { useActiveFacility } from '@/context/facility-context'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { useOnlineStatus } from './useOnlineStatus'
 
+export interface BulkRemoveResult {
+  deleted: string[]
+  failed: { id: string; error: unknown }[]
+}
+
+const BASE = '/api/v1/crops/'
+
+/**
+ * The crops of the facility on screen, read from Dexie like Animales: they are
+ * a synced model (`/sync/` key `crops`), so every action works offline and
+ * reaches the server when the connection returns. `enabled` is kept for the
+ * callers that mount before there is a session.
+ */
 export function useCultivos(filters: CropListFilters = {}, enabled = true) {
+  const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
   const { search, type, status } = filters
-  const [crops, setCrops] = useState<Crop[]>([])
-  const [loading, setLoading] = useState(enabled)
-  const [error, setError] = useState<string | null>(null)
 
-  const fetchData = useCallback(async () => {
-    if (!enabled) return
-    setLoading(true)
-    setError(null)
-    try {
-      setCrops(await getCrops(facilityId, { search, type, status }))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setLoading(false)
-    }
-  }, [enabled, facilityId, search, type, status])
+  const rows = useLiveQuery(() => db.crops.filter((r) => !r.deleted_at).toArray(), [])
 
-  useEffect(() => {
-    fetchData()
-  }, [fetchData])
+  const crops = useMemo<Crop[]>(() => {
+    if (!enabled || !rows) return []
+    const scoped = scopedToFacility(rows as unknown as Record<string, unknown>[], facilityId)
+    return filterCropsLocally(scoped.map(cropFromRow), { search, type, status }).sort((a, b) =>
+      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+    )
+  }, [rows, enabled, facilityId, search, type, status])
 
-  // Stamped on create the same way the offline hooks do it: without this a new
-  // crop lands unassigned and vanishes from the list it was created in.
+  const loading = enabled && rows === undefined
+
+  const refetch = useCallback(async () => {
+    /* useLiveQuery refreshes by itself */
+  }, [])
+
+  // Born into the facility that is on screen: without it a new crop lands
+  // unassigned and vanishes from the list it was created in.
   const create = async (draft: CropDraft) => {
-    const created = await createCrop({
-      ...draft,
-      facility: draft.facility ?? facilityId,
+    const record_id = crypto.randomUUID()
+    const payload = cropToPayload({ ...draft, facility: draft.facility ?? facilityId })
+    const result = await offlineMutation({
+      model: 'crops',
+      operation: 'create',
+      record_id,
+      payload: { ...payload, id: record_id },
+      apiCall: () =>
+        fetchWithAuth(BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+      isOnline,
     })
-    setCrops((prev) => [created, ...prev])
-    return created
+    const saved = (result.success && (result as { data?: unknown }).data) as
+      Record<string, unknown> | undefined
+    const row = saved && typeof saved === 'object' ? saved : await db.crops.get(record_id)
+    return cropFromRow((row ?? { ...payload, id: record_id }) as Record<string, unknown>)
   }
 
   const update = async (id: string, draft: CropDraft) => {
-    const updated = await updateCrop(id, draft)
-    setCrops((prev) => prev.map((c) => (c.id === id ? updated : c)))
-    return updated
+    const payload = cropToPayload(draft)
+    await offlineMutation({
+      model: 'crops',
+      operation: 'update',
+      record_id: id,
+      payload: { ...payload, id },
+      apiCall: () =>
+        fetchWithAuth(`${BASE}${id}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+      isOnline,
+    })
+    const row = await db.crops.get(id)
+    return cropFromRow((row ?? { ...payload, id }) as Record<string, unknown>)
   }
 
   const remove = async (id: string) => {
-    await deleteCrop(id)
-    setCrops((prev) => prev.filter((c) => c.id !== id))
+    await offlineMutation({
+      model: 'crops',
+      operation: 'delete',
+      record_id: id,
+      payload: { id, deleted_at: new Date().toISOString() },
+      apiCall: () => fetchWithAuth(`${BASE}${id}/`, { method: 'DELETE' }),
+      isOnline,
+    })
   }
 
-  return { crops, loading, error, refetch: fetchData, create, update, remove }
+  /**
+   * Deletes several crops. There is no bulk endpoint for crops, so each one goes
+   * on its own (online, or queued in the outbox offline) and the ones that fail
+   * are reported back instead of aborting the rest.
+   */
+  const bulkRemove = async (ids: string[]): Promise<BulkRemoveResult> => {
+    const results = await Promise.allSettled(ids.map((id) => remove(id)))
+    const deleted: string[] = []
+    const failed: BulkRemoveResult['failed'] = []
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') deleted.push(ids[i])
+      else failed.push({ id: ids[i], error: r.reason })
+    })
+    return { deleted, failed }
+  }
+
+  return {
+    crops,
+    loading,
+    error: null as string | null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkRemove,
+  }
+}
+
+/**
+ * The crops a record can point at (the batch form of Producción), from Dexie:
+ * the ones of the facility on screen, offline included.
+ */
+export function useCropOptions(): Crop[] {
+  const { facilityId } = useActiveFacility()
+  const rows = useLiveQuery(() => db.crops.filter((r) => !r.deleted_at).toArray(), [])
+  return useMemo(
+    () =>
+      rows
+        ? scopedToFacility(rows as unknown as Record<string, unknown>[], facilityId).map(
+            cropFromRow,
+          )
+        : [],
+    [rows, facilityId],
+  )
 }

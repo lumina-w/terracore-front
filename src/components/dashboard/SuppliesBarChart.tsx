@@ -12,9 +12,10 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-import { fetchWithAuth, fetchAllPages } from '@/services/auth'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { readSnapshot, supplyStats } from '@/lib/localMetrics'
 import { useActiveFacility } from '@/context/facility-context'
-import { withFacility } from '@/features/facilities/facilitiesService'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import type { LoteProd } from '@/features/produccion/types'
 
 function dateToday(): string {
@@ -119,54 +120,40 @@ export function SuppliesBarChart() {
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
+  // From Dexie, like the rest of the panel: the same figures offline, and what
+  // was done offline is already in them.
+  const snapshot = useLiveQuery(() => readSnapshot(), [])
   useEffect(() => {
-    setLoading(true)
-    setError(false)
     setSelectedLote('todos')
-    // Both sources follow the active facility, or neither would: a chart that
-    // silently mixed a scoped stat with an unscoped one would misreport the
-    // consumo total for the sede on screen. `supplies/stats/` ignores
-    // `?facility=` until the Inventario (back) task lands it; DRF drops
-    // unknown query params, so this stays a harmless no-op until then.
-    Promise.all([
-      fetchWithAuth(withFacility('/api/v1/inventory/supplies/stats/', facilityId)).then((r) =>
-        r.ok ? r.json() : Promise.reject(),
-      ),
-      fetchAllPages<RawBatch>(
-        withFacility(
-          `/api/v1/production/batches/?date__gte=${dateMonthAgo()}&date__lte=${dateToday()}`,
-          facilityId,
-        ),
-      ),
-    ])
-      .then(([stats, raw]) => {
-        const formatted: BarEntry[] = (stats.categories as string[]).map(
-          (cat: string, idx: number) => ({
-            label: cat,
-            quantity: (stats.data as number[])[idx],
-          }),
-        )
-        setStatsData(formatted)
-
-        const mapped: LoteProd[] = raw.map((b) => ({
-          _uuid: b.id,
-          id: b.batch_code,
-          fecha: b.date,
-          producto: b.product_type,
-          cantidad: Number(b.quantity ?? 0),
-          unidad: b.unit,
-          suppliesUsed: b.supplies_used ?? [],
-          responsable: b.responsible,
-          horas: b.hours_worked != null ? Number(b.hours_worked) : null,
-          costo: b.cost != null ? Number(b.cost) : null,
-          notas: b.notes,
-          sale_price: b.sale_price != null ? Number(b.sale_price) : null,
-        }))
-        setLotes(mapped.sort((a, b) => a.id.localeCompare(b.id)))
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false))
   }, [facilityId])
+  useEffect(() => {
+    if (!snapshot) return
+    const stats = supplyStats(snapshot.supplies, facilityId)
+    setStatsData(stats.categories.map((cat, idx) => ({ label: cat, quantity: stats.data[idx] })))
+    const from = dateMonthAgo()
+    const to = dateToday()
+    const mapped: LoteProd[] = (
+      scopedToFacility(snapshot.batches, facilityId) as unknown as RawBatch[]
+    )
+      .filter((b) => b.date >= from && b.date <= to)
+      .map((b) => ({
+        _uuid: b.id,
+        id: b.batch_code,
+        fecha: b.date,
+        producto: b.product_type,
+        cantidad: Number(b.quantity ?? 0),
+        unidad: b.unit,
+        suppliesUsed: b.supplies_used ?? [],
+        responsable: b.responsible,
+        horas: b.hours_worked != null ? Number(b.hours_worked) : null,
+        costo: b.cost != null ? Number(b.cost) : null,
+        notas: b.notes,
+        sale_price: b.sale_price != null ? Number(b.sale_price) : null,
+      }))
+    setLotes(mapped.sort((a, b) => (a.id ?? '').localeCompare(b.id ?? '')))
+    setLoading(false)
+    setError(false)
+  }, [snapshot, facilityId])
 
   const chartData: BarEntry[] = (() => {
     if (selectedLote === 'todos') return statsData ?? []

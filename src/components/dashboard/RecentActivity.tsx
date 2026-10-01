@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { fetchWithAuth } from '@/services/auth'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import type { AppNotification } from '@/hooks/useNotifications'
+import { useActivityRefresh } from '@/hooks/useActivityRefresh'
+import { usePendingActivity } from '@/hooks/usePendingActivity'
+import { getActivitySummary, getNotificationText } from '@/features/notifications/notificationTypes'
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -13,6 +16,13 @@ function relativeTime(iso: string): string {
   if (h < 24) return `Hace ${h}h`
   const d = Math.floor(h / 24)
   return `Hace ${d}d`
+}
+
+/** "Importación de 12 filas en Animales · " for an entry that names no record. */
+function activityDetail(n: AppNotification): string {
+  const summary = getActivitySummary(n.type, n.metadata)
+  // Only when the message does not already say it.
+  return summary && !n.message?.includes(summary) ? `${summary} · ` : ''
 }
 
 function SkeletonRow() {
@@ -28,11 +38,12 @@ function SkeletonRow() {
 }
 
 export function RecentActivity() {
+  const pendingItems = usePendingActivity()
   const [items, setItems] = useState<AppNotification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     // `Notification` (back/notifications/models.py) has no `facility` column,
     // and `metadata` (enriched per type in back/notifications/views.py) never
     // carries one either — an animal's entry has `ubicacion` (free text), not
@@ -60,9 +71,22 @@ export function RecentActivity() {
             : []
         setItems(all.slice(0, 5))
       })
+      .then(() => setError(false))
       .catch(() => setError(true))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  // The panel stays open while the user works: reload after each action, when
+  // the connection returns (offline work syncs then) and when the tab returns.
+  useActivityRefresh(load)
+
+  // What was done on this device and has not synced yet is listed first, with a
+  // pending mark: the server's feed cannot know about it until it syncs.
+  const pendingRows = pendingItems.slice(0, 5)
 
   let body: React.ReactNode
   if (loading) {
@@ -75,7 +99,7 @@ export function RecentActivity() {
     )
   } else if (error) {
     body = <div className="px-5 py-6 text-sm text-destructive-900">Error al cargar actividad.</div>
-  } else if (!items.length) {
+  } else if (!items.length && pendingRows.length === 0) {
     body = (
       <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
         <Icon name="clock" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
@@ -98,14 +122,33 @@ export function RecentActivity() {
   } else {
     body = (
       <ul className="flex flex-col px-5 pb-3">
-        {items.map((n) => (
+        {pendingRows.map((p) => (
+          <li key={p.id} className="flex items-start gap-3 py-2.5" data-testid="pending-activity">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning-100 text-warning-foreground">
+              <Icon name="cloud-upload" size={14} />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="text-sm font-medium text-foreground leading-snug">{p.text}</p>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-semibold text-warning-foreground">Pendiente</span>
+                {` · ${p.module} · ${relativeTime(p.created_at)}`}
+              </p>
+            </div>
+          </li>
+        ))}
+        {items.slice(0, Math.max(0, 5 - pendingRows.length)).map((n) => (
           <li key={n.id} className="flex items-start gap-3 py-2.5">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
               <Icon name="clock" size={14} />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-sm font-medium text-foreground leading-snug">{n.message}</p>
-              <p className="text-xs text-muted-foreground">{relativeTime(n.created_at)}</p>
+              <p className="text-sm font-medium text-foreground leading-snug">
+                {getNotificationText(n)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {activityDetail(n)}
+                {relativeTime(n.created_at)}
+              </p>
             </div>
           </li>
         ))}

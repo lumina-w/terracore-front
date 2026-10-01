@@ -35,13 +35,10 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
   try {
     await claimLocalData(ownerFromToken(getStoredToken()))
 
-    const rows: Record<SyncModel, Record<string, unknown>[]> = {
-      animals: [],
-      supplies: [],
-      tools: [],
-      production_batches: [],
-      vaccine_records: [],
-    }
+    const rows = Object.fromEntries(SYNC_MODELS.map((m) => [m, []])) as unknown as Record<
+      SyncModel,
+      Record<string, unknown>[]
+    >
     const serverTimestamp = await fetchSyncPages(fetch, null, async (page, models) => {
       for (const model of models) {
         for (const record of page[model] ?? []) {
@@ -51,20 +48,16 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
     })
     const now = new Date().toISOString()
 
-    await db.transaction(
-      'rw',
-      [db.animals, db.supplies, db.tools, db.production_batches, db.vaccine_records, db.sync_meta],
-      async () => {
-        for (const model of SYNC_MODELS) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (db[model] as any).bulkPut(rows[model])
-        }
-        await db.sync_meta.put({
-          id: 'global',
-          last_sync: serverTimestamp ?? now,
-        })
-      },
-    )
+    await db.transaction('rw', [...SYNC_MODELS.map((m) => db[m]), db.sync_meta], async () => {
+      for (const model of SYNC_MODELS) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (db[model] as any).bulkPut(rows[model])
+      }
+      await db.sync_meta.put({
+        id: 'global',
+        last_sync: serverTimestamp ?? now,
+      })
+    })
 
     const counts = Object.fromEntries(
       SYNC_MODELS.map((model) => [model, rows[model].length]),

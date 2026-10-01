@@ -17,6 +17,11 @@
  * choices of the column, so a row or a future emitter would not fall to the
  * generic fallback.
  *
+ * The activity types the backend added after that (crops, facilities, facility
+ * access, users, suppliers, purchases, losses, company, plan, operation type and
+ * payments) follow the same keys. The author's own copy of an event now arrives
+ * too (`read: true`), so every type can show up for whoever did the action.
+ *
  * `csv_import_request` is not a request: `POST /notifications/log-csv/` writes
  * it (action `importacion`) once an import has already been done, so its label
  * says the import was made. Nothing in the backend asks anyone to approve an
@@ -67,6 +72,37 @@ export const PRIORITY_MAP: Record<string, NotificationPriority> = {
   trial_expired: 'critical',
   plan_recommended: 'info',
   welcome: 'info',
+  // Cultivos
+  crop_created: 'operational',
+  crop_updated: 'operational',
+  crop_deleted: 'critical',
+  // Sedes y accesos
+  facility_created: 'operational',
+  facility_updated: 'operational',
+  facility_deleted: 'critical',
+  facility_access_granted: 'operational',
+  facility_access_revoked: 'critical',
+  // Usuarios
+  user_created: 'operational',
+  user_updated: 'operational',
+  user_deleted: 'critical',
+  // Finanzas
+  supplier_created: 'operational',
+  supplier_updated: 'operational',
+  supplier_deleted: 'critical',
+  purchase_created: 'operational',
+  purchase_updated: 'operational',
+  purchase_deleted: 'critical',
+  loss_created: 'operational',
+  loss_updated: 'operational',
+  loss_deleted: 'critical',
+  // Empresa, plan y pagos
+  company_updated: 'operational',
+  plan_changed: 'operational',
+  operation_type_changed: 'info',
+  payment_method_updated: 'info',
+  payment_approved: 'info',
+  payment_declined: 'critical',
 }
 
 export function getNotificationPriority(type: string): NotificationPriority {
@@ -115,6 +151,32 @@ export const TYPE_TITLE: Record<string, string> = {
   trial_expired: 'Trial expirado',
   plan_recommended: 'Plan recomendado',
   welcome: 'Bienvenido a TerraCore',
+  crop_created: 'Cultivo registrado',
+  crop_updated: 'Cultivo actualizado',
+  crop_deleted: 'Cultivo eliminado',
+  facility_created: 'Sede creada',
+  facility_updated: 'Sede actualizada',
+  facility_deleted: 'Sede eliminada',
+  facility_access_granted: 'Acceso a sede otorgado',
+  facility_access_revoked: 'Acceso a sede retirado',
+  user_created: 'Usuario creado',
+  user_updated: 'Usuario actualizado',
+  user_deleted: 'Usuario eliminado',
+  supplier_created: 'Proveedor registrado',
+  supplier_updated: 'Proveedor actualizado',
+  supplier_deleted: 'Proveedor eliminado',
+  purchase_created: 'Compra registrada',
+  purchase_updated: 'Compra actualizada',
+  purchase_deleted: 'Compra eliminada',
+  loss_created: 'Pérdida registrada',
+  loss_updated: 'Pérdida actualizada',
+  loss_deleted: 'Pérdida eliminada',
+  company_updated: 'Datos de la empresa actualizados',
+  plan_changed: 'Plan cambiado',
+  operation_type_changed: 'Tipo de operación cambiado',
+  payment_method_updated: 'Método de pago actualizado',
+  payment_approved: 'Pago aprobado',
+  payment_declined: 'Pago rechazado',
 }
 
 // ── Module, icon and color ────────────────────────────────────────────────────
@@ -122,10 +184,15 @@ export const TYPE_TITLE: Record<string, string> = {
 /** Section of the app a notification is about. Drives the page's module filter. */
 export type NotificationModule =
   | 'animales'
+  | 'cultivos'
   | 'insumos'
   | 'herramientas'
   | 'produccion'
   | 'salud'
+  | 'sedes'
+  | 'usuarios'
+  | 'finanzas'
+  | 'empresa'
   | 'importacion'
   | 'exportacion'
   | 'suscripcion'
@@ -186,6 +253,38 @@ export const TYPE_META: Record<string, NotificationTypeMeta> = {
   export_request_approved: { module: 'exportacion', icon: 'check', tone: 'success' },
   export_request_rejected: { module: 'exportacion', icon: 'x-circle', tone: 'destructive' },
   // Trial / plan
+  // Cultivos
+  crop_created: { module: 'cultivos', icon: 'sprout', tone: 'success' },
+  crop_updated: { module: 'cultivos', icon: 'sprout', tone: 'success' },
+  crop_deleted: { module: 'cultivos', icon: 'sprout', tone: 'success' },
+  // Sedes y accesos
+  facility_created: { module: 'sedes', icon: 'building-2', tone: 'primary' },
+  facility_updated: { module: 'sedes', icon: 'building-2', tone: 'primary' },
+  facility_deleted: { module: 'sedes', icon: 'building-2', tone: 'primary' },
+  facility_access_granted: { module: 'sedes', icon: 'user-plus', tone: 'success' },
+  facility_access_revoked: { module: 'sedes', icon: 'user-minus', tone: 'orange' },
+  // Usuarios
+  user_created: { module: 'usuarios', icon: 'user-plus', tone: 'info' },
+  user_updated: { module: 'usuarios', icon: 'user', tone: 'info' },
+  user_deleted: { module: 'usuarios', icon: 'user-minus', tone: 'info' },
+  // Finanzas
+  supplier_created: { module: 'finanzas', icon: 'truck', tone: 'muted' },
+  supplier_updated: { module: 'finanzas', icon: 'truck', tone: 'muted' },
+  supplier_deleted: { module: 'finanzas', icon: 'truck', tone: 'muted' },
+  purchase_created: { module: 'finanzas', icon: 'shopping-cart', tone: 'info' },
+  purchase_updated: { module: 'finanzas', icon: 'shopping-cart', tone: 'info' },
+  purchase_deleted: { module: 'finanzas', icon: 'shopping-cart', tone: 'info' },
+  loss_created: { module: 'finanzas', icon: 'trending-down', tone: 'destructive' },
+  loss_updated: { module: 'finanzas', icon: 'trending-down', tone: 'destructive' },
+  loss_deleted: { module: 'finanzas', icon: 'trending-down', tone: 'destructive' },
+  // Empresa, plan y pagos
+  company_updated: { module: 'empresa', icon: 'building', tone: 'primary' },
+  plan_changed: { module: 'suscripcion', icon: 'sparkles', tone: 'primary' },
+  operation_type_changed: { module: 'suscripcion', icon: 'tractor', tone: 'info' },
+  payment_method_updated: { module: 'suscripcion', icon: 'credit-card', tone: 'info' },
+  payment_approved: { module: 'suscripcion', icon: 'check', tone: 'success' },
+  payment_declined: { module: 'suscripcion', icon: 'x-circle', tone: 'destructive' },
+  // Trial / plan
   trial_10_days: { module: 'suscripcion', icon: 'clock', tone: 'warning' },
   trial_5_days: { module: 'suscripcion', icon: 'clock', tone: 'orange' },
   trial_expired: { module: 'suscripcion', icon: 'x-circle', tone: 'destructive' },
@@ -219,4 +318,86 @@ export function getNotificationModule(type: string): NotificationModule | undefi
  */
 export function getNotificationTitle(type: string, titulo?: string | null): string {
   return TYPE_TITLE[type] ?? (titulo ? titulo : type)
+}
+
+// ── Grouped and import entries ───────────────────────────────────────────────
+
+/** Label of the `module` an import or export entry carries in its metadata. */
+export const ACTIVITY_MODULE_LABEL: Record<string, string> = {
+  animales: 'Animales',
+  cultivos: 'Cultivos',
+  insumos: 'Insumos',
+  herramientas: 'Herramientas',
+  produccion: 'Producción',
+  salud: 'Salud animal',
+}
+
+type Meta = Record<string, unknown> | null | undefined
+
+function num(v: unknown): number | null {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
+  return typeof n === 'number' && Number.isFinite(n) ? n : null
+}
+
+/**
+ * A push of several records of one model and verb (`/sync/`, bulk actions) is
+ * one entry with `metadata.agrupado`, the count in `cantidad` and the first
+ * labels in `items`. It has no `nombre` or `codigo` of its own.
+ */
+export function isGroupedActivity(meta: Meta): boolean {
+  return meta?.agrupado === true
+}
+
+/** The summary entry of a CSV import: `{action: 'importacion', module, row_count, ...}`. */
+export function isImportActivity(type: string, meta: Meta): boolean {
+  return type === 'csv_import_request' || meta?.action === 'importacion'
+}
+
+export function groupedItems(meta: Meta): string[] {
+  const items = meta?.items
+  return Array.isArray(items) ? items.filter((i): i is string => typeof i === 'string') : []
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/**
+ * The short line an entry without a name shows: "N registros" for a grouped
+ * entry, "Importación de N filas en <módulo>" for an import. `null` for the
+ * rest, which read fine from their `message`. It only reads the counts, never
+ * `nombre` or `codigo`, which neither kind carries.
+ */
+export function getActivitySummary(type: string, meta: Meta): string | null {
+  if (isImportActivity(type, meta)) {
+    const created = num(meta?.created)
+    const updated = num(meta?.updated)
+    const rows =
+      num(meta?.row_count) ??
+      (created !== null || updated !== null ? (created ?? 0) + (updated ?? 0) : null)
+    const mod = typeof meta?.module === 'string' ? meta.module : ''
+    const label = ACTIVITY_MODULE_LABEL[mod] ?? mod
+    const of = rows === null ? 'Importación' : `Importación de ${plural(rows, 'fila', 'filas')}`
+    return label ? `${of} en ${label}` : of
+  }
+  if (isGroupedActivity(meta)) {
+    const n = num(meta?.cantidad) ?? groupedItems(meta).length
+    return n > 0 ? plural(n, 'registro', 'registros') : null
+  }
+  return null
+}
+
+/**
+ * The line a list shows for an entry: the backend's `message`, or, when it came
+ * empty, the summary of a grouped/import entry, or the title of its type. It
+ * never reads `nombre` or `codigo`.
+ */
+export function getNotificationText(n: {
+  type: string
+  titulo?: string | null
+  message?: string | null
+  metadata?: Record<string, unknown> | null
+}): string {
+  if (n.message && n.message.trim()) return n.message
+  return getActivitySummary(n.type, n.metadata) ?? getNotificationTitle(n.type, n.titulo)
 }

@@ -22,7 +22,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
@@ -37,6 +37,7 @@ import { useAuth } from '@/context/auth-context'
 import {
   AuthError,
   activateLicenseWithToken,
+  setReferralCodeWithToken,
   confirmEmail,
   loginUser,
   registerUser,
@@ -211,7 +212,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
   const [loginLoading, setLoginLoading] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const [loginSuccess, setLoginSuccess] = useState<string | null>(() => {
@@ -274,6 +275,16 @@ export function LoginPage() {
   const [onboardingNit, setOnboardingNit] = useState('')
   const [onboardingCompanyDir, setOnboardingCompanyDir] = useState('')
   const [onboardingLicense, setOnboardingLicense] = useState('')
+  const [onboardingReferral, setOnboardingReferral] = useState('')
+  // What each code endpoint already accepted, and whether a submit is running.
+  // A retry after one of the codes failed must not repeat the call that
+  // succeeded: a license is single use and the referral code is set-once, so
+  // the second call would be refused and block the user on a step that is done.
+  const onboardingApplied = useRef<{ license: string | null; referral: string | null }>({
+    license: null,
+    referral: null,
+  })
+  const onboardingInFlight = useRef(false)
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
 
@@ -430,6 +441,8 @@ export function LoginPage() {
   })
 
   const handleOnboardingSubmit = async () => {
+    if (onboardingInFlight.current) return
+    onboardingInFlight.current = true
     setOnboardingError(null)
     setOnboardingLoading(true)
     try {
@@ -460,13 +473,29 @@ export function LoginPage() {
       // endpoint. The profile is saved first, and saving it again is harmless,
       // so a mistyped code can be fixed (or cleared) and submitted again.
       const code = onboardingLicense.trim().toUpperCase()
-      if (code) {
+      if (code && onboardingApplied.current.license !== code) {
         try {
           await activateLicenseWithToken(pendingAccess, code)
+          onboardingApplied.current.license = code
         } catch (err) {
           const reason = err instanceof AuthError ? err.message : 'Error inesperado.'
           setOnboardingError(
             `Guardamos tus datos, pero no pudimos activar la licencia: ${reason} ` +
+              'Corrige el código o déjalo vacío para continuar.',
+          )
+          return
+        }
+      }
+      // Same pattern for the referral code: its own endpoint, after the profile.
+      const referral = onboardingReferral.trim().toUpperCase()
+      if (referral && onboardingApplied.current.referral !== referral) {
+        try {
+          await setReferralCodeWithToken(pendingAccess, referral)
+          onboardingApplied.current.referral = referral
+        } catch (err) {
+          const reason = err instanceof AuthError ? err.message : 'Error inesperado.'
+          setOnboardingError(
+            `Guardamos tus datos, pero no pudimos guardar el código de referido: ${reason} ` +
               'Corrige el código o déjalo vacío para continuar.',
           )
           return
@@ -477,6 +506,7 @@ export function LoginPage() {
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
+      onboardingInFlight.current = false
       setOnboardingLoading(false)
     }
   }
@@ -831,6 +861,16 @@ export function LoginPage() {
                           placeholder="Opcional"
                           value={onboardingLicense}
                           onChange={(e) => setOnboardingLicense(e.target.value.toUpperCase())}
+                          className={AUTH_INPUT_CLASS}
+                        />
+                      </AuthField>
+
+                      <AuthField label="Código de referido (opcional)" required={false}>
+                        <Input
+                          type="text"
+                          placeholder="Ej: DANI"
+                          value={onboardingReferral}
+                          onChange={(e) => setOnboardingReferral(e.target.value.toUpperCase())}
                           className={AUTH_INPUT_CLASS}
                         />
                       </AuthField>
@@ -1375,9 +1415,12 @@ export function LoginPage() {
                                 type="text"
                                 placeholder="Ej: DANI"
                                 value={referralCode}
-                                onChange={(e) => setReferralCode(e.target.value)}
+                                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
                                 className={AUTH_INPUT_CLASS}
                               />
+                              {fieldErrors.referral_code && (
+                                <FieldError msg={fieldErrors.referral_code} />
+                              )}
                             </AuthField>
 
                             <Checkbox

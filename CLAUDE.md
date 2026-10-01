@@ -61,8 +61,8 @@ host Docker socket, `cap-drop ALL` and `no-new-privileges`. One job at a time: j
 repo in the org share one queue. The shared workflows in `lumina-w/agents` get the runner
 through their `runner-label: '["self-hosted", "build", "lumina-w"]'` input.
 
-| Moved to `[self-hosted, build, lumina-w]` | Still on `ubuntu-latest` | Why |
-|---|---|---|
+| Moved to `[self-hosted, build, lumina-w]`                                                                                                                                                                                                                    | Still on `ubuntu-latest`                                 | Why                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `ci.yml` → `lint-build-test`, `gitleaks`; `cd-*.yml` → `lint-build-test`; `security.yml`; `codeql.yml`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml` | `ci.yml` → `docker-build`; `cd-*.yml` → `docker-publish` | Image build: pending the kaniko design (builds without a Docker daemon) |
 
 A job can only move to the ephemeral runner if it needs no Docker daemon (`services:`,
@@ -138,6 +138,7 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 ### Routing & Auth
 
 `App.tsx` holds all routes. Five guards:
+
 - `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`): the session gate. No `token` from `useAuth()`
   redirects to `/ingresar`, `authReady=false` waits behind the loader, and `mustChangePassword` redirects to
   `/cambiar-clave`. `PlanRoute` and `OperationRoute` render it themselves, so they never decide before the
@@ -147,7 +148,7 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 - `OperationRoute`: what the tenant produces (`animals`, `crops`, `healthAnimals`); sends to `/panel` with
   `OPERATION_BLOCKED_MSG`
 - `AdminRoute`: the role, only `/usuarios` today. It checks the role and nothing else, so wrap it in
-  `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the sidebar
+  `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the menu
   hides Sedes, Finanzas and Suscripción from a non-admin, but the backend lets every role read them and their pages
   hide the write actions themselves
 
@@ -155,7 +156,30 @@ Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
 with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
-All protected routes render inside `AppLayout` (sidebar + header).
+All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
+split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
+
+- From `lg` up: `SidebarNav`, the side panel (collapsible to icons, choice kept in
+  `tc_sidebar_expanded`), with the profile and a "Cerrar sesión" button in its footer.
+- Below `lg`: `MobileNav`, the bottom bar (three tabs plus "Más") and its "Más" sheet with the rest of
+  the modules, the profile and "Cerrar sesión". The sheet stays mounted (hidden) so the guided tour can
+  point inside it.
+
+Both offer the same items and actions: same source (`navigation.ts`, `getVisibleNavGroups`), same
+gating by role, plan and operation type, same profile and sign out (`useNavSession.ts` holds the
+shared profile request and the sign-out confirmation). Only the layout differs, and
+`test/navParity.test.tsx` fails if they drift. Change an item or action in one and you change the
+other. `<main>` gets the `tc-main-pad` class (`index.css`): a bottom padding that clears the bar plus
+`env(safe-area-inset-bottom)` below `lg`, none from `lg` up (Tailwind drops the `+` of a calc()
+arbitrary value, so it is a CSS class). The guided tour picks its steps by the same breakpoint
+(`isDesktopViewport()` in `tourService.ts`): the sidebar on desktop, the bar and the "Más" sheet on
+mobile, covering the same modules and "Cerrar sesión".
+
+`computeModuleAccess()` (`useModuleAccess.ts`) is the one place that turns the tenant status into
+module access: `useModuleAccess` (routes) and `AppLayout` (menu) both call it. While the plan is
+unknown it keeps Herramientas and CSV export closed (`planKnown: false`, and `PlanRoute` does not
+redirect on that guess). The last status is saved in localStorage (`lib/statusCache.ts`, per
+`<tenant>:<user>`, cleared on logout), so a cold start offline still knows the plan.
 
 Auth tokens stored in localStorage as `tc_access` and `tc_refresh`. `getAuthHeader()` from `src/services/auth.ts` returns the `Authorization: Bearer` header — use it in every fetch call.
 
@@ -168,14 +192,14 @@ never `/finance`.
 
 This rule covers the route strings in `App.tsx` and everything that points at
 them: `Link`/`NavLink` targets, `Navigate` redirects, `navigate()` calls and the
-entries in `SidebarNav.tsx`.
+entries in `navigation.ts`.
 
 **Name the route after what the screen is called, not after the backend segment.**
 The two are often different, and the screen wins because that is the word the user
-just clicked. `billing` serves a page titled "Suscripción" whose sidebar entry also
+just clicked. `billing` serves a page titled "Suscripción" whose menu entry also
 reads "Suscripción", so the route is `/suscripcion`: translating the segment
 literally gives `/facturacion`, which names one of its three sections and matches
-nothing on screen. Read the `<h1>` and the `SidebarNav` label before deciding.
+nothing on screen. Read the `<h1>` and the menu label in `navigation.ts` before deciding.
 
 Two things it deliberately does not cover:
 
@@ -199,6 +223,7 @@ there is no list of pending renames left to grow.
 ### Feature Module Pattern
 
 Each feature lives in `src/features/<name>/`:
+
 ```
 animales/
 ├── animales-page.tsx    # Page component
@@ -215,7 +240,7 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 1. Create `src/features/<name>/` with page, service, types
 2. Add `src/hooks/use<Name>.ts` for state + CRUD
 3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
-4. Add nav link in `src/components/layout/SidebarNav.tsx`
+4. Add nav link in `src/components/layout/navigation.ts` (it shows in both menus: the sidebar and the bottom menu) and add its tour step in `tourService.ts`
 
 ### Two independent gating axes
 
@@ -229,9 +254,13 @@ button live on this axis, and so do the Finanzas tabs, which resolve theirs
 from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
 plan at least one facility, so `useModuleAccess.facilities` is always `true`
 and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
-`FACILITY_LIMIT` in `lib/plan.ts` (1 / 5 / no cap) disables "Nueva sede" once
-the tenant is at its count, the same rule `FACILITY_LIMITS` enforces on the
-backend.
+`limits.facilities` and `limits.users` of `/billing/status/` (`limit`, `used`,
+`remaining`, `reached`, `next_plan`) say it: `resolvePlanLimit()` in `lib/plan.ts`
+reads them, and "Nueva sede" / "Invitar usuario" open `PlanLimitModal` once
+`reached` (also on a 400 `plan_limit_reached`, with its `next_plan`). The 1 / 5 /
+no cap table in `lib/plan.ts` is only the fallback for a cached status that
+predates `limits`. `tools_enabled` of the same endpoint drives Herramientas in
+`computeModuleAccess`, with the plan as fallback.
 
 **Operation type** is what the tenant produces: `ganadera`, `agricola` or
 `mixta`, stored on `Tenant.operation_type` and served on `/billing/status/`.
@@ -250,20 +279,86 @@ everything, which is what every tenant saw before this axis existed. Both
 helpers also answer `true` while the status is still loading, so a slow request
 does not blank half the menu and then bring it back.
 
-The one trap: `useModuleAccess` is **duplicated** in `AppLayout.tsx`, which
-feeds the sidebar from `useBilling` instead of `useTenantStatus`. Change one and
-you must change the other, or the menu and the routes disagree.
+`useModuleAccess` (routes) and `AppLayout` (menu) used to carry two copies of
+this table; both now call `computeModuleAccess()`, so there is one place to
+change. The menu feeds it from `useBilling` and the routes from `useTenantStatus`,
+which share the saved status.
 
-### Cultivos is not offline-first
+### Offline: every module works, three mechanisms
 
-Every other inventory module writes to Dexie and syncs through the outbox.
-Cultivos does not, and it is not an oversight: the backend sync (`backend/sync/`)
-does not carry the model, so a local `crops` table would be filled by nothing
-and drained into nothing. It reads straight from `/api/v1/crops/` with
-`withFacility()`, the way `facilities/` and `finance/` do.
+The rule is **every action of every module works offline and syncs when the
+connection returns**. The one physical exception is paying with a card (Wompi).
+Full detail in `docs/ARCHITECTURE.md § Offline`.
 
-If crops ever join the synced models on the backend, that is the moment to move
-it, not before.
+**Dexie + outbox + `/sync/`** (`lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`,
+`lib/sync.ts`): the ten models `backend/sync/` carries, in push order: `facilities`
+(Sedes), `crops` (Cultivos), `suppliers`, `animals`, `supplies`, `tools`,
+`production_batches`, `vaccine_records`, `purchases` (with their `items`, each line
+with a client-made id) and `losses`. A record is pushed after what it points at, the
+same order the backend applies (`SYNC_MODELS`). Their hooks read Dexie with
+`useLiveQuery` and cut with `scopedToFacility`, and write through `offlineMutation`.
+A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
+`SYNC_MODELS`, `localData.ts`, `fakeDexie.ts`, the label in `SyncRejections.tsx` and
+`usePendingActivity.ts`.
+
+- **Sedes** check the plan cap offline from the last saved `limits` and the facilities on
+  the device (`offlineFacilityLimitError`); if the server still refuses at sync, the
+  refusal lands in the tray with "Mejorar a X".
+- **Finanzas** summaries (Resumen, Histórico, Rentabilidad) and the **Panel** are computed
+  from Dexie without a connection (`lib/localMetrics.ts`, a mirror of
+  `finance/services.py` and `dashboard/services.py`, plan included: no Herramientas in
+  Semilla) and say so (`LocalFigureNotice`); online the server's figure rules and is
+  loaded again when changes sync. The Panel reads Dexie always.
+- **CSV imports** of every module and **stock adjustments** have an offline path
+  (`lib/offlineImport.ts`, `queueStockAdjustment`): each row is a pending creation.
+
+**Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
+other write of the REST API (invite a user, change role or state, resend access, facility
+access, operation type, profile and company, password, cancel the plan, referral
+code, notifications, export requests, movement history). `fetchWithAuth` queues a write
+that did not reach the server when a rule matches, patches the saved GET answers so the
+screen shows it (`_pending` rows get the `DirtyIndicator`), and answers `202` with
+`X-TC-Queued` and an optimistic body so callers carry on (`wasQueued(res)` tells them).
+`syncAll(fetch, { sendAction: fetchLive })` pushes, replays the queue **in order** and
+pulls. Network failure stops the run; 5xx/429 back off (5 s doubling to 10 min, 6 tries);
+any other 4xx removes the action and keeps a readable refusal in `sync_rejections`
+(never lost silently); 401 and the read-only 403 leave everything queued. Actions are
+idempotent: one runner, `sending` mark, "already exists" on a retried creation counts as
+done, same-resource writes merge (`dedupe_key`), `tmp-` placeholder ids are replaced by
+the real one in later actions. To queue a new endpoint add a rule to `RULES`; never queue
+a synced model's REST route (its outbox handles it) nor a payment.
+
+`DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
+`useDataSynced(refetch)` so screens reload without a page reload.
+
+**Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
+(Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
+stores each good JSON answer of a GET under its path and query. When a GET cannot reach
+the server (a `TypeError`, or a 502/503/504 from the proxy) it answers with the last
+saved body (header `X-TC-Stale`), marks the app as showing saved data (`useStaleData`,
+which `OfflineBanner` reads) and the screen keeps its own loading and error code.
+`warmApiCache` (after each sync, at most every 30 min) saves the lists of every REST
+screen so they open offline without a prior visit. Nothing is saved for `/sync/`,
+`/export*` or the login endpoints. Everything is wiped on logout or when another user
+signs in (`localData.ts`, the queue and the new tables included).
+
+A write that cannot reach the server and matches no rule (a synced model's REST route
+called outside `offlineMutation`, a payment) rejects with `OfflineError` (a `TypeError`
+subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the only
+thing that needs the network:** card, change or remove the payment method and activate
+a license open `NeedsConnectionModal` ("Necesitas conexión para pagar", via
+`useConnectionGuard`) instead of faking success; the buttons stay enabled. An export
+needs an administrator's approval that exists online: the request is queued, and an
+approval seen earlier lets the CSV (built from Dexie) be downloaded offline
+(`services/exportRequest.ts`).
+
+**Session.** The session never ends because of the network: only a refresh the
+server rejects (400/401) clears the tokens. `/auth/users/me/` and
+`/billing/status/` are saved, so a cold start offline still knows the user, the
+`must_change_password` flag and the plan (`lib/statusCache.ts`). The login keeps
+the session by default ("Recordarme" is on, `localStorage`). Signing out wipes
+the offline data, so the menu asks first when there are unsynced changes or no
+connection.
 
 ### Styling
 
@@ -301,11 +396,12 @@ Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.
 
-Cultivos does use `withFacility`, unlike the other inventory modules, for the
-reason above: it is the only one that is not offline-first.
+Cultivos is offline-first like the rest (Dexie, `scopedToFacility`): `withFacility` only
+serves the screens that still read the API (`/finance/summary/`, `/finance/batch-costs/`
+online).
 
 **The offline-first lists do not use `withFacility`.** Animales, Insumos,
-Herramientas and Producción render from Dexie (`useLiveQuery`), not from a list
+Herramientas, Producción, Cultivos and the records of Finanzas (compras, pérdidas) render from Dexie (`useLiveQuery`), not from a list
 request, so there is no url to append to: their hooks cut the rows with
 `scopedToFacility(rows, facilityId)`, which reproduces the backend rule that a
 record with no facility only counts in the consolidated view. Scoping the sync

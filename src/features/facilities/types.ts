@@ -20,6 +20,8 @@ export interface Facility {
   address: string
   is_active: boolean
   created_at: string
+  /** True while a change of this facility waits in the outbox to reach the server. */
+  _dirty?: boolean
 }
 
 export type FacilityDraft = Pick<Facility, 'name' | 'type' | 'address' | 'is_active'>
@@ -37,4 +39,10 @@ export interface FacilityPermission {
   user: string
   facility: string
   created_at: string
+  /** Role of the user (`admin`, `operator`, `readonly`), as the row carries it. */
+  user_role?: string
+  /** True for an admin: reaches every facility by role, with no row to grant. */
+  has_all_access?: boolean
+  /** True while the grant waits in the queue of deferred actions. */
+  _pending?: boolean
 }

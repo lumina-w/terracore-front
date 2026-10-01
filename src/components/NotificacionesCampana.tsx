@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 import {
   getNotificationPriority,
+  getNotificationText,
   PRIORITY_STYLE,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
@@ -242,7 +243,7 @@ function NotifItem({
       )}
     >
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-foreground leading-snug">{n.message}</p>
+        <p className="text-xs text-foreground leading-snug">{getNotificationText(n)}</p>
         <p className="text-[11px] text-muted-foreground mt-0.5">{fmtAgo(n.created_at)}</p>
       </div>
 

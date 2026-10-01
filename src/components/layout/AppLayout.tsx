@@ -13,8 +13,7 @@ import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { useBilling } from '@/hooks/useBilling'
-import { showsAnimals, showsCrops } from '@/lib/operation'
-import { type ModuleAccess } from '@/hooks/useModuleAccess'
+import { computeModuleAccess } from '@/hooks/useModuleAccess'
 import { TrialBanner } from '@/components/shared/TrialBanner'
 import { BillingTrialBanner } from '@/components/billing/TrialBanner'
 import { BlockedScreen } from '@/components/billing/BlockedScreen'
@@ -23,7 +22,6 @@ import { Button } from '@/components/ui/button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { FacilitySelector } from './FacilitySelector'
 import { cn } from '@/lib/utils'
-import { isProfessionalOrEnterprise } from '@/lib/plan'
 import { fmtLongDate } from '@/lib/dates'
 import { isTrialReadOnly, trialNeedsCard } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
@@ -46,8 +44,12 @@ function SyncIndicator() {
     tone = 'bg-muted border-border text-muted-foreground'
   } else if (!isOnline) {
     icon = <CloudOff size={16} strokeWidth={1.75} />
-    title = 'Sin conexión'
-    label = 'Sin conexión'
+    title =
+      pendingCount > 0
+        ? `Sin conexión. ${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} por sincronizar al volver la señal`
+        : 'Sin conexión'
+    label =
+      pendingCount > 0 ? `Sin conexión · ${pendingCount > 9 ? '9+' : pendingCount}` : 'Sin conexión'
     tone = 'bg-destructive-100 border-destructive-300 text-destructive-900'
   } else if (pendingCount > 0) {
     icon = <CloudUpload size={16} strokeWidth={1.75} />
@@ -103,7 +105,6 @@ export function AppLayout({
     }
   })()
 
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
@@ -125,81 +126,38 @@ export function AppLayout({
     return () => window.removeEventListener('tc:start-tour', handler)
   }, [resetAndStart])
 
-  useEffect(() => {
-    const handler = (e: Event) => setMobileOpen((e as CustomEvent<{ open: boolean }>).detail.open)
-    window.addEventListener('tc:tour-sidebar', handler)
-    return () => window.removeEventListener('tc:tour-sidebar', handler)
-  }, [])
   const { data: tenantStatus } = useBilling()
 
-  const moduleAccess = useMemo((): ModuleAccess => {
-    if (!tenantStatus)
-      return {
-        animals: true,
-        crops: true,
-        supplies: true,
-        healthAnimals: true,
-        production: true,
-        dashboard: true,
-        tools: true,
-        finance: true,
-        facilities: true,
-        csvImport: true,
-        csvExport: true,
-      }
-    const isProfOrEnterprise = isProfessionalOrEnterprise(tenantStatus.plan)
-    return {
-      animals: showsAnimals(tenantStatus.operation_type),
-      healthAnimals: showsAnimals(tenantStatus.operation_type),
-      crops: showsCrops(tenantStatus.operation_type),
-      supplies: true,
-      production: true,
-      dashboard: true,
-      tools: isProfOrEnterprise,
-      // Kept in sync with useModuleAccess: finance and CSV import are open to
-      // every plan, the backend decides what each one actually gets, and the
-      // trial grants whatever the plan under trial includes.
-      finance: true,
-      // Kept in sync with useModuleAccess: Sedes has no plan gate on the
-      // backend, so it stays open at every plan. `FACILITY_LIMIT` in
-      // lib/plan.ts is what actually varies, on the "Nueva sede" button.
-      facilities: true,
-      csvImport: true,
-      // Export is sold from Profesional up, unlike import. See useModuleAccess.
-      csvExport: isProfOrEnterprise,
-    }
-  }, [tenantStatus])
+  // The same rule the route guards use (`useModuleAccess`), so the menu and the
+  // routes cannot disagree. Offline it reads the last known plan.
+  const moduleAccess = useMemo(() => computeModuleAccess(tenantStatus), [tenantStatus])
 
   const [activateOpen, setActivateOpen] = useState(false)
+
+  // Desktop only: collapse the sidebar to icons. Below `lg` the bottom menu is used.
   const [expanded, setExpanded] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const saved = localStorage.getItem('tc_sidebar_expanded')
-    if (saved !== null) return saved === 'true'
-    return window.innerWidth >= 1024
+    try {
+      return localStorage.getItem('tc_sidebar_expanded') !== 'false'
+    } catch {
+      return true
+    }
   })
   const toggleExpanded = () =>
     setExpanded((v) => {
       const next = !v
-      localStorage.setItem('tc_sidebar_expanded', String(next))
+      try {
+        localStorage.setItem('tc_sidebar_expanded', String(next))
+      } catch {
+        // Not persisted: the choice only lasts this visit.
+      }
       return next
     })
 
   return (
     <div className="flex h-screen bg-background font-sans overflow-hidden">
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
       <SidebarNav
         activeNav={activeNav}
-        mobileOpen={mobileOpen}
-        onMobileClose={() => setMobileOpen(false)}
         expanded={expanded}
-        onToggleExpanded={toggleExpanded}
         onProfileClick={() => setProfileOpen(true)}
         moduleAccess={moduleAccess}
       />
@@ -207,29 +165,37 @@ export function AppLayout({
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <OfflineBanner />
         <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 lg:flex">
             <button
               type="button"
-              onClick={() => {
-                if (window.innerWidth < 768) {
-                  setMobileOpen((o) => !o)
-                } else {
-                  toggleExpanded()
-                }
-              }}
+              onClick={toggleExpanded}
               aria-label="Menú"
-              data-tour="menu"
+              aria-expanded={expanded}
               className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
             >
-              {(window.innerWidth < 768 ? mobileOpen : expanded) ? (
+              {expanded ? (
                 <PanelLeftClose size={20} strokeWidth={1.75} />
               ) : (
                 <PanelLeftOpen size={20} strokeWidth={1.75} />
               )}
             </button>
-            <p className="text-sm font-semibold text-foreground hidden sm:block">
+            <p className="text-sm font-semibold text-foreground">
               Plataforma de gestión agropecuaria
             </p>
+          </div>
+          {/* Below `lg` there is no sidebar to carry the brand, so the header does. */}
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-sidebar">
+              <img src="/logo.png" alt="TerraCore" className="size-[26px] object-contain" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-[3px]">
+              <p className="text-[15px] font-bold leading-none tracking-[-0.01em] text-foreground">
+                TerraCore
+              </p>
+              <p className="hidden text-[10px] font-semibold uppercase leading-none tracking-[0.12em] text-muted-foreground sm:block">
+                Plataforma de gestión agropecuaria
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <FacilitySelector className="mr-1" />
@@ -308,7 +274,8 @@ export function AppLayout({
           !tenantStatus.trial_expired && <BlockedScreen />}
 
         <main
-          className={`flex-1 relative h-full max-md:pb-[88px]${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}
+          // `tc-main-pad` (index.css) clears the bottom menu, below `lg` only.
+          className={`tc-main-pad flex-1 relative h-full${fullHeight ? ' overflow-y-auto lg:overflow-hidden lg:flex lg:flex-col' : ' overflow-y-auto'}`}
         >
           {/* Full-screen only where nothing behind it can be used. A trial that ended
               without a plan leaves the account active and readable (the backend

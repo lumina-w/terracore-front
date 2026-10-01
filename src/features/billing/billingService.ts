@@ -3,6 +3,7 @@ import type { Payment } from '@/hooks/useBilling'
 
 const CANCEL_URL = '/api/v1/billing/cancel/'
 const PAYMENT_METHOD_URL = '/api/v1/billing/payment-method/'
+const REFERRAL_URL = '/api/v1/billing/referral/'
 const PAYMENTS_URL = '/api/v1/billing/payments/'
 
 export type CancellationSchedule = {
@@ -62,4 +63,19 @@ export type PaymentsPage = {
 export async function getPayments(page = 1): Promise<PaymentsPage> {
   const res = await fetchWithAuth(`${PAYMENTS_URL}?page=${page}`)
   return parseOrThrow<PaymentsPage>(res, 'No se pudo cargar el historial de pagos.')
+}
+
+export type ReferralSaved = { detail: string; referral_code: string }
+
+/**
+ * Saves the referral code once (`billing/referral/`, admin only). The backend
+ * refuses a second, different code, and any code once a payment is approved.
+ */
+export async function saveReferralCode(code: string): Promise<ReferralSaved> {
+  const res = await fetchWithAuth(REFERRAL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ referral_code: code.trim().toUpperCase() }),
+  })
+  return parseOrThrow<ReferralSaved>(res, 'No se pudo guardar el código de referido.')
 }

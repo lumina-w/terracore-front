@@ -17,6 +17,8 @@ export type BackendUser = {
   date_joined?: string
   last_login?: string | null
   must_change_password?: boolean
+  /** Set by the offline queue on a user whose invitation or edit has not been sent. */
+  _pending?: boolean
 }
 
 /** Payload enviado a PATCH /auth/users/me/ */
@@ -59,4 +61,6 @@ export type Usuario = {
   activo: boolean
   ultimoAcceso: string
   ingreso: string
+  /** True while a change of this user waits in the queue of deferred actions. */
+  pending?: boolean
 }

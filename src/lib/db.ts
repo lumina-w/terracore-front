@@ -67,9 +67,89 @@ interface LocalVaccineRecord extends SyncBase {
   [key: string]: unknown
 }
 
+/**
+ * The models that travel through `/sync/`. The first five are the original
+ * ones; `crops`, `facilities`, `suppliers`, `purchases` and `losses` were added
+ * so every module works offline. The order is the push order: a record is sent
+ * after what it points at (a facility before what lives in it, a supplier
+ * before its purchases).
+ */
+type SyncModelKey =
+  | 'facilities'
+  | 'crops'
+  | 'suppliers'
+  | 'animals'
+  | 'supplies'
+  | 'tools'
+  | 'production_batches'
+  | 'vaccine_records'
+  | 'purchases'
+  | 'losses'
+
+/** Crop as `/sync/` and `/crops/` carry it (REST field names). */
+interface LocalCrop extends SyncBase {
+  code: string
+  type: string
+  variety: string
+  area_hectares: string | number
+  planting_date: string
+  status: string
+  facility: string | null
+  note: string
+  [key: string]: unknown
+}
+
+interface LocalFacility extends SyncBase {
+  name: string
+  type: string
+  address: string
+  is_active: boolean
+  created_at: string
+  [key: string]: unknown
+}
+
+interface LocalSupplier extends SyncBase {
+  name: string
+  nit: string
+  contact_name: string
+  phone: string
+  email: string
+  address: string
+  notes: string
+  is_active: boolean
+  created_at: string
+  [key: string]: unknown
+}
+
+interface LocalPurchase extends SyncBase {
+  supplier: string
+  facility: string | null
+  date: string
+  invoice_number: string
+  status: string
+  total_amount: string | number
+  notes: string
+  items: Record<string, unknown>[]
+  [key: string]: unknown
+}
+
+interface LocalLoss extends SyncBase {
+  cause: string
+  facility: string | null
+  description: string
+  estimated_value: string | number
+  occurred_at: string
+  animal: string | null
+  batch: string | null
+  supply: string | null
+  quantity: string | number | null
+  created_at: string
+  [key: string]: unknown
+}
+
 interface OutboxEntry {
   id?: number
-  model: 'animals' | 'supplies' | 'tools' | 'production_batches' | 'vaccine_records'
+  model: SyncModelKey
   operation: 'create' | 'update' | 'delete'
   record_id: string
   payload: Record<string, unknown>
@@ -91,11 +171,13 @@ interface SyncMeta {
  * refused creation leaves no row to hold it.
  */
 interface SyncRejection {
-  /** `<model>:<record_id>`. */
+  /** `<model>:<record_id>`, or `action:<id>` for a deferred REST action. */
   id: string
-  model: OutboxEntry['model']
+  model: OutboxEntry['model'] | 'action'
   record_id: string
   operation: OutboxEntry['operation'] | null
+  /** Module the user knows it by, for refusals of deferred actions. */
+  module?: string
   /** Name and code of the record as it was sent, or null when it has neither. */
   label: string | null
   /** What the server said, in Spanish, ready to show. */
@@ -123,7 +205,68 @@ export function dropOutboxBookkeeping(tx: Transaction) {
     })
 }
 
+/**
+ * Upgrade to version 5: the models that joined `/sync/` have no rows on a
+ * device seeded before, so the next pull has to ask for everything. Writing the
+ * `full_pull` marker with no date is what `requestFullPull` does.
+ */
+export async function requestFullPullOnUpgrade(tx: Transaction) {
+  const meta = tx.table('sync_meta')
+  if (await meta.get('global')) await meta.put({ id: 'full_pull', last_sync: null })
+}
+
+/**
+ * Last good answer of a GET to the REST API, kept so the screens that read
+ * straight from the server (Panel, Sedes, Usuarios, Finanzas, Suscripción,
+ * Cultivos, notificaciones) can still paint something without a connection.
+ * One row per request path (with its query string). See `lib/apiCache.ts`.
+ */
+interface ApiCacheRow {
+  /** Path and query of the request, e.g. `/api/v1/crops/?facility=...`. */
+  key: string
+  /** The JSON body, as the server sent it. */
+  body: string
+  cached_at: string
+}
+
+/**
+ * A write that is not a record of a synced model (invite a user, change a role,
+ * grant a facility, edit the profile, mark a notification, cancel the plan...)
+ * and could not reach the server. `lib/pendingActions.ts` replays it in order
+ * when the connection returns. See that file for the rules.
+ */
+interface PendingAction {
+  id?: number
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Path and query, e.g. `/api/v1/auth/users/`. */
+  url: string
+  /** JSON body as text, or null. */
+  body: string | null
+  /** Short Spanish label for the user ("Invitar a Ana"). */
+  label: string
+  /** Module the user knows it by ("Usuarios", "Suscripción"...). */
+  module: string
+  /** A pending action with the same key is replaced by the newer one. */
+  dedupe_key: string | null
+  created_at: string
+  /** Attempts that did not get an answer (network or 5xx). */
+  attempts: number
+  /** Do not retry before this instant (ISO). */
+  next_attempt_at: string | null
+  last_error: string | null
+  /** `sending` while a request of this action may have reached the server. */
+  state: 'pending' | 'sending'
+  /** Id of the placeholder row shown meanwhile, if any. */
+  temp_id: string | null
+}
+
 class TerraCoreDexie extends Dexie {
+  crops!: Table<LocalCrop>
+  facilities!: Table<LocalFacility>
+  suppliers!: Table<LocalSupplier>
+  purchases!: Table<LocalPurchase>
+  losses!: Table<LocalLoss>
+  pending_actions!: Table<PendingAction>
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
   tools!: Table<LocalTool>
@@ -132,6 +275,7 @@ class TerraCoreDexie extends Dexie {
   outbox!: Table<OutboxEntry>
   sync_meta!: Table<SyncMeta>
   sync_rejections!: Table<SyncRejection>
+  api_cache!: Table<ApiCacheRow>
 
   constructor() {
     super('terracore_db')
@@ -151,6 +295,24 @@ class TerraCoreDexie extends Dexie {
     })
     // Version 3 changes no store, only the outbox rows (see the function).
     this.version(3).upgrade(dropOutboxBookkeeping)
+    // Version 4 only adds the read cache of the online-only modules.
+    this.version(4).stores({
+      api_cache: 'key, cached_at',
+    })
+    // Version 5: the models that joined `/sync/` (every module works offline)
+    // and the queue of deferred REST actions. Only new tables: nothing to migrate.
+    this.version(5).stores({
+      crops: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+      facilities: 'id, tenant, updated_at, deleted_at, _dirty',
+      suppliers: 'id, tenant, updated_at, deleted_at, _dirty',
+      purchases: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+      losses: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+      pending_actions: '++id, created_at, dedupe_key',
+    })
+    // The new tables start empty and the incremental pull would never fill
+    // them (it only brings what changed after `last_sync`): ask for one full
+    // pull. A device that was never seeded has no row to touch.
+    this.version(5).upgrade(requestFullPullOnUpgrade)
   }
 }
 
@@ -161,7 +323,15 @@ export type {
   LocalTool,
   LocalProductionBatch,
   LocalVaccineRecord,
+  LocalCrop,
+  LocalFacility,
+  LocalSupplier,
+  LocalPurchase,
+  LocalLoss,
+  SyncModelKey,
+  PendingAction,
   OutboxEntry,
   SyncMeta,
   SyncRejection,
+  ApiCacheRow,
 }

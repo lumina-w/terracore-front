@@ -1,0 +1,68 @@
+import { db, type SyncModelKey } from './db'
+import { offlineMutation, isNetworkError } from './offlineMutation'
+
+/**
+ * Offline path of the CSV imports. The `/import/` endpoints need the server, but
+ * the rows were already validated by the CSV parser of the page (required
+ * columns, formats, codes that repeat or already exist), so offline each one is
+ * saved like a manual create: a row in Dexie and an entry of the outbox, which
+ * `/sync/` validates again with the server's own rules when the connection
+ * returns (a refusal lands in the rejections tray).
+ *
+ * `isOffline()` is what the callers ask first; `isNetworkError` covers the
+ * connection that drops during the request.
+ */
+export function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+export { isNetworkError }
+
+/** Saves every payload as a pending creation of `model`. Returns the new ids. */
+export async function queueImportedRows(
+  model: SyncModelKey,
+  payloads: Record<string, unknown>[],
+): Promise<string[]> {
+  const ids: string[] = []
+  for (const payload of payloads) {
+    const id = crypto.randomUUID()
+    await offlineMutation({
+      model,
+      operation: 'create',
+      record_id: id,
+      payload: { ...payload, id },
+      apiCall: () => Promise.reject(new TypeError('offline')),
+      isOnline: false,
+    })
+    ids.push(id)
+  }
+  return ids
+}
+
+/** Message shown when an import was saved on this device and will sync later. */
+export function offlineImportMessage(count: number, noun: string, nounPlural: string): string {
+  return `${count} ${count === 1 ? noun : nounPlural} guardado${count === 1 ? '' : 's'} en este dispositivo. Se sincronizarán al volver la conexión.`
+}
+
+/** True when a table has nothing, used by callers that seed defaults. */
+export async function isEmptyTable(model: SyncModelKey): Promise<boolean> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (await (db[model] as any).count()) === 0
+}
+
+/**
+ * Runs the import against the server and, when there is no connection (or it
+ * drops during the request), saves the rows on this device instead.
+ */
+export async function importWithFallback<T>(
+  online: () => Promise<T>,
+  offline: () => Promise<T>,
+): Promise<T> {
+  if (isOffline()) return offline()
+  try {
+    return await online()
+  } catch (e) {
+    if (isNetworkError(e)) return offline()
+    throw e
+  }
+}

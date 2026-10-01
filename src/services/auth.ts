@@ -1,6 +1,17 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
+import {
+  isCacheable,
+  markFresh,
+  markStale,
+  offlineFallback,
+  readCached,
+  storeResponse,
+} from '@/lib/apiCache'
+import { clearStatusCache } from '@/lib/statusCache'
+import { announceActivity, mayChangeActivity } from '@/lib/activity'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
 
@@ -157,6 +168,7 @@ export function getStoredToken(): string | null {
 
 export function clearTokens(): void {
   clearTenantInactive()
+  clearStatusCache()
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
   sessionStorage.removeItem('tc_access')
@@ -219,6 +231,31 @@ export async function activateLicenseWithToken(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
       body: JSON.stringify({ license_code: licenseCode }),
+    })
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.')
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  return body
+}
+
+/**
+ * Saves the referral code (the seller who brought the customer) with an access
+ * token that is not stored yet, same as `activateLicenseWithToken`. The backend
+ * keeps it once (set-once): repeating the same code is a no-op, a different one
+ * is refused.
+ */
+export async function setReferralCodeWithToken(
+  access: string,
+  referralCode: string,
+): Promise<{ detail: string; referral_code: string }> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/billing/referral/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+      body: JSON.stringify({ referral_code: referralCode }),
     })
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.')
@@ -334,15 +371,47 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
  * reach the server, the TypeError propagates like any other network failure
  * (offline writes get queued, reads show the connection error) and the user
  * stays signed in; if the server answers the refresh with anything else, the
- * original 401 is returned and the session is kept.
+ * original 401 is returned and the session is kept. A GET that cannot reach the
+ * server is answered from the last saved copy when there is one; any other
+ * unreachable request rejects with an `OfflineError` (a `TypeError`).
  *
  * A `403 tenant_inactive` is reported to the global store that
  * `TenantInactiveScreen` reads. The response is still returned untouched, so
  * each caller keeps its own error handling under the screen.
  */
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
-  const res = await fetchRenewingSession(url, options)
+  const method = (options.method ?? 'GET').toUpperCase()
+  let res: Response
+  try {
+    res = await fetchRenewingSession(url, options)
+  } catch (err) {
+    // The server was not reached (no network, DNS, TLS): that says nothing
+    // about the session. A read gets the last saved answer; a write that is
+    // not a record of a synced model is queued and answered as accepted
+    // (`lib/pendingActions.ts`); any other write fails with a message the user
+    // can act on (see `lib/apiCache.ts`).
+    if (!(err instanceof TypeError)) throw err
+    if (method !== 'GET' && isQueueable(url, method)) return queueOfflineWrite(url, options)
+    return offlineFallback(url, method)
+  }
+
+  if (isCacheable(url, method)) {
+    if (res.ok) {
+      markFresh()
+      storeResponse(url, res)
+    } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+      // A proxy answering for a server that is down is the same as no server.
+      const cached = await readCached(url)
+      if (cached) {
+        markStale()
+        return cached
+      }
+    }
+  }
   await reportTenantInactive(res)
+  // The backend logs every change, the author's included: tell the feeds on
+  // screen (panel, historial, campana) to load it again.
+  if (res.ok && mayChangeActivity(url, method)) announceActivity()
   return res
 }
 
@@ -364,6 +433,18 @@ async function reportTenantInactive(res: Response): Promise<void> {
   } catch {
     // Not JSON (a proxy page, an empty body): it says nothing about the tenant.
   }
+}
+
+/**
+ * `fetchWithAuth` without the offline fallback: a request that cannot reach the
+ * server rejects with a `TypeError`. The queue of deferred actions replays
+ * through this, so a replay that fails stays queued instead of being queued
+ * again.
+ */
+export async function fetchLive(url: string, options: RequestInit = {}): Promise<Response> {
+  const res = await fetchRenewingSession(url, options)
+  await reportTenantInactive(res)
+  return res
 }
 
 async function fetchRenewingSession(url: string, options: RequestInit): Promise<Response> {

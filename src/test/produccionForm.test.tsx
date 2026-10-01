@@ -245,7 +245,7 @@ describe('creating a batch', () => {
     ).toBeInTheDocument()
   })
 
-  it('does not save a quantity it cannot read', async () => {
+  it('reads dots as thousands separators, so 1.500 is fifteen hundred', async () => {
     mockRole(true)
     renderPage()
 
@@ -254,7 +254,7 @@ describe('creating a batch', () => {
       screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' }),
       '1.500',
     )
-    expect(screen.getByText(/máximo 2 decimales/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' })).toHaveValue('1.500')
+    expect(screen.queryByText(/máximo 2 decimales/)).not.toBeInTheDocument()
   })
 })

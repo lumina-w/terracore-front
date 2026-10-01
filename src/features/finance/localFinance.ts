@@ -1,0 +1,122 @@
+import { fetchWithAuth } from '@/services/auth'
+import { withFacility } from '@/features/facilities/facilitiesService'
+import { STALE_HEADER, readCachedList } from '@/lib/apiCache'
+import { ApiError, throwApiError } from '@/lib/apiError'
+import {
+  currentStatement,
+  financeSummary,
+  loteCosts,
+  planToLevel,
+  readSnapshot,
+} from '@/lib/localMetrics'
+import { readStatusCache } from '@/lib/statusCache'
+import type { BackendLoteCost, BackendStatement, FinancePlanLevel, FinanceSummary } from './types'
+
+/**
+ * Where a figure on screen comes from:
+ * - `server`: the API answered.
+ * - `local`: there is no connection, so it was computed here from the data on
+ *   this device (`lib/localMetrics.ts`), which includes what was done offline.
+ *   It is recomputed by the server when the changes sync.
+ * - `saved`: the last answer the server gave, for what cannot be derived here.
+ */
+export type FinanceSource = 'server' | 'local' | 'saved'
+
+/** True when the response is the saved copy `fetchWithAuth` serves without a connection. */
+function isStale(res: Response): boolean {
+  return res.headers?.get?.(STALE_HEADER) != null
+}
+
+/** The plan level the device last knew, from the saved status or a saved summary. */
+export function knownLevel(fallback?: FinancePlanLevel | null): FinancePlanLevel | null {
+  const plan = readStatusCache<{ plan?: string }>()?.plan
+  if (plan) return planToLevel(plan)
+  return fallback ?? null
+}
+
+/** Every page of a list whose first answer is already in hand. */
+async function allPages<T>(first: Response): Promise<T[]> {
+  const data = await first.json()
+  const all: T[] = Array.isArray(data) ? data : (data.results ?? [])
+  let next: string | null = Array.isArray(data) ? null : (data.next ?? null)
+  while (next) {
+    let path = next
+    try {
+      const parsed = new URL(next)
+      path = parsed.pathname + parsed.search
+    } catch {
+      /* already a path */
+    }
+    const res = await fetchWithAuth(path)
+    if (!res.ok) break
+    const page = await res.json()
+    all.push(...((Array.isArray(page) ? page : (page.results ?? [])) as T[]))
+    next = Array.isArray(page) ? null : (page.next ?? null)
+  }
+  return all
+}
+
+export async function loadSummary(
+  facilityId: string | null,
+): Promise<{ summary: FinanceSummary; source: FinanceSource }> {
+  let res: Response
+  try {
+    res = await fetchWithAuth(withFacility('/api/v1/finance/summary/', facilityId))
+  } catch (e) {
+    // No connection and nothing saved for this screen: compute it here.
+    const level = e instanceof TypeError ? knownLevel() : null
+    if (!level) throw e
+    return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  const body = (await res.json()) as FinanceSummary
+  if (!isStale(res)) return { summary: body, source: 'server' }
+  const level = knownLevel(body.plan_level)
+  if (!level) return { summary: body, source: 'saved' }
+  return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+}
+
+export async function loadLoteCosts(
+  facilityId: string | null,
+): Promise<{ rows: BackendLoteCost[]; source: FinanceSource }> {
+  const url = withFacility('/api/v1/finance/batch-costs/', facilityId)
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return { rows: loteCosts(await readSnapshot(), facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res)) return { rows: await allPages<BackendLoteCost>(res), source: 'server' }
+  return { rows: loteCosts(await readSnapshot(), facilityId), source: 'local' }
+}
+
+export async function loadStatements(): Promise<{
+  rows: BackendStatement[]
+  source: FinanceSource
+}> {
+  const url = '/api/v1/finance/statements/'
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    // Nothing saved for the history yet: this month is computed here.
+    const level = e instanceof TypeError ? knownLevel() : null
+    if (!level) throw e
+    return { rows: [currentStatement(await readSnapshot(), level, [])], source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res)) return { rows: await allPages<BackendStatement>(res), source: 'server' }
+  const saved = (await readCachedList<BackendStatement>(url)) ?? []
+  const level = knownLevel(saved[0]?.plan_level)
+  if (!level) return { rows: saved, source: 'saved' }
+  // The history of closed periods is the saved one; this month is recomputed
+  // from the local data, so what was done offline is in it.
+  const current = currentStatement(await readSnapshot(), level, saved)
+  const rows = [current, ...saved.filter((s) => s.id !== current.id)]
+  rows.sort((a, b) => b.period_start.localeCompare(a.period_start))
+  return { rows, source: 'local' }
+}
+
+export { ApiError }

@@ -1,3 +1,4 @@
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -7,6 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
+import { CalcExplainer } from './CalcExplainer'
+import { explainAll } from './calculationGuide'
 import {
   ConfirmDialog,
   EmptyState,
@@ -197,6 +200,10 @@ export function SuppliersTab() {
           )
         }
       >
+        <CalcExplainer
+          items={explainAll(['proveedores'], 'profesional')}
+          className="border-b border-border px-5 py-2"
+        />
         {suppliers.length === 0 ? (
           <EmptyState icon="truck" message="Todavía no hay proveedores registrados." />
         ) : (
@@ -216,7 +223,10 @@ export function SuppliersTab() {
               <tbody className="divide-y divide-muted">
                 {suppliers.map((s) => (
                   <tr key={s.id} className="hover:bg-background transition-colors duration-[120ms]">
-                    <td className={cn(tdCls, 'font-medium')}>{s.name}</td>
+                    <td className={cn(tdCls, 'font-medium')}>
+                      {s.name}
+                      <DirtyIndicator isDirty={s.pending} />
+                    </td>
                     <td className={tdCls}>{s.nit || '—'}</td>
                     <td className={tdCls}>{s.contactName || '—'}</td>
                     <td className={tdCls}>{s.phone || '—'}</td>

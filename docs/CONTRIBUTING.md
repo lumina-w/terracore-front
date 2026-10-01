@@ -35,15 +35,15 @@ formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
 
 ## Estructura de branches
 
-| Prefijo | Cuándo |
-|---------|--------|
-| `feature/<nombre>` | Nueva funcionalidad |
-| `fix/<nombre>` | Corrección de bug |
-| `chore/<nombre>` | Dependencias, config, CI |
+| Prefijo             | Cuándo                                |
+| ------------------- | ------------------------------------- |
+| `feature/<nombre>`  | Nueva funcionalidad                   |
+| `fix/<nombre>`      | Corrección de bug                     |
+| `chore/<nombre>`    | Dependencias, config, CI              |
 | `refactor/<nombre>` | Refactor sin cambio de comportamiento |
-| `docs/<nombre>` | Solo documentación |
-| `test/<nombre>` | Solo tests |
-| `security/<nombre>` | Correcciones de seguridad |
+| `docs/<nombre>`     | Solo documentación                    |
+| `test/<nombre>`     | Solo tests                            |
+| `security/<nombre>` | Correcciones de seguridad             |
 
 Branch base: `dev`. Toda rama nueva sale de `dev` y su PR va a `dev`. El release
 sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
@@ -99,6 +99,7 @@ CI lo valida con `.commitlintrc.json` (`commit-lint.yml` en cada push,
 `pr-title.yml` en el título del PR). Detalle en `CLAUDE.md` § Shared git flow.
 
 Ejemplo:
+
 ```
 feat(ui): add a species filter to the animals table
 fix(auth): stop the redirect loop when mustChangePassword is true
@@ -111,7 +112,7 @@ Seguir el patrón documentado en [docs/ARCHITECTURE.md](ARCHITECTURE.md#patrón-
 1. Crear `src/features/<nombre>/` con page, service, types
 2. Crear `src/hooks/use<Nombre>.ts`
 3. Agregar ruta en `App.tsx` (con el guard correcto)
-4. Agregar enlace en `src/components/layout/SidebarNav.tsx`
+4. Agregar enlace en `src/components/layout/navigation.ts` (aparece en el menú lateral y en el inferior) y su paso en `tourService.ts`
 
 Si el módulo requiere un plan específico, usar `PlanRoute` en lugar de `ProtectedRoute`.
 
