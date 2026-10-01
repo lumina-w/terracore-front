@@ -355,10 +355,39 @@ approval seen earlier lets the CSV (built from Dexie) be downloaded offline
 **Session.** The session never ends because of the network: only a refresh the
 server rejects (400/401) clears the tokens. `/auth/users/me/` and
 `/billing/status/` are saved, so a cold start offline still knows the user, the
-`must_change_password` flag and the plan (`lib/statusCache.ts`). The login keeps
-the session by default ("Recordarme" is on, `localStorage`). Signing out wipes
-the offline data, so the menu asks first when there are unsynced changes or no
-connection.
+`must_change_password` flag and the plan (`lib/statusCache.ts`). The session is
+always persistent, like a music app: tokens go to `localStorage` (there is no
+"Recordarme" box; a session an older build left in `sessionStorage` is moved there),
+so closing the browser or the installed app, a reboot or days offline never end it.
+The refresh token slides (the backend gives each refresh a new 180-day one) and
+`refreshSessionIfDue()` (`services/auth.ts`, run by `AuthProvider` on open, on `online`
+and on `visibilitychange`) renews it in the background when the access token is
+expired, about to expire or a day old; no network, 5xx or 429 keep the session, only a
+400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
+first when there are unsynced changes or no connection.
+
+### Phone, document and text fields
+
+- **Phone** travels as `+<dial> <national number>` (`+57 3001234567`), the backend format.
+  `PhoneInput` (`components/ui/phone-input.tsx`) is the one field to use everywhere there is a
+  phone (signup, Google onboarding, `ProfileModal`, invite/edit user): a country dropdown with
+  search and bundled SVG flags (`country-flag-icons`, never emoji: Windows does not draw them
+  and the app is offline) plus the national number. Countries and length ranges live in
+  `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
+  code existed is shown as a Colombian number and is not rewritten (nor revalidated) until the
+  user edits it.
+- **Identity document**: `DocumentField` (`components/shared/document-field.tsx`) is the type
+  (`CC` / `CE`, the project's `CustomSelect`) plus the number; `lib/document.ts` mirrors the
+  backend format per type (CC 5-12 digits, CE 4-15 letters or digits).
+- **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
+  validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
+  set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
+  the accent is cancelled before the vowel arrives.
+- **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
+  The license and referral code fields of signup and the Google onboarding use it.
+- **Google signup** asks `openid email profile` plus `user.phonenumbers.read`; the answer of
+  `POST /auth/google/` carries `profile` (`name`, `phone`, ...) that prefills the onboarding.
+  Refusing only the phone scope must not break the login.
 
 ### Styling
 

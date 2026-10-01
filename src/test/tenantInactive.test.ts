@@ -38,7 +38,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   clearTenantInactive()
-  saveTokens('access-1', 'refresh-1', true)
+  saveTokens('access-1', 'refresh-1')
 })
 
 afterEach(() => {
@@ -154,7 +154,7 @@ describe('tenantInactive store', () => {
     markTenantInactive()
     expect(isTenantInactive()).toBe(true)
 
-    saveTokens('access-9', 'refresh-9', true)
+    saveTokens('access-9', 'refresh-9')
 
     expect(isTenantInactive()).toBe(false)
   })

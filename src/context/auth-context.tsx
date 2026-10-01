@@ -1,11 +1,17 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import { fetchWithAuth, getStoredToken, logoutUser, saveTokens } from '@/services/auth'
+import {
+  fetchWithAuth,
+  getStoredToken,
+  logoutUser,
+  refreshSessionIfDue,
+  saveTokens,
+} from '@/services/auth'
 
 interface AuthContextValue {
   token: string | null
   authReady: boolean
   mustChangePassword: boolean
-  login: (access: string, refresh: string, remember?: boolean, mustChangePw?: boolean) => void
+  login: (access: string, refresh: string, mustChangePw?: boolean) => void
   logout: () => Promise<void>
   clearMustChangePassword: () => void
 }
@@ -33,8 +39,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setAuthReady(true))
   }, [token])
 
-  function login(access: string, refresh: string, remember = true, mustChangePw?: boolean) {
-    saveTokens(access, refresh, remember)
+  // The session renews itself in the background: when the app opens, when the connection
+  // returns and when the app comes back to the foreground. Nothing here ever signs the user out
+  // for lack of internet; only a refresh the server refuses does (see `refreshSessionIfDue`).
+  useEffect(() => {
+    if (!token) return
+    const renew = () => void refreshSessionIfDue()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') renew()
+    }
+    renew()
+    window.addEventListener('online', renew)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', renew)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [token])
+
+  function login(access: string, refresh: string, mustChangePw?: boolean) {
+    saveTokens(access, refresh)
     if (mustChangePw) setMustChangePassword(true)
     setAuthReady(false)
     setToken(access)

@@ -41,7 +41,12 @@ beforeEach(() => {
       const url = String(input)
       calls.push({ url, init })
       if (url.endsWith('/auth/google/'))
-        return json(200, { access: 'acc', refresh: 'ref', is_new_user: true })
+        return json(200, {
+          access: 'acc',
+          refresh: 'ref',
+          is_new_user: true,
+          profile: { name: 'Ana Gómez', phone: null },
+        })
       if (url.endsWith('/auth/users/me/')) return json(200, {})
       if (url.endsWith('/billing/referral/')) return referralReplies.shift() ?? json(200, {})
       return json(404, {})
@@ -58,7 +63,9 @@ async function reachStep2() {
     </MemoryRouter>,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Google' }))
-  await userEvent.type(await screen.findByPlaceholderText('+57 300 000 0000'), '3001234567')
+  await userEvent.type(await screen.findByPlaceholderText('300 000 0000'), '3001234567')
+  await userEvent.click(screen.getByRole('button', { name: 'Tipo de documento' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Cédula de ciudadanía' }))
   await userEvent.type(screen.getByPlaceholderText('Ej. 1032000000'), '1032000000')
   await userEvent.type(screen.getByPlaceholderText('Ej. Capataz, Veterinario'), 'Capataz')
   await userEvent.click(screen.getByRole('button', { name: /continuar/i }))

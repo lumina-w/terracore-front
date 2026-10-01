@@ -170,8 +170,8 @@
 @theme {
   --animate-tc-fade-up: tc-fade-up 180ms cubic-bezier(0.2, 0, 0.1, 1) backwards;
   --animate-tc-float: tc-float 3.6s ease-in-out infinite;
-  --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out both;
-  --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out both;
+  --animate-tc-slide-in-right: tc-slide-in-right 280ms ease-out backwards;
+  --animate-tc-slide-in-left: tc-slide-in-left 280ms ease-out backwards;
 }
 
 /* ── Global resets ── */

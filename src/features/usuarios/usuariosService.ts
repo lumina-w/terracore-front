@@ -35,6 +35,7 @@ export function fromBackend(b: BackendUser): Usuario {
     correo: b.email ?? '',
     telefono: b.phone ?? '',
     position: normalizePosition(b.position),
+    documentoTipo: b.documento_tipo === 'CC' || b.documento_tipo === 'CE' ? b.documento_tipo : '',
     documento: b.documento ?? '',
     company_direction: b.company_direction ?? '',
     farm_name: b.farm_name ?? '',
@@ -64,6 +65,7 @@ export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   if (payload.phone !== undefined) body.phone = payload.phone.trim()
   if (payload.position !== undefined) body.position = payload.position.trim()
   if (payload.documento !== undefined) body.documento = payload.documento.trim()
+  if (payload.documento_tipo !== undefined) body.documento_tipo = payload.documento_tipo
   if (payload.company_direction !== undefined)
     body.company_direction = payload.company_direction.trim()
   if (payload.nit !== undefined) body.nit = payload.nit.trim()
@@ -97,6 +99,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   // The backend accepts the joining date only on create (UserCreateSerializer).
   if (u.ingreso) body.date_joined = u.ingreso
   const res = await fetchWithAuth(`${BASE}/`, {
@@ -143,6 +146,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   if (!isSelf) {
     body.role = ROLE_MAP_INV[u.rol]
     body.is_active = u.activo
