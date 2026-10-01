@@ -11,16 +11,24 @@ export const NEEDS_CONNECTION_TEXT =
  * The one thing that cannot work offline: charging and tokenizing a card goes
  * through Wompi. Instead of a dead button, the action opens this notice.
  */
-export function NeedsConnectionModal({ onClose }: { onClose: () => void }) {
+export function NeedsConnectionModal({
+  onClose,
+  title = NEEDS_CONNECTION_TITLE,
+  description = NEEDS_CONNECTION_TEXT,
+}: {
+  onClose: () => void
+  title?: string
+  description?: string
+}) {
   // In a portal: it opens from inside other dialogs (the card form), whose
   // animated container would otherwise become the box it is positioned in.
   return createPortal(
     <DialogCard
       icon="wifi-off"
       tone="orange"
-      title={NEEDS_CONNECTION_TITLE}
-      description={NEEDS_CONNECTION_TEXT}
-      ariaLabel={NEEDS_CONNECTION_TITLE}
+      title={title}
+      description={description}
+      ariaLabel={title}
       onBackdropClick={onClose}
       footer={
         <Button
