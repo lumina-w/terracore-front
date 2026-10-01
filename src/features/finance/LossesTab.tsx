@@ -1,3 +1,4 @@
+import { SectionCard } from '@/components/molecules/section-card'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,6 @@ import {
   Field,
   ModalShell,
   RowActions,
-  SectionCard,
   SelectNative,
   StateMessage,
   inputCls,
@@ -270,6 +270,7 @@ export function LossesTab() {
   return (
     <>
       <SectionCard
+        className="overflow-hidden"
         title="Pérdidas"
         subtitle={
           losses.length
@@ -304,9 +305,9 @@ export function LossesTab() {
                   <th className={cn(thCls, 'text-right')} />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-muted">
                 {losses.map((l) => (
-                  <tr key={l.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
+                  <tr key={l.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
                     <td className={cn(tdCls, 'font-medium')}>{CAUSE_LABELS[l.cause] ?? l.cause}</td>
                     <td

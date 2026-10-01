@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/molecules/notice'
+import { PageHeader } from '@/components/molecules/page-header'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { cn } from '@/lib/utils'
@@ -59,39 +62,41 @@ export function FinancePage() {
   return (
     <AppLayout activeNav="finance">
       <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-foreground tracking-tight">Finanzas</h1>
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+        <PageHeader
+          title={
+            <span className="flex flex-wrap items-center gap-2.5">
+              Finanzas
+              <Badge tone="neutral" dot={false}>
                 {PLAN_LABELS[summary.plan_level] ?? summary.plan_level}
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Resumen financiero estimado · {summary.mes}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1 italic">
-              Los valores son estimados basados en precios registrados en cada módulo.
-              {activeFacility &&
-                tabIsScoped &&
-                ' Los registros sin sede asignada solo cuentan en el consolidado.'}
-            </p>
-          </div>
-          <ScopeBadge scoped={tabIsScoped} />
-        </div>
+              </Badge>
+            </span>
+          }
+          subtitle={`Resumen financiero estimado · ${summary.mes}`}
+          actions={<ScopeBadge scoped={tabIsScoped} />}
+        />
+
+        <Notice tone="brand" icon={<Icon name="info" size={16} className="shrink-0" />}>
+          Los valores son estimados basados en precios registrados en cada módulo.
+          {activeFacility &&
+            tabIsScoped &&
+            ' Los registros sin sede asignada solo cuentan en el consolidado.'}
+        </Notice>
 
         {activeFacility && !tabIsScoped && (
-          <p className="flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
-            <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+          <Notice
+            tone="info"
+            className="bg-muted border-border text-muted-foreground"
+            icon={<Icon name="building-2" size={14} className="shrink-0" />}
+          >
             Esta sección es siempre consolidada: incluye todas las sedes, no solo{' '}
             {activeFacility.name}.
-          </p>
+          </Notice>
         )}
 
         <div
           role="tablist"
           aria-label="Secciones de finanzas"
-          className="flex gap-1 overflow-x-auto bg-muted p-1 rounded-md"
+          className="flex gap-1 overflow-x-auto border-b border-border"
         >
           {tabs.map((tab) => (
             <button
@@ -101,15 +106,15 @@ export function FinancePage() {
               aria-selected={activeTab === tab.key}
               onClick={() => setRequestedTab(tab.key)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm whitespace-nowrap cursor-pointer',
-                'transition-all duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
+                '-mb-px inline-flex items-center gap-1.5 border-b-2 px-3.5 h-11 text-md whitespace-nowrap cursor-pointer',
+                'transition-colors duration-[120ms] ease-standard',
                 'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                 activeTab === tab.key
-                  ? 'bg-white shadow-xs text-primary font-semibold'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'border-primary text-primary font-semibold'
+                  : 'border-transparent text-muted-foreground font-medium hover:text-foreground',
               )}
             >
-              <Icon name={tab.icon} size={14} />
+              <Icon name={tab.icon} size={16} />
               {tab.label}
             </button>
           ))}

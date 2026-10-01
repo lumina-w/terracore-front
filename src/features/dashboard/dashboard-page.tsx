@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   XAxis,
@@ -11,8 +11,12 @@ import {
   LabelList,
   Legend,
 } from 'recharts'
-import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { Badge } from '@/components/ui/badge'
+import { KpiCard } from '@/components/molecules/kpi-card'
+import { ListRow } from '@/components/molecules/list-row'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SectionCard } from '@/components/molecules/section-card'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -53,17 +57,17 @@ const MONTHS_ES_FULL: Record<string, string> = {
   Dic: 'Diciembre',
 }
 const donutColors = [
-  '#3B82F6',
-  '#EF4444',
-  '#22C55E',
-  '#F97316',
-  '#8B5CF6',
-  '#14B8A6',
-  '#EC4899',
-  '#EAB308',
-  '#6366F1',
-  '#10B981',
-  '#DC2626',
+  '#1b4332',
+  '#d97706',
+  '#5c9a78',
+  '#bfd9cb',
+  '#285a44',
+  '#f5b45a',
+  '#8fbfa5',
+  '#b36110',
+  '#0891b2',
+  '#7c3aed',
+  '#6b7280',
 ]
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -136,16 +140,16 @@ const UNIT_MAP: Record<string, string> = {
 }
 
 const CHART_COLORS = [
-  '#2D6A4F',
-  '#D97706',
-  '#0891B2',
-  '#7C3AED',
-  '#DC2626',
-  '#059669',
-  '#D97706',
-  '#1D4ED8',
-  '#BE185D',
-  '#92400E',
+  '#1b4332',
+  '#d97706',
+  '#5c9a78',
+  '#0891b2',
+  '#7c3aed',
+  '#b36110',
+  '#285a44',
+  '#be185d',
+  '#1d4ed8',
+  '#8fbfa5',
   '#374151',
 ]
 
@@ -162,55 +166,16 @@ function ProdTooltip({
   const month = MONTHS_ES_FULL[label ?? ''] ?? label
   const items = payload.filter((p) => p.value > 0)
   return (
-    <div
-      style={{
-        background: '#0F3D2A',
-        borderRadius: 6,
-        padding: '8px 12px 10px',
-        minWidth: 170,
-        boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
-        pointerEvents: 'none',
-      }}
-    >
-      <div
-        style={{
-          fontSize: 11.5,
-          fontWeight: 600,
-          color: '#fff',
-          marginBottom: 6,
-          fontFamily: 'var(--font-sans)',
-        }}
-      >
-        {month}
-      </div>
+    <div className="pointer-events-none min-w-[170px] rounded-lg bg-foreground px-3 pt-2 pb-2.5 shadow-lg">
+      <div className="mb-1.5 text-xs font-semibold text-white">{month}</div>
       {items.map((p) => (
-        <div
-          key={p.name}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}
-        >
+        <div key={p.name} className="mb-0.5 flex items-center gap-1.5">
           <span
-            style={{
-              display: 'inline-block',
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: p.color,
-              flexShrink: 0,
-            }}
+            className="inline-block size-2 shrink-0 rounded-full"
+            style={{ background: p.color }}
           />
-          <span
-            style={{
-              fontSize: 11,
-              color: 'rgba(255,255,255,0.9)',
-              flex: 1,
-              fontFamily: 'var(--font-sans)',
-            }}
-          >
-            {capitalize(p.name)}
-          </span>
-          <span
-            style={{ fontSize: 11, color: '#fff', fontWeight: 600, fontFamily: 'var(--font-sans)' }}
-          >
+          <span className="flex-1 text-2xs text-white/90">{capitalize(p.name)}</span>
+          <span className="text-2xs font-semibold text-white">
             {p.value.toLocaleString()} {UNIT_MAP[p.name] ?? ''}
           </span>
         </div>
@@ -255,37 +220,6 @@ function formatDateES(iso: string) {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function SectionCard({
-  title,
-  action,
-  children,
-  className,
-  headerClassName,
-}: {
-  title: string
-  action?: React.ReactNode
-  children: React.ReactNode
-  className?: string
-  headerClassName?: string
-}) {
-  return (
-    <div
-      className={cn('bg-card rounded-lg border border-border shadow-sm flex flex-col', className)}
-    >
-      <div
-        className={cn(
-          'flex items-center justify-between px-5 py-4 border-b border-border shrink-0',
-          headerClassName,
-        )}
-      >
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        {action}
-      </div>
-      <div>{children}</div>
-    </div>
-  )
-}
-
 function AnimalDonut({
   data,
   total,
@@ -299,8 +233,8 @@ function AnimalDonut({
   const size = 168,
     cx = size / 2,
     cy = size / 2,
-    r = 64,
-    r2 = 44
+    r = 74,
+    r2 = 52
   const sum = data.reduce((s, d) => s + d.value, 0) || 1
 
   const arc = (startA: number, endA: number) => {
@@ -334,7 +268,7 @@ function AnimalDonut({
 
   if (data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+      <div className="flex flex-col items-center justify-center gap-3 px-6 pt-2 pb-8">
         <Icon name="pie-chart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
         <svg width="84" height="84" viewBox="0 0 84 84">
           <circle
@@ -354,8 +288,8 @@ function AnimalDonut({
   }
 
   return (
-    <div className="flex flex-row md:flex-col lg:flex-row items-center justify-center gap-4 px-4 py-4">
-      <div className="w-1/2 md:w-full md:max-w-[180px] lg:w-[200px] lg:max-w-[220px]">
+    <div className="flex flex-1 flex-row items-center gap-6 px-6 pt-1 pb-6">
+      <div className="w-[152px] shrink-0">
         <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
           {data.length === 0 ? (
             <circle
@@ -392,7 +326,7 @@ function AnimalDonut({
                 <text
                   x={cx}
                   y={cy - 4}
-                  fontSize={20}
+                  fontSize={24}
                   fontWeight="700"
                   fill="var(--color-foreground)"
                   fontFamily="var(--font-sans)"
@@ -402,7 +336,7 @@ function AnimalDonut({
                 <text
                   x={cx}
                   y={cy + 14}
-                  fontSize={9.5}
+                  fontSize={11}
                   fill="var(--color-muted-foreground)"
                   fontFamily="var(--font-sans)"
                 >
@@ -416,7 +350,7 @@ function AnimalDonut({
                 <text
                   x={cx}
                   y={cy - 4}
-                  fontSize={22}
+                  fontSize={26}
                   fontWeight="700"
                   fill="var(--color-foreground)"
                   fontFamily="var(--font-sans)"
@@ -426,25 +360,25 @@ function AnimalDonut({
                 <text
                   x={cx}
                   y={cy + 14}
-                  fontSize={10}
+                  fontSize={11}
                   fill="var(--color-muted-foreground)"
                   fontFamily="var(--font-sans)"
                 >
-                  ANIMALES
+                  animales
                 </text>
               </>
             )}
           </g>
         </svg>
       </div>
-      <div className="w-1/2 md:w-full lg:flex-1 lg:max-w-[190px] flex flex-col gap-1.5 px-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         {data.length === 0 ? (
           <span className="text-sm text-muted-foreground">Sin datos.</span>
         ) : (
           data.map((d, i) => (
             <div
               key={d.name}
-              className="flex items-center gap-2 text-[12.5px] text-foreground cursor-default"
+              className="flex cursor-default items-center gap-2.5 text-sm text-foreground"
               style={{
                 opacity: hoveredI !== null && hoveredI !== i ? 0.35 : 1,
                 transition: 'opacity 180ms ease',
@@ -453,12 +387,12 @@ function AnimalDonut({
               onMouseLeave={() => setHoveredI(null)}
             >
               <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
+                className="size-2.5 shrink-0 rounded-[3px]"
                 style={{ background: colors[i % colors.length] }}
               />
               <span className="flex-1 min-w-0 truncate">{capitalize(d.name)}</span>
               <span className="font-semibold tabular-nums">{d.value}</span>
-              <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
+              <span className="w-[38px] text-right text-xs text-muted-foreground tabular-nums">
                 {Math.round((d.value / sum) * 100)}%
               </span>
             </div>
@@ -574,9 +508,7 @@ export function DashboardPage() {
           ? `+${metrics.animals_this_month} este mes`
           : 'con buena salud',
       icon: 'beef',
-      iconColor: 'text-primary',
-      iconBg: 'bg-primary-50',
-      destructive: false,
+      tone: 'primary' as const,
     },
     {
       key: 'produccion',
@@ -586,9 +518,7 @@ export function DashboardPage() {
         ? `${Number(prodPct) >= 0 ? '+' : ''}${prodPct}% vs mes anterior`
         : 'sin registros este mes',
       icon: 'trending-up',
-      iconColor: 'text-success-foreground',
-      iconBg: 'bg-success-100',
-      destructive: false,
+      tone: 'success' as const,
     },
     {
       key: 'insumos',
@@ -596,9 +526,7 @@ export function DashboardPage() {
       value: String(supplies.length),
       sub: 'ítems en stock',
       icon: 'package',
-      iconColor: 'text-info-foreground',
-      iconBg: 'bg-info-100',
-      destructive: false,
+      tone: 'info' as const,
     },
     {
       key: 'alertas',
@@ -606,9 +534,7 @@ export function DashboardPage() {
       value: String(stockCritico || (metrics?.supplies_low_stock ?? '—')),
       sub: 'insumos requieren atención',
       icon: 'alert-triangle',
-      iconColor: 'text-destructive-900',
-      iconBg: 'bg-destructive-100',
-      destructive: true,
+      tone: 'danger' as const,
     },
   ]
 
@@ -650,129 +576,69 @@ export function DashboardPage() {
 
   return (
     <AppLayout activeNav="dashboard">
-      <div className="py-8 space-y-8">
-        {/* Page header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">
-              Panel Central{tenantName ? ` de ${tenantName}` : ''}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {new Date().toLocaleDateString('es-CO', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </p>
-          </div>
-          <ScopeBadge />
-        </div>
+      <div className="flex flex-col gap-4 p-4 md:gap-6 md:p-6 lg:p-8">
+        <PageHeader
+          eyebrow={
+            <>
+              <Icon name="calendar" size={14} />
+              {capitalize(
+                new Date().toLocaleDateString('es-CO', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                }),
+              )}
+            </>
+          }
+          title={`Panel Central${tenantName ? ` de ${tenantName}` : ''}`}
+          actions={<ScopeBadge />}
+        />
 
-        {/* KPI cards — 1 col mobile, 2 tablet, 4 desktop */}
-        <div className="grid grid-cols-1 min-[700px]:grid-cols-2 lg:grid-cols-4 gap-4">
+        {vaccinesExpired > 0 && (
+          <button
+            type="button"
+            onClick={() => navigate('/salud-animal')}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-destructive-300 bg-destructive-100 px-3.5 py-3 text-left text-destructive-900 md:hidden"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-white">
+              <Icon name="syringe" size={18} />
+            </span>
+            <span className="flex flex-1 flex-col gap-0.5">
+              <span className="text-md font-semibold">Vacunas vencidas ({vaccinesExpired})</span>
+              <span className="text-xs">Revisa los registros en Salud Animal</span>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
+        )}
+
+        {/* KPI cards: 2 col mobile, 2 tablet, 4 desktop */}
+        <div className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-4">
           {kpiCards.map((kpi) => {
             const prodEntries =
               kpi.key === 'produccion' && metrics
                 ? Object.entries(metrics.production_this_month).filter(([, v]) => v > 0)
                 : []
             return (
-              <div key={kpi.key} data-tour={`kpi-${kpi.key}`} className="relative group">
-                <div
+              <div key={kpi.key} data-tour={`kpi-${kpi.key}`} className="group relative flex">
+                <KpiCard
+                  label={kpi.label}
+                  value={kpi.value}
+                  sub={kpi.sub}
+                  icon={<Icon name={kpi.icon} size={20} />}
+                  tone={kpi.tone}
                   onClick={CARD_ROUTES[kpi.key] ?? undefined}
-                  className={cn(
-                    'rounded-lg border shadow-sm px-5 py-4 min-h-[120px] flex flex-col justify-between',
-                    'transition-transform duration-[150ms]',
-                    kpi.destructive
-                      ? 'bg-destructive-100 border-destructive-300/70'
-                      : 'bg-card border-border',
-                    CARD_ROUTES[kpi.key]
-                      ? 'cursor-pointer hover:scale-[1.02] hover:shadow-md'
-                      : 'cursor-default',
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-medium text-muted-foreground leading-snug">
-                      {kpi.label}
-                    </p>
-                    <div
-                      className={cn(
-                        'w-9 h-9 rounded-md flex items-center justify-center shrink-0',
-                        kpi.iconBg,
-                        kpi.destructive && 'border border-destructive-300',
-                      )}
-                    >
-                      <Icon
-                        name={kpi.icon}
-                        size={18}
-                        strokeWidth={1.75}
-                        className={kpi.iconColor}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <p
-                      className={cn(
-                        'text-3xl font-bold tracking-tight',
-                        kpi.destructive ? 'text-destructive-900' : 'text-foreground',
-                      )}
-                    >
-                      {kpi.value}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{kpi.sub}</p>
-                  </div>
-                </div>
+                  className="w-full max-md:gap-3.5 max-md:p-3.5"
+                />
                 {prodEntries.length > 0 && (
-                  <div
-                    className="absolute z-20 top-0 left-full ml-3 w-52 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150"
-                    style={{
-                      borderRadius: 6,
-                      background: '#0F3D2A',
-                      padding: '8px 12px 10px',
-                      boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
-                    }}
-                  >
-                    <p
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: 'rgba(255,255,255,0.55)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        marginBottom: 6,
-                      }}
-                    >
+                  <div className="pointer-events-none absolute top-0 left-full z-20 ml-3 w-52 max-md:hidden rounded-lg bg-foreground px-3 pt-2 pb-2.5 opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100">
+                    <p className="mb-1.5 text-2xs font-semibold tracking-[0.06em] text-white/55 uppercase">
                       Desglose del mes
                     </p>
                     {prodEntries.map(([type, val]) => (
-                      <div
-                        key={type}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 12,
-                          marginBottom: 2,
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: 'rgba(255,255,255,0.85)',
-                            fontFamily: 'var(--font-sans)',
-                          }}
-                        >
-                          {capitalize(type)}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: '#fff',
-                            fontFamily: 'var(--font-sans)',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
+                      <div key={type} className="mb-0.5 flex items-center justify-between gap-3">
+                        <span className="text-2xs text-white/85">{capitalize(type)}</span>
+                        <span className="text-2xs font-semibold text-white tabular-nums">
                           {val.toLocaleString()} {UNIT_MAP[type] ?? ''}
                         </span>
                       </div>
@@ -784,20 +650,23 @@ export function DashboardPage() {
           })}
         </div>
 
-        {/* Charts — 1 col mobile, 2 col desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-[2fr_3fr] gap-6">
-          {/* Area — producción últimos 6 meses (full row on desktop) */}
+        {/* Charts: production + species donut */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
           <SectionCard
             title="Producción últimos 6 meses"
-            className="col-span-1 lg:col-span-2"
+            subtitle="Volumen registrado por producto."
+            divided={false}
             action={
-              <TextAction onClick={() => navigate('/produccion?period=6m')}>
+              <TextAction
+                onClick={() => navigate('/produccion?period=6m')}
+                icon={<Icon name="arrow-up-right" size={14} />}
+              >
                 Ver detalles
               </TextAction>
             }
           >
             {productTypes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 py-10">
+              <div className="flex flex-col items-center justify-center gap-3 px-6 pt-4 pb-10">
                 <Icon
                   name="trending-up"
                   size={22}
@@ -845,19 +714,19 @@ export function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="px-4 py-4" style={{ height: 280 }}>
+              <div className="px-4 pt-2 pb-4 md:px-6" style={{ height: 280 }}>
                 <ResponsiveContainer width="100%" height={248}>
                   <LineChart data={lineData} margin={{ top: 16, right: 48, left: 12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7E1" vertical={false} />
+                    <CartesianGrid stroke="var(--color-muted)" vertical={false} />
                     <XAxis
                       dataKey="mes"
-                      tick={{ fontSize: 12, fill: '#5A615C' }}
+                      tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
                       axisLine={false}
                       tickLine={false}
                       padding={{ left: 40, right: 40 }}
                     />
                     <YAxis
-                      tick={{ fontSize: 11, fill: '#5A615C' }}
+                      tick={{ fontSize: 11, fill: 'var(--color-muted-foreground)' }}
                       axisLine={false}
                       tickLine={false}
                       width={48}
@@ -879,10 +748,10 @@ export function DashboardPage() {
                                 style={{ opacity: hoveredLine && hoveredLine !== dk ? 0.35 : 1 }}
                               >
                                 <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  className="size-2.5 shrink-0 rounded-[3px]"
                                   style={{ backgroundColor: entry.color }}
                                 />
-                                <span className="text-xs text-foreground/80">
+                                <span className="text-xs text-muted-foreground">
                                   {capitalize(entry.value ?? '')}
                                 </span>
                               </div>
@@ -931,173 +800,149 @@ export function DashboardPage() {
             )}
           </SectionCard>
 
-          {/* Donut + Bar — fila inferior */}
-          <div className="col-span-1 lg:col-span-2 flex flex-col md:flex-row gap-6">
-            <SectionCard
-              title="Distribución de animales activos"
-              action={
-                <TextAction onClick={() => navigate('/animales?exclude_dead=true')}>
-                  Ver detalles
-                </TextAction>
-              }
-              className="w-full md:w-[30%] md:shrink-0 lg:w-[480px]"
-              headerClassName="md:flex-col md:items-start md:gap-1 lg:flex-row lg:items-center"
-            >
-              <AnimalDonut
-                data={donutData}
-                total={animalesActivos || (metrics?.animals_active ?? 0)}
-                colors={donutColors}
-              />
-            </SectionCard>
-
-            <SectionCard
-              title="Consumo de insumos"
-              action={<TextAction onClick={() => navigate('/produccion')}>Ver detalles</TextAction>}
-              className="flex-1 min-w-0"
-            >
-              <SuppliesBarChart />
-            </SectionCard>
-          </div>
-        </div>
-
-        {/* Widgets — 1 col mobile, 3 col desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-8">
-          {/* Próximas vacunas */}
           <SectionCard
-            title="Próximas vacunas"
+            title="Distribución de animales activos"
+            divided={false}
             action={
-              <div className="flex items-center gap-2">
-                {vaccinesExpired > 0 && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold bg-destructive-100 text-destructive-900">
-                    {vaccinesExpired} vencida{vaccinesExpired === 1 ? '' : 's'}
-                  </span>
-                )}
-                {vaccinesDueSoon > 0 && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold bg-info-100 text-info-foreground">
-                    {vaccinesDueSoon} por vencer
-                  </span>
-                )}
-                <TextAction onClick={() => navigate('/salud-animal')}>Ver detalles</TextAction>
-              </div>
-            }
-          >
-            <ul className="divide-y divide-border">
-              {vacunas.length === 0 ? (
-                <li>
-                  <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
-                    <Icon
-                      name="calendar"
-                      size={22}
-                      strokeWidth={1.5}
-                      className="text-muted-foreground/40"
-                    />
-                    <div className="flex flex-col gap-2.5 w-full max-w-50">
-                      {[0, 1, 2].map((i) => (
-                        <div
-                          key={i}
-                          className="flex items-center gap-3"
-                          style={{ opacity: 1 - i * 0.18 }}
-                        >
-                          <div className="flex-1 flex flex-col gap-1">
-                            <div className="h-2.5 rounded-full bg-border/60 w-3/4" />
-                            <div className="h-2 rounded-full bg-border/40 w-1/2" />
-                          </div>
-                          <div className="w-10 h-5 rounded bg-border/50 shrink-0" />
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-45">
-                      Próximas vacunas programadas para tus animales
-                    </p>
-                  </div>
-                </li>
-              ) : (
-                vacunas.map((v, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 px-5 py-2.5">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">{v.vacuna}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {v.animalNombre ? `${v.animalNombre} · ${v.animalCodigo}` : v.animalCodigo}
-                      </p>
-                    </div>
-                    <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-medium bg-info-100 text-info-foreground">
-                      {v.fecha}
-                    </span>
-                  </li>
-                ))
-              )}
-            </ul>
-          </SectionCard>
-
-          {/* Stock bajo */}
-          <SectionCard
-            title="Stock bajo"
-            action={
-              <TextAction onClick={() => navigate('/insumos?filter=stock_bajo')}>
-                Ver detalles
+              <TextAction
+                onClick={() => navigate('/animales?exclude_dead=true')}
+                icon={<Icon name="arrow-up-right" size={14} />}
+              >
+                Ver
               </TextAction>
             }
           >
-            <ul className="divide-y divide-border">
-              {stockBajo.length === 0 ? (
-                <li>
-                  <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
-                    <Icon
-                      name="alert-triangle"
-                      size={22}
-                      strokeWidth={1.5}
-                      className="text-muted-foreground/40"
-                    />
-                    <div className="flex flex-col gap-2 w-full max-w-50">
-                      {[0, 1, 2].map((i) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <div className="w-6 h-5 rounded-md bg-border/50 shrink-0" />
-                          <div
-                            className="flex-1 h-2.5 rounded-full bg-border/50"
-                            style={{ opacity: 1 - i * 0.15 }}
-                          />
-                          <div
-                            className="w-10 h-2.5 rounded-full bg-border/50 shrink-0"
-                            style={{ opacity: 1 - i * 0.15 }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-50">
-                      Insumos con inventario bajo que necesitan reorden
-                    </p>
-                  </div>
-                </li>
-              ) : (
-                stockBajo.map((s, i) => (
-                  <li key={i} className="flex items-center gap-3 px-5 py-2.5">
-                    <div className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-warning-100">
-                      <Icon
-                        name="package"
-                        size={13}
-                        strokeWidth={2}
-                        className="text-warning-foreground"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground truncate">{s.nombre}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Mín: {s.minimo} {s.unidad}
-                      </p>
-                    </div>
-                    <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-xs text-xs font-semibold tabular-nums bg-warning-100 text-warning-foreground">
-                      {s.actual} {s.unidad}
-                    </span>
-                  </li>
-                ))
-              )}
-            </ul>
+            <AnimalDonut
+              data={donutData}
+              total={animalesActivos || (metrics?.animals_active ?? 0)}
+              colors={donutColors}
+            />
+          </SectionCard>
+        </div>
+
+        <SectionCard
+          title="Consumo de insumos"
+          divided={false}
+          action={
+            <TextAction
+              onClick={() => navigate('/produccion')}
+              icon={<Icon name="arrow-up-right" size={14} />}
+            >
+              Ver detalles
+            </TextAction>
+          }
+        >
+          <SuppliesBarChart />
+        </SectionCard>
+
+        {/* Lists: 1 col mobile, 3 col desktop */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <SectionCard
+            title="Próximas vacunas"
+            action={
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {vaccinesExpired > 0 && (
+                  <Badge tone="error" dot={false}>
+                    <Icon name="circle-alert" size={14} />
+                    {vaccinesExpired} vencida{vaccinesExpired === 1 ? '' : 's'}
+                  </Badge>
+                )}
+                {vaccinesDueSoon > 0 && (
+                  <Badge tone="info" dot={false}>
+                    {vaccinesDueSoon} por vencer
+                  </Badge>
+                )}
+              </div>
+            }
+          >
+            {vacunas.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+                <Icon
+                  name="calendar"
+                  size={22}
+                  strokeWidth={1.5}
+                  className="text-muted-foreground/40"
+                />
+                <p className="max-w-45 text-center text-xs leading-relaxed text-muted-foreground">
+                  Próximas vacunas programadas para tus animales
+                </p>
+              </div>
+            ) : (
+              vacunas.map((v, i) => (
+                <ListRow
+                  key={i}
+                  icon={<Icon name="syringe" size={16} />}
+                  title={v.vacuna}
+                  meta={v.animalNombre ? `${v.animalNombre} · ${v.animalCodigo}` : v.animalCodigo}
+                  trailing={
+                    <Badge tone="info" dot={false}>
+                      {v.fecha}
+                    </Badge>
+                  }
+                  onClick={() => navigate('/salud-animal')}
+                />
+              ))
+            )}
+            <TextAction
+              onClick={() => navigate('/salud-animal')}
+              icon={<Icon name="stethoscope" size={14} />}
+              className="w-full justify-center p-3"
+            >
+              Ir a Salud Animal
+            </TextAction>
           </SectionCard>
 
-          {/* Actividad reciente */}
+          <SectionCard
+            title="Stock bajo"
+            action={
+              <TextAction
+                onClick={() => navigate('/insumos?filter=stock_bajo')}
+                icon={<Icon name="arrow-up-right" size={14} />}
+              >
+                Ver
+              </TextAction>
+            }
+          >
+            {stockBajo.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+                <Icon
+                  name="alert-triangle"
+                  size={22}
+                  strokeWidth={1.5}
+                  className="text-muted-foreground/40"
+                />
+                <p className="max-w-50 text-center text-xs leading-relaxed text-muted-foreground">
+                  Insumos con inventario bajo que necesitan reorden
+                </p>
+              </div>
+            ) : (
+              stockBajo.map((s, i) => (
+                <ListRow
+                  key={i}
+                  icon={<Icon name="package" size={16} />}
+                  iconTone="warning"
+                  title={s.nombre}
+                  meta={`Mín: ${s.minimo} ${s.unidad}`}
+                  trailing={
+                    <span className="text-sm font-bold text-warning-foreground tabular-nums">
+                      {s.actual} {s.unidad}
+                    </span>
+                  }
+                />
+              ))
+            )}
+          </SectionCard>
+
           <SectionCard
             title="Actividad reciente"
-            action={<TextAction onClick={() => navigate('/actividad')}>Ver detalles</TextAction>}
+            action={
+              <TextAction
+                onClick={() => navigate('/actividad')}
+                icon={<Icon name="history" size={14} />}
+              >
+                Historial
+              </TextAction>
+            }
           >
             <RecentActivity />
           </SectionCard>

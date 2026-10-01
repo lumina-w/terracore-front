@@ -29,19 +29,19 @@ export function Checkbox({
 }: CheckboxProps) {
   const uid = React.useId()
   const inputId = id ?? uid
-  const boxSize = size === 'sm' ? 14 : 16
-  const checkSize = size === 'sm' ? 10 : 11
+  const boxSize = size === 'sm' ? 16 : 18
+  const checkSize = size === 'sm' ? 12 : 14
 
   return (
     <label
       htmlFor={inputId}
       className={cn(
-        'flex items-start gap-2 cursor-pointer',
+        'flex items-start gap-2.5 cursor-pointer',
         disabled && 'opacity-45 cursor-not-allowed',
         className,
       )}
     >
-      <span className="relative flex-shrink-0 mt-0.5" style={{ width: boxSize, height: boxSize }}>
+      <span className="relative flex-shrink-0 mt-px" style={{ width: boxSize, height: boxSize }}>
         <input
           id={inputId}
           type="checkbox"
@@ -54,8 +54,8 @@ export function Checkbox({
         />
         <span
           className={cn(
-            'absolute inset-0 flex items-center justify-center rounded-[4px] border',
-            'border-[#CFD2CC] bg-white text-transparent',
+            'absolute inset-0 flex items-center justify-center rounded-[5px] border-[1.5px]',
+            'border-border-strong bg-white text-transparent',
             'transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0,0.1,1)]',
             'peer-checked:bg-primary peer-checked:border-primary peer-checked:text-white',
             'peer-hover:border-primary',
@@ -63,12 +63,12 @@ export function Checkbox({
             invalid && 'border-destructive',
           )}
         >
-          <Check size={checkSize} strokeWidth={2.5} />
+          <Check size={checkSize} strokeWidth={2.25} />
         </span>
       </span>
       {(label || description) && (
         <span className="flex flex-col">
-          {label && <span className="text-sm leading-5 text-foreground">{label}</span>}
+          {label && <span className="text-md leading-5 text-foreground">{label}</span>}
           {description && (
             <span className="text-xs text-muted-foreground mt-0.5">{description}</span>
           )}

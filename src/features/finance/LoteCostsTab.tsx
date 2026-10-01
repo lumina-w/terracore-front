@@ -1,8 +1,10 @@
+import { SectionCard } from '@/components/molecules/section-card'
 import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { useLoteCosts } from '@/hooks/useFinance'
 import { fmtMoney, fmtPct, productLabel } from './format'
-import { CardNote, EmptyState, SectionCard, StateMessage, tdCls, thCls } from './ui'
+import { CardNote, EmptyState, StateMessage, tdCls, thCls } from './ui'
 
 export function LoteCostsTab() {
   const { loteCosts, loading, error } = useLoteCosts()
@@ -13,6 +15,7 @@ export function LoteCostsTab() {
 
   return (
     <SectionCard
+      className="overflow-hidden"
       title="Rentabilidad por lote"
       subtitle="Ordenado por margen. El costo se recalcula cuando cambia el lote de producción."
     >
@@ -39,19 +42,18 @@ export function LoteCostsTab() {
                 <th className={cn(thCls, 'text-right')}>Margen %</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-muted">
               {loteCosts.map((c) => (
-                <tr key={c.id} className="hover:bg-muted/60 transition-colors duration-[120ms]">
+                <tr key={c.id} className="hover:bg-background transition-colors duration-[120ms]">
                   <td className={cn(tdCls, 'font-mono text-xs')}>
                     <div className="flex items-center gap-2">
                       {c.batchCode}
                       {c.isOverBudget && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full bg-destructive-100 text-destructive-900 px-2 py-0.5 text-[10px] font-semibold"
-                          title="El costo de insumos del lote supera su ingreso."
-                        >
-                          <Icon name="alert-triangle" size={11} />
-                          Sobrecosto
+                        <span title="El costo de insumos del lote supera su ingreso.">
+                          <Badge tone="error" dot={false}>
+                            <Icon name="alert-triangle" size={11} />
+                            Sobrecosto
+                          </Badge>
                         </span>
                       )}
                     </div>

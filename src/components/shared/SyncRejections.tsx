@@ -1,7 +1,11 @@
 import { useState } from 'react'
-import { AlertTriangle, X } from 'lucide-react'
+import { AlertTriangle, BellOff, Check, CheckCheck, X } from 'lucide-react'
 import type { SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 
 const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   animals: 'Animales',
@@ -42,35 +46,37 @@ interface SyncRejectionsListProps {
 export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsListProps) {
   if (rejections.length === 0) {
     return (
-      <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+      <EmptyState icon={<BellOff size={22} strokeWidth={1.75} />} className="py-10 text-center">
         No hay cambios rechazados.
-      </p>
+      </EmptyState>
     )
   }
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="divide-y divide-muted">
       {rejections.map((r) => {
         const label = r.label ?? 'Registro sin nombre'
         return (
           <li key={r.id} className="flex items-start gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-2xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                 {MODEL_LABELS[r.model] ?? r.model}
                 {r.operation ? ` · ${OPERATION_LABELS[r.operation]}` : ''}
               </p>
               <p className="truncate text-sm font-medium text-foreground">{label}</p>
-              <p className="text-sm text-red-700">{r.message}</p>
+              <p className="text-sm text-destructive-900">{r.message}</p>
               <p className="text-xs text-muted-foreground">{when(r.rejected_at)}</p>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              iconLeft={<Check size={14} />}
               onClick={() => onDismiss(r.id)}
               aria-label={`Descartar el aviso de ${label}`}
-              className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              className="shrink-0"
             >
               Descartar
-            </button>
+            </Button>
           </li>
         )
       })}
@@ -93,19 +99,19 @@ export function SyncRejectionsButton() {
 
   return (
     <div className="relative">
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         onClick={() => setOpen((o) => !o)}
         aria-label={title}
         aria-expanded={open}
         title={title}
-        className="relative flex items-center justify-center w-9 h-9 rounded-md text-red-600 hover:bg-muted cursor-pointer"
+        className="relative text-destructive!"
       >
         <AlertTriangle size={18} strokeWidth={1.75} />
-        <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
+        <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-pill bg-destructive px-1 text-[9px] leading-none font-bold text-white">
           {count > 9 ? '9+' : count}
         </span>
-      </button>
+      </IconButton>
 
       {open && (
         <>
@@ -113,37 +119,31 @@ export function SyncRejectionsButton() {
           <div
             role="dialog"
             aria-label="Cambios rechazados"
-            className="fixed inset-x-4 top-16 z-[300] max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[26rem]"
+            className="fixed inset-x-4 top-16 z-[300] max-h-[70vh] overflow-y-auto animate-tc-fade-up rounded-xl border border-border bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[26rem]"
           >
-            <div className="flex items-start justify-between gap-2 px-4 py-3 border-b border-border">
+            <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
               <div>
-                <p className="text-sm font-semibold text-foreground">Cambios rechazados</p>
+                <p className="text-md font-semibold text-foreground">Cambios rechazados</p>
                 <p className="text-xs text-muted-foreground">
                   El servidor no aceptó estos cambios hechos sin conexión y se deshicieron en este
                   dispositivo. Si todavía los necesitas, hazlos de nuevo.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Cerrar"
-                className="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-              >
+              <IconButton aria-label="Cerrar" onClick={() => setOpen(false)}>
                 <X size={16} />
-              </button>
+              </IconButton>
             </div>
             <SyncRejectionsList rejections={rejections} onDismiss={dismiss} />
-            <div className="px-4 py-2 border-t border-border text-right">
-              <button
-                type="button"
+            <div className="flex justify-end border-t border-border bg-background px-4 py-2.5">
+              <TextAction
+                icon={<CheckCheck size={14} />}
                 onClick={() => {
                   dismissAll()
                   setOpen(false)
                 }}
-                className="text-xs font-medium text-primary hover:underline cursor-pointer"
               >
                 Descartar todos
-              </button>
+              </TextAction>
             </div>
           </div>
         </>

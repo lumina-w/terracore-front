@@ -2,15 +2,29 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { ListRow } from '@/components/molecules/list-row'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SearchField } from '@/components/molecules/search-field'
+import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
-import { Input } from '@/components/ui/input'
+import { TextAction } from '@/components/ui/text-action'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
 import { useRole } from '@/hooks/useRole'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { cn } from '@/lib/utils'
 import { FACILITY_TYPE_LABEL } from './types'
+
+function initialsFrom(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '??'
+  const last = parts.length > 1 ? parts[parts.length - 1] : ''
+  return ((parts[0][0] ?? '') + (last[0] ?? '')).toUpperCase()
+}
 
 function PermissionsContent() {
   const navigate = useNavigate()
@@ -101,96 +115,118 @@ function PermissionsContent() {
     )
   }
 
+  const activeFacility = facilities.find((f) => f.id === facilityId)
+  const accessCount = (id: string) => permissions.filter((p) => p.facility === id).length
+
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
-      <div>
-        <button
+      <div className="flex flex-col gap-3">
+        <TextAction
+          className="self-start"
+          icon={<Icon name="arrow-left" size={14} />}
           onClick={() => navigate('/sedes')}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors duration-[120ms] cursor-pointer mb-2"
         >
-          <Icon name="arrow-left" size={14} /> Volver a sedes
-        </button>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Accesos por sede</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Elige a qué sedes entra cada usuario. El rol (administrador, operario, colaborador) sigue
-          siendo el mismo en todas las sedes y se edita desde Usuarios.
-        </p>
+          Volver a sedes
+        </TextAction>
+        <PageHeader
+          title="Accesos por sede"
+          subtitle="Elige a qué sedes entra cada usuario. El rol (administrador, operario, colaborador) sigue siendo el mismo en todas las sedes y se edita desde Usuarios."
+        />
       </div>
 
       {facilities.length === 0 ? (
-        <div className="bg-card border border-border rounded-lg py-16 px-5 text-center">
-          <p className="text-base font-semibold text-muted-foreground mb-1">Sin sedes</p>
-          <p className="text-sm text-muted-foreground mb-4">
-            Necesitas al menos una sede registrada para asignar accesos.
-          </p>
-          <Button variant="primary" size="md" onClick={() => navigate('/sedes')}>
-            Ir a sedes
-          </Button>
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState
+            icon={<Icon name="building-2" size={22} />}
+            action={
+              <Button
+                variant="primary"
+                size="md"
+                iconLeft={<Icon name="arrow-right" size={15} />}
+                onClick={() => navigate('/sedes')}
+              >
+                Ir a sedes
+              </Button>
+            }
+          >
+            <p className="m-0 text-base font-semibold">Sin sedes</p>
+            <p className="m-0">Necesitas al menos una sede registrada para asignar accesos.</p>
+          </EmptyState>
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-            <div className="w-full min-[900px]:w-[320px]">
-              <label htmlFor="facility-picker" className="sr-only">
-                Sede
-              </label>
-              <select
-                id="facility-picker"
-                value={facilityId}
-                onChange={(e) => setFacilityId(e.target.value)}
-                className="w-full h-9 pl-3 pr-8 border border-border rounded-lg text-sm text-foreground bg-card cursor-pointer focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring"
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Sede">
+            {facilities.map((f) => (
+              <Chip
+                key={f.id}
+                active={f.id === facilityId}
+                count={accessCount(f.id)}
+                onClick={() => setFacilityId(f.id)}
               >
-                {facilities.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({FACILITY_TYPE_LABEL[f.type]})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="w-full min-[900px]:max-w-[360px]">
-              <Input
-                iconLeft={<Icon name="search" size={16} />}
-                placeholder="Buscar usuario…"
-                value={query}
-                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-              />
-            </div>
+                {f.name} ({FACILITY_TYPE_LABEL[f.type]})
+              </Chip>
+            ))}
           </div>
 
-          <div className="bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-            {filteredUsers.length === 0 && (
-              <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                <p className="text-base font-semibold text-muted-foreground mb-1">Sin usuarios</p>
-                <p>No hay usuarios que coincidan con la búsqueda.</p>
+          <SearchField
+            className="w-full max-md:h-12 max-md:rounded-xl md:max-w-[360px]"
+            placeholder="Buscar usuario…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          <section className="overflow-hidden rounded-xl border border-border bg-white">
+            {activeFacility && (
+              <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-4">
+                <div className="flex flex-col gap-0.5">
+                  <h3 className="m-0 text-base font-semibold">{activeFacility.name}</h3>
+                  <span className="text-xs text-muted-foreground">
+                    {FACILITY_TYPE_LABEL[activeFacility.type]}
+                    {activeFacility.address ? ` · ${activeFacility.address}` : ''}
+                  </span>
+                </div>
+                <Badge tone="info" dot={false}>
+                  {accessCount(activeFacility.id)} con acceso
+                </Badge>
               </div>
+            )}
+            {filteredUsers.length === 0 && (
+              <EmptyState icon={<Icon name="search" size={22} />}>
+                <p className="m-0 text-base font-semibold">Sin usuarios</p>
+                <p className="m-0">No hay usuarios que coincidan con la búsqueda.</p>
+              </EmptyState>
             )}
             {filteredUsers.map((u) => {
               const permissionId = permissionByUser.get(u._uuid)
               const hasAccess = permissionId !== undefined
               return (
-                <div
+                <ListRow
                   key={u._uuid}
-                  className="flex items-center justify-between gap-4 px-4 py-3.5 border-b border-border last:border-0"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">{u.nombre}</p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {u.correo} · {u.rol}
-                    </p>
-                  </div>
-                  <Button
-                    variant={hasAccess ? 'danger' : 'secondary'}
-                    size="sm"
-                    loading={busyUserId === u._uuid}
-                    iconLeft={<Icon name={hasAccess ? 'user-minus' : 'user-plus'} size={14} />}
-                    onClick={() => toggleAccess(u._uuid, u.nombre)}
-                  >
-                    {hasAccess ? 'Quitar acceso' : 'Dar acceso'}
-                  </Button>
-                </div>
+                  className="last:border-b-0"
+                  leading={
+                    <Avatar
+                      initials={initialsFrom(u.nombre)}
+                      tone={hasAccess ? 'brand' : 'light'}
+                      shape="round"
+                    />
+                  }
+                  title={u.nombre}
+                  meta={`${u.correo} · ${u.rol}`}
+                  trailing={
+                    <Button
+                      variant={hasAccess ? 'danger' : 'secondary'}
+                      size="sm"
+                      loading={busyUserId === u._uuid}
+                      iconLeft={<Icon name={hasAccess ? 'user-minus' : 'user-plus'} size={14} />}
+                      onClick={() => toggleAccess(u._uuid, u.nombre)}
+                    >
+                      {hasAccess ? 'Quitar acceso' : 'Dar acceso'}
+                    </Button>
+                  }
+                />
               )
             })}
-          </div>
+          </section>
         </>
       )}
 

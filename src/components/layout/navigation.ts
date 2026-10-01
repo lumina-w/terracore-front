@@ -1,0 +1,126 @@
+import { type ModuleAccess } from '@/hooks/useModuleAccess'
+
+export interface NavItem {
+  key: string
+  label: string
+  icon: string
+  href: string
+}
+
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+export function getRoleFromToken(): string {
+  try {
+    const token = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+    if (!token) return 'readonly'
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return payload.role ?? 'readonly'
+  } catch {
+    return 'readonly'
+  }
+}
+
+export function getRoleLabel(role: string): string {
+  if (role === 'admin') return 'Administrador'
+  if (role === 'operator') return 'Operario'
+  return 'Colaborador'
+}
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  return (
+    (parts[0][0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '')
+  ).toUpperCase()
+}
+
+export function decodeRole(): string {
+  try {
+    const token = localStorage.getItem('tc_access') ?? sessionStorage.getItem('tc_access')
+    if (!token) return 'readonly'
+    return JSON.parse(atob(token.split('.')[1])).role ?? 'readonly'
+  } catch {
+    return 'readonly'
+  }
+}
+
+const navGroups: NavGroup[] = [
+  {
+    label: 'General',
+    items: [
+      {
+        key: 'dashboard',
+        label: 'Panel Central',
+        icon: 'layout-dashboard',
+        href: '/panel',
+      },
+    ],
+  },
+  {
+    label: 'Inventario',
+    items: [
+      { key: 'animales', label: 'Animales', icon: 'beef', href: '/animales' },
+      { key: 'cultivos', label: 'Cultivos', icon: 'sprout', href: '/cultivos' },
+      { key: 'insumos', label: 'Insumos', icon: 'package', href: '/insumos' },
+      {
+        key: 'herramientas',
+        label: 'Herramientas',
+        icon: 'wrench',
+        href: '/herramientas',
+      },
+    ],
+  },
+  {
+    label: 'Operaciones',
+    items: [
+      {
+        key: 'produccion',
+        label: 'Producción',
+        icon: 'trending-up',
+        href: '/produccion',
+      },
+      {
+        key: 'salud',
+        label: 'Salud Animal',
+        icon: 'stethoscope',
+        href: '/salud-animal',
+      },
+    ],
+  },
+  {
+    label: 'Administración',
+    items: [
+      { key: 'usuarios', label: 'Usuarios', icon: 'users', href: '/usuarios' },
+      { key: 'facilities', label: 'Sedes', icon: 'map-pin', href: '/sedes' },
+      { key: 'finance', label: 'Finanzas', icon: 'dollar-sign', href: '/finanzas' },
+      { key: 'billing', label: 'Suscripción', icon: 'credit-card', href: '/suscripcion' },
+    ],
+  },
+]
+
+export function getVisibleNavGroups(moduleAccess: ModuleAccess, userRole: string): NavGroup[] {
+  return navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (
+          ['usuarios', 'facilities', 'finance', 'billing'].includes(item.key) &&
+          userRole !== 'admin'
+        )
+          return false
+        // Operation-type axis: these three disappear for a tenant that does
+        // not produce that half, at any plan level.
+        if (item.key === 'animales' && !moduleAccess.animals) return false
+        if (item.key === 'salud' && !moduleAccess.healthAnimals) return false
+        if (item.key === 'cultivos' && !moduleAccess.crops) return false
+        if (item.key === 'herramientas' && !moduleAccess.tools) return false
+        if (item.key === 'finance' && !moduleAccess.finance) return false
+        if (item.key === 'facilities' && !moduleAccess.facilities) return false
+        return true
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
+}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -18,8 +20,10 @@ export function BillingTrialBanner({ daysRemaining }: Props) {
   return (
     <div
       className={cn(
-        'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-sm',
-        isRed ? 'bg-red-600 text-white' : 'bg-amber-500 text-white',
+        'flex w-full items-center justify-between gap-3 border-b px-4 py-2.5 text-sm',
+        isRed
+          ? 'border-destructive-300 bg-destructive-100 text-destructive-900'
+          : 'border-warning-300 bg-warning-100 text-warning-foreground',
       )}
     >
       <div className="flex items-center gap-2">
@@ -33,21 +37,22 @@ export function BillingTrialBanner({ daysRemaining }: Props) {
         </span>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        <button
-          type="button"
+        <TextAction
           onClick={() => navigate('/suscripcion')}
-          className="text-xs font-semibold underline underline-offset-2 hover:no-underline cursor-pointer transition-all"
+          icon={<Icon name="credit-card" size={14} />}
+          className="text-xs text-current hover:text-current hover:underline"
         >
-          Agregar tarjeta →
-        </button>
-        <button
-          type="button"
+          Agregar tarjeta
+        </TextAction>
+        <IconButton
+          variant="ghost"
+          size="sm"
           onClick={() => setDismissed(true)}
-          className="opacity-70 hover:opacity-100 cursor-pointer"
           aria-label="Cerrar"
+          className="text-current"
         >
           <Icon name="x" size={14} />
-        </button>
+        </IconButton>
       </div>
     </div>
   )

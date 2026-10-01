@@ -8,7 +8,18 @@ import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Chip } from '@/components/ui/chip'
+import { Badge } from '@/components/ui/badge'
+import { Avatar } from '@/components/ui/avatar'
+import { Label } from '@/components/ui/label'
+import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
+import { PageHeader } from '@/components/molecules/page-header'
+import { SearchField } from '@/components/molecules/search-field'
+import { Notice } from '@/components/molecules/notice'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { toneChip, type Tone } from '@/components/molecules/tones'
+import { HealthBadge } from '@/components/animals/HealthBadge'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
@@ -304,37 +315,99 @@ function parseCSV(text: string): string[][] {
   return rows.filter((r) => r.some((x) => x.trim()))
 }
 
-// ── HealthBadge ────────────────────────────────────────────────────────────
-function HealthBadge({ value }: { value: Animal['salud'] }) {
+// ── ModalShell ─────────────────────────────────────────────────────────────
+const MODAL_MAX_W = { sm: 'md:max-w-[460px]', md: 'md:max-w-[640px]', xl: 'md:max-w-5xl' }
+
+/**
+ * The look shared by every modal of this page: 18px radius, shadow-xl, header
+ * with icon chip, title, subtitle and close button, footer with the actions.
+ * `fullScreen` turns it into a full-screen sheet on mobile (forms); the
+ * confirmations stay a centered card.
+ */
+function ModalShell({
+  icon,
+  tone = 'primary',
+  title,
+  subtitle,
+  onClose,
+  footer,
+  footerNote,
+  size = 'md',
+  fullScreen = false,
+  children,
+}: {
+  icon: string
+  tone?: Tone
+  title: React.ReactNode
+  subtitle?: React.ReactNode
+  onClose: () => void
+  footer: React.ReactNode
+  footerNote?: React.ReactNode
+  size?: keyof typeof MODAL_MAX_W
+  fullScreen?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <span
+    <div
       className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-        value === 'Saludable' && 'bg-success-100 text-success-foreground border-success-300',
-        value === 'Enfermo' && 'bg-warning-100 text-warning-foreground border-warning-300',
-        value === 'En tratamiento' && 'bg-orange-100 text-orange-700 border-orange-300',
-        value === 'Cuarentena' && 'bg-blue-100 text-blue-700 border-blue-300',
-        value === 'Fallecido' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
+        'bg-card rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up',
+        MODAL_MAX_W[size],
+        fullScreen && 'max-md:h-full max-md:max-h-none max-md:max-w-none max-md:rounded-none',
       )}
+      onClick={(e) => e.stopPropagation()}
     >
-      {value}
-    </span>
+      <div className="flex items-start gap-3.5 px-6 py-5 border-b border-border shrink-0 max-md:px-4">
+        <span
+          className={cn(
+            'size-11 rounded-xl flex items-center justify-center shrink-0',
+            toneChip[tone],
+          )}
+        >
+          <Icon name={icon} size={20} />
+        </span>
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <h2 className="m-0 text-lg font-bold tracking-tight text-foreground">{title}</h2>
+          {subtitle && <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>}
+        </div>
+        <IconButton
+          aria-label="Cerrar"
+          onClick={onClose}
+          className="max-md:size-11 max-md:rounded-xl"
+        >
+          <Icon name="x" size={16} />
+        </IconButton>
+      </div>
+      <div className="px-6 py-5 overflow-y-auto flex-1 max-md:px-4">{children}</div>
+      <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-border shrink-0 max-md:px-4 max-md:pb-6">
+        {footerNote ? (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden">
+            {footerNote}
+          </span>
+        ) : (
+          <span />
+        )}
+        <div className="flex gap-2 max-md:w-full max-md:[&>button]:flex-1">{footer}</div>
+      </div>
+    </div>
   )
 }
+
+const INPUT_MOBILE = 'max-md:h-12 max-md:rounded-xl max-md:text-base'
+const FIELD_MOBILE = `${INPUT_MOBILE} max-md:px-3.5`
 
 // ── CustomSelect ─────────────────────────────────────────────────────────────
 function CustomSelect({
   value,
   options,
   onChange,
-  triggerCls,
   placeholder,
+  id,
 }: {
   value: string
   options: string[]
   onChange: (v: string) => void
-  triggerCls?: string
   placeholder?: string
+  id?: string
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -363,13 +436,14 @@ function CustomSelect({
       <button
         type="button"
         ref={triggerRef}
+        id={id}
         data-cs-trigger=""
         onClick={open ? () => setOpen(false) : openMenu}
         className={cn(
-          'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card text-left flex items-center justify-between',
+          'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
-          triggerCls,
+          FIELD_MOBILE,
         )}
       >
         <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>
@@ -393,7 +467,7 @@ function CustomSelect({
               width: rect.width,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-lg shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="overflow-y-auto max-h-[220px] py-1">
               {options.length === 0 ? (
@@ -410,9 +484,9 @@ function CustomSelect({
                       setOpen(false)
                     }}
                     className={cn(
-                      'w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]',
+                      'w-full text-left px-3 py-2 text-md flex items-center gap-2 transition-colors duration-[100ms] cursor-pointer',
                       opt === value
-                        ? 'bg-primary/10 text-primary font-semibold'
+                        ? 'bg-primary-50 text-primary font-semibold'
                         : 'text-foreground hover:bg-muted',
                     )}
                   >
@@ -437,13 +511,13 @@ function ComboInput({
   options,
   onChange,
   placeholder,
-  className,
+  id,
 }: {
   value: string
   options: string[]
   onChange: (v: string) => void
   placeholder?: string
-  className?: string
+  id?: string
 }) {
   const [open, setOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -476,13 +550,14 @@ function ComboInput({
   }, [open])
 
   const baseCls =
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
+    'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
 
   return (
     <div className="relative" data-combo-wrap="">
       <input
         ref={inputRef}
-        className={cn(baseCls, 'pr-9', className)}
+        id={id}
+        className={cn(baseCls, 'pr-9', FIELD_MOBILE)}
         value={value}
         placeholder={placeholder}
         onChange={(e) => {
@@ -496,6 +571,7 @@ function ComboInput({
         type="button"
         data-combo-wrap=""
         onClick={() => (open ? setOpen(false) : openDrop())}
+        aria-label="Ver opciones"
         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground cursor-pointer"
       >
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
@@ -513,7 +589,7 @@ function ComboInput({
               width: rect.width,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-lg shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="overflow-y-auto max-h-[200px] py-1">
               {filtered.map((opt) => (
@@ -525,9 +601,9 @@ function ComboInput({
                     setOpen(false)
                   }}
                   className={cn(
-                    'w-full text-left px-3 py-2 text-sm flex items-center gap-2 transition-colors duration-[100ms]',
+                    'w-full text-left px-3 py-2 text-md flex items-center gap-2 transition-colors duration-[100ms] cursor-pointer',
                     opt === value
-                      ? 'bg-primary/10 text-primary font-semibold'
+                      ? 'bg-primary-50 text-primary font-semibold'
                       : 'text-foreground hover:bg-muted',
                   )}
                 >
@@ -566,10 +642,12 @@ function DatePickerInput({
   value,
   onChange,
   max,
+  id,
 }: {
   value: string
   onChange: (v: string) => void
   max?: string
+  id?: string
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -638,18 +716,20 @@ function DatePickerInput({
       <button
         type="button"
         ref={triggerRef}
+        id={id}
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'w-full h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between',
+          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
+          FIELD_MOBILE,
         )}
       >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
+        <Icon name="calendar" size={16} className="text-muted-foreground shrink-0" />
+        <span className={display ? 'text-foreground' : 'text-placeholder'}>
           {display || 'DD/MM/AAAA'}
         </span>
-        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
       </button>
       {open &&
         rect &&
@@ -663,32 +743,24 @@ function DatePickerInput({
               width: 280,
               zIndex: 9999,
             }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
+            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
                 <Icon name="chevron-left" size={16} />
-              </button>
+              </IconButton>
               <span className="text-sm font-semibold text-foreground select-none">
                 {MONTH_NAMES_ES[viewMonth]} {viewYear}
               </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
                 <Icon name="chevron-right" size={16} />
-              </button>
+              </IconButton>
             </div>
             <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
               {DAY_NAMES_ES.map((d) => (
                 <div
                   key={d}
-                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
+                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
                 >
                   {d}
                 </div>
@@ -705,8 +777,8 @@ function DatePickerInput({
                     disabled={isDisabled(day)}
                     onMouseDown={() => !isDisabled(day) && selectDay(day)}
                     className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
+                      'size-8 mx-auto rounded-pill text-sm font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
+                      isSelected(day) && 'bg-primary text-white',
                       !isSelected(day) &&
                         isToday(day) &&
                         'border border-primary text-primary font-semibold',
@@ -765,25 +837,21 @@ function FilterPopover({
     onClose()
   }
 
-  const finputCls =
-    'w-full h-8 px-2.5 text-xs border border-border rounded-md bg-card text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const titleCls =
-    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+  const titleCls = 'tc-eyebrow px-1.5 pt-1 pb-0.5'
 
   const foot = (
     <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={clear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
+      <Button variant="ghost" size="sm" iconLeft={<Icon name="eraser" size={14} />} onClick={clear}>
         Limpiar
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="primary"
+        size="sm"
+        iconLeft={<Icon name="check" size={14} />}
         onClick={commit}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-accent/10 cursor-pointer"
       >
         Listo
-      </button>
+      </Button>
     </div>
   )
 
@@ -792,13 +860,13 @@ function FilterPopover({
     content = (
       <>
         <p className={titleCls}>Contiene</p>
-        <input
+        <Input
+          className="h-8 py-1 text-sm"
           autoFocus
           placeholder="Filtrar…"
           value={(pending as string) || ''}
           onChange={(e) => setPending(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
-          className={finputCls}
         />
       </>
     )
@@ -808,21 +876,21 @@ function FilterPopover({
       <>
         <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <input
+          <Input
+            className="h-8 py-1 text-sm"
             type="text"
             inputMode="numeric"
             placeholder="Mín"
             value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
             onChange={(e) => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })}
-            className={finputCls}
           />
-          <input
+          <Input
+            className="h-8 py-1 text-sm"
             type="text"
             inputMode="numeric"
             placeholder="Máx"
             value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
             onChange={(e) => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })}
-            className={finputCls}
           />
         </div>
       </>
@@ -834,11 +902,11 @@ function FilterPopover({
         <p className={titleCls}>Rango de fechas</p>
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
+            <span className="text-xs text-muted-foreground px-0.5">Desde</span>
             <DatePickerInput value={v.min} onChange={(val) => setPending({ ...v, min: val })} />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
+            <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
             <DatePickerInput value={v.max} onChange={(val) => setPending({ ...v, max: val })} />
           </div>
         </div>
@@ -867,7 +935,7 @@ function FilterPopover({
   }
 
   const box = (
-    <div className="min-w-[220px] bg-card border border-border rounded-lg shadow-xl p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
+    <div className="min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
       {content}
       {foot}
     </div>
@@ -934,16 +1002,17 @@ function ThSortable({
   return (
     <th
       className={cn(
-        'bg-muted border-b border-border',
+        'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
       )}
     >
-      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
+      <div className="relative inline-flex items-center gap-1 px-4 py-2.5">
         <button
+          type="button"
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap',
+            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap',
             'transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
@@ -958,6 +1027,7 @@ function ThSortable({
         {filterKind && (
           <>
             <button
+              type="button"
               ref={btnRef}
               onClick={(e) => {
                 e.stopPropagation()
@@ -969,8 +1039,8 @@ function ThSortable({
                 'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer',
                 'transition-colors duration-[120ms]',
                 hasFilter
-                  ? 'text-accent bg-accent-100'
-                  : 'text-muted-foreground hover:bg-border hover:text-foreground',
+                  ? 'text-accent-700 bg-accent-100'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
               <Icon name="filter" size={13} strokeWidth={1.8} />
@@ -1079,17 +1149,11 @@ function AnimalForm({
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
-  const fieldCls =
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const labelCls = 'text-xs font-semibold text-muted-foreground'
-
-  const req = <span className="text-destructive ml-0.5">*</span>
-  const field = (lbl: string, children: React.ReactNode, required = false) => (
+  const field = (id: string, lbl: string, children: React.ReactNode, required = false) => (
     <div className="flex flex-col gap-1.5">
-      <label className={labelCls}>
+      <Label htmlFor={id} required={required} className="mb-0 max-md:text-sm">
         {lbl}
-        {required && req}
-      </label>
+      </Label>
       {children}
     </div>
   )
@@ -1099,171 +1163,206 @@ function AnimalForm({
   const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
   const facilityOptions = [NO_FACILITY, ...facilities.map((f) => f.name)]
 
-  const enumSelect = (key: keyof AnimalDraft, opts: string[]) => (
-    <CustomSelect
-      value={d[key]}
-      options={opts}
-      onChange={(v) => (key === 'tipo' ? setTipo(v) : set(key, v))}
-      triggerCls={fieldCls}
-    />
-  )
-
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-        <p className="text-sm text-muted-foreground">{sub}</p>
-      </div>
-
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+    <ModalShell
+      icon={initial ? 'pencil' : 'beef'}
+      title={title}
+      subtitle={sub}
+      onClose={onCancel}
+      fullScreen
+      footerNote={
+        <>
+          <Icon name="cloud" size={14} />
+          Se guarda aunque no tengas conexión.
+        </>
+      }
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="save" size={16} />}
+            disabled={!valid}
+            onClick={() =>
+              valid &&
+              onSave({
+                _uuid: initial?._uuid ?? '',
+                ...d,
+                tipo: d.tipo as Animal['tipo'],
+                peso: Number(d.peso) || 0,
+                salud: d.salud as Animal['salud'],
+                purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
+                facility: d.facility || null,
+              })
+            }
+          >
+            {initial ? 'Guardar cambios' : 'Guardar animal'}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+        {field(
+          'animal-id',
+          'ID',
+          <Input
+            id="animal-id"
+            className={cn('font-mono', INPUT_MOBILE)}
+            iconLeft={<Icon name="hash" size={16} />}
+            value={d.id}
+            readOnly
+          />,
+          true,
+        )}
+        {field(
+          'animal-nombre',
+          'Nombre',
+          <Input
+            id="animal-nombre"
+            className={INPUT_MOBILE}
+            placeholder="Ej. Gordo"
+            value={d.nombre}
+            onChange={(e) => set('nombre', e.target.value)}
+          />,
+          true,
+        )}
+        <div className="md:col-span-2">
           {field(
-            'ID',
-            <input
-              className={cn(
-                fieldCls,
-                'bg-muted cursor-not-allowed font-mono text-muted-foreground',
-              )}
-              value={d.id}
-              readOnly
-            />,
-            true,
-          )}
-          {field(
-            'Nombre',
-            <input
-              className={fieldCls}
-              placeholder="Ej. Gordo"
-              value={d.nombre}
-              onChange={(e) => set('nombre', e.target.value)}
-            />,
-            true,
-          )}
-          {field(
+            'animal-tipo',
             'Tipo',
             initial ? (
-              <input
-                className={cn(fieldCls, 'bg-muted cursor-not-allowed text-muted-foreground')}
-                value={d.tipo}
-                readOnly
-              />
+              <Input id="animal-tipo" className={INPUT_MOBILE} value={d.tipo} readOnly />
             ) : (
-              enumSelect('tipo', TIPOS)
+              <div id="animal-tipo" className="flex flex-wrap gap-1.5" role="group">
+                {TIPOS.map((t) => (
+                  <Chip
+                    key={t}
+                    active={d.tipo === t}
+                    className="h-9 px-3.5 max-md:h-10"
+                    onClick={() => setTipo(t)}
+                  >
+                    {d.tipo === t && <Icon name="check" size={14} />}
+                    {t}
+                  </Chip>
+                ))}
+              </div>
             ),
             true,
           )}
-          {field(
-            'Raza',
-            <CustomSelect
-              value={d.raza}
-              options={RAZAS_BY_TIPO[d.tipo] ?? []}
-              onChange={(v) => set('raza', v)}
-              placeholder="Seleccionar raza…"
-            />,
-            true,
-          )}
-          {field(
-            'Fecha de nacimiento',
-            <DatePickerInput
-              value={d.nacimiento}
-              onChange={(v) => set('nacimiento', v)}
-              max={TODAY}
-            />,
-            true,
-          )}
-          {field(
-            'Peso (kg)',
-            <input
-              className={fieldCls}
-              type="text"
-              inputMode="numeric"
-              placeholder="120"
-              value={d.peso !== '' ? Number(d.peso).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('peso', e.target.value.replace(/\D/g, ''))}
-            />,
-            true,
-          )}
-          {field('Salud', enumSelect('salud', SALUDES), true)}
-          {field(
-            'Ubicación',
-            <ComboInput
-              value={d.ubicacion}
-              options={ubicaciones}
-              onChange={(v) => set('ubicacion', v)}
-              placeholder="Seleccionar o escribir ubicación…"
-            />,
-            true,
-          )}
-          {field(
-            'Precio de adquisición (COP)',
-            <input
-              type="text"
-              inputMode="numeric"
-              className={fieldCls}
-              placeholder="Ej. 2.500.000"
-              value={d.purchase_price ? Number(d.purchase_price).toLocaleString('es-CO') : ''}
-              onChange={(e) => set('purchase_price', e.target.value.replace(/\D/g, ''))}
-            />,
-            true,
-          )}
-          {initial &&
-            facilities.length > 0 &&
-            field(
-              'Sede',
-              <CustomSelect
-                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-                options={facilityOptions}
-                onChange={(v) =>
-                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-                }
-                triggerCls={fieldCls}
-              />,
-            )}
-          <div className="flex flex-col gap-1.5">
-            <label className={labelCls}>
-              Notas <span className="font-normal text-muted-foreground/70">(opcional)</span>
-            </label>
-            <textarea
-              className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
-              rows={1}
-              maxLength={500}
-              placeholder="Observaciones sobre este animal…"
-              value={d.note}
-              onChange={(e) => set('note', e.target.value)}
-            />
-            <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
-          </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+        {field(
+          'animal-raza',
+          'Raza',
+          <CustomSelect
+            id="animal-raza"
+            value={d.raza}
+            options={RAZAS_BY_TIPO[d.tipo] ?? []}
+            onChange={(v) => set('raza', v)}
+            placeholder="Seleccionar raza…"
+          />,
+          true,
+        )}
+        {field(
+          'animal-peso',
+          'Peso',
+          <Input
+            id="animal-peso"
+            className={INPUT_MOBILE}
+            type="text"
+            inputMode="numeric"
+            placeholder="120"
+            suffix="kg"
+            value={d.peso !== '' ? Number(d.peso).toLocaleString('es-CO') : ''}
+            onChange={(e) => set('peso', e.target.value.replace(/\D/g, ''))}
+          />,
+          true,
+        )}
+        {field(
+          'animal-nacimiento',
+          'Fecha de nacimiento',
+          <DatePickerInput
+            id="animal-nacimiento"
+            value={d.nacimiento}
+            onChange={(v) => set('nacimiento', v)}
+            max={TODAY}
+          />,
+          true,
+        )}
+        {field(
+          'animal-salud',
+          'Salud',
+          <CustomSelect
+            id="animal-salud"
+            value={d.salud}
+            options={SALUDES}
+            onChange={(v) => set('salud', v)}
+          />,
+          true,
+        )}
+        {field(
+          'animal-ubicacion',
+          'Ubicación',
+          <ComboInput
+            id="animal-ubicacion"
+            value={d.ubicacion}
+            options={ubicaciones}
+            onChange={(v) => set('ubicacion', v)}
+            placeholder="Seleccionar o escribir ubicación…"
+          />,
+          true,
+        )}
+        {field(
+          'animal-precio',
+          'Precio de adquisición (COP)',
+          <Input
+            id="animal-precio"
+            className={INPUT_MOBILE}
+            type="text"
+            inputMode="numeric"
+            prefix="$"
+            placeholder="Ej. 2.500.000"
+            value={d.purchase_price ? Number(d.purchase_price).toLocaleString('es-CO') : ''}
+            onChange={(e) => set('purchase_price', e.target.value.replace(/\D/g, ''))}
+          />,
+          true,
+        )}
+        {initial &&
+          facilities.length > 0 &&
+          field(
+            'animal-sede',
+            'Sede',
+            <CustomSelect
+              id="animal-sede"
+              value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
+              options={facilityOptions}
+              onChange={(v) =>
+                set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
+              }
+            />,
+          )}
+        <div className="flex flex-col gap-1.5 md:col-span-2">
+          <Label htmlFor="animal-nota" optional className="mb-0 max-md:text-sm">
+            Notas
+          </Label>
+          <textarea
+            id="animal-nota"
+            className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
+            rows={1}
+            maxLength={500}
+            placeholder="Observaciones sobre este animal…"
+            value={d.note}
+            onChange={(e) => set('note', e.target.value)}
+          />
+          <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
+        </div>
       </div>
-
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!valid}
-          onClick={() =>
-            valid &&
-            onSave({
-              _uuid: initial?._uuid ?? '',
-              ...d,
-              tipo: d.tipo as Animal['tipo'],
-              peso: Number(d.peso) || 0,
-              salud: d.salud as Animal['salud'],
-              purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
-              facility: d.facility || null,
-            })
-          }
-        >
-          Guardar
-        </Button>
-      </div>
-    </>
+      <p className="mt-4 text-xs text-muted-foreground flex items-center gap-1">
+        <span className="text-accent font-semibold">*</span> Los campos marcados con asterisco son
+        obligatorios.
+      </p>
+    </ModalShell>
   )
 }
 
@@ -1283,6 +1382,8 @@ interface ImportedRow {
 }
 
 const IMPORT_PAGE_SIZE = 25
+const TH =
+  'text-left px-2.5 py-2 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 
 function getPageTabs(current: number, total: number): (number | '...')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
@@ -1520,205 +1621,550 @@ function ImportCSVModal({
     '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche,' +
     '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,,'
 
+  const pager = (filteredCount: number) => {
+    const totalPages = Math.max(1, Math.ceil(filteredCount / IMPORT_PAGE_SIZE))
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+        <p className="text-xs text-muted-foreground">
+          Página {page} de {totalPages} ({filteredCount} {filteredCount === 1 ? 'fila' : 'filas'})
+        </p>
+        {totalPages > 1 && (
+          <div className="flex flex-wrap gap-1">
+            {getPageTabs(page, totalPages).map((tab, i) =>
+              tab === '...' ? (
+                <span key={`el-${i}`} className="px-1 py-1 text-xs text-muted-foreground">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setPage(tab as number)}
+                  className={cn(
+                    'size-8 rounded-md text-sm font-semibold tabular-nums cursor-pointer transition-colors duration-[120ms]',
+                    tab === page
+                      ? 'bg-primary text-white'
+                      : 'border border-border bg-white text-foreground hover:bg-muted',
+                  )}
+                >
+                  {tab}
+                </button>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const onlyErrorsCheck = (count: number) => (
+    <Checkbox
+      size="sm"
+      className="mb-2.5"
+      checked={onlyErrors}
+      onCheckedChange={(v) => {
+        setOnlyErrors(v)
+        setPage(1)
+      }}
+      label={<span className="text-xs text-muted-foreground">Solo errores ({count})</span>}
+    />
+  )
+
   return (
-    <div
-      className="bg-card rounded-xl shadow-xl w-full max-w-5xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Importar animales desde CSV
-        </h2>
-        <p className="text-sm text-muted-foreground">
+    <ModalShell
+      icon="upload"
+      size="xl"
+      fullScreen
+      title="Importar animales desde CSV"
+      onClose={onCancel}
+      subtitle={
+        <>
           Columnas requeridas: todas excepto Notas y Sede · opcional: Notas, Sede (nombre exacto de
           una sede existente; si se deja vacía se usa la sede activa).{' '}
-          <TextAction onClick={() => triggerDownload('plantilla_animales.csv', template)}>
+          <TextAction
+            icon={<Icon name="download" size={14} />}
+            onClick={() => triggerDownload('plantilla_animales.csv', template)}
+          >
             Descargar plantilla
           </TextAction>
-        </p>
-      </div>
-      <div className="px-6 pt-4 pb-0 shrink-0">
-        <div>
-          <button
-            type="button"
-            onClick={() => setSpecsOpen((v) => !v)}
-            className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
-          >
-            <span
-              className={cn(
-                'transition-transform duration-200 inline-block',
-                specsOpen && 'rotate-90',
-              )}
+        </>
+      }
+      footer={
+        <>
+          {stage === 'done' && importedRows && importedRows.some((r) => !r.ok) && (
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="download" size={16} />}
+              onClick={downloadImportedErrorCSV}
             >
-              ▶
-            </span>
-            Ver especificaciones de columnas
-          </button>
-          <div
+              Descargar CSV de errores
+            </Button>
+          )}
+          {backendErrors && (
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="download" size={16} />}
+              onClick={downloadErrorCSV}
+            >
+              Descargar CSV de errores
+            </Button>
+          )}
+          {stage === 'done' && (
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="upload" size={16} />}
+              onClick={handleImportMore}
+            >
+              Importar más
+            </Button>
+          )}
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+            {backendErrors || stage === 'done' ? 'Cerrar' : 'Cancelar'}
+          </Button>
+          {stage === 'preview' && parsed && parsed.valid.length > 0 && (
+            <Button
+              variant="primary"
+              iconLeft={<Icon name="upload" size={16} />}
+              disabled={!!backendErrors || importing}
+              title={backendErrors ? 'Corrige los errores para continuar' : undefined}
+              onClick={handleImport}
+            >
+              {importing
+                ? 'Importando…'
+                : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <TextAction
+        onClick={() => setSpecsOpen((v) => !v)}
+        icon={
+          <Icon
+            name="chevron-right"
+            size={14}
+            className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
+          />
+        }
+      >
+        Ver especificaciones de columnas
+      </TextAction>
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows] duration-200 ease-in-out',
+          specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-background border-b border-border">
+                  <th className={TH}>
+                    Columna <span className="text-accent font-bold">*</span> oblig.
+                  </th>
+                  <th className={TH}>Tipo</th>
+                  <th className={TH}>Descripción · Ejemplo</th>
+                  <th className={TH}>Regla / Restricción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  {
+                    col: 'ID',
+                    kind: 'exact' as const,
+                    desc: 'Identificador único del animal',
+                    ex: 'BOV-001',
+                    note: (
+                      <span className="text-xs leading-snug">
+                        <span className="block">
+                          Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span>{' '}
+                          (3 dígitos). Dejar en blanco = sistema lo genera automáticamente.
+                        </span>
+                        <span className="block mt-0.5">
+                          Prefijos por tipo: <span className="font-mono">BOV</span>·Bovino ·{' '}
+                          <span className="font-mono">POR</span>·Porcino ·{' '}
+                          <span className="font-mono">OVI</span>·Ovino ·{' '}
+                          <span className="font-mono">CAP</span>·Caprino ·{' '}
+                          <span className="font-mono">EQU</span>·Equino ·{' '}
+                          <span className="font-mono">AVI</span>·Avícola ·{' '}
+                          <span className="font-mono">OTR</span>·Otro
+                        </span>
+                        <span className="block mt-0.5">
+                          El prefijo debe coincidir con la columna Tipo. Único e irrepetible en el
+                          sistema.
+                        </span>
+                      </span>
+                    ),
+                  },
+                  {
+                    col: 'Nombre',
+                    kind: 'free' as const,
+                    desc: 'Nombre del animal',
+                    ex: 'Lola',
+                    note: null,
+                  },
+                  {
+                    col: 'Tipo',
+                    kind: 'exact' as const,
+                    desc: 'Categoría del animal',
+                    ex: TIPOS[0],
+                    note: `Exactamente uno de: ${TIPOS.join(', ')}`,
+                  },
+                  {
+                    col: 'Raza',
+                    kind: 'free' as const,
+                    desc: 'Raza o cruza',
+                    ex: 'Holstein',
+                    note: (
+                      <span className="text-xs leading-snug">
+                        {Object.entries(RAZAS_BY_TIPO)
+                          .filter(([, rs]) => rs.length > 0)
+                          .map(([tipo, rs]) => (
+                            <span key={tipo} className="block">
+                              <strong>{tipo}:</strong> {rs.join(', ')}
+                            </span>
+                          ))}
+                      </span>
+                    ),
+                  },
+                  {
+                    col: 'Nacimiento',
+                    kind: 'exact' as const,
+                    desc: 'Fecha de nacimiento',
+                    ex: '2024-03-21',
+                    note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
+                  },
+                  {
+                    col: 'Peso',
+                    kind: 'exact' as const,
+                    desc: 'Peso en kilogramos',
+                    ex: '445.50',
+                    note: 'Solo números — punto para decimales, sin unidades ni texto',
+                  },
+                  {
+                    col: 'Salud',
+                    kind: 'exact' as const,
+                    desc: 'Estado de salud actual',
+                    ex: 'Saludable',
+                    note: `Exactamente uno de: ${SALUDES.join(', ')} — guión bajo aceptado: En_tratamiento`,
+                  },
+                  {
+                    col: 'Ubicacion',
+                    kind: 'free' as const,
+                    desc: 'Lugar donde está el animal',
+                    ex: 'Establo norte',
+                    note: null,
+                  },
+                  {
+                    col: 'Precio_adq',
+                    kind: 'exact' as const,
+                    desc: 'Precio de adquisición en pesos COP',
+                    ex: '5000000',
+                    note: 'Número entero — sin puntos, comas, decimales ni $',
+                  },
+                  {
+                    col: 'Notas',
+                    kind: 'free' as const,
+                    desc: 'Observaciones sobre el animal',
+                    ex: 'Buena producción de leche',
+                    note: null,
+                  },
+                  {
+                    col: 'Sede',
+                    kind: 'free' as const,
+                    desc: 'Sede a la que pertenece el animal',
+                    ex: 'Establo norte',
+                    note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+                  },
+                ].map(({ col, kind, desc, ex, note }) => (
+                  <tr key={col} className="border-b border-muted last:border-0">
+                    <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
+                      {col}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
+                        {kind === 'free' ? 'texto libre' : 'formato específico'}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
+                    </td>
+                    <td className="px-3 py-2">
+                      {note ? (
+                        <span className="text-accent-700 font-medium">{note}</span>
+                      ) : (
+                        <span className="text-muted-foreground/50 italic">Sin restricciones</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {stage === 'drop' && (
+        <div
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDrag(true)
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDrag(false)
+            const f = e.dataTransfer.files?.[0]
+            if (f) handleFile(f)
+          }}
+          className={cn(
+            'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
+            'transition-[border-color,background-color] duration-[120ms]',
+            drag
+              ? 'border-primary bg-primary-50'
+              : 'border-border bg-background hover:border-primary hover:bg-primary-50',
+          )}
+        >
+          <span
             className={cn(
-              'grid transition-[grid-template-rows] duration-200 ease-in-out',
-              specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+              'mx-auto mb-3 flex size-12 items-center justify-center rounded-xl',
+              toneChip.primary,
             )}
           >
-            <div className="overflow-hidden">
-              <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
-                <table className="w-full border-collapse">
+            <Icon name="upload" size={22} />
+          </span>
+          <p className="font-semibold text-md mb-0.5">Arrastra tu CSV aquí</p>
+          <p className="text-sm text-muted-foreground">
+            o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
+            equipo
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+            }}
+          />
+        </div>
+      )}
+
+      {stage === 'preview' && parsed && (
+        <>
+          {/* ── Backend validation errors ────────────────────────────── */}
+          {backendErrors ? (
+            <>
+              <Notice
+                tone="error"
+                icon={<Icon name="circle-x" size={16} className="shrink-0" />}
+                className="mb-3.5"
+              >
+                <span className="block font-semibold">
+                  El archivo contiene {backendErrors.error_count}{' '}
+                  {backendErrors.error_count === 1 ? 'error' : 'errores'}
+                </span>
+                <span className="block text-xs">
+                  Filas afectadas:{' '}
+                  <span className="font-mono">{backendErrors.error_rows.join(', ')}</span>
+                </span>
+              </Notice>
+              <p className="text-xs font-semibold text-foreground mb-2">Errores encontrados:</p>
+              <div className="border border-border rounded-xl overflow-hidden overflow-x-auto max-h-64">
+                <table className="w-full text-xs border-collapse">
                   <thead>
-                    <tr className="bg-muted border-b border-border text-muted-foreground">
-                      <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                        Columna <span className="text-destructive-600 font-bold">*</span> oblig.
-                      </th>
-                      <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                      <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                        Descripción · Ejemplo
-                      </th>
-                      <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                        Regla / Restricción
-                      </th>
+                    <tr className="bg-background border-b border-border">
+                      <th className={TH}>Fila</th>
+                      <th className={TH}>Campo</th>
+                      <th className={TH}>Razón del error</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {[
-                      {
-                        col: 'ID',
-                        kind: 'exact' as const,
-                        desc: 'Identificador único del animal',
-                        ex: 'BOV-001',
-                        note: (
-                          <span className="text-xs leading-snug">
-                            <span className="block">
-                              Formato exacto:{' '}
-                              <span className="font-mono font-bold">PREFIJO-NNN</span> (3 dígitos).
-                              Dejar en blanco = sistema lo genera automáticamente.
-                            </span>
-                            <span className="block mt-0.5">
-                              Prefijos por tipo: <span className="font-mono">BOV</span>·Bovino ·{' '}
-                              <span className="font-mono">POR</span>·Porcino ·{' '}
-                              <span className="font-mono">OVI</span>·Ovino ·{' '}
-                              <span className="font-mono">CAP</span>·Caprino ·{' '}
-                              <span className="font-mono">EQU</span>·Equino ·{' '}
-                              <span className="font-mono">AVI</span>·Avícola ·{' '}
-                              <span className="font-mono">OTR</span>·Otro
-                            </span>
-                            <span className="block mt-0.5">
-                              El prefijo debe coincidir con la columna Tipo. Único e irrepetible en
-                              el sistema.
-                            </span>
-                          </span>
-                        ),
-                      },
-                      {
-                        col: 'Nombre',
-                        kind: 'free' as const,
-                        desc: 'Nombre del animal',
-                        ex: 'Lola',
-                        note: null,
-                      },
-                      {
-                        col: 'Tipo',
-                        kind: 'exact' as const,
-                        desc: 'Categoría del animal',
-                        ex: TIPOS[0],
-                        note: `Exactamente uno de: ${TIPOS.join(', ')}`,
-                      },
-                      {
-                        col: 'Raza',
-                        kind: 'free' as const,
-                        desc: 'Raza o cruza',
-                        ex: 'Holstein',
-                        note: (
-                          <span className="text-xs leading-snug">
-                            {Object.entries(RAZAS_BY_TIPO)
-                              .filter(([, rs]) => rs.length > 0)
-                              .map(([tipo, rs]) => (
-                                <span key={tipo} className="block">
-                                  <strong>{tipo}:</strong> {rs.join(', ')}
-                                </span>
-                              ))}
-                          </span>
-                        ),
-                      },
-                      {
-                        col: 'Nacimiento',
-                        kind: 'exact' as const,
-                        desc: 'Fecha de nacimiento',
-                        ex: '2024-03-21',
-                        note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
-                      },
-                      {
-                        col: 'Peso',
-                        kind: 'exact' as const,
-                        desc: 'Peso en kilogramos',
-                        ex: '445.50',
-                        note: 'Solo números — punto para decimales, sin unidades ni texto',
-                      },
-                      {
-                        col: 'Salud',
-                        kind: 'exact' as const,
-                        desc: 'Estado de salud actual',
-                        ex: 'Saludable',
-                        note: `Exactamente uno de: ${SALUDES.join(', ')} — guión bajo aceptado: En_tratamiento`,
-                      },
-                      {
-                        col: 'Ubicacion',
-                        kind: 'free' as const,
-                        desc: 'Lugar donde está el animal',
-                        ex: 'Establo norte',
-                        note: null,
-                      },
-                      {
-                        col: 'Precio_adq',
-                        kind: 'exact' as const,
-                        desc: 'Precio de adquisición en pesos COP',
-                        ex: '5000000',
-                        note: 'Número entero — sin puntos, comas, decimales ni $',
-                      },
-                      {
-                        col: 'Notas',
-                        kind: 'free' as const,
-                        desc: 'Observaciones sobre el animal',
-                        ex: 'Buena producción de leche',
-                        note: null,
-                      },
-                      {
-                        col: 'Sede',
-                        kind: 'free' as const,
-                        desc: 'Sede a la que pertenece el animal',
-                        ex: 'Establo norte',
-                        note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
-                      },
-                    ].map(({ col, kind, desc, ex, note }, i) => (
+                    {backendErrors.errors.flatMap((e, ei) =>
+                      Object.entries(e.fields).map(([field, msgs]) => (
+                        <tr
+                          key={`${ei}-${field}`}
+                          className="border-b border-muted last:border-0 bg-destructive-100 text-destructive-900"
+                        >
+                          <td className="px-2.5 py-1.5 tabular-nums font-semibold">{e.row}</td>
+                          <td className="px-2.5 py-1.5 font-mono">{field}</td>
+                          <td className="px-2.5 py-1.5">{msgs.join('; ')}</td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* ── Client-side parse summary ─────────────────────────── */}
+              <Notice
+                tone="brand"
+                icon={<Icon name="file-text" size={16} className="shrink-0" />}
+                className="mb-3.5 text-xs"
+              >
+                Archivo: <strong>{parsed.filename}</strong> · <strong>{parsed.valid.length}</strong>{' '}
+                filas listas · <strong>{parsed.invalid.length}</strong> con errores
+                {parsed.errors.map((err, i) => (
+                  <span key={i} className="mt-1 flex items-center gap-1 text-destructive-900">
+                    <Icon name="alert-triangle" size={12} />
+                    {err}
+                  </span>
+                ))}
+              </Notice>
+              {parsed.invalid.length > 0 && onlyErrorsCheck(parsed.invalid.length)}
+              {(() => {
+                const allRows = [
+                  ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: '', _line: 0 })),
+                  ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
+                ]
+                const filtered = onlyErrors ? allRows.filter((r) => !r._ok) : allRows
+                const pageRows = filtered.slice(
+                  (page - 1) * IMPORT_PAGE_SIZE,
+                  page * IMPORT_PAGE_SIZE,
+                )
+                return (
+                  <>
+                    <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
+                      <table className="w-full text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-background border-b border-border">
+                            <th className={TH}>#</th>
+                            <th className={TH}>Estado</th>
+                            {CSV_COLS.map((h) => (
+                              <th key={h} className={TH}>
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map((r, i) => (
+                            <tr
+                              key={r._line || i}
+                              className={cn(
+                                'border-b border-muted last:border-0',
+                                !r._ok && 'bg-destructive-100 text-destructive-900',
+                              )}
+                            >
+                              <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">
+                                {r._line || (page - 1) * IMPORT_PAGE_SIZE + i + 2}
+                              </td>
+                              <td className="px-2.5 py-1.5 max-w-xs">
+                                {r._ok ? (
+                                  <Badge tone="success" dot={false}>
+                                    <Icon name="check" size={12} />
+                                    OK
+                                  </Badge>
+                                ) : (
+                                  <div>
+                                    <Badge tone="error" dot={false}>
+                                      <Icon name="x" size={12} />
+                                      Error
+                                    </Badge>
+                                    <p className="text-2xs leading-snug mt-0.5 break-words">
+                                      {r._error}
+                                    </p>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
+                              <td className="px-2.5 py-1.5">{r.nombre}</td>
+                              <td className="px-2.5 py-1.5">{r.tipo}</td>
+                              <td className="px-2.5 py-1.5">{r.raza}</td>
+                              <td className="px-2.5 py-1.5">{r.nacimiento}</td>
+                              <td className="px-2.5 py-1.5">{r.peso}</td>
+                              <td className="px-2.5 py-1.5">{r.salud}</td>
+                              <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                              <td className="px-2.5 py-1.5 tabular-nums">
+                                {r.purchase_price ?? '—'}
+                              </td>
+                              <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {pager(filtered.length)}
+                  </>
+                )
+              })()}
+            </>
+          )}
+        </>
+      )}
+
+      {stage === 'done' &&
+        importedRows &&
+        (() => {
+          const filtered = onlyErrors ? importedRows.filter((r) => !r.ok) : importedRows
+          const pageRows = filtered.slice((page - 1) * IMPORT_PAGE_SIZE, page * IMPORT_PAGE_SIZE)
+          const okCount = importedRows.filter((r) => r.ok).length
+          const errCount = importedRows.length - okCount
+          return (
+            <>
+              {errCount === 0 ? (
+                <Notice
+                  tone="success"
+                  icon={<Icon name="check-circle" size={16} className="shrink-0" />}
+                  className="mb-3.5 font-semibold"
+                >
+                  {okCount} {okCount === 1 ? 'fila importada' : 'filas importadas'}
+                </Notice>
+              ) : (
+                <Notice
+                  tone="warning"
+                  icon={<Icon name="alert-triangle" size={16} className="shrink-0" />}
+                  className="mb-3.5 font-semibold"
+                >
+                  {okCount} importadas · {errCount} con error
+                </Notice>
+              )}
+              {errCount > 0 && onlyErrorsCheck(errCount)}
+              <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-background border-b border-border">
+                      <th className={TH}>#</th>
+                      <th className={TH}>ID</th>
+                      <th className={TH}>Nombre</th>
+                      <th className={TH}>Tipo</th>
+                      <th className={TH}>Salud</th>
+                      <th className={TH}>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map(({ animal, index, ok, errorMsg }) => (
                       <tr
-                        key={col}
+                        key={index}
                         className={cn(
-                          'border-b border-border last:border-0',
-                          i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
+                          'border-b border-muted last:border-0',
+                          !ok && 'bg-destructive-100',
                         )}
                       >
-                        <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                          {col}
+                        <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">
+                          {index}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          <span
-                            className={cn(
-                              'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
-                              kind === 'free'
-                                ? 'bg-sky-100 text-sky-700'
-                                : 'bg-amber-100 text-amber-700',
-                            )}
-                          >
-                            {kind === 'free' ? 'texto libre' : 'formato específico'}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-muted-foreground">
-                          {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                        </td>
-                        <td className="px-3 py-2">
-                          {note ? (
-                            <span className="text-amber-600 font-medium">{note}</span>
+                        <td className="px-2.5 py-1.5 font-mono">{animal.id}</td>
+                        <td className="px-2.5 py-1.5">{animal.nombre}</td>
+                        <td className="px-2.5 py-1.5">{animal.tipo}</td>
+                        <td className="px-2.5 py-1.5">{animal.salud}</td>
+                        <td className="px-2.5 py-1.5 whitespace-nowrap">
+                          {ok ? (
+                            <Badge tone="success" dot={false}>
+                              <Icon name="check-circle" size={12} />
+                              Importado
+                            </Badge>
                           ) : (
-                            <span className="text-muted-foreground/50 italic">
-                              Sin restricciones
+                            <span title={errorMsg}>
+                              <Badge tone="error" dot={false}>
+                                <Icon name="circle-x" size={12} />
+                                Error
+                              </Badge>
                             </span>
                           )}
                         </td>
@@ -1727,443 +2173,11 @@ function ImportCSVModal({
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        {stage === 'drop' && (
-          <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDrag(true)
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDrag(false)
-              const f = e.dataTransfer.files?.[0]
-              if (f) handleFile(f)
-            }}
-            className={cn(
-              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
-              'transition-[border-color,background-color] duration-[120ms]',
-              drag
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
-            )}
-          >
-            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
-            <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
-              equipo
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) handleFile(f)
-              }}
-            />
-          </div>
-        )}
-
-        {stage === 'preview' && parsed && (
-          <>
-            {/* ── Backend validation errors ────────────────────────────── */}
-            {backendErrors ? (
-              <>
-                <div className="bg-destructive-50 border border-destructive-200 rounded-md px-3.5 py-3 mb-3.5">
-                  <p className="text-sm font-semibold text-destructive-700 mb-0.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon name="circle-x" size={14} />
-                      El archivo contiene {backendErrors.error_count}{' '}
-                      {backendErrors.error_count === 1 ? 'error' : 'errores'}
-                    </span>
-                  </p>
-                  <p className="text-xs text-destructive-600">
-                    Filas afectadas:{' '}
-                    <span className="font-mono">{backendErrors.error_rows.join(', ')}</span>
-                  </p>
-                </div>
-                <p className="text-xs font-semibold text-foreground mb-2">Errores encontrados:</p>
-                <div className="border border-border rounded-md overflow-hidden overflow-x-auto max-h-64">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-muted border-b border-border">
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Fila
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Campo
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                          Razón del error
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {backendErrors.errors.flatMap((e, ei) =>
-                        Object.entries(e.fields).map(([field, msgs]) => (
-                          <tr
-                            key={`${ei}-${field}`}
-                            className="border-b border-border last:border-0 bg-destructive-50"
-                          >
-                            <td className="px-2.5 py-1.5 tabular-nums text-destructive-700 font-semibold">
-                              {e.row}
-                            </td>
-                            <td className="px-2.5 py-1.5 font-mono text-destructive-700">
-                              {field}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-destructive-900">
-                              {msgs.join('; ')}
-                            </td>
-                          </tr>
-                        )),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : (
-              <>
-                {/* ── Client-side parse summary ─────────────────────────── */}
-                <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-accent-700 mb-3.5">
-                  Archivo: <strong className="text-accent-600">{parsed.filename}</strong> ·{' '}
-                  <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas ·{' '}
-                  <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-                  {parsed.errors.map((err, i) => (
-                    <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
-                      <Icon name="alert-triangle" size={12} />
-                      {err}
-                    </div>
-                  ))}
-                </div>
-                {parsed.invalid.length > 0 && (
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={onlyErrors}
-                      onChange={(e) => {
-                        setOnlyErrors(e.target.checked)
-                        setPage(1)
-                      }}
-                      className="accent-destructive"
-                    />
-                    Solo errores ({parsed.invalid.length})
-                  </label>
-                )}
-                {(() => {
-                  const allRows = [
-                    ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: '', _line: 0 })),
-                    ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                  ]
-                  const filtered = onlyErrors ? allRows.filter((r) => !r._ok) : allRows
-                  const totalPages = Math.max(1, Math.ceil(filtered.length / IMPORT_PAGE_SIZE))
-                  const pageRows = filtered.slice(
-                    (page - 1) * IMPORT_PAGE_SIZE,
-                    page * IMPORT_PAGE_SIZE,
-                  )
-                  return (
-                    <>
-                      <div className="border border-border rounded-md overflow-hidden overflow-x-auto">
-                        <table className="w-full text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-muted border-b border-border">
-                              <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                                #
-                              </th>
-                              <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                                Estado
-                              </th>
-                              {CSV_COLS.map((h) => (
-                                <th
-                                  key={h}
-                                  className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
-                                >
-                                  {h}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {pageRows.map((r, i) => (
-                              <tr
-                                key={r._line || i}
-                                className={cn(
-                                  'border-b border-border last:border-0',
-                                  !r._ok && 'bg-destructive-100 text-destructive-900',
-                                )}
-                              >
-                                <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">
-                                  {r._line || (page - 1) * IMPORT_PAGE_SIZE + i + 2}
-                                </td>
-                                <td className="px-2.5 py-1.5 max-w-xs">
-                                  {r._ok ? (
-                                    <span className="inline-flex items-center gap-1 text-green-700 font-semibold whitespace-nowrap">
-                                      <Icon name="check" size={12} />
-                                      OK
-                                    </span>
-                                  ) : (
-                                    <div>
-                                      <span className="inline-flex items-center gap-1 text-destructive-700 font-semibold">
-                                        <Icon name="x" size={12} />
-                                        Error
-                                      </span>
-                                      <p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">
-                                        {r._error}
-                                      </p>
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                                <td className="px-2.5 py-1.5">{r.nombre}</td>
-                                <td className="px-2.5 py-1.5">{r.tipo}</td>
-                                <td className="px-2.5 py-1.5">{r.raza}</td>
-                                <td className="px-2.5 py-1.5">{r.nacimiento}</td>
-                                <td className="px-2.5 py-1.5">{r.peso}</td>
-                                <td className="px-2.5 py-1.5">{r.salud}</td>
-                                <td className="px-2.5 py-1.5">{r.ubicacion}</td>
-                                <td className="px-2.5 py-1.5 tabular-nums">
-                                  {r.purchase_price ?? '—'}
-                                </td>
-                                <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-                        <p className="text-xs text-muted-foreground">
-                          Página {page} de {totalPages} ({filtered.length}{' '}
-                          {filtered.length === 1 ? 'fila' : 'filas'})
-                        </p>
-                        {totalPages > 1 && (
-                          <div className="flex flex-wrap gap-1">
-                            {getPageTabs(page, totalPages).map((tab, i) =>
-                              tab === '...' ? (
-                                <span
-                                  key={`el-${i}`}
-                                  className="px-1 py-1 text-xs text-muted-foreground"
-                                >
-                                  …
-                                </span>
-                              ) : (
-                                <button
-                                  key={tab}
-                                  onClick={() => setPage(tab as number)}
-                                  className={cn(
-                                    'px-2.5 py-1 text-xs rounded font-medium transition-colors duration-[120ms]',
-                                    tab === page
-                                      ? 'bg-primary text-primary-foreground'
-                                      : 'bg-muted text-muted-foreground hover:bg-muted-foreground/20 border border-border',
-                                  )}
-                                >
-                                  {tab}
-                                </button>
-                              ),
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )
-                })()}
-              </>
-            )}
-          </>
-        )}
-
-        {stage === 'done' &&
-          importedRows &&
-          (() => {
-            const filtered = onlyErrors ? importedRows.filter((r) => !r.ok) : importedRows
-            const totalPages = Math.max(1, Math.ceil(filtered.length / IMPORT_PAGE_SIZE))
-            const pageRows = filtered.slice((page - 1) * IMPORT_PAGE_SIZE, page * IMPORT_PAGE_SIZE)
-            const okCount = importedRows.filter((r) => r.ok).length
-            const errCount = importedRows.length - okCount
-            return (
-              <>
-                {errCount === 0 ? (
-                  <div className="bg-green-50 border border-green-200 rounded-md px-3.5 py-3 mb-3.5">
-                    <p className="text-sm font-semibold text-green-700">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Icon name="check-circle" size={14} />
-                        {okCount} {okCount === 1 ? 'fila importada' : 'filas importadas'}
-                      </span>
-                    </p>
-                  </div>
-                ) : (
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-md px-3.5 py-3 mb-3.5">
-                    <p className="text-sm font-semibold text-yellow-700">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Icon name="alert-triangle" size={14} />
-                        {okCount} importadas · {errCount} con error
-                      </span>
-                    </p>
-                  </div>
-                )}
-                {errCount > 0 && (
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground mb-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={onlyErrors}
-                      onChange={(e) => {
-                        setOnlyErrors(e.target.checked)
-                        setPage(1)
-                      }}
-                      className="accent-destructive"
-                    />
-                    Solo errores ({errCount})
-                  </label>
-                )}
-                <div className="border border-border rounded-md overflow-hidden overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-muted border-b border-border">
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          #
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          ID
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Nombre
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Tipo
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Salud
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Estado
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pageRows.map(({ animal, index, ok, errorMsg }) => (
-                        <tr
-                          key={index}
-                          className={cn(
-                            'border-b border-border last:border-0',
-                            !ok && 'bg-destructive-50',
-                          )}
-                        >
-                          <td className="px-2.5 py-1.5 tabular-nums text-muted-foreground">
-                            {index}
-                          </td>
-                          <td className="px-2.5 py-1.5 font-mono">{animal.id}</td>
-                          <td className="px-2.5 py-1.5">{animal.nombre}</td>
-                          <td className="px-2.5 py-1.5">{animal.tipo}</td>
-                          <td className="px-2.5 py-1.5">{animal.salud}</td>
-                          <td className="px-2.5 py-1.5 whitespace-nowrap">
-                            {ok ? (
-                              <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
-                                <Icon name="check-circle" size={12} />
-                                Importado
-                              </span>
-                            ) : (
-                              <span
-                                className="inline-flex items-center gap-1 text-destructive-700 font-semibold"
-                                title={errorMsg}
-                              >
-                                <Icon name="circle-x" size={12} />
-                                Error
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-                  <p className="text-xs text-muted-foreground">
-                    Página {page} de {totalPages} ({filtered.length}{' '}
-                    {filtered.length === 1 ? 'fila' : 'filas'})
-                  </p>
-                  {totalPages > 1 && (
-                    <div className="flex flex-wrap gap-1">
-                      {getPageTabs(page, totalPages).map((tab, i) =>
-                        tab === '...' ? (
-                          <span key={`el-${i}`} className="px-1 py-1 text-xs text-muted-foreground">
-                            …
-                          </span>
-                        ) : (
-                          <button
-                            key={tab}
-                            onClick={() => setPage(tab as number)}
-                            className={cn(
-                              'px-2.5 py-1 text-xs rounded font-medium transition-colors duration-[120ms]',
-                              tab === page
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-muted text-muted-foreground hover:bg-muted-foreground/20 border border-border',
-                            )}
-                          >
-                            {tab}
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  )}
-                </div>
-              </>
-            )
-          })()}
-      </div>
-
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        {stage === 'done' && importedRows && importedRows.some((r) => !r.ok) && (
-          <Button
-            variant="secondary"
-            iconLeft={<Icon name="download" size={14} />}
-            onClick={downloadImportedErrorCSV}
-          >
-            Descargar CSV de errores
-          </Button>
-        )}
-        {backendErrors && (
-          <Button
-            variant="secondary"
-            iconLeft={<Icon name="download" size={14} />}
-            onClick={downloadErrorCSV}
-          >
-            Descargar CSV de errores
-          </Button>
-        )}
-        {stage === 'done' && (
-          <Button
-            variant="secondary"
-            iconLeft={<Icon name="upload" size={14} />}
-            onClick={handleImportMore}
-          >
-            Importar más
-          </Button>
-        )}
-        <Button variant="secondary" onClick={stage === 'done' ? onCancel : onCancel}>
-          {backendErrors ? 'Cerrar' : stage === 'done' ? 'Cerrar' : 'Cancelar'}
-        </Button>
-        {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-          <Button
-            variant="primary"
-            disabled={!!backendErrors || importing}
-            title={backendErrors ? 'Corrige los errores para continuar' : undefined}
-            onClick={handleImport}
-          >
-            {importing
-              ? 'Importando…'
-              : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
-          </Button>
-        )}
-      </div>
-    </div>
+              {pager(filtered.length)}
+            </>
+          )
+        })()}
+    </ModalShell>
   )
 }
 
@@ -2185,61 +2199,58 @@ function AnimalCard({
 }) {
   const hasActions = canWrite || canDelete
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={onDetail}
-            className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 truncate cursor-pointer transition-colors duration-[120ms] text-left block w-full"
-          >
-            {r.nombre}
-          </button>
-          <p className="text-xs text-muted-foreground">
-            {r.tipo}
-            {r.raza ? ` · ${r.raza}` : ''}
-          </p>
-        </div>
-        <HealthBadge value={r.salud} />
-      </div>
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5">
-        <span className="font-mono">{r.id}</span>
-        <span>·</span>
-        <span>{r.ubicacion}</span>
-        {r.nacimiento && (
-          <>
-            <span>·</span>
-            <span>{fmtDate(r.nacimiento)}</span>
-          </>
-        )}
-        <span>·</span>
-        <span>{r.peso} kg</span>
-        {r.purchase_price != null && (
-          <>
-            <span>·</span>
-            <span>Adq: {fmtCOP(r.purchase_price)}</span>
-          </>
-        )}
-      </div>
+    <div className="bg-white border border-border rounded-xl overflow-hidden">
+      <button
+        type="button"
+        onClick={onDetail}
+        className="w-full flex items-center gap-3 p-3 text-left cursor-pointer hover:bg-background transition-colors duration-[120ms]"
+      >
+        <Avatar
+          initials={r.nombre.slice(0, 2).toUpperCase()}
+          size={40}
+          className="size-11 rounded-xl"
+        />
+        <span className="flex-1 min-w-0 flex flex-col gap-1">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-base font-semibold text-foreground truncate">{r.nombre}</span>
+            <HealthBadge value={r.salud} className="text-2xs" />
+          </span>
+          <span className="text-xs text-muted-foreground">
+            <span className="font-mono">{r.id}</span>
+            {r.raza ? ` · ${r.raza}` : ''} · {r.peso} kg
+          </span>
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+            <span>{r.tipo}</span>
+            <span className="inline-flex items-center gap-1">
+              <Icon name="map-pin" size={12} />
+              {r.ubicacion}
+            </span>
+            {r.nacimiento && <span>{fmtDate(r.nacimiento)}</span>}
+            {r.purchase_price != null && <span>Adq: {fmtCOP(r.purchase_price)}</span>}
+          </span>
+        </span>
+      </button>
       {hasActions && (
-        <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+        <div className="flex gap-2 p-3 pt-0">
           {canWrite && (
-            <button
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="pencil" size={14} />}
+              className="flex-1"
               onClick={onEdit}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-foreground bg-muted rounded-md hover:bg-border transition-colors duration-[120ms] cursor-pointer"
             >
-              <Icon name="pencil" size={13} />
               Editar
-            </button>
+            </Button>
           )}
           {canDelete && (
-            <button
+            <Button
+              variant="danger"
+              iconLeft={<Icon name="trash-2" size={14} />}
+              className="flex-1"
               onClick={onDelete}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-destructive bg-destructive-100 rounded-md hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
             >
-              <Icon name="trash-2" size={13} />
               Eliminar
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -2248,6 +2259,9 @@ function AnimalCard({
 }
 
 const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+
+const TH_STATIC =
+  'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 
 const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
 
@@ -2516,42 +2530,118 @@ function AnimalesContent() {
     }
   }
 
+  const onExportClick = async () => {
+    if (isBlocked) {
+      setBlockModal(true)
+      return
+    }
+    if (isReadOnly) {
+      setPastDueModal(true)
+      return
+    }
+    if (!canExport) {
+      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+      return
+    }
+    const doExport = async () => {
+      setExportBusy(true)
+      try {
+        triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(data))
+        showToast(`Exportadas ${data.length} filas a CSV`)
+        logCsvActivity('exportacion', 'animales', data.length)
+      } finally {
+        setExportBusy(false)
+      }
+    }
+    // Same request/check/consume flow for every role, admin
+    // included: building the CSV straight from Dexie here
+    // without it meant an admin's export never touched the
+    // backend at all (audit 2.13).
+    setExportBusy(true)
+    const { approved, id } = await checkExportApproval('animales')
+    setExportBusy(false)
+    if (!approved) {
+      setShowExportReq(true)
+      return
+    }
+    await doExport()
+    if (id) consumeExportApproval(id)
+  }
+
+  const pageHeader = (
+    <PageHeader
+      title="Animales"
+      subtitle="Registro y seguimiento del ganado de tu finca."
+      actions={
+        loading ? undefined : (
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <ScopeBadge className="max-md:mr-auto" />
+            {canImport && canImportCsv && (
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="upload" size={16} />}
+                className="max-md:flex-1"
+                onClick={() => guard(() => setModal({ kind: 'import' }))}
+              >
+                Importar CSV
+              </Button>
+            )}
+            {canExportCsv && (
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="download" size={16} />}
+                className="max-md:flex-1"
+                disabled={total === 0 || exportBusy}
+                onClick={onExportClick}
+              >
+                Exportar CSV
+              </Button>
+            )}
+            {canWrite && (
+              <Button
+                variant="primary"
+                iconLeft={<Icon name="plus" size={16} />}
+                className="max-md:hidden"
+                onClick={() => guard(() => setModal({ kind: 'new' }))}
+              >
+                Nuevo animal
+              </Button>
+            )}
+          </div>
+        )
+      }
+    />
+  )
+
   if (loading)
     return (
-      <div className="p-4 lg:p-6 space-y-4 lg:space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Registro y seguimiento del ganado de tu finca.
-          </p>
-        </div>
+      <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6">
+        {pageHeader}
         <AnimalsSummaryCards animalsLoading refreshTrigger={refreshTrigger} animals={[]} />
       </div>
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
+  const activeSalud = (colFilters.salud as string[] | undefined) ?? []
+  const toggleFilter = (col: 'tipo' | 'salud', value: string) => {
+    const cur = (colFilters[col] as string[] | undefined) ?? []
+    setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
+  }
+  const cycleSort = (key: string) => {
+    if (sortKey === key && sortDir === 'desc') {
+      setSortKey(null)
+      setSortDir('asc')
+    } else onSort(key)
+  }
+  const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
+
   return (
-    <div className="p-4 lg:p-6 space-y-4 lg:space-y-6">
+    <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Animales</h1>
-            {selectedIds.size > 0 && (
-              <span className="bg-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Registro y seguimiento del ganado de tu finca.
-          </p>
-        </div>
-        <ScopeBadge />
-      </div>
+      {pageHeader}
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
       <AnimalsSummaryCards
@@ -2562,201 +2652,100 @@ function AnimalesContent() {
         animals={data}
       />
 
-      {/* ── Sticky search + table ──────────────────────────────────────── */}
-      <div className="flex flex-col gap-4">
-        {/* ── Search + actions ────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-          <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-            <Input
-              iconLeft={<Icon name="search" size={16} />}
+      {/* ── Filters + list ──────────────────────────────────────────────── */}
+      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:p-4 lg:border-b lg:border-border">
+          <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+            <SearchField
               placeholder="Buscar nombre, ID o raza…"
               value={query}
-              onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+              onChange={(e) => setQuery(e.target.value)}
+              className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
             />
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+            {selectedIds.size > 0 && (
+              <Badge tone="info" dot={false}>
+                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+              </Badge>
+            )}
             {selectedIds.size > 0 && canDelete && (
               <Button
                 variant="danger"
-                size="md"
-                iconLeft={<Icon name="trash-2" size={15} />}
-                className="flex-1 sm:flex-none justify-center"
+                iconLeft={<Icon name="trash-2" size={16} />}
                 onClick={() => setModal({ kind: 'bulk-delete' })}
               >
-                <span className="hidden sm:inline">
-                  Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
-                </span>
-              </Button>
-            )}
-            {canImport && canImportCsv && (
-              <Button
-                variant="secondary"
-                size="md"
-                iconLeft={<Icon name="download" size={15} />}
-                className="flex-1 sm:flex-none justify-center"
-                onClick={() => guard(() => setModal({ kind: 'import' }))}
-              >
-                <span className="hidden sm:inline">Importar CSV</span>
-              </Button>
-            )}
-            {canExportCsv && (
-              <Button
-                variant="secondary"
-                size="md"
-                iconLeft={<Icon name="upload" size={15} />}
-                className="flex-1 sm:flex-none justify-center"
-                disabled={total === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `animales_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(data),
-                      )
-                      showToast(`Exportadas ${data.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'animales', data.length)
-                    } finally {
-                      setExportBusy(false)
-                    }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: building the CSV straight from Dexie here
-                  // without it meant an admin's export never touched the
-                  // backend at all (audit 2.13).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('animales')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              >
-                <span className="hidden sm:inline">Exportar CSV</span>
+                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
               </Button>
             )}
             <Button
               variant="secondary"
-              size="md"
-              iconLeft={<Icon name="x" size={15} />}
-              className="flex-1 sm:flex-none justify-center"
+              iconLeft={<Icon name="x" size={16} />}
               disabled={!hasActiveFilter}
               onClick={clearAll}
             >
-              <span className="hidden sm:inline">Limpiar filtros</span>
+              Limpiar filtros
             </Button>
-            {canWrite && (
-              <Button
-                variant="primary"
-                size="md"
-                iconLeft={<Icon name="plus" size={15} />}
-                className="flex-1 sm:flex-none justify-center"
-                onClick={() => guard(() => setModal({ kind: 'new' }))}
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto max-lg:-mx-4 max-lg:px-4 lg:flex-wrap [scrollbar-width:none]">
+            <Chip
+              active={activeSalud.length === 0}
+              count={metaAnimals.length}
+              className="shrink-0 max-md:h-9"
+              onClick={() => setColFilter('salud', [])}
+            >
+              Todos
+            </Chip>
+            {SALUDES.map((sal) => (
+              <Chip
+                key={sal}
+                active={activeSalud.includes(sal)}
+                count={metaAnimals.filter((a) => a.salud === sal).length}
+                className="shrink-0 max-md:h-9"
+                onClick={() => toggleFilter('salud', sal)}
               >
-                <span className="hidden sm:inline">Nuevo animal</span>
-              </Button>
-            )}
+                {sal}
+              </Chip>
+            ))}
           </div>
         </div>
-        {/* ── Mobile filters (< lg) ───────────────────────────────────────── */}
-        <div className="lg:hidden space-y-2">
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-xs text-primary font-bold mr-0.5">Tipo:</span>
-            {TIPOS.map((t) => {
-              const active = (colFilters.tipo as string[] | undefined)?.includes(t) ?? false
-              return (
-                <button
-                  key={t}
-                  onClick={() => {
-                    const cur = (colFilters.tipo as string[]) ?? []
-                    setColFilter('tipo', active ? cur.filter((x) => x !== t) : [...cur, t])
-                  }}
-                  className={cn(
-                    'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                    active
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                  )}
-                >
-                  {t}
-                </button>
-              )
-            })}
+
+        {/* ── Mobile filters (< lg): tipo + sorting ───────────────────────── */}
+        <div className="lg:hidden flex flex-col gap-2">
+          <div className="flex gap-1.5 items-center overflow-x-auto max-lg:-mx-4 max-lg:px-4 [scrollbar-width:none]">
+            <span className="shrink-0 text-xs font-semibold text-muted-foreground mr-0.5">
+              Tipo:
+            </span>
+            {TIPOS.map((t) => (
+              <Chip
+                key={t}
+                active={(colFilters.tipo as string[] | undefined)?.includes(t) ?? false}
+                className="shrink-0 max-md:h-9"
+                onClick={() => toggleFilter('tipo', t)}
+              >
+                {t}
+              </Chip>
+            ))}
           </div>
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-xs text-primary font-bold mr-0.5">Salud:</span>
-            {SALUDES.map((s) => {
-              const active = (colFilters.salud as string[] | undefined)?.includes(s) ?? false
-              return (
-                <button
-                  key={s}
-                  onClick={() => {
-                    const cur = (colFilters.salud as string[]) ?? []
-                    setColFilter('salud', active ? cur.filter((x) => x !== s) : [...cur, s])
-                  }}
-                  className={cn(
-                    'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                    active
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                  )}
-                >
-                  {s}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-primary font-bold mr-0.5">Ordenar por nombre:</span>
-              <button
-                onClick={() => {
-                  if (sortKey === 'nombre' && sortDir === 'desc') {
-                    setSortKey(null)
-                    setSortDir('asc')
-                  } else onSort('nombre')
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                  sortKey === 'nombre'
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                )}
+              <span className="text-xs font-semibold text-muted-foreground">
+                Ordenar por nombre:
+              </span>
+              <Chip
+                active={sortKey === 'nombre'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('nombre')}
               >
                 <Icon name="arrow-up-down" size={12} />
                 {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
-              </button>
+              </Chip>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-primary font-bold mr-0.5">Peso:</span>
-              <button
-                onClick={() => {
-                  if (sortKey === 'peso' && sortDir === 'desc') {
-                    setSortKey(null)
-                    setSortDir('asc')
-                  } else onSort('peso')
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                  sortKey === 'peso'
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                )}
+              <span className="text-xs font-semibold text-muted-foreground">Peso:</span>
+              <Chip
+                active={sortKey === 'peso'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('peso')}
               >
                 <Icon name="arrow-up-down" size={12} />
                 {sortKey === 'peso'
@@ -2764,23 +2753,14 @@ function AnimalesContent() {
                     ? 'Menor → Mayor'
                     : 'Mayor → Menor'
                   : 'Sin orden'}
-              </button>
+              </Chip>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
-              <button
-                onClick={() => {
-                  if (sortKey === 'nacimiento' && sortDir === 'desc') {
-                    setSortKey(null)
-                    setSortDir('asc')
-                  } else onSort('nacimiento')
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                  sortKey === 'nacimiento'
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                )}
+              <span className="text-xs font-semibold text-muted-foreground">Fecha:</span>
+              <Chip
+                active={sortKey === 'nacimiento'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('nacimiento')}
               >
                 <Icon name="calendar" size={12} />
                 {sortKey === 'nacimiento'
@@ -2788,304 +2768,280 @@ function AnimalesContent() {
                     ? 'Ant. → Rec.'
                     : 'Rec. → Ant.'
                   : 'Sin orden'}
-              </button>
+              </Chip>
             </div>
           </div>
         </div>
 
-        {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
-        <div className="lg:hidden space-y-3">
-          {data.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center gap-1.5">
-              {total === 0 && !hasActiveFilter ? (
-                <>
-                  <p className="text-base font-semibold text-foreground">
-                    Sin animales registrados
-                  </p>
-                  <p>Agrega tu primer animal para comenzar.</p>
-                  {canWrite && (
-                    <Button
-                      variant="primary"
-                      size="md"
-                      iconLeft={<Icon name="plus" size={15} />}
-                      className="mt-2"
-                      onClick={() => guard(() => setModal({ kind: 'new' }))}
-                    >
-                      Nuevo animal
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className="text-base font-semibold text-foreground">Sin resultados</p>
-                  {filterSummary.length > 0 && (
-                    <p className="text-xs max-w-[260px]">{filterSummary.join(' · ')}</p>
-                  )}
-                  <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
-                    Limpiar filtros
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : (
-            <>
-              {displayData.map((r) => (
-                <AnimalCard
-                  key={r.id}
-                  r={r}
-                  onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                  onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                  onDetail={() => setModal({ kind: 'detail', row: r })}
-                  canWrite={canWrite}
-                  canDelete={canDelete}
-                />
-              ))}
-              <Pagination
-                total={total}
-                pageSize={pageSize}
-                page={page}
-                onPage={setPage}
-                onPageSize={(s) => {
-                  setPageSize(s)
-                  setPage(1)
-                }}
+        {data.length === 0 && (
+          <EmptyState
+            icon={
+              <Icon
+                name={total === 0 && !hasActiveFilter ? 'rabbit' : 'search-x'}
+                size={36}
+                className="text-muted-foreground/40"
               />
-            </>
-          )}
-        </div>
+            }
+            className="text-center"
+            action={
+              total === 0 && !hasActiveFilter ? (
+                canWrite && (
+                  <Button
+                    variant="primary"
+                    iconLeft={<Icon name="plus" size={16} />}
+                    className="mt-2"
+                    onClick={() => guard(() => setModal({ kind: 'new' }))}
+                  >
+                    Nuevo animal
+                  </Button>
+                )
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconLeft={<Icon name="x" size={14} />}
+                  className="mt-1"
+                  onClick={clearAll}
+                >
+                  Limpiar filtros
+                </Button>
+              )
+            }
+          >
+            {total === 0 && !hasActiveFilter ? (
+              <>
+                <span className="text-base font-semibold text-foreground">
+                  Sin animales registrados
+                </span>
+                <span>Agrega tu primer animal para comenzar.</span>
+              </>
+            ) : (
+              <>
+                <span className="text-base font-semibold text-foreground">Sin resultados</span>
+                {filterSummary.length > 0 && (
+                  <span className="text-xs max-w-sm leading-relaxed">
+                    {filterSummary.join(' · ')}
+                  </span>
+                )}
+              </>
+            )}
+          </EmptyState>
+        )}
+
+        {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
+        {data.length > 0 && (
+          <div className="lg:hidden flex flex-col gap-2">
+            {displayData.map((r) => (
+              <AnimalCard
+                key={r.id}
+                r={r}
+                onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                onDetail={() => setModal({ kind: 'detail', row: r })}
+                canWrite={canWrite}
+                canDelete={canDelete}
+              />
+            ))}
+          </div>
+        )}
 
         {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-        <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
-          {data.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
-              {total === 0 && !hasActiveFilter ? (
-                <>
-                  <Icon name="rabbit" size={36} className="text-muted-foreground/40 mb-1" />
-                  <p className="text-base font-semibold text-foreground">
-                    Sin animales registrados
-                  </p>
-                  <p>Agrega tu primer animal para comenzar.</p>
-                  {canWrite && (
-                    <Button
-                      variant="primary"
-                      size="md"
-                      iconLeft={<Icon name="plus" size={15} />}
-                      className="mt-2"
-                      onClick={() => guard(() => setModal({ kind: 'new' }))}
-                    >
-                      Nuevo animal
-                    </Button>
+        {data.length > 0 && (
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 z-[35]">
+                <tr>
+                  {canDelete && (
+                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
+                      <input
+                        ref={headerCheckRef}
+                        type="checkbox"
+                        aria-label="Seleccionar todos"
+                        className="size-[18px] cursor-pointer accent-primary align-middle"
+                        checked={allSelectedOnPage}
+                        onChange={toggleSelectAll}
+                      />
+                    </th>
                   )}
-                </>
-              ) : (
-                <>
-                  <Icon name="search-x" size={36} className="text-muted-foreground/40 mb-1" />
-                  <p className="text-base font-semibold text-foreground">Sin resultados</p>
-                  {filterSummary.length > 0 && (
-                    <p className="text-xs max-w-sm leading-relaxed">{filterSummary.join(' · ')}</p>
-                  )}
-                  <Button variant="ghost" size="sm" className="mt-1" onClick={clearAll}>
-                    Limpiar filtros
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead className="sticky top-0 z-[35]">
-                  <tr>
+                  <ThSortable
+                    col="id"
+                    label="ID"
+                    {...thProps}
+                    filterKind="text"
+                    filterValue={colFilters['id'] ?? null}
+                  />
+                  <ThSortable
+                    col="nombre"
+                    label="Nombre"
+                    {...thProps}
+                    filterKind="text"
+                    filterValue={colFilters['nombre'] ?? null}
+                  />
+                  <ThSortable
+                    col="tipo"
+                    label="Tipo"
+                    {...thProps}
+                    filterKind="multi"
+                    filterOpts={TIPOS}
+                    filterValue={colFilters['tipo'] ?? null}
+                  />
+                  <ThSortable
+                    col="raza"
+                    label="Raza"
+                    {...thProps}
+                    filterKind="multi"
+                    filterOpts={razas}
+                    filterValue={colFilters['raza'] ?? null}
+                  />
+                  <ThSortable
+                    col="nacimiento"
+                    label="Nacimiento"
+                    {...thProps}
+                    filterKind="daterange"
+                    filterValue={colFilters['nacimiento'] ?? null}
+                  />
+                  <ThSortable
+                    col="peso"
+                    label="Peso"
+                    {...thProps}
+                    filterKind="range"
+                    filterValue={colFilters['peso'] ?? null}
+                    numeric
+                  />
+                  <ThSortable
+                    col="purchase_price"
+                    label="Precio adq."
+                    {...thProps}
+                    filterKind="range"
+                    filterValue={colFilters['purchase_price'] ?? null}
+                    numeric
+                  />
+                  <ThSortable
+                    col="salud"
+                    label="Salud"
+                    {...thProps}
+                    filterKind="multi"
+                    filterOpts={SALUDES}
+                    filterValue={colFilters['salud'] ?? null}
+                  />
+                  <ThSortable
+                    col="ubicacion"
+                    label="Ubicación"
+                    {...thProps}
+                    filterKind="multi"
+                    filterOpts={ubicaciones}
+                    filterValue={colFilters['ubicacion'] ?? null}
+                  />
+                  <th className={TH_STATIC}>Sede</th>
+                  <th className={TH_STATIC}>Notas</th>
+                  {hasActions && <th className={cn(TH_STATIC, 'text-right')}>Acciones</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {displayData.map((r) => (
+                  <tr
+                    key={r.id}
+                    className={cn(
+                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                      selectedIds.has(r._uuid) && 'bg-primary-50 hover:bg-primary-50',
+                    )}
+                  >
                     {canDelete && (
-                      <th className="bg-muted border-b border-border px-3 py-3.5 w-[44px]">
+                      <td className="px-4 py-3">
                         <input
-                          ref={headerCheckRef}
                           type="checkbox"
-                          className="accent-blue-600 cursor-pointer"
-                          checked={allSelectedOnPage}
-                          onChange={toggleSelectAll}
+                          aria-label={`Seleccionar ${r.nombre}`}
+                          className="size-[18px] cursor-pointer accent-primary align-middle"
+                          checked={selectedIds.has(r._uuid)}
+                          onChange={() => toggleSelect(r._uuid)}
                         />
-                      </th>
-                    )}
-                    <ThSortable
-                      col="id"
-                      label="ID"
-                      {...thProps}
-                      filterKind="text"
-                      filterValue={colFilters['id'] ?? null}
-                    />
-                    <ThSortable
-                      col="nombre"
-                      label="Nombre"
-                      {...thProps}
-                      filterKind="text"
-                      filterValue={colFilters['nombre'] ?? null}
-                    />
-                    <ThSortable
-                      col="tipo"
-                      label="Tipo"
-                      {...thProps}
-                      filterKind="multi"
-                      filterOpts={TIPOS}
-                      filterValue={colFilters['tipo'] ?? null}
-                    />
-                    <ThSortable
-                      col="raza"
-                      label="Raza"
-                      {...thProps}
-                      filterKind="multi"
-                      filterOpts={razas}
-                      filterValue={colFilters['raza'] ?? null}
-                    />
-                    <ThSortable
-                      col="nacimiento"
-                      label="Nacimiento"
-                      {...thProps}
-                      filterKind="daterange"
-                      filterValue={colFilters['nacimiento'] ?? null}
-                      className="hidden lg:table-cell"
-                    />
-                    <ThSortable
-                      col="peso"
-                      label="Peso"
-                      {...thProps}
-                      filterKind="range"
-                      filterValue={colFilters['peso'] ?? null}
-                      numeric
-                      className="hidden lg:table-cell"
-                    />
-                    <ThSortable
-                      col="purchase_price"
-                      label="Precio adq."
-                      {...thProps}
-                      filterKind="range"
-                      filterValue={colFilters['purchase_price'] ?? null}
-                      numeric
-                      className="hidden lg:table-cell"
-                    />
-                    <ThSortable
-                      col="salud"
-                      label="Salud"
-                      {...thProps}
-                      filterKind="multi"
-                      filterOpts={SALUDES}
-                      filterValue={colFilters['salud'] ?? null}
-                    />
-                    <ThSortable
-                      col="ubicacion"
-                      label="Ubicación"
-                      {...thProps}
-                      filterKind="multi"
-                      filterOpts={ubicaciones}
-                      filterValue={colFilters['ubicacion'] ?? null}
-                      className="hidden lg:table-cell"
-                    />
-                    <th className="hidden lg:table-cell bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                      Sede
-                    </th>
-                    <th className="bg-muted border-b border-border px-4 py-3.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                      Notas
-                    </th>
-                    {hasActions && (
-                      <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                        Acciones
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {displayData.map((r) => (
-                    <tr
-                      key={r.id}
-                      className={cn(
-                        'border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]',
-                        selectedIds.has(r._uuid) && 'bg-blue-50',
-                      )}
-                    >
-                      {canDelete && (
-                        <td className="px-3 py-4">
-                          <input
-                            type="checkbox"
-                            className="accent-blue-600 cursor-pointer"
-                            checked={selectedIds.has(r._uuid)}
-                            onChange={() => toggleSelect(r._uuid)}
-                          />
-                        </td>
-                      )}
-                      <td className="px-4 py-4 font-mono text-[12.5px] text-muted-foreground whitespace-nowrap">
-                        {r.id}
                       </td>
-                      <td className="px-4 py-4 font-semibold text-foreground">
-                        <span className="flex items-center gap-0">
+                    )}
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      {r.id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="flex items-center gap-3">
+                        <Avatar initials={r.nombre.slice(0, 2).toUpperCase()} />
+                        <span className="flex items-center">
                           <button
                             type="button"
                             onClick={() => setModal({ kind: 'detail', row: r })}
-                            className="hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                            className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
                           >
                             {r.nombre}
                           </button>
                           <DirtyIndicator isDirty={r._dirty} />
                         </span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-foreground">{r.tipo}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.raza || '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                      {fmtDate(r.nacimiento)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
+                      {r.peso} kg
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                      {fmtCOP(r.purchase_price)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <HealthBadge value={r.salud} />
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Icon name="map-pin" size={14} className="shrink-0" />
+                        {r.ubicacion}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.facility ? (facilityNameById.get(r.facility) ?? '—') : '—'}
+                    </td>
+                    <td className="px-4 py-3 max-w-[200px]">
+                      <ExpandableNote
+                        note={r.note ?? null}
+                        onEdit={() => openNoteEditor(r)}
+                        canWrite={canWrite}
+                      />
+                    </td>
+                    {hasActions && (
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        {canWrite && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Editar ${r.nombre}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          >
+                            <Icon name="pencil" size={16} />
+                          </IconButton>
+                        )}
+                        {canDelete && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Eliminar ${r.nombre}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          >
+                            <Icon name="trash-2" size={16} />
+                          </IconButton>
+                        )}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="text-sm text-foreground capitalize">{r.tipo}</span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="text-sm text-muted-foreground">{r.raza || '—'}</span>
-                      </td>
-                      <td className="hidden lg:table-cell px-4 py-4 text-sm whitespace-nowrap">
-                        {fmtDate(r.nacimiento)}
-                      </td>
-                      <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums whitespace-nowrap">
-                        {r.peso} kg
-                      </td>
-                      <td className="hidden lg:table-cell px-4 py-4 text-sm text-right tabular-nums text-muted-foreground whitespace-nowrap">
-                        {fmtCOP(r.purchase_price)}
-                      </td>
-                      <td className="px-4 py-4">
-                        <HealthBadge value={r.salud} />
-                      </td>
-                      <td className="hidden lg:table-cell px-4 py-4 text-sm">{r.ubicacion}</td>
-                      <td className="hidden lg:table-cell px-4 py-4 text-sm text-muted-foreground">
-                        {r.facility ? (facilityNameById.get(r.facility) ?? '—') : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 max-w-[200px]">
-                        <ExpandableNote
-                          note={r.note ?? null}
-                          onEdit={() => openNoteEditor(r)}
-                          canWrite={canWrite}
-                        />
-                      </td>
-                      {hasActions && (
-                        <td className="px-4 py-4 text-right whitespace-nowrap">
-                          {canWrite && (
-                            <button
-                              title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-                            >
-                              <Icon name="pencil" size={15} />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
-                            >
-                              <Icon name="trash-2" size={15} />
-                            </button>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-          {/* Table footer */}
-          {total > 0 && (
+        {/* Footer */}
+        {total > 0 && (
+          <div className="max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:overflow-hidden">
             <Pagination
               total={total}
               pageSize={pageSize}
@@ -3096,16 +3052,30 @@ function AnimalesContent() {
                 setPage(1)
               }}
             />
-          )}
-        </div>
-      </div>
-      {/* end sticky section */}
+          </div>
+        )}
+      </section>
+
+      {/* ── Mobile FAB ──────────────────────────────────────────────────── */}
+      {canWrite && (
+        <Button
+          size="fab"
+          iconLeft={<Icon name="plus" size={20} />}
+          className="md:hidden fixed right-4 bottom-[102px] z-20"
+          onClick={() => guard(() => setModal({ kind: 'new' }))}
+        >
+          Nuevo animal
+        </Button>
+      )}
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+            className={cn(
+              'fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40',
+              isFormModal && 'max-md:p-0',
+            )}
             onClick={() => setModal(null)}
           >
             {modal.kind === 'import' && (
@@ -3139,120 +3109,119 @@ function AnimalesContent() {
               />
             )}
 
-            {modal.kind !== 'import' && (
-              <div
-                className="bg-card rounded-xl shadow-xl w-full max-w-[560px] max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {(modal.kind === 'new' || modal.kind === 'edit') && (
-                  <AnimalForm
-                    title={modal.kind === 'new' ? 'Nuevo animal' : `Editar ${modal.row.nombre}`}
-                    sub={
-                      modal.kind === 'new'
-                        ? 'Completa los datos del animal a registrar.'
-                        : 'Modifica los campos y guarda los cambios.'
+            {(modal.kind === 'new' || modal.kind === 'edit') && (
+              <AnimalForm
+                title={modal.kind === 'new' ? 'Nuevo animal' : `Editar ${modal.row.nombre}`}
+                sub={
+                  modal.kind === 'new'
+                    ? 'Completa los datos del animal a registrar.'
+                    : 'Modifica los campos y guarda los cambios.'
+                }
+                initial={modal.kind === 'edit' ? modal.row : undefined}
+                existingAnimals={modal.kind === 'new' ? data : undefined}
+                ubicaciones={ubicaciones}
+                razas={razas}
+                facilities={facilities}
+                onCancel={() => setModal(null)}
+                onSave={async (row) => {
+                  if (modal.kind === 'new') {
+                    try {
+                      await create(row)
+                      setModal(null)
+                      setRefreshTrigger((n) => n + 1)
+                      showToast(`${row.nombre} agregado`)
+                    } catch (e) {
+                      showToast(e instanceof Error ? e.message : String(e), 'error')
                     }
-                    initial={modal.kind === 'edit' ? modal.row : undefined}
-                    existingAnimals={modal.kind === 'new' ? data : undefined}
-                    ubicaciones={ubicaciones}
-                    razas={razas}
-                    facilities={facilities}
-                    onCancel={() => setModal(null)}
-                    onSave={async (row) => {
-                      if (modal.kind === 'new') {
+                  } else {
+                    try {
+                      await update(row)
+                      setModal(null)
+                      showToast(`${row.nombre} actualizado`)
+                    } catch (e) {
+                      showToast(e instanceof Error ? e.message : String(e), 'error')
+                    }
+                  }
+                }}
+              />
+            )}
+
+            {modal.kind === 'delete' && (
+              <ModalShell
+                icon="trash-2"
+                tone="danger"
+                size="sm"
+                title="Eliminar animal"
+                subtitle="Esta acción no se puede deshacer."
+                onClose={() => setModal(null)}
+                footer={
+                  <>
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={16} />}
+                      onClick={() => setModal(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      iconLeft={<Icon name="trash-2" size={16} />}
+                      onClick={async () => {
                         try {
-                          await create(row)
+                          await remove(modal.row._uuid)
                           setModal(null)
                           setRefreshTrigger((n) => n + 1)
-                          showToast(`${row.nombre} agregado`)
+                          showToast(`${modal.row.nombre} eliminado`)
                         } catch (e) {
                           showToast(e instanceof Error ? e.message : String(e), 'error')
                         }
-                      } else {
-                        try {
-                          await update(row)
-                          setModal(null)
-                          showToast(`${row.nombre} actualizado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }
-                    }}
-                  />
-                )}
-
-                {modal.kind === 'delete' && (
-                  <>
-                    <div className="px-6 py-5 border-b border-border shrink-0">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                        Eliminar animal
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Esta acción no se puede deshacer.
-                      </p>
-                    </div>
-                    <div className="px-6 py-5 flex-1">
-                      <p className="text-sm">
-                        ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> (
-                        {modal.row.id}) del registro?
-                      </p>
-                    </div>
-                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                      <Button variant="secondary" onClick={() => setModal(null)}>
-                        Cancelar
-                      </Button>
-                      <Button
-                        variant="danger"
-                        iconLeft={<Icon name="trash-2" size={15} />}
-                        onClick={async () => {
-                          try {
-                            await remove(modal.row._uuid)
-                            setModal(null)
-                            setRefreshTrigger((n) => n + 1)
-                            showToast(`${modal.row.nombre} eliminado`)
-                          } catch (e) {
-                            showToast(e instanceof Error ? e.message : String(e), 'error')
-                          }
-                        }}
-                      >
-                        Eliminar
-                      </Button>
-                    </div>
+                      }}
+                    >
+                      Eliminar
+                    </Button>
                   </>
-                )}
+                }
+              >
+                <p className="m-0 text-md text-foreground">
+                  ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id})
+                  del registro?
+                </p>
+              </ModalShell>
+            )}
 
-                {modal.kind === 'bulk-delete' && (
+            {modal.kind === 'bulk-delete' && (
+              <ModalShell
+                icon="trash-2"
+                tone="danger"
+                size="sm"
+                title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'animal' : 'animales'}`}
+                subtitle="Esta acción no se puede deshacer."
+                onClose={() => setModal(null)}
+                footer={
                   <>
-                    <div className="px-6 py-5 border-b border-border shrink-0">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                        Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Esta acción no se puede deshacer.
-                      </p>
-                    </div>
-                    <div className="px-6 py-5 flex-1">
-                      <p className="text-sm">
-                        ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                        {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
-                      </p>
-                    </div>
-                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                      <Button variant="secondary" onClick={() => setModal(null)}>
-                        Cancelar
-                      </Button>
-                      <Button
-                        variant="danger"
-                        iconLeft={<Icon name="trash-2" size={15} />}
-                        disabled={bulkDeleting}
-                        onClick={confirmBulkDelete}
-                      >
-                        {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                      </Button>
-                    </div>
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={16} />}
+                      onClick={() => setModal(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      iconLeft={<Icon name="trash-2" size={16} />}
+                      disabled={bulkDeleting}
+                      onClick={confirmBulkDelete}
+                    >
+                      {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
+                    </Button>
                   </>
-                )}
-              </div>
+                }
+              >
+                <p className="m-0 text-md text-foreground">
+                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                  {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
+                </p>
+              </ModalShell>
             )}
           </div>,
           document.body,
@@ -3276,20 +3245,36 @@ function AnimalesContent() {
       {noteModal &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
             onClick={() => setNoteModal(null)}
           >
-            <div
-              className="bg-card rounded-xl shadow-xl w-full max-w-[480px] flex flex-col overflow-hidden animate-tc-fade-up"
-              onClick={(e) => e.stopPropagation()}
+            <ModalShell
+              icon="sticky-note"
+              size="sm"
+              title="Notas"
+              subtitle={`${noteModal.id} · ${noteModal.nombre}`}
+              onClose={() => setNoteModal(null)}
+              footer={
+                <>
+                  <Button
+                    variant="secondary"
+                    iconLeft={<Icon name="x" size={16} />}
+                    onClick={() => setNoteModal(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    variant="primary"
+                    iconLeft={<Icon name="save" size={16} />}
+                    disabled={savingNote}
+                    onClick={saveNote}
+                  >
+                    {savingNote ? 'Guardando…' : 'Guardar'}
+                  </Button>
+                </>
+              }
             >
-              <div className="px-6 py-5 border-b border-border shrink-0">
-                <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">Notas</h2>
-                <p className="text-sm text-muted-foreground">
-                  {noteModal.id} · {noteModal.nombre}
-                </p>
-              </div>
-              <div className="px-6 py-5 flex-1 flex flex-col gap-2">
+              <div className="flex flex-col gap-2">
                 <textarea
                   autoFocus
                   maxLength={500}
@@ -3299,23 +3284,21 @@ function AnimalesContent() {
                     setNoteError(null)
                   }}
                   rows={1}
-                  className="w-full px-3 py-2 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-9.5"
+                  aria-label="Nota del animal"
+                  className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
                   placeholder="Escribe una nota sobre este animal…"
                 />
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>
-                  {noteError && <span className="text-xs text-destructive">{noteError}</span>}
+                  {noteError && (
+                    <span className="flex items-center gap-1 text-xs font-medium text-destructive-900">
+                      <Icon name="circle-alert" size={14} />
+                      {noteError}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                <Button variant="secondary" onClick={() => setNoteModal(null)}>
-                  Cancelar
-                </Button>
-                <Button variant="primary" disabled={savingNote} onClick={saveNote}>
-                  {savingNote ? 'Guardando…' : 'Guardar'}
-                </Button>
-              </div>
-            </div>
+            </ModalShell>
           </div>,
           document.body,
         )}
@@ -3332,11 +3315,11 @@ function AnimalesContent() {
 
       {/* ── Toast ───────────────────────────────────────────────────────── */}
       {toast && (
-        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
+        <div className="fixed right-4 top-4 md:right-6 md:top-6 z-[200] pointer-events-none">
           <div
             className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
+              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md font-medium text-white animate-tc-fade-up',
+              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary',
             )}
           >
             <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />

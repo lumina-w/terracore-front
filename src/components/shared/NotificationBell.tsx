@@ -1,10 +1,16 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell } from 'lucide-react'
+import { ArrowRight, Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { TextAction } from '@/components/ui/text-action'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
-import { getNotificationIcon } from '@/features/notifications/notificationTypes'
+import {
+  getNotificationIcon,
+  getNotificationPriority,
+  PRIORITY_STYLE,
+} from '@/features/notifications/notificationTypes'
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -35,43 +41,30 @@ export function NotificationBell() {
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         onClick={handleOpen}
-        className="relative w-9 h-9 rounded-md inline-flex items-center justify-center
-                   text-muted-foreground hover:bg-muted hover:text-foreground
-                   transition-colors duration-[120ms] cursor-pointer"
+        className="relative"
         aria-label="Notificaciones"
       >
         <Bell size={18} strokeWidth={1.75} />
         {unreadCount > 0 && (
-          <span
-            className="absolute top-1.5 right-1.5 w-[7px] h-[7px] rounded-full
-                           bg-orange-500 ring-2 ring-background"
-          />
+          <span className="absolute top-1.5 right-1.5 size-[7px] rounded-pill bg-accent ring-2 ring-background" />
         )}
-      </button>
+      </IconButton>
 
       {open && (
-        <div
-          className="absolute right-0 top-full mt-2 w-[340px] max-h-[480px]
-                        bg-card border border-border rounded-xl shadow-xl
-                        overflow-hidden flex flex-col z-[300]
-                        animate-in fade-in slide-in-from-top-2 duration-150"
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-            <span className="text-sm font-semibold text-foreground">Notificaciones</span>
+        <div className="absolute top-full right-0 z-[300] mt-2 flex max-h-[480px] w-[340px] animate-tc-fade-up flex-col overflow-hidden rounded-xl border border-border bg-white shadow-xl max-md:fixed max-md:inset-x-4 max-md:top-16 max-md:w-auto">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <span className="text-md font-semibold text-foreground">Notificaciones</span>
             {notifications.some((n) => !n.read) && (
-              <button
-                onClick={() => markRead()}
-                className="text-xs text-primary hover:underline cursor-pointer"
-              >
+              <TextAction icon={<CheckCheck size={14} />} onClick={() => markRead()}>
                 Marcar todas como leídas
-              </button>
+              </TextAction>
             )}
           </div>
 
-          <div className="overflow-y-auto flex-1 max-h-[360px]">
+          <div className="max-h-[360px] flex-1 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 Sin notificaciones
@@ -81,17 +74,16 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="px-4 py-2.5 border-t border-border bg-muted/50 shrink-0">
-            <button
+          <div className="flex shrink-0 justify-center border-t border-border bg-background px-4 py-2.5">
+            <TextAction
+              icon={<ArrowRight size={14} />}
               onClick={() => {
                 setOpen(false)
                 navigate('/actividad')
               }}
-              className="w-full text-xs text-center text-primary font-medium
-                         hover:underline cursor-pointer transition-colors"
             >
-              Ver todas las notificaciones →
-            </button>
+              Ver todas las notificaciones
+            </TextAction>
           </div>
         </div>
       )}
@@ -101,27 +93,30 @@ export function NotificationBell() {
 
 function NotifItem({ n }: { n: AppNotification }) {
   const cfg = getNotificationIcon(n.type)
+  const pStyle = PRIORITY_STYLE[getNotificationPriority(n.type)]
   return (
     <div
       className={cn(
-        'flex gap-3 px-4 py-3 border-b border-border last:border-0',
-        'transition-colors duration-[120ms] hover:bg-muted/40',
-        !n.read && 'bg-orange-50/40',
+        'flex gap-3 border-b border-muted px-4 py-3 last:border-0',
+        'transition-colors duration-[120ms] hover:bg-background',
+        !n.read && pStyle.bg,
       )}
     >
       <div
         className={cn(
-          'w-8 h-8 rounded-md flex items-center justify-center shrink-0 mt-0.5',
+          'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[10px]',
           cfg.bg,
         )}
       >
-        <Icon name={cfg.icon} size={15} strokeWidth={1.75} className={cfg.color} />
+        <Icon name={cfg.icon} size={16} strokeWidth={1.75} className={cfg.color} />
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs text-foreground leading-snug">{n.message}</p>
-        <p className="text-[11px] text-muted-foreground mt-1">{fmtAgo(n.created_at)}</p>
+      <div className="min-w-0 flex-1">
+        <p className={cn('text-sm leading-snug text-foreground', !n.read && 'font-semibold')}>
+          {n.message}
+        </p>
+        <p className="mt-1 text-2xs text-placeholder">{fmtAgo(n.created_at)}</p>
       </div>
-      {!n.read && <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0 mt-1.5" />}
+      {!n.read && <span className={cn('mt-1.5 size-2 shrink-0 rounded-pill', pStyle.dot)} />}
     </div>
   )
 }

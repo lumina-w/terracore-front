@@ -59,6 +59,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
+import { IconButton } from '@/components/ui/icon-button'
+import { Chip } from '@/components/ui/chip'
+import { Label } from '@/components/ui/label'
+import { PageHeader } from '@/components/molecules/page-header'
+import { KpiCard } from '@/components/molecules/kpi-card'
+import { Segmented, Segment } from '@/components/molecules/segmented'
+import { Notice } from '@/components/molecules/notice'
+import { toneChip, type Tone } from '@/components/molecules/tones'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
@@ -888,31 +896,27 @@ function PeriodBar({
   setCustomTo: (v: string) => void
 }) {
   const opts = [
-    { id: '7d', label: '7d' },
-    { id: '30d', label: '30d' },
-    { id: '90d', label: '90d' },
+    { id: '7d', label: '7 días' },
+    { id: '30d', label: '30 días' },
+    { id: '90d', label: '90 días' },
     { id: 'year', label: 'Año' },
     { id: 'custom', label: 'Personalizado' },
   ]
   return (
     <div className="flex items-center gap-3 flex-wrap">
-      <div className="inline-flex border border-border rounded-lg p-[3px] bg-muted gap-[2px]">
+      <Segmented
+        value={period}
+        onValueChange={setPeriod}
+        ariaLabel="Período"
+        className="max-md:w-full md:w-fit"
+      >
         {opts.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => setPeriod(o.id)}
-            className={cn(
-              'text-sm font-medium px-3 py-1.5 rounded-md cursor-pointer transition-[background-color,color] duration-[120ms]',
-              period === o.id
-                ? 'bg-card text-foreground font-semibold shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
+          <Segment key={o.id} value={o.id}>
+            {o.id === 'custom' && <Icon name="calendar-range" size={14} />}
             {o.label}
-          </button>
+          </Segment>
         ))}
-      </div>
+      </Segmented>
       {period === 'custom' && (
         <div className="inline-flex items-center gap-2 flex-wrap">
           <DatePickerInput value={customFrom} onChange={setCustomFrom} max={TODAY} />
@@ -982,7 +986,7 @@ function CustomSelect({
           setOpen((o) => !o)
         }}
         className={cn(
-          'h-[38px] w-full px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 max-md:h-12 w-full px-3 border border-border rounded-lg max-md:rounded-xl text-md bg-white text-left flex items-center justify-between gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
           className,
@@ -1152,7 +1156,7 @@ function DatePickerInput({
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'h-[38px] px-3 border border-border rounded-md text-sm bg-card text-left flex items-center justify-between gap-2',
+          'h-10 max-md:h-12 px-3 border border-border rounded-lg max-md:rounded-xl text-md bg-white text-left flex items-center justify-between gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
           className,
@@ -1201,7 +1205,7 @@ function DatePickerInput({
               {DAY_NAMES_ES.map((d) => (
                 <div
                   key={d}
-                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
+                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
                 >
                   {d}
                 </div>
@@ -1436,16 +1440,16 @@ function ThSortable({
   return (
     <th
       className={cn(
-        'bg-muted border-b border-border',
+        'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
       )}
     >
-      <div className="inline-flex items-center gap-1 px-4 py-3.5">
+      <div className="inline-flex items-center gap-1 px-4 py-3">
         <button
           onClick={() => onSort(col)}
           className={cn(
-            'inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
+            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
             isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -1489,6 +1493,60 @@ function ThSortable({
           )}
       </div>
     </th>
+  )
+}
+
+// ── ModalShell ─────────────────────────────────────────────────────────────────
+/** Shared look of every modal of this page: icon chip, title, subtitle, close, footer. */
+function ModalShell({
+  icon,
+  tone = 'primary',
+  title,
+  sub,
+  onClose,
+  footer,
+  className,
+  children,
+}: {
+  icon: string
+  tone?: Tone
+  title: React.ReactNode
+  sub?: React.ReactNode
+  onClose: () => void
+  footer: React.ReactNode
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'bg-card shadow-xl w-full h-full md:h-auto md:rounded-2xl md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden',
+        className,
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="px-6 py-5 border-b border-border shrink-0 flex items-start gap-3.5">
+        <span
+          className={cn(
+            'size-10 shrink-0 rounded-lg flex items-center justify-center',
+            toneChip[tone],
+          )}
+        >
+          <Icon name={icon} size={20} />
+        </span>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
+          {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
+        </div>
+        <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
+          <Icon name="x" size={16} />
+        </IconButton>
+      </div>
+      <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
+      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0 max-md:flex-col-reverse max-md:[&>button]:w-full">
+        {footer}
+      </div>
+    </div>
   )
 }
 
@@ -1673,20 +1731,24 @@ function LoteForm({
     hasValidInsumo &&
     suppliesOk &&
     noOverStock
-  const fldCls =
-    'w-full h-[38px] px-3 border border-border rounded-md text-sm text-foreground bg-card transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const errCls = 'border-destructive focus:border-destructive'
-  const lblCls = 'text-xs font-semibold text-muted-foreground'
-  const req = <span className="text-destructive ml-0.5">*</span>
-  const opt = <span className="font-normal text-muted-foreground/70">(opcional)</span>
+  const fldCls = 'max-md:h-12 max-md:rounded-xl'
+  const lblCls = 'text-xs font-semibold text-foreground'
+  const req = <span className="text-accent ml-0.5">*</span>
+  const opt = <span className="font-normal text-muted-foreground">(opcional)</span>
   const fieldError = (msg: string | null) =>
-    msg ? <span className="text-[11px] text-destructive">{msg}</span> : null
+    msg ? <span className="text-2xs text-destructive">{msg}</span> : null
   const row = (lbl: string, children: React.ReactNode, required = false, htmlFor?: string) => (
     <div className="flex flex-col gap-1.5">
-      <label className={lblCls} htmlFor={htmlFor}>
-        {lbl}
-        {required && req}
-      </label>
+      {htmlFor ? (
+        <Label htmlFor={htmlFor} required={required} className="mb-0">
+          {lbl}
+        </Label>
+      ) : (
+        <span className={lblCls}>
+          {lbl}
+          {required && req}
+        </span>
+      )}
       {children}
     </div>
   )
@@ -1704,360 +1766,375 @@ function LoteForm({
   ]
 
   return (
-    <>
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-        <p className="text-sm text-muted-foreground">{sub}</p>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-          {/* Row 1: Lote ID | Responsable */}
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Lote (ID)</label>
-            <div className="h-[38px] px-3 border border-border/50 rounded-md text-sm font-mono text-muted-foreground bg-muted flex items-center select-all overflow-hidden">
-              {codePreview || (
-                <span className="italic font-sans opacity-60">Pendiente de sincronizar</span>
-              )}
-            </div>
-            {!initial && (
-              <span className="text-[11px] text-muted-foreground">
-                El número final se asigna al guardar.
+    <ModalShell
+      icon={initial ? 'pencil' : 'layers'}
+      tone="success"
+      title={title}
+      sub={sub}
+      onClose={onCancel}
+      className="md:max-w-[560px]"
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="save" size={15} />}
+            disabled={!valid || (!!initial && !isDirty)}
+            onClick={() =>
+              valid &&
+              onSave({
+                _uuid: initial?._uuid ?? '',
+                id: initial?.id ?? '',
+                fecha: draft.fecha,
+                producto: draft.producto.trim(),
+                cantidad: cantidadNum ?? 0,
+                unidad: draft.unidad,
+                suppliesUsed: draft.supplies
+                  .filter((s) => s.name.trim())
+                  .map((s) => ({
+                    name: s.name.trim(),
+                    quantity: lineQty(s) ?? 0,
+                    unit: s.unit.trim() || 'unidad',
+                    ...(s.supplyId ? { supply_id: s.supplyId } : {}),
+                  })),
+                responsable: draft.responsable,
+                horas: horasNum,
+                // The current value goes back as it is, so an edit that does not
+                // touch them keeps them; an emptied field clears it on purpose.
+                costo: draft.costo.trim() === '' ? null : costoNum,
+                sale_price: draft.salePrice.trim() === '' ? null : salePriceNum,
+                crop: allowsCrop ? draft.crop || null : null,
+                notas: draft.notas,
+              })
+            }
+          >
+            Guardar
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
+        {/* Row 1: Lote ID | Responsable */}
+        <div className="flex flex-col gap-1.5">
+          <span className={lblCls}>Lote (ID)</span>
+          <div className="h-10 max-md:h-12 px-3 border border-border rounded-lg max-md:rounded-xl text-md font-mono text-muted-foreground bg-muted flex items-center select-all overflow-hidden">
+            {codePreview || (
+              <span className="italic font-sans opacity-60">Pendiente de sincronizar</span>
+            )}
+          </div>
+          {!initial && (
+            <span className="text-2xs text-muted-foreground">
+              El número final se asigna al guardar.
+            </span>
+          )}
+        </div>
+        {row(
+          'Responsable',
+          isAdmin ? (
+            <CustomSelect
+              value={draft.responsable}
+              onChange={(v) => set('responsable', v)}
+              options={[
+                { label: '— Sin asignar —', value: '' },
+                ...teamUsers
+                  .filter((u) => u.position.toLowerCase() !== 'veterinario')
+                  .map((u) => ({
+                    label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
+                    value: u._uuid,
+                  })),
+              ]}
+              placeholder="— Seleccionar responsable —"
+            />
+          ) : (
+            <Input
+              className={fldCls}
+              type="text"
+              value={(() => {
+                const u = teamUsers.find((u) => u._uuid === draft.responsable)
+                return u
+                  ? u.position
+                    ? `${u.nombre} - ${u.position}`
+                    : u.nombre
+                  : draft.responsable || 'Sin asignar'
+              })()}
+              disabled
+              readOnly
+            />
+          ),
+          isAdmin,
+        )}
+        {/* Row 2: Producto (chips) */}
+        <div className="md:col-span-2">
+          {row(
+            'Producto',
+            <div role="group" aria-label="Producto" className="flex flex-wrap gap-1.5">
+              {PRODUCTOS_BASE.map((p) => (
+                <Chip key={p} active={draft.producto === p} onClick={() => onProdChange(p)}>
+                  {p}
+                </Chip>
+              ))}
+            </div>,
+            true,
+          )}
+        </div>
+        {/* Row 3: Fecha | Cantidad */}
+        {row(
+          'Fecha',
+          <DatePickerInput
+            value={draft.fecha}
+            onChange={(v) => set('fecha', v)}
+            max={TODAY}
+            className="w-full"
+          />,
+          true,
+        )}
+        {row(
+          'Cantidad',
+          <>
+            <Input
+              id="lote-cantidad"
+              className={fldCls}
+              invalid={!!cantidadError}
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={draft.cantidad}
+              onChange={(e) => set('cantidad', e.target.value)}
+            />
+            {fieldError(cantidadError)}
+          </>,
+          true,
+          'lote-cantidad',
+        )}
+        {row(
+          'Unidad',
+          <CustomSelect
+            value={draft.unidad}
+            onChange={(v) => set('unidad', v)}
+            options={UNIDADES_PROD.map((u) => ({ label: u, value: u }))}
+          />,
+          true,
+        )}
+        {row(
+          'Horas de trabajo',
+          <>
+            <Input
+              id="lote-horas"
+              className={fldCls}
+              invalid={!!horasError}
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={draft.horas}
+              onChange={(e) => set('horas', e.target.value)}
+            />
+            {fieldError(horasError)}
+          </>,
+          true,
+          'lote-horas',
+        )}
+        {/* Cultivo (only the cultivos family can point at one) */}
+        {allowsCrop && (
+          <div className="md:col-span-2 flex flex-col gap-1.5">
+            <span className={lblCls}>Cultivo {opt}</span>
+            <CustomSelect
+              value={draft.crop}
+              onChange={(v) => set('crop', v)}
+              options={cropOptions}
+              placeholder="Sin cultivo"
+              searchable
+            />
+            {crops.length === 0 && (
+              <span className="text-2xs text-muted-foreground">
+                No hay cultivos registrados en esta vista.
               </span>
             )}
           </div>
-          {row(
-            'Responsable',
-            isAdmin ? (
-              <CustomSelect
-                value={draft.responsable}
-                onChange={(v) => set('responsable', v)}
-                options={[
-                  { label: '— Sin asignar —', value: '' },
-                  ...teamUsers
-                    .filter((u) => u.position.toLowerCase() !== 'veterinario')
-                    .map((u) => ({
-                      label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
-                      value: u._uuid,
-                    })),
-                ]}
-                placeholder="— Seleccionar responsable —"
-              />
-            ) : (
-              <input
-                className={cn(
-                  fldCls,
-                  'bg-muted text-muted-foreground cursor-not-allowed opacity-60',
-                )}
-                type="text"
-                value={(() => {
-                  const u = teamUsers.find((u) => u._uuid === draft.responsable)
-                  return u
-                    ? u.position
-                      ? `${u.nombre} - ${u.position}`
-                      : u.nombre
-                    : draft.responsable || 'Sin asignar'
-                })()}
-                disabled
-                readOnly
-              />
-            ),
-            isAdmin,
-          )}
-          {/* Row 2: Producto | Fecha */}
-          {row(
-            'Producto',
-            <CustomSelect
-              value={draft.producto}
-              onChange={onProdChange}
-              options={PRODUCTOS_BASE.map((p) => ({ label: p, value: p }))}
-            />,
-            true,
-          )}
-          {row(
-            'Fecha',
-            <DatePickerInput
-              value={draft.fecha}
-              onChange={(v) => set('fecha', v)}
-              max={TODAY}
-              className="w-full"
-            />,
-            true,
-          )}
-          {/* Row 3: Cantidad | Unidad */}
-          {row(
-            'Cantidad',
-            <>
-              <input
-                id="lote-cantidad"
-                className={cn(fldCls, cantidadError && errCls)}
-                type="text"
-                inputMode="decimal"
-                placeholder="0"
-                value={draft.cantidad}
-                onChange={(e) => set('cantidad', e.target.value)}
-              />
-              {fieldError(cantidadError)}
-            </>,
-            true,
-            'lote-cantidad',
-          )}
-          {row(
-            'Unidad',
-            <CustomSelect
-              value={draft.unidad}
-              onChange={(v) => set('unidad', v)}
-              options={UNIDADES_PROD.map((u) => ({ label: u, value: u }))}
-            />,
-            true,
-          )}
-          {/* Row 4: Cultivo (only the cultivos family can point at one) */}
-          {allowsCrop && (
-            <div className="col-span-2 flex flex-col gap-1.5">
-              <label className={lblCls}>Cultivo {opt}</label>
-              <CustomSelect
-                value={draft.crop}
-                onChange={(v) => set('crop', v)}
-                options={cropOptions}
-                placeholder="Sin cultivo"
-                searchable
-              />
-              {crops.length === 0 && (
-                <span className="text-[11px] text-muted-foreground">
-                  No hay cultivos registrados en esta vista.
-                </span>
-              )}
-            </div>
-          )}
-          {/* Row 5: Insumos consumidos (full width) */}
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <label className={lblCls}>Insumos consumidos{req}</label>
-            <div className="flex flex-col gap-2">
-              {draft.supplies.map((s, i) => {
-                const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
-                const overStock = overStockFor(s)
-                const qtyError = lineError(s)
-                const usedIds = new Set(
-                  draft.supplies.filter((x, j) => j !== i && x.supplyId).map((x) => x.supplyId),
-                )
-                const selectValue = s.supplyId || (s.name ? `${LEGACY_PREFIX}${s.name}` : '')
-                const options = insumos
-                  .filter((x) => !usedIds.has(x._uuid))
-                  .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                  .map((x) => ({ label: x.nombre, value: x._uuid, sub: x.unidad }))
-                if (!s.supplyId && s.name) {
-                  options.unshift({
-                    label: `${s.name} (sin vínculo al inventario)`,
-                    value: selectValue,
-                    sub: s.unit,
-                  })
-                }
-                return (
-                  <div key={i} className="flex flex-col gap-1">
-                    <div className="flex gap-2 items-center">
-                      <div className="flex-1 min-w-0">
-                        <CustomSelect
-                          value={selectValue}
-                          onChange={(v) => {
-                            if (v.startsWith(LEGACY_PREFIX)) return
-                            const found = insumos.find((x) => x._uuid === v)
-                            setSupply(i, {
-                              supplyId: v,
-                              name: found?.nombre ?? '',
-                              unit: found?.unidad ?? s.unit,
-                            })
-                          }}
-                          options={options}
-                          placeholder="Seleccionar insumo…"
-                          searchable
-                        />
-                      </div>
-                      <input
+        )}
+        {/* Insumos consumidos (full width) */}
+        <div className="md:col-span-2 flex flex-col gap-1.5">
+          <span className={lblCls}>Insumos consumidos{req}</span>
+          <div className="flex flex-col gap-2">
+            {draft.supplies.map((s, i) => {
+              const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
+              const overStock = overStockFor(s)
+              const qtyError = lineError(s)
+              const usedIds = new Set(
+                draft.supplies.filter((x, j) => j !== i && x.supplyId).map((x) => x.supplyId),
+              )
+              const selectValue = s.supplyId || (s.name ? `${LEGACY_PREFIX}${s.name}` : '')
+              const options = insumos
+                .filter((x) => !usedIds.has(x._uuid))
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                .map((x) => ({ label: x.nombre, value: x._uuid, sub: x.unidad }))
+              if (!s.supplyId && s.name) {
+                options.unshift({
+                  label: `${s.name} (sin vínculo al inventario)`,
+                  value: selectValue,
+                  sub: s.unit,
+                })
+              }
+              return (
+                <div
+                  key={i}
+                  className="flex flex-col gap-1 rounded-xl border border-border bg-background p-2.5"
+                >
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <div className="flex-1 min-w-[160px]">
+                      <CustomSelect
+                        value={selectValue}
+                        onChange={(v) => {
+                          if (v.startsWith(LEGACY_PREFIX)) return
+                          const found = insumos.find((x) => x._uuid === v)
+                          setSupply(i, {
+                            supplyId: v,
+                            name: found?.nombre ?? '',
+                            unit: found?.unidad ?? s.unit,
+                          })
+                        }}
+                        options={options}
+                        placeholder="Seleccionar insumo…"
+                        searchable
+                      />
+                    </div>
+                    <div className="w-24 shrink-0">
+                      <Input
                         type="text"
                         inputMode="decimal"
                         aria-label={`Cantidad de ${s.name || 'insumo'}`}
                         className={cn(
                           fldCls,
-                          'w-24',
-                          overStock && 'border-amber-400 ring-[3px] ring-amber-100',
-                          qtyError && errCls,
+                          overStock && 'border-warning-dot ring-[3px] ring-warning-100',
                         )}
+                        invalid={!!qtyError}
                         placeholder="Cant."
                         value={s.quantity}
                         onChange={(e) => setSupply(i, { quantity: e.target.value })}
                       />
-                      <div className="h-[38px] w-20 px-2 border border-border/50 rounded-md text-xs text-muted-foreground bg-muted flex items-center shrink-0">
-                        {s.unit || '—'}
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Quitar insumo"
-                        onClick={() =>
-                          set(
-                            'supplies',
-                            draft.supplies.filter((_, j) => j !== i),
-                          )
-                        }
-                        className="w-[30px] h-[30px] shrink-0 rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 transition-colors duration-[120ms] cursor-pointer"
-                      >
-                        <Icon name="x" size={14} />
-                      </button>
                     </div>
-                    {fieldError(qtyError)}
-                    {ins && (
-                      <div className="pl-1 flex items-center gap-2">
-                        <span className="text-[11px] text-muted-foreground">
-                          Stock disponible:{' '}
-                          <span
-                            className={cn(
-                              'font-semibold',
-                              overStock ? 'text-amber-600' : 'text-foreground',
-                            )}
-                          >
-                            {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
-                          </span>
-                        </span>
-                        {overStock && (
-                          <span className="text-[11px] font-semibold text-amber-600 flex items-center gap-1">
-                            <Icon name="triangle-alert" size={12} /> Supera el stock disponible
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    <div className="h-10 max-md:h-12 w-20 px-2 border border-border rounded-lg max-md:rounded-xl text-sm text-muted-foreground bg-muted flex items-center shrink-0">
+                      {s.unit || '—'}
+                    </div>
+                    <IconButton
+                      variant="ghost"
+                      aria-label="Quitar insumo"
+                      onClick={() =>
+                        set(
+                          'supplies',
+                          draft.supplies.filter((_, j) => j !== i),
+                        )
+                      }
+                      className="text-destructive hover:bg-destructive-100"
+                    >
+                      <Icon name="x" size={14} />
+                    </IconButton>
                   </div>
-                )
-              })}
-              <button
-                type="button"
-                onClick={() =>
-                  set('supplies', [
-                    ...draft.supplies,
-                    { supplyId: '', name: '', quantity: '', unit: '' },
-                  ])
-                }
-                className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline cursor-pointer"
-              >
-                <Icon name="plus" size={13} /> Agregar insumo
-              </button>
-              {!initial && (
-                <span className="text-[11px] text-muted-foreground">
-                  Al guardar se descuenta del stock de cada insumo lo que registres aquí.
-                </span>
-              )}
-            </div>
-          </div>
-          {/* Row 6: Horas de trabajo | Notas */}
-          {row(
-            'Horas de trabajo',
-            <>
-              <input
-                id="lote-horas"
-                className={cn(fldCls, horasError && errCls)}
-                type="text"
-                inputMode="decimal"
-                placeholder="0"
-                value={draft.horas}
-                onChange={(e) => set('horas', e.target.value)}
-              />
-              {fieldError(horasError)}
-            </>,
-            true,
-            'lote-horas',
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls}>Notas {opt}</label>
-            <input
-              className={fldCls}
-              placeholder="Observaciones, lote, condiciones…"
-              value={draft.notas}
-              onChange={(e) => set('notas', e.target.value)}
-            />
-          </div>
-          {/* Row 7: Costo | Precio de venta */}
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls} htmlFor="lote-costo">
-              Costo de producción (COP) {opt}
-            </label>
-            <input
-              id="lote-costo"
-              className={cn(fldCls, costoError && errCls)}
-              type="text"
-              inputMode="decimal"
-              placeholder="Costo total del lote"
-              value={draft.costo}
-              onChange={(e) => set('costo', e.target.value)}
-            />
-            {costoError
-              ? fieldError(costoError)
-              : costoNum !== null && (
-                  <span className="text-[11px] text-muted-foreground">{fmtCOP(costoNum)}</span>
-                )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className={lblCls} htmlFor="lote-precio">
-              Precio de venta por unidad (COP) {opt}
-            </label>
-            <input
-              id="lote-precio"
-              className={cn(fldCls, salePriceError && errCls)}
-              type="text"
-              inputMode="decimal"
-              placeholder={`Precio por ${draft.unidad || 'unidad'}`}
-              value={draft.salePrice}
-              onChange={(e) => set('salePrice', e.target.value)}
-            />
-            {salePriceError
-              ? fieldError(salePriceError)
-              : salePriceNum !== null && (
-                  <span className="text-[11px] text-muted-foreground">
-                    {fmtCOP(salePriceNum)} por {draft.unidad || 'unidad'}
-                  </span>
-                )}
+                  {fieldError(qtyError)}
+                  {ins && (
+                    <div className="pl-1 flex items-center gap-2">
+                      <span className="text-2xs text-muted-foreground">
+                        Stock disponible:{' '}
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            overStock ? 'text-warning-foreground' : 'text-foreground',
+                          )}
+                        >
+                          {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
+                        </span>
+                      </span>
+                      {overStock && (
+                        <span className="text-2xs font-semibold text-warning-foreground flex items-center gap-1">
+                          <Icon name="triangle-alert" size={12} /> Supera el stock disponible
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+            <TextAction
+              className="self-start"
+              icon={<Icon name="plus" size={14} />}
+              onClick={() =>
+                set('supplies', [
+                  ...draft.supplies,
+                  { supplyId: '', name: '', quantity: '', unit: '' },
+                ])
+              }
+            >
+              Agregar insumo
+            </TextAction>
+            {!initial && (
+              <span className="text-2xs text-muted-foreground">
+                Al guardar se descuenta del stock de cada insumo lo que registres aquí.
+              </span>
+            )}
           </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-destructive font-medium">*</span> Los campos marcados con asterisco
-          son obligatorios.
-        </p>
+        {/* Costo | Precio de venta */}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="lote-costo" optional className="mb-0">
+            Costo de producción (COP)
+          </Label>
+          <Input
+            id="lote-costo"
+            className={fldCls}
+            invalid={!!costoError}
+            type="text"
+            inputMode="decimal"
+            placeholder="Costo total del lote"
+            value={draft.costo}
+            onChange={(e) => set('costo', e.target.value)}
+          />
+          {costoError
+            ? fieldError(costoError)
+            : costoNum !== null && (
+                <span className="text-2xs text-muted-foreground">{fmtCOP(costoNum)}</span>
+              )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="lote-precio" optional className="mb-0">
+            Precio de venta por unidad (COP)
+          </Label>
+          <Input
+            id="lote-precio"
+            className={fldCls}
+            invalid={!!salePriceError}
+            type="text"
+            inputMode="decimal"
+            placeholder={`Precio por ${draft.unidad || 'unidad'}`}
+            value={draft.salePrice}
+            onChange={(e) => set('salePrice', e.target.value)}
+          />
+          {salePriceError
+            ? fieldError(salePriceError)
+            : salePriceNum !== null && (
+                <span className="text-2xs text-muted-foreground">
+                  {fmtCOP(salePriceNum)} por {draft.unidad || 'unidad'}
+                </span>
+              )}
+        </div>
+        <div className="md:col-span-2 flex flex-col gap-1.5">
+          <Label htmlFor="lote-notas" optional className="mb-0">
+            Notas
+          </Label>
+          <Input
+            id="lote-notas"
+            className={fldCls}
+            placeholder="Observaciones, lote, condiciones…"
+            value={draft.notas}
+            onChange={(e) => set('notas', e.target.value)}
+          />
+        </div>
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!valid || (!!initial && !isDirty)}
-          onClick={() =>
-            valid &&
-            onSave({
-              _uuid: initial?._uuid ?? '',
-              id: initial?.id ?? '',
-              fecha: draft.fecha,
-              producto: draft.producto.trim(),
-              cantidad: cantidadNum ?? 0,
-              unidad: draft.unidad,
-              suppliesUsed: draft.supplies
-                .filter((s) => s.name.trim())
-                .map((s) => ({
-                  name: s.name.trim(),
-                  quantity: lineQty(s) ?? 0,
-                  unit: s.unit.trim() || 'unidad',
-                  ...(s.supplyId ? { supply_id: s.supplyId } : {}),
-                })),
-              responsable: draft.responsable,
-              horas: horasNum,
-              // The current value goes back as it is, so an edit that does not
-              // touch them keeps them; an emptied field clears it on purpose.
-              costo: draft.costo.trim() === '' ? null : costoNum,
-              sale_price: draft.salePrice.trim() === '' ? null : salePriceNum,
-              crop: allowsCrop ? draft.crop || null : null,
-              notas: draft.notas,
-            })
-          }
-        >
-          Guardar
-        </Button>
-      </div>
-    </>
+      <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+        <span className="text-accent font-medium">*</span> Los campos marcados con asterisco son
+        obligatorios.
+      </p>
+    </ModalShell>
   )
 }
 
@@ -2096,39 +2173,55 @@ function ImportProdModal({
     IMPORT_TEMPLATE_ROW.map((v) => (/[,"]/.test(v) ? `"${v}"` : v)).join(',')
 
   return (
-    <div
-      className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-3xl md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="px-6 py-5 border-b border-border shrink-0">
-        <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-          Importar lotes desde CSV
-        </h2>
-        <p className="text-sm text-muted-foreground">
+    <ModalShell
+      icon="upload"
+      tone="info"
+      title="Importar lotes desde CSV"
+      onClose={onCancel}
+      className="md:max-w-3xl"
+      sub={
+        <>
           Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
           Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
           no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.{' '}
-          <TextAction onClick={() => downloadFile('plantilla_produccion.csv', template)}>
+          <TextAction
+            icon={<Icon name="download" size={14} />}
+            onClick={() => downloadFile('plantilla_produccion.csv', template)}
+          >
             Descargar plantilla
           </TextAction>
-        </p>
-      </div>
-      <div className="px-6 pt-4 pb-0 shrink-0">
-        <button
-          type="button"
+        </>
+      }
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          {stage === 'preview' && parsed && parsed.valid.length > 0 && (
+            <Button
+              variant="primary"
+              iconLeft={<Icon name="upload" size={15} />}
+              onClick={() => onImport(parsed.valid)}
+            >
+              Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'lote' : 'lotes'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="pb-4">
+        <TextAction
           onClick={() => setSpecsOpen((v) => !v)}
-          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
+          icon={
+            <Icon
+              name="chevron-right"
+              size={14}
+              className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
+            />
+          }
         >
-          <span
-            className={cn(
-              'transition-transform duration-200 inline-block',
-              specsOpen && 'rotate-90',
-            )}
-          >
-            ▶
-          </span>
           Ver especificaciones de columnas
-        </button>
+        </TextAction>
         <div
           className={cn(
             'grid transition-[grid-template-rows] duration-200 ease-in-out',
@@ -2136,10 +2229,10 @@ function ImportProdModal({
           )}
         >
           <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-md overflow-hidden overflow-x-auto text-xs">
+            <div className="mt-2 mb-1 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border text-muted-foreground">
+                  <tr className="bg-background border-b border-border text-muted-foreground">
                     <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
                       Columna <span className="text-destructive-600 font-bold">*</span> oblig.
                     </th>
@@ -2266,7 +2359,7 @@ function ImportProdModal({
           </div>
         </div>
       </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
+      <div>
         {stage === 'drop' && (
           <div
             onClick={() => fileRef.current?.click()}
@@ -2282,7 +2375,7 @@ function ImportProdModal({
               if (f) handleFile(f)
             }}
             className={cn(
-              'border-[1.5px] border-dashed rounded-md py-10 px-5 text-center cursor-pointer',
+              'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
               'transition-[border-color,background-color] duration-[120ms]',
               drag
                 ? 'border-primary bg-primary-50'
@@ -2309,7 +2402,11 @@ function ImportProdModal({
         )}
         {stage === 'preview' && parsed && (
           <>
-            <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-muted-foreground mb-3.5">
+            <Notice
+              tone="brand"
+              icon={<Icon name="file-text" size={16} />}
+              className="mb-3.5 text-xs"
+            >
               Archivo: <strong className="text-foreground">{parsed.filename}</strong> ·{' '}
               <strong className="text-foreground">{parsed.valid.length}</strong> filas listas ·{' '}
               <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
@@ -2319,11 +2416,11 @@ function ImportProdModal({
                   {e}
                 </div>
               ))}
-            </div>
-            <div className="border border-border rounded-md overflow-hidden max-h-72 overflow-y-auto">
+            </Notice>
+            <div className="border border-border rounded-xl overflow-hidden max-h-72 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border">
+                  <tr className="bg-background border-b border-border">
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
                     <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
                       Estado
@@ -2384,71 +2481,24 @@ function ImportProdModal({
           </>
         )}
       </div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancelar
-        </Button>
-        {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-          <Button variant="primary" onClick={() => onImport(parsed.valid)}>
-            Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'lote' : 'lotes'}
-          </Button>
-        )}
-      </div>
-    </div>
+    </ModalShell>
   )
 }
 
 // ── KPI Card components ────────────────────────────────────────────────────────
 function KpiChip({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-black/10 bg-white/50">
-      <span className="text-foreground/60">{label}</span>
+    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-pill border border-border bg-muted">
+      <span className="text-muted-foreground">{label}</span>
       <span className="font-semibold tabular-nums text-foreground">{value}</span>
     </span>
   )
 }
 
-function KpiCard({
-  headline,
-  description,
-  bg,
-  border,
-  headlineColor,
-  descColor,
-  dividerColor,
-  open,
-  children,
-}: {
-  headline: React.ReactNode
-  description: string
-  bg: string
-  border: string
-  headlineColor: string
-  descColor: string
-  dividerColor: string
-  open: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <div className={cn('rounded-lg border px-4 py-3.5', bg, border)}>
-      <p className={cn('text-3xl font-bold leading-none tabular-nums', headlineColor)}>
-        {headline}
-      </p>
-      <p className={cn('text-sm font-semibold mt-1', descColor)}>{description}</p>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-in-out',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className={cn('pt-2.5 mt-2.5 border-t flex flex-wrap gap-1.5', dividerColor)}>
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+/** Chips under a KPI, only while the summary is expanded. */
+function KpiChips({ open, children }: { open: boolean; children: React.ReactNode }) {
+  if (!open) return undefined
+  return <span className="mt-2 flex flex-wrap gap-1.5">{children}</span>
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
@@ -2854,69 +2904,63 @@ function ProduccionContent() {
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
 
       {/* Page header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Producción</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Bitácora de lotes de producción de tu finca.
-          </p>
-        </div>
-        <ScopeBadge />
-      </div>
+      <PageHeader
+        title="Producción"
+        subtitle="Bitácora de lotes de producción de tu finca."
+        actions={<ScopeBadge />}
+      />
 
       {/* KPI cards */}
       <div className="flex flex-col gap-2">
         <div className="flex justify-end">
-          <button
-            type="button"
+          <TextAction
             onClick={() => setCardsOpen((o) => !o)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+            icon={<Icon name={cardsOpen ? 'chevron-up' : 'chevron-down'} size={14} />}
           >
             {cardsOpen ? 'Colapsar resumen' : 'Ver resumen'}
-            <Icon
-              name="chevron-down"
-              size={13}
-              className={cn('transition-transform duration-200', cardsOpen && 'rotate-180')}
-            />
-          </button>
+          </TextAction>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
           <KpiCard
-            headline={fmtQty(totalCurrentMonth)}
-            description="Producción este mes"
-            bg="bg-success-100"
-            border="border-success-300"
-            headlineColor="text-success-foreground"
-            descColor="text-success-foreground"
-            dividerColor="border-success-300"
-            open={cardsOpen}
-          >
-            {top3Current.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">Sin producción este mes</span>
-            ) : (
-              top3Current.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-            )}
-          </KpiCard>
+            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
+            label="Producción este mes"
+            value={fmtQty(totalCurrentMonth)}
+            icon={<Icon name="package" size={20} />}
+            tone="success"
+            sub={
+              <KpiChips open={cardsOpen}>
+                {top3Current.length === 0 ? (
+                  <span className="text-xs italic text-muted-foreground">
+                    Sin producción este mes
+                  </span>
+                ) : (
+                  top3Current.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
+                )}
+              </KpiChips>
+            }
+          />
           <KpiCard
-            headline={fmtQty(totalPrevMonth)}
-            description="Mes anterior"
-            bg="bg-blue-100"
-            border="border-blue-300"
-            headlineColor="text-blue-700"
-            descColor="text-blue-700"
-            dividerColor="border-blue-300"
-            open={cardsOpen}
-          >
-            {top3Prev.length === 0 ? (
-              <span className="text-xs italic text-foreground/50">
-                Sin producción el mes anterior
-              </span>
-            ) : (
-              top3Prev.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-            )}
-          </KpiCard>
+            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
+            label="Mes anterior"
+            value={fmtQty(totalPrevMonth)}
+            icon={<Icon name="calendar-days" size={20} />}
+            tone="info"
+            sub={
+              <KpiChips open={cardsOpen}>
+                {top3Prev.length === 0 ? (
+                  <span className="text-xs italic text-muted-foreground">
+                    Sin producción el mes anterior
+                  </span>
+                ) : (
+                  top3Prev.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
+                )}
+              </KpiChips>
+            }
+          />
           <KpiCard
-            headline={
+            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
+            label="Variación vs. mes anterior"
+            value={
               variationPct == null
                 ? '—'
                 : variationPct > 0
@@ -2925,36 +2969,34 @@ function ProduccionContent() {
                     ? `${variationPct.toFixed(0)}%`
                     : '0%'
             }
-            description="Variación vs. mes anterior"
-            bg="bg-yellow-100"
-            border="border-yellow-300"
-            headlineColor="text-yellow-700"
-            descColor="text-yellow-700"
-            dividerColor="border-yellow-300"
-            open={cardsOpen}
-          >
-            <KpiChip label="Este mes" value={fmtQty(totalCurrentMonth)} />
-            <KpiChip label="Mes ant." value={fmtQty(totalPrevMonth)} />
-          </KpiCard>
+            icon={<Icon name="trending-up" size={20} />}
+            tone="accent"
+            sub={
+              <KpiChips open={cardsOpen}>
+                <KpiChip label="Este mes" value={fmtQty(totalCurrentMonth)} />
+                <KpiChip label="Mes ant." value={fmtQty(totalPrevMonth)} />
+              </KpiChips>
+            }
+          />
           <KpiCard
-            headline={fmtQty(avgDaily)}
-            description="Promedio diario"
-            bg="bg-orange-100"
-            border="border-orange-300"
-            headlineColor="text-orange-700"
-            descColor="text-orange-700"
-            dividerColor="border-orange-300"
-            open={cardsOpen}
-          >
-            {bestDay ? (
-              <KpiChip
-                label="Mejor día"
-                value={`${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`}
-              />
-            ) : (
-              <KpiChip label="Días con datos" value={inRange.length} />
-            )}
-          </KpiCard>
+            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
+            label="Promedio diario"
+            value={fmtQty(avgDaily)}
+            icon={<Icon name="gauge" size={20} />}
+            tone="primary"
+            sub={
+              <KpiChips open={cardsOpen}>
+                {bestDay ? (
+                  <KpiChip
+                    label="Mejor día"
+                    value={`${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`}
+                  />
+                ) : (
+                  <KpiChip label="Días con datos" value={inRange.length} />
+                )}
+              </KpiChips>
+            }
+          />
         </div>
       </div>
 
@@ -2974,10 +3016,10 @@ function ProduccionContent() {
         className="grid grid-cols-1 min-[1350px]:grid-cols-[2fr_1fr] gap-4 animate-tc-fade-up"
       >
         {/* Bar chart */}
-        <div className="bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
+        <div className="bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
           <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
             <div>
-              <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
+              <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
                 Producción por {granularity === 'week' ? 'semana' : 'mes'}
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -2986,40 +3028,26 @@ function ProduccionContent() {
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <div className="inline-flex border border-border rounded-sm p-[2px] bg-muted gap-[2px]">
-                {(['stacked', 'lines'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setChartMode(m)}
-                    className={cn(
-                      'text-xs font-medium px-2.5 py-1 rounded-[4px] cursor-pointer transition-[background-color,color] duration-[120ms]',
-                      chartMode === m
-                        ? 'bg-card text-foreground font-semibold shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {m === 'stacked' ? 'Barras' : 'Líneas'}
-                  </button>
-                ))}
-              </div>
-              <div className="inline-flex border border-border rounded-sm p-[2px] bg-muted gap-[2px]">
-                {(['week', 'month'] as const).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGranularity(g)}
-                    className={cn(
-                      'text-xs font-medium px-2.5 py-1 rounded-[4px] cursor-pointer transition-[background-color,color] duration-[120ms]',
-                      granularity === g
-                        ? 'bg-card text-foreground font-semibold shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {g === 'week' ? 'Semana' : 'Mes'}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                value={chartMode}
+                onValueChange={(v) => setChartMode(v as 'stacked' | 'lines')}
+                ariaLabel="Tipo de gráfico"
+              >
+                <Segment value="stacked">
+                  <Icon name="chart-column" size={14} /> Barras
+                </Segment>
+                <Segment value="lines">
+                  <Icon name="chart-line" size={14} /> Líneas
+                </Segment>
+              </Segmented>
+              <Segmented
+                value={granularity}
+                onValueChange={(v) => setGranularity(v as 'week' | 'month')}
+                ariaLabel="Agrupar por"
+              >
+                <Segment value="week">Semana</Segment>
+                <Segment value="month">Mes</Segment>
+              </Segmented>
             </div>
           </div>
           {productosEnRango.length === 0 ? (
@@ -3047,9 +3075,9 @@ function ProduccionContent() {
           )}
         </div>
         {/* Donut — only at 1350px+ (also shown in mid section below that breakpoint) */}
-        <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-lg p-5 min-w-0 h-[380px]">
+        <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-xl p-5 min-w-0 h-[380px]">
           <div className="mb-2 shrink-0">
-            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
+            <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
               Distribución por producto
             </h3>
             <p className="text-xs text-muted-foreground">
@@ -3070,9 +3098,9 @@ function ProduccionContent() {
           1350px+ → donut hidden here (shown in charts row) */}
       <div className="grid grid-cols-1 gap-4">
         {/* Donut — hidden at 1350px+ */}
-        <div className="min-[1350px]:hidden bg-card border border-border rounded-lg p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
+        <div className="min-[1350px]:hidden bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
           <div className="mb-2 shrink-0">
-            <h3 className="text-[16px] font-semibold text-foreground tracking-tight leading-none mb-1">
+            <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
               Distribución por producto
             </h3>
             <p className="text-xs text-muted-foreground">
@@ -3100,7 +3128,7 @@ function ProduccionContent() {
             <div
               role="group"
               aria-label="Mitad de la operación"
-              className="flex gap-1 bg-muted p-1 rounded-md shrink-0"
+              className="flex gap-1.5 overflow-x-auto shrink-0 max-md:-mx-4 max-md:px-4"
             >
               {(
                 [
@@ -3108,23 +3136,21 @@ function ProduccionContent() {
                   ...CATEGORY_GROUPS.map((g) => [g, CATEGORY_GROUP_LABEL[g]] as const),
                 ] as const
               ).map(([value, label]) => (
-                <button
+                <Chip
                   key={value}
-                  type="button"
-                  aria-pressed={categoryGroup === value}
+                  className="max-md:h-9"
+                  active={categoryGroup === value}
                   onClick={() => {
                     setCategoryGroup(value as 'all' | CategoryGroup)
                     setPage(1)
                   }}
-                  className={cn(
-                    'px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-colors duration-[120ms] whitespace-nowrap',
-                    categoryGroup === value
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
                 >
+                  <Icon
+                    name={value === 'all' ? 'layers' : value === 'ganaderia' ? 'beef' : 'sprout'}
+                    size={14}
+                  />
                   {label}
-                </button>
+                </Chip>
               ))}
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -3145,7 +3171,7 @@ function ProduccionContent() {
                 <Button
                   variant="secondary"
                   size="md"
-                  iconLeft={<Icon name="download" size={15} />}
+                  iconLeft={<Icon name="upload" size={15} />}
                   className="flex-1 sm:flex-none justify-center"
                   onClick={() => guard(() => setModal({ kind: 'import' }))}
                 >
@@ -3156,7 +3182,7 @@ function ProduccionContent() {
                 <Button
                   variant="secondary"
                   size="md"
-                  iconLeft={<Icon name="upload" size={15} />}
+                  iconLeft={<Icon name="download" size={15} />}
                   className="flex-1 sm:flex-none justify-center"
                   disabled={filtered.length === 0 || exportBusy}
                   onClick={async () => {
@@ -3218,10 +3244,10 @@ function ProduccionContent() {
                   variant="primary"
                   size="md"
                   iconLeft={<Icon name="plus" size={15} />}
-                  className="flex-1 sm:flex-none justify-center"
+                  className="max-md:fixed max-md:bottom-[102px] max-md:right-4 max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:shadow-fab justify-center"
                   onClick={() => guard(() => setModal({ kind: 'new' }))}
                 >
-                  <span className="hidden sm:inline">Nuevo lote</span>
+                  Nuevo lote
                 </Button>
               )}
             </div>
@@ -3229,47 +3255,37 @@ function ProduccionContent() {
 
           {/* Mobile filters (< lg) */}
           <div className="lg:hidden space-y-2">
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <span className="text-xs text-primary font-bold mr-0.5">Producto:</span>
+            <div className="flex gap-1.5 items-center overflow-x-auto -mx-4 px-4 pb-1">
+              <span className="text-xs text-primary font-bold mr-0.5 shrink-0">Producto:</span>
               {PRODUCTOS_BASE.map((p) => {
                 const active = (colFilters.producto as string[] | undefined)?.includes(p) ?? false
                 return (
-                  <button
+                  <Chip
                     key={p}
+                    active={active}
                     onClick={() => {
                       const cur = (colFilters.producto as string[]) ?? []
                       setColFilter('producto', active ? cur.filter((x) => x !== p) : [...cur, p])
                     }}
-                    className={cn(
-                      'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                      active
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                    )}
                   >
                     {p}
-                  </button>
+                  </Chip>
                 )
               })}
             </div>
             {teamUsers.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 items-center">
-                <span className="text-xs text-primary font-bold mr-0.5">Responsable:</span>
+              <div className="flex gap-1.5 items-center overflow-x-auto -mx-4 px-4 pb-1">
+                <span className="text-xs text-primary font-bold mr-0.5 shrink-0">Responsable:</span>
                 {teamUsers.map((u) => {
                   const active = (colFilters.responsable as string | undefined) === u.nombre
                   return (
-                    <button
+                    <Chip
                       key={u._uuid}
+                      active={active}
                       onClick={() => setColFilter('responsable', active ? '' : u.nombre)}
-                      className={cn(
-                        'px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                        active
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                      )}
                     >
                       {u.nombre}
-                    </button>
+                    </Chip>
                   )
                 })}
               </div>
@@ -3277,19 +3293,14 @@ function ProduccionContent() {
             <div className="flex flex-wrap gap-2 items-center">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-primary font-bold mr-0.5">Cantidad:</span>
-                <button
+                <Chip
+                  active={sortKey === 'cantidad'}
                   onClick={() => {
                     if (sortKey === 'cantidad' && sortDir === 'desc') {
                       setSortKey(null)
                       setSortDir('asc')
                     } else onSort('cantidad')
                   }}
-                  className={cn(
-                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                    sortKey === 'cantidad'
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                  )}
                 >
                   <Icon name="arrow-up-down" size={12} />
                   {sortKey === 'cantidad'
@@ -3297,23 +3308,18 @@ function ProduccionContent() {
                       ? 'Menor → Mayor'
                       : 'Mayor → Menor'
                     : 'Sin orden'}
-                </button>
+                </Chip>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
-                <button
+                <Chip
+                  active={sortKey === 'fecha'}
                   onClick={() => {
                     if (sortKey === 'fecha' && sortDir === 'desc') {
                       setSortKey(null)
                       setSortDir('asc')
                     } else onSort('fecha')
                   }}
-                  className={cn(
-                    'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors duration-[120ms]',
-                    sortKey === 'fecha'
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-muted text-muted-foreground border-border hover:border-primary/50',
-                  )}
                 >
                   <Icon name="calendar" size={12} />
                   {sortKey === 'fecha'
@@ -3321,7 +3327,7 @@ function ProduccionContent() {
                       ? 'Ant. → Rec.'
                       : 'Rec. → Ant.'
                     : 'Sin orden'}
-                </button>
+                </Chip>
               </div>
             </div>
           </div>
@@ -3343,8 +3349,8 @@ function ProduccionContent() {
               <div
                 key={r._uuid}
                 className={cn(
-                  'bg-card border border-border rounded-lg p-4',
-                  selectedIds.has(r._uuid) && 'border-blue-300 bg-blue-50',
+                  'bg-card border border-border rounded-xl p-4',
+                  selectedIds.has(r._uuid) && 'border-primary bg-primary-50',
                 )}
               >
                 <div className="mb-2">
@@ -3363,7 +3369,13 @@ function ProduccionContent() {
                       />
                     )}
                     <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
-                      {r.id || 'Sin código aún'}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBatch(r)}
+                        className="cursor-pointer text-left hover:text-primary"
+                      >
+                        {r.id || 'Sin código aún'}
+                      </button>
                       <DirtyIndicator isDirty={r._dirty} />
                     </p>
                   </div>
@@ -3373,7 +3385,7 @@ function ProduccionContent() {
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Cantidad
                     </p>
                     <p className="font-semibold tabular-nums text-foreground text-sm">
@@ -3382,29 +3394,35 @@ function ProduccionContent() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Fecha
                     </p>
                     <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
                   </div>
                 </div>
                 {hasActions && (
-                  <div className="flex gap-2 border-t border-border pt-3">
+                  <div className="flex gap-2 border-t border-muted pt-3">
                     {canWrite && (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        fullWidth
+                        iconLeft={<Icon name="pencil" size={14} />}
                         onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                        className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted hover:bg-border transition-colors duration-[120ms] cursor-pointer"
                       >
-                        <Icon name="pencil" size={14} /> Editar
-                      </button>
+                        Editar
+                      </Button>
                     )}
                     {canDelete && (
-                      <button
+                      <Button
+                        variant="danger"
+                        size="md"
+                        fullWidth
+                        iconLeft={<Icon name="trash-2" size={14} />}
                         onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                        className="flex-1 h-8 rounded-md inline-flex items-center justify-center gap-1.5 text-xs font-medium text-destructive bg-destructive-100 hover:bg-destructive-200 transition-colors duration-[120ms] cursor-pointer"
                       >
-                        <Icon name="trash-2" size={14} /> Eliminar
-                      </button>
+                        Eliminar
+                      </Button>
                     )}
                   </div>
                 )}
@@ -3425,7 +3443,7 @@ function ProduccionContent() {
           </div>
 
           {/* Table — hidden on mobile/tablet */}
-          <div className="hidden lg:block bg-card border border-border rounded-lg shadow-xs overflow-hidden">
+          <div className="hidden lg:block bg-card border border-border rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
@@ -3436,7 +3454,7 @@ function ProduccionContent() {
                     return (
                       <tr>
                         {canDelete && (
-                          <th className="bg-muted border-b border-border w-10 px-4">
+                          <th className="bg-background border-b border-border w-10 px-4">
                             <Checkbox
                               checked={allSelectedOnPage}
                               onCheckedChange={(checked) => {
@@ -3505,14 +3523,14 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
-                        <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden lg:table-cell">
+                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell">
                           Sede
                         </th>
-                        <th className="bg-muted border-b border-border text-left px-4 py-3.5 text-xs font-semibold text-muted-foreground hidden xl:table-cell">
+                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell">
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="bg-muted border-b border-border text-right px-4 py-3.5 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                          <th className="bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
                             Acciones
                           </th>
                         )}
@@ -3542,8 +3560,8 @@ function ProduccionContent() {
                     <tr
                       key={r._uuid}
                       className={cn(
-                        'border-b border-border last:border-0 hover:bg-muted/50 transition-colors duration-[120ms]',
-                        selectedIds.has(r._uuid) && 'bg-blue-50',
+                        'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                        selectedIds.has(r._uuid) && 'bg-primary-50',
                       )}
                     >
                       {canDelete && (
@@ -3601,22 +3619,27 @@ function ProduccionContent() {
                       {hasActions && (
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           {canWrite && (
-                            <button
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
                               title="Editar"
+                              aria-label="Editar"
                               onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
                             >
                               <Icon name="pencil" size={15} />
-                            </button>
+                            </IconButton>
                           )}
                           {canDelete && (
-                            <button
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
                               title="Eliminar"
+                              aria-label="Eliminar"
+                              className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
                               onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                              className="w-[30px] h-[30px] rounded-md inline-flex items-center justify-center text-destructive hover:bg-destructive-100 hover:text-destructive-900 transition-colors duration-[120ms] cursor-pointer"
                             >
                               <Icon name="trash-2" size={15} />
-                            </button>
+                            </IconButton>
                           )}
                         </td>
                       )}
@@ -3681,187 +3704,183 @@ function ProduccionContent() {
                 }}
               />
             ) : modal.kind === 'bulk-delete' ? (
-              <div
-                className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[420px] md:h-auto flex flex-col overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="px-6 py-5 border-b border-border shrink-0">
-                  <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                    Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
-                </div>
-                <div className="px-6 py-5 flex-1">
-                  <p className="text-sm">
-                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                    {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
-                  </p>
-                </div>
-                <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                  <Button variant="secondary" onClick={() => setModal(null)}>
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={bulkDeleting}
-                    iconLeft={<Icon name="trash-2" size={15} />}
-                    onClick={async () => {
-                      setBulkDeleting(true)
-                      const ids = [...selectedIds]
-                      try {
-                        await bulkDeleteLotesHook(ids)
-                        setSelectedIds(new Set())
-                        setModal(null)
-                        showToast(
-                          `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
-                        )
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
-                        // A 403 does not change by asking again (the token says
-                        // admin, the server says otherwise): close the
-                        // confirmation and drop the selection instead of
-                        // leaving a button that can only fail the same way.
-                        // Any other failure keeps both, so it can be retried.
-                        if (e instanceof ApiError && e.status === 403) {
+              <ModalShell
+                icon="trash-2"
+                tone="danger"
+                title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'lote' : 'lotes'}`}
+                sub="Esta acción no se puede deshacer."
+                onClose={() => setModal(null)}
+                className="md:max-w-[420px]"
+                footer={
+                  <>
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={15} />}
+                      onClick={() => setModal(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={bulkDeleting}
+                      iconLeft={<Icon name="trash-2" size={15} />}
+                      onClick={async () => {
+                        setBulkDeleting(true)
+                        const ids = [...selectedIds]
+                        try {
+                          await bulkDeleteLotesHook(ids)
                           setSelectedIds(new Set())
                           setModal(null)
-                        }
-                      } finally {
-                        setBulkDeleting(false)
-                      }
-                    }}
-                  >
-                    {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div
-                className="bg-card shadow-xl w-full h-full md:rounded-xl md:max-w-[560px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {modal.kind === 'new' && (
-                  <LoteForm
-                    title="Nuevo lote de producción"
-                    sub="Registra un nuevo lote producido en tu finca."
-                    teamUsers={teamUsers}
-                    insumos={insumos}
-                    crops={crops}
-                    isAdmin={isAdmin}
-                    currentUserId={currentUserId}
-                    onCancel={() => setModal(null)}
-                    onSave={async (row) => {
-                      let result
-                      try {
-                        result = await create(row)
-                      } catch (e) {
-                        showToast(createErrorMessage(e), 'error')
-                        return
-                      }
-                      setModal(null)
-                      showToast(createdBatchMessage(row, result))
-                    }}
-                  />
-                )}
-                {modal.kind === 'edit' && (
-                  <LoteForm
-                    title={`Editar lote ${modal.row.id}`}
-                    sub="Modifica los campos y guarda los cambios."
-                    initial={modal.row}
-                    teamUsers={teamUsers}
-                    insumos={insumos}
-                    crops={crops}
-                    isAdmin={isAdmin}
-                    currentUserId={currentUserId}
-                    onCancel={() => setModal(null)}
-                    onSave={async (row) => {
-                      const prevSupplies = modal.row.suppliesUsed ?? []
-                      try {
-                        await update(row, isAdmin)
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
-                        return
-                      }
-                      setModal(null)
-                      showToast(`Lote ${row.id} actualizado`)
-                      // The backend only discounts stock when the batch is
-                      // created, so a change of consumption on edit is settled
-                      // here, supply by supply, by id within this facility.
-                      const deltas = supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
-                      for (const d of deltas) {
-                        if (!d.supply) {
                           showToast(
-                            `Insumo "${d.name}" no encontrado en el inventario de esta sede`,
-                            'error',
+                            `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
                           )
-                          continue
-                        }
-                        try {
-                          if (d.delta > 0)
-                            await adjustStock(
-                              d.supply._uuid,
-                              'salida',
-                              d.delta,
-                              `Lote ${row.id}`,
-                              StockReason.PRODUCCION_REGISTRADA,
-                            )
-                          else
-                            await adjustStock(
-                              d.supply._uuid,
-                              'entrada',
-                              -d.delta,
-                              `Corrección lote ${row.id}`,
-                              StockReason.AJUSTE_MANUAL,
-                            )
-                        } catch (adjErr) {
-                          showToast(
-                            `Error stock ${d.name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
-                            'error',
-                          )
-                        }
-                      }
-                    }}
-                  />
-                )}
-                {modal.kind === 'delete' && (
-                  <>
-                    <div className="px-6 py-5 border-b border-border shrink-0">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">
-                        Eliminar lote
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Esta acción no se puede deshacer.
-                      </p>
-                    </div>
-                    <div className="px-6 py-5 flex-1">
-                      <p className="text-sm">
-                        ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
-                        {modal.row.producto}, {fmtFecha(modal.row.fecha)})?
-                      </p>
-                    </div>
-                    <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0">
-                      <Button variant="secondary" onClick={() => setModal(null)}>
-                        Cancelar
-                      </Button>
-                      <Button
-                        variant="danger"
-                        iconLeft={<Icon name="trash-2" size={15} />}
-                        onClick={async () => {
-                          try {
-                            await remove(modal.row._uuid)
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : String(e), 'error')
+                          // A 403 does not change by asking again (the token says
+                          // admin, the server says otherwise): close the
+                          // confirmation and drop the selection instead of
+                          // leaving a button that can only fail the same way.
+                          // Any other failure keeps both, so it can be retried.
+                          if (e instanceof ApiError && e.status === 403) {
+                            setSelectedIds(new Set())
                             setModal(null)
-                            showToast(`Lote ${modal.row.id} eliminado`)
-                          } catch (e) {
-                            showToast(e instanceof Error ? e.message : String(e), 'error')
                           }
-                        }}
-                      >
-                        Eliminar
-                      </Button>
-                    </div>
+                        } finally {
+                          setBulkDeleting(false)
+                        }
+                      }}
+                    >
+                      {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
+                    </Button>
                   </>
-                )}
-              </div>
+                }
+              >
+                <p className="text-md">
+                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                  {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
+                </p>
+              </ModalShell>
+            ) : modal.kind === 'new' ? (
+              <LoteForm
+                title="Nuevo lote de producción"
+                sub="Registra un nuevo lote producido en tu finca."
+                teamUsers={teamUsers}
+                insumos={insumos}
+                crops={crops}
+                isAdmin={isAdmin}
+                currentUserId={currentUserId}
+                onCancel={() => setModal(null)}
+                onSave={async (row) => {
+                  let result
+                  try {
+                    result = await create(row)
+                  } catch (e) {
+                    showToast(createErrorMessage(e), 'error')
+                    return
+                  }
+                  setModal(null)
+                  showToast(createdBatchMessage(row, result))
+                }}
+              />
+            ) : modal.kind === 'edit' ? (
+              <LoteForm
+                title={`Editar lote ${modal.row.id}`}
+                sub="Modifica los campos y guarda los cambios."
+                initial={modal.row}
+                teamUsers={teamUsers}
+                insumos={insumos}
+                crops={crops}
+                isAdmin={isAdmin}
+                currentUserId={currentUserId}
+                onCancel={() => setModal(null)}
+                onSave={async (row) => {
+                  const prevSupplies = modal.row.suppliesUsed ?? []
+                  try {
+                    await update(row, isAdmin)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                    return
+                  }
+                  setModal(null)
+                  showToast(`Lote ${row.id} actualizado`)
+                  // The backend only discounts stock when the batch is
+                  // created, so a change of consumption on edit is settled
+                  // here, supply by supply, by id within this facility.
+                  const deltas = supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
+                  for (const d of deltas) {
+                    if (!d.supply) {
+                      showToast(
+                        `Insumo "${d.name}" no encontrado en el inventario de esta sede`,
+                        'error',
+                      )
+                      continue
+                    }
+                    try {
+                      if (d.delta > 0)
+                        await adjustStock(
+                          d.supply._uuid,
+                          'salida',
+                          d.delta,
+                          `Lote ${row.id}`,
+                          StockReason.PRODUCCION_REGISTRADA,
+                        )
+                      else
+                        await adjustStock(
+                          d.supply._uuid,
+                          'entrada',
+                          -d.delta,
+                          `Corrección lote ${row.id}`,
+                          StockReason.AJUSTE_MANUAL,
+                        )
+                    } catch (adjErr) {
+                      showToast(
+                        `Error stock ${d.name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
+                        'error',
+                      )
+                    }
+                  }
+                }}
+              />
+            ) : (
+              <ModalShell
+                icon="trash-2"
+                tone="danger"
+                title="Eliminar lote"
+                sub="Esta acción no se puede deshacer."
+                onClose={() => setModal(null)}
+                className="md:max-w-[420px]"
+                footer={
+                  <>
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={15} />}
+                      onClick={() => setModal(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="danger"
+                      iconLeft={<Icon name="trash-2" size={15} />}
+                      onClick={async () => {
+                        try {
+                          await remove(modal.row._uuid)
+                          setModal(null)
+                          showToast(`Lote ${modal.row.id} eliminado`)
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : String(e), 'error')
+                        }
+                      }}
+                    >
+                      Eliminar
+                    </Button>
+                  </>
+                }
+              >
+                <p className="text-md">
+                  ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
+                  {modal.row.producto}, {fmtFecha(modal.row.fecha)})?
+                </p>
+              </ModalShell>
             )}
           </div>,
           document.body,

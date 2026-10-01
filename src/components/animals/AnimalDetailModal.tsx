@@ -3,20 +3,14 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { IconButton } from '@/components/ui/icon-button'
+import { toneChip } from '@/components/molecules/tones'
+import { HealthBadge } from '@/components/animals/HealthBadge'
 import type { Animal } from '@/features/animales/types'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchAllPages } from '@/services/auth'
-
-const TIPO_ICON: Record<Animal['tipo'], { icon: string; bg: string; color: string }> = {
-  Bovino: { icon: 'beef', bg: 'bg-warning-100', color: 'text-warning-foreground' },
-  Porcino: { icon: 'paw-print', bg: 'bg-pink-100', color: 'text-pink-700' },
-  Ovino: { icon: 'paw-print', bg: 'bg-sky-100', color: 'text-sky-700' },
-  Caprino: { icon: 'paw-print', bg: 'bg-stone-100', color: 'text-stone-700' },
-  Equino: { icon: 'paw-print', bg: 'bg-amber-100', color: 'text-amber-700' },
-  Avícola: { icon: 'bird', bg: 'bg-orange-100', color: 'text-orange-700' },
-  Otro: { icon: 'paw-print', bg: 'bg-muted', color: 'text-muted-foreground' },
-}
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -56,76 +50,24 @@ function fmtCOP(v?: number | null): string {
   return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
 }
 
-function HealthBadge({ value }: { value: Animal['salud'] }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap',
-        value === 'Saludable' && 'bg-success-100 text-success-foreground border-success-300',
-        value === 'Enfermo' && 'bg-warning-100 text-warning-foreground border-warning-300',
-        value === 'En tratamiento' && 'bg-orange-100 text-orange-700 border-orange-300',
-        value === 'Cuarentena' && 'bg-blue-100 text-blue-700 border-blue-300',
-        value === 'Fallecido' && 'bg-destructive-100 text-destructive-900 border-destructive-300',
-      )}
-    >
-      {value}
-    </span>
-  )
-}
-
-function Accordion({
-  title,
-  badge,
-  defaultOpen,
-  children,
+function InfoTile({
+  icon,
+  label,
+  value,
+  className,
 }: {
-  title: string
-  badge?: number
-  defaultOpen?: boolean
-  children: React.ReactNode
+  icon: string
+  label: string
+  value: React.ReactNode
+  className?: string
 }) {
-  const [open, setOpen] = useState(defaultOpen ?? false)
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-muted text-left hover:bg-border/60 transition-colors duration-[120ms] cursor-pointer"
-      >
-        <span className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-          {title}
-          {badge != null && (
-            <span className="text-xs font-medium text-muted-foreground">({badge})</span>
-          )}
-        </span>
-        <Icon
-          name="chevron-down"
-          size={15}
-          className={cn(
-            'text-muted-foreground transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="px-4 py-3 border-t border-border">{children}</div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex gap-2 text-sm py-1.5 border-b border-border last:border-0">
-      <span className="text-muted-foreground w-28 shrink-0">{label}</span>
-      <span className="text-foreground font-medium flex-1">{value}</span>
+    <div className={cn('flex flex-col gap-1.5 rounded-xl bg-background px-3.5 py-3', className)}>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon name={icon} size={14} />
+        {label}
+      </span>
+      <span className="text-md font-semibold text-foreground">{value}</span>
     </div>
   )
 }
@@ -136,25 +78,30 @@ function VaccineRow({ v }: { v: VacunaRecord }) {
   const urgent = !overdue && days < 5
   const warn = !overdue && days >= 5 && days < 15
   const daysLabel = overdue
-    ? `vencida hace ${Math.abs(days)} día${Math.abs(days) !== 1 ? 's' : ''}`
+    ? `Vencida hace ${Math.abs(days)} día${Math.abs(days) !== 1 ? 's' : ''}`
     : days === 0
-      ? 'hoy'
-      : `${days} día${days !== 1 ? 's' : ''}`
+      ? 'Hoy'
+      : `En ${days} día${days !== 1 ? 's' : ''}`
 
   return (
-    <div className="py-2 border-b border-border last:border-0">
-      <p className="text-sm font-medium text-foreground">
-        {v.vacuna}
-        <span className="text-muted-foreground font-normal"> · {fmtDateLong(v.aplicada)}</span>
-      </p>
-      <p
+    <div className="flex items-center gap-3 border-b border-muted px-3.5 py-3 last:border-0">
+      <span
         className={cn(
-          'text-xs mt-0.5',
-          overdue || urgent ? 'text-red-600' : warn ? 'text-amber-600' : 'text-green-700',
+          'flex size-[30px] shrink-0 items-center justify-center rounded-lg',
+          toneChip.primary,
         )}
       >
-        Próximo: {fmtDateLong(v.proxima)} ({daysLabel})
-      </p>
+        <Icon name="syringe" size={14} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-semibold text-foreground">{v.vacuna}</span>
+        <span className="text-xs text-muted-foreground">
+          Aplicada {fmtDateLong(v.aplicada)} · Próximo {fmtDateLong(v.proxima)}
+        </span>
+      </span>
+      <Badge tone={overdue || urgent ? 'error' : warn ? 'warning' : 'success'} dot={false}>
+        {daysLabel}
+      </Badge>
     </div>
   )
 }
@@ -206,136 +153,121 @@ export function AnimalDetailModal({
 
   if (!isOpen) return null
 
-  const tipoIcon = TIPO_ICON[animal.tipo] ?? TIPO_ICON.Otro
   const age = relativeAge(animal.nacimiento)
+  const alertVaccines = vaccines.filter((v) => daysUntil(v.proxima) <= 30)
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-primary-900/40"
-      onClick={onClose}
-    >
-      <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-2xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
+    <div className="fixed inset-0 z-50 bg-primary-900/40" onClick={onClose}>
+      <aside
+        className="fixed inset-x-0 top-[120px] bottom-0 flex animate-tc-fade-up flex-col overflow-hidden rounded-t-3xl bg-white shadow-xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:w-[440px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <span className="mt-2.5 h-1 w-10 shrink-0 self-center rounded-pill bg-border md:hidden" />
+
         {/* Header */}
-        <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={cn(
-                'w-10 h-10 rounded-lg flex items-center justify-center shrink-0',
-                tipoIcon.bg,
-              )}
-            >
-              <Icon name={tipoIcon.icon} size={20} strokeWidth={1.75} className={tipoIcon.color} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide font-mono">
-                {animal.id}
-              </p>
-              <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
-                {animal.nombre}
-              </h2>
-            </div>
+        <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-base font-bold text-white md:size-13">
+            {animal.nombre.slice(0, 2).toUpperCase()}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 className="m-0 truncate text-xl font-bold tracking-[-0.02em] text-foreground">
+              {animal.nombre}
+            </h2>
+            <span className="truncate font-mono text-xs text-muted-foreground">
+              {animal.id} · {animal.tipo} {animal.raza}
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
+          <IconButton
             aria-label="Cerrar"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer shrink-0"
+            onClick={onClose}
+            className="max-md:size-11 max-md:rounded-xl"
           >
             <Icon name="x" size={16} />
-          </button>
+          </IconButton>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 px-5 py-4 flex flex-col gap-3">
-          <Accordion title="Información Básica" defaultOpen>
-            <InfoRow label="Tipo" value={animal.tipo} />
-            <InfoRow label="Raza" value={animal.raza || '—'} />
-            <InfoRow label="Peso" value={animal.peso ? `${animal.peso} kg` : '—'} />
-            <InfoRow label="Salud" value={<HealthBadge value={animal.salud} />} />
-            <InfoRow label="Ubicación" value={animal.ubicacion || '—'} />
-            <InfoRow label="Precio adq." value={fmtCOP(animal.purchase_price)} />
-            <InfoRow
-              label="Notas"
-              value={
-                animal.note ? (
-                  <span className="whitespace-pre-wrap">{animal.note}</span>
-                ) : (
-                  <span className="text-muted-foreground italic font-normal">Sin notas</span>
-                )
-              }
-            />
-            <InfoRow
-              label="Fecha nac."
-              value={
-                animal.nacimiento ? (
-                  <span>
-                    {fmtDateLong(animal.nacimiento)}
-                    {age && (
-                      <span className="text-muted-foreground font-normal ml-1.5">({age})</span>
-                    )}
-                  </span>
-                ) : (
-                  '—'
-                )
-              }
-            />
-          </Accordion>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 md:gap-5 md:p-5">
+          <div className="self-start">
+            <HealthBadge value={animal.salud} />
+          </div>
 
-          {(() => {
-            const alertVaccines = vaccines.filter((v) => daysUntil(v.proxima) <= 30)
-            return (
-              <Accordion
-                title="Salud Animal"
-                badge={vacLoading ? undefined : alertVaccines.length || undefined}
-                defaultOpen
+          <div className="grid grid-cols-2 gap-2 md:gap-2.5">
+            <InfoTile icon="weight" label="Peso" value={animal.peso ? `${animal.peso} kg` : '—'} />
+            <InfoTile icon="cake" label="Edad" value={age || '—'} />
+            <InfoTile icon="map-pin" label="Ubicación" value={animal.ubicacion || '—'} />
+            <InfoTile icon="calendar" label="Nacimiento" value={fmtDateLong(animal.nacimiento)} />
+            <InfoTile
+              icon="wallet"
+              label="Precio adq."
+              value={fmtCOP(animal.purchase_price)}
+              className="col-span-2"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <span className="tc-eyebrow">
+              Historial sanitario
+              {!vacLoading && alertVaccines.length > 0 && ` (${alertVaccines.length})`}
+            </span>
+            {vacLoading && <p className="text-sm text-muted-foreground">Cargando vacunas…</p>}
+            {!vacLoading && vacError && (
+              <p className="text-sm text-destructive-900">Error al cargar: {vacError}</p>
+            )}
+            {!vacLoading && !vacError && alertVaccines.length === 0 && (
+              <p className="text-sm text-muted-foreground">Sin vacunas próximas o vencidas.</p>
+            )}
+            {!vacLoading && !vacError && alertVaccines.length > 0 && (
+              <div
+                className={cn(
+                  'flex flex-col rounded-xl border border-border',
+                  alertVaccines.length > 5 && 'max-h-[260px] overflow-y-auto',
+                )}
               >
-                {vacLoading && <p className="text-sm text-muted-foreground">Cargando vacunas…</p>}
-                {!vacLoading && vacError && (
-                  <p className="text-sm text-destructive">Error al cargar: {vacError}</p>
-                )}
-                {!vacLoading && !vacError && alertVaccines.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Sin vacunas próximas o vencidas.</p>
-                )}
-                {!vacLoading && !vacError && alertVaccines.length > 0 && (
-                  <div
-                    className={cn(alertVaccines.length > 5 && 'max-h-[260px] overflow-y-auto pr-1')}
-                  >
-                    {alertVaccines.map((v) => (
-                      <VaccineRow key={v._uuid} v={v} />
-                    ))}
-                  </div>
-                )}
-              </Accordion>
-            )
-          })()}
+                {alertVaccines.map((v) => (
+                  <VaccineRow key={v._uuid} v={v} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="tc-eyebrow">Nota</span>
+            <p className="m-0 rounded-xl bg-background px-3.5 py-3 text-sm leading-[1.55] text-foreground">
+              {animal.note ? (
+                <span className="whitespace-pre-wrap">{animal.note}</span>
+              ) : (
+                <span className="italic text-muted-foreground">Sin notas</span>
+              )}
+            </p>
+          </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-border bg-muted shrink-0 flex items-center justify-end gap-2.5">
-          {actions}
-          {onEdit && (
-            <Button
-              variant="secondary"
-              iconLeft={<Icon name="pencil" size={14} />}
-              onClick={() => onEdit(animal)}
-            >
-              Editar
-            </Button>
-          )}
-          {onDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
-              onClick={() => onDelete(animal._uuid)}
-            >
-              Eliminar
-            </Button>
-          )}
-        </div>
-      </div>
+        {(actions || onEdit || onDelete) && (
+          <div className="flex shrink-0 gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
+            {actions}
+            {onDelete && (
+              <Button
+                variant="danger"
+                iconLeft={<Icon name="trash-2" size={14} />}
+                onClick={() => onDelete(animal._uuid)}
+              >
+                Eliminar
+              </Button>
+            )}
+            {onEdit && (
+              <Button
+                variant="primary"
+                iconLeft={<Icon name="pencil" size={14} />}
+                onClick={() => onEdit(animal)}
+              >
+                Editar
+              </Button>
+            )}
+          </div>
+        )}
+      </aside>
     </div>,
     document.body,
   )
