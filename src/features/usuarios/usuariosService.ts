@@ -1,6 +1,7 @@
 import type { BackendUser, Usuario, UpdateMePayload } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { wasQueued } from '@/lib/pendingActions'
 
 const BASE = '/api/v1/auth/users'
 
@@ -42,6 +43,7 @@ export function fromBackend(b: BackendUser): Usuario {
     activo: b.is_active ?? true,
     ultimoAcceso: b.last_login ?? '',
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
+    pending: b._pending === true ? true : undefined,
   }
 }
 
@@ -82,6 +84,8 @@ export type InvitationResult = {
   /** False when the user was created but the email with the access link failed. */
   invitationSent: boolean
   detail: string
+  /** True when there was no connection: the invitation is saved and the email goes out when it syncs. */
+  queued: boolean
 }
 
 export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
@@ -106,6 +110,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
   return {
     user: fromBackend(data.user ?? data),
     email: data.email ?? u.correo,
+    queued: wasQueued(res),
     invitationSent,
     detail:
       typeof data.detail === 'string' && data.detail

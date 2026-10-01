@@ -142,7 +142,11 @@ describe('SummaryTab plan gating', () => {
   })
 
   it('shows the total patrimonio the backend computed, not a client-side sum', () => {
-    render(<SummaryTab summary={{ ...BASE_SUMMARY, patrimonio_estimado: 123_456 }} />)
+    render(
+      <SummaryTab
+        summary={{ ...BASE_SUMMARY, plan_level: 'profesional', patrimonio_estimado: 123_456 }}
+      />,
+    )
     expect(screen.getByText(/123\.456/)).toBeInTheDocument()
   })
 

@@ -4,7 +4,7 @@ import type { Animal, BackendAnimal } from '@/features/animales/types'
 import { fromBackend, toBackend } from '@/features/animales/animalesService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
-import { offlineMutation } from '@/lib/offlineMutation'
+import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { todayInBogota } from '@/lib/dates'
@@ -208,16 +208,21 @@ export function useAnimales() {
 
   const bulkDelete = async (uuids: string[]): Promise<BulkDeleteResult | undefined> => {
     if (isOnline) {
-      const res = await fetchWithAuth('/api/v1/animals/bulk-delete/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: uuids }),
-      })
-      // The server answered: a rejection is shown, never queued for /sync/.
-      if (!res.ok) await throwApiError(res)
-      const result: BulkDeleteResult = await res.json()
-      await db.animals.bulkDelete(uuids)
-      return result
+      try {
+        const res = await fetchWithAuth('/api/v1/animals/bulk-delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: uuids }),
+        })
+        // The server answered: a rejection is shown, never queued for /sync/.
+        if (!res.ok) await throwApiError(res)
+        const result: BulkDeleteResult = await res.json()
+        await db.animals.bulkDelete(uuids)
+        return result
+      } catch (e) {
+        // Only a connection that dropped falls through to the outbox.
+        if (!isNetworkError(e)) throw e
+      }
     }
     // Offline: queue the deletes for /sync/. No server response to report yet.
     const now = new Date().toISOString()

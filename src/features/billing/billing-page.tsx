@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
+import { ReferralCodeSection } from '@/components/billing/ReferralCodeSection'
 import { PaymentHistorySection } from '@/components/billing/PaymentHistorySection'
 import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
@@ -166,7 +167,9 @@ function OperationTypeSection({
 export function BillingPage() {
   const { data, loading, refetch, updateOperationType } = useBilling()
 
-  if (loading)
+  // A refetch with a status already on screen keeps the page (and the state of
+  // its sections, like a just-saved referral code) instead of blanking it.
+  if (loading && !data)
     return (
       <AppLayout activeNav="billing">
         <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
@@ -235,6 +238,8 @@ export function BillingPage() {
 
             {/* ── Payment Method ───────────────────────────────────────── */}
             <PaymentMethodSection status={data} onChange={refetch} />
+
+            <ReferralCodeSection status={data} onChange={refetch} />
 
             {/* ── Payment History ──────────────────────────────────────── */}
             <PaymentHistorySection />

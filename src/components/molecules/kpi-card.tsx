@@ -10,6 +10,8 @@ type KpiCardProps = {
   /** danger and warning also tint the card itself. */
   tone?: Tone
   onClick?: () => void
+  /** Extra content at the bottom of the card, such as a dropdown. Ignored when the card is a button. */
+  footer?: React.ReactNode
   className?: string
 }
 
@@ -34,6 +36,7 @@ export function KpiCard({
   icon,
   tone = 'primary',
   onClick,
+  footer,
   className,
 }: KpiCardProps) {
   const tinted = tone === 'danger' || tone === 'warning'
@@ -68,6 +71,7 @@ export function KpiCard({
           </span>
         )}
       </span>
+      {!onClick && footer}
     </Root>
   )
 }

@@ -1,3 +1,4 @@
+import { useDataSynced } from './useDataSynced'
 import { useState, useEffect, useCallback } from 'react'
 import type { FacilityPermission } from '@/features/facilities/types'
 import {
@@ -49,6 +50,9 @@ export function useFacilityPermissions(enabled = true) {
   useEffect(() => {
     fetchData()
   }, [fetchData])
+  useDataSynced(() => {
+    void fetchData()
+  })
 
   const grant = async (userId: string, facilityId: string) => {
     const created = await grantFacilityAccess(userId, facilityId)

@@ -1,3 +1,4 @@
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -24,11 +25,13 @@ import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
+import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
-import { allowsCollaboratorRole, userLimitForPlan } from '@/lib/plan'
+import { allowsCollaboratorRole, planLimitReached, resolvePlanLimit } from '@/lib/plan'
+import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
@@ -46,7 +49,14 @@ type ModalState =
   | { kind: 'rol'; row: Usuario }
   | { kind: 'delete'; row: Usuario }
   | { kind: 'deactivate'; row: Usuario }
-  | { kind: 'invited'; email: string; invitationSent: boolean; detail: string }
+  | {
+      kind: 'invited'
+      uuid: string
+      email: string
+      invitationSent: boolean
+      detail: string
+      queued: boolean
+    }
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = todayInBogota()
@@ -1254,23 +1264,53 @@ function ThSortable({
 // POST auth/users/ never returns a password: it emails the user a link to
 // create one (the same /reset-password flow as a recovery) and says whether
 // that email went out.
-function InvitationSent({
+export function InvitationSent({
   email,
   invitationSent,
   detail,
+  queued = false,
+  onRetry,
   onClose,
 }: {
   email: string
   invitationSent: boolean
   detail: string
+  /** The invitation was saved without a connection: the email goes out when it syncs. */
+  queued?: boolean
+  /** Sends the access link again; only offered when the first email failed. */
+  onRetry?: () => Promise<void>
   onClose: () => void
 }) {
+  const [sent, setSent] = useState(invitationSent)
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
+  const retry = async () => {
+    if (!onRetry) return
+    setRetrying(true)
+    setRetryError(null)
+    try {
+      await onRetry()
+      setSent(true)
+    } catch (e) {
+      setRetryError(e instanceof Error ? e.message : 'No se pudo enviar el correo.')
+    } finally {
+      setRetrying(false)
+    }
+  }
   return (
     <ModalFrame
-      icon={<Icon name={invitationSent ? 'mail-check' : 'triangle-alert'} size={20} />}
-      iconTone={invitationSent ? 'success' : 'warning'}
-      title={invitationSent ? 'Invitación enviada' : 'Usuario creado sin invitación'}
-      subtitle={email}
+      icon={
+        <Icon name={queued ? 'cloud-upload' : sent ? 'mail-check' : 'triangle-alert'} size={20} />
+      }
+      iconTone={sent ? (queued ? 'warning' : 'success') : 'warning'}
+      title={
+        queued
+          ? `Invitación guardada para ${email}`
+          : sent
+            ? `Invitación enviada a ${email}`
+            : 'No se pudo enviar la invitación'
+      }
+      subtitle={sent ? undefined : email}
       mobile="dialog"
       size="sm"
       dismissible={false}
@@ -1282,12 +1322,42 @@ function InvitationSent({
       }
     >
       <div className="space-y-4">
-        <p className="m-0 text-md text-foreground">{detail}</p>
-        <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
-          {invitationSent
-            ? 'El enlace vence en 1 hora. Si expira, usa "Restablecer contraseña" en el menú del usuario para enviar uno nuevo.'
-            : 'Usa "Restablecer contraseña" en el menú del usuario para reenviar el enlace de acceso.'}
-        </Notice>
+        <p className="m-0 text-md text-foreground">
+          {queued
+            ? detail
+            : sent
+              ? `Enviamos a ${email} un enlace para crear su contraseña.`
+              : detail}
+        </p>
+        {queued ? (
+          <Notice tone="info" icon={<Icon name="cloud-upload" size={14} className="shrink-0" />}>
+            Aparece como pendiente en la lista hasta que se sincronice.
+          </Notice>
+        ) : sent ? (
+          <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
+            El enlace vence en 7 días.
+          </Notice>
+        ) : (
+          <>
+            <Notice
+              tone="warning"
+              icon={<Icon name="triangle-alert" size={14} className="shrink-0" />}
+            >
+              El usuario quedó creado, pero el correo no salió. Puedes reintentar el envío ahora.
+            </Notice>
+            {retryError && <p className="m-0 text-sm text-destructive-900">{retryError}</p>}
+            {onRetry && (
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name="mail" size={15} />}
+                disabled={retrying}
+                onClick={retry}
+              >
+                {retrying ? 'Enviando…' : 'Reintentar envío'}
+              </Button>
+            )}
+          </>
+        )}
       </div>
     </ModalFrame>
   )
@@ -1301,6 +1371,8 @@ function UsuariosContent() {
   const planStatus = useTenantStatus()
   const noColaborador = !allowsCollaboratorRole(planStatus)
   const [blockModal, setBlockModal] = useState(false)
+  // `undefined`: closed. Otherwise the plan to upgrade to, `null` when there is none.
+  const [planLimit, setPlanLimit] = useState<{ nextPlan: string | null } | undefined>(undefined)
   const [pastDueModal, setPastDueModal] = useState(false)
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -1324,8 +1396,17 @@ function UsuariosContent() {
   } = useUsuarios()
   // Two independent rules that used to share one flag: how many users the plan
   // sells, and whether it sells the Colaborador role at all.
-  const userLimit = userLimitForPlan(planStatus)
-  const atUserLimit = userLimit !== null && data.length >= userLimit
+  // `limits.users` of /billing/status/ (cap, use, next plan), the same count the
+  // backend rejects on. A status saved before it existed falls back to the plan
+  // table and the rows on screen.
+  const userCap = resolvePlanLimit(
+    planStatus,
+    'users',
+    data.length,
+    !navigator.onLine || data.some((u) => u.pending),
+  )
+  const userLimit = userCap?.limit ?? null
+  const atUserLimit = userCap?.reached === true
   const [query, setQuery] = useState('')
   const [rolFilter, setRolFilter] = useState('all')
   const [estadoFilter, setEstado] = useState('all')
@@ -1533,7 +1614,7 @@ function UsuariosContent() {
             {userLimit !== null && (
               <span className="flex items-center gap-1.5 self-center text-xs text-muted-foreground max-md:w-full max-md:rounded-xl max-md:border max-md:border-border max-md:bg-white max-md:px-3.5 max-md:py-3">
                 <Icon name="users" size={14} />
-                {data.length} de {userLimit} usuarios del plan {planName}
+                {userCap?.used ?? data.length} de {userLimit} usuarios del plan {planName}
               </span>
             )}
             <Button
@@ -1550,17 +1631,17 @@ function UsuariosContent() {
                 size="md"
                 iconLeft={<Icon name="user-plus" size={15} className="max-md:size-5" />}
                 className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
-                onClick={() => !atUserLimit && guard(() => setModal({ kind: 'new' }))}
-                disabled={atUserLimit}
+                onClick={() =>
+                  guard(() =>
+                    atUserLimit
+                      ? setPlanLimit({ nextPlan: userCap?.next_plan ?? null })
+                      : setModal({ kind: 'new' }),
+                  )
+                }
               >
                 <span className="md:hidden">Invitar</span>
                 <span className="max-md:hidden">Invitar usuario</span>
               </Button>
-              {atUserLimit && (
-                <span className="pointer-events-none absolute right-0 bottom-full z-50 mb-1.5 rounded bg-foreground px-2 py-1 text-2xs leading-tight whitespace-nowrap text-background opacity-0 transition-opacity duration-150 group-hover/tip:opacity-100 max-md:hidden">
-                  Mejora tu plan para invitar más usuarios
-                </span>
-              )}
             </span>
           </>
         }
@@ -1662,7 +1743,10 @@ function UsuariosContent() {
                     <UserAvatar nombre={r.nombre} rol={r.rol} />
                     <div className="flex min-w-0 flex-col gap-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="m-0 text-base font-semibold text-foreground">{r.nombre}</p>
+                        <p className="m-0 text-base font-semibold text-foreground">
+                          {r.nombre}
+                          <DirtyIndicator isDirty={r.pending} />
+                        </p>
                         <RolePill value={r.rol} />
                       </div>
                       <p className="m-0 text-xs text-muted-foreground">
@@ -1815,7 +1899,10 @@ function UsuariosContent() {
                       <td className="px-5 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <UserAvatar nombre={r.nombre} rol={r.rol} />
-                          <span className="text-sm font-semibold text-foreground">{r.nombre}</span>
+                          <span className="text-sm font-semibold text-foreground">
+                            {r.nombre}
+                            <DirtyIndicator isDirty={r.pending} />
+                          </span>
                           {r._uuid === currentUuid && (
                             <span className="rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
                               Tú
@@ -1889,12 +1976,24 @@ function UsuariosContent() {
               const result = await invite(u)
               setModal({
                 kind: 'invited',
+                uuid: result.user._uuid,
                 email: result.email,
                 invitationSent: result.invitationSent,
                 detail: result.detail,
+                queued: result.queued,
               })
-              showToast(`${u.nombre} creado`)
+              showToast(result.queued ? `${u.nombre}: invitación guardada` : `${u.nombre} creado`)
             } catch (e) {
+              // 400 `plan_limit_reached`: the cap was hit between the status
+              // and the click (another admin invited first). Same modal as the
+              // button, with the `next_plan` the backend sent.
+              const limit = planLimitReached(e)
+              if (limit) {
+                setModal(null)
+                setPlanLimit({ nextPlan: limit.nextPlan })
+                window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
+                return
+              }
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
           }}
@@ -1941,6 +2040,8 @@ function UsuariosContent() {
           email={modal.email}
           invitationSent={modal.invitationSent}
           detail={modal.detail}
+          queued={modal.queued}
+          onRetry={() => sendResetPassword(modal.uuid)}
           onClose={() => setModal(null)}
         />
       )}
@@ -2051,6 +2152,14 @@ function UsuariosContent() {
         </ModalFrame>
       )}
 
+      {planLimit && planStatus && (
+        <PlanLimitModal
+          kind="users"
+          plan={planStatus.plan}
+          nextPlan={planLimit.nextPlan}
+          onClose={() => setPlanLimit(undefined)}
+        />
+      )}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
 

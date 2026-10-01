@@ -1,4 +1,6 @@
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { SectionCard } from '@/components/molecules/section-card'
+import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
@@ -9,6 +11,8 @@ import { db } from '@/lib/db'
 import { useLosses } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { FacilityField } from './FacilityField'
+import { CalcExplainer } from './CalcExplainer'
+import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
   ConfirmDialog,
@@ -159,14 +163,12 @@ function LossForm({
           />
         </Field>
         <Field id="loss-value" label="Valor estimado" required>
-          <input
+          <NumberValueInput
+            bare
             id="loss-value"
-            type="number"
-            min="0"
-            step="0.01"
             className={inputCls}
-            value={draft.estimatedValue || ''}
-            onChange={(e) => set('estimatedValue', Number(e.target.value))}
+            value={draft.estimatedValue || null}
+            onValueChange={(n) => set('estimatedValue', n ?? 0)}
           />
         </Field>
         <FacilityField
@@ -176,14 +178,12 @@ function LossForm({
           onChange={(v) => set('facility', v)}
         />
         <Field id="loss-quantity" label="Cantidad" optional>
-          <input
+          <NumberValueInput
+            bare
             id="loss-quantity"
-            type="number"
-            min="0"
-            step="0.01"
             className={inputCls}
-            value={draft.quantity ?? ''}
-            onChange={(e) => set('quantity', e.target.value === '' ? null : Number(e.target.value))}
+            value={draft.quantity}
+            onValueChange={(n) => set('quantity', n)}
           />
         </Field>
         <Field id="loss-animal" label="Animal" optional>
@@ -289,6 +289,10 @@ export function LossesTab() {
           )
         }
       >
+        <CalcExplainer
+          items={explainAll(['perdida-valor'], 'enterprise')}
+          className="border-b border-border px-5 py-2"
+        />
         {losses.length === 0 ? (
           <EmptyState icon="trending-down" message="Todavía no hay pérdidas registradas." />
         ) : (
@@ -309,7 +313,10 @@ export function LossesTab() {
                 {losses.map((l) => (
                   <tr key={l.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>{CAUSE_LABELS[l.cause] ?? l.cause}</td>
+                    <td className={cn(tdCls, 'font-medium')}>
+                      {CAUSE_LABELS[l.cause] ?? l.cause}
+                      <DirtyIndicator isDirty={l.pending} />
+                    </td>
                     <td
                       className={cn(
                         tdCls,

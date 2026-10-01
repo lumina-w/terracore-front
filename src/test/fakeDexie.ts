@@ -7,6 +7,16 @@
 
 type Row = Record<string, unknown>
 
+/** Tables tell the live queries of the tests when a row changed. */
+const listeners = new Set<() => void>()
+export function onFakeDbChange(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+const notify = () => listeners.forEach((fn) => fn())
+
 class FakeCollection {
   private readonly table: FakeTable
   private readonly match: (row: Row) => boolean
@@ -31,6 +41,7 @@ class FakeCollection {
   async delete() {
     const doomed = this.table.rows().filter(this.match)
     for (const row of doomed) this.table.store.delete(row[this.table.key])
+    notify()
     return doomed.length
   }
 }
@@ -57,6 +68,7 @@ export class FakeTable {
 
   async put(row: Row) {
     this.store.set(row[this.key], structuredClone(row))
+    notify()
     return row[this.key]
   }
 
@@ -64,6 +76,7 @@ export class FakeTable {
     const copy = structuredClone(row)
     if (this.autoIncrement && copy[this.key] === undefined) copy[this.key] = this.nextId++
     this.store.set(copy[this.key], copy)
+    notify()
     return copy[this.key]
   }
 
@@ -75,19 +88,23 @@ export class FakeTable {
     const row = this.store.get(id)
     if (!row) return 0
     this.store.set(id, { ...row, ...structuredClone(changes) })
+    notify()
     return 1
   }
 
   async delete(id: unknown) {
     this.store.delete(id)
+    notify()
   }
 
   async bulkDelete(ids: unknown[]) {
     for (const id of ids) this.store.delete(id)
+    notify()
   }
 
   async clear() {
     this.store.clear()
+    notify()
   }
 
   async count() {
@@ -116,9 +133,16 @@ export function createFakeDb() {
     tools: new FakeTable(),
     production_batches: new FakeTable(),
     vaccine_records: new FakeTable(),
+    crops: new FakeTable(),
+    facilities: new FakeTable(),
+    suppliers: new FakeTable(),
+    purchases: new FakeTable(),
+    losses: new FakeTable(),
+    pending_actions: new FakeTable('id', true),
     outbox: new FakeTable('id', true),
     sync_meta: new FakeTable(),
     sync_rejections: new FakeTable(),
+    api_cache: new FakeTable('key'),
     async transaction(_mode: string, _tables: unknown, fn: () => Promise<unknown>) {
       return fn()
     },
@@ -138,9 +162,16 @@ export function resetFakeDb(db: FakeDb) {
     db.tools,
     db.production_batches,
     db.vaccine_records,
+    db.crops,
+    db.facilities,
+    db.suppliers,
+    db.purchases,
+    db.losses,
+    db.pending_actions,
     db.outbox,
     db.sync_meta,
     db.sync_rejections,
+    db.api_cache,
   ]) {
     t.store.clear()
   }

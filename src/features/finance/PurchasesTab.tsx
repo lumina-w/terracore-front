@@ -1,4 +1,6 @@
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { SectionCard } from '@/components/molecules/section-card'
+import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
@@ -11,6 +13,8 @@ import { usePurchases, useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { FacilityField } from './FacilityField'
 import { purchaseItemsTotal } from './financeService'
+import { CalcExplainer } from './CalcExplainer'
+import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
   ConfirmDialog,
@@ -245,25 +249,21 @@ function PurchaseForm({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
                 <Field id={`item-qty-${index}`} label="Cantidad" required>
-                  <input
+                  <NumberValueInput
+                    bare
                     id={`item-qty-${index}`}
-                    type="number"
-                    min="0"
-                    step="0.01"
                     className={inputCls}
-                    value={item.quantity || ''}
-                    onChange={(e) => setItem(index, { quantity: Number(e.target.value) })}
+                    value={item.quantity || null}
+                    onValueChange={(n) => setItem(index, { quantity: n ?? 0 })}
                   />
                 </Field>
                 <Field id={`item-cost-${index}`} label="Costo unitario" required>
-                  <input
+                  <NumberValueInput
+                    bare
                     id={`item-cost-${index}`}
-                    type="number"
-                    min="0"
-                    step="0.01"
                     className={inputCls}
-                    value={item.unitCost || ''}
-                    onChange={(e) => setItem(index, { unitCost: Number(e.target.value) })}
+                    value={item.unitCost || null}
+                    onValueChange={(n) => setItem(index, { unitCost: n ?? 0 })}
                   />
                 </Field>
                 <div>
@@ -359,6 +359,10 @@ export function PurchasesTab() {
           )
         }
       >
+        <CalcExplainer
+          items={explainAll(['compra-total', 'compra-estado'], 'profesional')}
+          className="border-b border-border px-5 py-2"
+        />
         {purchases.length === 0 ? (
           <EmptyState
             icon="shopping-cart"
@@ -386,7 +390,10 @@ export function PurchasesTab() {
                 {purchases.map((p) => (
                   <tr key={p.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(p.date)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>{p.supplierName || '—'}</td>
+                    <td className={cn(tdCls, 'font-medium')}>
+                      {p.supplierName || '—'}
+                      <DirtyIndicator isDirty={p.pending} />
+                    </td>
                     <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '—'}</td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtNumber(p.items.length)}

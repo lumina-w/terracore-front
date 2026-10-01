@@ -1,6 +1,6 @@
-import { db } from './db'
+import { db, type SyncModelKey } from './db'
 
-type OutboxModel = 'animals' | 'supplies' | 'tools' | 'production_batches' | 'vaccine_records'
+type OutboxModel = SyncModelKey
 
 function definedOnly(payload: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined))

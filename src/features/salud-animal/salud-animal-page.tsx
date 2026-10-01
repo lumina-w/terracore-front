@@ -1,4 +1,6 @@
+import { syncAfterImport } from '@/lib/afterImport'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { NumberInput } from '@/components/ui/number-input'
 import { createPortal } from 'react-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -42,13 +44,13 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { TextAction } from '@/components/ui/text-action'
-import { logCsvActivity } from '@/services/csvActivity'
+import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
-import { fetchWithAuth } from '@/services/auth'
-import { syncAll } from '@/lib/sync'
 
 // ── Helpers (auth) ────────────────────────────────────────────────────────
 function getCurrentUserUuid(): string {
@@ -448,7 +450,6 @@ function HistorialTab({
   canWrite,
   canDelete,
   canImportCsv,
-  canExportCsv,
   canExport,
   exportBlockedBy,
   isBlocked,
@@ -467,7 +468,6 @@ function HistorialTab({
   canWrite?: boolean
   canDelete?: boolean
   canImportCsv?: boolean
-  canExportCsv?: boolean
   canExport?: boolean
   exportBlockedBy?: 'role' | 'plan' | null
   isBlocked?: boolean
@@ -540,57 +540,41 @@ function HistorialTab({
           >
             <span className="hidden sm:inline">Limpiar</span>
           </Button>
-          {canImportCsv && onImportCsv && (
-            <Button
-              variant="secondary"
-              size="md"
-              iconLeft={<Icon name="upload" size={15} />}
-              onClick={onImportCsv}
-            >
-              <span className="hidden sm:inline">Importar CSV</span>
-            </Button>
-          )}
-          {canExportCsv && (
-            <Button
-              variant="secondary"
-              size="md"
-              iconLeft={<Icon name="download" size={15} />}
-              disabled={filtered.length === 0 || exportBusy}
-              onClick={async () => {
-                if (isBlocked) {
-                  onBlocked?.()
-                  return
-                }
-                if (isReadOnly) {
-                  onPastDue?.()
-                  return
-                }
-                if (!canExport) {
-                  onToast?.(exportBlockedMessage(exportBlockedBy ?? null), 'error')
-                  return
-                }
-                // Same request/check/consume flow for every role, admin
-                // included: skipping it for admins meant an admin's export
-                // never touched the backend at all (audit 2.13 follow-up).
-                setExportBusy(true)
-                const { approved, id } = await checkExportApproval('salud')
-                setExportBusy(false)
-                if (!approved) {
-                  setShowExportReq(true)
-                  return
-                }
-                vacTriggerDownload(
-                  `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
-                  vacunasToCSV(filtered, animals, vets),
-                )
-                onToast?.(`Exportadas ${filtered.length} filas a CSV`)
-                logCsvActivity('exportacion', 'salud', filtered.length)
-                if (id) consumeExportApproval(id)
-              }}
-            >
-              <span className="hidden sm:inline">Exportar CSV</span>
-            </Button>
-          )}
+          {canImportCsv && onImportCsv && <ImportButton onClick={onImportCsv} />}
+          <ExportButton
+            disabled={filtered.length === 0 || exportBusy}
+            onClick={async () => {
+              if (isBlocked) {
+                onBlocked?.()
+                return
+              }
+              if (isReadOnly) {
+                onPastDue?.()
+                return
+              }
+              if (!canExport) {
+                onToast?.(exportBlockedMessage(exportBlockedBy ?? null), 'error')
+                return
+              }
+              // Same request/check/consume flow for every role, admin
+              // included: skipping it for admins meant an admin's export
+              // never touched the backend at all (audit 2.13 follow-up).
+              setExportBusy(true)
+              const { approved, id } = await checkExportApproval('salud')
+              setExportBusy(false)
+              if (!approved) {
+                setShowExportReq(true)
+                return
+              }
+              vacTriggerDownload(
+                `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
+                vacunasToCSV(filtered, animals, vets),
+              )
+              onToast?.(`Exportadas ${filtered.length} filas a CSV`)
+              logCsvActivity('exportacion', 'salud', filtered.length)
+              if (id) consumeExportApproval(id)
+            }}
+          />
         </div>
       </div>
 
@@ -961,20 +945,20 @@ function FilterPopover({
       <div className={baseBox}>
         <p className={ttl}>Rango</p>
         <div className="flex flex-col gap-1.5">
-          <input
-            type="text"
-            inputMode="numeric"
+          <NumberInput
+            bare
+            decimals={0}
             placeholder="Mín"
-            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={(e) => onChange({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            value={v.min}
+            onValueChange={(nv) => onChange({ ...v, min: nv })}
             className={inputPopCls}
           />
-          <input
-            type="text"
-            inputMode="numeric"
+          <NumberInput
+            bare
+            decimals={0}
             placeholder="Máx"
-            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={(e) => onChange({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            value={v.max}
+            onValueChange={(nv) => onChange({ ...v, max: nv })}
             className={inputPopCls}
           />
         </div>
@@ -2319,16 +2303,15 @@ function VacunaForm({
           const fDosis = row(
             'Dosis',
             <div className="flex gap-2">
-              <input
+              <NumberInput
+                bare
                 className={cn(
                   fldCls,
                   stockExceeded &&
                     'border-destructive-500 focus:border-destructive-500 focus:ring-destructive-200',
                 )}
-                type="text"
-                inputMode="decimal"
                 value={d.dosis}
-                onChange={(e) => set('dosis', e.target.value)}
+                onValueChange={(nv) => set('dosis', nv)}
                 style={{ flex: 1 }}
               />
               <div className="w-24 shrink-0">
@@ -2408,17 +2391,16 @@ function VacunaForm({
             initial
               ? 'Cantidad descontada'
               : `Cantidad a descontar${d.supply_used && !d.quantity_used ? ' *' : ''}`,
-            <input
+            <NumberInput
+              bare
               className={cn(
                 fldCls,
                 (!d.supply_used || !!initial) && 'opacity-50 cursor-not-allowed',
               )}
-              type="text"
-              inputMode="decimal"
               placeholder={initial ? '—' : 'Ej. 5'}
               disabled={!d.supply_used || !!initial}
               value={d.quantity_used}
-              onChange={(e) => set('quantity_used', e.target.value)}
+              onValueChange={(nv) => set('quantity_used', nv)}
             />,
           )
 
@@ -2784,7 +2766,7 @@ function ImportVacunasCSVModal({
       <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-3 md:px-6 shrink-0">
         <div className="flex items-start gap-3.5">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
-            <Icon name="upload" size={20} />
+            <Icon name="arrow-down" size={20} />
           </span>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-bold text-foreground tracking-tight">
@@ -2939,7 +2921,7 @@ function ImportVacunasCSVModal({
                 : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
             )}
           >
-            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
             <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
@@ -3109,7 +3091,7 @@ function ImportVacunasCSVModal({
         {stage === 'preview' && parsed && parsed.valid.length > 0 && !backendErrors && (
           <Button
             variant="primary"
-            iconLeft={<Icon name="upload" size={16} />}
+            iconLeft={<Icon name="arrow-down" size={16} />}
             disabled={importing}
             onClick={handleImport}
           >
@@ -3126,7 +3108,7 @@ function ImportVacunasCSVModal({
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3215,7 +3197,7 @@ function SaludContent() {
       <div className="flex flex-col gap-4">
         <Segmented
           value={tab}
-          onValueChange={(v) => setTab(v as Tab)}
+          onValueChange={(nv) => setTab(nv as Tab)}
           ariaLabel="Secciones de salud animal"
           className="w-full md:w-fit"
         >
@@ -3262,7 +3244,6 @@ function SaludContent() {
               canWrite={canWrite}
               canDelete={canDelete}
               canImportCsv={canImport && canImportCsv}
-              canExportCsv={canExportCsv}
               canExport={canExport}
               exportBlockedBy={exportBlockedBy}
               isBlocked={isBlocked}
@@ -3305,12 +3286,12 @@ function SaludContent() {
                   // The record has to reach Dexie before it shows anywhere:
                   // Salud Animal reads from the local table, not from this
                   // response, and the periodic sync could be up to 60s away.
-                  await syncAll(fetchWithAuth)
+                  await syncAfterImport()
                   await refetch()
                   showToast(
                     `${result.created} ${result.created === 1 ? 'registro importado' : 'registros importados'}`,
                   )
-                  logCsvActivity('importacion', 'salud', result.created)
+                  logCsvImport('salud', result)
                   return result
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : 'Error al importar', 'error')

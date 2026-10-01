@@ -24,15 +24,15 @@ vi.mock('@/context/facility-context', () => ({
 const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
-vi.mock('@/features/cultivos/cultivosService', () => ({ getCrops: vi.fn() }))
 vi.mock('@/lib/outbox', () => ({ addToOutbox: vi.fn() }))
 
 const rows = vi.hoisted(() => ({
   supplies: [] as Record<string, unknown>[],
   batches: [] as Record<string, unknown>[],
+  crops: [] as Record<string, unknown>[],
 }))
 vi.mock('@/lib/db', () => {
-  const table = (key: 'supplies' | 'batches') => ({
+  const table = (key: 'supplies' | 'batches' | 'crops') => ({
     filter: (fn: (r: Record<string, unknown>) => boolean) => ({
       toArray: async () => rows[key].filter(fn),
     }),
@@ -42,11 +42,16 @@ vi.mock('@/lib/db', () => {
     delete: vi.fn(),
     bulkDelete: vi.fn(),
   })
-  return { db: { supplies: table('supplies'), production_batches: table('batches') } }
+  return {
+    db: {
+      supplies: table('supplies'),
+      production_batches: table('batches'),
+      crops: table('crops'),
+    },
+  }
 })
 
 import { fetchWithAuth } from '@/services/auth'
-import { getCrops } from '@/features/cultivos/cultivosService'
 import { addToOutbox } from '@/lib/outbox'
 import { db } from '@/lib/db'
 import { useProduccion } from '@/hooks/useProduccion'
@@ -96,12 +101,12 @@ function supply(id: string, facilityId: string | null, name = 'Concentrado') {
 beforeEach(() => {
   vi.mocked(fetchWithAuth).mockReset()
   vi.mocked(addToOutbox).mockReset()
-  vi.mocked(getCrops).mockReset().mockResolvedValue([])
   vi.mocked(db.supplies.update).mockReset()
   facility.id = null
   online.value = true
   rows.supplies = []
   rows.batches = []
+  rows.crops = []
 })
 
 describe('update', () => {
@@ -203,14 +208,16 @@ describe('supplies and crops offered to a batch', () => {
     await waitFor(() => expect(result.current.insumos).toHaveLength(2))
   })
 
-  it('reads the crops of the facility on screen', async () => {
+  it('reads the crops of the facility on screen from Dexie', async () => {
     facility.id = 'f-a'
-    vi.mocked(getCrops).mockResolvedValue([
-      { id: 'c-1', code: 'CAC-01' } as unknown as Awaited<ReturnType<typeof getCrops>>[number],
-    ])
+    rows.crops = [
+      { id: 'c-1', code: 'CAC-01', facility: 'f-a', deleted_at: null },
+      { id: 'c-2', code: 'MAI-01', facility: 'f-b', deleted_at: null },
+      { id: 'c-3', code: 'OLD', facility: 'f-a', deleted_at: '2026-01-01T00:00:00Z' },
+    ]
     const { result } = renderHook(() => useProduccion())
 
     await waitFor(() => expect(result.current.crops).toHaveLength(1))
-    expect(getCrops).toHaveBeenCalledWith('f-a')
+    expect(result.current.crops[0].code).toBe('CAC-01')
   })
 })

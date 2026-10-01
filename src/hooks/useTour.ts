@@ -1,13 +1,14 @@
 import { useCallback, useRef } from 'react'
 import introJs from 'intro.js'
-import { MOBILE_BREAKPOINT, tourService } from '@/services/tourService'
+import { isDesktopViewport, tourService } from '@/services/tourService'
+import { TOUR_MENU_EVENT } from '@/components/layout/MobileNav'
 
-/** Matches the sidebar's `duration-200` slide, plus a margin before measuring. */
-const DRAWER_TRANSITION_MS = 260
+/** Matches the "Más" sheet's `duration-200` slide, plus a margin before measuring. */
+const SHEET_TRANSITION_MS = 260
 
-/** Asks AppLayout to open or close the mobile drawer. */
-function setDrawer(open: boolean) {
-  window.dispatchEvent(new CustomEvent('tc:tour-sidebar', { detail: { open } }))
+/** Asks the bottom menu to open or close its "Más" sheet. */
+function setSheet(open: boolean) {
+  window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: { open } }))
 }
 
 export function useTour() {
@@ -16,9 +17,9 @@ export function useTour() {
   const startTour = useCallback((force = false) => {
     if (!force && tourService.hasSeenTour()) return
 
-    const isMobile = window.innerWidth < MOBILE_BREAKPOINT
+    const isDesktop = isDesktopViewport()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const steps = tourService.resolveSteps(isMobile) as any[]
+    const steps = tourService.resolveSteps(isDesktop) as any[]
 
     const instance = introJs()
     instanceRef.current = instance
@@ -52,25 +53,26 @@ export function useTour() {
       }
     }
 
-    // On mobile the sidebar is an off-screen drawer: open it for the steps
-    // that point inside it and close it for the rest (menu button, offline
-    // indicator), waiting for the slide so the tooltip lands on the target.
-    let drawerOpen = false
-    if (isMobile) {
+    // Desktop points at the sidebar, which is always on screen. On mobile the
+    // modules that do not fit in the bottom bar live in the "Más" sheet: open it
+    // for the steps that point inside it and close it for the rest, waiting for
+    // the slide so the tooltip lands on the target.
+    let sheetOpen = false
+    if (!isDesktop) {
       instance.onbeforechange(async (target) => {
-        const wantOpen = !!target?.closest?.('aside')
-        if (wantOpen !== drawerOpen) {
-          drawerOpen = wantOpen
-          setDrawer(wantOpen)
-          await new Promise((resolve) => setTimeout(resolve, DRAWER_TRANSITION_MS))
+        const wantOpen = !!target?.closest?.('[data-nav-sheet]')
+        if (wantOpen !== sheetOpen) {
+          sheetOpen = wantOpen
+          setSheet(wantOpen)
+          await new Promise((resolve) => setTimeout(resolve, SHEET_TRANSITION_MS))
         }
         return true
       })
     }
 
     const finish = () => {
-      if (drawerOpen) setDrawer(false)
-      drawerOpen = false
+      if (sheetOpen) setSheet(false)
+      sheetOpen = false
       tourService.markTourSeen()
     }
 

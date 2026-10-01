@@ -5,6 +5,7 @@ import {
   fetchWithAuth,
   resetPassword,
   saveTokens,
+  setReferralCodeWithToken,
 } from '@/services/auth'
 
 // The backend rotates the refresh token and blacklists the one it received
@@ -265,6 +266,32 @@ describe('auth service error messages', () => {
 
     await expect(activateLicenseWithToken('pending-access', 'NOPE')).rejects.toThrow(
       'Código inválido o ya utilizado.',
+    )
+  })
+
+  it('saves the referral code with the token it is given', async () => {
+    mockFetch(() => json(200, { detail: 'Código de referido guardado.', referral_code: 'DANI' }))
+
+    await setReferralCodeWithToken('pending-access', 'DANI')
+
+    const url = fetchMock.mock.calls[0][0]
+    const init = callInit()
+    expect(String(url)).toMatch(/\/billing\/referral\/$/)
+    expect(init.method).toBe('POST')
+    expect(bearer(init)).toBe('Bearer pending-access')
+    expect(JSON.parse(init.body)).toEqual({ referral_code: 'DANI' })
+  })
+
+  it('reports why a referral code was refused', async () => {
+    mockFetch(() =>
+      json(400, {
+        detail: 'Código de referido inválido.',
+        errors: { referral_code: ['Código de referido inválido.'] },
+      }),
+    )
+
+    await expect(setReferralCodeWithToken('pending-access', 'NOPE')).rejects.toThrow(
+      'Código de referido inválido.',
     )
   })
 })

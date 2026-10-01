@@ -239,7 +239,7 @@ export default function App() {
                   />
                   {/* No PlanRoute here: Sedes has no plan gate on the backend
                       (Semilla is entitled to 1 facility, not zero). See
-                      FACILITY_LIMIT in lib/plan.ts for the actual per-plan cap,
+                      `limits.facilities` of /billing/status/ for the actual per-plan cap,
                       enforced on the "Nueva sede" button, not on the route.
                       No AdminRoute either, and not because it was forgotten: the
                       sidebar hides Sedes, Finanzas and Suscripción from a non-admin,

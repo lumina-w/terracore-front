@@ -1,14 +1,13 @@
-import { useMemo, useCallback, useEffect, useState } from 'react'
+import { useMemo, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { LoteProd, BackendBatch, SupplyDiscount } from '@/features/produccion/types'
 import { fromBackend, toBackend } from '@/features/produccion/produccionService'
 import { fromBackend as supplyFromBackend } from '@/features/insumos/insumosService'
 import type { BackendSupply, Insumo } from '@/features/insumos/types'
-import { getCrops } from '@/features/cultivos/cultivosService'
-import type { Crop } from '@/features/cultivos/types'
+import { useCropOptions } from './useCultivos'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
-import { offlineMutation } from '@/lib/offlineMutation'
+import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
@@ -60,24 +59,8 @@ export function useProduccion() {
     [rawSupplies, facilityId],
   )
 
-  // Crops are not in Dexie (see cultivosService), so they come from the API,
-  // scoped with `?facility=` the same way the Cultivos page asks for them.
-  const [crops, setCrops] = useState<Crop[]>([])
-  useEffect(() => {
-    if (!isOnline) return
-    let cancelled = false
-    getCrops(facilityId)
-      .then((rows) => {
-        if (!cancelled) setCrops(rows)
-      })
-      .catch(() => {
-        // Linking a crop is optional: without the list the picker stays empty.
-        if (!cancelled) setCrops([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [facilityId, isOnline])
+  // The crops a batch can point at, from Dexie like everything else here.
+  const crops = useCropOptions()
 
   const loading = rawBatches === undefined
 
@@ -157,15 +140,20 @@ export function useProduccion() {
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
-      const res = await fetchWithAuth('/api/v1/production/batches/bulk-delete/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: uuids }),
-      })
-      // The server answered: a rejection is shown, never queued for /sync/.
-      if (!res.ok) await throwApiError(res)
-      await db.production_batches.bulkDelete(uuids)
-      return
+      try {
+        const res = await fetchWithAuth('/api/v1/production/batches/bulk-delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: uuids }),
+        })
+        // The server answered: a rejection is shown, never queued for /sync/.
+        if (!res.ok) await throwApiError(res)
+        await db.production_batches.bulkDelete(uuids)
+        return
+      } catch (e) {
+        // Only a connection that dropped falls through to the outbox.
+        if (!isNetworkError(e)) throw e
+      }
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {

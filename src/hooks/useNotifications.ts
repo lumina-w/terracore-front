@@ -1,6 +1,8 @@
+import { useDataSynced } from './useDataSynced'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { useActivityRefresh } from './useActivityRefresh'
 
 export type AppNotification = {
   id: string
@@ -87,6 +89,11 @@ export function useNotifications() {
       if (intervalRef.current) clearInterval(intervalRef.current)
     }
   }, [fetch_])
+
+  // Your own actions arrive as (already read) entries too: load them after you
+  // act, when the connection returns and when the tab comes back.
+  useActivityRefresh(fetch_)
+  useDataSynced(fetch_)
 
   return { notifications, unreadCount, refetch: fetch_, markRead, deleteNotification }
 }

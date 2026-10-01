@@ -1,6 +1,8 @@
 import type { LoteProd, SupplyItem } from './types'
 import type { Usuario } from '@/features/usuarios/types'
 import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
+import { isInCategoryGroup, type BackendBatch, type CategoryGroup } from './types'
+import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
 import { DECIMAL_LIMITS, parseDecimalInput } from './numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 
@@ -50,6 +52,67 @@ export const IMPORT_TEMPLATE_ROW = [
   'Ordeño matutino',
   '',
 ]
+
+/** Example rows of the livestock side (what an animal operation produces). */
+const LIVESTOCK_EXAMPLE_ROW = IMPORT_TEMPLATE_ROW
+
+/** Example rows of the crop side (what a crop operation produces). */
+const CROP_EXAMPLE_ROW = [
+  '2026-05-03',
+  'Café',
+  '350',
+  'kg',
+  'Fertilizante 50 kg',
+  'ana@finca.co',
+  '6',
+  'Cosecha del lote norte',
+  '',
+]
+
+/** Product types (backend values) that the CSV of an operation type accepts. */
+export function productTypesForOperation(
+  operationType: OperationType | null | undefined,
+): BackendBatch['product_type'][] {
+  const groups: CategoryGroup[] = []
+  if (showsAnimals(operationType)) groups.push('ganaderia')
+  if (showsCrops(operationType)) groups.push('cultivos')
+  return (Object.keys(PRODUCT_TYPE_LABELS) as BackendBatch['product_type'][]).filter((t) =>
+    groups.some((g) => isInCategoryGroup(t, g)),
+  )
+}
+
+/**
+ * Product labels the CSV spec lists for the tenant's operation type: livestock
+ * only for `ganadera`, crops only for `agricola`, both for `mixta` (or while
+ * the status is still unknown).
+ */
+export function productLabelsForOperation(
+  operationType: OperationType | null | undefined,
+): string[] {
+  return productTypesForOperation(operationType).map((t) => PRODUCT_TYPE_LABELS[t])
+}
+
+/** Example rows for the template and the spec, by operation type. */
+export function exampleRowsForOperation(
+  operationType: OperationType | null | undefined,
+): string[][] {
+  const rows: string[][] = []
+  if (showsAnimals(operationType)) rows.push(LIVESTOCK_EXAMPLE_ROW)
+  if (showsCrops(operationType)) rows.push(CROP_EXAMPLE_ROW)
+  return rows
+}
+
+/** Concrete examples for the Producto and Unidad rows of the spec. */
+export function productExampleFor(operationType: OperationType | null | undefined): string {
+  return exampleRowsForOperation(operationType)
+    .map((r) => r[1])
+    .join(' / ')
+}
+
+export function templateForOperation(operationType: OperationType | null | undefined): string {
+  const line = (r: string[]) => r.map((v) => (/[,"]/.test(v) ? `"${v}"` : v)).join(',')
+  return [IMPORT_HEADERS.join(','), ...exampleRowsForOperation(operationType).map(line)].join('\n')
+}
 
 export function formatSupplies(supplies: SupplyItem[]): string {
   if (!supplies || supplies.length === 0) return '—'

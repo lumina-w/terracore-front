@@ -3,6 +3,7 @@
 // Mastercard aprobada: 5254 1336 0524 1069
 // Visa declinada:      4111 1111 1111 1111
 // CVV: cualquier 3 dígitos · Vencimiento: cualquier fecha futura
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -37,6 +38,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
   const [expiry, setExpiry] = useState('')
   const [cvv, setCvv] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
   const [loadingStep, setLoadingStep] = useState<'wompi' | 'backend' | null>(null)
 
   function validate(): string | null {
@@ -55,6 +57,8 @@ export function CardForm({ onSuccess, onCancel }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    // Wompi needs the network: without it the notice opens instead of an error.
+    if (blockedOffline()) return
     const validationError = validate()
     if (validationError) {
       setError(validationError)
@@ -192,6 +196,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
               : 'Guardar tarjeta'}
         </Button>
       </div>
+      {connectionModal}
     </form>
   )
 }

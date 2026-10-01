@@ -302,6 +302,18 @@ select {
   scrollbar-color: var(--color-primary) transparent;
 }
 
+/* Room for the bottom menu (MobileNav) under <main>. Tailwind drops the `+` of a
+   calc() arbitrary value, so it lives here. From `lg` the sidebar replaces the
+   bottom menu and there is no gap. */
+.tc-main-pad {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .tc-main-pad {
+    padding-bottom: 0;
+  }
+}
+
 /* Sidebar — scrollbar en blanco suave sobre fondo oscuro */
 aside ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);

@@ -7,6 +7,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
 import { Badge } from '@/components/ui/badge'
@@ -33,8 +34,11 @@ import {
 } from '@/features/animales/animalesService'
 import { fetchAllPages } from '@/services/auth'
 import type { BackendAnimal } from '@/features/animales/types'
-import { logCsvActivity } from '@/services/csvActivity'
+import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { ImportResult, ImportValidationError } from '@/features/animales/animalesService'
 import { useAnimales } from '@/hooks/useAnimales'
@@ -876,21 +880,19 @@ function FilterPopover({
       <>
         <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <Input
+          <NumberInput
             className="h-8 py-1 text-sm"
-            type="text"
-            inputMode="numeric"
+            decimals={0}
             placeholder="Mín"
-            value={v.min !== '' ? Number(v.min).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, min: e.target.value.replace(/\D/g, '') })}
+            value={v.min}
+            onValueChange={(min) => setPending({ ...v, min })}
           />
-          <Input
+          <NumberInput
             className="h-8 py-1 text-sm"
-            type="text"
-            inputMode="numeric"
+            decimals={0}
             placeholder="Máx"
-            value={v.max !== '' ? Number(v.max).toLocaleString('es-CO') : ''}
-            onChange={(e) => setPending({ ...v, max: e.target.value.replace(/\D/g, '') })}
+            value={v.max}
+            onValueChange={(max) => setPending({ ...v, max })}
           />
         </div>
       </>
@@ -1267,15 +1269,13 @@ function AnimalForm({
         {field(
           'animal-peso',
           'Peso',
-          <Input
+          <NumberInput
             id="animal-peso"
             className={INPUT_MOBILE}
-            type="text"
-            inputMode="numeric"
             placeholder="120"
             suffix="kg"
-            value={d.peso !== '' ? Number(d.peso).toLocaleString('es-CO') : ''}
-            onChange={(e) => set('peso', e.target.value.replace(/\D/g, ''))}
+            value={d.peso}
+            onValueChange={(v) => set('peso', v)}
           />,
           true,
         )}
@@ -1316,15 +1316,13 @@ function AnimalForm({
         {field(
           'animal-precio',
           'Precio de adquisición (COP)',
-          <Input
+          <NumberInput
             id="animal-precio"
             className={INPUT_MOBILE}
-            type="text"
-            inputMode="numeric"
             prefix="$"
             placeholder="Ej. 2.500.000"
-            value={d.purchase_price ? Number(d.purchase_price).toLocaleString('es-CO') : ''}
-            onChange={(e) => set('purchase_price', e.target.value.replace(/\D/g, ''))}
+            value={d.purchase_price}
+            onValueChange={(v) => set('purchase_price', v)}
           />,
           true,
         )}
@@ -1672,7 +1670,7 @@ function ImportCSVModal({
 
   return (
     <ModalShell
-      icon="upload"
+      icon="arrow-down"
       size="xl"
       fullScreen
       title="Importar animales desde CSV"
@@ -1712,7 +1710,7 @@ function ImportCSVModal({
           {stage === 'done' && (
             <Button
               variant="secondary"
-              iconLeft={<Icon name="upload" size={16} />}
+              iconLeft={<Icon name="arrow-down" size={16} />}
               onClick={handleImportMore}
             >
               Importar más
@@ -1724,7 +1722,7 @@ function ImportCSVModal({
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="upload" size={16} />}
+              iconLeft={<Icon name="arrow-down" size={16} />}
               disabled={!!backendErrors || importing}
               title={backendErrors ? 'Corrige los errores para continuar' : undefined}
               onClick={handleImport}
@@ -1933,7 +1931,7 @@ function ImportCSVModal({
               toneChip.primary,
             )}
           >
-            <Icon name="upload" size={22} />
+            <Icon name="arrow-down" size={22} />
           </span>
           <p className="font-semibold text-md mb-0.5">Arrastra tu CSV aquí</p>
           <p className="text-sm text-muted-foreground">
@@ -2268,7 +2266,7 @@ const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarenten
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
   const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -2577,26 +2575,16 @@ function AnimalesContent() {
           <div className="flex flex-wrap items-center gap-2 max-md:w-full">
             <ScopeBadge className="max-md:mr-auto" />
             {canImport && canImportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="upload" size={16} />}
+              <ImportButton
                 className="max-md:flex-1"
                 onClick={() => guard(() => setModal({ kind: 'import' }))}
-              >
-                Importar CSV
-              </Button>
+              />
             )}
-            {canExportCsv && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="download" size={16} />}
-                className="max-md:flex-1"
-                disabled={total === 0 || exportBusy}
-                onClick={onExportClick}
-              >
-                Exportar CSV
-              </Button>
-            )}
+            <ExportButton
+              className="max-md:flex-1"
+              disabled={total === 0 || exportBusy}
+              onClick={onExportClick}
+            />
             {canWrite && (
               <Button
                 variant="primary"
@@ -3094,12 +3082,13 @@ function AnimalesContent() {
                     const result = await importAnimales(stamped)
                     if (result.status === 'VALIDATION_FAILED') return result
                     setModal(null)
+                    await syncAfterImport()
                     refetch()
                     setRefreshTrigger((n) => n + 1)
                     showToast(
                       `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
                     )
-                    logCsvActivity('importacion', 'animales', result.created)
+                    logCsvImport('animales', result)
                     return result
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : 'Error al importar', 'error')

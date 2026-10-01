@@ -2,13 +2,13 @@
 
 ## Stack
 
-| Herramienta | Versión | Rol |
-|-------------|---------|-----|
-| Vitest | 4.x | Test runner (compatible con Vite) |
-| jsdom | 29.x | Entorno DOM para tests de componentes |
-| @testing-library/react | 16.x | Renderizado y queries de componentes |
-| @testing-library/jest-dom | 6.x | Matchers adicionales (`toBeInTheDocument`, etc.) |
-| @vitest/coverage-v8 | 4.x | Cobertura de código (proveedor V8) |
+| Herramienta               | Versión | Rol                                              |
+| ------------------------- | ------- | ------------------------------------------------ |
+| Vitest                    | 4.x     | Test runner (compatible con Vite)                |
+| jsdom                     | 29.x    | Entorno DOM para tests de componentes            |
+| @testing-library/react    | 16.x    | Renderizado y queries de componentes             |
+| @testing-library/jest-dom | 6.x     | Matchers adicionales (`toBeInTheDocument`, etc.) |
+| @vitest/coverage-v8       | 4.x     | Cobertura de código (proveedor V8)               |
 
 Configurado en `vite.config.ts` (campo `test`):
 
@@ -36,23 +36,26 @@ npm run test:coverage   # Genera reporte de cobertura en coverage/
 
 Los tests viven en `src/test/`:
 
-| Archivo | Qué prueba |
-|---------|-----------|
-| `facilitiesPage.test.tsx` | Páginas de sedes y de permisos por sede |
-| `facilitiesService.test.ts` | Servicio de sedes y límite de sedes por plan |
-| `facilityScope.test.tsx` | `withFacility`, `scopedToFacility`, selector y badge de sede |
-| `finance.test.tsx` | Tabs de finanzas por plan y mapeo del backend |
-| `importValidation.test.tsx` | Validación de imports de módulos |
-| `location.test.ts` | Lógica de ubicación |
-| `plan.test.ts` | `isProfessionalOrEnterprise()` y `allowsCollaboratorRole()` |
-| `planAccess.test.tsx` | Control de acceso según plan del tenant |
-| `planRecommendation.test.ts` | Lógica de `src/lib/planRecommendation.ts` |
-| `sidebarNav.test.tsx` | Visibilidad de los ítems del sidebar por plan y por rol |
-| `subscriptionCancel.test.tsx` | Cancelación y reactivación de la suscripción |
-| `trial-ui.test.tsx` | UI del período de prueba (TrialBanner, guards) |
-| `useModuleAccess.test.ts` | Hook `useModuleAccess` |
-| `useRole.test.ts` | Hook `useRole` y el gate de exportación por plan |
-| `useTrialGuard.test.ts` | Hook `useTrialGuard` |
+| Archivo                                         | Qué prueba                                                                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `facilitiesPage.test.tsx`                       | Páginas de sedes y de permisos por sede                                                                                                                        |
+| `facilitiesService.test.ts`                     | Servicio de sedes y límite de sedes por plan                                                                                                                   |
+| `facilityScope.test.tsx`                        | `withFacility`, `scopedToFacility`, selector y badge de sede                                                                                                   |
+| `finance.test.tsx`                              | Tabs de finanzas por plan y mapeo del backend                                                                                                                  |
+| `importValidation.test.tsx`                     | Validación de imports de módulos                                                                                                                               |
+| `location.test.ts`                              | Lógica de ubicación                                                                                                                                            |
+| `plan.test.ts`                                  | `isProfessionalOrEnterprise()` y `allowsCollaboratorRole()`                                                                                                    |
+| `planAccess.test.tsx`                           | Control de acceso según plan del tenant                                                                                                                        |
+| `planRecommendation.test.ts`                    | Lógica de `src/lib/planRecommendation.ts`                                                                                                                      |
+| `mobileNav.test.tsx`                            | Visibilidad de los ítems del menú inferior por plan, rol y tipo de operación, y cierre de sesión                                                               |
+| `sidebarNav.test.tsx`, `sidebarLogout.test.tsx` | Lo mismo para el menú lateral (desktop): gating, perfil y cierre de sesión                                                                                     |
+| `navParity.test.tsx`                            | Paridad: el lateral y el menú inferior ofrecen los mismos ítems y acciones para varios roles, planes y operaciones, y cada uno se oculta en el tamaño del otro |
+| `apiCache.test.ts`                              | Lectura sin conexión desde la caché de la API, errores sin conexión, Cultivos offline                                                                          |
+| `subscriptionCancel.test.tsx`                   | Cancelación y reactivación de la suscripción                                                                                                                   |
+| `trial-ui.test.tsx`                             | UI del período de prueba (TrialBanner, guards)                                                                                                                 |
+| `useModuleAccess.test.ts`                       | Hook `useModuleAccess`                                                                                                                                         |
+| `useRole.test.ts`                               | Hook `useRole` y el gate de exportación por plan                                                                                                               |
+| `useTrialGuard.test.ts`                         | Hook `useTrialGuard`                                                                                                                                           |
 
 ## Escribir un test
 

@@ -6,7 +6,7 @@ vi.mock('@/services/auth', () => ({
   fetchAllPages: vi.fn(),
 }))
 
-import { fetchAllPages } from '@/services/auth'
+import { fetchWithAuth } from '@/services/auth'
 import { LoteCostsTab } from '@/features/finance/LoteCostsTab'
 import { StatementsTab } from '@/features/finance/StatementsTab'
 import type { BackendLoteCost, BackendStatement } from '@/features/finance/types'
@@ -47,8 +47,13 @@ const OLD_SEMILLA_ROW: BackendStatement = {
   loss_total: '0.00',
 }
 
+/** What the list endpoints answer: the hooks read the first page from `fetchWithAuth`. */
+function listOf(rows: unknown[]): Response {
+  return { ok: true, status: 200, json: async () => ({ results: rows, next: null }) } as Response
+}
+
 beforeEach(() => {
-  vi.mocked(fetchAllPages).mockResolvedValue([])
+  vi.mocked(fetchWithAuth).mockResolvedValue(listOf([]))
 })
 
 afterEach(() => {
@@ -57,7 +62,7 @@ afterEach(() => {
 
 describe('StatementsTab', () => {
   it('flags fixed and variable costs as not computed', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue([ENTERPRISE_ROW])
+    vi.mocked(fetchWithAuth).mockResolvedValue(listOf([ENTERPRISE_ROW]))
     render(<StatementsTab planLevel="enterprise" />)
 
     const fixed = (await screen.findByText('Costos fijos')).parentElement!
@@ -68,7 +73,7 @@ describe('StatementsTab', () => {
   })
 
   it('hides the lines an older-plan row never computed and says why', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue([OLD_SEMILLA_ROW])
+    vi.mocked(fetchWithAuth).mockResolvedValue(listOf([OLD_SEMILLA_ROW]))
     render(<StatementsTab planLevel="enterprise" />)
 
     expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
@@ -79,7 +84,7 @@ describe('StatementsTab', () => {
   })
 
   it('does not explain rows generated on the plan the tenant is on', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue([{ ...OLD_SEMILLA_ROW, id: 's' }])
+    vi.mocked(fetchWithAuth).mockResolvedValue(listOf([{ ...OLD_SEMILLA_ROW, id: 's' }]))
     render(<StatementsTab planLevel="semilla" />)
 
     expect(await screen.findByText('Gastos del período')).toBeInTheDocument()
@@ -106,7 +111,7 @@ describe('LoteCostsTab', () => {
   }
 
   it('says the cost, margin and over-budget flag only count supplies', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue([COST])
+    vi.mocked(fetchWithAuth).mockResolvedValue(listOf([COST]))
     render(<LoteCostsTab />)
 
     expect(await screen.findByText('LOTE-001')).toBeInTheDocument()

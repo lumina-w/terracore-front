@@ -21,12 +21,12 @@ the same Hostinger VPS as the backend. There is no static-hosting provider.
 `VITE_*` values are baked into the bundle at build time, so they are GitHub
 Actions secrets used as Docker build-args, not runtime env:
 
-| Variable | Production | Staging |
-|---|---|---|
-| `VITE_API_URL` | `https://terracoreapp.co/api/v1` | `https://stg.terracoreapp.co/api/v1` |
+| Variable                      | Production                                                                                | Staging                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `VITE_API_URL`                | `https://terracoreapp.co/api/v1`                                                          | `https://stg.terracoreapp.co/api/v1`                                           |
 | `VITE_GOOGLE_OAUTH_CLIENT_ID` | Google OAuth client with `https://app.terracoreapp.co` as an authorized JavaScript origin | a client with `https://stg.terracoreapp.co` as an authorized JavaScript origin |
-| `VITE_WOMPI_PUBLIC_KEY` | `pub_prod_*` | `pub_test_*` |
-| `VITE_WOMPI_BASE_URL` | the Wompi production API | the Wompi sandbox API |
+| `VITE_WOMPI_PUBLIC_KEY`       | `pub_prod_*`                                                                              | `pub_test_*`                                                                   |
+| `VITE_WOMPI_BASE_URL`         | the Wompi production API                                                                  | the Wompi sandbox API                                                          |
 
 The staging publish job reads them from the `staging` GitHub Environment; the
 production one from the repo-level secrets (see `CLAUDE.md` for why it has no
@@ -57,7 +57,7 @@ Running `CD Staging` by hand (`workflow_dispatch`) builds, scans and pushes an i
 GHCR and prints its digest, but it does not notify `terracore-back`: the notification
 only runs on an actual push to `stg`, because a manual run has no guaranteed target
 branch. To deploy such a digest, run **Deploy on Front Image Update** in
-`terracore-back` (Actions, *Run workflow*) with `environment` `stg` and that
+`terracore-back` (Actions, _Run workflow_) with `environment` `stg` and that
 `image_digest`.
 
 ### What's Included
@@ -81,10 +81,10 @@ branch. To deploy such a digest, run **Deploy on Front Image Update** in
 
 ### Troubleshooting
 
-| Symptom | Fix |
-|---------|-----|
-| Blank screen after deploy | Stale lazy chunk; hard refresh (Ctrl+Shift+R) |
-| Login redirect loop | Backend not returning valid token or CORS blocked |
-| 404 on deep links | SPA fallback missing in `nginx.conf` (`try_files`) |
-| API calls hit wrong host | `VITE_API_URL` must be full URL; don't double `/api` |
+| Symptom                      | Fix                                                              |
+| ---------------------------- | ---------------------------------------------------------------- |
+| Blank screen after deploy    | Stale lazy chunk; hard refresh (Ctrl+Shift+R)                    |
+| Login redirect loop          | Backend not returning valid token or CORS blocked                |
+| 404 on deep links            | SPA fallback missing in `nginx.conf` (`try_files`)               |
+| API calls hit wrong host     | `VITE_API_URL` must be full URL; don't double `/api`             |
 | CSP violation in the console | Update the CSP in `terracore-back/backend/nginx/nginx.prod.conf` |

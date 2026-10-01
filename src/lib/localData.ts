@@ -9,18 +9,30 @@ function localTables() {
     db.tools,
     db.production_batches,
     db.vaccine_records,
+    db.crops,
+    db.facilities,
+    db.suppliers,
+    db.purchases,
+    db.losses,
+    db.pending_actions,
     db.outbox,
     db.sync_meta,
     db.sync_rejections,
+    db.api_cache,
   ]
 }
 
 /**
- * Empties the offline database: the five data tables, the outbox, the sync
+ * Empties the offline database: the data tables of every module, the outbox, the queue of deferred actions, the sync
  * refusals kept for the user and `sync_meta`. The `last_sync` marker has to go with the rows: left behind on
  * an empty database, the next login would ask only for changes and never get
  * back the records that were wiped.
  */
+/** Changes that have not reached the server: outbox entries plus deferred actions. */
+export async function pendingCount(): Promise<number> {
+  return (await db.outbox.count()) + (await db.pending_actions.count())
+}
+
 export async function clearLocalData(): Promise<void> {
   const tables = localTables()
   await db.transaction('rw', tables, async () => {
@@ -69,7 +81,7 @@ export async function claimLocalData(owner: string | null): Promise<void> {
   const stored = (await db.sync_meta.get(OWNER_ROW))?.owner ?? null
   if (stored === owner) return
 
-  if (stored !== null || (await db.outbox.count()) === 0) {
+  if (stored !== null || (await pendingCount()) === 0) {
     await clearLocalData()
   }
   await db.sync_meta.put({ id: OWNER_ROW, last_sync: null, owner })

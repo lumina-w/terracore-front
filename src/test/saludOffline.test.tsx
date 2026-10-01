@@ -44,6 +44,7 @@ vi.mock('@/context/facility-context', () => ({
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
   fetchAllPages: vi.fn(),
+  fetchLive: vi.fn(),
   getAuthHeader: () => ({}),
   getStoredToken: () => null,
 }))

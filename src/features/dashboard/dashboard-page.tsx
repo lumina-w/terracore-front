@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   XAxis,
@@ -18,14 +19,17 @@ import { ListRow } from '@/components/molecules/list-row'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SectionCard } from '@/components/molecules/section-card'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { fetchWithAuth, fetchAllPages } from '@/services/auth'
-import { ErrorScreen } from '@/components/shared/ErrorScreen'
+import { fetchWithAuth } from '@/services/auth'
 import { RecentActivity } from '@/components/dashboard/RecentActivity'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { TextAction } from '@/components/ui/text-action'
 import { useTour } from '@/hooks/useTour'
 import { useActiveFacility } from '@/context/facility-context'
-import { withFacility } from '@/features/facilities/facilitiesService'
+import type { DashboardMetrics } from '@/lib/localMetrics'
+import { scopedToFacility } from '@/features/facilities/facilitiesService'
+import { dashboardMetrics, readSnapshot } from '@/lib/localMetrics'
+import { todayInBogota } from '@/lib/dates'
+import { useDataSynced } from '@/hooks/useDataSynced'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 
 const MONTHS_ES = [
@@ -71,15 +75,6 @@ const donutColors = [
 ]
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-interface DashboardMetrics {
-  animals_active: number
-  animals_this_month: number
-  supplies_low_stock: number
-  vaccines_expired: number
-  vaccines_due_soon: number
-  production_this_month: Record<string, number>
-  production_last_month: Record<string, number>
-}
 interface Animal {
   id: string
   code: string
@@ -409,55 +404,69 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { facilityId } = useActiveFacility()
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null)
-  const [animals, setAnimals] = useState<Animal[]>([])
-  const [supplies, setSupplies] = useState<Supply[]>([])
-  const [vaccines, setVaccines] = useState<VaccineRecord[]>([])
-  const [batches, setBatches] = useState<ProductionBatch[]>([])
   const [tenantName, setTenantName] = useState<string>('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [hoveredLine, setHoveredLine] = useState<string | null>(null)
   const { startTour } = useTour()
 
-  const loadData = useCallback(() => {
-    setLoading(true)
-    setError(null)
-    // Every source is scoped to the active facility, or none of them is: the
-    // panel mixes the aggregate endpoint with its own lists, and half-scoped
-    // numbers side by side are worse than consolidated ones.
-    Promise.all([
-      fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId)),
-      fetchAllPages<Animal>(withFacility('/api/v1/animals/', facilityId)),
-      fetchAllPages<Supply>(withFacility('/api/v1/inventory/supplies/', facilityId)),
-      fetchAllPages<VaccineRecord>(withFacility('/api/v1/health/vaccines/', facilityId)),
-      fetchAllPages<ProductionBatch>(withFacility('/api/v1/production/batches/', facilityId)),
-      fetchWithAuth('/api/v1/auth/users/me/'),
-    ])
-      .then(async ([mR, a, s, v, p, meRes]) => {
-        if (!mR.ok) throw new Error('fetch failed')
-        const m = await mR.json()
-        setMetrics(m)
-        setAnimals(a)
-        setSupplies(s)
-        setVaccines(v)
-        setBatches(p)
-        if (meRes.ok) {
-          const meData = await meRes.json()
-          setTenantName(meData.farm_name ?? '')
-          if (meData.must_change_password) {
-            navigate('/cambiar-clave')
-            return
+  // Every figure comes from Dexie, the same data the modules show, so the panel
+  // reflects what was done offline the moment it is saved and no request is
+  // needed. The server's own aggregates are the same rules (`lib/localMetrics`
+  // mirrors `dashboard/services.py`); the facility cut is `scopedToFacility`.
+  const snapshot = useLiveQuery(() => readSnapshot(), [])
+  const loading = snapshot === undefined
+
+  const { metrics, animals, supplies, vaccines, batches } = useMemo(() => {
+    if (!snapshot) {
+      return {
+        metrics: null as DashboardMetrics | null,
+        animals: [] as Animal[],
+        supplies: [] as Supply[],
+        vaccines: [] as VaccineRecord[],
+        batches: [] as ProductionBatch[],
+      }
+    }
+    const today = todayInBogota()
+    const horizon = new Date(`${today}T00:00:00Z`)
+    horizon.setUTCDate(horizon.getUTCDate() + 30)
+    const limit = horizon.toISOString().slice(0, 10)
+    const animalFacility = new Map(snapshot.animals.map((a) => [a.id, a.facility ?? null]))
+    return {
+      metrics: dashboardMetrics(snapshot, facilityId, today) as DashboardMetrics,
+      animals: scopedToFacility(snapshot.animals, facilityId) as unknown as Animal[],
+      supplies: scopedToFacility(snapshot.supplies, facilityId) as unknown as Supply[],
+      // A vaccine has no facility of its own: it follows its animal.
+      vaccines: snapshot.vaccines
+        .filter((v) => facilityId === null || animalFacility.get(v.animal) === facilityId)
+        .map((v) => {
+          const expires = String(v.expires_at ?? '').slice(0, 10)
+          return {
+            ...v,
+            is_due_soon: v.result !== 'exitoso' && expires >= today && expires <= limit,
           }
-        }
+        }) as unknown as VaccineRecord[],
+      batches: scopedToFacility(snapshot.batches, facilityId) as unknown as ProductionBatch[],
+    }
+  }, [snapshot, facilityId])
+
+  // The farm name and the forced password change come from the profile, which
+  // the saved answers keep readable offline.
+  const loadMe = useCallback(() => {
+    fetchWithAuth('/api/v1/auth/users/me/')
+      .then(async (meRes) => {
+        if (!meRes.ok) return
+        const meData = await meRes.json()
+        setTenantName(meData.farm_name ?? '')
+        if (meData.must_change_password) navigate('/cambiar-clave')
       })
-      .catch(() => setError('Error al cargar datos.'))
-      .finally(() => setLoading(false))
-  }, [navigate, facilityId])
+      .catch(() => {
+        /* the name is cosmetic: the panel does not wait for it */
+      })
+  }, [navigate])
 
   useEffect(() => {
-    loadData()
-  }, [loadData, location.key])
+    loadMe()
+  }, [loadMe, location.key])
+  useDataSynced(loadMe)
 
   useEffect(() => {
     if (!loading) {
@@ -473,13 +482,6 @@ export function DashboardPage() {
         <div className="p-8 text-sm text-muted-foreground">Cargando...</div>
       </AppLayout>
     )
-  if (error)
-    return (
-      <AppLayout activeNav="dashboard">
-        <ErrorScreen message={error} onRetry={loadData} />
-      </AppLayout>
-    )
-
   const prodThisTotal = metrics ? sumRecord(metrics.production_this_month) : 0
   const prodLastTotal = metrics ? sumRecord(metrics.production_last_month) : 0
   const prodPct =

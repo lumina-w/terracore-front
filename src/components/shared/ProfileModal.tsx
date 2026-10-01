@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
 import { updateMe } from '@/features/usuarios/usuariosService'
 import { changePassword, fetchWithAuth } from '@/services/auth'
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { isStrongPassword, passwordChecks } from '@/lib/password'
 import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
 
@@ -83,6 +84,7 @@ export function ProfileModal({
   onClose: () => void
   onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
   const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
     plan: string
@@ -590,7 +592,7 @@ export function ProfileModal({
                 iconLeft={<Icon name="key-round" size={16} />}
                 disabled={!pwValid}
                 onClick={async () => {
-                  if (!pwValid) return
+                  if (!pwValid || blockedOffline()) return
                   setPwE(null)
                   try {
                     await changePassword(pw.current, pw.next)
@@ -607,6 +609,7 @@ export function ProfileModal({
           </div>
         )}
       </div>
+      {connectionModal}
     </div>
   )
 }

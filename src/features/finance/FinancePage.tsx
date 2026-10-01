@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { cn } from '@/lib/utils'
 import { useFinanceSummary } from '@/hooks/useFinance'
+import { LocalFigureNotice } from './LocalFigureNotice'
 import { LossesTab } from './LossesTab'
 import { LoteCostsTab } from './LoteCostsTab'
 import { PurchasesTab } from './PurchasesTab'
@@ -24,7 +25,7 @@ const PLAN_LABELS: Record<string, string> = {
 }
 
 export function FinancePage() {
-  const { summary, loading, error, refetch } = useFinanceSummary()
+  const { summary, loading, error, refetch, source, hasPending } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
   const [requestedTab, setRequestedTab] = useState<FinanceTabKey>('resumen')
 
@@ -74,6 +75,8 @@ export function FinancePage() {
           subtitle={`Resumen financiero estimado · ${summary.mes}`}
           actions={<ScopeBadge scoped={tabIsScoped} />}
         />
+
+        <LocalFigureNotice source={source} hasPending={hasPending} />
 
         <Notice tone="brand" icon={<Icon name="info" size={16} className="shrink-0" />}>
           Los valores son estimados basados en precios registrados en cada módulo.

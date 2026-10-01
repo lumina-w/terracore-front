@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
 import { EmptyState as SharedEmptyState } from '@/components/molecules/empty-state'
+import { CalcExplainer } from './CalcExplainer'
+import type { Explanation } from './calculationGuide'
 
 export const thCls =
   'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
@@ -19,28 +21,34 @@ export function AmountRow({
   value,
   strong,
   negative,
+  explain,
 }: {
   label: string
   value: string
   strong?: boolean
   negative?: boolean
+  /** Adds the "¿Cómo se calcula?" dropdown under the row. */
+  explain?: Explanation | null
 }) {
   return (
-    <div className={cn('flex items-center justify-between px-5 py-3', strong && 'bg-background')}>
-      <span
-        className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
-      >
-        {label}
-      </span>
-      <span
-        className={cn(
-          'text-sm tabular-nums',
-          strong ? 'font-bold' : 'font-semibold',
-          negative ? 'text-destructive-900' : 'text-foreground',
-        )}
-      >
-        {value}
-      </span>
+    <div className={cn(strong && 'bg-background')}>
+      <div className="flex items-center justify-between gap-3 px-5 py-3">
+        <span
+          className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
+        >
+          {label}
+        </span>
+        <span
+          className={cn(
+            'text-sm tabular-nums',
+            strong ? 'font-bold' : 'font-semibold',
+            negative ? 'text-destructive-900' : 'text-foreground',
+          )}
+        >
+          {value}
+        </span>
+      </div>
+      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3 -mt-2" />}
     </div>
   )
 }
@@ -50,13 +58,22 @@ export function AmountRow({
  * so rendering the amount would read as a real $0. The label stays, so the
  * structure of the statement is visible, and the value says why it is empty.
  */
-export function NotComputedRow({ label }: { label: string }) {
+export function NotComputedRow({
+  label,
+  explain,
+}: {
+  label: string
+  explain?: Explanation | null
+}) {
   return (
-    <div className="flex items-center justify-between px-5 py-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span title="Todavía no se calcula: no se suma en los totales.">
-        <Badge dot={false}>En desarrollo</Badge>
-      </span>
+    <div>
+      <div className="flex items-center justify-between px-5 py-3">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span title="Todavía no se calcula: no se suma en los totales.">
+          <Badge dot={false}>En desarrollo</Badge>
+        </span>
+      </div>
+      {explain && <CalcExplainer items={[explain]} className="px-5 pb-3 -mt-2" />}
     </div>
   )
 }

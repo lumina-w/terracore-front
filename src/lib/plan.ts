@@ -1,3 +1,5 @@
+import { ApiError } from './apiError'
+
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
 /**
@@ -98,4 +100,107 @@ export function facilityLimitBlockedMessage(plan: string): string {
   return plan.toUpperCase() === 'SEMILLA'
     ? 'Mejora a Profesional para hasta 5 sedes.'
     : 'Mejora a Enterprise para sedes ilimitadas.'
+}
+
+/**
+ * One cap as `GET /billing/status/` serves it in `limits`. `limit` and
+ * `remaining` are `null` when the plan sets no cap (Enterprise); `next_plan` is
+ * `null` when there is no plan above.
+ */
+export type PlanLimit = {
+  limit: number | null
+  used: number
+  remaining: number | null
+  reached: boolean
+  next_plan: string | null
+}
+
+export type PlanLimitResource = 'users' | 'facilities'
+
+export type PlanLimits = Record<PlanLimitResource, PlanLimit>
+
+/**
+ * The cap of one resource. The server's `limits` is the source of truth (it
+ * counts what the backend will count and knows the next plan). A status saved
+ * before the backend sent `limits` has none, so the plan table above answers
+ * with the count the caller has; `null` while the status is still loading,
+ * which leaves the button open and the decision to the backend.
+ */
+export function resolvePlanLimit(
+  status: { plan: string; limits?: Partial<PlanLimits> | null } | null,
+  resource: PlanLimitResource,
+  fallbackUsed: number,
+  /**
+   * Count with what is on this device instead of the server's `used`: offline,
+   * or with creations still waiting to sync, the served count is out of date
+   * (it does not know about them) and the cap is checked against the last known
+   * `limit` and the local count.
+   */
+  preferLocal = false,
+): PlanLimit | null {
+  if (status === null) return null
+  const served = status.limits?.[resource]
+  if (served && preferLocal && served.limit !== null) {
+    return {
+      ...served,
+      used: fallbackUsed,
+      remaining: Math.max(0, served.limit - fallbackUsed),
+      reached: fallbackUsed >= served.limit,
+    }
+  }
+  if (served) return served
+  const limit = resource === 'users' ? userLimitForPlan(status) : facilityLimitForPlan(status)
+  const next = nextPlanOf(status.plan)
+  return {
+    limit,
+    used: fallbackUsed,
+    remaining: limit === null ? null : Math.max(0, limit - fallbackUsed),
+    reached: limit !== null && fallbackUsed >= limit,
+    next_plan: next ? next.toLowerCase() : null,
+  }
+}
+
+/** The plan one step up, or `null` on Enterprise (and on a plan this table does not know). */
+export function nextPlanOf(plan: string | null | undefined): 'PROFESIONAL' | 'ENTERPRISE' | null {
+  switch ((plan ?? '').toUpperCase()) {
+    case 'SEMILLA':
+      return 'PROFESIONAL'
+    case 'PROFESIONAL':
+      return 'ENTERPRISE'
+    default:
+      return null
+  }
+}
+
+export const PLAN_DISPLAY_NAME: Record<string, string> = {
+  SEMILLA: 'Semilla',
+  PROFESIONAL: 'Profesional',
+  ENTERPRISE: 'Enterprise',
+}
+
+/** What the 400 `plan_limit_reached` of a create (sede, usuario) carries. */
+export type PlanLimitReached = {
+  resource: PlanLimitResource | null
+  nextPlan: string | null
+  plan: string | null
+  upgradeUrl: string | null
+}
+
+/**
+ * Reads the stable `code` of the backend's plan cap error, not its text. Null
+ * for any other error, so the caller falls back to its usual message.
+ */
+export function planLimitReached(error: unknown): PlanLimitReached | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null
+  const b = error.body
+  if (typeof b !== 'object' || b === null) return null
+  const body = b as Record<string, unknown>
+  if (body.code !== 'plan_limit_reached') return null
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
+  return {
+    resource: body.resource === 'users' || body.resource === 'facilities' ? body.resource : null,
+    nextPlan: str(body.next_plan),
+    plan: str(body.plan),
+    upgradeUrl: str(body.upgrade_url),
+  }
 }

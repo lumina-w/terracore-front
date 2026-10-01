@@ -1,3 +1,4 @@
+import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendBatch, LoteProd } from './types'
 import { toDecimalString } from './numbers'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
@@ -186,11 +187,20 @@ export async function bulkDeleteLotes(uuids: string[]): Promise<void> {
 export async function importLotes(
   records: LoteProd[],
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
-  const res = await fetchWithAuth(`${BASE}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+  const payloads = records.map((r) => toBackend(r))
+  return importWithFallback(
+    async () => {
+      const res = await fetchWithAuth(`${BASE}/import/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: payloads }),
+      })
+      if (!res.ok) await throwApiError(res)
+      return res.json()
+    },
+    async () => {
+      await queueImportedRows('production_batches', payloads)
+      return { created: payloads.length, errors: [], total: payloads.length }
+    },
+  )
 }

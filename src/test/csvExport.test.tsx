@@ -116,25 +116,25 @@ beforeEach(() => {
   })
 })
 
-describe('CSV export is gated by plan, CSV import is not', () => {
+describe('CSV export button is always on screen, the plan gate lives in the click', () => {
   for (const page of PAGES) {
-    it(`${page.name}: the export button is hidden when the plan does not sell it`, () => {
+    it(`${page.name}: the export button shows even when the plan does not sell it`, () => {
       vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, csvExport: false })
-      renderPage(page.render())
-      expect(screen.queryByText('Exportar CSV')).not.toBeInTheDocument()
-    })
-
-    it(`${page.name}: the export button shows when the plan sells it`, () => {
-      vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
       renderPage(page.render())
       expect(screen.getByText('Exportar CSV')).toBeInTheDocument()
     })
 
-    it(`${page.name}: hiding export leaves import alone, Semilla still imports`, () => {
+    it(`${page.name}: with no rows the export button is disabled`, () => {
+      vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
+      renderPage(page.render())
+      expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
+    })
+
+    it(`${page.name}: Semilla still imports and sees both buttons with text`, () => {
       vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, csvExport: false })
       renderPage(page.render())
-      expect(screen.queryByText('Exportar CSV')).not.toBeInTheDocument()
       expect(screen.getByText('Importar CSV')).toBeInTheDocument()
+      expect(screen.getByText('Exportar CSV')).toBeInTheDocument()
     })
   }
 })
