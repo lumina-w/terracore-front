@@ -9,7 +9,7 @@ import { NeedsConnectionModal } from '@/components/shared/NeedsConnectionModal'
  *   <Button onClick={requireConnection(() => setShowCardModal(true))} />
  *   {modal}
  */
-export function useConnectionGuard(): {
+export function useConnectionGuard(notice?: { title: string; description: string }): {
   requireConnection: (action: () => void) => () => void
   /** True (and the notice opens) when there is no connection. */
   blockedOffline: () => boolean
@@ -35,6 +35,12 @@ export function useConnectionGuard(): {
   return {
     requireConnection,
     blockedOffline,
-    modal: open ? <NeedsConnectionModal onClose={() => setOpen(false)} /> : null,
+    modal: open ? (
+      <NeedsConnectionModal
+        onClose={() => setOpen(false)}
+        title={notice?.title}
+        description={notice?.description}
+      />
+    ) : null,
   }
 }

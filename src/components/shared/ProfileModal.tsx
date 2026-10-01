@@ -9,6 +9,7 @@ import { Notice } from '@/components/molecules/notice'
 import { updateMe } from '@/features/usuarios/usuariosService'
 import { changePassword, fetchWithAuth } from '@/services/auth'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
+import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
 import { isStrongPassword, passwordChecks } from '@/lib/password'
 import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
 
@@ -84,7 +85,7 @@ export function ProfileModal({
   onClose: () => void
   onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
-  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
   const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
     plan: string
