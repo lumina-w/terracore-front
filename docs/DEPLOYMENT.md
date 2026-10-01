@@ -45,6 +45,12 @@ docker exec terracore-stg-front sh -c "grep -rhoE 'https://[A-Za-z0-9.-]*terraco
 docker exec terracore-stg-front sh -c "grep -rhoE 'pub_(test|prod)_|(sandbox|production)\.wompi\.co' $D | sort | uniq -c"
 ```
 
+Checked this way on 2026-09-30: the staging bundle calls `https://stg.terracoreapp.co`
+and carries a `pub_test_` key and `sandbox.wompi.co`; the production one carries
+`https://app.terracoreapp.co/`, a `pub_prod_` key and `production.wompi.co`. Both bundles
+also contain `https://app.terracoreapp.co/` in `index.html` and `robots.txt` (canonical,
+Open Graph, sitemap), so staging presents production's address to a crawler.
+
 ### Manual runs
 
 Running `CD Staging` by hand (`workflow_dispatch`) builds, scans and pushes an image to
