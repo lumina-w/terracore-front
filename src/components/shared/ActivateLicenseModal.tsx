@@ -1,3 +1,4 @@
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -15,7 +16,11 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+
   const handleActivate = async () => {
+    // Redeeming a license is part of paying: it needs the server.
+    if (blockedOffline()) return
     setError(null)
     setLoading(true)
     try {
@@ -71,6 +76,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
         className="h-11 font-mono font-medium max-md:h-12 max-md:rounded-xl"
       />
       {error && <p className="text-xs text-destructive-900">{error}</p>}
+      {connectionModal}
     </DialogCard>
   )
 }

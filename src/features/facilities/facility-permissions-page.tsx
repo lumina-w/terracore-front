@@ -72,6 +72,18 @@ function PermissionsContent() {
     return map
   }, [permissions, facilityId])
 
+  // Who reaches every facility by role. The backend says it on the permission
+  // rows (`has_all_access`, `user_role`); an admin with no row at all is known
+  // from the users list. Either way there is nothing to give or take away.
+  const allAccessUsers = useMemo(() => {
+    const ids = new Set<string>()
+    for (const u of usuarios) if (u.rol === 'Administrador') ids.add(u._uuid)
+    for (const p of permissions) {
+      if (p.has_all_access === true || p.user_role === 'admin') ids.add(p.user)
+    }
+    return ids
+  }, [usuarios, permissions])
+
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return usuarios
@@ -84,6 +96,9 @@ function PermissionsContent() {
   const error = facilitiesError ?? usersError ?? permissionsError
 
   const toggleAccess = async (userId: string, userName: string) => {
+    // The backend answers 400 to a grant for an admin; the button is not drawn
+    // for them, and this keeps any other path from sending it.
+    if (allAccessUsers.has(userId)) return
     const existing = permissionByUser.get(userId)
     setBusyUserId(userId)
     try {
@@ -116,7 +131,10 @@ function PermissionsContent() {
   }
 
   const activeFacility = facilities.find((f) => f.id === facilityId)
-  const accessCount = (id: string) => permissions.filter((p) => p.facility === id).length
+  // Admins reach every facility by role, so they count on all of them.
+  const accessCount = (id: string) =>
+    allAccessUsers.size +
+    permissions.filter((p) => p.facility === id && !allAccessUsers.has(p.user)).length
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
@@ -130,7 +148,7 @@ function PermissionsContent() {
         </TextAction>
         <PageHeader
           title="Accesos por sede"
-          subtitle="Elige a qué sedes entra cada usuario. El rol (administrador, operario, colaborador) sigue siendo el mismo en todas las sedes y se edita desde Usuarios."
+          subtitle="Elige a qué sedes entra cada usuario. Los administradores acceden a todas las sedes, también a las nuevas. El rol (administrador, operario, colaborador) sigue siendo el mismo en todas las sedes y se edita desde Usuarios."
         />
       </div>
 
@@ -198,7 +216,10 @@ function PermissionsContent() {
             )}
             {filteredUsers.map((u) => {
               const permissionId = permissionByUser.get(u._uuid)
-              const hasAccess = permissionId !== undefined
+              // An admin reaches every facility by role, new ones included: there
+              // is nothing to give or take away.
+              const isAdminUser = allAccessUsers.has(u._uuid)
+              const hasAccess = isAdminUser || permissionId !== undefined
               return (
                 <ListRow
                   key={u._uuid}
@@ -213,15 +234,21 @@ function PermissionsContent() {
                   title={u.nombre}
                   meta={`${u.correo} · ${u.rol}`}
                   trailing={
-                    <Button
-                      variant={hasAccess ? 'danger' : 'secondary'}
-                      size="sm"
-                      loading={busyUserId === u._uuid}
-                      iconLeft={<Icon name={hasAccess ? 'user-minus' : 'user-plus'} size={14} />}
-                      onClick={() => toggleAccess(u._uuid, u.nombre)}
-                    >
-                      {hasAccess ? 'Quitar acceso' : 'Dar acceso'}
-                    </Button>
+                    isAdminUser ? (
+                      <Badge tone="success" dot={false}>
+                        Todas las sedes
+                      </Badge>
+                    ) : (
+                      <Button
+                        variant={hasAccess ? 'danger' : 'secondary'}
+                        size="sm"
+                        loading={busyUserId === u._uuid}
+                        iconLeft={<Icon name={hasAccess ? 'user-minus' : 'user-plus'} size={14} />}
+                        onClick={() => toggleAccess(u._uuid, u.nombre)}
+                      >
+                        {hasAccess ? 'Quitar acceso' : 'Dar acceso'}
+                      </Button>
+                    )
                   }
                 />
               )

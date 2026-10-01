@@ -1,6 +1,8 @@
-import type { Facility, FacilityDraft, FacilityPermission } from './types'
+import type { Facility, FacilityPermission } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
-import { toApiError } from '@/lib/apiError'
+import { ApiError, toApiError } from '@/lib/apiError'
+import { readStatusCache } from '@/lib/statusCache'
+import { resolvePlanLimit, type PlanLimits } from '@/lib/plan'
 
 const BASE = '/api/v1/facilities'
 
@@ -15,6 +17,8 @@ export class FacilityLimitError extends Error {
   readonly limit: number
   readonly plan: string
   readonly upgradeUrl: string
+  /** Plan to upgrade to (`profesional`, `enterprise`), or null when there is none. */
+  readonly nextPlan: string | null
 
   constructor(body: {
     detail: string
@@ -22,6 +26,7 @@ export class FacilityLimitError extends Error {
     limit: number
     plan: string
     upgrade_url: string
+    next_plan?: string | null
   }) {
     super(body.detail)
     this.name = 'FacilityLimitError'
@@ -29,14 +34,19 @@ export class FacilityLimitError extends Error {
     this.limit = body.limit
     this.plan = body.plan
     this.upgradeUrl = body.upgrade_url
+    this.nextPlan = body.next_plan ?? null
   }
 }
 
 function isLimitBody(body: unknown): body is ConstructorParameters<typeof FacilityLimitError>[0] {
   if (typeof body !== 'object' || body === null) return false
   const b = body as Record<string, unknown>
+  // `code` is the stable key; the shape check keeps answering for a body from
+  // before the backend sent it.
   return (
-    typeof b.detail === 'string' && typeof b.limit === 'number' && typeof b.upgrade_url === 'string'
+    typeof b.detail === 'string' &&
+    (b.code === 'plan_limit_reached' ||
+      (typeof b.limit === 'number' && typeof b.upgrade_url === 'string'))
   )
 }
 
@@ -66,33 +76,52 @@ export function scopedToFacility<T>(rows: T[], facilityId: string | null): T[] {
   return rows.filter((r) => String((r as Record<string, unknown>).facility ?? '') === facilityId)
 }
 
-export async function getFacilities(): Promise<Facility[]> {
-  return fetchAllPages<Facility>(`${BASE}/`)
+/** A facility as Dexie and `/sync/` carry it, in the shape the screens use. */
+export function facilityFromRow(row: Record<string, unknown>): Facility {
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    type: (row.type ?? 'other') as Facility['type'],
+    address: String(row.address ?? ''),
+    is_active: row.is_active !== false,
+    created_at: typeof row.created_at === 'string' ? row.created_at : '',
+    _dirty: row._dirty === true ? true : undefined,
+  }
 }
 
-export async function createFacility(draft: FacilityDraft): Promise<Facility> {
-  const res = await fetchWithAuth(`${BASE}/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
+/**
+ * Turns the 400 `plan_limit_reached` of a create into the `FacilityLimitError`
+ * the page opens the upgrade modal with; any other error passes through.
+ */
+export function toFacilityError(error: unknown): unknown {
+  if (error instanceof ApiError && error.status === 400 && isLimitBody(error.body)) {
+    return new FacilityLimitError(error.body)
+  }
+  return error
+}
+
+/**
+ * The cap check of a creation made without a connection, from the last status
+ * the app saw (`limits.facilities`, or the plan table for a status that
+ * predates it). The server counts again when the facility syncs: a facility it
+ * refuses lands in the rejections tray with the upgrade hint.
+ */
+export function offlineFacilityLimitError(currentCount: number): FacilityLimitError | null {
+  const status = readStatusCache<{
+    plan: string
+    limits?: Partial<PlanLimits> | null
+  }>()
+  const cap = resolvePlanLimit(status, 'facilities', currentCount, true)
+  if (!cap?.reached || cap.limit === null) return null
+  const next = cap.next_plan
+  return new FacilityLimitError({
+    detail: `Tu plan permite hasta ${cap.limit} ${cap.limit === 1 ? 'sede' : 'sedes'}.`,
+    current_count: currentCount,
+    limit: cap.limit,
+    plan: (status?.plan ?? '').toLowerCase(),
+    upgrade_url: '/suscripcion',
+    next_plan: next,
   })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
-}
-
-export async function updateFacility(id: string, draft: FacilityDraft): Promise<Facility> {
-  const res = await fetchWithAuth(`${BASE}/${id}/`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
-}
-
-export async function deleteFacility(id: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/${id}/`, { method: 'DELETE' })
-  if (!res.ok) await throwApiError(res)
 }
 
 export async function getFacilityPermissions(): Promise<FacilityPermission[]> {

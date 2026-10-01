@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TextAction } from '@/components/ui/text-action'
 import {
@@ -6,6 +6,11 @@ import {
   ChevronRight,
   ChevronDown,
   Beef,
+  Sprout,
+  Building2,
+  Users,
+  Receipt,
+  Building,
   Package,
   Wrench,
   Layers,
@@ -37,9 +42,12 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
+import { useActivityRefresh } from '@/hooks/useActivityRefresh'
 import {
   getNotificationModule,
+  getActivitySummary,
   getNotificationPriority,
+  getNotificationText,
   PRIORITY_STYLE,
   type NotificationModule,
   type NotificationPriority,
@@ -60,6 +68,12 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
     bg: 'bg-warning-100',
     color: 'text-warning-foreground',
   },
+  cultivos: {
+    icon: Sprout,
+    label: 'Cultivos',
+    bg: 'bg-success-100',
+    color: 'text-success-foreground',
+  },
   insumos: { icon: Package, label: 'Insumos', bg: 'bg-info-100', color: 'text-info-foreground' },
   herramientas: {
     icon: Wrench,
@@ -74,6 +88,15 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
     color: 'text-success-foreground',
   },
   salud: { icon: Syringe, label: 'Salud Animal', bg: 'bg-primary-50', color: 'text-primary' },
+  sedes: { icon: Building2, label: 'Sedes', bg: 'bg-primary-50', color: 'text-primary' },
+  usuarios: { icon: Users, label: 'Usuarios', bg: 'bg-info-100', color: 'text-info-foreground' },
+  finanzas: {
+    icon: Receipt,
+    label: 'Finanzas',
+    bg: 'bg-success-100',
+    color: 'text-success-foreground',
+  },
+  empresa: { icon: Building, label: 'Empresa', bg: 'bg-primary-50', color: 'text-primary' },
   importacion: {
     icon: FileUp,
     label: 'Importación CSV',
@@ -100,6 +123,12 @@ const DEFAULT_MODULE_STYLE: Omit<ModuleStyle, 'label'> = {
 function getModuleStyle(type: string): Omit<ModuleStyle, 'label'> {
   const mod = getNotificationModule(type)
   return mod ? MODULE_STYLE[mod] : DEFAULT_MODULE_STYLE
+}
+
+/** "Importación de 12 filas en Animales · " when the entry names no record. */
+function summaryOf(n: AppNotification): string {
+  const summary = getActivitySummary(n.type, n.metadata)
+  return summary && !n.message?.includes(summary) ? `${summary} · ` : ''
 }
 
 function fmtDate(iso: string) {
@@ -158,16 +187,30 @@ export function NotificationsPage() {
   const [selected, setSelected] = useState<AppNotification | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
-  useEffect(() => {
+  // `?global=true` (admin) is the feed of the tenant with one row per event; any
+  // other role gets its own entries. The author's own copy is in it too, already
+  // read, so what you just did shows up here without being a new alert.
+  const load = useCallback(() => {
     fetchWithAuth('/api/v1/notifications/?global=true')
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
       })
-      .then((d) => setNotifications(d.results ?? d.notifications ?? []))
+      .then((d) => {
+        setNotifications(d.results ?? d.notifications ?? [])
+        setFetchError(null)
+      })
       .catch((e: Error) => setFetchError(e.message === '403' ? 'sin_permiso' : 'error'))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  // Reload after each action, when the connection returns (offline work syncs
+  // then) and when the tab comes back, so nothing needs a manual refresh.
+  useActivityRefresh(load)
 
   const markAllRead = async () => {
     await fetchWithAuth('/api/v1/notifications/read/', {
@@ -220,7 +263,7 @@ export function NotificationsPage() {
       r = r.filter((n) => getNotificationPriority(n.type) === priorityFilter)
     if (search.trim()) {
       const q = search.toLowerCase()
-      r = r.filter((n) => n.message.toLowerCase().includes(q))
+      r = r.filter((n) => getNotificationText(n).toLowerCase().includes(q))
     }
     if (moduleFilter !== 'all') r = r.filter((n) => getNotificationModule(n.type) === moduleFilter)
     if (actorFilter !== 'all') r = r.filter((n) => n.actor === actorFilter)
@@ -310,7 +353,7 @@ export function NotificationsPage() {
         </div>
 
         {/* Módulo */}
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           <Chip
             active={moduleFilter === 'all'}
             aria-label="Todos los módulos"
@@ -452,7 +495,7 @@ export function NotificationsPage() {
                                 n.read ? 'font-semibold' : 'font-bold',
                               )}
                             >
-                              {n.message}
+                              {getNotificationText(n)}
                               {!n.read && (
                                 <span
                                   aria-hidden="true"
@@ -462,6 +505,7 @@ export function NotificationsPage() {
                             </span>
                             <span className="text-xs text-placeholder">
                               {moduleKey ? `${MODULE_STYLE[moduleKey].label} · ` : ''}
+                              {summaryOf(n)}
                               {fmtDate(n.created_at)}
                             </span>
                           </span>

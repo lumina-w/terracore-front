@@ -24,12 +24,16 @@ export interface FinanceSummary {
   utilidad_estimada: number
   valor_inventario: number
   valor_herramientas: number
+  /** False on Semilla: the plan has no Herramientas, so the value is 0 and is not in the equity. */
+  herramientas_aplica?: boolean
   valor_hato: number
   patrimonio_estimado: number
   gastos?: ExpenseBreakdown
   costos_fijos?: number
   costos_variables?: number
   perdidas?: number
+  /** How the backend computes each value the plan shows, keyed by field (`gastos.total`...). */
+  calculo?: Record<string, { label: string; formula: string }>
 }
 
 export type StatementPeriodType = 'mensual' | 'trimestral' | 'anual' | 'personalizado'
@@ -46,7 +50,9 @@ export interface BackendStatement {
   expenses_total: string
   net_profit: string
   inventory_value: string
-  tools_value: string
+  /** Absent on Semilla, where Herramientas does not apply. */
+  tools_value?: string
+  tools_applicable?: boolean
   livestock_value: string
   estimated_equity: string
   supply_expenses?: string
@@ -74,6 +80,8 @@ export interface Statement {
   netProfit: number
   inventoryValue: number
   toolsValue: number
+  /** False when the plan has no Herramientas: the value is hidden and not in the equity. */
+  toolsApplicable: boolean
   livestockValue: number
   estimatedEquity: number
   supplyExpenses: number | null
@@ -131,6 +139,8 @@ export interface BackendSupplier {
   notes: string
   is_active: boolean
   created_at: string
+  /** Set on rows read from Dexie: the change has not reached the server yet. */
+  _dirty?: boolean
 }
 
 export interface Supplier {
@@ -144,9 +154,11 @@ export interface Supplier {
   notes: string
   isActive: boolean
   createdAt: string
+  /** True while a change of this supplier waits to sync. */
+  pending?: boolean
 }
 
-export type SupplierDraft = Omit<Supplier, 'id' | 'createdAt'>
+export type SupplierDraft = Omit<Supplier, 'id' | 'createdAt' | 'pending'>
 
 export type PurchaseStatus = 'pendiente' | 'recibida' | 'pagada' | 'cancelada'
 
@@ -156,20 +168,21 @@ export interface BackendPurchaseItem {
   description: string
   quantity: string
   unit_cost: string
-  subtotal: string
+  subtotal?: string
 }
 
 export interface BackendPurchase {
   id: string
   supplier: string
-  supplier_name: string
+  supplier_name?: string
   facility: string | null
   date: string
   invoice_number: string
   status: PurchaseStatus
-  total_amount: string
+  total_amount?: string
   notes: string
   items: BackendPurchaseItem[]
+  _dirty?: boolean
 }
 
 export interface PurchaseItem {
@@ -192,10 +205,12 @@ export interface Purchase {
   totalAmount: number
   notes: string
   items: PurchaseItem[]
+  /** True while a change of this purchase waits to sync. */
+  pending?: boolean
 }
 
 /** `total_amount` is derived by the backend from the items, never sent. */
-export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount'>
+export type PurchaseDraft = Omit<Purchase, 'id' | 'supplierName' | 'totalAmount' | 'pending'>
 
 export type LossCause = 'enfermedad' | 'mortalidad' | 'desperdicio' | 'robo' | 'clima' | 'otro'
 
@@ -213,6 +228,7 @@ export interface BackendLossRecord {
   recorded_by: string | null
   recorded_by_name: string | null
   created_at: string
+  _dirty?: boolean
 }
 
 export interface LossRecord {
@@ -229,6 +245,8 @@ export interface LossRecord {
   quantity: number | null
   recordedByName: string
   createdAt: string
+  /** True while a change of this record waits to sync. */
+  pending?: boolean
 }
 
-export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt'>
+export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt' | 'pending'>

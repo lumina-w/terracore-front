@@ -1,3 +1,4 @@
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -13,7 +14,10 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+
   const handleConfirm = async () => {
+    if (blockedOffline()) return
     setError(null)
     setLoading(true)
     try {
@@ -55,6 +59,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
       }
     >
       {error && <p className="text-xs text-destructive-900">{error}</p>}
+      {connectionModal}
     </DialogCard>
   )
 }

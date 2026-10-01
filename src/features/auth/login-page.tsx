@@ -22,7 +22,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
@@ -30,19 +30,34 @@ import { Notice } from '@/components/molecules/notice'
 import { Segment, Segmented } from '@/components/molecules/segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { TextAction } from '@/components/ui/text-action'
+import { DocumentField } from '@/components/shared/document-field'
 import { AUTH_INPUT_CLASS, PasswordToggle, PwRule } from '@/features/auth/password-parts'
 import { useAuth } from '@/context/auth-context'
 import {
   AuthError,
   activateLicenseWithToken,
+  setReferralCodeWithToken,
   confirmEmail,
   loginUser,
   registerUser,
 } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 import { apiErrorMessage } from '@/lib/apiError'
+import { documentError } from '@/lib/document'
+import type { DocumentType } from '@/lib/document'
+import { phoneError } from '@/lib/phone'
+import {
+  filteredInput,
+  filterAddressText,
+  filterCompanyText,
+  filterJobTitle,
+  filterNit,
+  filterPersonName,
+} from '@/lib/textRules'
 
 // ────────────────────────────────────────────────────────────────────
 
@@ -127,20 +142,45 @@ function AuthField({
   label,
   children,
   required = true,
+  tip,
 }: {
   label: string
   children: React.ReactNode
   required?: boolean
+  /** Short explanation shown by a help icon next to the label. */
+  tip?: React.ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-semibold text-foreground">
-        {label}
-        {required && <span className="text-accent ml-0.5">*</span>}
-      </label>
+      <div className="flex items-center gap-1">
+        <label className="text-sm font-semibold text-foreground">
+          {label}
+          {required && (
+            <span aria-hidden="true" className="text-accent ml-0.5">
+              *
+            </span>
+          )}
+        </label>
+        {tip && <InfoTip label={label}>{tip}</InfoTip>}
+      </div>
       {children}
     </div>
   )
+}
+
+const LICENSE_TIP =
+  'Es el código que compraste. Al activarlo, tu plan empieza de inmediato y reemplaza la prueba gratuita. Si no tienes uno, déjalo vacío y empiezas con la prueba.'
+const REFERRAL_TIP =
+  'Es el código de la persona que te recomendó TerraCore. Es opcional: sirve para que ella reciba su reconocimiento y no cambia tu precio. Solo se puede registrar una vez.'
+
+/** The scopes asked to Google. The phone one is optional for the person: the login works without it. */
+const GOOGLE_SCOPE = 'openid email profile https://www.googleapis.com/auth/user.phonenumbers.read'
+
+type GoogleProfile = {
+  name?: string | null
+  given_name?: string | null
+  family_name?: string | null
+  phone?: string | null
 }
 
 // The support channel the landing already has: the WhatsApp in its footer, the
@@ -149,6 +189,9 @@ function AuthField({
 const SUPPORT_URL = 'https://wa.me/573108283088'
 
 const AUTH_SUBMIT = 'mt-1 rounded-[10px] max-md:min-h-[52px] max-md:rounded-[14px] max-md:text-md'
+
+/** Two buttons side by side (Volver / Empezar): same height and radius, no extra top margin. */
+const AUTH_ROW_BUTTON = 'rounded-[10px] max-md:min-h-[52px] max-md:rounded-[14px] max-md:text-md'
 
 const AUTH_LINK_BUTTON =
   'inline-flex h-[46px] items-center justify-center gap-2 rounded-[10px] bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover max-md:min-h-[52px] max-md:rounded-[14px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring'
@@ -160,12 +203,49 @@ function FieldError({ msg }: { msg: string | undefined }) {
   return <p className="text-xs font-medium text-destructive-900 mt-0.5">{msg}</p>
 }
 
-// Input filter helpers
-const filterName = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s'.-]/g, '')
-const filterPhone = (v: string) => v.replace(/[^\d\s+()-]/g, '')
-const filterDocId = (v: string) => v.replace(/\D/g, '')
-const filterNitStr = (v: string) => v.replace(/[^\d-]/g, '')
-const filterLegal = (v: string) => v.replace(/[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\d\s.,()&-]/g, '')
+const filterNitStr = filterNit
+
+/** Under a required text field: the rule while typing, the message once it was left empty. */
+function RequiredHint({
+  value,
+  touched,
+  emptyMessage,
+  rule,
+}: {
+  value: string
+  touched?: boolean
+  emptyMessage: string
+  rule: { ok: boolean; label: string }
+}) {
+  if (value.length === 0) return touched ? <FieldError msg={emptyMessage} /> : null
+  return (
+    <div className="mt-1.5 flex flex-col gap-1">
+      <PwRule ok={rule.ok} label={rule.label} />
+    </div>
+  )
+}
+
+/** Length rule of the phone's country, shown once there are digits. */
+function PhoneHint({ value }: { value: string }) {
+  const error = value ? phoneError(value) : null
+  if (!value) return null
+  return (
+    <div className="mt-1.5 flex flex-col gap-1">
+      <PwRule ok={error === null} label={error ?? 'Teléfono válido'} />
+    </div>
+  )
+}
+
+/** Format rule of the identity document, shown once there is a number. */
+function DocumentHint({ type, number }: { type: DocumentType | ''; number: string }) {
+  if (!number) return null
+  const error = documentError(type, number)
+  return (
+    <div className="mt-1.5 flex flex-col gap-1">
+      <PwRule ok={error === null} label={error ?? 'Documento válido'} />
+    </div>
+  )
+}
 
 function SsoDivider() {
   return (
@@ -211,7 +291,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
   const [loginLoading, setLoginLoading] = useState(false)
   const [loginError, setLoginError] = useState<string | null>(null)
   const [loginSuccess, setLoginSuccess] = useState<string | null>(() => {
@@ -237,6 +316,10 @@ export function LoginPage() {
   const [phone, setPhone] = useState('')
   const [position, setPosition] = useState('')
   const [documento, setDocumento] = useState('')
+  const [documentoTipo, setDocumentoTipo] = useState<DocumentType | ''>('')
+  // Fields the user already left: a required one that is still empty then says so.
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const touch = (key: string) => setTouched((t) => (t[key] ? t : { ...t, [key]: true }))
   // empresa (step 3)
   const [nit, setNit] = useState('')
   const [nombreLegal, setNombreLegal] = useState('')
@@ -270,10 +353,21 @@ export function LoginPage() {
   const [onboardingPhone, setOnboardingPhone] = useState('')
   const [onboardingCargo, setOnboardingCargo] = useState('')
   const [onboardingDoc, setOnboardingDoc] = useState('')
+  const [onboardingDocTipo, setOnboardingDocTipo] = useState<DocumentType | ''>('')
   const [onboardingNombreLegal, setOnboardingNombreLegal] = useState('')
   const [onboardingNit, setOnboardingNit] = useState('')
   const [onboardingCompanyDir, setOnboardingCompanyDir] = useState('')
   const [onboardingLicense, setOnboardingLicense] = useState('')
+  const [onboardingReferral, setOnboardingReferral] = useState('')
+  // What each code endpoint already accepted, and whether a submit is running.
+  // A retry after one of the codes failed must not repeat the call that
+  // succeeded: a license is single use and the referral code is set-once, so
+  // the second call would be refused and block the user on a step that is done.
+  const onboardingApplied = useRef<{ license: string | null; referral: string | null }>({
+    license: null,
+    referral: null,
+  })
+  const onboardingInFlight = useRef(false)
   const [onboardingLoading, setOnboardingLoading] = useState(false)
   const [onboardingError, setOnboardingError] = useState<string | null>(null)
 
@@ -294,7 +388,7 @@ export function LoginPage() {
     setLoginLoading(true)
     try {
       const { access, refresh, must_change_password } = await loginUser(email, password)
-      login(access, refresh, rememberMe, must_change_password)
+      login(access, refresh, must_change_password)
       navigate(must_change_password ? '/cambiar-clave' : '/panel')
     } catch (err) {
       setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
@@ -327,6 +421,7 @@ export function LoginPage() {
         nit,
         nombreLegal,
         referralCode,
+        documentoTipo,
       )
       setConfirmationEmail(signupEmail)
       setAwaitingConfirmation(true)
@@ -395,6 +490,7 @@ export function LoginPage() {
   }
 
   const handleGoogleLogin = useGoogleLogin({
+    scope: GOOGLE_SCOPE,
     onSuccess: async (tokenResponse) => {
       setGoogleLoading(true)
       try {
@@ -411,7 +507,14 @@ export function LoginPage() {
         if (data.is_new_user) {
           setPendingAccess(data.access)
           setPendingRefresh(data.refresh)
-          setOnboardingName('')
+          // What Google knows about the person fills the form; all of it stays editable. The
+          // phone is null when Google has none or the person did not share it.
+          const profile: GoogleProfile = data.profile ?? {}
+          const fromGoogle =
+            profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
+          setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
+          setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
+          setOnboardingStep(1)
           setGoogleOnboarding(true)
         } else {
           login(data.access, data.refresh)
@@ -423,13 +526,21 @@ export function LoginPage() {
         setGoogleLoading(false)
       }
     },
+    // Closing the window or refusing everything. Refusing only the phone is not an error: Google
+    // still hands over the token with the scopes that were granted, and the backend leaves the
+    // phone empty.
     onError: () => {
       setLoginError('Google canceló la autenticación.')
+      setGoogleLoading(false)
+    },
+    onNonOAuthError: () => {
       setGoogleLoading(false)
     },
   })
 
   const handleOnboardingSubmit = async () => {
+    if (onboardingInFlight.current) return
+    onboardingInFlight.current = true
     setOnboardingError(null)
     setOnboardingLoading(true)
     try {
@@ -438,11 +549,12 @@ export function LoginPage() {
         nombre_legal: onboardingNombreLegal.trim(),
         nit: onboardingNit.trim(),
         phone: onboardingPhone,
-        position: onboardingCargo,
+        position: onboardingCargo.trim(),
         documento: onboardingDoc,
-        company_direction: onboardingCompanyDir,
+        documento_tipo: onboardingDocTipo,
+        company_direction: onboardingCompanyDir.trim(),
+        full_name: onboardingName.trim(),
       }
-      if (onboardingName.trim()) body.full_name = onboardingName.trim()
       const res = await fetch('/api/v1/auth/users/me/', {
         method: 'PATCH',
         headers: {
@@ -460,13 +572,29 @@ export function LoginPage() {
       // endpoint. The profile is saved first, and saving it again is harmless,
       // so a mistyped code can be fixed (or cleared) and submitted again.
       const code = onboardingLicense.trim().toUpperCase()
-      if (code) {
+      if (code && onboardingApplied.current.license !== code) {
         try {
           await activateLicenseWithToken(pendingAccess, code)
+          onboardingApplied.current.license = code
         } catch (err) {
           const reason = err instanceof AuthError ? err.message : 'Error inesperado.'
           setOnboardingError(
             `Guardamos tus datos, pero no pudimos activar la licencia: ${reason} ` +
+              'Corrige el código o déjalo vacío para continuar.',
+          )
+          return
+        }
+      }
+      // Same pattern for the referral code: its own endpoint, after the profile.
+      const referral = onboardingReferral.trim().toUpperCase()
+      if (referral && onboardingApplied.current.referral !== referral) {
+        try {
+          await setReferralCodeWithToken(pendingAccess, referral)
+          onboardingApplied.current.referral = referral
+        } catch (err) {
+          const reason = err instanceof AuthError ? err.message : 'Error inesperado.'
+          setOnboardingError(
+            `Guardamos tus datos, pero no pudimos guardar el código de referido: ${reason} ` +
               'Corrige el código o déjalo vacío para continuar.',
           )
           return
@@ -477,14 +605,16 @@ export function LoginPage() {
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
+      onboardingInFlight.current = false
       setOnboardingLoading(false)
     }
   }
 
   const onboardingStep1Valid =
-    onboardingPhone.replace(/\D/g, '').length >= 6 &&
+    onboardingName.trim().length >= 2 &&
+    phoneError(onboardingPhone, true) === null &&
     onboardingCargo.trim().length >= 2 &&
-    onboardingDoc.length >= 4
+    documentError(onboardingDocTipo, onboardingDoc, true) === null
 
   const isValidOnboardingNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
@@ -501,7 +631,9 @@ export function LoginPage() {
     fullName.trim().length >= 2 && isValidEmail(signupEmail) && isPasswordValid && passwordsMatch
 
   const step2Valid =
-    phone.trim().length >= 6 && position.trim().length >= 2 && documento.trim().length >= 4
+    phoneError(phone, true) === null &&
+    position.trim().length >= 2 &&
+    documentError(documentoTipo, documento, true) === null
 
   const isValidNit = (v: string) => /^[\d-]{8,12}$/.test(v.trim())
 
@@ -688,59 +820,52 @@ export function LoginPage() {
                 >
                   {onboardingStep === 1 ? (
                     <div className="space-y-3.5">
-                      <AuthField label="Tu nombre" required={false}>
+                      <AuthField label="Nombre completo">
                         <Input
                           placeholder="Nombre completo"
                           value={onboardingName}
-                          onChange={(e) => setOnboardingName(filterName(e.target.value))}
+                          {...filteredInput(filterPersonName, setOnboardingName)}
+                          onBlur={() => touch('onboardingName')}
+                          autoComplete="name"
+                          invalid={touched.onboardingName && onboardingName.trim().length < 2}
                           className={AUTH_INPUT_CLASS}
                         />
-                        {onboardingName.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingName.trim().length >= 2}
-                              label="Al menos 2 caracteres"
-                            />
-                          </div>
-                        )}
+                        <RequiredHint
+                          value={onboardingName}
+                          touched={touched.onboardingName}
+                          emptyMessage="Escribe tu nombre completo."
+                          rule={{
+                            ok: onboardingName.trim().length >= 2,
+                            label: 'Al menos 2 caracteres',
+                          }}
+                        />
                       </AuthField>
 
                       <AuthField label="Teléfono">
-                        <Input
-                          placeholder="+57 300 000 0000"
+                        <PhoneInput
                           value={onboardingPhone}
-                          onChange={(e) => setOnboardingPhone(filterPhone(e.target.value))}
+                          onChange={setOnboardingPhone}
                           className={AUTH_INPUT_CLASS}
                         />
-                        {onboardingPhone.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingPhone.replace(/\D/g, '').length >= 6}
-                              label="Al menos 6 dígitos"
-                            />
-                          </div>
-                        )}
+                        <PhoneHint value={onboardingPhone} />
                       </AuthField>
 
                       <AuthField label="Documento de identidad">
-                        <Input
-                          placeholder="Ej. 1032000000"
-                          value={onboardingDoc}
-                          onChange={(e) => setOnboardingDoc(filterDocId(e.target.value))}
+                        <DocumentField
+                          type={onboardingDocTipo}
+                          number={onboardingDoc}
+                          onType={setOnboardingDocTipo}
+                          onNumber={setOnboardingDoc}
                           className={AUTH_INPUT_CLASS}
                         />
-                        {onboardingDoc.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule ok={onboardingDoc.length >= 4} label="Al menos 4 dígitos" />
-                          </div>
-                        )}
+                        <DocumentHint type={onboardingDocTipo} number={onboardingDoc} />
                       </AuthField>
 
                       <AuthField label="Cargo">
                         <Input
                           placeholder="Ej. Capataz, Veterinario"
                           value={onboardingCargo}
-                          onChange={(e) => setOnboardingCargo(e.target.value)}
+                          {...filteredInput(filterJobTitle, setOnboardingCargo)}
                           className={AUTH_INPUT_CLASS}
                         />
                         {onboardingCargo.length > 0 && (
@@ -775,7 +900,7 @@ export function LoginPage() {
                         <Input
                           placeholder="Hacienda La Esperanza S.A.S."
                           value={onboardingNombreLegal}
-                          onChange={(e) => setOnboardingNombreLegal(filterLegal(e.target.value))}
+                          {...filteredInput(filterCompanyText, setOnboardingNombreLegal)}
                           className={AUTH_INPUT_CLASS}
                         />
                         {onboardingNombreLegal.length > 0 && (
@@ -813,7 +938,7 @@ export function LoginPage() {
                         <Input
                           placeholder="Calle, ciudad"
                           value={onboardingCompanyDir}
-                          onChange={(e) => setOnboardingCompanyDir(e.target.value)}
+                          {...filteredInput(filterAddressText, setOnboardingCompanyDir)}
                           className={AUTH_INPUT_CLASS}
                         />
                         {onboardingCompanyDir.length > 0 && (
@@ -826,11 +951,25 @@ export function LoginPage() {
                         )}
                       </AuthField>
 
-                      <AuthField label="Código de licencia" required={false}>
+                      <AuthField label="Código de licencia" required={false} tip={LICENSE_TIP}>
                         <Input
                           placeholder="Opcional"
                           value={onboardingLicense}
                           onChange={(e) => setOnboardingLicense(e.target.value.toUpperCase())}
+                          className={AUTH_INPUT_CLASS}
+                        />
+                      </AuthField>
+
+                      <AuthField
+                        label="Código de referido (opcional)"
+                        required={false}
+                        tip={REFERRAL_TIP}
+                      >
+                        <Input
+                          type="text"
+                          placeholder="Ej: DANI"
+                          value={onboardingReferral}
+                          onChange={(e) => setOnboardingReferral(e.target.value.toUpperCase())}
                           className={AUTH_INPUT_CLASS}
                         />
                       </AuthField>
@@ -842,7 +981,7 @@ export function LoginPage() {
                           size="lg"
                           fullWidth
                           iconLeft={<ArrowLeft size={16} />}
-                          className="rounded-[10px]"
+                          className={AUTH_ROW_BUTTON}
                           onClick={() => {
                             setOnboardingStepDir('back')
                             setOnboardingStep(1)
@@ -858,7 +997,7 @@ export function LoginPage() {
                           iconLeft={<Sprout size={16} />}
                           loading={onboardingLoading}
                           disabled={!onboardingStep2Valid || onboardingLoading}
-                          className={AUTH_SUBMIT}
+                          className={AUTH_ROW_BUTTON}
                           onClick={handleOnboardingSubmit}
                         >
                           Empezar
@@ -995,12 +1134,7 @@ export function LoginPage() {
                           />
                         </AuthField>
 
-                        <div className="flex items-center justify-between gap-4 mt-1.5 mb-5">
-                          <Checkbox
-                            checked={rememberMe}
-                            onCheckedChange={setRememberMe}
-                            label="Recordarme"
-                          />
+                        <div className="flex items-center justify-end gap-4 mt-1.5 mb-5">
                           <TextAction
                             onClick={() => setForgotPassword(true)}
                             icon={<KeyRound size={14} />}
@@ -1065,18 +1199,23 @@ export function LoginPage() {
                                 type="text"
                                 placeholder="María González"
                                 value={fullName}
-                                onChange={(e) => setFullName(filterName(e.target.value))}
+                                {...filteredInput(filterPersonName, setFullName)}
+                                onBlur={() => touch('fullName')}
                                 autoComplete="name"
+                                invalid={touched.fullName && fullName.trim().length < 2}
                                 className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.full_name && <FieldError msg={fieldErrors.full_name} />}
-                              {!fieldErrors.full_name && fullName.length > 0 && (
-                                <div className="mt-1.5 flex flex-col gap-1">
-                                  <PwRule
-                                    ok={fullName.trim().length >= 2}
-                                    label="Al menos 2 caracteres"
-                                  />
-                                </div>
+                              {!fieldErrors.full_name && (
+                                <RequiredHint
+                                  value={fullName}
+                                  touched={touched.fullName}
+                                  emptyMessage="Escribe tu nombre completo."
+                                  rule={{
+                                    ok: fullName.trim().length >= 2,
+                                    label: 'Al menos 2 caracteres',
+                                  }}
+                                />
                               )}
                             </AuthField>
 
@@ -1183,41 +1322,33 @@ export function LoginPage() {
                             </p>
 
                             <AuthField label="Teléfono">
-                              <Input
-                                type="tel"
-                                placeholder="+57 300 000 0000"
+                              <PhoneInput
                                 value={phone}
-                                onChange={(e) => setPhone(filterPhone(e.target.value))}
-                                autoComplete="tel"
+                                onChange={setPhone}
+                                invalid={Boolean(fieldErrors.phone)}
                                 className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.phone && <FieldError msg={fieldErrors.phone} />}
-                              {!fieldErrors.phone && phone.length > 0 && (
-                                <div className="mt-1.5 flex flex-col gap-1">
-                                  <PwRule
-                                    ok={phone.replace(/\D/g, '').length >= 6}
-                                    label="Al menos 6 dígitos"
-                                  />
-                                </div>
-                              )}
+                              {!fieldErrors.phone && <PhoneHint value={phone} />}
                             </AuthField>
 
                             <AuthField label="Documento de identidad">
-                              <Input
-                                type="text"
-                                placeholder="CC, Pasaporte…"
-                                value={documento}
-                                onChange={(e) => setDocumento(filterDocId(e.target.value))}
+                              <DocumentField
+                                type={documentoTipo}
+                                number={documento}
+                                onType={setDocumentoTipo}
+                                onNumber={setDocumento}
+                                invalid={Boolean(
+                                  fieldErrors.documento || fieldErrors.documento_tipo,
+                                )}
                                 className={AUTH_INPUT_CLASS}
                               />
+                              {fieldErrors.documento_tipo && (
+                                <FieldError msg={fieldErrors.documento_tipo} />
+                              )}
                               {fieldErrors.documento && <FieldError msg={fieldErrors.documento} />}
-                              {!fieldErrors.documento && documento.length > 0 && (
-                                <div className="mt-1.5 flex flex-col gap-1">
-                                  <PwRule
-                                    ok={documento.trim().length >= 4}
-                                    label="Al menos 4 caracteres"
-                                  />
-                                </div>
+                              {!fieldErrors.documento && !fieldErrors.documento_tipo && (
+                                <DocumentHint type={documentoTipo} number={documento} />
                               )}
                             </AuthField>
 
@@ -1226,7 +1357,7 @@ export function LoginPage() {
                                 type="text"
                                 placeholder="Administrador, Capataz…"
                                 value={position}
-                                onChange={(e) => setPosition(filterName(e.target.value))}
+                                {...filteredInput(filterJobTitle, setPosition)}
                                 className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.position && <FieldError msg={fieldErrors.position} />}
@@ -1287,7 +1418,7 @@ export function LoginPage() {
                                 type="text"
                                 placeholder="Agropecuaria La Esperanza S.A.S."
                                 value={nombreLegal}
-                                onChange={(e) => setNombreLegal(filterLegal(e.target.value))}
+                                {...filteredInput(filterCompanyText, setNombreLegal)}
                                 className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.nombre_legal && (
@@ -1340,7 +1471,7 @@ export function LoginPage() {
                                 type="text"
                                 placeholder="Vereda El Progreso, km 3"
                                 value={company_direction}
-                                onChange={(e) => setCompanyDirection(e.target.value)}
+                                {...filteredInput(filterAddressText, setCompanyDirection)}
                                 className={AUTH_INPUT_CLASS}
                               />
                               {fieldErrors.company_direction && (
@@ -1356,7 +1487,11 @@ export function LoginPage() {
                               )}
                             </AuthField>
 
-                            <AuthField label="Código de licencia" required={false}>
+                            <AuthField
+                              label="Código de licencia"
+                              required={false}
+                              tip={LICENSE_TIP}
+                            >
                               <Input
                                 type="text"
                                 placeholder="Opcional — si ya compraste un plan"
@@ -1370,14 +1505,21 @@ export function LoginPage() {
                               </p>
                             </AuthField>
 
-                            <AuthField label="Código de referido (opcional)" required={false}>
+                            <AuthField
+                              label="Código de referido (opcional)"
+                              required={false}
+                              tip={REFERRAL_TIP}
+                            >
                               <Input
                                 type="text"
                                 placeholder="Ej: DANI"
                                 value={referralCode}
-                                onChange={(e) => setReferralCode(e.target.value)}
+                                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
                                 className={AUTH_INPUT_CLASS}
                               />
+                              {fieldErrors.referral_code && (
+                                <FieldError msg={fieldErrors.referral_code} />
+                              )}
                             </AuthField>
 
                             <Checkbox

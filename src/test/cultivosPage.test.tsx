@@ -1,0 +1,452 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import React from 'react'
+
+// Cultivos is laid out like Animales: header with Importar / Exportar / Nuevo,
+// summary cards, state chips with counts, a sortable table with selection and
+// bulk delete, pagination, a detail sheet, the shared form and the shared CSV
+// import flow (pick a file, preview every row, import the valid ones).
+
+vi.mock('@/components/layout/AppLayout', () => ({
+  AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}))
+vi.mock('@/components/shared/ScopeBadge', () => ({ ScopeBadge: () => null }))
+vi.mock('@/hooks/useModuleAccess', () => ({
+  useModuleAccess: () => ({ csvImport: true, csvExport: true }),
+}))
+vi.mock('@/hooks/useTrialGuard', () => ({
+  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+}))
+vi.mock('@/context/facility-context', () => ({
+  useActiveFacility: () => ({
+    facilityId: null,
+    activeFacility: null,
+    facilities: [{ id: 'f-1', name: 'Finca Norte' }],
+    loading: false,
+  }),
+}))
+vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn(), logCsvImport: vi.fn() }))
+vi.mock('@/services/exportRequest', () => ({
+  checkExportApproval: vi.fn(),
+  consumeExportApproval: vi.fn(),
+}))
+vi.mock('@/hooks/useCultivos', () => ({ useCultivos: vi.fn() }))
+vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
+vi.mock('@/features/cultivos/cultivosService', () => ({ importCrops: vi.fn() }))
+
+import { useRole } from '@/hooks/useRole'
+import { useCultivos } from '@/hooks/useCultivos'
+import { importCrops } from '@/features/cultivos/cultivosService'
+import { CultivosPage } from '@/features/cultivos/cultivos-page'
+import type { Crop } from '@/features/cultivos/types'
+import { logCsvImport } from '@/services/csvActivity'
+
+function crop(over: Partial<Crop> = {}): Crop {
+  return {
+    id: 'c1',
+    code: 'PLA-001',
+    type: 'platano',
+    variety: 'Hartón',
+    area_hectares: '2.50',
+    planting_date: '2026-01-15',
+    status: 'activo',
+    facility: null,
+    note: '',
+    ...over,
+  }
+}
+
+const CROPS = [
+  crop(),
+  crop({
+    id: 'c2',
+    code: 'CAC-001',
+    type: 'cacao',
+    variety: 'CCN-51',
+    area_hectares: '10',
+    status: 'perdido',
+    facility: 'f-1',
+    note: 'Plaga',
+  }),
+]
+
+const create = vi.fn()
+const update = vi.fn()
+const remove = vi.fn()
+const bulkRemove = vi.fn()
+const refetch = vi.fn()
+
+function mockRole(role: 'admin' | 'operator' | 'readonly') {
+  vi.mocked(useRole).mockReturnValue({
+    role,
+    currentUserName: 'ana',
+    currentUserId: '1',
+    isAdmin: role === 'admin',
+    canWrite: role !== 'readonly',
+    canDelete: role === 'admin',
+    canExport: true,
+    exportBlockedBy: null,
+    canImport: role === 'admin',
+  })
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <CultivosPage />
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  for (const fn of [create, update, remove, bulkRemove, refetch]) fn.mockReset()
+  vi.mocked(importCrops).mockReset()
+  vi.mocked(logCsvImport).mockReset()
+  vi.mocked(useCultivos).mockReturnValue({
+    crops: CROPS,
+    loading: false,
+    error: null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkRemove,
+  })
+  mockRole('admin')
+})
+
+describe('Cultivos layout matches Animales', () => {
+  it('shows the title, subtitle and the Importar / Exportar / Nuevo buttons of the other modules', () => {
+    renderPage()
+    expect(screen.getByRole('heading', { name: 'Cultivos' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Lotes sembrados, área, variedad y estado de cada cultivo.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
+    // Header button and mobile FAB.
+    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(2)
+  })
+
+  it('disables Exportar instead of hiding it when there is nothing to export', () => {
+    vi.mocked(useCultivos).mockReturnValue({
+      crops: [],
+      loading: false,
+      error: null,
+      refetch,
+      create,
+      update,
+      remove,
+      bulkRemove,
+    })
+    renderPage()
+    expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
+    expect(screen.getByText('Sin cultivos registrados')).toBeInTheDocument()
+  })
+
+  it('shows the summary cards with the totals and a collapsible toggle', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(screen.getByText('Total de cultivos')).toBeInTheDocument()
+    expect(screen.getByText('Estado de los cultivos')).toBeInTheDocument()
+    expect(screen.getByText('Área sembrada')).toBeInTheDocument()
+    expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Colapsar resumen' }))
+    expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
+  })
+
+  it('counts the crops of each state in the chips and filters by them', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const todos = screen.getByRole('button', { name: /^Todos\s*2$/ })
+    expect(todos).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Perdido\s*1$/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Perdido\s*1$/ }))
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('CAC-001')).toBeInTheDocument()
+    expect(within(table).queryByText('PLA-001')).not.toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
+    expect(within(table).getByText('PLA-001')).toBeInTheDocument()
+  })
+
+  it('searches and explains an empty result with a way out', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByPlaceholderText('Buscar código, variedad o tipo…'), 'zzz')
+    expect(screen.getByText('Sin resultados')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[1])
+    expect(within(screen.getByRole('table')).getByText('PLA-001')).toBeInTheDocument()
+  })
+
+  it('paginates with the shared Pagination', () => {
+    renderPage()
+    expect(screen.getByText('Mostrando 1–2 de 2')).toBeInTheDocument()
+    expect(screen.getByText('por página')).toBeInTheDocument()
+  })
+
+  it('gives a read-only user no selection and no write actions', () => {
+    mockRole('readonly')
+    renderPage()
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Nuevo cultivo' })).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /Editar PLA-001/ })).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /Importar CSV/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Cultivos detail, edit and delete', () => {
+  it('opens the detail sheet from the type of a row', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Cacao' }))
+    expect((await screen.findAllByText('Cacao · CCN-51')).length).toBeGreaterThan(1)
+    const sheet = within(screen.getByRole('complementary'))
+    expect(sheet.getByText('Finca Norte')).toBeInTheDocument()
+    expect(sheet.getByText('Plaga')).toBeInTheDocument()
+    expect(sheet.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    expect(sheet.getByRole('button', { name: 'Eliminar' })).toBeInTheDocument()
+  })
+
+  it('asks for confirmation before deleting and tells which crop went', async () => {
+    const user = userEvent.setup()
+    remove.mockResolvedValue(undefined)
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Eliminar CAC-001' })[0])
+    const heading = await screen.findByRole('heading', { name: 'Eliminar cultivo' })
+    const dialog = within(heading.closest('.bg-card') as HTMLElement)
+    expect(dialog.getByText(/¿Seguro que quieres eliminar/)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('c2'))
+    expect(await screen.findByText('CAC-001 eliminado')).toBeInTheDocument()
+  })
+
+  it('edits a crop through the shared form and keeps Guardar off until something changed', async () => {
+    const user = userEvent.setup()
+    update.mockResolvedValue(undefined)
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Editar PLA-001' })[0])
+    expect(await screen.findByRole('heading', { name: 'Editar PLA-001' })).toBeInTheDocument()
+    const save = screen.getByRole('button', { name: 'Guardar cambios' })
+    expect(save).toBeDisabled()
+    await user.clear(screen.getByLabelText(/^Variedad/, { selector: 'input' }))
+    await user.type(screen.getByLabelText(/^Variedad/, { selector: 'input' }), 'Dominico')
+    expect(save).toBeEnabled()
+    await user.click(save)
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ code: 'PLA-001', variety: 'Dominico', area_hectares: '2.50' }),
+      ),
+    )
+    expect(await screen.findByText('PLA-001 actualizado')).toBeInTheDocument()
+  })
+
+  it('shows the error of the server in a toast and leaves the form open', async () => {
+    const user = userEvent.setup()
+    update.mockRejectedValue(new Error('Ya existe un cultivo con ese código.'))
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Editar PLA-001' })[0])
+    await user.type(await screen.findByLabelText(/^Variedad/, { selector: 'input' }), 'x')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('Ya existe un cultivo con ese código.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Editar PLA-001' })).toBeInTheDocument()
+  })
+})
+
+describe('Cultivos new crop form', () => {
+  it('suggests the next code by type and only enables Guardar with the required fields', async () => {
+    const user = userEvent.setup()
+    create.mockResolvedValue(undefined)
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+    expect(await screen.findByRole('heading', { name: 'Nuevo cultivo' })).toBeInTheDocument()
+
+    const code = screen.getByLabelText(/^Código/, { selector: 'input' })
+    expect(code).toHaveValue('PLA-002')
+    expect(code).toHaveAttribute('readonly')
+    // Changing the type regenerates the code from its prefix.
+    const form = within(
+      screen.getByRole('heading', { name: 'Nuevo cultivo' }).closest('.bg-card') as HTMLElement,
+    )
+    await user.click(form.getByRole('button', { name: 'Cacao' }))
+    expect(code).toHaveValue('CAC-002')
+
+    const save = screen.getByRole('button', { name: 'Guardar cultivo' })
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Hectáreas/, { selector: 'input' }), '3,5')
+    expect(save).toBeDisabled()
+    // The date comes from the app's own picker, not the browser's.
+    await user.click(screen.getByText('DD/MM/AAAA'))
+    const calendar = within(document.querySelector('[data-dp-drop]') as HTMLElement)
+    await user.click(calendar.getByRole('button', { name: '1' }))
+    expect(save).toBeEnabled()
+
+    await user.click(save)
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        code: 'CAC-002',
+        type: 'cacao',
+        variety: '',
+        area_hectares: '3.5',
+        planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+        status: 'activo',
+        facility: null,
+        note: '',
+      }),
+    )
+    expect(await screen.findByText('CAC-002 agregado')).toBeInTheDocument()
+  })
+})
+
+describe('Cultivos bulk delete', () => {
+  async function selectBoth(user: ReturnType<typeof userEvent.setup>) {
+    const [, first, second] = screen.getAllByRole('checkbox')
+    await user.click(first)
+    await user.click(second)
+  }
+
+  it('offers the selection only to an admin', () => {
+    mockRole('operator')
+    renderPage()
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+  })
+
+  it('deletes the selection and says how many went', async () => {
+    const user = userEvent.setup()
+    bulkRemove.mockResolvedValue({ deleted: ['c1', 'c2'], failed: [] })
+    renderPage()
+    await selectBoth(user)
+    expect(screen.getByText('2 seleccionados')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Eliminar 2 cultivos' }))
+    const heading = await screen.findByRole('heading', { name: 'Eliminar 2 cultivos' })
+    const dialog = within(heading.closest('.bg-card') as HTMLElement)
+    await user.click(dialog.getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(bulkRemove).toHaveBeenCalledWith(['c1', 'c2']))
+    expect(await screen.findByText('2 cultivos eliminados')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Eliminar 2 cultivos' })).not.toBeInTheDocument()
+  })
+
+  it('on a partial failure reports both counts and keeps only the failed ones selected', async () => {
+    const user = userEvent.setup()
+    bulkRemove.mockResolvedValue({
+      deleted: ['c1'],
+      failed: [{ id: 'c2', error: new Error('No se pudo eliminar.') }],
+    })
+    renderPage()
+    await selectBoth(user)
+    await user.click(screen.getByRole('button', { name: 'Eliminar 2 cultivos' }))
+    const heading = await screen.findByRole('heading', { name: 'Eliminar 2 cultivos' })
+    await user.click(
+      within(heading.closest('.bg-card') as HTMLElement).getByRole('button', { name: 'Eliminar' }),
+    )
+    expect(
+      await screen.findByText('1 eliminados, 1 no se pudieron eliminar: No se pudo eliminar.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('1 seleccionado')).toBeInTheDocument()
+  })
+})
+
+describe('Cultivos CSV import', () => {
+  const FILE =
+    'Codigo,Tipo,Variedad,Hectareas,Siembra,Estado\n' +
+    'MAI-001,Maíz,Amarillo,4,2026-02-01,Activo\n' +
+    'PLA-001,platano,,1,2026-02-01,\n' +
+    'CAF-001,café,,x,2026-02-01,'
+
+  async function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
+    await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
+    const input = await screen.findByTestId('csv-file-input')
+    await user.upload(input, new File([text], 'cultivos.csv', { type: 'text/csv' }))
+  }
+
+  it('explains the columns with required marks, examples and a template', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
+    expect(await screen.findByText('Importar cultivos desde CSV')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
+    await user.click(screen.getByText('Ver especificaciones de columnas'))
+    expect(screen.getByText('Regla / Restricción')).toBeInTheDocument()
+    expect(screen.getByText(/Número mayor a 0/)).toBeInTheDocument()
+    expect(screen.getByText('Ejemplo de archivo')).toBeInTheDocument()
+  })
+
+  it('previews every row, marks the bad ones and imports only the valid ones', async () => {
+    const user = userEvent.setup()
+    vi.mocked(importCrops).mockResolvedValue({
+      status: 'SUCCESS',
+      created: 1,
+      message: '1 cultivos importados exitosamente',
+      activity_logged: true,
+    })
+    renderPage()
+    await uploadFile(user, FILE)
+
+    expect(await screen.findByText('cultivos.csv')).toBeInTheDocument()
+    expect(screen.getByText(/filas\s+listas/)).toBeInTheDocument()
+    // MAI-001 is valid; PLA-001 already exists in the list; CAF-001 has a bad area.
+    const importBtn = screen.getByRole('button', { name: 'Importar 1 fila' })
+    await user.click(screen.getByRole('checkbox', { name: /Solo errores \(2\)/ }))
+    expect(screen.queryByText('MAI-001')).not.toBeInTheDocument()
+    expect(screen.getByText(/duplicado/)).toBeInTheDocument()
+
+    await user.click(importBtn)
+    await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
+    expect(importCrops).toHaveBeenCalledWith([
+      expect.objectContaining({
+        code: 'MAI-001',
+        type: 'maiz',
+        area_hectares: '4',
+        status: 'activo',
+        facility: null,
+      }),
+    ])
+    // The list is reloaded on the spot and the activity is registered once.
+    await waitFor(() => expect(refetch).toHaveBeenCalled())
+    expect(await screen.findByText('1 cultivo importado')).toBeInTheDocument()
+    expect(logCsvImport).toHaveBeenCalledWith('cultivos', expect.objectContaining({ created: 1 }))
+    expect(screen.queryByText('Importar cultivos desde CSV')).not.toBeInTheDocument()
+  })
+
+  it('shows the per-row errors of the server with the line of the file', async () => {
+    const user = userEvent.setup()
+    vi.mocked(importCrops).mockResolvedValue({
+      status: 'VALIDATION_FAILED',
+      total_rows: 1,
+      error_count: 1,
+      error_rows: [1],
+      errors: [{ row: 1, fields: { code: ["Campo 'Código': 'MAI-001' ya existe"] } }],
+      message: 'Archivo contiene errores en 1 filas.',
+    })
+    renderPage()
+    await uploadFile(user, FILE)
+    await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
+
+    expect(await screen.findByText('El archivo contiene 1 error')).toBeInTheDocument()
+    expect(screen.getByText("Campo 'Código': 'MAI-001' ya existe")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar CSV de errores/ })).toBeInTheDocument()
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the modal open and says why when the import itself fails', async () => {
+    const user = userEvent.setup()
+    vi.mocked(importCrops).mockRejectedValue(new Error('Sin conexión.'))
+    renderPage()
+    await uploadFile(user, FILE)
+    await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
+    expect(await screen.findByText('Sin conexión.')).toBeInTheDocument()
+    expect(screen.getByText('Importar cultivos desde CSV')).toBeInTheDocument()
+  })
+
+  it('reports a file with missing columns without offering to import', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await uploadFile(user, 'Codigo,Tipo\nA,maiz')
+    expect(await screen.findByText("Falta columna 'Hectareas'.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Importar \d/ })).not.toBeInTheDocument()
+  })
+})

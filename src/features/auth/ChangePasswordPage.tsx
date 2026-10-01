@@ -13,6 +13,9 @@ import {
   PasswordToggle,
   PwRule,
 } from '@/features/auth/password-parts'
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
+import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { AuthError, changePassword } from '@/services/auth'
 import { useAuth } from '@/context/auth-context'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
@@ -20,6 +23,8 @@ import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/pa
 export function ChangePasswordPage() {
   const navigate = useNavigate()
   const { clearMustChangePassword } = useAuth()
+  const online = useOnlineStatus()
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
 
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -35,6 +40,9 @@ export function ChangePasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // A password change is never queued (the new password would wait in IndexedDB),
+    // so without a connection the user is told instead of getting a generic error.
+    if (blockedOffline()) return
     setError(null)
     setLoading(true)
     try {
@@ -71,6 +79,12 @@ export function ChangePasswordPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {!online && (
+            <Notice tone="info" icon={<AlertCircle size={16} className="shrink-0" />}>
+              Sin conexión. Necesitas internet para cambiar tu contraseña; tus demás datos siguen
+              guardados en este dispositivo.
+            </Notice>
+          )}
           {error && (
             <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
               {error}
@@ -152,6 +166,7 @@ export function ChangePasswordPage() {
           </Button>
         </form>
       )}
+      {connectionModal}
     </AuthShell>
   )
 }

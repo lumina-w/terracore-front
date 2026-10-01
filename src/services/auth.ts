@@ -1,8 +1,22 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
+import {
+  isCacheable,
+  markFresh,
+  markStale,
+  offlineFallback,
+  readCached,
+  storeResponse,
+} from '@/lib/apiCache'
+import { clearStatusCache } from '@/lib/statusCache'
+import { announceActivity, mayChangeActivity } from '@/lib/activity'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
+
+/** When the tokens were last renewed (ms), to keep the sliding refresh window alive. */
+const REFRESHED_AT_KEY = 'tc_refreshed_at'
 
 export class AuthError extends Error {
   readonly status: number
@@ -62,6 +76,7 @@ export async function registerUser(
   nit = '',
   nombreLegal = '',
   referralCode = '',
+  documentoTipo = '',
 ): Promise<{ detail: string }> {
   let res: Response
   try {
@@ -73,7 +88,10 @@ export async function registerUser(
     }
     if (phone) body.phone = phone
     if (position) body.position = position
-    if (documento) body.documento = documento
+    if (documento) {
+      body.documento = documento
+      if (documentoTipo) body.documento_tipo = documentoTipo
+    }
     if (company_direction) body.company_direction = company_direction
     if (nit) body.nit = nit
     if (nombreLegal) body.nombre_legal = nombreLegal
@@ -131,24 +149,43 @@ export async function confirmEmail(
   return body
 }
 
-function getToken(key: string): string | null {
-  return localStorage.getItem(key) ?? sessionStorage.getItem(key)
+/**
+ * Older builds had a "Recordarme" box: without it the tokens went to `sessionStorage` and died
+ * with the tab. The session is now always persistent, so a session that is still alive there
+ * moves to `localStorage` and stops being the odd one out.
+ */
+function adoptLegacySession(): void {
+  try {
+    for (const key of ['tc_access', 'tc_refresh']) {
+      const value = sessionStorage.getItem(key)
+      if (value === null) continue
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+      sessionStorage.removeItem(key)
+    }
+  } catch {
+    // Storage blocked: nothing to move.
+  }
 }
 
-export function saveTokens(access: string, refresh: string, remember = true): void {
+function getToken(key: string): string | null {
+  adoptLegacySession()
+  return localStorage.getItem(key)
+}
+
+/**
+ * Stores a new session. It is always persistent, like a music app: it survives closing the
+ * browser or the installed app, a reboot and days without a connection, and it only ends with
+ * "Cerrar sesión" or when the server itself refuses the refresh token.
+ */
+export function saveTokens(access: string, refresh: string): void {
   // A new session starts from a clean slate: the "inactive account" of the
   // previous one says nothing about the account that just signed in.
   clearTenantInactive()
-  const storage = remember ? localStorage : sessionStorage
-  storage.setItem('tc_access', access)
-  storage.setItem('tc_refresh', refresh)
-  if (remember) {
-    sessionStorage.removeItem('tc_access')
-    sessionStorage.removeItem('tc_refresh')
-  } else {
-    localStorage.removeItem('tc_access')
-    localStorage.removeItem('tc_refresh')
-  }
+  localStorage.setItem('tc_access', access)
+  localStorage.setItem('tc_refresh', refresh)
+  localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
+  sessionStorage.removeItem('tc_access')
+  sessionStorage.removeItem('tc_refresh')
 }
 
 export function getStoredToken(): string | null {
@@ -157,8 +194,10 @@ export function getStoredToken(): string | null {
 
 export function clearTokens(): void {
   clearTenantInactive()
+  clearStatusCache()
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
+  localStorage.removeItem(REFRESHED_AT_KEY)
   sessionStorage.removeItem('tc_access')
   sessionStorage.removeItem('tc_refresh')
 }
@@ -228,6 +267,31 @@ export async function activateLicenseWithToken(
   return body
 }
 
+/**
+ * Saves the referral code (the seller who brought the customer) with an access
+ * token that is not stored yet, same as `activateLicenseWithToken`. The backend
+ * keeps it once (set-once): repeating the same code is a no-op, a different one
+ * is refused.
+ */
+export async function setReferralCodeWithToken(
+  access: string,
+  referralCode: string,
+): Promise<{ detail: string; referral_code: string }> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/billing/referral/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+      body: JSON.stringify({ referral_code: referralCode }),
+    })
+  } catch {
+    throw new AuthError(0, 'Sin conexión. Verifica tu red.')
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  return body
+}
+
 type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable'
 
 let refreshInFlight: Promise<RefreshOutcome> | null = null
@@ -271,9 +335,9 @@ async function runRefresh(): Promise<RefreshOutcome> {
   // not bring it back) or another tab already stored a newer pair.
   const current = getToken('tc_refresh')
   if (current !== refresh) return current ? 'refreshed' : 'rejected'
-  const storage = localStorage.getItem('tc_refresh') ? localStorage : sessionStorage
-  storage.setItem('tc_access', data.access)
-  if (typeof data.refresh === 'string') storage.setItem('tc_refresh', data.refresh)
+  localStorage.setItem('tc_access', data.access)
+  if (typeof data.refresh === 'string') localStorage.setItem('tc_refresh', data.refresh)
+  localStorage.setItem(REFRESHED_AT_KEY, String(Date.now()))
   return 'refreshed'
 }
 
@@ -289,6 +353,53 @@ function refreshSession(): Promise<RefreshOutcome> {
     })
   }
   return refreshInFlight
+}
+
+/** Renew the session this long before the access token expires. */
+const REFRESH_AHEAD_MS = 60 * 60 * 1000
+/** Renew at least this often while the app is in use, so the refresh token keeps sliding. */
+const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000
+
+/** Expiry of the stored access token in ms, or null when it cannot be read. */
+export function accessTokenExpiry(): number | null {
+  try {
+    const token = getToken('tc_access')
+    if (!token) return null
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const exp = JSON.parse(atob(payload)).exp
+    return typeof exp === 'number' ? exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Renews the session in the background when the access token is expired, about to expire or
+ * was not renewed for a day. It is meant to run when the app opens, when the connection comes
+ * back and when the app becomes visible again: after days offline the user then finds the
+ * session already renewed instead of paying for a failed request first.
+ *
+ * Only a refresh the server refuses (400/401) ends the session. No network, a 5xx or a 429
+ * leave everything as it is for the next attempt.
+ */
+export async function refreshSessionIfDue(): Promise<void> {
+  if (!getToken('tc_refresh')) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  const expiry = accessTokenExpiry()
+  // A token whose expiry cannot be read says nothing about being due: leave it to the 401 path.
+  if (expiry === null) return
+  const refreshedAt = Number(localStorage.getItem(REFRESHED_AT_KEY)) || 0
+  const fresh =
+    expiry - Date.now() > REFRESH_AHEAD_MS && Date.now() - refreshedAt < REFRESH_EVERY_MS
+  if (fresh) return
+  try {
+    if ((await refreshSession()) === 'rejected') {
+      clearTokens()
+      window.location.href = '/ingresar'
+    }
+  } catch {
+    // Server not reached: the session is still valid, try again at the next trigger.
+  }
 }
 
 export async function refreshAccessToken(): Promise<boolean> {
@@ -334,15 +445,47 @@ export async function fetchAllPages<T>(firstUrl: string): Promise<T[]> {
  * reach the server, the TypeError propagates like any other network failure
  * (offline writes get queued, reads show the connection error) and the user
  * stays signed in; if the server answers the refresh with anything else, the
- * original 401 is returned and the session is kept.
+ * original 401 is returned and the session is kept. A GET that cannot reach the
+ * server is answered from the last saved copy when there is one; any other
+ * unreachable request rejects with an `OfflineError` (a `TypeError`).
  *
  * A `403 tenant_inactive` is reported to the global store that
  * `TenantInactiveScreen` reads. The response is still returned untouched, so
  * each caller keeps its own error handling under the screen.
  */
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
-  const res = await fetchRenewingSession(url, options)
+  const method = (options.method ?? 'GET').toUpperCase()
+  let res: Response
+  try {
+    res = await fetchRenewingSession(url, options)
+  } catch (err) {
+    // The server was not reached (no network, DNS, TLS): that says nothing
+    // about the session. A read gets the last saved answer; a write that is
+    // not a record of a synced model is queued and answered as accepted
+    // (`lib/pendingActions.ts`); any other write fails with a message the user
+    // can act on (see `lib/apiCache.ts`).
+    if (!(err instanceof TypeError)) throw err
+    if (method !== 'GET' && isQueueable(url, method)) return queueOfflineWrite(url, options)
+    return offlineFallback(url, method)
+  }
+
+  if (isCacheable(url, method)) {
+    if (res.ok) {
+      markFresh()
+      storeResponse(url, res)
+    } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+      // A proxy answering for a server that is down is the same as no server.
+      const cached = await readCached(url)
+      if (cached) {
+        markStale()
+        return cached
+      }
+    }
+  }
   await reportTenantInactive(res)
+  // The backend logs every change, the author's included: tell the feeds on
+  // screen (panel, historial, campana) to load it again.
+  if (res.ok && mayChangeActivity(url, method)) announceActivity()
   return res
 }
 
@@ -364,6 +507,18 @@ async function reportTenantInactive(res: Response): Promise<void> {
   } catch {
     // Not JSON (a proxy page, an empty body): it says nothing about the tenant.
   }
+}
+
+/**
+ * `fetchWithAuth` without the offline fallback: a request that cannot reach the
+ * server rejects with a `TypeError`. The queue of deferred actions replays
+ * through this, so a replay that fails stays queued instead of being queued
+ * again.
+ */
+export async function fetchLive(url: string, options: RequestInit = {}): Promise<Response> {
+  const res = await fetchRenewingSession(url, options)
+  await reportTenantInactive(res)
+  return res
 }
 
 async function fetchRenewingSession(url: string, options: RequestInit): Promise<Response> {

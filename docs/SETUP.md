@@ -2,10 +2,10 @@
 
 ## Requisitos
 
-| Herramienta | Versión mínima |
-|-------------|----------------|
-| Node.js | 20.x |
-| npm | 10.x (incluido con Node 20) |
+| Herramienta       | Versión mínima                             |
+| ----------------- | ------------------------------------------ |
+| Node.js           | 20.x                                       |
+| npm               | 10.x (incluido con Node 20)                |
 | Backend TerraCore | corriendo en `http://127.0.0.1:8000` (dev) |
 
 ## Clonar e instalar
@@ -63,9 +63,9 @@ npm run test:coverage # Reporte de cobertura (V8)
 
 ## Troubleshooting
 
-| Síntoma | Solución |
-|---------|----------|
-| Pantalla en blanco | Backend no está corriendo o CORS bloqueado |
-| Error `401` en todas las llamadas | Token expirado; cerrar sesión y volver a ingresar |
+| Síntoma                                | Solución                                                                                |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Pantalla en blanco                     | Backend no está corriendo o CORS bloqueado                                              |
+| Error `401` en todas las llamadas      | Token expirado; cerrar sesión y volver a ingresar                                       |
 | `VITE_GOOGLE_OAUTH_CLIENT_ID` inválido | Verificar que el origin `http://localhost:5173` esté autorizado en Google Cloud Console |
-| Puerto 5173 ocupado | `npm run dev -- --port 5174` |
+| Puerto 5173 ocupado                    | `npm run dev -- --port 5174`                                                            |

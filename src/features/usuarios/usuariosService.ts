@@ -1,6 +1,7 @@
 import type { BackendUser, Usuario, UpdateMePayload } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import { wasQueued } from '@/lib/pendingActions'
 
 const BASE = '/api/v1/auth/users'
 
@@ -34,6 +35,7 @@ export function fromBackend(b: BackendUser): Usuario {
     correo: b.email ?? '',
     telefono: b.phone ?? '',
     position: normalizePosition(b.position),
+    documentoTipo: b.documento_tipo === 'CC' || b.documento_tipo === 'CE' ? b.documento_tipo : '',
     documento: b.documento ?? '',
     company_direction: b.company_direction ?? '',
     farm_name: b.farm_name ?? '',
@@ -42,6 +44,7 @@ export function fromBackend(b: BackendUser): Usuario {
     activo: b.is_active ?? true,
     ultimoAcceso: b.last_login ?? '',
     ingreso: b.date_joined ? b.date_joined.slice(0, 10) : '',
+    pending: b._pending === true ? true : undefined,
   }
 }
 
@@ -62,6 +65,7 @@ export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   if (payload.phone !== undefined) body.phone = payload.phone.trim()
   if (payload.position !== undefined) body.position = payload.position.trim()
   if (payload.documento !== undefined) body.documento = payload.documento.trim()
+  if (payload.documento_tipo !== undefined) body.documento_tipo = payload.documento_tipo
   if (payload.company_direction !== undefined)
     body.company_direction = payload.company_direction.trim()
   if (payload.nit !== undefined) body.nit = payload.nit.trim()
@@ -82,6 +86,8 @@ export type InvitationResult = {
   /** False when the user was created but the email with the access link failed. */
   invitationSent: boolean
   detail: string
+  /** True when there was no connection: the invitation is saved and the email goes out when it syncs. */
+  queued: boolean
 }
 
 export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
@@ -93,6 +99,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   // The backend accepts the joining date only on create (UserCreateSerializer).
   if (u.ingreso) body.date_joined = u.ingreso
   const res = await fetchWithAuth(`${BASE}/`, {
@@ -106,6 +113,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
   return {
     user: fromBackend(data.user ?? data),
     email: data.email ?? u.correo,
+    queued: wasQueued(res),
     invitationSent,
     detail:
       typeof data.detail === 'string' && data.detail
@@ -138,6 +146,7 @@ export async function updateUsuario(u: Usuario): Promise<Usuario> {
     position: (u.position ?? '').trim(),
     documento: u.documento ?? '',
   }
+  if (u.documento && u.documentoTipo) body.documento_tipo = u.documentoTipo
   if (!isSelf) {
     body.role = ROLE_MAP_INV[u.rol]
     body.is_active = u.activo

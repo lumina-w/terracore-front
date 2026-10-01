@@ -9,6 +9,7 @@ import { useNotifications, type AppNotification } from '@/hooks/useNotifications
 import {
   getNotificationIcon,
   getNotificationPriority,
+  getNotificationText,
   PRIORITY_STYLE,
 } from '@/features/notifications/notificationTypes'
 
@@ -112,7 +113,7 @@ function NotifItem({ n }: { n: AppNotification }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className={cn('text-sm leading-snug text-foreground', !n.read && 'font-semibold')}>
-          {n.message}
+          {getNotificationText(n)}
         </p>
         <p className="mt-1 text-2xs text-placeholder">{fmtAgo(n.created_at)}</p>
       </div>

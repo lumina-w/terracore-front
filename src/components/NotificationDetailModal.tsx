@@ -12,10 +12,15 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/molecules/notice'
 import {
+  ACTIVITY_MODULE_LABEL,
+  getActivitySummary,
   getNotificationIcon,
   getNotificationModule,
   getNotificationPriority,
   getNotificationTitle,
+  groupedItems,
+  isGroupedActivity,
+  isImportActivity,
   PRIORITY_STYLE,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
@@ -47,6 +52,31 @@ const MODULE_ROUTE: Record<string, string> = {
   vaccine_created: '/salud-animal',
   vaccine_updated: '/salud-animal',
   vaccine_deleted: '/salud-animal',
+  crop_created: '/cultivos',
+  crop_updated: '/cultivos',
+  crop_deleted: '/cultivos',
+  facility_created: '/sedes',
+  facility_updated: '/sedes',
+  facility_deleted: '/sedes',
+  facility_access_granted: '/sedes/permisos',
+  facility_access_revoked: '/sedes/permisos',
+  user_created: '/usuarios',
+  user_updated: '/usuarios',
+  user_deleted: '/usuarios',
+  supplier_created: '/finanzas',
+  supplier_updated: '/finanzas',
+  supplier_deleted: '/finanzas',
+  purchase_created: '/finanzas',
+  purchase_updated: '/finanzas',
+  purchase_deleted: '/finanzas',
+  loss_created: '/finanzas',
+  loss_updated: '/finanzas',
+  loss_deleted: '/finanzas',
+  plan_changed: '/suscripcion',
+  operation_type_changed: '/suscripcion',
+  payment_method_updated: '/suscripcion',
+  payment_approved: '/suscripcion',
+  payment_declined: '/suscripcion',
   csv_import_request: '/actividad',
   csv_import_approved: '/actividad',
   csv_import_rejected: '/actividad',
@@ -73,6 +103,10 @@ const ALWAYS_EXCLUDE = new Set([
   'cambios',
   'unidad',
   'export_id',
+  // Grouped and import entries: counts and labels are shown in their own block.
+  'agrupado',
+  'items',
+  'source',
 ])
 
 const MODEL_FIELDS: Record<string, FieldDef[]> = {
@@ -127,6 +161,76 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'tipo_dosis', label: 'Tipo de dosis' },
     { key: 'estado', label: 'Estado' },
   ],
+  crop: [
+    { key: 'codigo', label: 'Código' },
+    { key: 'tipo', label: 'Tipo' },
+    { key: 'variedad', label: 'Variedad' },
+    { key: 'area_hectareas', label: 'Área (ha)', fmt: 'qty' },
+    { key: 'fecha_siembra', label: 'Fecha de siembra', fmt: 'date' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'nota', label: 'Nota' },
+  ],
+  facility: [
+    { key: 'tipo', label: 'Tipo' },
+    { key: 'direccion', label: 'Dirección' },
+    { key: 'activa', label: 'Activa' },
+  ],
+  facility_access: [
+    { key: 'usuario', label: 'Usuario' },
+    { key: 'sede', label: 'Sede' },
+  ],
+  user: [
+    { key: 'correo', label: 'Correo' },
+    { key: 'rol', label: 'Rol' },
+    { key: 'cargo', label: 'Cargo' },
+    { key: 'activo', label: 'Activo' },
+  ],
+  supplier: [
+    { key: 'nit', label: 'NIT' },
+    { key: 'contacto', label: 'Contacto' },
+    { key: 'telefono', label: 'Teléfono' },
+    { key: 'correo', label: 'Correo' },
+    { key: 'activo', label: 'Activo' },
+  ],
+  purchase: [
+    { key: 'proveedor', label: 'Proveedor' },
+    { key: 'fecha', label: 'Fecha', fmt: 'date' },
+    { key: 'factura', label: 'Factura' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'total', label: 'Total', fmt: 'currency' },
+  ],
+  loss: [
+    { key: 'causa', label: 'Causa' },
+    { key: 'valor_estimado', label: 'Valor estimado', fmt: 'currency' },
+    { key: 'fecha', label: 'Fecha', fmt: 'date' },
+    { key: 'descripcion', label: 'Descripción' },
+  ],
+  company: [
+    { key: 'nombre_legal', label: 'Nombre legal' },
+    { key: 'nit', label: 'NIT' },
+    { key: 'direccion', label: 'Dirección' },
+  ],
+  tenant: [
+    { key: 'plan_anterior', label: 'Plan anterior' },
+    { key: 'plan_nuevo', label: 'Plan nuevo' },
+    { key: 'tipo_anterior', label: 'Tipo anterior' },
+    { key: 'tipo_nuevo', label: 'Tipo nuevo' },
+  ],
+  payment_method: [
+    { key: 'marca', label: 'Marca' },
+    { key: 'ultimos_cuatro', label: 'Últimos cuatro dígitos' },
+  ],
+  payment: [
+    { key: 'estado', label: 'Estado' },
+    { key: 'monto_cop', label: 'Monto', fmt: 'currency' },
+    { key: 'referencia', label: 'Referencia' },
+  ],
+  csv_import: [
+    { key: 'module', label: 'Módulo' },
+    { key: 'row_count', label: 'Filas importadas' },
+    { key: 'created', label: 'Creados' },
+    { key: 'updated', label: 'Actualizados' },
+  ],
   csv_export: [
     { key: 'accion', label: 'Acción' },
     { key: 'action', label: 'Acción' },
@@ -159,6 +263,7 @@ const TYPE_TO_MODEL: Record<string, string> = {
   vaccine_created: 'vaccine_record',
   vaccine_updated: 'vaccine_record',
   vaccine_deleted: 'vaccine_record',
+  csv_import_request: 'csv_import',
   csv_export_completado: 'csv_export',
   export_request_pending: 'export_request',
   export_request_approved: 'export_request',
@@ -174,6 +279,12 @@ const COP = new Intl.NumberFormat('es-CO', {
 })
 
 const MODULE_DISPLAY: Record<string, string> = {
+  ...ACTIVITY_MODULE_LABEL,
+  sedes: 'Sedes',
+  usuarios: 'Usuarios',
+  finanzas: 'Finanzas',
+  empresa: 'Empresa',
+  suscripcion: 'Suscripción',
   animales: 'Animales',
   insumos: 'Insumos',
   herramientas: 'Herramientas',
@@ -424,9 +535,24 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
     }
   }
 
-  const meta = notif.metadata ?? {}
-  const modelKey = (meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? ''
-  const schema = MODEL_FIELDS[modelKey] ?? []
+  const rawMeta = notif.metadata ?? {}
+  const grouped = isGroupedActivity(rawMeta)
+  const isImport = isImportActivity(notif.type, rawMeta)
+  const items = grouped ? groupedItems(rawMeta) : []
+  const summary = getActivitySummary(notif.type, rawMeta)
+  // A grouped or import entry carries counts, not the fields of a record: its
+  // `cantidad` is how many records, not a quantity with a unit, and an import's
+  // `action` is a label for the log. They are shown in the summary block.
+  const meta: Record<string, unknown> = grouped
+    ? Object.fromEntries(Object.entries(rawMeta).filter(([k]) => k !== 'cantidad'))
+    : isImport
+      ? Object.fromEntries(Object.entries(rawMeta).filter(([k]) => k !== 'action'))
+      : rawMeta
+  // Imports are always read through the import schema, whichever `model` arrives.
+  const modelKey = isImport
+    ? 'csv_import'
+    : ((meta.model as string) ?? TYPE_TO_MODEL[notif.type] ?? '')
+  const schema = grouped ? [] : (MODEL_FIELDS[modelKey] ?? [])
   // cambios = { campo: { antes, despues }, ... }
   const cambiosRaw = meta.cambios
   const changes: Change[] =
@@ -438,17 +564,10 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
 
   const isUpdate = notif.type.endsWith('_updated')
   const visibleKeys = Object.keys(meta).filter((k) => !ALWAYS_EXCLUDE.has(k))
-  const hasDetail = visibleKeys.length > 0
+  const hasDetail = visibleKeys.length > 0 || items.length > 0
   const route = MODULE_ROUTE[notif.type]
 
-  const MODULE_LABEL: Record<string, string> = {
-    animales: 'Animales',
-    cultivos: 'Cultivos',
-    insumos: 'Insumos',
-    herramientas: 'Herramientas',
-    produccion: 'Producción',
-    salud: 'Salud animal',
-  }
+  const MODULE_LABEL = ACTIVITY_MODULE_LABEL
   function getTitle(): string {
     if (notif.type === 'csv_export_completado') {
       const mod = meta.module as string | undefined
@@ -530,6 +649,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
         {/* Body */}
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-[22px] py-[18px]">
           <p className="m-0 text-md leading-[1.6] text-foreground">{notif.message}</p>
+          {summary && <p className="m-0 text-sm font-semibold text-muted-foreground">{summary}</p>}
 
           {/* ── DELETE confirm / error ── */}
           {confirmingDelete && (
@@ -624,8 +744,25 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
             </div>
           )}
 
+          {/* ── GROUPED: the first labels of the records it covers ── */}
+          {items.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className={EYEBROW}>Registros incluidos</p>
+              <ul className="m-0 flex list-none flex-col overflow-hidden rounded-xl border border-border p-0">
+                {items.map((label, i) => (
+                  <li
+                    key={`${i}-${label}`}
+                    className="border-b border-muted bg-white px-3.5 py-2.5 text-sm text-foreground last:border-b-0"
+                  >
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* ── SNAPSHOT: estado del registro ── */}
-          {hasDetail && !detailError && (
+          {visibleKeys.length > 0 && !detailError && (
             <div className="flex flex-col gap-2">
               <p className={EYEBROW}>{isUpdate ? 'Estado actual del registro' : 'Detalles'}</p>
               <FieldsGrid meta={meta} schema={schema} />

@@ -4,10 +4,22 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
+import { DocumentField } from '@/components/shared/document-field'
+import { documentError } from '@/lib/document'
+import { phoneError } from '@/lib/phone'
+import {
+  filteredInput,
+  filterAddressText,
+  filterCompanyText,
+  filterJobTitle,
+} from '@/lib/textRules'
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
 import { updateMe } from '@/features/usuarios/usuariosService'
 import { changePassword, fetchWithAuth } from '@/services/auth'
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
+import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
 import { isStrongPassword, passwordChecks } from '@/lib/password'
 import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
 
@@ -83,6 +95,7 @@ export function ProfileModal({
   onClose: () => void
   onSave: (msg: string, kind?: 'ok' | 'error') => void
 }) {
+  const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
   const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
     plan: string
@@ -98,6 +111,7 @@ export function ProfileModal({
     rol: '',
     phone: '',
     position: '',
+    documento_tipo: '',
     documento: '',
     company_direction: '',
     nit: '',
@@ -146,6 +160,8 @@ export function ProfileModal({
           rol: ROLE_LABEL[u.role] ?? u.role ?? '',
           phone: u.phone ?? '',
           position: u.position ?? '',
+          documento_tipo:
+            u.documento_tipo === 'CC' || u.documento_tipo === 'CE' ? u.documento_tipo : '',
           documento: u.documento ?? '',
           company_direction: u.company_direction ?? '',
           nit: u.nit ?? '',
@@ -163,9 +179,22 @@ export function ProfileModal({
     (profile.position !== initialProfile.position ||
       profile.phone !== initialProfile.phone ||
       profile.documento !== initialProfile.documento ||
+      profile.documento_tipo !== initialProfile.documento_tipo ||
       profile.company_direction !== initialProfile.company_direction ||
       profile.nit !== initialProfile.nit ||
       profile.farm_name !== initialProfile.farm_name)
+
+  // A phone or document saved before the dial code and the type existed is only checked once
+  // it is edited, so a profile with an old value can still save its other fields.
+  const phoneMsg =
+    initialProfile && profile.phone !== initialProfile.phone ? phoneError(profile.phone) : null
+  const docMsg =
+    initialProfile &&
+    (profile.documento !== initialProfile.documento ||
+      profile.documento_tipo !== initialProfile.documento_tipo)
+      ? documentError(profile.documento_tipo, profile.documento)
+      : null
+  const personalValid = !phoneMsg && !docMsg
 
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
   const pwValid = pw.current.length > 0 && isStrongPassword(pw.next) && pwMatch
@@ -345,7 +374,7 @@ export function ProfileModal({
                       className={fldCls}
                       placeholder="Capataz, Veterinario…"
                       value={profile.position}
-                      onChange={(e) => setF('position', e.target.value)}
+                      {...filteredInput(filterJobTitle, (v) => setF('position', v))}
                       disabled={!isAdmin}
                     />
                   )}
@@ -363,25 +392,37 @@ export function ProfileModal({
                 </Field>
                 <Field label="Teléfono">
                   {(id) => (
-                    <Input
-                      id={id}
-                      className={fldCls}
-                      placeholder="+57 300 000 0000"
-                      value={profile.phone}
-                      onChange={(e) => setF('phone', e.target.value)}
-                      disabled={!isAdmin}
-                    />
+                    <>
+                      <PhoneInput
+                        id={id}
+                        className={fldCls}
+                        value={profile.phone}
+                        onChange={(v) => setF('phone', v)}
+                        invalid={Boolean(phoneMsg)}
+                        disabled={!isAdmin}
+                      />
+                      {phoneMsg && (
+                        <span className="text-xs font-medium text-destructive-900">{phoneMsg}</span>
+                      )}
+                    </>
                   )}
                 </Field>
                 <Field label="Documento de identidad">
                   {(id) => (
-                    <Input
-                      id={id}
-                      className={fldCls}
-                      placeholder="Cédula o NIT personal"
-                      value={profile.documento}
-                      onChange={(e) => setF('documento', e.target.value)}
-                    />
+                    <>
+                      <DocumentField
+                        numberId={id}
+                        className={fldCls}
+                        type={profile.documento_tipo}
+                        number={profile.documento}
+                        onType={(t) => setF('documento_tipo', t)}
+                        onNumber={(n) => setF('documento', n)}
+                        invalid={Boolean(docMsg)}
+                      />
+                      {docMsg && (
+                        <span className="text-xs font-medium text-destructive-900">{docMsg}</span>
+                      )}
+                    </>
                   )}
                 </Field>
                 <Field label="Rol">
@@ -404,13 +445,14 @@ export function ProfileModal({
               <Button
                 variant="primary"
                 iconLeft={<Icon name="save" size={16} />}
-                disabled={!isDirty}
+                disabled={!isDirty || !personalValid}
                 onClick={async () => {
                   try {
                     await updateMe({
                       phone: profile.phone,
                       position: profile.position,
                       documento: profile.documento,
+                      documento_tipo: profile.documento_tipo,
                     })
                     setInitialProfile({ ...profile })
                     window.dispatchEvent(new CustomEvent('tc:profile-updated'))
@@ -442,7 +484,7 @@ export function ProfileModal({
                       className={fldCls}
                       placeholder="Hacienda El Encanto"
                       value={profile.farm_name}
-                      onChange={(e) => setF('farm_name', e.target.value)}
+                      {...filteredInput(filterCompanyText, (v) => setF('farm_name', v))}
                       disabled={!isAdmin}
                     />
                   )}
@@ -466,7 +508,7 @@ export function ProfileModal({
                       className={fldCls}
                       placeholder="Calle, ciudad, departamento"
                       value={profile.company_direction}
-                      onChange={(e) => setF('company_direction', e.target.value)}
+                      {...filteredInput(filterAddressText, (v) => setF('company_direction', v))}
                       disabled={!isAdmin}
                     />
                   )}
@@ -590,7 +632,7 @@ export function ProfileModal({
                 iconLeft={<Icon name="key-round" size={16} />}
                 disabled={!pwValid}
                 onClick={async () => {
-                  if (!pwValid) return
+                  if (!pwValid || blockedOffline()) return
                   setPwE(null)
                   try {
                     await changePassword(pw.current, pw.next)
@@ -607,6 +649,7 @@ export function ProfileModal({
           </div>
         )}
       </div>
+      {connectionModal}
     </div>
   )
 }

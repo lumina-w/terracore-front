@@ -6,6 +6,7 @@ import {
   toBackend,
   toBackendUpdate,
   adjustStock,
+  queueStockAdjustment,
   type StockReason,
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
@@ -118,15 +119,20 @@ export function useInsumos() {
 
   const bulkDelete = async (uuids: string[]) => {
     if (isOnline) {
-      const res = await fetchWithAuth('/api/v1/inventory/supplies/bulk-delete/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: uuids }),
-      })
-      // The server answered: a rejection is shown, never queued for /sync/.
-      if (!res.ok) await throwApiError(res)
-      await db.supplies.bulkDelete(uuids)
-      return
+      try {
+        const res = await fetchWithAuth('/api/v1/inventory/supplies/bulk-delete/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: uuids }),
+        })
+        // The server answered: a rejection is shown, never queued for /sync/.
+        if (!res.ok) await throwApiError(res)
+        await db.supplies.bulkDelete(uuids)
+        return
+      } catch (e) {
+        // Only a connection that dropped falls through to the outbox.
+        if (!isNetworkError(e)) throw e
+      }
     }
     const now = new Date().toISOString()
     for (const uuid of uuids) {
@@ -161,10 +167,6 @@ export function useInsumos() {
     nota: string,
     reason?: StockReason,
   ) => {
-    const supply = await db.supplies.get(uuid)
-    const currentQty = Number((supply as unknown as Record<string, unknown>)?.quantity ?? 0)
-    const newQty = tipo === 'entrada' ? currentQty + cantidad : Math.max(0, currentQty - cantidad)
-
     if (isOnline) {
       try {
         // adjustStock writes the stock the server answered into Dexie.
@@ -176,21 +178,8 @@ export function useInsumos() {
       }
     }
 
-    // Offline: update quantity locally + outbox. `quantity_base` is the stock
-    // this device knew before adjusting, so /sync/ applies the difference on
-    // top of the server's stock instead of overwriting what another device
-    // moved meanwhile (the outbox keeps the first base across adjustments).
-    // `adjustment_id` makes a retried push count once.
-    await db.supplies.update(uuid, { quantity: newQty, _dirty: true })
-    if (supply) {
-      await addToOutbox('supplies', 'update', uuid, {
-        ...(supply as unknown as Record<string, unknown>),
-        quantity: newQty,
-        quantity_base: currentQty,
-        adjustment_id: crypto.randomUUID(),
-        id: uuid,
-      })
-    }
+    // Offline: update quantity locally + outbox (see `queueStockAdjustment`).
+    await queueStockAdjustment(uuid, tipo, cantidad)
   }
 
   return {

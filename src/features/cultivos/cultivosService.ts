@@ -1,7 +1,12 @@
 import type { Crop, CropDraft, CropStatus, CropType } from './types'
-import { fetchWithAuth, fetchAllPages } from '@/services/auth'
-import { withFacility } from '@/features/facilities/facilitiesService'
+import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
+import {
+  isNetworkError,
+  isOffline,
+  offlineImportMessage,
+  queueImportedRows,
+} from '@/lib/offlineImport'
 
 const BASE = '/api/v1/crops'
 
@@ -19,48 +24,63 @@ export interface CropListFilters {
 }
 
 /**
- * Crops are read straight from the API, not from Dexie: `backend/sync/views.py`
- * does not carry the model, so a local table would never be filled or drained.
- * That is also why `withFacility` applies here and not the local
- * `scopedToFacility` the offline lists use.
+ * Applies the list filters to rows already in hand, the same way
+ * `get_filtered_crops` does on the server: `search` matches code, variety and
+ * note (case-insensitive), `type` and `status` match exactly.
  */
-export async function getCrops(
-  facilityId: string | null = null,
-  filters: CropListFilters = {},
-): Promise<Crop[]> {
-  const params = new URLSearchParams()
-  const search = filters.search?.trim()
-  if (search) params.set('search', search)
-  if (filters.type && filters.type !== 'all') params.set('type', filters.type)
-  if (filters.status && filters.status !== 'all') params.set('status', filters.status)
-  const qs = params.toString()
-  const url = qs ? `${BASE}/?${qs}` : `${BASE}/`
-  return fetchAllPages<Crop>(withFacility(url, facilityId))
-}
-
-export async function createCrop(draft: CropDraft): Promise<Crop> {
-  const res = await fetchWithAuth(`${BASE}/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
+export function filterCropsLocally(crops: Crop[], filters: CropListFilters = {}): Crop[] {
+  const search = filters.search?.trim().toLowerCase()
+  return crops.filter((c) => {
+    if (filters.type && filters.type !== 'all' && c.type !== filters.type) return false
+    if (filters.status && filters.status !== 'all' && c.status !== filters.status) return false
+    if (search) {
+      const haystack = `${c.code} ${c.variety} ${c.note}`.toLowerCase()
+      if (!haystack.includes(search)) return false
+    }
+    return true
   })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
 }
 
-export async function updateCrop(id: string, draft: CropDraft): Promise<Crop> {
-  const res = await fetchWithAuth(`${BASE}/${id}/`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
-  })
-  if (!res.ok) await throwApiError(res)
-  return res.json()
+/**
+ * A crop as Dexie and `/sync/` carry it (the REST field names, plus the sync
+ * bookkeeping) turned into the shape the screen uses. `area_hectares` is kept
+ * as the string the server sends: it is parsed where it is used, never rounded
+ * on its way back.
+ */
+export function cropFromRow(row: Record<string, unknown>): Crop {
+  return {
+    id: String(row.id),
+    code: String(row.code ?? ''),
+    type: (row.type ?? 'otro') as Crop['type'],
+    variety: String(row.variety ?? ''),
+    area_hectares: row.area_hectares == null ? '0' : String(row.area_hectares),
+    planting_date: String(row.planting_date ?? ''),
+    status: (row.status ?? 'activo') as Crop['status'],
+    facility: (row.facility as string | null | undefined) ?? null,
+    note: String(row.note ?? ''),
+    // A crop saved offline has no server `created_at` yet: it sorts by when it was saved.
+    created_at:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : typeof row.updated_at === 'string'
+          ? row.updated_at
+          : undefined,
+    _dirty: row._dirty === true ? true : undefined,
+  }
 }
 
-export async function deleteCrop(id: string): Promise<void> {
-  const res = await fetchWithAuth(`${BASE}/${id}/`, { method: 'DELETE' })
-  if (!res.ok) await throwApiError(res)
+/** The fields the server accepts for a crop (what `POST/PATCH /crops/` and `/sync/` read). */
+export function cropToPayload(draft: CropDraft): Record<string, unknown> {
+  return {
+    code: draft.code,
+    type: draft.type,
+    variety: draft.variety,
+    area_hectares: draft.area_hectares,
+    planting_date: draft.planting_date,
+    status: draft.status,
+    facility: draft.facility,
+    note: draft.note,
+  }
 }
 
 export interface CropImportValidationError {
@@ -76,7 +96,7 @@ export interface CropImportValidationError {
  * shape this used to declare, which the backend never actually sends.
  */
 export type CropImportResult =
-  | { status: 'SUCCESS'; created: number; message: string }
+  | { status: 'SUCCESS'; created: number; message: string; activity_logged?: boolean }
   | {
       status: 'VALIDATION_FAILED'
       total_rows: number
@@ -92,11 +112,20 @@ export type CropImportResult =
  * not an exception: only a genuine failure (403, 500, ...) throws.
  */
 export async function importCrops(records: CropDraft[]): Promise<CropImportResult> {
-  const res = await fetchWithAuth(`${BASE}/import/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records }),
-  })
+  // Offline the rows were already validated by the CSV parser of the page:
+  // they are saved like manual creations and `/sync/` checks them again later.
+  if (isOffline()) return importOffline(records)
+  let res: Response
+  try {
+    res = await fetchWithAuth(`${BASE}/import/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ records }),
+    })
+  } catch (e) {
+    if (!isNetworkError(e)) throw e
+    return importOffline(records)
+  }
   if (res.status === 400) {
     const data: unknown = await res
       .clone()
@@ -112,4 +141,15 @@ export async function importCrops(records: CropDraft[]): Promise<CropImportResul
   }
   if (!res.ok) await throwApiError(res)
   return res.json()
+}
+
+async function importOffline(records: CropDraft[]): Promise<CropImportResult> {
+  await queueImportedRows('crops', records.map(cropToPayload))
+  return {
+    status: 'SUCCESS',
+    created: records.length,
+    message: offlineImportMessage(records.length, 'cultivo', 'cultivos'),
+    // The `/sync/` push groups the rows into one activity entry.
+    activity_logged: true,
+  }
 }

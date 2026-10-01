@@ -1,3 +1,5 @@
+import type { DocumentType } from '@/lib/document'
+
 export type BackendUser = {
   id: string
   code: string
@@ -8,6 +10,7 @@ export type BackendUser = {
   email?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   farm_name?: string
@@ -17,6 +20,8 @@ export type BackendUser = {
   date_joined?: string
   last_login?: string | null
   must_change_password?: boolean
+  /** Set by the offline queue on a user whose invitation or edit has not been sent. */
+  _pending?: boolean
 }
 
 /** Payload enviado a PATCH /auth/users/me/ */
@@ -24,6 +29,7 @@ export type UpdateMePayload = {
   full_name?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   nit?: string
@@ -37,6 +43,7 @@ export type ProfileDraft = {
   rol: string
   phone: string
   position: string
+  documento_tipo: DocumentType | ''
   documento: string
   company_direction: string
   nit: string
@@ -51,6 +58,8 @@ export type Usuario = {
   correo: string
   telefono: string
   position: string
+  /** `CC` or `CE`; empty for a document saved before types existed. */
+  documentoTipo?: DocumentType | ''
   documento: string
   company_direction: string
   farm_name: string
@@ -59,4 +68,6 @@ export type Usuario = {
   activo: boolean
   ultimoAcceso: string
   ingreso: string
+  /** True while a change of this user waits in the queue of deferred actions. */
+  pending?: boolean
 }

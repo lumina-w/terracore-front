@@ -88,10 +88,11 @@ src/
 │   ├── billing/               # Trial banner, blocked screen, subscription cancel
 │   ├── dashboard/             # Dashboard-specific charts / widgets
 │   ├── layout/
-│   │   ├── AppLayout.tsx      # Shell: sidebar + header + trial banner
+│   │   ├── AppLayout.tsx      # Shell: sidebar (desktop) + header + trial banner
 │   │   ├── FacilitySelector.tsx # Active facility picker (header)
 │   │   ├── PlanRoute.tsx      # Plan guard, extends ProtectedRoute
-│   │   └── SidebarNav.tsx     # Collapsible nav sidebar
+│   │   ├── MobileNav.tsx      # Bottom menu (below lg)
+│   │   └── SidebarNav.tsx     # Collapsible sidebar (lg and up)
 │   ├── molecules/             # input-group, segmented control
 │   ├── shared/                # Modals, pagination, ScopeBadge, offline banner
 │   └── ui/                    # button, checkbox, input, label, icon
@@ -127,11 +128,11 @@ src/
 1. Create `src/features/<name>/` with `<name>-page.tsx`, `<name>Service.ts`, `types.ts`
 2. Add `src/hooks/use<Name>.ts` for state + CRUD (`{ data, loading, error, create, update, remove }`)
 3. Add route in `App.tsx` wrapped in `ProtectedRoute`
-4. Add nav link in `src/components/layout/SidebarNav.tsx`
+4. Add nav link in `src/components/layout/navigation.ts` (feeds both the sidebar and the bottom menu)
 
 ### Auth
 
-Tokens stored in `localStorage` (or `sessionStorage` if "remember me" is off) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/ingresar`.
+Tokens stored in `localStorage` (the session is always persistent) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/ingresar`.
 
 Three route guard types:
 - `ProtectedRoute` — requires `token`; also enforces `/cambiar-clave` redirect when `mustChangePassword` is set

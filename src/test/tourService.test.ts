@@ -15,30 +15,128 @@ const ALL_HREFS = [
   '/suscripcion',
 ]
 
-/** Minimal stand-in for AppLayout + SidebarNav: header controls and the visible nav links. */
-function renderShell(hrefs: string[]) {
+/**
+ * Minimal stand-in for the bottom menu: the bar with the first links as tabs,
+ * the "Más" button, and the sheet (always mounted) with the rest, the profile
+ * and the sign out button, plus the header's offline indicator.
+ */
+function renderShell(hrefs: string[], tabCount = 3) {
+  const tabs = hrefs.slice(0, tabCount)
+  const sheet = hrefs.slice(tabCount)
   document.body.innerHTML = `
-    <aside>
-      ${hrefs.map((h) => `<a href="${h}">${h}</a>`).join('')}
+    <header><div data-tour="sync"></div></header>
+    <nav data-tour="nav">
+      ${tabs.map((h) => `<a href="${h}">${h}</a>`).join('')}
+      <button data-tour="more">Más</button>
+    </nav>
+    <div data-nav-sheet role="dialog">
       <button data-tour="perfil">Perfil</button>
-    </aside>
-    <header>
-      <button data-tour="menu">Menú</button>
-      <div data-tour="sync"></div>
-    </header>`
+      ${sheet.map((h) => `<a href="${h}">${h}</a>`).join('')}
+      <button data-tour="logout">Cerrar sesión</button>
+    </div>`
 }
 
-const titles = (isMobile: boolean) => tourService.resolveSteps(isMobile).map((s) => s.title)
+const titles = () => tourService.resolveSteps().map((s) => s.title)
 
 describe('tourService.resolveSteps', () => {
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('walks every sidebar module top to bottom, then profile and offline mode', () => {
+  it('walks the bar modules, then "Más", then the sheet modules, profile and sign out', () => {
     renderShell(ALL_HREFS)
-    expect(titles(false)).toEqual([
+    expect(titles()).toEqual([
       '¡Bienvenido a TerraCore!',
+      'Tu menú',
+      'Panel Central',
+      'Animales',
+      'Cultivos',
+      'Más módulos',
+      'Insumos',
+      'Herramientas',
+      'Producción',
+      'Salud Animal',
+      'Usuarios',
+      'Sedes',
+      'Finanzas',
+      'Suscripción',
+      'Tu perfil',
+      'Cerrar sesión',
+      'Modo sin conexión',
+      '¡Todo listo!',
+    ])
+  })
+
+  it('gives every step a description', () => {
+    renderShell(ALL_HREFS)
+    for (const step of tourService.resolveSteps()) {
+      expect(step.intro.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('points the bar right after the welcome, the same way at every screen size', () => {
+    renderShell(ALL_HREFS)
+    const [, menu, panel] = tourService.resolveSteps()
+    expect(menu.title).toBe('Tu menú')
+    expect(menu.element).toBe(document.querySelector('[data-tour="nav"]'))
+    expect(panel.title).toBe('Panel Central')
+  })
+
+  it('finds a module wherever it lives: a tab or the sheet', () => {
+    renderShell(['/panel', '/insumos', '/produccion', '/cultivos'])
+    const steps = tourService.resolveSteps()
+    const cultivos = steps.find((s) => s.title === 'Cultivos')
+    expect(cultivos?.element?.closest('[data-nav-sheet]')).not.toBeNull()
+    const insumos = steps.find((s) => s.title === 'Insumos')
+    expect(insumos?.element?.closest('nav')).not.toBeNull()
+  })
+
+  it('points the sign out button of the sheet', () => {
+    renderShell(['/panel'])
+    const logout = tourService.resolveSteps().find((s) => s.title === 'Cerrar sesión')
+    expect(logout?.element).toBe(document.querySelector('[data-tour="logout"]'))
+  })
+
+  it('skips the modules the menu hides for an agrícola operator', () => {
+    renderShell(['/panel', '/cultivos', '/insumos', '/produccion'])
+    const shown = titles()
+    expect(shown).toContain('Cultivos')
+    for (const hidden of ['Animales', 'Salud Animal', 'Usuarios', 'Finanzas', 'Suscripción']) {
+      expect(shown).not.toContain(hidden)
+    }
+  })
+
+  it('always highlights the offline indicator as a feature', () => {
+    renderShell(['/panel'])
+    const offline = tourService.resolveSteps().find((s) => s.title === 'Modo sin conexión')
+    expect(offline?.element).toBe(document.querySelector('[data-tour="sync"]'))
+    expect(offline?.tooltipClass).toContain('tc-tour-tooltip--feature')
+  })
+})
+
+/** Minimal stand-in for the sidebar: every link, the profile and the sign out button. */
+function renderSidebarShell(hrefs: string[]) {
+  document.body.innerHTML = `
+    <header><div data-tour="sync"></div></header>
+    <aside data-tour="nav">
+      ${hrefs.map((h) => `<a href="${h}">${h}</a>`).join('')}
+      <button data-tour="perfil">Perfil</button>
+      <button data-tour="logout">Cerrar sesión</button>
+    </aside>`
+}
+
+describe('tourService.resolveSteps on desktop (sidebar)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const desktopTitles = () => tourService.resolveSteps(true).map((s) => s.title)
+
+  it('walks the sidebar top to bottom, then profile, sign out and the offline indicator', () => {
+    renderSidebarShell(ALL_HREFS)
+    expect(desktopTitles()).toEqual([
+      '¡Bienvenido a TerraCore!',
+      'Tu menú',
       'Panel Central',
       'Animales',
       'Cultivos',
@@ -51,40 +149,34 @@ describe('tourService.resolveSteps', () => {
       'Finanzas',
       'Suscripción',
       'Tu perfil',
+      'Cerrar sesión',
       'Modo sin conexión',
       '¡Todo listo!',
     ])
   })
 
-  it('gives every step a description', () => {
+  it('points the sidebar, not the bottom bar, and skips the "Más" step', () => {
+    renderSidebarShell(ALL_HREFS)
+    const steps = tourService.resolveSteps(true)
+    expect(steps[1].element).toBe(document.querySelector('aside[data-tour="nav"]'))
+    expect(steps.map((s) => s.title)).not.toContain('Más módulos')
+  })
+
+  it('covers the same modules and actions as the bottom menu tour', () => {
+    renderSidebarShell(ALL_HREFS)
+    const desktop = desktopTitles()
     renderShell(ALL_HREFS)
-    for (const step of tourService.resolveSteps(true)) {
-      expect(step.intro.length).toBeGreaterThan(20)
-    }
+    const mobile = titles()
+    expect([...desktop].sort()).toEqual([...mobile.filter((t) => t !== 'Más módulos')].sort())
   })
 
-  it('points the menu button first on mobile, right after the welcome', () => {
+  it('does not find a bottom-menu link while the sidebar is the menu', () => {
+    renderShell(['/panel', '/animales'])
+    expect(desktopTitles()).not.toContain('Panel Central')
+  })
+
+  it('defaults to the bottom menu when the viewport cannot be measured', () => {
     renderShell(ALL_HREFS)
-    const [, menu, panel] = tourService.resolveSteps(true)
-    expect(menu.title).toBe('Tu menú')
-    expect(menu.element).toBe(document.querySelector('[data-tour="menu"]'))
-    expect(panel.title).toBe('Panel Central')
-    expect(titles(false)).not.toContain('Tu menú')
-  })
-
-  it('skips the modules the sidebar hides for an agrícola operator', () => {
-    renderShell(['/panel', '/cultivos', '/insumos', '/produccion'])
-    const shown = titles(false)
-    expect(shown).toContain('Cultivos')
-    for (const hidden of ['Animales', 'Salud Animal', 'Usuarios', 'Finanzas', 'Suscripción']) {
-      expect(shown).not.toContain(hidden)
-    }
-  })
-
-  it('always highlights the offline indicator as a feature', () => {
-    renderShell(['/panel'])
-    const offline = tourService.resolveSteps(false).find((s) => s.title === 'Modo sin conexión')
-    expect(offline?.element).toBe(document.querySelector('[data-tour="sync"]'))
-    expect(offline?.tooltipClass).toContain('tc-tour-tooltip--feature')
+    expect(tourService.resolveSteps().map((s) => s.title)).toContain('Más módulos')
   })
 })

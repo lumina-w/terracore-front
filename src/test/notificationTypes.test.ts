@@ -8,6 +8,8 @@ import {
   getNotificationPriority,
   TYPE_TITLE,
   getNotificationTitle,
+  getActivitySummary,
+  getNotificationText,
 } from '@/features/notifications/notificationTypes'
 
 // Mirrors `Notification.Type` in back/notifications/models.py (terracore-back
@@ -60,6 +62,33 @@ const BACKEND_TYPES = [
   'export_request_pending',
   'export_request_approved',
   'export_request_rejected',
+  // Activity added by the backend (notifications/models.py, Notification.Type)
+  'crop_created',
+  'crop_updated',
+  'crop_deleted',
+  'facility_created',
+  'facility_updated',
+  'facility_deleted',
+  'facility_access_granted',
+  'facility_access_revoked',
+  'user_created',
+  'user_updated',
+  'user_deleted',
+  'supplier_created',
+  'supplier_updated',
+  'supplier_deleted',
+  'purchase_created',
+  'purchase_updated',
+  'purchase_deleted',
+  'loss_created',
+  'loss_updated',
+  'loss_deleted',
+  'company_updated',
+  'plan_changed',
+  'operation_type_changed',
+  'payment_method_updated',
+  'payment_approved',
+  'payment_declined',
 ]
 
 describe('notification priority map', () => {
@@ -180,6 +209,27 @@ describe('notification module / icon map', () => {
     expect(getNotificationModule('welcome')).toBe('suscripcion')
   })
 
+  it('groups the new activity types under their module', () => {
+    expect(getNotificationModule('crop_created')).toBe('cultivos')
+    expect(getNotificationModule('facility_access_granted')).toBe('sedes')
+    expect(getNotificationModule('user_deleted')).toBe('usuarios')
+    expect(getNotificationModule('purchase_updated')).toBe('finanzas')
+    expect(getNotificationModule('loss_created')).toBe('finanzas')
+    expect(getNotificationModule('company_updated')).toBe('empresa')
+    expect(getNotificationModule('payment_declined')).toBe('suscripcion')
+  })
+
+  it('rates a delete, a revoked access and a declined payment as critical', () => {
+    for (const t of [
+      'crop_deleted',
+      'facility_access_revoked',
+      'user_deleted',
+      'payment_declined',
+    ]) {
+      expect(getNotificationPriority(t)).toBe('critical')
+    }
+  })
+
   it('uses the generic bell for a type it does not know', () => {
     expect(getNotificationIcon('tipo_inventado')).toEqual(FALLBACK_ICON_STYLE)
     expect(FALLBACK_ICON_STYLE.icon).toBe('bell')
@@ -190,5 +240,55 @@ describe('notification module / icon map', () => {
     for (const title of Object.values(TYPE_TITLE)) {
       expect(title).not.toContain('\u2014')
     }
+  })
+})
+
+describe('grouped and import entries', () => {
+  it('summarises an import without name or code', () => {
+    expect(
+      getActivitySummary('csv_import_request', {
+        action: 'importacion',
+        module: 'animales',
+        row_count: 12,
+        created: 10,
+        updated: 2,
+        source: 'server',
+      }),
+    ).toBe('Importación de 12 filas en Animales')
+  })
+
+  it('adds created and updated when row_count is missing, and says 1 fila', () => {
+    expect(
+      getActivitySummary('csv_import_request', { module: 'insumos', created: 1, updated: 0 }),
+    ).toBe('Importación de 1 fila en Insumos')
+  })
+
+  it('summarises a grouped entry as N registros', () => {
+    expect(
+      getActivitySummary('animal_created', {
+        model: 'animal',
+        agrupado: true,
+        cantidad: 4,
+        items: ['A-1', 'A-2'],
+      }),
+    ).toBe('4 registros')
+  })
+
+  it('has no summary for a single record', () => {
+    expect(getActivitySummary('animal_created', { model: 'animal', codigo: 'A-1' })).toBeNull()
+  })
+
+  it('shows the message, or falls back to the summary and then the title', () => {
+    expect(getNotificationText({ type: 'crop_created', message: 'Ana creó el cultivo C-1' })).toBe(
+      'Ana creó el cultivo C-1',
+    )
+    expect(
+      getNotificationText({
+        type: 'csv_import_request',
+        message: '',
+        metadata: { action: 'importacion', module: 'salud', row_count: 3 },
+      }),
+    ).toBe('Importación de 3 filas en Salud animal')
+    expect(getNotificationText({ type: 'plan_changed', message: '' })).toBe('Plan cambiado')
   })
 })

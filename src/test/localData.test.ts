@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
-import { claimLocalData, clearLocalData, ownerFromToken } from '@/lib/localData'
+import { claimLocalData, clearLocalData, ownerFromToken, pendingCount } from '@/lib/localData'
 import { resetFakeDb, type FakeDb } from './fakeDexie'
 
 const fake = db as unknown as FakeDb
@@ -25,6 +25,13 @@ async function fill() {
   await fake.outbox.add({ model: 'animals', record_id: 'a1', operation: 'update', payload: {} })
   await fake.sync_meta.put({ id: 'global', last_sync: '2026-09-25T10:00:00Z' })
   await fake.sync_rejections.put({ id: 'animals:a1', model: 'animals', record_id: 'a1' })
+  await fake.crops.put({ id: 'c1' })
+  await fake.facilities.put({ id: 'f1' })
+  await fake.suppliers.put({ id: 'sp1' })
+  await fake.purchases.put({ id: 'pu1' })
+  await fake.losses.put({ id: 'l1' })
+  await fake.pending_actions.add({ method: 'POST', url: '/api/v1/auth/users/', label: 'Invitar' })
+  await fake.api_cache.put({ key: '/api/v1/auth/users/', body: '{}', cached_at: 'then' })
 }
 
 async function total() {
@@ -37,6 +44,13 @@ async function total() {
     fake.outbox,
     fake.sync_meta,
     fake.sync_rejections,
+    fake.crops,
+    fake.facilities,
+    fake.suppliers,
+    fake.purchases,
+    fake.losses,
+    fake.pending_actions,
+    fake.api_cache,
   ]
   const counts = await Promise.all(tables.map((t) => t.count()))
   return counts.reduce((a, b) => a + b, 0)
@@ -103,6 +117,7 @@ describe('claimLocalData', () => {
   it('wipes an untagged database with nothing pending', async () => {
     await fill()
     await fake.outbox.clear()
+    await fake.pending_actions.clear()
 
     await claimLocalData('t:u1')
 
@@ -114,5 +129,51 @@ describe('claimLocalData', () => {
     await fill()
     await claimLocalData(null)
     expect(await fake.animals.get('a1')).toBeDefined()
+  })
+})
+
+describe('every module and the queue of deferred actions go with the rest', () => {
+  it('clearLocalData wipes the tables of crops, facilities, finance and the pending actions', async () => {
+    await fill()
+    await clearLocalData()
+    expect(await total()).toBe(0)
+  })
+
+  it('a different user logging in never inherits the pending actions of the last one', async () => {
+    await fill()
+    await fake.sync_meta.put({ id: 'owner', last_sync: null, owner: 't1:u1' })
+
+    await claimLocalData('t1:u2')
+
+    expect(await fake.pending_actions.count()).toBe(0)
+    expect(await fake.crops.count()).toBe(0)
+  })
+
+  it('the same user logging back in keeps what is still waiting to sync', async () => {
+    await fill()
+    await fake.sync_meta.put({ id: 'owner', last_sync: null, owner: 't1:u1' })
+
+    await claimLocalData('t1:u1')
+
+    expect(await fake.pending_actions.count()).toBe(1)
+    expect(await fake.crops.count()).toBe(1)
+  })
+
+  it('pendingCount adds the outbox entries and the deferred actions', async () => {
+    expect(await pendingCount()).toBe(0)
+    await fake.outbox.add({ model: 'crops', record_id: 'c1', operation: 'create', payload: {} })
+    await fake.pending_actions.add({ method: 'PATCH', url: '/api/v1/billing/status/' })
+    await fake.pending_actions.add({ method: 'POST', url: '/api/v1/billing/cancel/' })
+    expect(await pendingCount()).toBe(3)
+  })
+
+  it('an unowned database with only deferred actions is not wiped on the first run', async () => {
+    await fake.pending_actions.add({ method: 'POST', url: '/api/v1/auth/users/' })
+    await fake.animals.put({ id: 'a1' })
+
+    await claimLocalData('t1:u1')
+
+    expect(await fake.pending_actions.count()).toBe(1)
+    expect(await fake.animals.count()).toBe(1)
   })
 })

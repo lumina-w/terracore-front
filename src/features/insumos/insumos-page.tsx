@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
@@ -32,8 +33,11 @@ import {
   STOCK_REASON_LABELS,
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
-import { logCsvActivity } from '@/services/csvActivity'
+import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
+import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
@@ -51,7 +55,6 @@ import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
-import { sanitizeDecimalTyping } from '@/features/insumos/numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import type { Facility } from '@/features/facilities/types'
 
@@ -507,20 +510,18 @@ function FilterPopover({
       <>
         <p className={titleCls}>{colLabel}</p>
         <div className="flex gap-2">
-          <input
-            type="text"
-            inputMode="decimal"
+          <NumberInput
+            bare
             placeholder="Mín"
             value={v.min}
-            onChange={(e) => setPending({ ...v, min: sanitizeDecimalTyping(e.target.value) })}
+            onValueChange={(nv) => setPending({ ...v, min: nv })}
             className={finputCls}
           />
-          <input
-            type="text"
-            inputMode="decimal"
+          <NumberInput
+            bare
             placeholder="Máx"
             value={v.max}
-            onChange={(e) => setPending({ ...v, max: sanitizeDecimalTyping(e.target.value) })}
+            onValueChange={(nv) => setPending({ ...v, max: nv })}
             className={finputCls}
           />
         </div>
@@ -1016,13 +1017,11 @@ function InsumoForm({
             />
           </InputGroup>
           <InputGroup label="Cantidad" required>
-            <Input
+            <NumberInput
               className={MOBILE_FIELD}
-              type="text"
-              inputMode="decimal"
               placeholder="100"
               value={d.cantidad}
-              onChange={(e) => !initial && set('cantidad', sanitizeDecimalTyping(e.target.value))}
+              onValueChange={(nv) => !initial && set('cantidad', nv)}
               readOnly={!!initial}
             />
           </InputGroup>
@@ -1039,13 +1038,11 @@ function InsumoForm({
             {sel('categoria', CATEGORIAS)}
           </Field>
           <InputGroup label="Mínimo (alerta)" required>
-            <Input
+            <NumberInput
               className={MOBILE_FIELD}
-              type="text"
-              inputMode="decimal"
               placeholder="20"
               value={d.minimo}
-              onChange={(e) => set('minimo', sanitizeDecimalTyping(e.target.value))}
+              onValueChange={(nv) => set('minimo', nv)}
             />
           </InputGroup>
           <InputGroup label="Proveedor" required>
@@ -1057,13 +1054,11 @@ function InsumoForm({
             />
           </InputGroup>
           <InputGroup label="Costo unitario (COP)" required>
-            <Input
+            <NumberInput
               className={MOBILE_FIELD}
-              type="text"
-              inputMode="decimal"
               placeholder="Ej. 15000 o 15000,50"
               value={d.unit_cost}
-              onChange={(e) => set('unit_cost', sanitizeDecimalTyping(e.target.value))}
+              onValueChange={(nv) => set('unit_cost', nv)}
             />
           </InputGroup>
           <Field label="Última compra" required>
@@ -1162,7 +1157,7 @@ function StockAdjustForm({
           <Field label="Tipo de movimiento" className="md:col-span-2">
             <Segmented
               value={tipo}
-              onValueChange={(v) => setTipo(v as 'entrada' | 'salida')}
+              onValueChange={(nv) => setTipo(nv as 'entrada' | 'salida')}
               fullWidth
             >
               <Segment value="entrada">
@@ -1174,13 +1169,11 @@ function StockAdjustForm({
             </Segmented>
           </Field>
           <InputGroup label={`Cantidad (${row.unidad})`} required>
-            <Input
+            <NumberInput
               className={MOBILE_FIELD}
-              type="text"
-              inputMode="decimal"
               placeholder="0"
               value={cant}
-              onChange={(e) => setCant(sanitizeDecimalTyping(e.target.value))}
+              onValueChange={(nv) => setCant(nv)}
             />
           </InputGroup>
           <InputGroup label="Resultado">
@@ -1513,7 +1506,7 @@ function ImportCSVModal({
       onClick={(e) => e.stopPropagation()}
     >
       <ModalHeader
-        icon="upload"
+        icon="arrow-down"
         tone="primary"
         title="Importar insumos desde CSV"
         subtitle={
@@ -1705,7 +1698,7 @@ function ImportCSVModal({
                 : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
             )}
           >
-            <Icon name="upload" size={28} className="mx-auto mb-2 text-muted-foreground" />
+            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
             <p className="mb-0.5 text-md font-semibold text-foreground">Arrastra tu CSV aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
@@ -1810,7 +1803,7 @@ function ImportCSVModal({
         {stage === 'preview' && parsed && parsed.valid.length > 0 && (
           <Button
             variant="primary"
-            iconLeft={<Icon name="upload" size={15} />}
+            iconLeft={<Icon name="arrow-down" size={15} />}
             disabled={importing}
             onClick={handleImport}
           >
@@ -1949,9 +1942,13 @@ function MovimientosTab() {
   const handleDelete = async (m: GlobalMovement) => {
     setDeletingId(m.id)
     try {
-      await deleteMovimiento(m.id)
+      const queued = await deleteMovimiento(m.id)
       setMovements((prev) => prev.filter((x) => x.id !== m.id))
-      showActionMsg('Movimiento eliminado')
+      showActionMsg(
+        queued
+          ? 'Movimiento eliminado. Se aplicará al volver la conexión.'
+          : 'Movimiento eliminado',
+      )
     } catch (e) {
       showActionMsg(permError(e), 'error')
     } finally {
@@ -1962,10 +1959,14 @@ function MovimientosTab() {
   const doInvert = async (m: GlobalMovement) => {
     setInvertBusy(true)
     try {
-      await invertStockMovement(m.id)
+      const queued = await invertStockMovement(m.id)
       setConfirmInvert(null)
       setRefreshKey((k) => k + 1)
-      showActionMsg('Movimiento invertido correctamente')
+      showActionMsg(
+        queued
+          ? 'Reversión guardada. Se aplicará al volver la conexión.'
+          : 'Movimiento invertido correctamente',
+      )
     } catch (e) {
       showActionMsg(permError(e), 'error')
     } finally {
@@ -2324,7 +2325,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
   const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { csvImport: canImportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -2608,69 +2609,51 @@ function InsumosContent() {
           activeTab === 'inventario' ? (
             <>
               {canImport && canImportCsv && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  iconLeft={<Icon name="upload" size={15} />}
-                  aria-label="Importar CSV"
-                  className="max-md:w-12 max-md:px-0"
-                  onClick={() => guard(() => setModal({ kind: 'import' }))}
-                >
-                  <span className="max-md:hidden">Importar CSV</span>
-                </Button>
+                <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
               )}
-              {canExportCsv && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  iconLeft={<Icon name="download" size={15} />}
-                  aria-label="Exportar CSV"
-                  className="max-md:w-12 max-md:px-0"
-                  disabled={filtered.length === 0 || exportBusy}
-                  onClick={async () => {
-                    if (isBlocked) {
-                      setBlockModal(true)
-                      return
-                    }
-                    if (isReadOnly) {
-                      setPastDueModal(true)
-                      return
-                    }
-                    if (!canExport) {
-                      showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                      return
-                    }
-                    const doExport = async () => {
-                      setExportBusy(true)
-                      try {
-                        triggerDownload(
-                          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                          toCSV(filtered),
-                        )
-                        showToast(`Exportadas ${filtered.length} filas a CSV`)
-                        logCsvActivity('exportacion', 'insumos', filtered.length)
-                      } finally {
-                        setExportBusy(false)
-                      }
-                    }
-                    // Same request/check/consume flow for every role, admin
-                    // included: an admin auto-approving their own request
-                    // skipped the backend's actual approval gate (audit
-                    // 2.13 follow-up).
+              <ExportButton
+                disabled={filtered.length === 0 || exportBusy}
+                onClick={async () => {
+                  if (isBlocked) {
+                    setBlockModal(true)
+                    return
+                  }
+                  if (isReadOnly) {
+                    setPastDueModal(true)
+                    return
+                  }
+                  if (!canExport) {
+                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
+                    return
+                  }
+                  const doExport = async () => {
                     setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('insumos')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
+                    try {
+                      triggerDownload(
+                        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+                        toCSV(filtered),
+                      )
+                      showToast(`Exportadas ${filtered.length} filas a CSV`)
+                      logCsvActivity('exportacion', 'insumos', filtered.length)
+                    } finally {
+                      setExportBusy(false)
                     }
-                    await doExport()
-                    if (id) consumeExportApproval(id)
-                  }}
-                >
-                  <span className="max-md:hidden">Exportar CSV</span>
-                </Button>
-              )}
+                  }
+                  // Same request/check/consume flow for every role, admin
+                  // included: an admin auto-approving their own request
+                  // skipped the backend's actual approval gate (audit
+                  // 2.13 follow-up).
+                  setExportBusy(true)
+                  const { approved, id } = await checkExportApproval('insumos')
+                  setExportBusy(false)
+                  if (!approved) {
+                    setShowExportReq(true)
+                    return
+                  }
+                  await doExport()
+                  if (id) consumeExportApproval(id)
+                }}
+              />
               {canWrite && (
                 <Button
                   variant="primary"
@@ -2695,7 +2678,7 @@ function InsumosContent() {
             <Segmented
               ariaLabel="Sección de insumos"
               value={activeTab}
-              onValueChange={(v) => setActiveTab(v as 'inventario' | 'movimientos')}
+              onValueChange={(nv) => setActiveTab(nv as 'inventario' | 'movimientos')}
               className="max-md:w-full max-md:rounded-xl"
             >
               <Segment value="inventario">
@@ -3259,8 +3242,11 @@ function InsumosContent() {
                     const result = await importInsumos(
                       rows.map((r) => ({ ...r, cantidad: 0 })),
                       facilityId,
+                      originalQtys,
                     )
-                    if (result.created > 0) {
+                    // Offline the rows were saved with their stock: there is no
+                    // movement to record until the server creates them.
+                    if (result.created > 0 && !result.offline) {
                       const importedIds = new Set(rows.map((r) => r.id))
                       const fresh = await getInsumos()
                       const created = fresh.filter((s) => importedIds.has(s.id))
@@ -3279,6 +3265,7 @@ function InsumosContent() {
                       )
                     }
                     setModal(null)
+                    await syncAfterImport()
                     refetch()
                     if (result.errors.length > 0) {
                       showToast(
@@ -3290,7 +3277,7 @@ function InsumosContent() {
                         `${result.created} ${result.created === 1 ? 'insumo importado' : 'insumos importados'}`,
                       )
                     }
-                    logCsvActivity('importacion', 'insumos', result.created)
+                    logCsvImport('insumos', result)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
                   }

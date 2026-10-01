@@ -6,6 +6,7 @@ import { SectionCard } from '@/components/molecules/section-card'
 import { CardForm } from './CardForm'
 import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
+import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import type { BillingStatus } from '@/hooks/useBilling'
 
 interface Props {
@@ -64,6 +65,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
   const [showCardModal, setShowCardModal] = useState(false)
   const [showRemoveModal, setShowRemoveModal] = useState(false)
+  const { requireConnection, modal: connectionModal } = useConnectionGuard()
 
   return (
     <SectionCard title="Método de pago">
@@ -91,7 +93,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                   variant="secondary"
                   size="md"
                   iconLeft={<Icon name="refresh-cw" size={14} />}
-                  onClick={() => setShowCardModal(true)}
+                  onClick={requireConnection(() => setShowCardModal(true))}
                 >
                   Actualizar tarjeta
                 </Button>
@@ -99,7 +101,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                   variant="danger"
                   size="md"
                   iconLeft={<Icon name="trash-2" size={14} />}
-                  onClick={() => setShowRemoveModal(true)}
+                  onClick={requireConnection(() => setShowRemoveModal(true))}
                 >
                   Quitar
                 </Button>
@@ -120,7 +122,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
               <Button
                 variant="primary"
                 size="md"
-                onClick={() => setShowCardModal(true)}
+                onClick={requireConnection(() => setShowCardModal(true))}
                 iconLeft={<Icon name="plus" size={16} />}
               >
                 Agregar tarjeta
@@ -152,6 +154,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
           }}
         />
       )}
+      {connectionModal}
     </SectionCard>
   )
 }

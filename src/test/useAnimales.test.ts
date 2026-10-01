@@ -229,6 +229,8 @@ describe('patchAnimalNote', () => {
   it('writes the server response to Dexie so the list reflects it immediately', async () => {
     const serverRecord = animal({ id: 'a-1', note: 'Nota guardada' })
     vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, serverRecord))
+    // The row the list reads: Dexie holds the server's copy once the PATCH lands.
+    animals.get.mockResolvedValue(serverRecord)
 
     const result = await patchAnimalNote('a-1', 'Nota guardada')
 

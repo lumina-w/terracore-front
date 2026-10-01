@@ -2,16 +2,16 @@
 
 ## Stack
 
-| Capa | Tecnología |
-|------|-----------|
-| Build | Vite 8, TypeScript 6 (strict) |
-| UI | React 19, React Router 7 |
-| Estilos | Tailwind v4 vía `@tailwindcss/vite` (sin `tailwind.config.js`) |
-| Charts | Recharts 3 |
-| Íconos | lucide-react |
-| Auth | @react-oauth/google, JWT en localStorage/sessionStorage |
-| Testing | Vitest + jsdom + @testing-library/react |
-| Linting | ESLint 10 + typescript-eslint |
+| Capa    | Tecnología                                                                      |
+| ------- | ------------------------------------------------------------------------------- |
+| Build   | Vite 8, TypeScript 6 (strict)                                                   |
+| UI      | React 19, React Router 7                                                        |
+| Estilos | Tailwind v4 vía `@tailwindcss/vite` (sin `tailwind.config.js`)                  |
+| Charts  | Recharts 3                                                                      |
+| Íconos  | lucide-react                                                                    |
+| Auth    | @react-oauth/google, JWT en localStorage                                       |
+| Testing | Vitest + jsdom + @testing-library/react                                         |
+| Linting | ESLint 10 + typescript-eslint                                                   |
 | Hosting | Docker + nginx en el VPS de Hostinger (imagen en GHCR; CSP en el proxy del VPS) |
 
 ## Estructura de carpetas
@@ -29,9 +29,12 @@ src/
 │   ├── dashboard/                 # Widgets y charts del dashboard
 │   ├── Insumos/                   # Componentes propios de insumos
 │   ├── layout/
-│   │   ├── AppLayout.tsx          # Shell: sidebar colapsable + header
+│   │   ├── AppLayout.tsx          # Shell: header + menú (lateral en lg+, inferior debajo)
 │   │   ├── FacilitySelector.tsx   # Selector de sede activa (en el header)
-│   │   ├── SidebarNav.tsx         # Navegación lateral
+│   │   ├── MobileNav.tsx          # Menú inferior (debajo de lg) con la hoja "Más"
+│   │   ├── SidebarNav.tsx         # Menú lateral (desde lg), mismos ítems y acciones
+│   │   ├── navigation.ts          # Fuente única de ítems y gating de ambos menús
+│   │   ├── useNavSession.ts       # Perfil y cierre de sesión compartidos por ambos menús
 │   │   └── PlanRoute.tsx          # Guard de plan (extiende ProtectedRoute)
 │   ├── molecules/                 # InputGroup, SegmentedControl
 │   ├── SaludAnimal/               # Calendario de vacunaciones
@@ -63,10 +66,14 @@ src/
 │   ├── useAnimales.ts
 │   ├── useBilling.ts              # Estado de facturación del tenant
 │   ├── useDBInit.ts               # Arranque de la base local (Dexie)
-│   ├── useFinance.ts              # Resumen, histórico, proveedores, compras, pérdidas
+│   ├── useCultivos.ts             # Cultivos (Dexie + outbox) y `useCropOptions`
+│   ├── useDataSynced.ts           # Recarga una pantalla cuando el servidor aceptó lo encolado
+│   ├── useConnectionGuard.tsx     # Abre el aviso "Necesitas conexión para pagar" sin red
+│   ├── usePendingActivity.ts      # Lo hecho sin conexión que aún no sincroniza (Panel)
+│   ├── useFinance.ts              # Proveedores, compras, pérdidas (Dexie) y cifras derivadas
 │   ├── useHerramientas.ts
 │   ├── useInsumos.ts
-│   ├── useFacilities.ts           # Sedes: listado + CRUD
+│   ├── useFacilities.ts           # Sedes (Dexie + outbox), con el tope del plan offline
 │   ├── useFacilityPermissions.ts  # Accesos usuario-sede (solo admin)
 │   ├── useModuleAccess.ts         # Verifica acceso a módulos según plan
 │   ├── useNotifications.ts
@@ -84,8 +91,12 @@ src/
 │   ├── utils.ts                   # cn() — merges Tailwind clases con clsx + tailwind-merge
 │   ├── dates.ts                   # Formato y cálculo de fechas
 │   ├── db.ts                      # Esquema Dexie (IndexedDB) para modo offline
+│   ├── localMetrics.ts            # Panel y Finanzas calculados desde Dexie (espejo del backend)
+│   ├── offlineImport.ts           # Importaciones CSV sin conexión (filas al outbox)
 │   ├── offlineMutation.ts         # Escrituras optimistas contra la base local
-│   ├── outbox.ts                  # Cola de mutaciones pendientes de subir
+│   ├── outbox.ts                  # Cola de registros pendientes de subir (`/sync/`)
+│   ├── pendingActions.ts          # Cola de acciones REST diferidas (invitar usuario, perfil, ...)
+│   ├── warmCache.ts               # Guarda las lecturas REST para abrir cada pantalla sin red
 │   ├── plan.ts                    # isProfessionalOrEnterprise(), allowsCollaboratorRole()
 │   ├── planRecommendation.ts      # Lógica de recomendación de plan
 │   ├── seed.ts                    # Carga inicial de la base local
@@ -140,6 +151,95 @@ es dueño del dato: `produccion` y `salud-animal` leen insumos para descontar st
 de `facilities`. Antes de añadir uno, comprueba que va en esa dirección: si dos
 features se necesitan mutuamente, lo compartido no pertenece a ninguna de las dos.
 
+## Offline: todo funciona sin conexión
+
+La regla es que **todas las acciones de todos los módulos funcionan sin conexión** y se
+sincronizan al volver la red. La única excepción física es el cobro con tarjeta (Wompi). Hay
+tres piezas, cada una para un tipo de dato:
+
+| Pieza                          | Qué cubre                                                                                                                                                                                                                                                                                  | Dónde                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **Dexie + outbox + `/sync/`**  | Los diez modelos que `backend/sync/` lleva: Sedes, Cultivos, Proveedores, Animales, Insumos, Herramientas, Producción, Salud animal, Compras y Pérdidas                                                                                                                                    | `lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`, `lib/sync.ts` |
+| **Cola de acciones diferidas** | Toda escritura REST que no es un registro de esos modelos: invitar usuario, editar rol o estado, reenviar acceso, permisos por sede, tipo de operación, perfil y empresa, cancelar suscripción, referido, notificaciones, solicitudes de exportación, historial de movimientos | `lib/pendingActions.ts`                                               |
+| **Lecturas guardadas**         | Las respuestas GET del API, para abrir cada pantalla sin red                                                                                                                                                                                                                               | `lib/apiCache.ts`, `lib/warmCache.ts`                                 |
+
+### Registros sincronizables (Dexie)
+
+El orden de `SYNC_MODELS` es el del push: lo que otros registros referencian va antes
+(`facilities`, `crops`, `suppliers`, ..., `purchases`, `losses`), igual que en el backend, así una
+sede o un proveedor creados sin conexión ya existen cuando el registro que los usa se valida.
+Cada hook lee de Dexie con `useLiveQuery` y recorta con `scopedToFacility`; las escrituras pasan
+por `offlineMutation`: en línea van al API y Dexie guarda la copia del servidor, sin conexión se
+aplican a la fila local y quedan en el outbox con la `version` que tenía el registro.
+
+- **Cultivos**: igual que Animales. Importar CSV y borrado masivo también (`lib/offlineImport.ts`,
+  `useCultivos.bulkRemove`); el servidor reasigna el código si otro dispositivo tomó el mismo
+  (`reconciled` en la respuesta del push).
+- **Sedes**: el tope del plan se valida sin conexión con el último `limits` guardado y las sedes
+  que hay en el dispositivo (`offlineFacilityLimitError`). Si aun así el servidor lo rechaza al
+  sincronizar, queda en la bandeja de rechazos con el mensaje y "Mejorar a X".
+- **Finanzas**: proveedores, compras (con sus líneas, cada una con su id) y pérdidas. Los
+  resúmenes se derivan de Dexie cuando no hay conexión (`lib/localMetrics.ts`, espejo de
+  `finance/services.py` y `dashboard/services.py`, respetando el plan: sin Herramientas en
+  Semilla) y llevan un aviso ("incluye cambios sin sincronizar"). Al sincronizar se vuelven a
+  pedir al servidor. El histórico se persiste en el servidor cuando se lista (`GET /statements/`),
+  así que no hay nada que encolar: se recalcula al sincronizar.
+- **Panel**: todas las métricas salen de Dexie (también en línea) y "Actividad reciente" lista
+  primero lo pendiente con la marca "Pendiente" (`usePendingActivity`).
+- **Importaciones CSV** de todos los módulos y el **ajuste de stock**: sin conexión cada fila es
+  una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
+  aplique la diferencia (ver `queueStockAdjustment`).
+
+### Cola de acciones diferidas
+
+`fetchWithAuth` encola una escritura que no llegó al servidor si coincide con una regla de
+`pendingActions.ts` y responde `202` con la cabecera `X-TC-Queued` y un cuerpo optimista (un
+usuario con id provisional `tmp-...`), así que el llamador sigue como si hubiera funcionado.
+Además parchea las respuestas GET guardadas (la lista de usuarios, el estado de la suscripción,
+las notificaciones...) para que la pantalla refleje el cambio y marque lo pendiente. Lo que
+nunca se encola: los registros de los modelos sincronizables (tienen su outbox), la sesión
+(login, refresh) y los pagos (Wompi, medio de pago, activar licencia).
+
+`syncAll(fetch, { sendAction })` hace push, luego repite las acciones **en orden**, luego pull.
+Reglas del reenvío:
+
+- Sin respuesta (red): la acción queda en la cola y la corrida se detiene (el orden importa).
+- 5xx o 429: reintento con espera exponencial (5 s, 10 s, 20 s... hasta 10 min); tras 6 intentos
+  se vuelve un rechazo legible.
+- Cualquier otro 4xx es una respuesta final: la acción sale de la cola y el rechazo (con el
+  mensaje del servidor) queda en `sync_rejections` para la bandeja; la pantalla se recarga y
+  muestra lo que el servidor tiene.
+- 401 (sesión) y el 403 de cuenta de solo lectura dejan todo en cola: no es culpa de la acción.
+- Idempotencia: una sola corrida a la vez; la acción se marca `sending` antes de salir y, si la
+  respuesta se perdió, un "ya existe" al reintentar cuenta como hecho en vez de duplicar; las
+  escrituras al mismo recurso se funden en una (`dedupe_key`), y una acción sobre algo creado
+  offline (id `tmp-...`) edita o cancela la creación pendiente. Al enviarse una creación, el id
+  real reemplaza al provisional en las acciones que esperan.
+- El cambio de contraseña no se encola: exige conexión (abre `NeedsConnectionModal`), para que
+  ninguna credencial quede guardada en Dexie.
+
+### Estado visible y recarga
+
+`useSync` expone pendientes (outbox + acciones, en vivo), si hay una corrida, el último error y
+la última sincronización; `AppLayout` lo muestra (también sin red, con el número de pendientes) y
+`SyncRejectionsButton` abre la bandeja con los rechazos de todos los modelos y acciones. Cuando el
+servidor acepta trabajo encolado se dispara `DATA_SYNCED` (`useDataSynced`,
+`useActivityRefresh`) y las pantallas que leen el API se recargan sin recargar la página.
+`warmApiCache` guarda las lecturas REST tras sincronizar, para que cada pantalla abra sin red
+aunque no se haya visitado antes.
+
+### Pagos
+
+Sin conexión, pagar, agregar, cambiar o quitar el medio de pago y activar una licencia abren el
+aviso "Necesitas conexión para pagar" (`NeedsConnectionModal`, `useConnectionGuard`) en vez de
+fingir éxito; los botones no se deshabilitan.
+
+### Cierre de sesión
+
+Cerrar sesión borra todas las tablas (`clearLocalData`, incluidas las de los modelos nuevos y la
+cola); el menú pide confirmación si hay pendientes (outbox o acciones) o no hay conexión. Un
+usuario distinto nunca hereda la base del anterior (`claimLocalData`).
+
 ## Mapeo backend ↔ frontend
 
 Los servicios incluyen funciones `fromBackend()` / `toBackend()` para traducir entre snake_case del API Django y camelCase del frontend.
@@ -147,9 +247,10 @@ Los servicios incluyen funciones `fromBackend()` / `toBackend()` para traducir e
 ## State management
 
 Sin librería de estado global (sin Redux/Zustand). El estado vive en:
+
 1. `AuthContext` — sesión del usuario (token, rol, plan, mustChangePassword)
 2. `FacilityContext` — sede activa; `facilityId === null` significa consolidado
-3. `SyncContext` — estado de la sincronización offline (pendientes, última subida)
+3. `SyncContext` — estado de la sincronización offline (pendientes del outbox y de la cola de acciones, corrida en curso, último error)
 4. Hooks por feature — `{ data, loading, error, create, update, remove }`
 5. Estado local en componentes — formularios, modales, filtros
 
@@ -157,11 +258,11 @@ Sin librería de estado global (sin Redux/Zustand). El estado vive en:
 
 Toda la definición de rutas está en `App.tsx`. Tres tipos de guard:
 
-| Guard | Comportamiento |
-|-------|---------------|
+| Guard            | Comportamiento                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------- |
 | `ProtectedRoute` | Redirige a `/ingresar` si no hay token; redirige a `/cambiar-clave` si `mustChangePassword` |
-| `PublicRoute` | Redirige a `/panel` si ya hay token |
-| `PlanRoute` | Extiende ProtectedRoute + verifica plan del tenant; bloquea si el módulo no está incluido |
+| `PublicRoute`    | Redirige a `/panel` si ya hay token                                                         |
+| `PlanRoute`      | Extiende ProtectedRoute + verifica plan del tenant; bloquea si el módulo no está incluido   |
 
 ## Alias de paths
 
@@ -170,6 +271,7 @@ Toda la definición de rutas está en `App.tsx`. Tres tipos de guard:
 ## Chunking
 
 Vite agrupa chunks manualmente (ver `vite.config.ts`):
+
 - `vendor` — react, react-dom, react-router
 - `charts` — recharts
 - Cada feature → su propio chunk (lazy loading con `React.lazy`)

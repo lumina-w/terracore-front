@@ -23,13 +23,15 @@ interface Props {
 export function ExportRequestModal({ module, rowCount, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const [queued, setQueued] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleRequest() {
     setBusy(true)
     setError(null)
     try {
-      await requestExport(module, rowCount)
+      const result = await requestExport(module, rowCount)
+      setQueued(result.queued)
       setDone(true)
       setTimeout(onClose, 2200)
     } catch {
@@ -70,9 +72,13 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
           <>
             <div className="flex flex-col items-center gap-2.5 py-2 text-center">
               <CheckCircle2 size={36} className="text-success" />
-              <p className="text-md font-semibold text-foreground">Solicitud enviada</p>
+              <p className="text-md font-semibold text-foreground">
+                {queued ? 'Solicitud guardada' : 'Solicitud enviada'}
+              </p>
               <p className="text-xs leading-normal text-muted-foreground">
-                El administrador recibirá una notificación para aprobar la exportación.
+                {queued
+                  ? 'Guardamos tu solicitud. Se enviará al administrador cuando vuelva la conexión.'
+                  : 'El administrador recibirá una notificación para aprobar la exportación.'}
               </p>
             </div>
             <Button variant="primary" iconLeft={<Check size={16} />} onClick={onClose}>

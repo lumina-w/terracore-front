@@ -1,3 +1,10 @@
+import {
+  importWithFallback,
+  isOffline,
+  offlineImportMessage,
+  queueImportedRows,
+} from '@/lib/offlineImport'
+import { offlineMutation } from '@/lib/offlineMutation'
 import type { BackendAnimal, Animal } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -142,7 +149,13 @@ export type ImportValidationError = {
 }
 
 export type ImportResult =
-  | { status: 'OK' | 'SUCCESS'; created: number; message: string }
+  | {
+      status: 'OK' | 'SUCCESS'
+      created: number
+      message: string
+      /** The backend already wrote the activity entry of this import. */
+      activity_logged?: boolean
+    }
   | {
       status: 'VALIDATION_FAILED'
       error_count: number
@@ -162,22 +175,24 @@ export async function bulkDeleteAnimals(uuids: string[]): Promise<void> {
 }
 
 export async function patchAnimalNote(uuid: string, note: string): Promise<Animal> {
-  const response = await fetchWithAuth(`${BASE}/${uuid}/`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note }),
+  // Online the server answers and Dexie takes its copy; offline (or if the
+  // connection drops) the note is saved on this device and queued for `/sync/`.
+  await offlineMutation({
+    model: 'animals',
+    operation: 'update',
+    record_id: uuid,
+    payload: { note, id: uuid },
+    apiCall: () =>
+      fetchWithAuth(`${BASE}/${uuid}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note }),
+      }),
+    isOnline: !isOffline(),
   })
-  if (!response.ok) await throwApiError(response)
-  const serverRecord: BackendAnimal = await response.json()
-  // The list reads from Dexie (useLiveQuery), not from this response: without
-  // this write the saved note only shows up after the next /sync/ pull.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (db.animals as any).put({
-    ...serverRecord,
-    _dirty: false,
-    _synced_at: new Date().toISOString(),
-  })
-  return fromBackend(serverRecord)
+  // The list reads from Dexie (useLiveQuery), not from the response.
+  const row = await db.animals.get(uuid)
+  return fromBackend(row as unknown as BackendAnimal)
 }
 
 /**
@@ -213,6 +228,26 @@ export function resolveFacilityIdCSV(
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
+  return importWithFallback(
+    () => importAnimalesOnline(records),
+    async () => {
+      // Offline the rows were already validated by the CSV parser of the page;
+      // they are saved like manual creations and `/sync/` checks them again.
+      await queueImportedRows(
+        'animals',
+        records.map((r) => toBackend(r)),
+      )
+      return {
+        status: 'OK' as const,
+        created: records.length,
+        message: offlineImportMessage(records.length, 'animal', 'animales'),
+        activity_logged: true,
+      }
+    },
+  )
+}
+
+async function importAnimalesOnline(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
