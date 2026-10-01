@@ -9,7 +9,7 @@
 | Estilos | Tailwind v4 vía `@tailwindcss/vite` (sin `tailwind.config.js`)                  |
 | Charts  | Recharts 3                                                                      |
 | Íconos  | lucide-react                                                                    |
-| Auth    | @react-oauth/google, JWT en localStorage/sessionStorage                         |
+| Auth    | @react-oauth/google, JWT en localStorage                                       |
 | Testing | Vitest + jsdom + @testing-library/react                                         |
 | Linting | ESLint 10 + typescript-eslint                                                   |
 | Hosting | Docker + nginx en el VPS de Hostinger (imagen en GHCR; CSP en el proxy del VPS) |

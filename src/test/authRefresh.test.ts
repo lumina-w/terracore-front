@@ -3,6 +3,7 @@ import {
   activateLicenseWithToken,
   changePassword,
   fetchWithAuth,
+  refreshSessionIfDue,
   resetPassword,
   saveTokens,
   setReferralCodeWithToken,
@@ -82,7 +83,7 @@ describe('fetchWithAuth token refresh', () => {
   it('stores the rotated refresh token, so the second refresh still works', async () => {
     const server = rotatingServer()
     mockFetch(server)
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     expect((await fetchWithAuth('/api/v1/animals/')).status).toBe(200)
     expect(localStorage.getItem('tc_refresh')).toBe('refresh-2')
@@ -95,20 +96,29 @@ describe('fetchWithAuth token refresh', () => {
     expect(hrefSetter).not.toHaveBeenCalled()
   })
 
-  it('keeps a session that lives in sessionStorage there', async () => {
+  it('moves a session left in sessionStorage by an older build to localStorage', async () => {
     mockFetch(rotatingServer())
-    saveTokens('stale', 'refresh-1', false)
+    sessionStorage.setItem('tc_access', 'stale')
+    sessionStorage.setItem('tc_refresh', 'refresh-1')
 
     await fetchWithAuth('/api/v1/animals/')
 
-    expect(sessionStorage.getItem('tc_refresh')).toBe('refresh-2')
-    expect(sessionStorage.getItem('tc_access')).toBe('access-2')
-    expect(localStorage.getItem('tc_refresh')).toBeNull()
+    expect(localStorage.getItem('tc_refresh')).toBe('refresh-2')
+    expect(localStorage.getItem('tc_access')).toBe('access-2')
+    expect(sessionStorage.getItem('tc_refresh')).toBeNull()
+    expect(sessionStorage.getItem('tc_access')).toBeNull()
+  })
+
+  it('always stores a new session in localStorage', () => {
+    saveTokens('a', 'r')
+    expect(localStorage.getItem('tc_access')).toBe('a')
+    expect(localStorage.getItem('tc_refresh')).toBe('r')
+    expect(sessionStorage.getItem('tc_refresh')).toBeNull()
   })
 
   it('shares one refresh between requests that get a 401 together', async () => {
     mockFetch(rotatingServer())
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     const responses = await Promise.all([
       fetchWithAuth('/api/v1/animals/'),
@@ -136,7 +146,7 @@ describe('fetchWithAuth token refresh', () => {
       }
       return server(url, init)
     })
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     const slow = fetchWithAuth('/api/v1/slow/')
     await fetchWithAuth('/api/v1/animals/')
@@ -148,7 +158,7 @@ describe('fetchWithAuth token refresh', () => {
 
   it('ends the session when the server refuses the refresh token', async () => {
     mockFetch(rotatingServer())
-    saveTokens('stale', 'refresh-blacklisted', true)
+    saveTokens('stale', 'refresh-blacklisted')
 
     const res = await fetchWithAuth('/api/v1/animals/')
 
@@ -162,7 +172,7 @@ describe('fetchWithAuth token refresh', () => {
       if (isRefresh(url)) throw new TypeError('Failed to fetch')
       return json(401, { detail: 'expired' })
     })
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     await expect(fetchWithAuth('/api/v1/animals/')).rejects.toBeInstanceOf(TypeError)
     expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
@@ -171,7 +181,7 @@ describe('fetchWithAuth token refresh', () => {
 
   it('keeps the session when the refresh endpoint is down', async () => {
     mockFetch(rotatingServer({ refreshStatus: 502 }))
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     const res = await fetchWithAuth('/api/v1/animals/')
 
@@ -190,7 +200,7 @@ describe('fetchWithAuth token refresh', () => {
       }
       return json(401, { detail: 'expired' })
     })
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     await fetchWithAuth('/api/v1/animals/')
 
@@ -206,7 +216,7 @@ describe('fetchWithAuth token refresh', () => {
       }
       return json(401, { detail: 'expired' })
     })
-    saveTokens('stale', 'refresh-1', true)
+    saveTokens('stale', 'refresh-1')
 
     await fetchWithAuth('/api/v1/animals/')
 
@@ -234,7 +244,7 @@ describe('auth service error messages', () => {
 
   it('changes the password with POST', async () => {
     mockFetch(() => json(200, { detail: 'Contraseña actualizada correctamente.' }))
-    saveTokens('access-1', 'refresh-1', true)
+    saveTokens('access-1', 'refresh-1')
 
     await changePassword(OLD_PW, NEW_PW)
 
@@ -293,5 +303,72 @@ describe('auth service error messages', () => {
     await expect(setReferralCodeWithToken('pending-access', 'NOPE')).rejects.toThrow(
       'Código de referido inválido.',
     )
+  })
+})
+
+/** A JWT with the given expiry (seconds from now); the signature is never checked client-side. */
+function jwtExpiringIn(seconds: number): string {
+  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '')
+  return `${b64({ alg: 'none' })}.${b64({ exp: Math.floor(Date.now() / 1000) + seconds })}.sig`
+}
+
+describe('refreshSessionIfDue (background renewal)', () => {
+  it('renews an expired access token without any request failing first', async () => {
+    mockFetch(rotatingServer())
+    saveTokens(jwtExpiringIn(-3600), 'refresh-1')
+
+    await refreshSessionIfDue()
+
+    expect(refreshCalls()).toHaveLength(1)
+    expect(localStorage.getItem('tc_refresh')).toBe('refresh-2')
+    expect(hrefSetter).not.toHaveBeenCalled()
+  })
+
+  it('leaves a fresh session alone', async () => {
+    mockFetch(rotatingServer())
+    saveTokens(jwtExpiringIn(20 * 3600), 'refresh-1')
+
+    await refreshSessionIfDue()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the session when the connection is down', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    saveTokens(jwtExpiringIn(-3600), 'refresh-1')
+
+    await expect(refreshSessionIfDue()).resolves.toBeUndefined()
+
+    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(hrefSetter).not.toHaveBeenCalled()
+  })
+
+  it('keeps the session when the server fails (5xx)', async () => {
+    mockFetch(rotatingServer({ refreshStatus: 503 }))
+    saveTokens(jwtExpiringIn(-3600), 'refresh-1')
+
+    await refreshSessionIfDue()
+
+    expect(localStorage.getItem('tc_refresh')).toBe('refresh-1')
+    expect(hrefSetter).not.toHaveBeenCalled()
+  })
+
+  it('ends the session only when the server rejects the refresh token', async () => {
+    mockFetch(rotatingServer({ refreshStatus: 401 }))
+    saveTokens(jwtExpiringIn(-3600), 'refresh-1')
+
+    await refreshSessionIfDue()
+
+    expect(localStorage.getItem('tc_refresh')).toBeNull()
+    expect(hrefSetter).toHaveBeenCalledWith('/ingresar')
+  })
+
+  it('does nothing without a session', async () => {
+    mockFetch(rotatingServer())
+    await refreshSessionIfDue()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

@@ -1,3 +1,5 @@
+import type { DocumentType } from '@/lib/document'
+
 export type BackendUser = {
   id: string
   code: string
@@ -8,6 +10,7 @@ export type BackendUser = {
   email?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   farm_name?: string
@@ -26,6 +29,7 @@ export type UpdateMePayload = {
   full_name?: string
   phone?: string
   position?: string
+  documento_tipo?: string
   documento?: string
   company_direction?: string
   nit?: string
@@ -39,6 +43,7 @@ export type ProfileDraft = {
   rol: string
   phone: string
   position: string
+  documento_tipo: DocumentType | ''
   documento: string
   company_direction: string
   nit: string
@@ -53,6 +58,8 @@ export type Usuario = {
   correo: string
   telefono: string
   position: string
+  /** `CC` or `CE`; empty for a document saved before types existed. */
+  documentoTipo?: DocumentType | ''
   documento: string
   company_direction: string
   farm_name: string

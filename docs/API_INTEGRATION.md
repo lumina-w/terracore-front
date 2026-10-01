@@ -10,7 +10,7 @@ En desarrollo, Vite hace proxy de `/api/*` → `http://127.0.0.1:8000` (ver `vit
 
 ## Autenticación
 
-JWT. Tokens almacenados en `localStorage` (o `sessionStorage` si el usuario no marcó "recordarme"):
+JWT. Tokens siempre en `localStorage` (la sesión es persistente, sin "Recordarme"; una sesión que un build anterior dejó en `sessionStorage` se mueve a `localStorage` al leerla):
 
 | Key          | Contenido             |
 | ------------ | --------------------- |
@@ -53,9 +53,10 @@ la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se pue
 | `fetchWithAuth(url, init?)`              | `fetch` con Bearer token + refresh automático en 401 + aviso de `tenant_inactive`              |
 | `fetchAllPages<T>(url)`                  | Recorre un listado paginado con `fetchWithAuth` y devuelve todas las filas                     |
 | `refreshAccessToken()`                   | Canjea el refresh token por un par nuevo; `true` si lo logró                                   |
-| `saveTokens(access, refresh, remember?)` | Persiste tokens en localStorage o sessionStorage                                               |
+| `saveTokens(access, refresh)`            | Persiste tokens en localStorage                                                                |
+| `refreshSessionIfDue()`                  | Renueva la sesión en segundo plano si el access venció, está por vencer o pasó un día          |
 | `clearTokens()`                          | Elimina tokens de ambos storages                                                               |
-| `getStoredToken()`                       | Lee `tc_access` de localStorage o sessionStorage                                               |
+| `getStoredToken()`                       | Lee `tc_access` de localStorage                                                                |
 | `loginUser(email, password)`             | POST `/auth/login/`                                                                            |
 | `registerUser(...)`                      | POST `/auth/register/`                                                                         |
 | `confirmEmail(email, code)`              | POST `/auth/confirm-email/`                                                                    |

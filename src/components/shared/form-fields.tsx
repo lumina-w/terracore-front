@@ -15,12 +15,21 @@ export function CustomSelect({
   onChange,
   placeholder,
   id,
+  className,
+  disabled,
+  ariaLabel,
+  invalid,
 }: {
   value: string
   options: readonly string[]
   onChange: (v: string) => void
   placeholder?: string
   id?: string
+  /** Height and radius of the trigger, to match the inputs around it. */
+  className?: string
+  disabled?: boolean
+  ariaLabel?: string
+  invalid?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -51,12 +60,20 @@ export function CustomSelect({
         ref={triggerRef}
         id={id}
         data-cs-trigger=""
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-invalid={invalid || undefined}
         onClick={open ? () => setOpen(false) : openMenu}
         className={cn(
           'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
+          invalid && 'border-destructive',
           FIELD_MOBILE,
+          className,
         )}
       >
         <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>

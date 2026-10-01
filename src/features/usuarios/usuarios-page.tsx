@@ -19,6 +19,11 @@ import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
+import { DocumentField } from '@/components/shared/document-field'
+import { documentError } from '@/lib/document'
+import { phoneError } from '@/lib/phone'
+import { filteredInput, filterJobTitle, filterPersonName } from '@/lib/textRules'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
@@ -468,7 +473,15 @@ function UsuarioForm({
   )
   const set = (k: keyof UsuarioDraft, v: string | boolean) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const valid = d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol
+  // A phone or document saved before the dial code and the type existed is not rechecked until
+  // it is edited, so opening an old profile does not block the other fields.
+  const phoneMsg = d.telefono !== (initial?.telefono ?? '') ? phoneError(d.telefono) : null
+  const docChanged =
+    d.documento !== (initial?.documento ?? '') ||
+    (d.documentoTipo ?? '') !== (initial?.documentoTipo ?? '')
+  const docMsg = docChanged ? documentError(d.documentoTipo, d.documento) : null
+  const valid =
+    d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol && !phoneMsg && !docMsg
   const isDirty =
     !initial ||
     d.nombre !== initial.nombre ||
@@ -477,7 +490,8 @@ function UsuarioForm({
     d.position !== initial.position ||
     d.rol !== initial.rol ||
     d.activo !== initial.activo ||
-    d.documento !== initial.documento
+    d.documento !== initial.documento ||
+    (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '')
 
   const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
 
@@ -509,7 +523,7 @@ function UsuarioForm({
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
+            {...filteredInput(filterPersonName, (v) => set('nombre', v))}
           />
         </InputGroup>
 
@@ -527,31 +541,37 @@ function UsuarioForm({
             onChange={(e) => set('correo', e.target.value)}
           />
         </InputGroup>
-        <InputGroup label="Teléfono">
-          <Input
-            className={mobileField}
-            placeholder="+57 300 000 0000"
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <PhoneInput
             value={d.telefono}
-            onChange={(e) => set('telefono', e.target.value)}
+            onChange={(v) => set('telefono', v)}
+            invalid={Boolean(phoneMsg)}
+            className={cn('h-10', mobileField)}
           />
-        </InputGroup>
+          {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
+        </div>
 
         <InputGroup label="Cargo en la finca">
           <Input
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente General"
             value={d.position}
-            onChange={(e) => set('position', e.target.value)}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
-        <InputGroup label="Documento de identidad">
-          <Input
-            className={mobileField}
-            placeholder="Ej. 1.032.000.000"
-            value={d.documento}
-            onChange={(e) => set('documento', e.target.value)}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-foreground">Documento de identidad</span>
+          <DocumentField
+            type={d.documentoTipo ?? ''}
+            number={d.documento}
+            onType={(t) => set('documentoTipo', t)}
+            onNumber={(n) => set('documento', n)}
+            invalid={Boolean(docMsg)}
+            className={cn('h-10', mobileField)}
           />
-        </InputGroup>
+          {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
+        </div>
 
         <div className="md:col-span-2">
           <Field label="Rol" required>
@@ -638,7 +658,8 @@ function InviteForm({
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const valid = d.nombre.trim().length >= 2 && emailOk
+  const phoneMsg = phoneError(d.telefono)
+  const valid = d.nombre.trim().length >= 2 && emailOk && !phoneMsg
 
   return (
     <ModalFrame
@@ -687,7 +708,7 @@ function InviteForm({
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
+            {...filteredInput(filterPersonName, (v) => set('nombre', v))}
           />
         </InputGroup>
 
@@ -705,14 +726,16 @@ function InviteForm({
             onChange={(e) => set('correo', e.target.value)}
           />
         </InputGroup>
-        <InputGroup label="Teléfono">
-          <Input
-            className={mobileField}
-            placeholder="+57 300 000 0000"
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <PhoneInput
             value={d.telefono}
-            onChange={(e) => set('telefono', e.target.value)}
+            onChange={(v) => set('telefono', v)}
+            invalid={Boolean(phoneMsg)}
+            className={cn('h-10', mobileField)}
           />
-        </InputGroup>
+          {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
+        </div>
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
@@ -721,7 +744,7 @@ function InviteForm({
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente"
             value={d.position}
-            onChange={(e) => set('position', e.target.value)}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
         <Field label="Fecha de ingreso">
