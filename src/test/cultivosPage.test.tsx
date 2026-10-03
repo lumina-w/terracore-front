@@ -1,3 +1,4 @@
+import { buildXlsx } from './xlsxFixture'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -366,7 +367,7 @@ describe('Cultivos CSV import', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
-    expect(await screen.findByText('Importar cultivos desde CSV')).toBeInTheDocument()
+    expect(await screen.findByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
     expect(screen.getByText('Regla / Restricción')).toBeInTheDocument()
@@ -408,7 +409,51 @@ describe('Cultivos CSV import', () => {
     await waitFor(() => expect(refetch).toHaveBeenCalled())
     expect(await screen.findByText('1 cultivo importado')).toBeInTheDocument()
     expect(logCsvImport).toHaveBeenCalledWith('cultivos', expect.objectContaining({ created: 1 }))
-    expect(screen.queryByText('Importar cultivos desde CSV')).not.toBeInTheDocument()
+    expect(screen.queryByText('Importar cultivos desde CSV o Excel')).not.toBeInTheDocument()
+  })
+
+  it('imports an .xlsx like a CSV: same row checks, same call', async () => {
+    const user = userEvent.setup()
+    vi.mocked(importCrops).mockResolvedValue({
+      status: 'SUCCESS',
+      created: 1,
+      message: '1 cultivos importados exitosamente',
+      activity_logged: true,
+    })
+    renderPage()
+    await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
+    const input = await screen.findByTestId('csv-file-input')
+    expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
+    const xlsx = buildXlsx([
+      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra'],
+      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }],
+      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }],
+    ])
+    await user.upload(
+      input,
+      new File([xlsx as BlobPart], 'cultivos.xlsx', {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    )
+
+    expect(await screen.findByText('cultivos.xlsx')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
+    await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
+    expect(importCrops).toHaveBeenCalledWith([
+      expect.objectContaining({ code: 'MAI-001', area_hectares: '4' }),
+    ])
+  })
+
+  it('says why a .xls or a macro workbook is not accepted', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
+    const input = await screen.findByTestId('csv-file-input')
+    const ole = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0])
+    await user.upload(input, new File([ole as BlobPart], 'viejo.xlsx'))
+
+    expect(await screen.findByText(/El formato \.xls .* no se admite/)).toBeInTheDocument()
+    expect(importCrops).not.toHaveBeenCalled()
   })
 
   it('shows the per-row errors of the server with the line of the file', async () => {
@@ -438,7 +483,7 @@ describe('Cultivos CSV import', () => {
     await uploadFile(user, FILE)
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
     expect(await screen.findByText('Sin conexión.')).toBeInTheDocument()
-    expect(screen.getByText('Importar cultivos desde CSV')).toBeInTheDocument()
+    expect(screen.getByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
   })
 
   it('reports a file with missing columns without offering to import', async () => {

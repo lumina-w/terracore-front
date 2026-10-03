@@ -34,6 +34,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
@@ -2154,13 +2155,16 @@ function ImportProdModal({
   const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const rows = parseCSV(String(reader.result || ''))
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const rows = parseCSV(res.text)
       setParsed({ filename: file.name, ...parseImportRows(rows, users, facilities) })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
@@ -2173,7 +2177,7 @@ function ImportProdModal({
     <ModalShell
       icon="arrow-down"
       tone="info"
-      title="Importar lotes desde CSV"
+      title="Importar lotes desde CSV o Excel"
       onClose={onCancel}
       className="md:max-w-3xl"
       sub={
@@ -2384,7 +2388,7 @@ function ImportProdModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -2392,7 +2396,7 @@ function ImportProdModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]

@@ -9,6 +9,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
@@ -400,9 +401,13 @@ function ImportCSVModal({
   }
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = parseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -479,8 +484,7 @@ function ImportCSVModal({
       })
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const template =
@@ -489,7 +493,7 @@ function ImportCSVModal({
   return (
     <ModalFrame
       icon={<Icon name="arrow-down" size={18} />}
-      title="Importar herramientas desde CSV"
+      title="Importar herramientas desde CSV o Excel"
       subtitle={
         <>
           Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas, Sede
@@ -547,7 +551,7 @@ function ImportCSVModal({
           )}
         >
           <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-          <p className="mb-0.5 text-md font-semibold">Arrastra tu CSV aquí</p>
+          <p className="mb-0.5 text-md font-semibold">Arrastra tu CSV o Excel aquí</p>
           <p className="text-sm text-muted-foreground">
             o <span className="font-semibold text-accent">selecciona un archivo</span> desde tu
             equipo
@@ -555,7 +559,7 @@ function ImportCSVModal({
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0]

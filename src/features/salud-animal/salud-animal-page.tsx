@@ -46,6 +46,7 @@ import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { TextAction } from '@/components/ui/text-action'
@@ -2602,9 +2603,13 @@ function ImportVacunasCSVModal({
 
   const handleFile = (file: File) => {
     setBackendErrors(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = vacParseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -2708,8 +2713,7 @@ function ImportVacunasCSVModal({
 
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   // Empty optional fields must not reach the backend as `""`: a blank string
@@ -2772,7 +2776,7 @@ function ImportVacunasCSVModal({
           </span>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-bold text-foreground tracking-tight">
-              Importar historiales sanitarios desde CSV
+              Importar historiales sanitarios desde CSV o Excel o Excel
             </h2>
             <p className="text-sm text-muted-foreground">
               Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
@@ -2924,7 +2928,7 @@ function ImportVacunasCSVModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -2932,7 +2936,7 @@ function ImportVacunasCSVModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]

@@ -38,6 +38,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
@@ -1384,9 +1385,13 @@ function ImportCSVModal({
   }
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = parseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -1491,8 +1496,7 @@ function ImportCSVModal({
       })
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const template =
@@ -1508,7 +1512,7 @@ function ImportCSVModal({
       <ModalHeader
         icon="arrow-down"
         tone="primary"
-        title="Importar insumos desde CSV"
+        title="Importar insumos desde CSV o Excel"
         subtitle={
           <>
             Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
@@ -1699,7 +1703,9 @@ function ImportCSVModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="mb-0.5 text-md font-semibold text-foreground">Arrastra tu CSV aquí</p>
+            <p className="mb-0.5 text-md font-semibold text-foreground">
+              Arrastra tu CSV o Excel aquí
+            </p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -1707,7 +1713,7 @@ function ImportCSVModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]

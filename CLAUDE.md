@@ -313,6 +313,15 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   loaded again when changes sync. The Panel reads Dexie always.
 - **CSV imports** of every module and **stock adjustments** have an offline path
   (`lib/offlineImport.ts`, `queueStockAdjustment`): each row is a pending creation.
+  **Excel (.xlsx) goes through the same door.** `readImportFile()` (`lib/importFile.ts`) is the one
+  reader every import modal calls: it returns CSV text, from the CSV itself or from the first sheet
+  of a workbook, so each module keeps its one parser and its one set of row rules, and offline the
+  rows still become pending creations. The type comes from the bytes, never the name: only `.xlsx`
+  passes; `.xls` and `.xlsm` (macros) are refused, with caps on size (5 MB), unzipped size (50 MB),
+  rows (5000) and columns (50). Formulas are not evaluated (the saved value is read), dates become
+  `YYYY-MM-DD`. The parser is `read-excel-file` (maintained, no known vulnerabilities in
+  `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
+  demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility

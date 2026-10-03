@@ -39,6 +39,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { ImportResult, ImportValidationError } from '@/features/animales/animalesService'
 import { useAnimales } from '@/hooks/useAnimales'
@@ -1489,9 +1490,13 @@ function ImportCSVModal({
 
   const handleFile = (file: File) => {
     setBackendErrors(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = parseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -1609,8 +1614,7 @@ function ImportCSVModal({
       setPage(1)
       setOnlyErrors(false)
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const template =
@@ -1673,7 +1677,7 @@ function ImportCSVModal({
       icon="arrow-down"
       size="xl"
       fullScreen
-      title="Importar animales desde CSV"
+      title="Importar animales desde CSV o Excel"
       onClose={onCancel}
       subtitle={
         <>
@@ -1933,7 +1937,7 @@ function ImportCSVModal({
           >
             <Icon name="arrow-down" size={22} />
           </span>
-          <p className="font-semibold text-md mb-0.5">Arrastra tu CSV aquí</p>
+          <p className="font-semibold text-md mb-0.5">Arrastra tu CSV o Excel aquí</p>
           <p className="text-sm text-muted-foreground">
             o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
             equipo
@@ -1941,7 +1945,7 @@ function ImportCSVModal({
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0]

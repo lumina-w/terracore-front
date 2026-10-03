@@ -132,7 +132,7 @@ describe('CSV export button follows the plan: Semilla does not see it', () => {
     it(`${page.name}: Semilla still imports, without the export button`, () => {
       vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, csvExport: false })
       renderPage(page.render())
-      expect(screen.getByText('Importar CSV')).toBeInTheDocument()
+      expect(screen.getByText('Importar CSV o Excel')).toBeInTheDocument()
       expect(screen.queryByText('Exportar CSV')).not.toBeInTheDocument()
     })
   }

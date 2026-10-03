@@ -93,6 +93,7 @@ src/
 │   ├── db.ts                      # Esquema Dexie (IndexedDB) para modo offline
 │   ├── localMetrics.ts            # Panel y Finanzas calculados desde Dexie (espejo del backend)
 │   ├── offlineImport.ts           # Importaciones CSV sin conexión (filas al outbox)
+│   ├── importFile.ts              # Lee el archivo de un import: CSV o .xlsx (por contenido) a texto CSV
 │   ├── offlineMutation.ts         # Escrituras optimistas contra la base local
 │   ├── outbox.ts                  # Cola de registros pendientes de subir (`/sync/`)
 │   ├── pendingActions.ts          # Cola de acciones REST diferidas (invitar usuario, perfil, ...)
@@ -186,7 +187,7 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   así que no hay nada que encolar: se recalcula al sincronizar.
 - **Panel**: todas las métricas salen de Dexie (también en línea) y "Actividad reciente" lista
   primero lo pendiente con la marca "Pendiente" (`usePendingActivity`).
-- **Importaciones CSV** de todos los módulos y el **ajuste de stock**: sin conexión cada fila es
+- **Importaciones CSV y Excel (.xlsx)** de todos los módulos y el **ajuste de stock**: sin conexión cada fila es
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).
 

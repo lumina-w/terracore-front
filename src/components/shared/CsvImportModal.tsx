@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { csvEscape, triggerDownload, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
+import { readImportFile } from '@/lib/importFile'
 import { cn } from '@/lib/utils'
 
 /** One row of the "especificaciones de columnas" table. */
@@ -31,7 +32,7 @@ export type CsvImportOutcome =
     }
 
 interface CsvImportModalProps<T> {
-  /** "Importar cultivos desde CSV". */
+  /** "Importar cultivos desde CSV o Excel". */
   title: string
   /** What the columns are; the "Descargar plantilla" link follows it. */
   subtitle: React.ReactNode
@@ -130,14 +131,15 @@ export function CsvImportModal<T>({
   const handleFile = (file: File) => {
     setBackendErrors(null)
     setImportError(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      setParsed({ filename: file.name, ...parse(String(reader.result || '')) })
+    void readImportFile(file).then((res) => {
+      setParsed({
+        filename: file.name,
+        ...(res.ok ? parse(res.text) : { rows: [], errors: [res.error] }),
+      })
       setPage(1)
       setOnlyErrors(false)
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const pager = (filteredCount: number) => {
@@ -332,7 +334,7 @@ export function CsvImportModal<T>({
           >
             <Icon name="arrow-down" size={22} />
           </span>
-          <p className="font-semibold text-md mb-0.5">Arrastra tu CSV aquí</p>
+          <p className="font-semibold text-md mb-0.5">Arrastra tu CSV o Excel aquí</p>
           <p className="text-sm text-muted-foreground">
             o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
             equipo
@@ -340,7 +342,7 @@ export function CsvImportModal<T>({
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             data-testid="csv-file-input"
             className="hidden"
             onClick={(e) => e.stopPropagation()}
