@@ -1,4 +1,4 @@
-export const CROP_TYPES = ['platano', 'cacao', 'maiz', 'cafe', 'otro'] as const
+export const CROP_TYPES = ['platano', 'cacao', 'maiz', 'cafe', 'hortalizas', 'otro'] as const
 export const CROP_STATUSES = ['activo', 'cosechado', 'perdido', 'otro'] as const
 
 export type CropType = (typeof CROP_TYPES)[number]
@@ -9,6 +9,7 @@ export const CROP_TYPE_LABEL: Record<CropType, string> = {
   cacao: 'Cacao',
   maiz: 'Maíz',
   cafe: 'Café',
+  hortalizas: 'Hortalizas',
   otro: 'Otro',
 }
 
@@ -25,6 +26,7 @@ export const CROP_TYPE_PREFIX: Record<CropType, string> = {
   cacao: 'CAC',
   maiz: 'MAI',
   cafe: 'CAF',
+  hortalizas: 'HOR',
   otro: 'OTR',
 }
 
