@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useCultivos } from '@/hooks/useCultivos'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
@@ -184,7 +185,12 @@ function CropForm({
   const NO_FACILITY = 'Sin sede'
   const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
   const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  const facilityOptions = [NO_FACILITY, ...facilities.map((f) => f.name)]
+  // A record that has a facility cannot go back to none (the server refuses it);
+  // "Sin sede" stays only for a record from before the facility was mandatory.
+  const facilityOptions = [
+    ...(initial?.facility ? [] : [NO_FACILITY]),
+    ...facilities.map((f) => f.name),
+  ]
 
   const submit = async () => {
     if (!valid || busy) return
@@ -438,7 +444,8 @@ function CropCard({
 function CultivosContent() {
   const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
-  const { facilityId, facilities } = useActiveFacility()
+  const { facilities } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -1147,9 +1154,7 @@ function CultivosContent() {
                 // Rows with no facility of their own (no "Sede" column, or a
                 // blank cell) are born into the facility on screen, same as a
                 // manual create in useCultivos.create.
-                const result = await importCrops(
-                  rows.map((r) => ({ ...r, facility: r.facility ?? facilityId })),
-                )
+                const result = await importCrops(stampFacility(rows))
                 if (result.status === 'VALIDATION_FAILED') return result
                 setModal(null)
                 await refetch()

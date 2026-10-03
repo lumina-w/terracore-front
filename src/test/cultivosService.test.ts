@@ -17,7 +17,7 @@ const RECORDS: CropDraft[] = [
     area_hectares: '2.50',
     planting_date: '2026-01-15',
     status: 'activo',
-    facility: null,
+    facility: 'f-1',
     note: '',
   },
 ]

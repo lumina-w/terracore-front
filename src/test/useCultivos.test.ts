@@ -5,7 +5,12 @@ vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 vi.mock('dexie-react-hooks', async () => (await import('./liveQuery')).liveQueryModule())
 const facility = vi.hoisted(() => ({ id: null as string | null }))
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: facility.id }),
+  useActiveFacility: () => ({
+    facilityId: facility.id,
+    facilities: [
+      { id: 'f-1', name: 'Finca', type: 'farm', address: '', is_active: true, created_at: '' },
+    ],
+  }),
 }))
 const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))

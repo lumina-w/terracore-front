@@ -13,6 +13,7 @@ import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
@@ -807,6 +808,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
   const { facilities, facilityId } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -1404,7 +1406,7 @@ function HerramientasContent() {
           onCancel={() => setModal(null)}
           onImport={async (rows) => {
             try {
-              const result = await importHerramientas(rows, facilityId)
+              const result = await importHerramientas(stampFacility(rows), facilityId)
               setModal(null)
               await syncAfterImport()
               refetch()

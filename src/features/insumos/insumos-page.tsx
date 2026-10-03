@@ -45,6 +45,7 @@ import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/M
 import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -2330,6 +2331,7 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 
 function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -3248,7 +3250,7 @@ function InsumosContent() {
                   try {
                     const originalQtys = new Map(rows.map((r) => [r.id, r.cantidad]))
                     const result = await importInsumos(
-                      rows.map((r) => ({ ...r, cantidad: 0 })),
+                      stampFacility(rows).map((r) => ({ ...r, cantidad: 0 })),
                       facilityId,
                       originalQtys,
                     )

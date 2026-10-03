@@ -187,6 +187,24 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   así que no hay nada que encolar: se recalcula al sincronizar.
 - **Panel**: todas las métricas salen de Dexie (también en línea) y "Actividad reciente" lista
   primero lo pendiente con la marca "Pendiente" (`usePendingActivity`).
+- **Sede obligatoria**: ningún módulo crea registros ni importa filas sin sede (el backend
+  responde `400 facility_required`, `/sync/` rechaza la entrada). La misma regla se comprueba
+  antes en el dispositivo, también sin conexión, con la sede activa y la lista de sedes de Dexie
+  (`lib/facilityGuard.ts`, `hooks/useWriteFacility.ts`): sede del registro, si no la del
+  encabezado, si no la única sede activa del tenant (en Semilla el selector se oculta y no hay
+  sede activa, pero hay exactamente una). Con ninguna, el hook lanza `FacilityRequiredError` antes
+  de tocar Dexie o el outbox y abre `FacilityRequiredModal` ("Primero crea una sede" con acceso a
+  `/sedes?nueva=1`); con varias y el encabezado en "todas", el diálogo pide elegir una. Los
+  importes pasan por `useStampImportFacility` y los servicios de importación rechazan una fila
+  sin sede (`assertRowsHaveFacility`). Los registros anteriores sin sede no se tocan: la regla es
+  de escritura nueva, y en los formularios de edición "Sin sede" solo se ofrece a un registro que
+  ya no tenía.
+- **Guía del primer ingreso** (`components/shared/OnboardingGuide.tsx`, `lib/onboarding.ts`): en el
+  Panel, al administrador con pasos pendientes: completar el perfil, agregar usuarios y crear la
+  sede (obligatoria). Se deriva de los datos (perfil con nombre, teléfono y empresa; más de un
+  usuario; al menos una sede activa en Dexie), así que desaparece sola, y "Ocultar guía" se guarda
+  por usuario en `localStorage`. Cada paso lleva directo a su pantalla: el perfil, `/usuarios?invitar=1`
+  y `/sedes?nueva=1`, que abren el formulario una vez.
 - **Importaciones CSV y Excel (.xlsx)** de todos los módulos y el **ajuste de stock**: sin conexión cada fila es
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).

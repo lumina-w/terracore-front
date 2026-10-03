@@ -52,6 +52,7 @@ import type { Insumo } from '@/features/insumos/types'
 import type { Crop } from '@/features/cultivos/types'
 import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -2540,7 +2541,8 @@ function ProduccionContent() {
     insumos,
     crops,
   } = useProduccion()
-  const { facilityId, facilities } = useActiveFacility()
+  const { facilities } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const facilityName = (id: string | null | undefined): string | null =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
@@ -3676,9 +3678,7 @@ function ProduccionContent() {
                     // Rows with no facility of their own (no "Sede" column, or
                     // a blank cell) are born into the facility on screen, same
                     // as a manual create in useProduccion.create.
-                    const stamped = facilityId
-                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
-                      : rows
+                    const stamped = stampFacility(rows)
                     const result = await importLotes(stamped)
                     setModal(null)
                     await syncAfterImport()

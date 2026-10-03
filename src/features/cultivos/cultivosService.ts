@@ -1,3 +1,4 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import type { Crop, CropDraft, CropStatus, CropType } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -114,6 +115,8 @@ export type CropImportResult =
 export async function importCrops(records: CropDraft[]): Promise<CropImportResult> {
   // Offline the rows were already validated by the CSV parser of the page:
   // they are saved like manual creations and `/sync/` checks them again later.
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(records)
   if (isOffline()) return importOffline(records)
   let res: Response
   try {

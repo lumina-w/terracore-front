@@ -15,12 +15,14 @@ import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
 export function useInsumos() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
 
   const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
 
@@ -40,9 +42,10 @@ export function useInsumos() {
 
   const create = async (i: Insumo) => {
     const now = new Date().toISOString()
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    const scope = facilityId ? { facility: facilityId } : {}
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    const scope = { facility: resolveFacility(facilityId ? null : i.facility) }
 
     if (isOnline) {
       let created = false

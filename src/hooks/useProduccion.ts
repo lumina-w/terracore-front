@@ -11,6 +11,7 @@ import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -30,6 +31,7 @@ export type CreateLoteResult = {
 export function useProduccion() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
 
   const rawBatches = useLiveQuery(
     () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
@@ -71,9 +73,10 @@ export function useProduccion() {
   const create = async (l: LoteProd): Promise<CreateLoteResult> => {
     const record_id = l._uuid || crypto.randomUUID()
     const payload = toBackend(l) as Record<string, unknown>
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    payload.facility = resolveFacility(facilityId ? null : (payload.facility as string | null))
     const result = await offlineMutation({
       model: 'production_batches',
       operation: 'create',

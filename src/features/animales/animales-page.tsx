@@ -55,6 +55,7 @@ import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { AnimalsSummaryCards } from '@/components/animals/AnimalsSummaryCards'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { withFacility } from '@/features/facilities/facilitiesService'
 import type { Facility } from '@/features/facilities/types'
 
@@ -1164,7 +1165,12 @@ function AnimalForm({
   const NO_FACILITY = 'Sin sede'
   const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
   const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  const facilityOptions = [NO_FACILITY, ...facilities.map((f) => f.name)]
+  // A record that has a facility cannot go back to none (the server refuses it);
+  // "Sin sede" stays only for a record from before the facility was mandatory.
+  const facilityOptions = [
+    ...(initial?.facility ? [] : [NO_FACILITY]),
+    ...facilities.map((f) => f.name),
+  ]
 
   return (
     <ModalShell
@@ -2272,6 +2278,7 @@ function AnimalesContent() {
   const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -3081,10 +3088,9 @@ function AnimalesContent() {
                   try {
                     // Rows with no facility of their own (no "Sede" column, or
                     // a blank cell) are born into the facility on screen, same
-                    // as a manual create in useAnimales.create.
-                    const stamped = facilityId
-                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
-                      : rows
+                    // as a manual create in useAnimales.create. With no facility
+                    // at all the import is refused before it starts.
+                    const stamped = stampFacility(rows)
                     const result = await importAnimales(stamped)
                     if (result.status === 'VALIDATION_FAILED') return result
                     setModal(null)

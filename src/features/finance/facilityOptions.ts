@@ -13,10 +13,10 @@ const NO_FACILITY_LABEL = 'Sin sede (solo en el consolidado)'
  * - Only active facilities are offered. The ids in `keep` (the value the
  *   record already had, the facility active in the header) stay listed even if
  *   that facility is inactive, so opening a form never moves a record by itself.
- * - "Sin sede" is offered only in the consolidated view (`activeFacilityId`
- *   null), or when the record being edited already has none. With a facility
- *   active, a record without one would vanish from the list it was created in,
- *   which is the same reason the hooks stamp the active facility on create.
+ * - "Sin sede" is offered only when the record being edited already has none
+ *   (a record from before the facility became mandatory). A facility is
+ *   mandatory for a new record, and the server refuses to take the facility away
+ *   from one that has it, so neither case lists it.
  *
  * The list is the tenant's facilities as `/facilities/` returns them: that
  * endpoint does not say which ones a restricted user may reach, so the backend
@@ -26,6 +26,7 @@ export function facilityOptions(
   facilities: Facility[],
   activeFacilityId: string | null,
   keep: Array<string | null> = [],
+  isNew = false,
 ): FacilityOption[] {
   const kept = new Set(keep.filter((id): id is string => Boolean(id)))
   if (activeFacilityId) kept.add(activeFacilityId)
@@ -41,6 +42,6 @@ export function facilityOptions(
     if (!options.some((o) => o.value === id)) options.push({ value: id, label: 'Sede actual' })
   }
 
-  const allowNone = activeFacilityId === null || keep.includes(null)
+  const allowNone = !isNew && keep.includes(null)
   return allowNone ? [{ value: NO_FACILITY, label: NO_FACILITY_LABEL }, ...options] : options
 }

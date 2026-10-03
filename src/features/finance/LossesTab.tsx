@@ -97,11 +97,13 @@ function useLinkOptions() {
 function LossForm({
   initial,
   title,
+  isNew = false,
   onClose,
   onSave,
 }: {
   initial: LossDraft
   title: string
+  isNew?: boolean
   onClose: () => void
   onSave: (draft: LossDraft) => Promise<void>
 }) {
@@ -175,6 +177,7 @@ function LossForm({
           id="loss-facility"
           value={draft.facility}
           initial={initial.facility}
+          isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
         <Field id="loss-quantity" label="Cantidad" optional>
@@ -350,6 +353,7 @@ export function LossesTab() {
         <LossForm
           initial={emptyDraft(facilityId)}
           title="Nueva pérdida"
+          isNew
           onClose={() => setCreating(false)}
           onSave={create}
         />

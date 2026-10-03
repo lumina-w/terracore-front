@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { ApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
@@ -249,6 +250,7 @@ export function useSuppliers() {
 export function usePurchases() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
   const rows = useLiveQuery(() => db.purchases.filter((r) => !r.deleted_at).toArray(), [])
   const supplierRows = useLiveQuery(() => db.suppliers.toArray(), [])
 
@@ -268,7 +270,10 @@ export function usePurchases() {
   // unassigned and disappears from the very list it was created in.
   const create = async (draft: PurchaseDraft) => {
     const id = crypto.randomUUID()
-    const payload = purchaseToBackend({ ...draft, facility: draft.facility ?? facilityId })
+    const payload = purchaseToBackend({
+      ...draft,
+      facility: resolveFacility(draft.facility ?? facilityId),
+    })
     await offlineMutation({
       model: 'purchases',
       operation: 'create',
@@ -350,6 +355,7 @@ function localTotals(draft: PurchaseDraft): Record<string, unknown> {
 export function useLosses() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
   const rows = useLiveQuery(() => db.losses.filter((r) => !r.deleted_at).toArray(), [])
 
   const losses = useMemo<LossRecord[]>(
@@ -362,7 +368,10 @@ export function useLosses() {
 
   const create = async (draft: LossDraft) => {
     const id = crypto.randomUUID()
-    const payload = lossToBackend({ ...draft, facility: draft.facility ?? facilityId })
+    const payload = lossToBackend({
+      ...draft,
+      facility: resolveFacility(draft.facility ?? facilityId),
+    })
     await offlineMutation({
       model: 'losses',
       operation: 'create',

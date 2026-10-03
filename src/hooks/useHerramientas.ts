@@ -6,12 +6,14 @@ import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
 export function useHerramientas() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
 
   const rawTools = useLiveQuery(() => db.tools.filter((r) => !r.deleted_at).toArray(), [])
 
@@ -32,9 +34,10 @@ export function useHerramientas() {
   const create = async (h: Herramienta) => {
     const record_id = h._uuid || crypto.randomUUID()
     const payload = toBackend(h) as Record<string, unknown>
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    payload.facility = resolveFacility(facilityId ? null : (payload.facility as string | null))
     await offlineMutation({
       model: 'tools',
       operation: 'create',

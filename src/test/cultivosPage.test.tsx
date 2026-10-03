@@ -24,7 +24,7 @@ vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
     facilityId: null,
     activeFacility: null,
-    facilities: [{ id: 'f-1', name: 'Finca Norte' }],
+    facilities: [{ id: 'f-1', name: 'Finca Norte', is_active: true }],
     loading: false,
   }),
 }))
@@ -402,7 +402,8 @@ describe('Cultivos CSV import', () => {
         type: 'maiz',
         area_hectares: '4',
         status: 'activo',
-        facility: null,
+        // No "Sede" cell: the only facility the tenant has.
+        facility: 'f-1',
       }),
     ])
     // The list is reloaded on the spot and the activity is registered once.

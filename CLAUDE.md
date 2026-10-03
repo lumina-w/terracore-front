@@ -448,6 +448,25 @@ record with no facility only counts in the consolidated view. Scoping the sync
 pull instead would be wrong, since it would evict the other facilities' rows from
 the local database and break them offline.
 
+**A facility is mandatory to create.** Every creation hook (Animales, Cultivos, Insumos,
+Herramientas, Producción, compras and pérdidas of Finanzas) and every CSV import refuses to save
+without one, online or offline (the backend answers `400 facility_required` and `/sync/` rejects
+the entry, so the same rule runs on the device first). `useWriteFacility()` (`hooks/useWriteFacility.ts`,
+logic in `lib/facilityGuard.ts`) returns `resolve(candidate?)`: the record's own facility, else the one
+picked in the header, else the tenant's only active one (a Semilla tenant has exactly one, and the
+header picker hides below two, so there `facilityId` is always null). With none it throws
+`FacilityRequiredError` before Dexie or the outbox are touched and opens `FacilityRequiredModal`
+(mounted in `AppLayout`) through the `tc:facility-required` event: "Primero crea una sede" with a
+button to `/sedes?nueva=1`, or a list to choose from when there are several and the header is on
+"all". CSV imports stamp their rows with `useStampImportFacility()`, and the import services call
+`assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
+offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
+
+**First-login guide.** `OnboardingGuide` (Panel, admins only) lists the steps profile, users,
+facility, derived from the data (`lib/onboarding.ts`) so it disappears by itself; "Ocultar guía"
+is stored per user. Its steps lead to `/sedes?nueva=1` and `/usuarios?invitar=1`, which open
+the create form once and clear the param.
+
 Those hooks also stamp `facility` on create while a facility is active. Without
 it a new record lands unassigned and vanishes from the list it was created in.
 
