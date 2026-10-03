@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { TextAction } from '@/components/ui/text-action'
 import {
   ChevronLeft,
@@ -25,6 +26,7 @@ import {
   Calendar,
   Clock,
   FilterX,
+  Settings,
   type LucideIcon,
 } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -171,6 +173,7 @@ const PRIORITY_CARDS: { key: Priority; label: string; border: string }[] = [
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function NotificationsPage() {
+  const navigate = useNavigate()
   const { tools: canAccessTools } = useModuleAccess()
   const hideHerramientas = !canAccessTools
   const [notifications, setNotifications] = useState<AppNotification[]>([])
@@ -313,11 +316,24 @@ export function NotificationsPage() {
           title="Notificaciones"
           subtitle="Alertas, solicitudes y actividad de tu equipo."
           actions={
-            notifications.some((n) => !n.read) && (
-              <Button variant="secondary" iconLeft={<CheckCheck size={16} />} onClick={markAllRead}>
-                Marcar todas como leídas
+            <>
+              <Button
+                variant="secondary"
+                iconLeft={<Settings size={16} />}
+                onClick={() => navigate('/actividad/preferencias')}
+              >
+                Preferencias
               </Button>
-            )
+              {notifications.some((n) => !n.read) && (
+                <Button
+                  variant="secondary"
+                  iconLeft={<CheckCheck size={16} />}
+                  onClick={markAllRead}
+                >
+                  Marcar todas como leídas
+                </Button>
+              )}
+            </>
           }
         />
 

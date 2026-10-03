@@ -357,6 +357,14 @@ a synced model's REST route (its outbox handles it) nor a payment.
 `DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
 `useDataSynced(refetch)` so screens reload without a page reload.
 
+**Notification preferences** (`/actividad/preferencias`, `NotificationPreferencesPage`,
+`useNotificationPreferences`): the WhatsApp opt-in and its categories, served by
+`/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
+backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
+(`RULES` in `pendingActions.ts`, declared before the `notifications/<id>/` rule, which would
+otherwise read "preferences" as an id). Device (push) notifications of the installed PWA do not
+exist yet: the service worker is the generated Workbox one, with no `push` handler.
+
 **Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
 (Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
 stores each good JSON answer of a GET under its path and query. When a GET cannot reach
