@@ -1,6 +1,3 @@
-import { isProfessionalOrEnterprise } from '@/lib/plan'
-import { useTenantStatus } from './useTenantStatus'
-
 function decodeToken(): {
   role: 'admin' | 'operator' | 'readonly'
   username: string | null
@@ -26,19 +23,10 @@ function decodeToken(): {
 
 export function useRole() {
   const { role, username: currentUserName, userId: currentUserId } = decodeToken()
-  const status = useTenantStatus()
-  // Exports are gated by plan on the backend (IsProfessionalOrEnterprise on
-  // ExportRequest/Check/Consume), so the role alone is not enough: a Semilla
-  // user used to see the button and get a 403. The trial is not part of the
-  // check: what the tenant is trying is what it may export. While the status is
-  // unknown we stay optimistic, same as useModuleAccess.
-  const planAllowsExport = status === null || isProfessionalOrEnterprise(status.plan)
-
-  // Which of the two rules closed the door, so the UI can tell "ask your admin"
-  // apart from "upgrade your plan". The role wins when both apply: no upgrade
-  // gives a Colaborador the export button.
-  const exportBlockedBy: 'role' | 'plan' | null =
-    role === 'readonly' ? 'role' : !planAllowsExport ? 'plan' : null
+  // Whether the plan sells export is `csvExport` of `useModuleAccess`, and the
+  // pages hide the button when it is closed. What is left here is the role: a
+  // Colaborador (readonly) cannot ask for an export.
+  const canExport = role !== 'readonly'
 
   return {
     role,
@@ -47,8 +35,7 @@ export function useRole() {
     isAdmin: role === 'admin',
     canWrite: role === 'admin' || role === 'operator',
     canDelete: role === 'admin',
-    canExport: exportBlockedBy === null,
-    exportBlockedBy,
+    canExport,
     canImport: role === 'admin',
   }
 }

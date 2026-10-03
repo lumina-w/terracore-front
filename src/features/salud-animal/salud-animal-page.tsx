@@ -39,7 +39,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
@@ -450,8 +450,8 @@ function HistorialTab({
   canWrite,
   canDelete,
   canImportCsv,
+  canExportCsv,
   canExport,
-  exportBlockedBy,
   isBlocked,
   isReadOnly,
   onBlocked,
@@ -468,8 +468,8 @@ function HistorialTab({
   canWrite?: boolean
   canDelete?: boolean
   canImportCsv?: boolean
+  canExportCsv?: boolean
   canExport?: boolean
-  exportBlockedBy?: 'role' | 'plan' | null
   isBlocked?: boolean
   isReadOnly?: boolean
   onBlocked?: () => void
@@ -541,40 +541,42 @@ function HistorialTab({
             <span className="hidden sm:inline">Limpiar</span>
           </Button>
           {canImportCsv && onImportCsv && <ImportButton onClick={onImportCsv} />}
-          <ExportButton
-            disabled={filtered.length === 0 || exportBusy}
-            onClick={async () => {
-              if (isBlocked) {
-                onBlocked?.()
-                return
-              }
-              if (isReadOnly) {
-                onPastDue?.()
-                return
-              }
-              if (!canExport) {
-                onToast?.(exportBlockedMessage(exportBlockedBy ?? null), 'error')
-                return
-              }
-              // Same request/check/consume flow for every role, admin
-              // included: skipping it for admins meant an admin's export
-              // never touched the backend at all (audit 2.13 follow-up).
-              setExportBusy(true)
-              const { approved, id } = await checkExportApproval('salud')
-              setExportBusy(false)
-              if (!approved) {
-                setShowExportReq(true)
-                return
-              }
-              vacTriggerDownload(
-                `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
-                vacunasToCSV(filtered, animals, vets),
-              )
-              onToast?.(`Exportadas ${filtered.length} filas a CSV`)
-              logCsvActivity('exportacion', 'salud', filtered.length)
-              if (id) consumeExportApproval(id)
-            }}
-          />
+          {canExportCsv && (
+            <ExportButton
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (isBlocked) {
+                  onBlocked?.()
+                  return
+                }
+                if (isReadOnly) {
+                  onPastDue?.()
+                  return
+                }
+                if (!canExport) {
+                  onToast?.(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                  return
+                }
+                // Same request/check/consume flow for every role, admin
+                // included: skipping it for admins meant an admin's export
+                // never touched the backend at all (audit 2.13 follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('salud')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
+                  return
+                }
+                vacTriggerDownload(
+                  `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
+                  vacunasToCSV(filtered, animals, vets),
+                )
+                onToast?.(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'salud', filtered.length)
+                if (id) consumeExportApproval(id)
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -3107,8 +3109,8 @@ function ImportVacunasCSVModal({
 
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
-  const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3244,8 +3246,8 @@ function SaludContent() {
               canWrite={canWrite}
               canDelete={canDelete}
               canImportCsv={canImport && canImportCsv}
+              canExportCsv={canExportCsv}
               canExport={canExport}
-              exportBlockedBy={exportBlockedBy}
               isBlocked={isBlocked}
               isReadOnly={isReadOnly}
               onBlocked={() => setBlockModal(true)}

@@ -52,7 +52,7 @@ import type { Crop } from '@/features/cultivos/types'
 import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -2504,8 +2504,8 @@ function KpiChips({ open, children }: { open: boolean; children: React.ReactNode
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3174,50 +3174,52 @@ function ProduccionContent() {
                   onClick={() => guard(() => setModal({ kind: 'import' }))}
                 />
               )}
-              <ExportButton
-                className="flex-1 sm:flex-none justify-center"
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      downloadFile(
-                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                        rowsToCSV(filtered, userNameOf),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'produccion', filtered.length)
-                    } finally {
-                      setExportBusy(false)
+              {canExportCsv && (
+                <ExportButton
+                  className="flex-1 sm:flex-none justify-center"
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
                     }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: skipping it for admins meant an admin's
-                  // export never touched the backend at all (audit 2.13
-                  // follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('produccion')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              />
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        downloadFile(
+                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                          rowsToCSV(filtered, userNameOf),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'produccion', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: skipping it for admins meant an admin's
+                    // export never touched the backend at all (audit 2.13
+                    // follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('produccion')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                />
+              )}
               <Button
                 variant="secondary"
                 size="md"

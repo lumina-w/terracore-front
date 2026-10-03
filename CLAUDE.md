@@ -250,7 +250,9 @@ on screen, because only one of them is fixed by paying more.
 **Plan** is what the tenant bought. `useModuleAccess` reads it from
 `status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
 with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas and the export
-button live on this axis, and so do the Finanzas tabs, which resolve theirs
+button live on this axis (Semilla does not export: the pages render "Exportar CSV"
+only when `csvExport` of `useModuleAccess` is true, with no plan notice; `useRole`
+`canExport` is the role only, a Colaborador cannot ask), and so do the Finanzas tabs, which resolve theirs
 from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
 plan at least one facility, so `useModuleAccess.facilities` is always `true`
 and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
@@ -348,7 +350,7 @@ subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the
 thing that needs the network:** card, change or remove the payment method and activate
 a license open `NeedsConnectionModal` ("Necesitas conexión para pagar", via
 `useConnectionGuard`) instead of faking success; the buttons stay enabled. An export
-needs an administrator's approval that exists online: the request is queued, and an
+(Profesional and up only; Semilla does not see the button) needs an administrator's approval that exists online: the request is queued, and an
 approval seen earlier lets the CSV (built from Dexie) be downloaded offline
 (`services/exportRequest.ts`).
 
@@ -381,7 +383,7 @@ first when there are unsynced changes or no connection.
   backend format per type (CC 5-12 digits, CE 4-15 letters or digits).
 - **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
-  set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
+set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
   the accent is cancelled before the vowel arrives.
 - **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
   The license and referral code fields of signup and the Google onboarding use it.

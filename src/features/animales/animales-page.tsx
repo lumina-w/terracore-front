@@ -44,7 +44,7 @@ import type { ImportResult, ImportValidationError } from '@/features/animales/an
 import { useAnimales } from '@/hooks/useAnimales'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -2265,8 +2265,8 @@ const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarenten
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
 function AnimalesContent() {
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -2538,7 +2538,7 @@ function AnimalesContent() {
       return
     }
     if (!canExport) {
-      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
     const doExport = async () => {
@@ -2580,11 +2580,13 @@ function AnimalesContent() {
                 onClick={() => guard(() => setModal({ kind: 'import' }))}
               />
             )}
-            <ExportButton
-              className="max-md:flex-1"
-              disabled={total === 0 || exportBusy}
-              onClick={onExportClick}
-            />
+            {canExportCsv && (
+              <ExportButton
+                className="max-md:flex-1"
+                disabled={total === 0 || exportBusy}
+                onClick={onExportClick}
+              />
+            )}
             {canWrite && (
               <Button
                 variant="primary"

@@ -45,7 +45,7 @@ import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useActiveFacility } from '@/context/facility-context'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -2324,8 +2324,8 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 
 function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -2611,49 +2611,51 @@ function InsumosContent() {
               {canImport && canImportCsv && (
                 <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
               )}
-              <ExportButton
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'insumos', filtered.length)
-                    } finally {
-                      setExportBusy(false)
+              {canExportCsv && (
+                <ExportButton
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
                     }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: an admin auto-approving their own request
-                  // skipped the backend's actual approval gate (audit
-                  // 2.13 follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('insumos')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              />
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        triggerDownload(
+                          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+                          toCSV(filtered),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'insumos', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: an admin auto-approving their own request
+                    // skipped the backend's actual approval gate (audit
+                    // 2.13 follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('insumos')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                />
+              )}
               {canWrite && (
                 <Button
                   variant="primary"

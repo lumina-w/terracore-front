@@ -124,7 +124,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(importInsumos).mockReset().mockResolvedValue({ created: 0, errors: [], total: 0 })

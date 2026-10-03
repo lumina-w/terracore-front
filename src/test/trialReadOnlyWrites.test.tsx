@@ -48,7 +48,6 @@ beforeEach(() => {
     currentUserId: '1',
     isAdmin: true,
     canWrite: true,
-    exportBlockedBy: null,
     canDelete: true,
     canExport: true,
     canImport: true,

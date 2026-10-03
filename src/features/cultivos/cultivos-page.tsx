@@ -36,7 +36,7 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { ApiError } from '@/lib/apiError'
 import { triggerDownload } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
@@ -436,8 +436,8 @@ function CropCard({
 
 // ── CultivosContent ────────────────────────────────────────────────────────
 function CultivosContent() {
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -651,7 +651,7 @@ function CultivosContent() {
       return
     }
     if (!canExport) {
-      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
     const doExport = async () => {
@@ -691,11 +691,13 @@ function CultivosContent() {
                 onClick={() => guard(() => setModal({ kind: 'import' }))}
               />
             )}
-            <ExportButton
-              className="max-md:flex-1"
-              disabled={total === 0 || exportBusy}
-              onClick={onExportClick}
-            />
+            {canExportCsv && (
+              <ExportButton
+                className="max-md:flex-1"
+                disabled={total === 0 || exportBusy}
+                onClick={onExportClick}
+              />
+            )}
             {canWrite && (
               <Button
                 variant="primary"

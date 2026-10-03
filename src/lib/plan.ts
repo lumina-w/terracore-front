@@ -3,23 +3,10 @@ import { ApiError } from './apiError'
 const PROFESSIONAL_OR_ABOVE = ['PROFESIONAL', 'ENTERPRISE']
 
 /**
- * Shown when the export button is closed by the plan rather than by the role.
- * Same wording as `PLAN_BLOCKED_MSG` in PlanRoute, because it is the same
- * answer: the way out is an upgrade, not an administrator.
+ * Shown when a Colaborador taps export. Semilla never sees the button (no plan
+ * notice), so the only way out left is an administrator.
  */
-export const EXPORT_PLAN_BLOCKED_MSG =
-  'Exportar datos no está disponible en tu plan. Mejora a Profesional.'
-
-/** Shown when the blocked user is a Colaborador, whose way out is an admin. */
 export const EXPORT_ROLE_BLOCKED_MSG = 'Necesitas permiso del administrador para exportar datos.'
-
-/**
- * Both rules used to answer with the role message, which reads as a lie to an
- * admin on Semilla: they hold every permission the message asks them to get.
- */
-export function exportBlockedMessage(blockedBy: 'role' | 'plan' | null): string {
-  return blockedBy === 'plan' ? EXPORT_PLAN_BLOCKED_MSG : EXPORT_ROLE_BLOCKED_MSG
-}
 
 /**
  * The API returns `tenant.plan` in lowercase (`semilla`, `profesional`,

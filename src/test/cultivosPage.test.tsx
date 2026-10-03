@@ -87,7 +87,6 @@ function mockRole(role: 'admin' | 'operator' | 'readonly') {
     canWrite: role !== 'readonly',
     canDelete: role === 'admin',
     canExport: true,
-    exportBlockedBy: null,
     canImport: role === 'admin',
   })
 }

@@ -89,7 +89,6 @@ function mockRole(isAdmin: boolean) {
     canWrite: true,
     canDelete: isAdmin,
     canExport: true,
-    exportBlockedBy: null,
     canImport: isAdmin,
   })
 }
