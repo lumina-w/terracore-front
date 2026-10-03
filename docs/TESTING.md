@@ -54,7 +54,7 @@ Los tests viven en `src/test/`:
 | `subscriptionCancel.test.tsx`                   | Cancelación y reactivación de la suscripción                                                                                                                   |
 | `trial-ui.test.tsx`                             | UI del período de prueba (TrialBanner, guards)                                                                                                                 |
 | `useModuleAccess.test.ts`                       | Hook `useModuleAccess`                                                                                                                                         |
-| `useRole.test.ts`                               | Hook `useRole` y el gate de exportación por plan                                                                                                               |
+| `useRole.test.ts`                               | Hook `useRole` y el gate de exportación por rol (el plan va en `useModuleAccess`)                                                                              |
 | `useTrialGuard.test.ts`                         | Hook `useTrialGuard`                                                                                                                                           |
 
 ## Escribir un test

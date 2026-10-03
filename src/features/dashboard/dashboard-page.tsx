@@ -25,6 +25,7 @@ import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { TextAction } from '@/components/ui/text-action'
 import { useTour } from '@/hooks/useTour'
 import { useActiveFacility } from '@/context/facility-context'
+import { OnboardingGuide } from '@/components/shared/OnboardingGuide'
 import type { DashboardMetrics } from '@/lib/localMetrics'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { dashboardMetrics, readSnapshot } from '@/lib/localMetrics'
@@ -596,6 +597,8 @@ export function DashboardPage() {
           title={`Panel Central${tenantName ? ` de ${tenantName}` : ''}`}
           actions={<ScopeBadge />}
         />
+
+        <OnboardingGuide />
 
         {vaccinesExpired > 0 && (
           <button

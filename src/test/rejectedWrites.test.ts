@@ -6,7 +6,12 @@ import { renderHook } from '@testing-library/react'
 // without the role, plan and validation checks the REST endpoint just ran.
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: null }),
+  useActiveFacility: () => ({
+    facilityId: null,
+    facilities: [
+      { id: 'f-1', name: 'Finca', type: 'farm', address: '', is_active: true, created_at: '' },
+    ],
+  }),
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))

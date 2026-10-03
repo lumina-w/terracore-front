@@ -203,7 +203,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(checkExportApproval).mockReset()

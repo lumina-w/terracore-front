@@ -39,6 +39,20 @@ describe('parseCropsCsv', () => {
     ])
   })
 
+  it('recognizes Hortalizas with or without capitals and sends the hortalizas code', () => {
+    const { rows, errors } = parseCropsCsv(
+      'Codigo,Tipo,Hectareas,Siembra\nHOR-001,Hortalizas,0.5,2026-02-01\nHOR-002, HORTALIZAS ,1,2026-02-02',
+    )
+    expect(errors).toEqual([])
+    expect(rows.map((r) => r.data?.type)).toEqual(['hortalizas', 'hortalizas'])
+    expect(rows[0].cells[1]).toBe('Hortalizas')
+  })
+
+  it('lists Hortalizas among the accepted types of the import guide', () => {
+    const spec = CROP_CSV_SPECS.find((s) => s.col === 'Tipo')
+    expect(spec?.note).toContain('Hortalizas')
+  })
+
   it('still accepts the API field names as headers and defaults the status to activo', () => {
     const { rows, errors } = parseCropsCsv(
       'code,type,area_hectares,planting_date\nPLA-001,platano,2.5,2026-01-15',

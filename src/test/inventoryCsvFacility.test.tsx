@@ -55,9 +55,11 @@ const FACILITIES = [
   { id: 'fac-2', name: 'Corral 2', type: 'pen', address: '', is_active: true, created_at: '' },
 ]
 
+const screenFacility = vi.hoisted(() => ({ id: 'fac-2' as string | null }))
+
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({
-    facilityId: null,
+    facilityId: screenFacility.id,
     setFacilityId: vi.fn(),
     activeFacility: null,
     facilities: FACILITIES,
@@ -88,7 +90,7 @@ function renderPage(ui: React.ReactNode) {
 }
 
 async function uploadCsv(csv: string) {
-  await userEvent.click(await screen.findByText('Importar CSV'))
+  await userEvent.click(await screen.findByText('Importar CSV o Excel'))
   const input = document.querySelector('input[type="file"]') as HTMLInputElement
   const file = new File([csv], 'plantilla.csv', { type: 'text/csv' })
   await userEvent.upload(input, file)
@@ -124,7 +126,6 @@ beforeEach(() => {
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   })
   vi.mocked(importInsumos).mockReset().mockResolvedValue({ created: 0, errors: [], total: 0 })
@@ -139,7 +140,7 @@ describe('Insumos: CSV import resolves the optional "Sede" column', () => {
     'INS-012,Vacuna X,Vacuna,10,2,kg,Solla,2025-01-01,10000,,',
   ].join('\n')
 
-  it('matches a facility name case-insensitively, flags an unknown one and leaves a blank cell unset', async () => {
+  it('matches a facility name case-insensitively, flags an unknown one and stamps a blank cell with the facility on screen', async () => {
     renderPage(<InsumosPage />)
     await uploadCsv(CSV)
 
@@ -156,8 +157,21 @@ describe('Insumos: CSV import resolves the optional "Sede" column', () => {
     const byId = new Map(rows.map((r) => [r.id, r]))
     // Case-insensitive match resolves to the facility's id.
     expect(byId.get('INS-010')?.facility).toBe('fac-1')
-    // Blank cell: left unset so the caller falls back to the active facility.
-    expect(byId.get('INS-012')?.facility).toBeUndefined()
+    // Blank cell: a facility is mandatory, so it takes the one on screen.
+    expect(byId.get('INS-012')?.facility).toBe('fac-2')
+  })
+
+  it('refuses a blank cell when several facilities exist and the header is on "all"', async () => {
+    screenFacility.id = null
+    try {
+      renderPage(<InsumosPage />)
+      await uploadCsv(CSV)
+      await userEvent.click(await screen.findByText('Importar 2 filas'))
+      await new Promise((r) => setTimeout(r, 50))
+      expect(importInsumos).not.toHaveBeenCalled()
+    } finally {
+      screenFacility.id = 'fac-2'
+    }
   })
 })
 
@@ -169,7 +183,7 @@ describe('Herramientas: CSV import resolves the optional "Sede" column', () => {
     'HER-022,Pala,Bueno,2026-01-01,,',
   ].join('\n')
 
-  it('matches a facility name case-insensitively, flags an unknown one and leaves a blank cell unset', async () => {
+  it('matches a facility name case-insensitively, flags an unknown one and stamps a blank cell with the facility on screen', async () => {
     renderPage(<HerramientasPage />)
     await uploadCsv(CSV)
 
@@ -183,6 +197,6 @@ describe('Herramientas: CSV import resolves the optional "Sede" column', () => {
     const rows = vi.mocked(importHerramientas).mock.calls[0][0]
     const byId = new Map(rows.map((r) => [r.id, r]))
     expect(byId.get('HER-020')?.facility).toBe('fac-1')
-    expect(byId.get('HER-022')?.facility).toBeUndefined()
+    expect(byId.get('HER-022')?.facility).toBe('fac-2')
   })
 })

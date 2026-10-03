@@ -1,7 +1,7 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { Building2, Search, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -236,6 +236,22 @@ function FacilitiesContent() {
     }
     showToast(e instanceof Error ? e.message : String(e), 'error')
   }
+
+  // `/sedes?nueva=1` is the direct way in from the "create your first facility"
+  // dialog and the onboarding: it opens the creation form once, then clears itself.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const wantsNew = searchParams.get('nueva') === '1'
+  useEffect(() => {
+    if (!wantsNew || loading) return
+    setSearchParams({}, { replace: true })
+    if (!isAdmin) return
+    guard(() =>
+      atFacilityLimit
+        ? setPlanLimit({ nextPlan: facilityLimit?.next_plan ?? null })
+        : setModal({ kind: 'new' }),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew, loading, isAdmin])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

@@ -48,7 +48,6 @@ const asAdmin = (isAdmin: boolean) => {
     currentUserId: null,
     isAdmin,
     canWrite: true,
-    exportBlockedBy: null,
     canDelete: isAdmin,
     canExport: true,
     canImport: isAdmin,

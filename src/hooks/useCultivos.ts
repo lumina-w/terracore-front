@@ -11,6 +11,7 @@ import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -30,6 +31,7 @@ const BASE = '/api/v1/crops/'
 export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
   const { search, type, status } = filters
 
   const rows = useLiveQuery(() => db.crops.filter((r) => !r.deleted_at).toArray(), [])
@@ -52,7 +54,10 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   // unassigned and vanishes from the list it was created in.
   const create = async (draft: CropDraft) => {
     const record_id = crypto.randomUUID()
-    const payload = cropToPayload({ ...draft, facility: draft.facility ?? facilityId })
+    const payload = cropToPayload({
+      ...draft,
+      facility: resolveFacility(draft.facility ?? facilityId),
+    })
     const result = await offlineMutation({
       model: 'crops',
       operation: 'create',

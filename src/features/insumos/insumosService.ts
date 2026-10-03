@@ -1,3 +1,4 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import {
   importWithFallback,
   isNetworkError,
@@ -439,6 +440,8 @@ export async function importInsumos(
     ...toBackend(r),
     facility: r.facility ?? facilityId ?? undefined,
   }))
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(payloads)
   return importWithFallback(
     async () => {
       const res = await fetchWithAuth(`${BASE}/import/`, {

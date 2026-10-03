@@ -39,13 +39,14 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { TextAction } from '@/components/ui/text-action'
@@ -450,8 +451,8 @@ function HistorialTab({
   canWrite,
   canDelete,
   canImportCsv,
+  canExportCsv,
   canExport,
-  exportBlockedBy,
   isBlocked,
   isReadOnly,
   onBlocked,
@@ -468,8 +469,8 @@ function HistorialTab({
   canWrite?: boolean
   canDelete?: boolean
   canImportCsv?: boolean
+  canExportCsv?: boolean
   canExport?: boolean
-  exportBlockedBy?: 'role' | 'plan' | null
   isBlocked?: boolean
   isReadOnly?: boolean
   onBlocked?: () => void
@@ -541,40 +542,42 @@ function HistorialTab({
             <span className="hidden sm:inline">Limpiar</span>
           </Button>
           {canImportCsv && onImportCsv && <ImportButton onClick={onImportCsv} />}
-          <ExportButton
-            disabled={filtered.length === 0 || exportBusy}
-            onClick={async () => {
-              if (isBlocked) {
-                onBlocked?.()
-                return
-              }
-              if (isReadOnly) {
-                onPastDue?.()
-                return
-              }
-              if (!canExport) {
-                onToast?.(exportBlockedMessage(exportBlockedBy ?? null), 'error')
-                return
-              }
-              // Same request/check/consume flow for every role, admin
-              // included: skipping it for admins meant an admin's export
-              // never touched the backend at all (audit 2.13 follow-up).
-              setExportBusy(true)
-              const { approved, id } = await checkExportApproval('salud')
-              setExportBusy(false)
-              if (!approved) {
-                setShowExportReq(true)
-                return
-              }
-              vacTriggerDownload(
-                `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
-                vacunasToCSV(filtered, animals, vets),
-              )
-              onToast?.(`Exportadas ${filtered.length} filas a CSV`)
-              logCsvActivity('exportacion', 'salud', filtered.length)
-              if (id) consumeExportApproval(id)
-            }}
-          />
+          {canExportCsv && (
+            <ExportButton
+              disabled={filtered.length === 0 || exportBusy}
+              onClick={async () => {
+                if (isBlocked) {
+                  onBlocked?.()
+                  return
+                }
+                if (isReadOnly) {
+                  onPastDue?.()
+                  return
+                }
+                if (!canExport) {
+                  onToast?.(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                  return
+                }
+                // Same request/check/consume flow for every role, admin
+                // included: skipping it for admins meant an admin's export
+                // never touched the backend at all (audit 2.13 follow-up).
+                setExportBusy(true)
+                const { approved, id } = await checkExportApproval('salud')
+                setExportBusy(false)
+                if (!approved) {
+                  setShowExportReq(true)
+                  return
+                }
+                vacTriggerDownload(
+                  `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
+                  vacunasToCSV(filtered, animals, vets),
+                )
+                onToast?.(`Exportadas ${filtered.length} filas a CSV`)
+                logCsvActivity('exportacion', 'salud', filtered.length)
+                if (id) consumeExportApproval(id)
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -2600,9 +2603,13 @@ function ImportVacunasCSVModal({
 
   const handleFile = (file: File) => {
     setBackendErrors(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = vacParseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -2706,8 +2713,7 @@ function ImportVacunasCSVModal({
 
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   // Empty optional fields must not reach the backend as `""`: a blank string
@@ -2770,7 +2776,7 @@ function ImportVacunasCSVModal({
           </span>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-bold text-foreground tracking-tight">
-              Importar historiales sanitarios desde CSV
+              Importar historiales sanitarios desde CSV o Excel o Excel
             </h2>
             <p className="text-sm text-muted-foreground">
               Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
@@ -2922,7 +2928,7 @@ function ImportVacunasCSVModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -2930,7 +2936,7 @@ function ImportVacunasCSVModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -3107,8 +3113,8 @@ function ImportVacunasCSVModal({
 
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
-  const { isAdmin, canWrite, canDelete, canImport, canExport, exportBlockedBy } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -3244,8 +3250,8 @@ function SaludContent() {
               canWrite={canWrite}
               canDelete={canDelete}
               canImportCsv={canImport && canImportCsv}
+              canExportCsv={canExportCsv}
               canExport={canExport}
-              exportBlockedBy={exportBlockedBy}
               isBlocked={isBlocked}
               isReadOnly={isReadOnly}
               onBlocked={() => setBlockModal(true)}

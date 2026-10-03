@@ -5,7 +5,7 @@ import {
   viewCrops,
   type CropViewState,
 } from '@/features/cultivos/cropView'
-import type { Crop } from '@/features/cultivos/types'
+import { CROP_TYPE_PREFIX, type Crop } from '@/features/cultivos/types'
 
 function crop(over: Partial<Crop>): Crop {
   return {
@@ -45,6 +45,21 @@ const CROPS = [
     planting_date: '2026-03-01',
   }),
 ]
+
+describe('Hortalizas type', () => {
+  const withHor = [...CROPS, crop({ code: 'HOR-001', type: 'hortalizas', area_hectares: '0.3' })]
+
+  it('is found by search and by the type filter, using its label', () => {
+    expect(codes(viewCrops(withHor, { ...EMPTY, query: 'hortaliza' }))).toEqual(['HOR-001'])
+    expect(codes(viewCrops(withHor, { ...EMPTY, filters: { type: ['Hortalizas'] } }))).toEqual([
+      'HOR-001',
+    ])
+  })
+
+  it('suggests the HOR prefix for the next code', () => {
+    expect(nextCropCode(CROP_TYPE_PREFIX.hortalizas, withHor)).toBe('HOR-002')
+  })
+})
 
 const EMPTY: CropViewState = { query: '', filters: {}, sortKey: null, sortDir: 'asc' }
 const codes = (list: Crop[]) => list.map((c) => c.code)

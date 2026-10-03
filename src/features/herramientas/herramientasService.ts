@@ -1,3 +1,4 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendTool, Herramienta } from './types'
 import { fetchWithAuth } from '@/services/auth'
@@ -87,6 +88,8 @@ export async function importHerramientas(
     ...toBackend(r),
     facility: r.facility ?? facilityId ?? undefined,
   }))
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(payloads)
   return importWithFallback(
     async () => {
       const res = await fetchWithAuth(`${BASE}/import/`, {

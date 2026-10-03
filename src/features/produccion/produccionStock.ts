@@ -67,7 +67,7 @@ export function createdBatchMessage(row: LoteProd, result: CreateLoteResult): st
   if (result.offline) {
     const linked = row.suppliesUsed.some((s) => s.supply_id)
     return linked
-      ? 'Lote guardado sin conexión. El stock de los insumos no se descontó: ajústalo en Insumos cuando vuelvas a tener conexión.'
+      ? 'Lote guardado sin conexión. Los insumos se descontarán del stock cuando vuelva la conexión y el lote se sincronice. No necesitas ajustar Insumos a mano.'
       : 'Lote guardado sin conexión. Se enviará al reconectar.'
   }
   const code = result.batchCode ? `Lote ${result.batchCode} creado` : 'Lote creado'

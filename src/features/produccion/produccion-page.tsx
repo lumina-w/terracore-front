@@ -34,6 +34,7 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
@@ -51,8 +52,9 @@ import type { Insumo } from '@/features/insumos/types'
 import type { Crop } from '@/features/cultivos/types'
 import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -2154,13 +2156,16 @@ function ImportProdModal({
   const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const rows = parseCSV(String(reader.result || ''))
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const rows = parseCSV(res.text)
       setParsed({ filename: file.name, ...parseImportRows(rows, users, facilities) })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
@@ -2173,7 +2178,7 @@ function ImportProdModal({
     <ModalShell
       icon="arrow-down"
       tone="info"
-      title="Importar lotes desde CSV"
+      title="Importar lotes desde CSV o Excel"
       onClose={onCancel}
       className="md:max-w-3xl"
       sub={
@@ -2384,7 +2389,7 @@ function ImportProdModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV aquí</p>
+            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -2392,7 +2397,7 @@ function ImportProdModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -2504,8 +2509,8 @@ function KpiChips({ open, children }: { open: boolean; children: React.ReactNode
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
 function ProduccionContent() {
-  const { isAdmin, canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
@@ -2536,7 +2541,8 @@ function ProduccionContent() {
     insumos,
     crops,
   } = useProduccion()
-  const { facilityId, facilities } = useActiveFacility()
+  const { facilities } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const facilityName = (id: string | null | undefined): string | null =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
   const [teamUsers, setTeamUsers] = useState<Usuario[]>([])
@@ -3174,50 +3180,52 @@ function ProduccionContent() {
                   onClick={() => guard(() => setModal({ kind: 'import' }))}
                 />
               )}
-              <ExportButton
-                className="flex-1 sm:flex-none justify-center"
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      downloadFile(
-                        `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                        rowsToCSV(filtered, userNameOf),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'produccion', filtered.length)
-                    } finally {
-                      setExportBusy(false)
+              {canExportCsv && (
+                <ExportButton
+                  className="flex-1 sm:flex-none justify-center"
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
                     }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: skipping it for admins meant an admin's
-                  // export never touched the backend at all (audit 2.13
-                  // follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('produccion')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              />
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        downloadFile(
+                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                          rowsToCSV(filtered, userNameOf),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'produccion', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: skipping it for admins meant an admin's
+                    // export never touched the backend at all (audit 2.13
+                    // follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('produccion')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                />
+              )}
               <Button
                 variant="secondary"
                 size="md"
@@ -3670,9 +3678,7 @@ function ProduccionContent() {
                     // Rows with no facility of their own (no "Sede" column, or
                     // a blank cell) are born into the facility on screen, same
                     // as a manual create in useProduccion.create.
-                    const stamped = facilityId
-                      ? rows.map((r) => ({ ...r, facility: r.facility ?? facilityId }))
-                      : rows
+                    const stamped = stampFacility(rows)
                     const result = await importLotes(stamped)
                     setModal(null)
                     await syncAfterImport()
