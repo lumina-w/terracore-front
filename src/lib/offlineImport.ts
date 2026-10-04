@@ -1,5 +1,6 @@
 import { db, type SyncModelKey } from './db'
 import { offlineMutation, isNetworkError } from './offlineMutation'
+import { batchConsumption, setEffect, vaccineDiscount } from './localEffects'
 
 /**
  * Offline path of the CSV imports. The `/import/` endpoints need the server, but
@@ -34,6 +35,18 @@ export async function queueImportedRows(
       apiCall: () => Promise.reject(new TypeError('offline')),
       isOnline: false,
     })
+    // `/sync/` consumes or discounts supplies when it creates these records, an
+    // imported row included: mirror it like a manual one (`lib/localEffects.ts`).
+    if (model === 'production_batches') {
+      await setEffect(model, id, 'create', await batchConsumption(payload.supplies_used))
+    } else if (model === 'vaccine_records') {
+      await setEffect(
+        model,
+        id,
+        'create',
+        await vaccineDiscount(payload.supply_used, payload.quantity_used, -1),
+      )
+    }
     ids.push(id)
   }
   return ids

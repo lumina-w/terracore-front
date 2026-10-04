@@ -260,6 +260,33 @@ interface PendingAction {
   temp_id: string | null
 }
 
+/**
+ * The stock a record made offline will move on the server when it syncs
+ * (a batch consumes supplies, a vaccine record discounts or gives one back),
+ * shown on this device meanwhile. Provisional: it is an overlay on top of the
+ * supply row, never written into it, so the server's figure replaces it
+ * without being added twice. See `lib/localEffects.ts`.
+ */
+interface LocalEffect {
+  /** `<source_model>:<source_id>`: one effect per record. */
+  id: string
+  source_model: SyncModelKey
+  source_id: string
+  /** The outbox operation of the source that carries the effect. */
+  source_op: 'create' | 'delete'
+  /** Signed stock change per supply. */
+  lines: { supply_id: string; delta: number }[]
+  /**
+   * `pending` counts only while the source still has its outbox entry (a
+   * rejected, cancelled or overwritten record stops counting by itself).
+   * `sent` is a source the server accepted: the server already applied the
+   * effect and the supply row does not know it until a pull replaces it.
+   */
+  state: 'pending' | 'sent'
+  created_at: string
+  sent_at: string | null
+}
+
 class TerraCoreDexie extends Dexie {
   crops!: Table<LocalCrop>
   facilities!: Table<LocalFacility>
@@ -276,6 +303,7 @@ class TerraCoreDexie extends Dexie {
   sync_meta!: Table<SyncMeta>
   sync_rejections!: Table<SyncRejection>
   api_cache!: Table<ApiCacheRow>
+  local_effects!: Table<LocalEffect>
 
   constructor() {
     super('terracore_db')
@@ -313,6 +341,11 @@ class TerraCoreDexie extends Dexie {
     // them (it only brings what changed after `last_sync`): ask for one full
     // pull. A device that was never seeded has no row to touch.
     this.version(5).upgrade(requestFullPullOnUpgrade)
+    // Version 6: provisional stock effects of records waiting to sync. A new
+    // table only: nothing to migrate.
+    this.version(6).stores({
+      local_effects: 'id, source_id, state',
+    })
   }
 }
 
@@ -334,4 +367,5 @@ export type {
   SyncMeta,
   SyncRejection,
   ApiCacheRow,
+  LocalEffect,
 }
