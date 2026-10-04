@@ -18,6 +18,7 @@ const SINGLE = [
   '/api/v1/notifications/recent/',
   '/api/v1/notifications/?global=true',
   '/api/v1/notifications/',
+  '/api/v1/notifications/preferences/',
   '/api/v1/billing/payments/?page=1',
 ]
 

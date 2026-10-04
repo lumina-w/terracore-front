@@ -38,14 +38,16 @@ import { checkExportApproval, consumeExportApproval } from '@/services/exportReq
 import { syncAfterImport } from '@/lib/afterImport'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
+import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -1384,9 +1386,13 @@ function ImportCSVModal({
   }
 
   const handleFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = String(reader.result || '')
+    void readImportFile(file).then((res) => {
+      if (!res.ok) {
+        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
+        setStage('preview')
+        return
+      }
+      const text = res.text
       const rows = parseCSV(text)
       if (rows.length < 2) {
         setParsed({
@@ -1491,8 +1497,7 @@ function ImportCSVModal({
       })
       setParsed({ filename: file.name, valid, invalid, errors })
       setStage('preview')
-    }
-    reader.readAsText(file)
+    })
   }
 
   const template =
@@ -1508,7 +1513,7 @@ function ImportCSVModal({
       <ModalHeader
         icon="arrow-down"
         tone="primary"
-        title="Importar insumos desde CSV"
+        title="Importar insumos desde CSV o Excel"
         subtitle={
           <>
             Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
@@ -1699,7 +1704,9 @@ function ImportCSVModal({
             )}
           >
             <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="mb-0.5 text-md font-semibold text-foreground">Arrastra tu CSV aquí</p>
+            <p className="mb-0.5 text-md font-semibold text-foreground">
+              Arrastra tu CSV o Excel aquí
+            </p>
             <p className="text-xs text-muted-foreground">
               o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
               equipo
@@ -1707,7 +1714,7 @@ function ImportCSVModal({
             <input
               ref={fileRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -2324,8 +2331,9 @@ const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString(
 
 function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
+  const stampFacility = useStampImportFacility()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -2611,49 +2619,51 @@ function InsumosContent() {
               {canImport && canImportCsv && (
                 <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
               )}
-              <ExportButton
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(exportBlockedMessage(exportBlockedBy), 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'insumos', filtered.length)
-                    } finally {
-                      setExportBusy(false)
+              {canExportCsv && (
+                <ExportButton
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
                     }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: an admin auto-approving their own request
-                  // skipped the backend's actual approval gate (audit
-                  // 2.13 follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('insumos')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }}
-              />
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        triggerDownload(
+                          `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
+                          toCSV(filtered),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'insumos', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: an admin auto-approving their own request
+                    // skipped the backend's actual approval gate (audit
+                    // 2.13 follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('insumos')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                />
+              )}
               {canWrite && (
                 <Button
                   variant="primary"
@@ -3240,7 +3250,7 @@ function InsumosContent() {
                   try {
                     const originalQtys = new Map(rows.map((r) => [r.id, r.cantidad]))
                     const result = await importInsumos(
-                      rows.map((r) => ({ ...r, cantidad: 0 })),
+                      stampFacility(rows).map((r) => ({ ...r, cantidad: 0 })),
                       facilityId,
                       originalQtys,
                     )

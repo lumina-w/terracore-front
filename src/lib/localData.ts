@@ -19,6 +19,7 @@ function localTables() {
     db.sync_meta,
     db.sync_rejections,
     db.api_cache,
+    db.local_effects,
   ]
 }
 

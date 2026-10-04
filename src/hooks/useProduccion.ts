@@ -10,7 +10,16 @@ import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
+import {
+  batchConsumption,
+  readLiveSupplies,
+  refreshCreationEffect,
+  setEffect,
+  settleSentEffects,
+  shortfalls,
+} from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
+import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -20,16 +29,20 @@ export type CreateLoteResult = {
   /** What the backend discounted from each linked supply, in the same request. */
   discounts: SupplyDiscount[]
   /**
-   * True when the batch was queued instead of reaching the server. Nothing was
-   * discounted yet: its supply lines keep their `supply_id`, and `POST /sync/`
-   * discounts them when it creates the batch (or rejects it without stock).
+   * True when the batch was queued instead of reaching the server. Its supply
+   * lines keep their `supply_id`, and `POST /sync/` discounts them when it
+   * creates the batch (or rejects it without stock). Meanwhile the discount is
+   * already shown on this device as a provisional effect (`lib/localEffects.ts`).
    */
   offline: boolean
+  /** Offline only: supplies the batch takes more of than this device shows in stock. */
+  shortages?: { name: string; available: number; requested: number }[]
 }
 
 export function useProduccion() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
 
   const rawBatches = useLiveQuery(
     () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
@@ -47,7 +60,8 @@ export function useProduccion() {
   // The supplies a batch can consume: the ones of the facility on screen, read
   // from Dexie like the Insumos list, so a namesake in another facility is
   // never picked. The consolidated view offers them all, as the list does.
-  const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
+  // With the provisional effects of what is still waiting to sync on top.
+  const rawSupplies = useLiveQuery(() => readLiveSupplies(), [])
 
   const insumos = useMemo<Insumo[]>(
     () =>
@@ -71,9 +85,14 @@ export function useProduccion() {
   const create = async (l: LoteProd): Promise<CreateLoteResult> => {
     const record_id = l._uuid || crypto.randomUUID()
     const payload = toBackend(l) as Record<string, unknown>
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    payload.facility = resolveFacility(facilityId ? null : (payload.facility as string | null))
+    // What the batch will consume, read before it is queued so it is not counted
+    // against itself in the shortage check.
+    const consumption = await batchConsumption(payload.supplies_used)
+    const short = await shortfalls(consumption)
     const result = await offlineMutation({
       model: 'production_batches',
       operation: 'create',
@@ -88,7 +107,22 @@ export function useProduccion() {
       isOnline,
     })
 
-    if (result.offline) return { batchCode: '', discounts: [], offline: true }
+    if (result.offline) {
+      // The server consumes the supplies when it applies this creation: show it
+      // now. It counts while the creation waits in the outbox, and goes when the
+      // server's stock arrives or the server rejects the batch.
+      await setEffect('production_batches', record_id, 'create', consumption)
+      const shortages: NonNullable<CreateLoteResult['shortages']> = []
+      for (const sf of short) {
+        const row = await db.supplies.get(sf.supply_id)
+        shortages.push({
+          name: String(row?.name ?? ''),
+          available: sf.available,
+          requested: sf.requested,
+        })
+      }
+      return { batchCode: '', discounts: [], offline: true, shortages }
+    }
 
     const server = (result.success ? result.data : null) as
       (BackendBatch & { insumos_descuentos?: SupplyDiscount[] }) | null
@@ -97,6 +131,7 @@ export function useProduccion() {
     // so the stock shown in the form and in Insumos matches the server.
     for (const d of discounts) {
       await db.supplies.update(d.supply_id, { quantity: d.remaining })
+      await settleSentEffects([d.supply_id])
     }
     return { batchCode: server?.batch_code ?? '', discounts, offline: false }
   }
@@ -106,7 +141,7 @@ export function useProduccion() {
    * else sends the key, even unchanged, so it is left out for them. Same rule
    * as `useSaludAnimal.update`.
    */
-  const update = async (l: LoteProd, isAdmin = true) => {
+  const update = async (l: LoteProd, isAdmin = true): Promise<{ stockHandled: boolean }> => {
     const payload = toBackend(l) as Record<string, unknown>
     if (!isAdmin) delete payload.responsible
     await offlineMutation({
@@ -125,9 +160,21 @@ export function useProduccion() {
         }),
       isOnline,
     })
+    // A batch whose creation still waits in the outbox has not consumed anything
+    // on the server yet: the edit is part of that creation, so the provisional
+    // effect is recomputed from the new lines and the caller must not also
+    // adjust the stock supply by supply (the server would count it twice).
+    const stockHandled = await refreshCreationEffect(
+      'production_batches',
+      l._uuid,
+      await batchConsumption(payload.supplies_used),
+    )
+    return { stockHandled }
   }
 
   const remove = async (uuid: string) => {
+    // Deleting a batch that was never sent cancels its creation: the outbox
+    // drops it and its provisional effect stops counting (`purgeEffects`).
     await offlineMutation({
       model: 'production_batches',
       operation: 'delete',

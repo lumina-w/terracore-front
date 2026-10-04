@@ -128,7 +128,8 @@ src/
 ├── services/      # Cross-feature services (auth.ts)
 ├── pages/         # Top-level pages not tied to a feature module
 └── test/          # Test setup/utilities
-docs/              # Design/reference docs (components-spec.md, molecules-spec.md, organisms-spec.md)
+docs/              # API_INTEGRATION, ARCHITECTURE, CONTRIBUTING, DEPLOYMENT, ROADMAP, SETUP, TESTING
+                   # (the design specs components-spec.md, molecules-spec.md and organisms-spec.md sit at the repo root)
 public/            # Static assets
 scripts/           # Repo scripts
 ```
@@ -250,7 +251,9 @@ on screen, because only one of them is fixed by paying more.
 **Plan** is what the tenant bought. `useModuleAccess` reads it from
 `status.plan` and `PlanRoute` guards the routes, sending the user to `/panel`
 with `PLAN_BLOCKED_MSG` ("Mejora a Profesional"). Herramientas and the export
-button live on this axis, and so do the Finanzas tabs, which resolve theirs
+button live on this axis (Semilla does not export: the pages render "Exportar CSV"
+only when `csvExport` of `useModuleAccess` is true, with no plan notice; `useRole`
+`canExport` is the role only, a Colaborador cannot ask), and so do the Finanzas tabs, which resolve theirs
 from `summary.plan_level` in `tabs.ts`. Sedes does not: the backend sells every
 plan at least one facility, so `useModuleAccess.facilities` is always `true`
 and `/sedes` carries no `PlanRoute`. What the plan still decides is how many:
@@ -311,6 +314,30 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   loaded again when changes sync. The Panel reads Dexie always.
 - **CSV imports** of every module and **stock adjustments** have an offline path
   (`lib/offlineImport.ts`, `queueStockAdjustment`): each row is a pending creation.
+  **Excel (.xlsx) goes through the same door.** `readImportFile()` (`lib/importFile.ts`) is the one
+  reader every import modal calls: it returns CSV text, from the CSV itself or from the first sheet
+  of a workbook, so each module keeps its one parser and its one set of row rules, and offline the
+  rows still become pending creations. The type comes from the bytes, never the name: only `.xlsx`
+  passes; `.xls` and `.xlsm` (macros) are refused, with caps on size (5 MB), unzipped size (50 MB),
+  rows (5000) and columns (50). Formulas are not evaluated (the saved value is read), dates become
+  `YYYY-MM-DD`. The parser is `read-excel-file` (maintained, no known vulnerabilities in
+  `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
+  demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
+
+**Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
+when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
+offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
+discounts `supply_used` by `quantity_used` and deleting it gives it back. The effect is an overlay,
+never written into the supply row: shown stock = `row.quantity` + the effects that count
+(`readLiveSupplies`, used by `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect
+counts only while its source record has its outbox entry, so a cancelled, rejected or overwritten
+record reverts by itself; a `sent` one (push accepted) counts until a pull brings the supply
+(`settleSentEffects`), so it is never applied twice and the server's figure rules. A new write that
+creates or deletes a record with a server-side stock effect must call `setEffect`; reading supplies
+for display goes through `readLiveSupplies`/`withProvisionalStock`, never `db.supplies` directly.
+Editing a batch whose creation is still queued recomputes the effect (`refreshCreationEffect`) and
+the page must not also adjust the stock by hand. Purchases, losses, animals and crops move no stock
+on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
@@ -331,6 +358,14 @@ a synced model's REST route (its outbox handles it) nor a payment.
 `DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
 `useDataSynced(refetch)` so screens reload without a page reload.
 
+**Notification preferences** (`/actividad/preferencias`, `NotificationPreferencesPage`,
+`useNotificationPreferences`): the WhatsApp opt-in and its categories, served by
+`/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
+backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
+(`RULES` in `pendingActions.ts`, declared before the `notifications/<id>/` rule, which would
+otherwise read "preferences" as an id). Device (push) notifications of the installed PWA do not
+exist yet: the service worker is the generated Workbox one, with no `push` handler.
+
 **Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
 (Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
 stores each good JSON answer of a GET under its path and query. When a GET cannot reach
@@ -348,7 +383,7 @@ subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the
 thing that needs the network:** card, change or remove the payment method and activate
 a license open `NeedsConnectionModal` ("Necesitas conexión para pagar", via
 `useConnectionGuard`) instead of faking success; the buttons stay enabled. An export
-needs an administrator's approval that exists online: the request is queued, and an
+(Profesional and up only; Semilla does not see the button) needs an administrator's approval that exists online: the request is queued, and an
 approval seen earlier lets the CSV (built from Dexie) be downloaded offline
 (`services/exportRequest.ts`).
 
@@ -381,7 +416,7 @@ first when there are unsynced changes or no connection.
   backend format per type (CC 5-12 digits, CE 4-15 letters or digits).
 - **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
-  set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
+set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
   the accent is cancelled before the vowel arrives.
 - **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
   The license and referral code fields of signup and the Google onboarding use it.
@@ -436,6 +471,25 @@ request, so there is no url to append to: their hooks cut the rows with
 record with no facility only counts in the consolidated view. Scoping the sync
 pull instead would be wrong, since it would evict the other facilities' rows from
 the local database and break them offline.
+
+**A facility is mandatory to create.** Every creation hook (Animales, Cultivos, Insumos,
+Herramientas, Producción, compras and pérdidas of Finanzas) and every CSV import refuses to save
+without one, online or offline (the backend answers `400 facility_required` and `/sync/` rejects
+the entry, so the same rule runs on the device first). `useWriteFacility()` (`hooks/useWriteFacility.ts`,
+logic in `lib/facilityGuard.ts`) returns `resolve(candidate?)`: the record's own facility, else the one
+picked in the header, else the tenant's only active one (a Semilla tenant has exactly one, and the
+header picker hides below two, so there `facilityId` is always null). With none it throws
+`FacilityRequiredError` before Dexie or the outbox are touched and opens `FacilityRequiredModal`
+(mounted in `AppLayout`) through the `tc:facility-required` event: "Primero crea una sede" with a
+button to `/sedes?nueva=1`, or a list to choose from when there are several and the header is on
+"all". CSV imports stamp their rows with `useStampImportFacility()`, and the import services call
+`assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
+offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
+
+**First-login guide.** `OnboardingGuide` (Panel, admins only) lists the steps profile, users,
+facility, derived from the data (`lib/onboarding.ts`) so it disappears by itself; "Ocultar guía"
+is stored per user. Its steps lead to `/sedes?nueva=1` and `/usuarios?invitar=1`, which open
+the create form once and clear the param.
 
 Those hooks also stamp `facility` on create while a facility is active. Without
 it a new record lands unassigned and vanishes from the list it was created in.

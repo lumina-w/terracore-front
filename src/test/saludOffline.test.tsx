@@ -67,7 +67,6 @@ vi.mock('@/hooks/useRole', () => ({
     canWrite: true,
     canDelete: true,
     canExport: true,
-    exportBlockedBy: null,
     canImport: true,
   }),
 }))

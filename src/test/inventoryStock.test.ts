@@ -5,7 +5,12 @@ import { renderHook } from '@testing-library/react'
 // stock movement, and the movements tab is one listing scoped to the facility.
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }))
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: null }),
+  useActiveFacility: () => ({
+    facilityId: null,
+    facilities: [
+      { id: 'f-1', name: 'Finca', type: 'farm', address: '', is_active: true, created_at: '' },
+    ],
+  }),
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
@@ -13,6 +18,9 @@ vi.mock('@/lib/outbox', () => ({ addToOutbox: vi.fn() }))
 vi.mock('@/lib/db', () => ({
   db: {
     supplies: { put: vi.fn(), update: vi.fn(), get: vi.fn(), delete: vi.fn() },
+    // No provisional effects and nothing queued (`lib/localEffects.ts`).
+    local_effects: { toArray: async () => [], get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+    outbox: { toArray: async () => [] },
   },
 }))
 

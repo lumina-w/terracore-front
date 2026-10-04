@@ -386,9 +386,12 @@ describe('createdBatchMessage', () => {
     )
   })
 
-  it('warns that nothing was discounted when the batch was queued offline', () => {
+  it('says the supplies are already discounted here and asks for no manual adjustment', () => {
     const msg = createdBatchMessage(LOTE, { batchCode: '', offline: true, discounts: [] })
-    expect(msg).toContain('no se descontó')
+    expect(msg).toContain('ya se descontó en este dispositivo')
+    expect(msg).toContain('se confirmará al reconectar')
+    expect(msg).toContain('No necesitas ajustar Insumos a mano')
+    expect(msg).not.toMatch(/ajústalo/i)
   })
 })
 

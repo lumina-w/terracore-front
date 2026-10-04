@@ -143,6 +143,7 @@ export function createFakeDb() {
     sync_meta: new FakeTable(),
     sync_rejections: new FakeTable(),
     api_cache: new FakeTable('key'),
+    local_effects: new FakeTable(),
     async transaction(_mode: string, _tables: unknown, fn: () => Promise<unknown>) {
       return fn()
     },
@@ -172,6 +173,7 @@ export function resetFakeDb(db: FakeDb) {
     db.sync_meta,
     db.sync_rejections,
     db.api_cache,
+    db.local_effects,
   ]) {
     t.store.clear()
   }

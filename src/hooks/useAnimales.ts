@@ -11,6 +11,7 @@ import { todayInBogota } from '@/lib/dates'
 import { useActiveFacility } from '@/context/facility-context'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
 import { useOnlineStatus } from './useOnlineStatus'
+import { useWriteFacility } from './useWriteFacility'
 
 export type BulkDeleteResult = { deleted_count: number; message: string }
 
@@ -126,6 +127,7 @@ export function applyAnimalFilters(
 export function useAnimales() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
+  const resolveFacility = useWriteFacility()
   const [error, setError] = useState<string | null>(null)
   const [activeParams, setActiveParams] = useState<URLSearchParams>(new URLSearchParams())
   const lastQuery = useRef('')
@@ -160,9 +162,10 @@ export function useAnimales() {
   const create = async (a: Animal) => {
     const record_id = a._uuid || crypto.randomUUID()
     const payload = toBackend(a) as Record<string, unknown>
-    // Born into the facility that is on screen. Without this the record lands
-    // with no facility and disappears from the very list it was created in.
-    if (facilityId) payload.facility = facilityId
+    // Born into the facility that is on screen, or the form's own choice, or the
+    // tenant's only facility. A facility is mandatory: with none this throws
+    // before anything is saved or queued.
+    payload.facility = resolveFacility(facilityId ? null : (payload.facility as string | null))
     await offlineMutation({
       model: 'animals',
       operation: 'create',

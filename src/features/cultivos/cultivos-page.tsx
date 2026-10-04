@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
+import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useCultivos } from '@/hooks/useCultivos'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
@@ -36,7 +37,7 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { ApiError } from '@/lib/apiError'
 import { triggerDownload } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
-import { exportBlockedMessage } from '@/lib/plan'
+import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { cn } from '@/lib/utils'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
@@ -184,7 +185,12 @@ function CropForm({
   const NO_FACILITY = 'Sin sede'
   const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
   const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  const facilityOptions = [NO_FACILITY, ...facilities.map((f) => f.name)]
+  // A record that has a facility cannot go back to none (the server refuses it);
+  // "Sin sede" stays only for a record from before the facility was mandatory.
+  const facilityOptions = [
+    ...(initial?.facility ? [] : [NO_FACILITY]),
+    ...facilities.map((f) => f.name),
+  ]
 
   const submit = async () => {
     if (!valid || busy) return
@@ -436,9 +442,10 @@ function CropCard({
 
 // ── CultivosContent ────────────────────────────────────────────────────────
 function CultivosContent() {
-  const { canWrite, canDelete, canExport, exportBlockedBy, canImport } = useRole()
-  const { csvImport: canImportCsv } = useModuleAccess()
-  const { facilityId, facilities } = useActiveFacility()
+  const { canWrite, canDelete, canExport, canImport } = useRole()
+  const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
+  const { facilities } = useActiveFacility()
+  const stampFacility = useStampImportFacility()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -651,7 +658,7 @@ function CultivosContent() {
       return
     }
     if (!canExport) {
-      showToast(exportBlockedMessage(exportBlockedBy), 'error')
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
       return
     }
     const doExport = async () => {
@@ -691,11 +698,13 @@ function CultivosContent() {
                 onClick={() => guard(() => setModal({ kind: 'import' }))}
               />
             )}
-            <ExportButton
-              className="max-md:flex-1"
-              disabled={total === 0 || exportBusy}
-              onClick={onExportClick}
-            />
+            {canExportCsv && (
+              <ExportButton
+                className="max-md:flex-1"
+                disabled={total === 0 || exportBusy}
+                onClick={onExportClick}
+              />
+            )}
             {canWrite && (
               <Button
                 variant="primary"
@@ -1127,7 +1136,7 @@ function CultivosContent() {
         <ModalOverlay flush={isFormModal} onClose={() => setModal(null)}>
           {modal.kind === 'import' && (
             <CsvImportModal
-              title="Importar cultivos desde CSV"
+              title="Importar cultivos desde CSV o Excel"
               subtitle="Columnas requeridas: Codigo, Tipo, Hectareas, Siembra · opcional: Variedad, Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
               headers={CSV_HEADERS}
               specs={CROP_CSV_SPECS}
@@ -1145,9 +1154,7 @@ function CultivosContent() {
                 // Rows with no facility of their own (no "Sede" column, or a
                 // blank cell) are born into the facility on screen, same as a
                 // manual create in useCultivos.create.
-                const result = await importCrops(
-                  rows.map((r) => ({ ...r, facility: r.facility ?? facilityId })),
-                )
+                const result = await importCrops(stampFacility(rows))
                 if (result.status === 'VALIDATION_FAILED') return result
                 setModal(null)
                 await refetch()

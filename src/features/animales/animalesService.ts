@@ -1,3 +1,4 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import {
   importWithFallback,
   isOffline,
@@ -228,6 +229,8 @@ export function resolveFacilityIdCSV(
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(records)
   return importWithFallback(
     () => importAnimalesOnline(records),
     async () => {

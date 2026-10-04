@@ -460,6 +460,22 @@ const RULES: Rule[] = [
   },
 
   // ── Notificaciones ──────────────────────────────────────────────────────
+  // Preferences first: the catch-all `notifications/<id>/` rule below would
+  // otherwise read "preferences" as a notification id.
+  {
+    methods: ['PATCH'],
+    path: /^\/api\/v1\/notifications\/preferences\/$/,
+    plan: async ({ body }) => {
+      const changes: Json = { ...(body ?? {}), _pending: true }
+      const merged = (await cacheMerge(`${NOTIFICATIONS}preferences/`, changes)) ?? changes
+      return {
+        module: 'Notificaciones',
+        label: 'Guardar tus preferencias de aviso',
+        dedupe_key: 'PATCH:notifications/preferences/',
+        response: { status: 202, body: merged },
+      }
+    },
+  },
   {
     methods: ['PATCH', 'POST'],
     path: /^\/api\/v1\/notifications\/(read|[^/]+)\/(?:mark-read\/)?$/,

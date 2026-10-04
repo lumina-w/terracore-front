@@ -1,3 +1,4 @@
+import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendBatch, LoteProd } from './types'
 import { toDecimalString } from './numbers'
@@ -188,6 +189,8 @@ export async function importLotes(
   records: LoteProd[],
 ): Promise<{ created: number; errors: { row: number; detail: string }[]; total: number }> {
   const payloads = records.map((r) => toBackend(r))
+  // A facility is mandatory: refused before any request or outbox entry.
+  assertRowsHaveFacility(payloads)
   return importWithFallback(
     async () => {
       const res = await fetchWithAuth(`${BASE}/import/`, {

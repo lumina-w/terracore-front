@@ -1,12 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   allowsCollaboratorRole,
-  exportBlockedMessage,
   facilityLimitBlockedMessage,
   facilityLimitForPlan,
   isProfessionalOrEnterprise,
   userLimitForPlan,
-  EXPORT_PLAN_BLOCKED_MSG,
   EXPORT_ROLE_BLOCKED_MSG,
 } from '@/lib/plan'
 
@@ -106,13 +104,8 @@ describe('facilityLimitBlockedMessage', () => {
   })
 })
 
-describe('exportBlockedMessage', () => {
-  it('offers the upgrade when the plan is what blocks', () => {
-    expect(exportBlockedMessage('plan')).toBe(EXPORT_PLAN_BLOCKED_MSG)
-    expect(exportBlockedMessage('plan')).toMatch(/mejora a profesional/i)
-  })
-
-  it('points at the administrator when the role is what blocks', () => {
-    expect(exportBlockedMessage('role')).toBe(EXPORT_ROLE_BLOCKED_MSG)
+describe('EXPORT_ROLE_BLOCKED_MSG', () => {
+  it('points at the administrator, there is no plan notice left', () => {
+    expect(EXPORT_ROLE_BLOCKED_MSG).toMatch(/administrador/i)
   })
 })

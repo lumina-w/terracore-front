@@ -94,12 +94,14 @@ function useSupplyOptions() {
 function PurchaseForm({
   initial,
   title,
+  isNew = false,
   suppliers,
   onClose,
   onSave,
 }: {
   initial: PurchaseDraft
   title: string
+  isNew?: boolean
   suppliers: Supplier[]
   onClose: () => void
   onSave: (draft: PurchaseDraft) => Promise<void>
@@ -209,6 +211,7 @@ function PurchaseForm({
           id="purchase-facility"
           value={draft.facility}
           initial={initial.facility}
+          isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
       </div>
@@ -422,6 +425,7 @@ export function PurchasesTab() {
         <PurchaseForm
           initial={emptyDraft(facilityId)}
           title="Nueva compra"
+          isNew
           suppliers={suppliers}
           onClose={() => setCreating(false)}
           onSave={create}

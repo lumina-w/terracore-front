@@ -7,6 +7,7 @@ import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { pullFromServer } from '@/lib/sync'
+import { isPendingCreation, setEffect, vaccineDiscount } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -119,7 +120,7 @@ export function useSaludAnimal() {
   const create = async (v: VacunaRecord) => {
     const record_id = v._uuid || crypto.randomUUID()
     const payload = toBackend(v) as Record<string, unknown>
-    return offlineMutation({
+    const result = await offlineMutation({
       model: 'vaccine_records',
       operation: 'create',
       record_id,
@@ -132,6 +133,17 @@ export function useSaludAnimal() {
         }),
       isOnline,
     })
+    if (result.offline) {
+      // `/sync/` discounts `supply_used` by `quantity_used` when it creates the
+      // record: show it now as a provisional effect (`lib/localEffects.ts`).
+      await setEffect(
+        'vaccine_records',
+        record_id,
+        'create',
+        await vaccineDiscount(payload.supply_used, payload.quantity_used, -1),
+      )
+    }
+    return result
   }
 
   const update = async (v: VacunaRecord, isAdmin = true) => {
@@ -152,6 +164,14 @@ export function useSaludAnimal() {
   }
 
   const remove = async (uuid: string) => {
+    // What the record discounted, read before the row goes: the server gives it
+    // back to the supply when it applies the delete. Nothing to give back when
+    // the record never reached the server (its creation is cancelled and its
+    // discount stops counting with it).
+    const row = (await db.vaccine_records.get(uuid)) as Record<string, unknown> | undefined
+    const toReturn = (await isPendingCreation('vaccine_records', uuid))
+      ? []
+      : await vaccineDiscount(row?.supply_used, row?.quantity_used, 1)
     const result = await offlineMutation({
       model: 'vaccine_records',
       operation: 'delete',
@@ -160,6 +180,7 @@ export function useSaludAnimal() {
       apiCall: () => fetchWithAuth(`/api/v1/health/vaccines/${uuid}/`, { method: 'DELETE' }),
       isOnline,
     })
+    if (result.offline) await setEffect('vaccine_records', uuid, 'delete', toReturn)
     // The DELETE gives `supply_used` back what the create took from it, but
     // answers 204 with no stock: pull it now, or Insumos keeps the old stock
     // until the next sync. A delete queued offline gets the same from the push

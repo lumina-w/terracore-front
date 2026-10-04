@@ -2,6 +2,7 @@ import { addToOutbox } from './outbox'
 import { db, type SyncModelKey } from './db'
 import { throwApiError } from './apiError'
 import { applyServerAnswer } from './sync'
+import { settleSentEffects } from './localEffects'
 
 type Model = SyncModelKey
 
@@ -78,6 +79,9 @@ export async function offlineMutation(opts: MutationOptions): Promise<MutationRe
           })
         }
       }
+      // The answer carries the supply's server stock, which already has what the
+      // records the server accepted consumed.
+      if (model === 'supplies' && operation !== 'delete') await settleSentEffects([record_id])
       onSuccess?.(serverRecord)
       return { success: true, data: serverRecord }
     }

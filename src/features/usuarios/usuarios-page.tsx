@@ -1,7 +1,7 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -1438,6 +1438,9 @@ function UsuariosContent() {
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [modal, setModal] = useState<ModalState | null>(null)
+  // `/usuarios?invitar=1` (from the first-login guide) opens the invite form once.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const wantsInvite = searchParams.get('invitar') === '1'
   const [toast, setToast] = useState<{
     text: string
     kind: 'ok' | 'error'
@@ -1528,6 +1531,18 @@ function UsuariosContent() {
     }),
     [data],
   )
+
+  useEffect(() => {
+    if (!wantsInvite || loading) return
+    setSearchParams({}, { replace: true })
+    if (!isAdmin) return
+    guard(() =>
+      atUserLimit
+        ? setPlanLimit({ nextPlan: userCap?.next_plan ?? null })
+        : setModal({ kind: 'new' }),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsInvite, loading, isAdmin])
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando usuarios…</div>
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />

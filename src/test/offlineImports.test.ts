@@ -170,6 +170,7 @@ describe('CSV imports without a connection', () => {
       horas: null,
       costo: null,
       notas: '',
+      facility: 'f-1',
     } as unknown as LoteProd
 
     const result = await importLotes([lote])
@@ -235,7 +236,7 @@ describe('CSV imports without a connection', () => {
         area_hectares: '1',
         planting_date: '2026-01-01',
         status: 'activo',
-        facility: null,
+        facility: 'f-1',
         note: '',
       },
     ])

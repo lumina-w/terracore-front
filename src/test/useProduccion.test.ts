@@ -19,7 +19,12 @@ vi.mock('dexie-react-hooks', async () => {
 
 const facility = vi.hoisted(() => ({ id: null as string | null }))
 vi.mock('@/context/facility-context', () => ({
-  useActiveFacility: () => ({ facilityId: facility.id }),
+  useActiveFacility: () => ({
+    facilityId: facility.id,
+    facilities: [
+      { id: 'f-1', name: 'Finca', type: 'farm', address: '', is_active: true, created_at: '' },
+    ],
+  }),
 }))
 const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
@@ -47,6 +52,12 @@ vi.mock('@/lib/db', () => {
       supplies: table('supplies'),
       production_batches: table('batches'),
       crops: table('crops'),
+      // No provisional effects and nothing queued (`lib/localEffects.ts`).
+      local_effects: { toArray: async () => [], get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      outbox: {
+        toArray: async () => [],
+        where: () => ({ equals: () => ({ and: () => ({ first: async () => undefined }) }) }),
+      },
     },
   }
 })
@@ -183,7 +194,7 @@ describe('create', () => {
     const { result } = renderHook(() => useProduccion())
 
     const out = await result.current.create({ ...LOTE, _uuid: '', id: '' })
-    expect(out).toEqual({ batchCode: '', offline: true, discounts: [] })
+    expect(out).toEqual({ batchCode: '', offline: true, discounts: [], shortages: [] })
     expect(fetchWithAuth).not.toHaveBeenCalled()
     const payload = vi.mocked(addToOutbox).mock.calls[0][3] as Record<string, unknown>
     expect(payload).not.toHaveProperty('batch_code')

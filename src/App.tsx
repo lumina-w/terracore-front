@@ -53,6 +53,11 @@ const AcceptInvitationPage = React.lazy(() =>
 const ChangePasswordPage = React.lazy(() =>
   import('./features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
 )
+const NotificationPreferencesPage = React.lazy(() =>
+  import('@/features/notifications/NotificationPreferencesPage').then((m) => ({
+    default: m.NotificationPreferencesPage,
+  })),
+)
 const NotificationsPage = React.lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -226,6 +231,14 @@ export default function App() {
                     element={
                       <ProtectedRoute>
                         <NotificationsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/actividad/preferencias"
+                    element={
+                      <ProtectedRoute>
+                        <NotificationPreferencesPage />
                       </ProtectedRoute>
                     }
                   />
