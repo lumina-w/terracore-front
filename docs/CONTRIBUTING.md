@@ -1,5 +1,7 @@
 # Contribuir a TerraCore Frontend
 
+Última actualización: 2026-10-04
+
 ## Requisitos previos
 
 Ver [docs/SETUP.md](SETUP.md) para setup local.
@@ -30,14 +32,14 @@ Ver [docs/SETUP.md](SETUP.md) para setup local.
 npm run lint    # Debe pasar con 0 errores y 0 warnings
 ```
 
-Prettier está configurado (`.prettierrc`) y se corre a mano con `npm run format`, que
-formatea `src/`. No hay hook que lo dispare: el que bloquea el CI es ESLint.
+Prettier está configurado (`.prettierrc`): `npm run format` formatea `src/` a mano y
+`npm run format:check` es el que corre el CI. No hay hook local que lo dispare.
 
 ## Estructura de branches
 
 | Prefijo             | Cuándo                                |
 | ------------------- | ------------------------------------- |
-| `feature/<nombre>`  | Nueva funcionalidad                   |
+| `feat/<nombre>`     | Nueva funcionalidad                   |
 | `fix/<nombre>`      | Corrección de bug                     |
 | `chore/<nombre>`    | Dependencias, config, CI              |
 | `refactor/<nombre>` | Refactor sin cambio de comportamiento |
@@ -54,12 +56,14 @@ sigue `dev` → `stg` → `main`: nunca hay un PR directo de `dev` a `main`
 1. Crear branch desde `dev`:
    ```bash
    git checkout dev && git pull
-   git checkout -b feature/mi-feature
+   git checkout -b feat/mi-feature
    ```
 2. Hacer cambios. Correr lint y tests antes del commit:
    ```bash
+   npm run format:check
    npm run lint
    npm run test
+   npm run build
    ```
 3. Abrir PR a `dev` (no draft). El CI (`ci.yml`) debe pasar.
 4. No hay paso de merge manual: `automerge-dev.yml` arma el squash auto-merge en
@@ -93,7 +97,7 @@ título del PR, que es el commit que queda en `dev` tras el squash.
 - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
   `ci`, `chore`, `revert`.
 - Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`,
-  `security`, `deps`, `core`, `seo`, `a11y`.
+  `security`, `deps`, `core`, `seo`, `a11y`, `billing`.
 
 CI lo valida con `.commitlintrc.json` (`commit-lint.yml` en cada push,
 `pr-title.yml` en el título del PR). Detalle en `CLAUDE.md` § Shared git flow.
@@ -118,10 +122,12 @@ Si el módulo requiere un plan específico, usar `PlanRoute` en lugar de `Protec
 
 ## CI
 
-GitHub Actions (`ci.yml`) corre en cada push/PR a `main` y a `dev`:
+GitHub Actions (`ci.yml`) corre en cada pull request, llamando al workflow compartido
+`shared-ci-vite-react.yml` de `lumina-w/agents`, más un build de Docker de comprobación y un
+escaneo de secretos con gitleaks. Los pasos del frontend son los cuatro scripts:
 
 ```
-npm ci → npm run lint → npm run test → npm run build
+npm run format:check → npm run lint → npm run test → npm run build
 ```
 
-Un PR no debe romperse si estos tres pasos pasan localmente.
+Un PR no debe romperse si estos cuatro pasos pasan localmente.

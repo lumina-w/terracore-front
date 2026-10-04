@@ -1,8 +1,11 @@
 # TerraCore • Frontend
 
 > Production-grade React SPA for agricultural management in Colombia.
-> Tenant-isolated dashboard for farm operations: animals, inventory,
-> production, health, analytics. JWT auth + Google OAuth.
+> Tenant-isolated dashboard for farm operations: animals, crops, inventory,
+> production, health, finance, analytics. Offline-first (Dexie + sync),
+> JWT auth + Google OAuth.
+
+Last updated: 2026-10-04
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-app.terracoreapp.co-brightgreen)](https://app.terracoreapp.co/ingresar)
 
@@ -11,6 +14,7 @@
 - [Stack](#stack)
 - [Local Setup](#local-setup)
   - [npm Scripts](#npm-scripts)
+- [Product rules worth knowing](#product-rules-worth-knowing)
 - [Environment Variables](#environment-variables)
 - [Architecture](#architecture)
 - [Routes](#routes)
@@ -30,6 +34,8 @@
 | Charts | Recharts 3 |
 | Icons | lucide-react |
 | Auth | @react-oauth/google, JWT (localStorage) |
+| Offline | Dexie (IndexedDB) + outbox + `/sync/`, `vite-plugin-pwa` (Workbox service worker) |
+| Import files | `read-excel-file` (`.xlsx`, loaded on demand) beside the CSV reader |
 | Utilities | clsx, class-variance-authority, tailwind-merge |
 | Linting | ESLint 10 + typescript-eslint |
 | Hosting | Docker + nginx on the Hostinger VPS (image in GHCR) |
@@ -62,6 +68,17 @@ Node ≥ 20. Backend must be running at the address set in `vite.config.ts` prox
 | `npm run test:coverage` | Vitest — coverage report (V8) |
 | `npm run type-check` | `tsc -b --force` — verifica tipos sin emitir |
 | `npm run format` | Prettier — formatea `src/` |
+| `npm run format:check` | Prettier check (CI runs it) |
+
+## Product rules worth knowing
+
+- **A facility is mandatory to create.** Animales, Cultivos, Insumos, Herramientas, Producción and the purchases and losses of Finanzas (and every CSV/Excel import) refuse to save without one, online or offline. The first-login guide on the Panel (admins) leads a new account through profile, users and facility.
+- **Import from CSV or Excel (.xlsx).** Every import modal reads either format through `readImportFile()`; type is decided by content, with size, row and column caps.
+- **Semilla does not export CSV.** The export button only renders when the plan sells it (Profesional and up).
+- **Offline production batches** discount the supplies on the device with a provisional overlay (`local_effects`), shown in Insumos and the Panel and never applied twice when the batch syncs.
+- **Crop types** include Hortalizas (`HOR` code prefix).
+- **Admins cannot modify another admin** (the Usuarios screen hides those actions; the backend refuses them).
+- **WhatsApp notification preferences** live at `/actividad/preferencias`; sending is done by `terracore-back`. Device (push) notifications of the installed PWA do not exist yet.
 
 ## Environment Variables
 
@@ -90,11 +107,15 @@ src/
 │   ├── layout/
 │   │   ├── AppLayout.tsx      # Shell: sidebar (desktop) + header + trial banner
 │   │   ├── FacilitySelector.tsx # Active facility picker (header)
-│   │   ├── PlanRoute.tsx      # Plan guard, extends ProtectedRoute
+│   │   ├── ProtectedRoute.tsx # Session guard
+│   │   ├── PlanRoute.tsx      # Plan guard (renders ProtectedRoute inside)
+│   │   ├── OperationRoute.tsx # Operation-type guard (animals, crops, animal health)
+│   │   ├── AdminRoute.tsx     # Admin-role guard (/usuarios)
 │   │   ├── MobileNav.tsx      # Bottom menu (below lg)
 │   │   └── SidebarNav.tsx     # Collapsible sidebar (lg and up)
 │   ├── molecules/             # input-group, segmented control
-│   ├── shared/                # Modals, pagination, ScopeBadge, offline banner
+│   ├── shared/                # Modals, pagination, ScopeBadge, offline banner,
+│   │                          # FacilityRequiredModal, OnboardingGuide, CsvImportModal
 │   └── ui/                    # button, checkbox, input, label, icon
 ├── context/
 │   ├── auth-context.tsx       # AuthProvider + useAuth
@@ -102,6 +123,7 @@ src/
 │   └── SyncContext.tsx        # Offline sync state
 ├── features/
 │   ├── animales/              # page + service + types
+│   ├── cultivos/              # page + service + types (offline-first, like animales)
 │   ├── auth/                  # login, forgot-password, reset-password
 │   ├── billing/               # subscription page + service
 │   ├── dashboard/             # page only
@@ -109,7 +131,7 @@ src/
 │   ├── finance/               # tabbed page + service + types (depth by plan)
 │   ├── herramientas/          # page + service + types
 │   ├── insumos/               # page + service + types
-│   ├── notifications/         # page only
+│   ├── notifications/         # activity page + WhatsApp preferences page
 │   ├── produccion/            # page + service + types
 │   ├── salud-animal/          # page + service + types
 │   └── usuarios/              # page + service + types
@@ -118,6 +140,8 @@ src/
 │   ├── utils.ts               # cn() helper
 │   ├── plan.ts                # Plan entitlement checks (case-insensitive)
 │   ├── db.ts, outbox.ts, sync.ts, offlineMutation.ts, seed.ts  # Offline layer (Dexie)
+│   ├── localEffects.ts        # Cross-module effects on the device (provisional stock)
+│   ├── facilityGuard.ts, importFile.ts, onboarding.ts  # Mandatory facility, CSV/.xlsx reader, first-login guide
 │   └── wompi.ts               # Payment gateway integration
 └── services/
     └── auth.ts                # getAuthHeader(), fetchWithAuth(), token storage
@@ -134,10 +158,12 @@ src/
 
 Tokens stored in `localStorage` (the session is always persistent) as `tc_access` (JWT) and `tc_refresh`. Use `getAuthHeader()` from `src/services/auth.ts` in every authenticated fetch. `fetchWithAuth()` injects the header and transparently retries once after a token refresh on 401. If refresh fails, tokens are cleared and the user is redirected to `/ingresar`.
 
-Three route guard types:
+Route guards (full table in `docs/ARCHITECTURE.md`):
 - `ProtectedRoute` — requires `token`; also enforces `/cambiar-clave` redirect when `mustChangePassword` is set
 - `PublicRoute` — redirects to `/panel` if already authenticated
-- `PlanRoute` — extends `ProtectedRoute`, adds plan-tier check; redirects to upgrade screen if the user's plan does not include the required module
+- `PlanRoute`: checks the tenant's plan (`tools`, `finance`, `facilities`); renders `ProtectedRoute` inside, and sends to `/panel` with an upgrade notice when the plan does not include the module
+- `OperationRoute`: checks what the tenant produces (`animals`, `crops`, `healthAnimals`), independent of the plan
+- `AdminRoute`: checks the admin role (only `/usuarios` today); wrap it in `ProtectedRoute`
 
 ## Routes
 
@@ -146,17 +172,19 @@ Three route guard types:
 | `/` | → `/ingresar` redirect | — |
 | `/ingresar` | LoginPage | Public |
 | `/panel` | DashboardPage | Protected |
-| `/animales` | AnimalesPage | Protected |
+| `/animales` | AnimalesPage | OperationRoute (`animals`) |
 | `/insumos` | InsumosPage | Protected |
+| `/cultivos` | CultivosPage | OperationRoute (`crops`) |
 | `/herramientas` | HerramientasPage | PlanRoute (`tools`) |
 | `/produccion` | ProduccionPage | Protected |
-| `/salud-animal` | SaludAnimalPage | Protected |
-| `/usuarios` | UsuariosPage | Protected |
-| `/sedes` | FacilitiesPage | PlanRoute (`facilities`), writes admin-only |
-| `/sedes/permisos` | FacilityPermissionsPage | PlanRoute (`facilities`), admin-only |
+| `/salud-animal` | SaludAnimalPage | OperationRoute (`healthAnimals`) |
+| `/usuarios` | UsuariosPage | AdminRoute (`?invitar=1` opens the invite form) |
+| `/sedes` | FacilitiesPage | Protected, writes admin-only (`?nueva=1` opens the create form) |
+| `/sedes/permisos` | FacilityPermissionsPage | Protected, admin-only (the page sends others to `/sedes`) |
 | `/finanzas` | FinancePage | PlanRoute (`finance`) |
 | `/suscripcion` | BillingPage | Protected |
 | `/actividad` | NotificationsPage | Protected |
+| `/actividad/preferencias` | NotificationPreferencesPage | Protected |
 | `/cambiar-clave` | ChangePasswordPage | Protected |
 | `/reset-password` | ResetPasswordPage | — |
 | `/aceptar-invitacion` | AcceptInvitationPage | Public |
@@ -177,7 +205,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details and troubleshootin
 
 - Meta: title, description, Open Graph, Twitter Card, canonical in `index.html`
 - Semantic HTML: `<button>` not `<div onclick>`, `<label>` paired with inputs, `img alt`
-- ARIA: 27 aria attributes across components (tablist, tab roles, labels on interactive elements)
+- ARIA: `aria-*` attributes and roles across components (tablist, tab roles, labels on interactive elements)
 
 ## Performance
 
@@ -208,5 +236,3 @@ TerraCore is proprietary software licensed on a subscription basis. No permissio
 
 - Email: contact@luminaw.co
 - Website: [luminaw.co](https://luminaw.co)
-
-Última revisión: 2026-09-23
