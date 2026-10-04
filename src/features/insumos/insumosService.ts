@@ -12,6 +12,7 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
 import { applyServerAnswer } from '@/lib/sync'
+import { provisionalDeltaOf, settleSentEffects, shownQuantity } from '@/lib/localEffects'
 import { withFacility } from '@/features/facilities/facilitiesService'
 
 const BASE = '/api/v1/inventory/supplies'
@@ -252,6 +253,9 @@ async function storeServerStock(
   const answer = { ...fields, quantity, ...(typeof version === 'number' ? { version } : {}) }
   // An offline adjustment of this supply may still wait in the outbox: it stays
   // counted on top of the new stock (`applyServerAnswer`).
+  // The stock of the answer is the server's: what it accepted from this device
+  // is already in it.
+  await settleSentEffects([uuid])
   if (await applyServerAnswer('supplies', uuid, answer, { whole: supply !== undefined })) return
   await db.supplies.update(uuid, answer)
 }
@@ -314,8 +318,16 @@ export async function queueStockAdjustment(
   cantidad: number,
 ): Promise<StockAdjustResult> {
   const supply = (await db.supplies.get(uuid)) as unknown as Record<string, unknown> | undefined
+  // What the row holds is the server's figure plus this device's own manual
+  // adjustments. The provisional effects of records still waiting to sync
+  // (`lib/localEffects.ts`) are shown on top of it but are not part of it: the
+  // adjustment is computed from what the user sees and written on the row, so
+  // those effects are never folded into what is sent as an adjustment.
   const current = Number(supply?.quantity ?? 0)
-  const next = tipo === 'entrada' ? current + cantidad : Math.max(0, current - cantidad)
+  const shown = (await shownQuantity(uuid)) ?? current
+  const delta = await provisionalDeltaOf(uuid)
+  const target = tipo === 'entrada' ? shown + cantidad : Math.max(0, shown - cantidad)
+  const next = Math.round((target - delta) * 100) / 100
   await db.supplies.update(uuid, { quantity: next, _dirty: true })
   if (supply) {
     await addToOutbox('supplies', 'update', uuid, {
@@ -326,7 +338,7 @@ export async function queueStockAdjustment(
       id: uuid,
     })
   }
-  return { quantity: next, movement: null }
+  return { quantity: target, movement: null }
 }
 
 export async function getStockMovements(uuid: string): Promise<StockMovement[]> {

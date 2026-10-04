@@ -3791,8 +3791,9 @@ function ProduccionContent() {
                 onCancel={() => setModal(null)}
                 onSave={async (row) => {
                   const prevSupplies = modal.row.suppliesUsed ?? []
+                  let stockHandled: boolean
                   try {
-                    await update(row, isAdmin)
+                    ;({ stockHandled } = await update(row, isAdmin))
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                     return
@@ -3802,7 +3803,11 @@ function ProduccionContent() {
                   // The backend only discounts stock when the batch is
                   // created, so a change of consumption on edit is settled
                   // here, supply by supply, by id within this facility.
-                  const deltas = supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
+                  // Unless the batch still waits to be created: then the edit is part
+                  // of that creation and its stock effect follows it (`useProduccion`).
+                  const deltas = stockHandled
+                    ? []
+                    : supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
                   for (const d of deltas) {
                     if (!d.supply) {
                       showToast(
