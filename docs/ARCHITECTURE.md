@@ -1,5 +1,7 @@
 # Arquitectura — TerraCore Frontend
 
+Última actualización: 2026-10-04
+
 ## Stack
 
 | Capa    | Tecnología                                                                      |
@@ -35,10 +37,14 @@ src/
 │   │   ├── SidebarNav.tsx         # Menú lateral (desde lg), mismos ítems y acciones
 │   │   ├── navigation.ts          # Fuente única de ítems y gating de ambos menús
 │   │   ├── useNavSession.ts       # Perfil y cierre de sesión compartidos por ambos menús
-│   │   └── PlanRoute.tsx          # Guard de plan (extiende ProtectedRoute)
+│   │   ├── ProtectedRoute.tsx     # Guard de sesión (token, espera de `authReady`, `/cambiar-clave`)
+│   │   ├── PlanRoute.tsx          # Guard de plan (renderiza ProtectedRoute por dentro)
+│   │   ├── OperationRoute.tsx     # Guard del tipo de operación (animales, cultivos, salud animal)
+│   │   └── AdminRoute.tsx         # Guard de rol admin (solo `/usuarios` hoy)
 │   ├── molecules/                 # InputGroup, SegmentedControl
 │   ├── SaludAnimal/               # Calendario de vacunaciones
-│   ├── shared/                    # PageLoader, modales, ScopeBadge, OfflineBanner
+│   ├── shared/                    # PageLoader, modales, ScopeBadge, OfflineBanner,
+│   │                              # FacilityRequiredModal, OnboardingGuide, CsvImportModal
 │   ├── supplies/                  # Componentes propios de suministros
 │   └── ui/                        # button, checkbox, input, label, icon (primitivos)
 │
@@ -57,7 +63,8 @@ src/
 │   ├── finance/                   # page con tabs + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
-│   ├── notifications/             # NotificationsPage (ruta: /actividad)
+│   ├── notifications/             # NotificationsPage (/actividad) y NotificationPreferencesPage
+│   │                              # (/actividad/preferencias, WhatsApp)
 │   ├── produccion/                # page + service + types
 │   ├── salud-animal/              # page + service + types
 │   └── usuarios/                  # page + service + types
@@ -75,8 +82,9 @@ src/
 │   ├── useInsumos.ts
 │   ├── useFacilities.ts           # Sedes (Dexie + outbox), con el tope del plan offline
 │   ├── useFacilityPermissions.ts  # Accesos usuario-sede (solo admin)
-│   ├── useModuleAccess.ts         # Verifica acceso a módulos según plan
+│   ├── useModuleAccess.ts         # Acceso a módulos según plan y tipo de operación (`computeModuleAccess`)
 │   ├── useNotifications.ts
+│   ├── useNotificationPreferences.ts # Preferencias de WhatsApp (GET/PATCH /notifications/preferences/)
 │   ├── useOnlineStatus.ts         # Conectividad del navegador
 │   ├── useProduccion.ts
 │   ├── useRole.ts                 # Rol del usuario (admin, viewer, etc.)
@@ -85,7 +93,8 @@ src/
 │   ├── useTenantStatus.ts         # Estado del tenant (trial, activo, suspendido)
 │   ├── useTour.ts                 # Tour guiado de la plataforma
 │   ├── useTrialGuard.ts           # Lógica del período de prueba
-│   └── useUsuarios.ts
+│   ├── useUsuarios.ts
+│   └── useWriteFacility.ts        # Sede con la que se guarda un registro nuevo (`resolve`) y para los imports
 │
 ├── lib/
 │   ├── utils.ts                   # cn() — merges Tailwind clases con clsx + tailwind-merge
@@ -94,6 +103,12 @@ src/
 │   ├── localMetrics.ts            # Panel y Finanzas calculados desde Dexie (espejo del backend)
 │   ├── offlineImport.ts           # Importaciones CSV sin conexión (filas al outbox)
 │   ├── importFile.ts              # Lee el archivo de un import: CSV o .xlsx (por contenido) a texto CSV
+│   ├── facilityGuard.ts           # Regla "sede obligatoria": FacilityRequiredError y el aviso al modal
+│   ├── localEffects.ts            # Efectos entre módulos en Dexie (`local_effects`): stock provisional
+│   ├── onboarding.ts              # Pasos de la guía del primer ingreso, derivados de los datos
+│   ├── apiCache.ts                # Lecturas GET guardadas en Dexie (`api_cache`)
+│   ├── statusCache.ts             # Último estado del tenant y del usuario, para arrancar sin red
+│   ├── operation.ts               # showsAnimals() / showsCrops() según el tipo de operación
 │   ├── offlineMutation.ts         # Escrituras optimistas contra la base local
 │   ├── outbox.ts                  # Cola de registros pendientes de subir (`/sync/`)
 │   ├── pendingActions.ts          # Cola de acciones REST diferidas (invitar usuario, perfil, ...)
@@ -114,22 +129,9 @@ src/
 │   ├── exportRequest.ts           # Solicitudes de exportación
 │   └── tourService.ts             # Progreso del tour guiado
 │
-└── test/                          # Tests con Vitest
-    ├── setup.ts                   # Importa @testing-library/jest-dom
-    ├── facilitiesPage.test.tsx
-    ├── facilitiesService.test.ts
-    ├── facilityScope.test.tsx
-    ├── finance.test.tsx
-    ├── importValidation.test.tsx
-    ├── location.test.ts
-    ├── plan.test.ts
-    ├── planAccess.test.tsx
-    ├── planRecommendation.test.ts
-    ├── subscriptionCancel.test.tsx
-    ├── trial-ui.test.tsx
-    ├── useModuleAccess.test.ts
-    ├── useRole.test.ts
-    └── useTrialGuard.test.ts
+└── test/                          # Tests con Vitest (133 archivos, ver docs/TESTING.md)
+    ├── setup.ts                   # Importa @testing-library/jest-dom/vitest
+    └── fakeDexie.ts, liveQuery.ts # Ayudantes: Dexie y useLiveQuery simulados
 ```
 
 ## Patrón feature module
@@ -205,7 +207,8 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   usuario; al menos una sede activa en Dexie), así que desaparece sola, y "Ocultar guía" se guarda
   por usuario en `localStorage`. Cada paso lleva directo a su pantalla: el perfil, `/usuarios?invitar=1`
   y `/sedes?nueva=1`, que abren el formulario una vez.
-- **Importaciones CSV y Excel (.xlsx)** de todos los módulos y el **ajuste de stock**: sin conexión cada fila es
+- **Importaciones CSV y Excel (.xlsx)** de todos los módulos y el **ajuste de stock**: el archivo se lee en
+  el navegador (`readImportFile`) y siempre viaja como `records`; sin conexión cada fila es
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).
 
@@ -221,8 +224,8 @@ Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 | Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` | resta provisional |
 | Registro de vacuna (borrado) | `_return_vaccine_stock`: devuelve lo descontado | suma provisional |
 
-Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote no mueven stock en el
-servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
+Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote ya sincronizado no
+mueven ni devuelven stock en el servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
 
 **El efecto es una capa encima de la fila, nunca se escribe en ella.** La tabla `local_effects`
 guarda el delta ligado al registro origen (`<modelo>:<id>:<operación>`) y lo que se muestra es
@@ -284,6 +287,16 @@ servidor acepta trabajo encolado se dispara `DATA_SYNCED` (`useDataSynced`,
 `warmApiCache` guarda las lecturas REST tras sincronizar, para que cada pantalla abra sin red
 aunque no se haya visitado antes.
 
+### Preferencias de notificación (WhatsApp)
+
+`/actividad/preferencias` (`NotificationPreferencesPage`, `useNotificationPreferences`) muestra el
+opt-in de WhatsApp y sus categorías, servidos por `/notifications/preferences/` en
+`terracore-back` (apagado por defecto, el teléfono llega enmascarado). Guardar es una escritura
+de la cola de acciones diferidas (`RULES` de `pendingActions.ts`, antes de la regla de
+`notifications/<id>/`, que leería "preferences" como un id). El envío lo hace el backend y
+falta la configuración de Meta; las notificaciones push del dispositivo (PWA instalada) no
+existen: el service worker es el de Workbox generado, sin manejador `push`.
+
 ### Pagos
 
 Sin conexión, pagar, agregar, cambiar o quitar el medio de pago y activar una licencia abren el
@@ -312,13 +325,15 @@ Sin librería de estado global (sin Redux/Zustand). El estado vive en:
 
 ## Routing
 
-Toda la definición de rutas está en `App.tsx`. Tres tipos de guard:
+Toda la definición de rutas está en `App.tsx`. Cinco guards:
 
 | Guard            | Comportamiento                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------- |
-| `ProtectedRoute` | Redirige a `/ingresar` si no hay token; redirige a `/cambiar-clave` si `mustChangePassword` |
+| `ProtectedRoute` | Redirige a `/ingresar` si no hay token, espera si `authReady` es falso y redirige a `/cambiar-clave` si `mustChangePassword` |
 | `PublicRoute`    | Redirige a `/panel` si ya hay token                                                         |
-| `PlanRoute`      | Extiende ProtectedRoute + verifica plan del tenant; bloquea si el módulo no está incluido   |
+| `PlanRoute`      | Verifica el plan del tenant (`tools`, `finance`, `facilities`); renderiza `ProtectedRoute` por dentro |
+| `OperationRoute` | Verifica lo que produce el tenant (`animals`, `crops`, `healthAnimals`); no depende del plan |
+| `AdminRoute`     | Verifica el rol admin (solo `/usuarios` hoy); va dentro de `ProtectedRoute`                 |
 
 ## Alias de paths
 

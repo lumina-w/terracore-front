@@ -1,14 +1,16 @@
 # Testing — TerraCore Frontend
 
+Última actualización: 2026-10-04
+
 ## Stack
 
 | Herramienta               | Versión | Rol                                              |
 | ------------------------- | ------- | ------------------------------------------------ |
-| Vitest                    | 4.x     | Test runner (compatible con Vite)                |
+| Vitest                    | 5.x     | Test runner (compatible con Vite)                |
 | jsdom                     | 29.x    | Entorno DOM para tests de componentes            |
 | @testing-library/react    | 16.x    | Renderizado y queries de componentes             |
-| @testing-library/jest-dom | 6.x     | Matchers adicionales (`toBeInTheDocument`, etc.) |
-| @vitest/coverage-v8       | 4.x     | Cobertura de código (proveedor V8)               |
+| @testing-library/jest-dom | 7.x     | Matchers adicionales (`toBeInTheDocument`, etc.) |
+| @vitest/coverage-v8       | 5.x     | Cobertura de código (proveedor V8)               |
 
 Configurado en `vite.config.ts` (campo `test`):
 
@@ -18,11 +20,12 @@ test: {
   globals: true,
   setupFiles: ['./src/test/setup.ts'],
   css: false,
+  // .claude guarda worktrees de agentes: su copia de la suite no corre contra este checkout
   exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
 }
 ```
 
-`src/test/setup.ts` importa `@testing-library/jest-dom` para extender los matchers de Vitest.
+`src/test/setup.ts` importa `@testing-library/jest-dom/vitest` para extender los matchers de Vitest.
 
 ## Comandos
 
@@ -31,6 +34,13 @@ npm run test            # Corre todos los tests una vez (CI mode)
 npm run test:watch      # Modo watch — re-corre al guardar
 npm run test:coverage   # Genera reporte de cobertura en coverage/
 ```
+
+## Tamaño de la suite
+
+Al 2026-10-04: **133 archivos de test y 1545 tests** (`npm run test`). Viven todos en
+`src/test/`, junto a los ayudantes que no son tests (`setup.ts`, `fakeDexie.ts`, `liveQuery.ts`,
+`fakeSupplyServer.ts`, `xlsxFixture.ts`). Regenera el conteo con `npm run test`: la tabla de abajo
+lista los archivos por tema, no cada uno.
 
 ## Archivos de test
 
@@ -50,6 +60,16 @@ Los tests viven en `src/test/`:
 | `mobileNav.test.tsx`                            | Visibilidad de los ítems del menú inferior por plan, rol y tipo de operación, y cierre de sesión                                                               |
 | `sidebarNav.test.tsx`, `sidebarLogout.test.tsx` | Lo mismo para el menú lateral (desktop): gating, perfil y cierre de sesión                                                                                     |
 | `navParity.test.tsx`                            | Paridad: el lateral y el menú inferior ofrecen los mismos ítems y acciones para varios roles, planes y operaciones, y cada uno se oculta en el tamaño del otro |
+| `facilityGuard.test.ts`, `facilityMandatory.test.ts`                            | Sede obligatoria: `resolve()` de `useWriteFacility` (sede del registro, la del encabezado o la única activa) y el rechazo de cada hook de creación y de cada importe sin sede |
+| `facilityRequiredModal.test.tsx`                                                 | `FacilityRequiredModal`: "Primero crea una sede" y el selector cuando hay varias sedes                                                                          |
+| `onboardingGuide.test.tsx`                                                       | Guía del primer ingreso del Panel (solo admin): pasos derivados de los datos y "Ocultar guía" por usuario                                                       |
+| `importFile.test.ts`                                                             | `readImportFile()`: CSV o `.xlsx` por contenido, rechazo de `.xls` y `.xlsm`, topes de tamaño, filas y columnas, fechas `YYYY-MM-DD` (usa `xlsxFixture.ts`)      |
+| `offlineImports.test.ts`                                                         | Importaciones CSV y Excel sin conexión: cada fila es una creación pendiente                                                                                      |
+| `localEffects.test.ts`                                                           | Efectos entre módulos en Dexie (`local_effects`): descuento provisional de insumos al guardar un lote o una vacuna sin conexión, reversión y `sent`               |
+| `notificationPreferences.test.tsx`                                               | `/actividad/preferencias`: opt-in de WhatsApp, categorías y guardado encolado                                                                                    |
+| `adminRoute.test.tsx`, `operationRoute.test.tsx`, `routeGuardsSession.test.tsx`  | Guards `AdminRoute`, `OperationRoute` y la espera de sesión antes de decidir                                                                                     |
+| `csvExport.test.tsx`                                                             | El botón de exportar CSV: oculto en Semilla (`csvExport` de `useModuleAccess`) y por rol                                                                         |
+| `cultivosCsv.test.ts`, `cropView.test.ts`                                         | Importación CSV y vista de Cultivos, incluido el tipo Hortalizas (`HOR`)                                                                                         |
 | `apiCache.test.ts`                              | Lectura sin conexión desde la caché de la API, errores sin conexión, Cultivos offline                                                                          |
 | `subscriptionCancel.test.tsx`                   | Cancelación y reactivación de la suscripción                                                                                                                   |
 | `trial-ui.test.tsx`                             | UI del período de prueba (TrialBanner, guards)                                                                                                                 |
@@ -110,5 +130,6 @@ El reporte se genera en `coverage/` (excluido por `.gitignore`).
 ## Notas
 
 - No hay tests E2E configurados (Playwright/Cypress no están instalados).
+- Dexie se simula con `src/test/fakeDexie.ts` y `useLiveQuery` con `src/test/liveQuery.ts`: una tabla nueva de Dexie también va en `fakeDexie.ts`.
 - Los tests de componentes no requieren CSS — `css: false` en la config de Vitest.
 - `globals: true` habilita `describe`, `it`, `expect` sin importar explícitamente de vitest.

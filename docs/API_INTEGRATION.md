@@ -1,5 +1,7 @@
 # Integración con el API — TerraCore Frontend
 
+Última actualización: 2026-10-04
+
 ## Base URL
 
 ```
@@ -170,6 +172,74 @@ aquí a mano: son dos copias, no una fuente compartida.
 
 `otro` pertenece a las dos mitades a propósito, igual que en el backend: es el cajón de
 sastre y esconderlo de un lado dejaría lotes fuera de todo listado filtrado.
+
+## Sede obligatoria al crear
+
+Crear animales, cultivos, lotes de producción, insumos, herramientas, compras y pérdidas
+exige `facility`, también al importar filas y en el push de `/sync/`. Sin ella el backend
+responde `400` con `errors.facility` (código `facility_required`) y `detail` con el mismo
+texto; `/sync/` rechaza la entrada con `code: "facility_required"`. Las vacunas (heredan la
+sede del animal) y los proveedores (son de la empresa) quedan fuera.
+
+El cliente comprueba la misma regla antes de salir, también sin conexión
+(`lib/facilityGuard.ts`, `hooks/useWriteFacility.ts`): `resolve()` toma la sede del registro,
+si no la del encabezado, si no la única sede activa del tenant, y manda `facility` en el
+cuerpo. Con ninguna lanza `FacilityRequiredError` y abre `FacilityRequiredModal`, así que la
+petición ni se encola. Los registros anteriores sin sede se siguen editando sin mandarla; lo
+que el backend rechaza es quitarle la sede a uno que ya la tiene.
+
+## Importar desde CSV o Excel
+
+Todos los módulos importan con `POST .../import/` y el cuerpo `{"records": [...]}`. El
+archivo se lee en el navegador con `readImportFile()` (`src/lib/importFile.ts`): un CSV se
+lee como texto y un `.xlsx` se convierte, desde su primera hoja, al mismo texto CSV, así que
+cada módulo conserva su parser y sus reglas de fila. El tipo se decide por el contenido
+(solo `.xlsx`; `.xls` y `.xlsm` se rechazan) con topes de 5 MB, 50 MB descomprimido, 5000
+filas y 50 columnas; las fórmulas no se evalúan y las fechas salen como `YYYY-MM-DD`. Un
+modal que lee un archivo llama a `readImportFile`, no a `FileReader`.
+
+El backend también acepta el libro directamente (`multipart/form-data`, campo `file`), pero
+**este cliente no lo usa**: siempre envía `records`. Los encabezados que entiende ese camino
+son los campos de la API; los de las plantillas del cliente son los del propio parser CSV de
+cada módulo y pueden diferir (ver `docs/ROADMAP.md`).
+
+Cada fila lleva su `facility`: la de su columna "Sede" o, si no trae, la que usaría un alta
+manual (`useStampImportFacility()`: la activa o la única del tenant); el backend además admite `facility` en la raíz del cuerpo
+(`{"facility": "<uuid>", "records": [...]}`), que este cliente no necesita. Sin conexión cada
+fila se vuelve una creación pendiente (`lib/offlineImport.ts`).
+
+## Tipo de cultivo Hortalizas
+
+`/crops/` acepta `type: "hortalizas"` junto a `platano`, `cacao`, `maiz`, `cafe` y `otro`. En
+el cliente vive en `CROP_TYPES` (`src/features/cultivos/types.ts`: etiqueta "Hortalizas",
+prefijo de código `HOR`), de donde lo leen los selectores, el filtro, la guía del import CSV y
+el parser. Producción tiene su propia categoría "Hortalizas" (`produccionService.ts`).
+
+## Un administrador no modifica a otro
+
+`PATCH /auth/users/{id}/` rechaza con `403` cambiar el `role` o el `is_active` de otro
+administrador, y `DELETE` sobre él también. La interfaz lo evita antes: en Usuarios la fila de
+otro administrador solo ofrece "Restablecer contraseña" (`usuarios-page.tsx`, `isOtherAdmin`),
+y la propia solo "Editar mi perfil".
+
+## Preferencias de notificación (WhatsApp)
+
+`GET` y `PATCH /api/v1/notifications/preferences/` (cualquier rol, siempre las propias). La
+respuesta trae `whatsapp_available`, `whatsapp_enabled`, `whatsapp_categories`,
+`whatsapp_consent_at`, `whatsapp_active`, `phone_masked`, `phone_valid` y la lista
+`categories`; el `PATCH` acepta `whatsapp_enabled` y `whatsapp_categories`. Activar exige un
+teléfono válido `+<indicativo> <número>` en el perfil y es un opt-in explícito (apagado por
+defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesPage`
+(`/actividad/preferencias`) lo muestra. Guardar es una escritura encolada: la regla va en
+`RULES` de `lib/pendingActions.ts`, declarada antes de la de `notifications/<id>/`. El envío
+lo hace el backend; las notificaciones push del dispositivo (PWA) todavía no existen.
+
+## Exportación CSV
+
+El botón de exportar solo se pinta si `csvExport` de `useModuleAccess()` es `true`
+(Profesional y Enterprise); Semilla no exporta y no ve aviso de plan. `useRole().canExport`
+es solo el rol: un Colaborador (`readonly`) no puede pedirla. Los endpoints de
+`/api/v1/exports/` siguen exigiendo plan Profesional o Enterprise en el backend.
 
 ## Mapeo snake_case ↔ camelCase
 

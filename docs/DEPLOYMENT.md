@@ -1,5 +1,7 @@
 # Deployment Guide
 
+Last updated: 2026-10-04
+
 ## Hostinger VPS (staging and production)
 
 The app ships as a Docker image (`Dockerfile`, nginx serving `dist/`) and runs on
