@@ -18,6 +18,9 @@ vi.mock('@/lib/outbox', () => ({ addToOutbox: vi.fn() }))
 vi.mock('@/lib/db', () => ({
   db: {
     supplies: { put: vi.fn(), update: vi.fn(), get: vi.fn(), delete: vi.fn() },
+    // No provisional effects and nothing queued (`lib/localEffects.ts`).
+    local_effects: { toArray: async () => [], get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+    outbox: { toArray: async () => [] },
   },
 }))
 
