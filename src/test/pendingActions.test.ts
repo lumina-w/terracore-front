@@ -552,3 +552,31 @@ describe('backoffMs', () => {
     expect(backoffMs(50)).toBe(600_000)
   })
 })
+
+describe('notification preferences offline', () => {
+  it('queues the PATCH, merges it into the saved answer and is not read as a notification id', async () => {
+    const url = '/api/v1/notifications/preferences/'
+    await putCache(url, {
+      whatsapp_enabled: false,
+      whatsapp_categories: ['stock'],
+      phone_masked: '+57 ******4567',
+    })
+
+    const res = await queueOfflineWrite(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ whatsapp_enabled: true }),
+    })
+
+    expect(res.status).toBe(202)
+    expect(wasQueued(res)).toBe(true)
+    expect(await readCache(url)).toMatchObject({
+      whatsapp_enabled: true,
+      phone_masked: '+57 ******4567',
+      _pending: true,
+    })
+    const [action] = await fake.pending_actions.toArray()
+    expect(action).toMatchObject({ method: 'PATCH', url, module: 'Notificaciones' })
+    expect(action.label).toBe('Guardar tus preferencias de aviso')
+  })
+})

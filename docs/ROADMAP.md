@@ -18,6 +18,6 @@ The product-wide roadmap, with the full description of each item, lives in
   (Semilla has exactly one). After the first sign-in, guide the new admin through: complete the
   profile, add users, create the facility. Needs the matching validation in `terracore-back`.
 - **Add the Hortalizas crop type** (also in `terracore-back`).
-- **WhatsApp notifications.** Notifications are in-app only for now. A WhatsApp integration is
+- **WhatsApp notifications.** Preferences screen built (`/actividad/preferencias`); sending lives in `terracore-back` and waits for the Meta setup. Was: in-app only. A WhatsApp integration is
   planned (sending lives in `terracore-back`; preferences live here). Also verify enabling the
   device notifications of the installed PWA.

@@ -209,6 +209,43 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).
 
+### Efectos entre módulos (`lib/localEffects.ts`)
+
+Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
+(`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
+Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
+
+| Registro origen | Efecto en el servidor | Espejo local |
+| --- | --- | --- |
+| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo | resta provisional por insumo |
+| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` | resta provisional |
+| Registro de vacuna (borrado) | `_return_vaccine_stock`: devuelve lo descontado | suma provisional |
+
+Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote no mueven stock en el
+servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
+
+**El efecto es una capa encima de la fila, nunca se escribe en ella.** La tabla `local_effects`
+guarda el delta ligado al registro origen (`<modelo>:<id>:<operación>`) y lo que se muestra es
+`fila.quantity + deltas que cuentan` (`readLiveSupplies`, que leen `useInsumos`, `useProduccion` y
+`readSnapshot` de `localMetrics`; la fila sale marcada pendiente). La fila sigue con la cifra del
+servidor, así que cuando el registro sincroniza y el pull la reemplaza no hay nada que restar:
+
+- `pending`: cuenta solo mientras el registro origen tiene su entrada en el outbox. Si se cancela
+  (creado y borrado sin conexión), el servidor lo rechaza o el pull lo sobrescribe, la entrada
+  desaparece y el efecto deja de contar solo, que es la reversión; `purgeEffects` limpia la fila.
+- `sent`: el push fue aceptado, el servidor ya descontó pero la fila local aún no lo sabe. Sigue
+  contando hasta que un pull que empezó después trae el insumo (`settleSentEffects`), o una
+  respuesta del servidor con su stock (ajuste online). Si el insumo tiene un cambio propio sin
+  enviar, conserva el efecto hasta que su fila se reemplace.
+- Editar un lote cuya creación sigue en el outbox recalcula el efecto desde sus líneas nuevas
+  (`refreshCreationEffect`) y la pantalla no ajusta el stock a mano, que el servidor contaría dos
+  veces. Editar un lote ya sincronizado sigue ajustando por diferencia (el servidor no recalcula).
+- El ajuste manual (`queueStockAdjustment`) parte de lo que se ve, pero se escribe sobre la fila y
+  su `quantity_base` es el de la fila: los efectos nunca se cuelan en lo que se envía.
+- Un lote o una vacuna que no alcanza con el stock que muestra el dispositivo se guarda igual
+  (el dispositivo puede estar desactualizado) con un aviso; la decisión es del servidor y, si lo
+  rechaza, el descuento se revierte y el rechazo queda en la bandeja.
+
 ### Cola de acciones diferidas
 
 `fetchWithAuth` encola una escritura que no llegó al servidor si coincide con una regla de

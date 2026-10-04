@@ -14,6 +14,7 @@ import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
+import { readLiveSupplies } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
 import { useWriteFacility } from './useWriteFacility'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
@@ -24,7 +25,8 @@ export function useInsumos() {
   const { facilityId } = useActiveFacility()
   const resolveFacility = useWriteFacility()
 
-  const rawSupplies = useLiveQuery(() => db.supplies.filter((r) => !r.deleted_at).toArray(), [])
+  // With the provisional stock effects of records still waiting to sync on top.
+  const rawSupplies = useLiveQuery(() => readLiveSupplies(), [])
 
   const insumos = useMemo(
     () =>

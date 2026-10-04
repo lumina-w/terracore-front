@@ -1,6 +1,7 @@
 import { db, type OutboxEntry, type SyncModelKey, type SyncRejection } from './db'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
+import { markEffectSent, purgeEffects, settleSentEffects } from './localEffects'
 import { processPendingActions } from './pendingActions'
 import { nextPlanOf, PLAN_DISPLAY_NAME } from './plan'
 import { readStatusCache } from './statusCache'
@@ -297,6 +298,10 @@ export async function pullFromServer(
         >)
       : null
 
+  // Supplies whose server figure was written into their row by this pull: the
+  // provisional stock effects already sent for them are in it (`localEffects`).
+  const incorporated = new Set<string>()
+
   const walk = await walkSyncPages(fetch, lastSync, async (data, models) => {
     for (const model of models) {
       const records: SyncRecord[] = data[model] ?? []
@@ -335,6 +340,7 @@ export async function pullFromServer(
               await t.put({ ...record, _dirty: false, _synced_at: now })
               await removeFromOutbox(model, record.id)
             }
+            if (model === 'supplies') incorporated.add(record.id)
             counts[model]++
           }
           continue
@@ -342,9 +348,11 @@ export async function pullFromServer(
 
         if (!local) {
           await t.put({ ...record, _dirty: false, _synced_at: now })
+          if (model === 'supplies') incorporated.add(record.id)
           counts[model]++
         } else if (!local._dirty) {
           await t.put({ ...record, _dirty: false, _synced_at: now })
+          if (model === 'supplies') incorporated.add(record.id)
           counts[model]++
         } else {
           // Conflict: compare versions (last-write-wins)
@@ -354,6 +362,7 @@ export async function pullFromServer(
             // Server wins — overwrite local, remove from outbox
             await t.put({ ...record, _dirty: false, _synced_at: now })
             await removeFromOutbox(model, record.id)
+            if (model === 'supplies') incorporated.add(record.id)
             counts[model]++
           }
           // else client wins — keep local, will push later
@@ -361,6 +370,12 @@ export async function pullFromServer(
       }
     }
   })
+
+  // The server's stock now includes what the records it accepted consumed, so
+  // their provisional effects stop counting. A supply this device holds a change
+  // of keeps them until its own row is replaced (`settleSentEffects`).
+  await settleSentEffects(incorporated, now)
+  if (walk.complete) await settleSentEffects('clean', now)
 
   const reconciled = seen !== null && walk.complete
   const removed = reconciled ? await dropOutOfScope(seen, now) : 0
@@ -857,6 +872,10 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     if (entry.id === undefined || !accepted.has(entry.record_id)) continue
     pushed++
     const model = entry.model as SyncModel
+    // The server applied what the record moves in another module (a batch's
+    // consumption, a vaccine's discount): its provisional effect stays on
+    // screen until the pull brings the supply, instead of vanishing now.
+    await markEffectSent(model, entry.record_id, entry.operation)
     // It synced: an earlier refusal of this record no longer applies.
     await db.sync_rejections.delete(rejectionId(model, entry.record_id))
     const sentVersion = sent.get(entry.id)?.version
@@ -1002,6 +1021,8 @@ export async function syncAll(
       actions = await processPendingActions(sendAction)
     }
     const pullResult = await pullFromServer(fetch, { full: await fullPullDue() })
+    // A rejected or cancelled record already stopped counting; drop what is left of it.
+    await purgeEffects()
     return { success: true, ...pushResult, ...pullResult, ...(actions ? { actions } : {}) }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

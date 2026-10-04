@@ -1,4 +1,5 @@
 import { db } from './db'
+import { provisionalDeltas, withProvisionalStock } from './localEffects'
 import { todayInBogota } from './dates'
 import type {
   BackendLoteCost,
@@ -40,6 +41,7 @@ export interface LocalSnapshot {
 /** Live (not soft-deleted) rows of every table the metrics read. */
 export async function readSnapshot(): Promise<LocalSnapshot> {
   const live = (rows: Row[]) => rows.filter((r) => !r.deleted_at)
+  const deltas = await provisionalDeltas()
   const [animals, supplies, tools, batches, vaccines, purchases, losses] = await Promise.all([
     db.animals.toArray(),
     db.supplies.toArray(),
@@ -51,7 +53,8 @@ export async function readSnapshot(): Promise<LocalSnapshot> {
   ])
   return {
     animals: live(animals as Row[]),
-    supplies: live(supplies as Row[]),
+    // Stock as the user sees it, with what is still waiting to sync on top.
+    supplies: withProvisionalStock(live(supplies as Row[]), deltas),
     tools: live(tools as Row[]),
     batches: live(batches as Row[]),
     vaccines: live(vaccines as Row[]),

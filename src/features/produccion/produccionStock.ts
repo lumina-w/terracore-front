@@ -66,9 +66,18 @@ export function supplyDeltas(
 export function createdBatchMessage(row: LoteProd, result: CreateLoteResult): string {
   if (result.offline) {
     const linked = row.suppliesUsed.some((s) => s.supply_id)
-    return linked
-      ? 'Lote guardado sin conexión. Los insumos se descontarán del stock cuando vuelva la conexión y el lote se sincronice. No necesitas ajustar Insumos a mano.'
-      : 'Lote guardado sin conexión. Se enviará al reconectar.'
+    if (!linked) return 'Lote guardado sin conexión. Se enviará al reconectar.'
+    // The discount is already shown in Insumos on this device; the server
+    // applies the real one when the batch syncs, and its figure replaces this.
+    const base =
+      'Lote guardado sin conexión. El stock de los insumos ya se descontó en este dispositivo y se confirmará al reconectar. No necesitas ajustar Insumos a mano.'
+    const short = result.shortages ?? []
+    if (short.length === 0) return base
+    const parts = short.map(
+      (s) =>
+        `${s.name} (hay ${s.available.toLocaleString('es-CO')}, pides ${s.requested.toLocaleString('es-CO')})`,
+    )
+    return `${base} Aviso: según lo que hay aquí no alcanza ${parts.join(', ')}; si el servidor lo rechaza por falta de stock, el descuento se revierte y lo verás en los cambios rechazados.`
   }
   const code = result.batchCode ? `Lote ${result.batchCode} creado` : 'Lote creado'
   if (result.discounts.length === 0) return code

@@ -52,6 +52,12 @@ vi.mock('@/lib/db', () => {
       supplies: table('supplies'),
       production_batches: table('batches'),
       crops: table('crops'),
+      // No provisional effects and nothing queued (`lib/localEffects.ts`).
+      local_effects: { toArray: async () => [], get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      outbox: {
+        toArray: async () => [],
+        where: () => ({ equals: () => ({ and: () => ({ first: async () => undefined }) }) }),
+      },
     },
   }
 })
@@ -188,7 +194,7 @@ describe('create', () => {
     const { result } = renderHook(() => useProduccion())
 
     const out = await result.current.create({ ...LOTE, _uuid: '', id: '' })
-    expect(out).toEqual({ batchCode: '', offline: true, discounts: [] })
+    expect(out).toEqual({ batchCode: '', offline: true, discounts: [], shortages: [] })
     expect(fetchWithAuth).not.toHaveBeenCalled()
     const payload = vi.mocked(addToOutbox).mock.calls[0][3] as Record<string, unknown>
     expect(payload).not.toHaveProperty('batch_code')

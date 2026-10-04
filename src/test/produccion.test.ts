@@ -386,9 +386,10 @@ describe('createdBatchMessage', () => {
     )
   })
 
-  it('says the supplies are discounted on sync and asks for no manual adjustment', () => {
+  it('says the supplies are already discounted here and asks for no manual adjustment', () => {
     const msg = createdBatchMessage(LOTE, { batchCode: '', offline: true, discounts: [] })
-    expect(msg).toContain('se descontarán del stock cuando vuelva la conexión')
+    expect(msg).toContain('ya se descontó en este dispositivo')
+    expect(msg).toContain('se confirmará al reconectar')
     expect(msg).toContain('No necesitas ajustar Insumos a mano')
     expect(msg).not.toMatch(/ajústalo/i)
   })

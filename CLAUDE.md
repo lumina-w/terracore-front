@@ -323,6 +323,21 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
   demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
 
+**Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
+when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
+offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
+discounts `supply_used` by `quantity_used` and deleting it gives it back. The effect is an overlay,
+never written into the supply row: shown stock = `row.quantity` + the effects that count
+(`readLiveSupplies`, used by `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect
+counts only while its source record has its outbox entry, so a cancelled, rejected or overwritten
+record reverts by itself; a `sent` one (push accepted) counts until a pull brings the supply
+(`settleSentEffects`), so it is never applied twice and the server's figure rules. A new write that
+creates or deletes a record with a server-side stock effect must call `setEffect`; reading supplies
+for display goes through `readLiveSupplies`/`withProvisionalStock`, never `db.supplies` directly.
+Editing a batch whose creation is still queued recomputes the effect (`refreshCreationEffect`) and
+the page must not also adjust the stock by hand. Purchases, losses, animals and crops move no stock
+on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
 access, operation type, profile and company, password, cancel the plan, referral
@@ -341,6 +356,14 @@ a synced model's REST route (its outbox handles it) nor a payment.
 
 `DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
 `useDataSynced(refetch)` so screens reload without a page reload.
+
+**Notification preferences** (`/actividad/preferencias`, `NotificationPreferencesPage`,
+`useNotificationPreferences`): the WhatsApp opt-in and its categories, served by
+`/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
+backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
+(`RULES` in `pendingActions.ts`, declared before the `notifications/<id>/` rule, which would
+otherwise read "preferences" as an id). Device (push) notifications of the installed PWA do not
+exist yet: the service worker is the generated Workbox one, with no `push` handler.
 
 **Saved reads** (`lib/apiCache.ts`, Dexie table `api_cache`): what the REST screens read
 (Usuarios, accesos por sede, Suscripción, notificaciones, movimientos). `fetchWithAuth`
