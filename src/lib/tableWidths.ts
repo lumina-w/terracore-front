@@ -29,7 +29,7 @@ const LONG =
   /(notas?|observ|descripcion|detalle|concepto|motivo|causa|vinculado|resultado|direccion)/
 const DATE = /(fecha|nacimiento|siembra|vencimiento|ingreso|aplicada|proxima|date|creado)/
 const NUMBER =
-  /(cantidad|peso|precio|costo|total|valor|monto|horas|hectareas|stock|margen|ingreso|items|dosis|saldo)/
+  /(cantidad|anterior|nuevo|peso|precio|costo|total|valor|monto|horas|hectareas|stock|margen|ingreso|items|dosis|saldo)/
 const NAME =
   /(nombre|producto|proveedor|responsable|insumo|usuario|correo|email|veterinario|animal|vacuna|cultivo|herramienta|contacto|sede|ubicacion|raza|registro|cargo|rol|telefono)/
 

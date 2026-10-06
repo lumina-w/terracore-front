@@ -2167,10 +2167,20 @@ function MovimientosTab() {
                       filterValue={colFilters['cantidad'] ?? null}
                       numeric
                     />
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Anterior'),
+                      )}
+                    >
                       Anterior
                     </th>
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Nuevo'),
+                      )}
+                    >
                       Nuevo
                     </th>
                     <ThSortable
@@ -2196,10 +2206,20 @@ function MovimientosTab() {
                       filterKind="daterange"
                       filterValue={colFilters['fecha'] ?? null}
                     />
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Nota'),
+                      )}
+                    >
                       Nota
                     </th>
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-center text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-center text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Acciones'),
+                      )}
+                    >
                       Acciones
                     </th>
                   </tr>
@@ -3378,7 +3398,7 @@ function InsumosContent() {
                         await refetch()
                         setModal(null)
                         showToast(
-                          `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${cantidad} ${unidad} en ${nombre}`,
+                          `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${fmtQty(cantidad)} ${unidad} en ${nombre}`,
                         )
                       } catch (e) {
                         showToast(

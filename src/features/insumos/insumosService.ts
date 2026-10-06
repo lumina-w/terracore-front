@@ -184,6 +184,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     userEmail: m.user_name ?? null,
     userName: formatDisplayName(m.user_name),
     userFullName: m.user_full_name ? formatDisplayName(m.user_full_name) : null,
+    unitCost: m.unit_cost != null && m.unit_cost !== '' ? Number(m.unit_cost) : null,
     createdAt: m.created_at,
   }
 }

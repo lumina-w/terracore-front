@@ -1,4 +1,5 @@
 import { syncAfterImport } from '@/lib/afterImport'
+import { fmtQty } from '@/lib/quantity'
 import { QTY_DECIMALS, quantityFromClean } from '@/lib/quantity'
 import {
   NEXT_DOSE_LABEL,
@@ -2280,7 +2281,7 @@ function VacunaForm({
               ? vacunaInsumos.map((i) => ({
                   value: i.nombre,
                   label: i.nombre,
-                  sub: `${i.cantidad} ${i.unidad}`,
+                  sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
                 }))
               : VACUNAS.map((v) => ({ value: v, label: v })),
           )
@@ -2350,11 +2351,11 @@ function VacunaForm({
                   {stockExceeded ? (
                     <span className="inline-flex items-center gap-1">
                       <Icon name="alert-triangle" size={12} />
-                      Dosis supera stock disponible ({matchedVacInsumo.cantidad}{' '}
+                      Dosis supera stock disponible ({fmtQty(matchedVacInsumo.cantidad)}{' '}
                       {matchedVacInsumo.unidad})
                     </span>
                   ) : (
-                    `Stock disponible: ${matchedVacInsumo.cantidad} ${matchedVacInsumo.unidad}`
+                    `Stock disponible: ${fmtQty(matchedVacInsumo.cantidad)} ${matchedVacInsumo.unidad}`
                   )}
                 </p>
               )}
@@ -2457,7 +2458,7 @@ function VacunaForm({
                   supplyInsumos.map((i) => ({
                     value: i._uuid,
                     label: i.nombre,
-                    sub: `${i.cantidad} ${i.unidad}`,
+                    sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
                   })),
                 ),
               ]}

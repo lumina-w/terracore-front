@@ -101,6 +101,8 @@ const toDraft = (c: Crop): CropDraft => ({
   variety: c.variety,
   area_hectares: c.area_hectares,
   planting_date: c.planting_date,
+  planting_cost: c.planting_cost,
+  maintenance_cost: c.maintenance_cost,
   status: c.status,
   facility: c.facility,
   note: c.note,
@@ -116,6 +118,8 @@ type FormDraft = {
   variety: string
   area_hectares: string
   planting_date: string
+  planting_cost: string
+  maintenance_cost: string
   status: CropStatus
   note: string
   facility: string
@@ -142,13 +146,20 @@ function CropForm({
 }: CropFormProps) {
   const [d, setD] = useState<FormDraft>(() =>
     initial
-      ? { ...initial, facility: initial.facility ?? '' }
+      ? {
+          ...initial,
+          planting_cost: initial.planting_cost ?? '',
+          maintenance_cost: initial.maintenance_cost ?? '',
+          facility: initial.facility ?? '',
+        }
       : {
           code: nextCropCode(CROP_TYPE_PREFIX.platano, existingCrops),
           type: 'platano',
           variety: '',
           area_hectares: '',
           planting_date: '',
+          planting_cost: '',
+          maintenance_cost: '',
           status: 'activo',
           note: '',
           facility: '',
@@ -173,7 +184,10 @@ function CropForm({
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
     d.status &&
-    !isMissing(d.variety, initialRef.current.variety, !!initial)
+    !isMissing(d.variety, initialRef.current.variety, !!initial) &&
+    // 0 is a valid cost: only an empty field is missing.
+    !isMissing(d.planting_cost, initialRef.current.planting_cost, !!initial) &&
+    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial)
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
@@ -206,6 +220,8 @@ function CropForm({
         variety: d.variety.trim(),
         area_hectares: d.area_hectares.replace(/\.$/, ''),
         planting_date: d.planting_date,
+        planting_cost: d.planting_cost.replace(/\.$/, ''),
+        maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
         status: d.status,
         facility: d.facility || null,
         note: d.note,
@@ -312,6 +328,36 @@ function CropForm({
             onChange={(v) => set('planting_date', v)}
             max={TODAY}
           />,
+          true,
+        )}
+        {field(
+          'crop-planting-cost',
+          'Costo de siembra (COP)',
+          <>
+            <NumberInput
+              id="crop-planting-cost"
+              className={INPUT_MOBILE}
+              placeholder="0"
+              value={d.planting_cost}
+              onValueChange={(v) => set('planting_cost', v)}
+            />
+            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
+          </>,
+          true,
+        )}
+        {field(
+          'crop-maintenance-cost',
+          'Costo de ciclo o mantenimiento (COP)',
+          <>
+            <NumberInput
+              id="crop-maintenance-cost"
+              className={INPUT_MOBILE}
+              placeholder="0"
+              value={d.maintenance_cost}
+              onValueChange={(v) => set('maintenance_cost', v)}
+            />
+            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
+          </>,
           true,
         )}
         {initial && facilities.length > 0 && (

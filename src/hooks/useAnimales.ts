@@ -1,7 +1,13 @@
 import { useMemo, useState, useCallback, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Animal, BackendAnimal } from '@/features/animales/types'
-import { fromBackend, toBackend } from '@/features/animales/animalesService'
+import {
+  exitPayload,
+  fromBackend,
+  revertExitPayload,
+  toBackend,
+  type ExitInput,
+} from '@/features/animales/animalesService'
 import { fetchWithAuth } from '@/services/auth'
 import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
@@ -102,6 +108,11 @@ export function applyAnimalFilters(
     filtered = filtered.filter((a) => String(a.created_at ?? '').slice(0, 7) === createdMonth)
   }
 
+  // `?exited=true|false` of the REST list: animals given de baja, or the active ones.
+  const exited = params.get('exited')
+  if (exited === 'true') filtered = filtered.filter((a) => a.exit_reason != null)
+  else if (exited === 'false') filtered = filtered.filter((a) => a.exit_reason == null)
+
   if (params.get('exclude_dead') === 'true') {
     filtered = filtered.filter((a) => String(a.health_status ?? '') !== 'fallecido')
   }
@@ -198,6 +209,29 @@ export function useAnimales() {
     })
   }
 
+  /** PATCH with a partial payload through the same online/offline path as an edit. */
+  const patch = async (uuid: string, fields: Record<string, unknown>) => {
+    await offlineMutation({
+      model: 'animals',
+      operation: 'update',
+      record_id: uuid,
+      payload: { ...fields, id: uuid },
+      apiCall: () =>
+        fetchWithAuth(`/api/v1/animals/${uuid}/`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(fields),
+        }),
+      isOnline,
+    })
+  }
+
+  /** Dar de baja: reason, sale value and date go together. Never a delete. */
+  const registerExit = (uuid: string, exit: ExitInput) => patch(uuid, exitPayload(exit))
+
+  /** Revertir baja: clears the three exit fields. */
+  const revertExit = (uuid: string) => patch(uuid, revertExitPayload())
+
   const remove = async (uuid: string) => {
     await offlineMutation({
       model: 'animals',
@@ -236,5 +270,18 @@ export function useAnimales() {
     return undefined
   }
 
-  return { animals, total, loading, error, load, refetch, create, update, remove, bulkDelete }
+  return {
+    animals,
+    total,
+    loading,
+    error,
+    load,
+    refetch,
+    create,
+    update,
+    registerExit,
+    revertExit,
+    remove,
+    bulkDelete,
+  }
 }

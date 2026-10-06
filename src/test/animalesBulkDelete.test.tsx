@@ -133,6 +133,8 @@ beforeEach(() => {
     refetch: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    registerExit: vi.fn(),
+    revertExit: vi.fn(),
     remove: vi.fn(),
     bulkDelete,
   })

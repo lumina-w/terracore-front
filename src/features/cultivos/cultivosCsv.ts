@@ -1,6 +1,7 @@
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
+import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
@@ -19,16 +20,25 @@ export const CSV_HEADERS = [
   'Variedad',
   'Hectareas',
   'Siembra',
+  'CostoSiembra',
+  'CostoMantenimiento',
   'Estado',
   'Notas',
 ] as const
 
-export const CSV_REQUIRED_HEADERS = ['Codigo', 'Tipo', 'Hectareas', 'Siembra'] as const
+export const CSV_REQUIRED_HEADERS = [
+  'Codigo',
+  'Tipo',
+  'Hectareas',
+  'Siembra',
+  'CostoSiembra',
+  'CostoMantenimiento',
+] as const
 
 export const CSV_TEMPLATE =
   [...CSV_HEADERS, 'Sede'].join(',') +
-  '\nPLA-001,Plátano,Hartón,2.50,2026-01-15,Activo,Lote de la ladera norte,' +
-  '\nCAC-001,Cacao,CCN-51,1.75,2025-11-02,Activo,,'
+  '\nPLA-001,Plátano,Hartón,2.50,2026-01-15,450000,120000,Activo,Lote de la ladera norte,' +
+  '\nCAC-001,Cacao,CCN-51,1.75,2025-11-02,0,0,Activo,,'
 
 export const CROP_CSV_SPECS: {
   col: string
@@ -79,6 +89,22 @@ export const CROP_CSV_SPECS: {
     note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato. No puede ser futura',
   },
   {
+    col: 'CostoSiembra',
+    required: true,
+    kind: 'exact',
+    desc: 'Costo de la siembra en COP',
+    ex: '450000',
+    note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
+  },
+  {
+    col: 'CostoMantenimiento',
+    required: true,
+    kind: 'exact',
+    desc: 'Costo del ciclo o mantenimiento en COP',
+    ex: '120000',
+    note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
+  },
+  {
     col: 'Estado',
     required: false,
     kind: 'exact',
@@ -116,6 +142,8 @@ const HEADER_ALIASES: Record<string, string[]> = {
   variety: ['variedad', 'variety'],
   area: ['hectareas', 'areahectares', 'area'],
   date: ['siembra', 'fechasiembra', 'plantingdate'],
+  plantingCost: ['costosiembra', 'plantingcost'],
+  maintenanceCost: ['costomantenimiento', 'costociclo', 'maintenancecost'],
   status: ['estado', 'status'],
   note: ['notas', 'nota', 'note'],
   facility: ['sede', 'facility'],
@@ -160,6 +188,8 @@ export function parseCropsCsv(
     variety: col('variety'),
     area: col('area'),
     date: col('date'),
+    plantingCost: col('plantingCost'),
+    maintenanceCost: col('maintenanceCost'),
     status: col('status'),
     note: col('note'),
     facility: col('facility'),
@@ -170,6 +200,8 @@ export function parseCropsCsv(
   if (idx.type < 0) errors.push("Falta columna 'Tipo'.")
   if (idx.area < 0) errors.push("Falta columna 'Hectareas'.")
   if (idx.date < 0) errors.push("Falta columna 'Siembra'.")
+  if (idx.plantingCost < 0) errors.push("Falta columna 'CostoSiembra'.")
+  if (idx.maintenanceCost < 0) errors.push("Falta columna 'CostoMantenimiento'.")
   if (errors.length > 0) return { rows: [], errors }
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -183,6 +215,8 @@ export function parseCropsCsv(
     const variety = cell(r, idx.variety)
     const area = cell(r, idx.area)
     const date = cell(r, idx.date)
+    const rawPlantingCost = cell(r, idx.plantingCost)
+    const rawMaintenanceCost = cell(r, idx.maintenanceCost)
     const rawStatus = cell(r, idx.status)
     const note = cell(r, idx.note)
     const sede = cell(r, idx.facility)
@@ -212,6 +246,22 @@ export function parseCropsCsv(
     if (!date) problems.push('Columna Siembra: vacío (requerido)')
     else if (!isRealDate(date)) problems.push(`Columna Siembra: "${date}" debe ser YYYY-MM-DD`)
     else if (date > today) problems.push('Columna Siembra: no puede ser una fecha futura')
+    const moneyProblem = (col: string, raw: string): number | null => {
+      if (!raw) {
+        problems.push(`Columna ${col}: vacío (requerido). Escribe 0 si no tuvo costo`)
+        return null
+      }
+      const n = parseDecimalInput(raw)
+      if (n === null || n < 0 || n > DECIMAL_LIMITS.money) {
+        problems.push(
+          `Columna ${col}: "${raw}" debe ser un número mayor o igual a 0, con hasta 2 decimales`,
+        )
+        return null
+      }
+      return n
+    }
+    const plantingCost = moneyProblem('CostoSiembra', rawPlantingCost)
+    const maintenanceCost = moneyProblem('CostoMantenimiento', rawMaintenanceCost)
     if (rawStatus && !isCropStatus(status))
       problems.push(
         `Columna Estado: "${rawStatus}" no reconocido, esperado: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}`,
@@ -232,6 +282,8 @@ export function parseCropsCsv(
         variety,
         area,
         date,
+        rawPlantingCost,
+        rawMaintenanceCost,
         isCropStatus(status) ? CROP_STATUS_LABEL[status] : rawStatus,
         note,
       ],
@@ -242,6 +294,8 @@ export function parseCropsCsv(
             variety,
             area_hectares: area,
             planting_date: date,
+            planting_cost: String(plantingCost),
+            maintenance_cost: String(maintenanceCost),
             status: status as CropDraft['status'],
             facility,
             note,
@@ -264,6 +318,8 @@ export function cropsToCsv(rows: Crop[]): string {
         r.variety,
         r.area_hectares,
         r.planting_date,
+        r.planting_cost ?? '',
+        r.maintenance_cost ?? '',
         CROP_STATUS_LABEL[r.status],
         r.note,
       ]

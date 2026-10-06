@@ -45,6 +45,10 @@ export interface Crop {
   variety: string
   area_hectares: string
   planting_date: string
+  /** Cost of sowing, COP, decimal text. Required on create (0 is valid); null on old crops. */
+  planting_cost?: string | null
+  /** Cost of the cycle (maintenance), COP, decimal text. Same rules as `planting_cost`. */
+  maintenance_cost?: string | null
   status: CropStatus
   facility: string | null
   note: string

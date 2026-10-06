@@ -1,5 +1,12 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
+import {
+  fmtQty as fmtQuantity,
+  roundQty,
+  QTY_DECIMALS,
+  QTY_INPUT_HINT,
+  QTY_MAX,
+  quantityFromClean,
+} from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import { isMissing } from '@/lib/requiredFields'
 import { TextAction } from '@/components/ui/text-action'
@@ -2467,7 +2474,7 @@ function ImportProdModal({
                       </td>
                       <td className="px-2.5 py-1.5">{r.fecha}</td>
                       <td className="px-2.5 py-1.5">{r.producto}</td>
-                      <td className="px-2.5 py-1.5">{r.cantidad}</td>
+                      <td className="px-2.5 py-1.5">{fmtQuantity(r.cantidad)}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{formatSupplies(r.suppliesUsed)}</td>
                       <td className="px-2.5 py-1.5">

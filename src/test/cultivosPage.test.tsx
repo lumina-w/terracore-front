@@ -315,6 +315,11 @@ describe('Cultivos new crop form', () => {
     await user.click(screen.getByText('DD/MM/AAAA'))
     const calendar = within(document.querySelector('[data-dp-drop]') as HTMLElement)
     await user.click(calendar.getByRole('button', { name: '1' }))
+    // Both costs are required, and 0 is a value.
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Costo de siembra/, { selector: 'input' }), '0')
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Costo de ciclo/, { selector: 'input' }), '1500')
     expect(save).toBeEnabled()
 
     await user.click(save)
@@ -325,6 +330,8 @@ describe('Cultivos new crop form', () => {
         variety: 'Criollo',
         area_hectares: '3.5',
         planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+        planting_cost: '0',
+        maintenance_cost: '1500',
         status: 'activo',
         facility: null,
         note: '',
@@ -384,10 +391,10 @@ describe('Cultivos bulk delete', () => {
 
 describe('Cultivos CSV import', () => {
   const FILE =
-    'Codigo,Tipo,Variedad,Hectareas,Siembra,Estado\n' +
-    'MAI-001,Maíz,Amarillo,4,2026-02-01,Activo\n' +
-    'PLA-001,platano,,1,2026-02-01,\n' +
-    'CAF-001,café,,x,2026-02-01,'
+    'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado\n' +
+    'MAI-001,Maíz,Amarillo,4,2026-02-01,0,0,Activo\n' +
+    'PLA-001,platano,,1,2026-02-01,100,0,\n' +
+    'CAF-001,café,,x,2026-02-01,0,0,'
 
   async function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
@@ -458,9 +465,9 @@ describe('Cultivos CSV import', () => {
     const input = await screen.findByTestId('csv-file-input')
     expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
     const xlsx = buildXlsx([
-      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra'],
-      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }],
-      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }],
+      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra', 'CostoSiembra', 'CostoMantenimiento'],
+      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }, 0, 0],
+      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }, 0, 0],
     ])
     await user.upload(
       input,

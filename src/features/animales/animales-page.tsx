@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
@@ -25,7 +26,13 @@ import { HealthBadge } from '@/components/animals/HealthBadge'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
-import type { Animal } from '@/features/animales/types'
+import {
+  EXIT_REASON_LABEL,
+  isExited,
+  type Animal,
+  type ExitReason,
+} from '@/features/animales/types'
+import type { ExitInput } from '@/features/animales/animalesService'
 import {
   importAnimales,
   patchAnimalNote,
@@ -74,6 +81,8 @@ type ModalState =
   | { kind: 'import' }
   | { kind: 'detail'; row: Animal }
   | { kind: 'bulk-delete' }
+  | { kind: 'exit'; row: Animal }
+  | { kind: 'revert'; row: Animal }
 
 const TODAY = todayInBogota()
 const TIPOS = ['Bovino', 'Porcino', 'Ovino', 'Caprino', 'Equino', 'Avícola', 'Otro']
@@ -155,6 +164,7 @@ const CSV_COLS = [
   'Salud',
   'Ubicacion',
   'Precio_adq',
+  'Fecha_adq',
   'Notas',
 ]
 
@@ -193,9 +203,12 @@ function buildQueryString(
   sortKey: string | null,
   sortDir: 'asc' | 'desc',
   newMonthFilter: boolean,
+  showExited = false,
 ): string {
   const p = new URLSearchParams()
   p.set('page_size', '500')
+  // The list is the active herd unless "Dados de baja" is on.
+  p.set('exited', showExited ? 'true' : 'false')
 
   const searchTerms: string[] = []
   if (search.trim()) searchTerms.push(search.trim())
@@ -267,6 +280,7 @@ function toCSV(rows: Animal[]) {
         r.salud,
         r.ubicacion,
         r.purchase_price ?? '',
+        r.acquired_at ?? '',
         r.note ?? '',
       ]
         .map(csvEscape)
@@ -650,11 +664,13 @@ function DatePickerInput({
   value,
   onChange,
   max,
+  min,
   id,
 }: {
   value: string
   onChange: (v: string) => void
   max?: string
+  min?: string
   id?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -663,6 +679,7 @@ function DatePickerInput({
   const parsed = value ? new Date(value + 'T12:00:00') : null
   const today = new Date()
   const maxDate = max ? new Date(max + 'T12:00:00') : null
+  const minDate = min ? new Date(min + 'T12:00:00') : null
   const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
 
@@ -713,7 +730,9 @@ function DatePickerInput({
     parsed?.getDate() === day
   const isToday = (day: number) =>
     today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
+  const isDisabled = (day: number) =>
+    (!!maxDate && new Date(viewYear, viewMonth, day) > maxDate) ||
+    (!!minDate && new Date(viewYear, viewMonth, day + 1) <= minDate)
 
   const display = parsed
     ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
@@ -1081,6 +1100,7 @@ type AnimalDraft = {
   salud: string
   ubicacion: string
   purchase_price: string
+  acquired_at: string
   note: string
   facility: string
 }
@@ -1120,6 +1140,7 @@ function AnimalForm({
           ...initial,
           peso: String(initial.peso),
           purchase_price: String(initial.purchase_price ?? ''),
+          acquired_at: initial.acquired_at ?? '',
           note: initial.note ?? '',
           facility: initial.facility ?? '',
         }
@@ -1133,6 +1154,7 @@ function AnimalForm({
           salud: 'Saludable',
           ubicacion: '',
           purchase_price: '',
+          acquired_at: '',
           note: '',
           facility: onlyFacility?.id ?? '',
         },
@@ -1158,9 +1180,17 @@ function AnimalForm({
     d.peso !== '' &&
     d.salud &&
     d.ubicacion &&
-    d.purchase_price !== ''
+    d.purchase_price !== '' &&
+    // Required on create; an old animal saved without it stays editable.
+    !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial)
   )
-  const valid = requiredFilled && (initial ? isDirty : true)
+  const acquiredError =
+    d.acquired_at && d.acquired_at > TODAY
+      ? 'La fecha de adquisición no puede ser futura.'
+      : d.acquired_at && d.nacimiento && d.acquired_at < d.nacimiento
+        ? 'No puede ser anterior a la fecha de nacimiento.'
+        : null
+  const valid = requiredFilled && !acquiredError && (initial ? isDirty : true)
 
   const field = (id: string, lbl: string, children: React.ReactNode, required = false) => (
     <div className="flex flex-col gap-1.5">
@@ -1212,6 +1242,7 @@ function AnimalForm({
                 peso: Number(d.peso) || 0,
                 salud: d.salud as Animal['salud'],
                 purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
+                acquired_at: d.acquired_at || null,
                 facility: d.facility || null,
               })
             }
@@ -1352,6 +1383,21 @@ function AnimalForm({
             value={d.purchase_price}
             onValueChange={(v) => set('purchase_price', v)}
           />,
+          true,
+        )}
+        {field(
+          'animal-adquisicion',
+          'Fecha de adquisición',
+          <>
+            <DatePickerInput
+              id="animal-adquisicion"
+              value={d.acquired_at}
+              onChange={(v) => set('acquired_at', v)}
+              max={TODAY}
+              min={d.nacimiento || undefined}
+            />
+            {acquiredError && <span className="text-xs text-destructive">{acquiredError}</span>}
+          </>,
           true,
         )}
         {facilityLocked &&
@@ -1553,6 +1599,7 @@ function ImportCSVModal({
       const cSal = idx('salud'),
         cUbi = idx('ubicacion'),
         cPriceAdq = idx('precio_adq'),
+        cAdq = idx('fecha_adq'),
         cNotas = idx('notas'),
         cSede = idx('sede')
       const errors: string[] = []
@@ -1565,6 +1612,7 @@ function ImportCSVModal({
       if (cSal < 0) errors.push("Falta columna 'Salud'.")
       if (cUbi < 0) errors.push("Falta columna 'Ubicacion'.")
       if (cPriceAdq < 0) errors.push("Falta columna 'Precio_adq'.")
+      if (cAdq < 0) errors.push("Falta columna 'Fecha_adq'.")
       const normalize = (s: string) => s.replace(/_/g, ' ').trim()
       const seen: Set<string> = new Set(existingIds)
       const valid: Animal[] = []
@@ -1577,6 +1625,7 @@ function ImportCSVModal({
         const ubicacion = normalize(cUbi >= 0 ? r[cUbi] || '' : '')
         const priceRaw = cPriceAdq >= 0 ? String(r[cPriceAdq] || '').trim() : ''
         const purchase_price = parsePrecioAdqCSV(priceRaw)
+        const acquired_at = cAdq >= 0 ? (r[cAdq] || '').trim() : ''
         const raza = cRaz >= 0 ? (r[cRaz] || '').trim() : ''
         const nacimiento = cNac >= 0 ? (r[cNac] || '').trim() : ''
         const rawPeso = cPes >= 0 ? String(r[cPes] || '').trim() : ''
@@ -1597,6 +1646,7 @@ function ImportCSVModal({
           // active facility, same as a manual create.
           facility: sedeRaw ? (facilityId ?? undefined) : undefined,
           purchase_price,
+          acquired_at,
           note: cNotas >= 0 ? (r[cNotas] || '').trim() || null : null,
         }
         const rowErrors: string[] = []
@@ -1616,6 +1666,13 @@ function ImportCSVModal({
         if (priceRaw === '') rowErrors.push('Columna Precio_adq: vacío — requerido')
         else if (purchase_price === null)
           rowErrors.push(`Columna Precio_adq: "${priceRaw}" no es un número válido`)
+        if (!acquired_at) rowErrors.push('Columna Fecha_adq: vacío — requerido')
+        else if (!/^\d{4}-\d{2}-\d{2}$/.test(acquired_at))
+          rowErrors.push(`Columna Fecha_adq: "${acquired_at}" debe ser YYYY-MM-DD`)
+        else if (acquired_at > TODAY)
+          rowErrors.push('Columna Fecha_adq: no puede ser una fecha futura')
+        else if (nacimiento && acquired_at < nacimiento)
+          rowErrors.push('Columna Fecha_adq: no puede ser anterior al nacimiento')
         if (sedeRaw && facilityId === null)
           rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (id) {
@@ -1654,8 +1711,8 @@ function ImportCSVModal({
   const template =
     CSV_COLS.join(',') +
     ',Sede' +
-    '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,Buena producción de leche,' +
-    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,,'
+    '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,2024-04-01,Buena producción de leche,' +
+    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,2023-09-01,,'
 
   const pager = (filteredCount: number) => {
     const totalPages = Math.max(1, Math.ceil(filteredCount / IMPORT_PAGE_SIZE))
@@ -1900,6 +1957,13 @@ function ImportCSVModal({
                     note: 'Número entero — sin puntos, comas, decimales ni $',
                   },
                   {
+                    col: 'Fecha_adq',
+                    kind: 'exact' as const,
+                    desc: 'Fecha en que el animal entró al hato',
+                    ex: '2024-04-01',
+                    note: 'YYYY-MM-DD. No puede ser futura ni anterior al nacimiento',
+                  },
+                  {
                     col: 'Notas',
                     kind: 'free' as const,
                     desc: 'Observaciones sobre el animal',
@@ -2119,6 +2183,7 @@ function ImportCSVModal({
                               <td className="px-2.5 py-1.5 tabular-nums">
                                 {r.purchase_price ?? '—'}
                               </td>
+                              <td className="px-2.5 py-1.5 tabular-nums">{r.acquired_at || '—'}</td>
                               <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
                             </tr>
                           ))}
@@ -2218,11 +2283,137 @@ function ImportCSVModal({
 }
 
 // ── AnimalCard — mobile view ───────────────────────────────────────────────
+// ── ExitAnimalModal ────────────────────────────────────────────────────────
+const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
+
+/**
+ * "Dar de baja": the animal leaves the herd without being deleted, so its sale
+ * stays in the P&L and its history stays. Reason, value and date travel together.
+ */
+function ExitAnimalModal({
+  animal,
+  onCancel,
+  onConfirm,
+}: {
+  animal: Animal
+  onCancel: () => void
+  onConfirm: (exit: ExitInput) => Promise<void>
+}) {
+  const [reason, setReason] = useState<ExitReason>('venta')
+  const [saleValue, setSaleValue] = useState('')
+  const [exitedAt, setExitedAt] = useState(TODAY)
+  const [busy, setBusy] = useState(false)
+  // Not before the animal joined the herd (or was born, for an old record).
+  const minDate = animal.acquired_at || animal.nacimiento || undefined
+  const dateError = !exitedAt
+    ? 'Elige la fecha de la baja.'
+    : exitedAt > TODAY
+      ? 'La fecha de la baja no puede ser futura.'
+      : minDate && exitedAt < minDate
+        ? 'No puede ser anterior a la adquisición del animal.'
+        : null
+  const valueMissing = reason === 'venta' && saleValue === ''
+  const valid = !dateError && !valueMissing && !busy
+
+  return (
+    <ModalShell
+      icon="log-out"
+      tone="warning"
+      size="sm"
+      title={`Dar de baja a ${animal.nombre}`}
+      subtitle="Sale del hato activo sin borrar su historial."
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="check" size={16} />}
+            disabled={!valid}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await onConfirm({
+                  reason,
+                  saleValue: reason === 'venta' ? Number(saleValue) || 0 : 0,
+                  exitedAt,
+                })
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Dar de baja
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exit-reason" required className="mb-0">
+            Motivo
+          </Label>
+          <CustomSelect
+            id="exit-reason"
+            value={EXIT_REASON_LABEL[reason]}
+            options={EXIT_REASONS.map((x) => EXIT_REASON_LABEL[x])}
+            onChange={(v) => {
+              const next = EXIT_REASONS.find((x) => EXIT_REASON_LABEL[x] === v) ?? 'venta'
+              setReason(next)
+              if (next !== 'venta') setSaleValue('')
+            }}
+          />
+        </div>
+        {reason === 'venta' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="exit-value" required className="mb-0">
+              Valor de la venta (COP)
+            </Label>
+            <NumberInput
+              id="exit-value"
+              className={INPUT_MOBILE}
+              prefix="$"
+              placeholder="Ej. 3.000.000"
+              value={saleValue}
+              onValueChange={setSaleValue}
+            />
+            <span className="text-xs text-muted-foreground">
+              Entra como ingreso del mes de la baja. Escribe 0 si no hubo pago.
+            </span>
+          </div>
+        ) : (
+          <p className="m-0 text-xs text-muted-foreground">
+            Sin venta: el valor registrado es 0.
+            {reason === 'muerte' && ' Se marcará como fallecido.'}
+          </p>
+        )}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exit-date" required className="mb-0">
+            Fecha de la baja
+          </Label>
+          <DatePickerInput
+            id="exit-date"
+            value={exitedAt}
+            onChange={setExitedAt}
+            max={TODAY}
+            min={minDate}
+          />
+          {dateError && <span className="text-xs text-destructive">{dateError}</span>}
+        </div>
+      </div>
+    </ModalShell>
+  )
+}
+
 function AnimalCard({
   r,
   onEdit,
   onDelete,
   onDetail,
+  onExit,
+  onRevert,
   canWrite,
   canDelete,
 }: {
@@ -2230,6 +2421,8 @@ function AnimalCard({
   onEdit: () => void
   onDelete: () => void
   onDetail: () => void
+  onExit: () => void
+  onRevert: () => void
   canWrite?: boolean
   canDelete?: boolean
 }) {
@@ -2249,7 +2442,14 @@ function AnimalCard({
         <span className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{r.nombre}</span>
-            <HealthBadge value={r.salud} className="text-2xs" />
+            <span className="flex items-center gap-1">
+              {r.exit_reason && (
+                <Badge tone="neutral" dot={false} className="text-2xs">
+                  Baja: {EXIT_REASON_LABEL[r.exit_reason]}
+                </Badge>
+              )}
+              <HealthBadge value={r.salud} className="text-2xs" />
+            </span>
           </span>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{r.id}</span>
@@ -2278,14 +2478,25 @@ function AnimalCard({
               Editar
             </Button>
           )}
+          {canWrite && (
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={14} />}
+              className="flex-1"
+              onClick={isExited(r) ? onRevert : onExit}
+            >
+              {isExited(r) ? 'Revertir baja' : 'Dar de baja'}
+            </Button>
+          )}
           {canDelete && (
             <Button
               variant="danger"
               iconLeft={<Icon name="trash-2" size={14} />}
               className="flex-1"
               onClick={onDelete}
+              title="Solo para un registro cargado por error: quita también su venta del estado de resultados"
             >
-              Eliminar
+              Eliminar (error)
             </Button>
           )}
         </div>
@@ -2332,6 +2543,8 @@ function AnimalesContent() {
     load,
     create,
     update,
+    registerExit,
+    revertExit,
     remove,
     refetch,
     bulkDelete: bulkDeleteAnimalesHook,
@@ -2346,6 +2559,7 @@ function AnimalesContent() {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [newMonthFilter, setNewMonthFilter] = useState(false)
+  const [showExited, setShowExited] = useState(false)
   const [metaAnimals, setMetaAnimals] = useState<Animal[]>([])
   const [modal, setModal] = useState<ModalState | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
@@ -2368,6 +2582,11 @@ function AnimalesContent() {
   const razas = useMemo(
     () => [...new Set(metaAnimals.map((r) => r.raza).filter(Boolean))].sort(),
     [metaAnimals],
+  )
+  // The chips count the herd on screen: the active animals, or the ones given de baja.
+  const scopeMeta = useMemo(
+    () => metaAnimals.filter((a) => (showExited ? isExited(a) : !isExited(a))),
+    [metaAnimals, showExited],
   )
   const facilityNameById = useMemo(
     () => new Map(facilities.map((f) => [f.id, f.name])),
@@ -2399,13 +2618,13 @@ function AnimalesContent() {
 
   useEffect(() => {
     setPage(1)
-  }, [query, colFilters, newMonthFilter])
+  }, [query, colFilters, newMonthFilter, showExited])
 
   useEffect(() => {
-    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter)
+    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter, showExited)
     const t = setTimeout(() => load(qs), 300)
     return () => clearTimeout(t)
-  }, [query, colFilters, sortKey, sortDir, newMonthFilter, load])
+  }, [query, colFilters, sortKey, sortDir, newMonthFilter, showExited, load])
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
@@ -2423,6 +2642,7 @@ function AnimalesContent() {
   const hasActiveFilter =
     query.trim() !== '' ||
     newMonthFilter ||
+    showExited ||
     sortKey !== null ||
     Object.values(colFilters).some((v) => {
       if (!v) return false
@@ -2436,6 +2656,7 @@ function AnimalesContent() {
     setCols({})
     setQuery('')
     setNewMonthFilter(false)
+    setShowExited(false)
     setSortKey(null)
     setSortDir('asc')
   }
@@ -2678,7 +2899,7 @@ function AnimalesContent() {
         totalAnimals={total}
         animalsLoading={loading}
         refreshTrigger={refreshTrigger}
-        filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter)}
+        filterQuery={buildQueryString(query, colFilters, null, 'asc', newMonthFilter, showExited)}
         animals={data}
       />
 
@@ -2719,7 +2940,7 @@ function AnimalesContent() {
           <div className="flex gap-1.5 overflow-x-auto max-lg:-mx-4 max-lg:px-4 lg:flex-wrap [scrollbar-width:none]">
             <Chip
               active={activeSalud.length === 0}
-              count={metaAnimals.length}
+              count={scopeMeta.length}
               className="shrink-0 max-md:h-9"
               onClick={() => setColFilter('salud', [])}
             >
@@ -2729,13 +2950,21 @@ function AnimalesContent() {
               <Chip
                 key={sal}
                 active={activeSalud.includes(sal)}
-                count={metaAnimals.filter((a) => a.salud === sal).length}
+                count={scopeMeta.filter((a) => a.salud === sal).length}
                 className="shrink-0 max-md:h-9"
                 onClick={() => toggleFilter('salud', sal)}
               >
                 {sal}
               </Chip>
             ))}
+            <Chip
+              active={showExited}
+              count={metaAnimals.filter(isExited).length}
+              className="shrink-0 max-md:h-9"
+              onClick={() => setShowExited((v) => !v)}
+            >
+              Dados de baja
+            </Chip>
           </div>
         </div>
 
@@ -2867,6 +3096,8 @@ function AnimalesContent() {
                 r={r}
                 onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
                 onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                onExit={() => guard(() => setModal({ kind: 'exit', row: r }))}
+                onRevert={() => guard(() => setModal({ kind: 'revert', row: r }))}
                 onDetail={() => setModal({ kind: 'detail', row: r })}
                 canWrite={canWrite}
                 canDelete={canDelete}
@@ -3022,6 +3253,11 @@ function AnimalesContent() {
                     </td>
                     <td className="px-4 py-3">
                       <HealthBadge value={r.salud} />
+                      {r.exit_reason && (
+                        <Badge tone="neutral" dot={false} className="ml-1.5">
+                          Baja: {EXIT_REASON_LABEL[r.exit_reason]}
+                        </Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       <span className="flex items-center gap-1.5">
@@ -3052,12 +3288,37 @@ function AnimalesContent() {
                             <Icon name="pencil" size={16} />
                           </IconButton>
                         )}
+                        {canWrite && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
+                            title={
+                              isBlocked
+                                ? 'Compra un plan para continuar'
+                                : isExited(r)
+                                  ? 'Revertir baja'
+                                  : 'Dar de baja'
+                            }
+                            onClick={() =>
+                              guard(() =>
+                                setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }),
+                              )
+                            }
+                          >
+                            <Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={16} />
+                          </IconButton>
+                        )}
                         {canDelete && (
                           <IconButton
                             variant="ghost"
                             size="sm"
                             aria-label={`Eliminar ${r.nombre}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                            title={
+                              isBlocked
+                                ? 'Compra un plan para continuar'
+                                : 'Eliminar (solo para un registro cargado por error)'
+                            }
                             className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
                             onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
                           >
@@ -3188,7 +3449,7 @@ function AnimalesContent() {
                 tone="danger"
                 size="sm"
                 title="Eliminar animal"
-                subtitle="Esta acción no se puede deshacer."
+                subtitle="Solo para un registro cargado por error. No se puede deshacer."
                 onClose={() => setModal(null)}
                 footer={
                   <>
@@ -3220,7 +3481,68 @@ function AnimalesContent() {
               >
                 <p className="m-0 text-md text-foreground">
                   ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id})
-                  del registro?
+                  del registro? Úsalo solo si lo cargaste por error: también quita su venta del
+                  estado de resultados. Si el animal salió del hato, usa «Dar de baja».
+                </p>
+              </ModalShell>
+            )}
+
+            {modal.kind === 'exit' && (
+              <ExitAnimalModal
+                animal={modal.row}
+                onCancel={() => setModal(null)}
+                onConfirm={async (exit) => {
+                  try {
+                    await registerExit(modal.row._uuid, exit)
+                    setModal(null)
+                    setRefreshTrigger((n) => n + 1)
+                    showToast(`${modal.row.nombre} dado de baja`)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}
+              />
+            )}
+
+            {modal.kind === 'revert' && (
+              <ModalShell
+                icon="undo-2"
+                tone="warning"
+                size="sm"
+                title="Revertir baja"
+                subtitle="Vuelve al hato activo."
+                onClose={() => setModal(null)}
+                footer={
+                  <>
+                    <Button
+                      variant="secondary"
+                      iconLeft={<Icon name="x" size={16} />}
+                      onClick={() => setModal(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="primary"
+                      iconLeft={<Icon name="check" size={16} />}
+                      onClick={async () => {
+                        try {
+                          await revertExit(modal.row._uuid)
+                          setModal(null)
+                          setRefreshTrigger((n) => n + 1)
+                          showToast(`Baja de ${modal.row.nombre} revertida`)
+                        } catch (e) {
+                          showToast(e instanceof Error ? e.message : String(e), 'error')
+                        }
+                      }}
+                    >
+                      Revertir baja
+                    </Button>
+                  </>
+                }
+              >
+                <p className="m-0 text-md text-foreground">
+                  ¿Revertir la baja de <strong>{modal.row.nombre}</strong> ({modal.row.id})? Se
+                  borran el motivo, el valor de la venta y la fecha de la baja.
                 </p>
               </ModalShell>
             )}

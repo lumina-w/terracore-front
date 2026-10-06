@@ -1,4 +1,6 @@
+import { cn } from '@/lib/utils'
 import { useState } from 'react'
+import { COL_MIN_W } from '@/lib/tableWidths'
 import { AlertTriangle, BellOff, Check, CheckCheck, X } from 'lucide-react'
 import type { SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
@@ -63,8 +65,8 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
       {rejections.map((r) => {
         const label = r.label ?? 'Registro sin nombre'
         return (
-          <li key={r.id} className="flex items-start gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
+          <li key={r.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+            <div className={cn('flex-1', COL_MIN_W.name)}>
               <p className="text-2xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                 {r.module ?? MODEL_LABELS[r.model] ?? r.model}
                 {r.operation ? ` · ${OPERATION_LABELS[r.operation]}` : ''}
