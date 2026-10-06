@@ -8,6 +8,7 @@ import {
   CloudCheck,
   Cloud,
 } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
@@ -126,6 +127,11 @@ export function AppLayout({
     window.addEventListener('tc:start-tour', handler)
     return () => window.removeEventListener('tc:start-tour', handler)
   }, [resetAndStart])
+
+  // The full-screen blocks step aside on the subscription screen: it is the one
+  // place an admin of a paused or inactive account can update the card.
+  const { pathname } = useLocation()
+  const onSubscription = pathname === '/suscripcion' || pathname.startsWith('/suscripcion/')
 
   const { data: tenantStatus } = useBilling()
 
@@ -272,7 +278,8 @@ export function AppLayout({
         {isAdmin &&
           tenantStatus &&
           (tenantStatus.billing_status === 'cancelled' || !tenantStatus.active) &&
-          !tenantStatus.trial_expired && <BlockedScreen />}
+          !tenantStatus.trial_expired &&
+          !onSubscription && <BlockedScreen />}
 
         <main
           // `tc-main-pad` (index.css) clears the bottom menu, below `lg` only.
@@ -282,46 +289,49 @@ export function AppLayout({
               without a plan leaves the account active and readable (the backend
               answers reads and refuses writes), so it gets the banner above with
               the way to add a card instead of hiding the data. */}
-          {isAdmin && tenantStatus?.trial_expired && !isTrialReadOnly(tenantStatus) && (
-            <div
-              className="fixed inset-0 z-[300] flex items-center justify-center
+          {isAdmin &&
+            tenantStatus?.trial_expired &&
+            !isTrialReadOnly(tenantStatus) &&
+            !onSubscription && (
+              <div
+                className="fixed inset-0 z-[300] flex items-center justify-center
                             bg-background/95 backdrop-blur-sm"
-            >
-              <div className="text-center max-w-[400px] px-6">
-                <div
-                  className="w-16 h-16 rounded-full bg-orange-100 flex items-center
+              >
+                <div className="text-center max-w-[400px] px-6">
+                  <div
+                    className="w-16 h-16 rounded-full bg-orange-100 flex items-center
                                 justify-center mx-auto mb-4"
-                >
-                  <Icon name="lock" size={28} className="text-orange-500" />
-                </div>
-                <h2 className="text-xl font-bold text-foreground mb-2">⏰ TRIAL EXPIRADO</h2>
-                <p className="text-sm text-muted-foreground mb-2">
-                  Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
-                </p>
-                <p className="text-sm text-muted-foreground mb-5">
-                  Te recomendamos: <strong>PROFESIONAL</strong>
-                </p>
-                <div className="flex flex-col gap-3">
-                  <a
-                    href="https://terracoreapp.co/#precios"
-                    target="_blank"
-                    rel="noopener noreferrer"
                   >
-                    <Button variant="primary" className="w-full cursor-pointer">
-                      Ver planes ($) →
+                    <Icon name="lock" size={28} className="text-orange-500" />
+                  </div>
+                  <h2 className="text-xl font-bold text-foreground mb-2">⏰ TRIAL EXPIRADO</h2>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
+                  </p>
+                  <p className="text-sm text-muted-foreground mb-5">
+                    Te recomendamos: <strong>PROFESIONAL</strong>
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    <a
+                      href="https://terracoreapp.co/#precios"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Button variant="primary" className="w-full cursor-pointer">
+                        Ver planes ($) →
+                      </Button>
+                    </a>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setActivateOpen(true)}
+                      className="cursor-pointer"
+                    >
+                      Ingresar código de licencia
                     </Button>
-                  </a>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setActivateOpen(true)}
-                    className="cursor-pointer"
-                  >
-                    Ingresar código de licencia
-                  </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
           <div
             key={window.location.pathname}
             className={
