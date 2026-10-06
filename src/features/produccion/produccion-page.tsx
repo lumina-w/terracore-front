@@ -16,7 +16,6 @@ import {
   IMPORT_HEADERS,
   productLabelsForOperation,
   exampleRowsForOperation,
-  templateForOperation,
   formatSupplies,
   parseCSV,
   parseImportRows,
@@ -2170,7 +2169,6 @@ function ImportProdModal({
 
   const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
   const operationType = useTenantStatus()?.operation_type
-  const template = templateForOperation(operationType)
   const productLabels = productLabelsForOperation(operationType)
   const exampleRows = exampleRowsForOperation(operationType)
 
@@ -2185,13 +2183,7 @@ function ImportProdModal({
         <>
           Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
           Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
-          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => downloadFile('plantilla_produccion.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
+          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.
         </>
       }
       footer={
@@ -2358,10 +2350,6 @@ function ImportProdModal({
                 </tbody>
               </table>
             </div>
-            <p className="mb-1 mt-3 text-xs font-semibold text-foreground">Ejemplo de archivo</p>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
-              {template}
-            </pre>
           </div>
         </div>
       </div>
