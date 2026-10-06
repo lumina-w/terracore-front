@@ -78,7 +78,12 @@ export interface BackendStatement {
   loss_total?: string
   cost_structure?: Record<string, string>
   is_closed: boolean
-  generated_at: string
+  /** Null on a ranged statement: it is computed on demand, not saved. */
+  generated_at: string | null
+  /** Only on a ranged statement: the text to show under the equity figures. */
+  equity_note?: string
+  /** Only on a ranged statement: the equity figures are the value of today, not of the range's end. */
+  equity_as_of?: 'today'
 }
 
 /** Fields the caller's plan does not include arrive absent and stay `null`. */
@@ -110,7 +115,11 @@ export interface Statement {
   variableCosts: number | null
   lossTotal: number | null
   isClosed: boolean
-  generatedAt: string
+  generatedAt: string | null
+  /** The server's note about the equity of a ranged statement. */
+  equityNote: string | null
+  /** 'today' on a ranged statement: the patrimonio is today's, not the range end's. */
+  equityAsOf: 'today' | null
 }
 
 export interface BackendLoteCost {

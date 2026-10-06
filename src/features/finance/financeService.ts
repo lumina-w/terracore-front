@@ -88,6 +88,8 @@ export function statementFromBackend(b: BackendStatement): Statement {
     lossTotal: enterprise ? optNum(b.loss_total) : null,
     isClosed: Boolean(b.is_closed),
     generatedAt: b.generated_at,
+    equityAsOf: b.equity_as_of === 'today' ? 'today' : null,
+    equityNote: b.equity_note ?? null,
   }
 }
 

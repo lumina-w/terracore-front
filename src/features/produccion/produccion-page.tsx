@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { PeriodBar, PRODUCTION_PERIODS } from '@/components/shared/PeriodBar'
 import {
   fmtQty as fmtQuantity,
   roundQty,
@@ -894,55 +895,6 @@ function ProductoPill({ value }: { value: string }) {
     >
       {value}
     </span>
-  )
-}
-
-// ── PeriodBar ──────────────────────────────────────────────────────────────────
-function PeriodBar({
-  period,
-  setPeriod,
-  customFrom,
-  customTo,
-  setCustomFrom,
-  setCustomTo,
-}: {
-  period: string
-  setPeriod: (p: string) => void
-  customFrom: string
-  customTo: string
-  setCustomFrom: (v: string) => void
-  setCustomTo: (v: string) => void
-}) {
-  const opts = [
-    { id: '7d', label: '7 días' },
-    { id: '30d', label: '30 días' },
-    { id: '90d', label: '90 días' },
-    { id: 'year', label: 'Año' },
-    { id: 'custom', label: 'Personalizado' },
-  ]
-  return (
-    <div className="flex items-center gap-3 flex-wrap">
-      <Segmented
-        value={period}
-        onValueChange={setPeriod}
-        ariaLabel="Período"
-        className="max-md:w-full md:w-fit"
-      >
-        {opts.map((o) => (
-          <Segment key={o.id} value={o.id}>
-            {o.id === 'custom' && <Icon name="calendar-range" size={14} />}
-            {o.label}
-          </Segment>
-        ))}
-      </Segmented>
-      {period === 'custom' && (
-        <div className="inline-flex items-center gap-2 flex-wrap">
-          <DatePickerInput value={customFrom} onChange={setCustomFrom} max={TODAY} />
-          <span className="text-sm text-muted-foreground">→</span>
-          <DatePickerInput value={customTo} onChange={setCustomTo} max={TODAY} />
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -3035,6 +2987,8 @@ function ProduccionContent() {
         customTo={customTo}
         setCustomFrom={setCustomFrom}
         setCustomTo={setCustomTo}
+        options={PRODUCTION_PERIODS}
+        max={TODAY}
       />
 
       {/* Charts row: bar always + donut only at 1350px+ */}

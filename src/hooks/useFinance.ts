@@ -21,6 +21,7 @@ import {
 import {
   loadCropProfitability,
   loadLoteCosts,
+  loadRangeStatement,
   loadStatements,
   loadSummary,
   type FinanceSource,
@@ -43,6 +44,7 @@ import type {
 import {
   cropProfitability,
   currentStatement,
+  rangeStatement,
   financeSummary,
   loteCosts,
   readSnapshot,
@@ -159,6 +161,54 @@ export function useFinanceStatements() {
     }
   }
   return { statements: data ?? [], source, ...rest }
+}
+
+/**
+ * The statement of a date range (Histórico's Semana, 3 meses, 6 meses and Rango).
+ * `null` start/end loads nothing. Online the server computes it; offline it is
+ * recomputed from Dexie every time a row changes.
+ */
+export function useRangeStatement(start: string | null, end: string | null) {
+  const offline = useOfflineSnapshot()
+  const [fieldErrors, setFieldErrors] = useState<{ start?: string; end?: string } | null>(null)
+  const load = useCallback(async () => {
+    setFieldErrors(null)
+    if (!start || !end) return { data: null as Statement | null, source: 'server' as FinanceSource }
+    try {
+      const r = await loadRangeStatement(start, end)
+      return { data: statementFromBackend(r.row) as Statement | null, source: r.source }
+    } catch (e) {
+      // 400 with `errors.start` / `errors.end`: shown under the date pickers.
+      if (e instanceof ApiError && e.status === 400) setFieldErrors(rangeFieldErrors(e.body))
+      throw e
+    }
+  }, [start, end])
+  const { data, source, ...rest } = useComputed<Statement | null>(load)
+  const level = knownLevel(data?.planLevel)
+  if (offline && level && start && end) {
+    return {
+      statement: statementFromBackend(
+        rangeStatement(offline, level, start, end),
+      ) as Statement | null,
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+      errorStatus: null,
+      fieldErrors: null,
+    }
+  }
+  return { statement: data, source, ...rest, fieldErrors }
+}
+
+/** `errors.start` / `errors.end` of a 400 from `statements/range/`, the first message of each. */
+export function rangeFieldErrors(body: unknown): { start?: string; end?: string } | null {
+  const errors = (body as { errors?: Record<string, unknown> } | null)?.errors
+  if (!errors || typeof errors !== 'object') return null
+  const first = (v: unknown) =>
+    (Array.isArray(v) ? v : [v]).find((m): m is string => typeof m === 'string')
+  const out = { start: first(errors.start), end: first(errors.end) }
+  return out.start || out.end ? out : null
 }
 
 export function useLoteCosts() {

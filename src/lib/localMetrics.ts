@@ -613,31 +613,27 @@ export function financeSummary(
   return summary
 }
 
-/**
- * The statement of the current month as `GET /finance/statements/` serves it
- * (consolidated, company-wide), so the history shows this month while offline.
- * `id` reuses the saved statement of the same period when there is one.
- */
-export function currentStatement(
-  snap: LocalSnapshot,
+/** A statement as the API serves it, from the figures of a period. */
+function backendStatementOf(
+  d: StatementData,
   level: FinancePlanLevel,
-  saved: BackendStatement[],
-  today: string = todayInBogota(),
-  now: string = new Date().toISOString(),
+  meta: {
+    id: string
+    start: string
+    end: string
+    type: BackendStatement['period_type']
+    closed: boolean
+    now: string
+  },
 ): BackendStatement {
-  const { start, end } = monthBounds(today)
-  const d = statementData(snap, start, end, level, null)
-  const existing = saved.find(
-    (s) => s.period_start === start && s.period_end === end && s.period_type === 'mensual',
-  )
   const money = (n: number) => n.toFixed(2)
   const isPro = LEVEL_ORDER[level] >= LEVEL_ORDER.profesional
   const isEnterprise = level === 'enterprise'
   return {
-    id: existing?.id ?? `local-${start}`,
-    period_start: start,
-    period_end: end,
-    period_type: 'mensual',
+    id: meta.id,
+    period_start: meta.start,
+    period_end: meta.end,
+    period_type: meta.type,
     plan_level: level,
     revenue_total: money(d.revenue_total),
     revenue_by_product: Object.fromEntries(
@@ -665,8 +661,64 @@ export function currentStatement(
           loss_total: money(d.loss_total),
         }
       : {}),
-    is_closed: existing?.is_closed ?? false,
-    generated_at: now,
+    is_closed: meta.closed,
+    generated_at: meta.now,
+  }
+}
+
+/**
+ * The statement of the current month as `GET /finance/statements/` serves it
+ * (consolidated, company-wide), so the history shows this month while offline.
+ * `id` reuses the saved statement of the same period when there is one.
+ */
+export function currentStatement(
+  snap: LocalSnapshot,
+  level: FinancePlanLevel,
+  saved: BackendStatement[],
+  today: string = todayInBogota(),
+  now: string = new Date().toISOString(),
+): BackendStatement {
+  const { start, end } = monthBounds(today)
+  const d = statementData(snap, start, end, level, null)
+  const existing = saved.find(
+    (s) => s.period_start === start && s.period_end === end && s.period_type === 'mensual',
+  )
+  return backendStatementOf(d, level, {
+    id: existing?.id ?? `local-${start}`,
+    start,
+    end,
+    type: 'mensual',
+    closed: existing?.is_closed ?? false,
+    now,
+  })
+}
+
+/**
+ * The statement of any date range (`GET /finance/statements/range/`), computed
+ * here from Dexie: the flows (income, expenses by category) are exact for the
+ * records on this device; Semilla's supply expense (built from stock movements)
+ * and the equity (always the value of today) are approximate, and the screen
+ * says so. Consolidated, like the endpoint.
+ */
+export function rangeStatement(
+  snap: LocalSnapshot,
+  level: FinancePlanLevel,
+  start: string,
+  end: string,
+  now: string = new Date().toISOString(),
+): BackendStatement {
+  const d = statementData(snap, start, end, level, null)
+  return {
+    ...backendStatementOf(d, level, {
+      id: `range-${start}-${end}`,
+      start,
+      end,
+      type: 'personalizado',
+      closed: false,
+      now,
+    }),
+    generated_at: null,
+    equity_as_of: 'today',
   }
 }
 

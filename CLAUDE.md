@@ -476,6 +476,13 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
   Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
   (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
+- **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
+  6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
+  `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
+  the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
+  equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared
+  `components/shared/PeriodBar.tsx` (Producción uses it with `PRODUCTION_PERIODS`, Histórico with `HISTORY_PERIODS`);
+  date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
 - **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
   `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
 
