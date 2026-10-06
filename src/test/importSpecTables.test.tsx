@@ -9,12 +9,13 @@ import userEvent from '@testing-library/user-event'
 // columns that are optional by contract, listed per module).
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
-import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
-import { ANIMAL_OPTIONAL_COLS, ANIMAL_SPECS } from '@/features/animales/animales-page'
-import { INSUMO_OPTIONAL_COLS, INSUMO_SPECS } from '@/features/insumos/insumos-page'
-import { TOOL_OPTIONAL_COLS, TOOL_SPECS } from '@/features/herramientas/herramientas-page'
-import { VAC_OPTIONAL_COLS, VAC_SPECS } from '@/features/salud-animal/salud-animal-page'
-import { prodImportSpecs } from '@/features/produccion/produccion-page'
+import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import type { ImportColumnSpec } from '@/components/shared/importSpec'
+import { ANIMAL_OPTIONAL_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
+import { INSUMO_OPTIONAL_COLS, insumoImportSpecs } from '@/features/insumos/importSpecs'
+import { TOOL_OPTIONAL_COLS, toolImportSpecs } from '@/features/herramientas/importSpecs'
+import { VAC_OPTIONAL_COLS, VAC_SPECS } from '@/features/salud-animal/importSpecs'
+import { prodImportSpecs } from '@/features/produccion/importSpecs'
 import { isRequiredImportColumn } from '@/features/produccion/produccionCsv'
 import {
   CROP_CSV_SPECS,
@@ -23,10 +24,13 @@ import {
 } from '@/features/cultivos/cultivosCsv'
 
 const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: string[] }> = {
-  Animales: { specs: ANIMAL_SPECS, optional: ANIMAL_OPTIONAL_COLS },
+  Animales: {
+    specs: animalImportSpecs(['Bovino'], ['Saludable'], { Bovino: ['Holstein'] }),
+    optional: ANIMAL_OPTIONAL_COLS,
+  },
   Cultivos: { specs: CROP_CSV_SPECS, optional: ['Variedad', 'Estado', 'Notas', 'Sede'] },
-  Insumos: { specs: INSUMO_SPECS, optional: INSUMO_OPTIONAL_COLS },
-  Herramientas: { specs: TOOL_SPECS, optional: TOOL_OPTIONAL_COLS },
+  Insumos: { specs: insumoImportSpecs(['Forraje']), optional: INSUMO_OPTIONAL_COLS },
+  Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
     optional: ['Insumos', 'Responsable', 'Notas', 'Sede'],

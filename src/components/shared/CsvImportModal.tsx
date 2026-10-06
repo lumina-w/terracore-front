@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { ImportSpecTable, type ImportColumnSpec } from './ImportSpecTable'
+import { ImportSpecTable } from './ImportSpecTable'
+import type { ImportColumnSpec } from './importSpec'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
 import { toneChip } from '@/components/molecules/tones'

@@ -21,7 +21,8 @@ import { OfflineError } from '@/lib/apiCache'
 import { writeStatusCache } from '@/lib/statusCache'
 import { StatementsTab } from '@/features/finance/StatementsTab'
 import { rangeFieldErrors, useRangeStatement } from '@/hooks/useFinance'
-import { PeriodBar, HISTORY_PERIODS, PRODUCTION_PERIODS } from '@/components/shared/PeriodBar'
+import { PeriodBar } from '@/components/shared/PeriodBar'
+import { HISTORY_PERIODS, PRODUCTION_PERIODS } from '@/components/shared/periods'
 import {
   MAX_RANGE_DAYS,
   presetRange,

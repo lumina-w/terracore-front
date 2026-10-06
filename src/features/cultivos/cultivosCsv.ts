@@ -1,5 +1,5 @@
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { ImportColumnSpec } from '@/components/shared/ImportSpecTable'
+import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'

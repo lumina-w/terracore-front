@@ -1,29 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
-
-/** The kind of value a column holds, shown in the "Tipo" column of the spec table. */
-export type ImportDataType = 'text' | 'number' | 'date' | 'bool' | 'option'
-
-export const DATA_TYPE_LABEL: Record<ImportDataType, string> = {
-  text: 'Texto',
-  number: 'Número',
-  date: 'Fecha',
-  bool: 'Sí/No',
-  option: 'Opción',
-}
-
-export interface ImportColumnSpec {
-  col: string
-  /** Required: shown with the red asterisk of the form labels. Every column but Notas is. */
-  required: boolean
-  type: ImportDataType
-  desc: string
-  ex: string
-  note?: ReactNode
-}
+import { DATA_TYPE_LABEL, type ImportColumnSpec } from './importSpec'
 
 const TH =
   'text-left px-3 py-2 font-semibold whitespace-nowrap text-2xs uppercase tracking-[0.06em] text-muted-foreground'
