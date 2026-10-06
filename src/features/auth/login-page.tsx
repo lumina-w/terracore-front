@@ -47,7 +47,10 @@ import {
 } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 import { apiErrorMessage } from '@/lib/apiError'
+import { normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
+import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
+import { DialogCard } from '@/components/molecules/dialog-card'
 import type { DocumentType } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
 import {
@@ -339,6 +342,8 @@ export function LoginPage() {
   const [resendError, setResendError] = useState<string | null>(null)
   const [resendSuccess, setResendSuccess] = useState<string | null>(null)
   const [countdown, setCountdown] = useState(0)
+  // The code screen was opened from the login (an account never confirmed): back returns there.
+  const [confirmFromLogin, setConfirmFromLogin] = useState(false)
 
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false)
@@ -379,6 +384,36 @@ export function LoginPage() {
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [googleLoading, setGoogleLoading] = useState(false)
 
+  // Signing in as a different account than the one this device last synced for wipes the
+  // local database, unsynced changes included: ask first. Cancelling leaves the tokens unsaved.
+  const [foreignPending, setForeignPending] = useState<{
+    count: number
+    proceed: () => void
+  } | null>(null)
+  const signIn = async (access: string, refresh: string, mustChangePw?: boolean) => {
+    const go = () => {
+      if (mustChangePw === undefined) login(access, refresh)
+      else login(access, refresh, mustChangePw)
+      navigate(mustChangePw ? '/cambiar-clave' : '/panel')
+    }
+    const count = await foreignPendingCount(ownerFromToken(access)).catch(() => 0)
+    if (count === 0) return go()
+    setForeignPending({
+      count,
+      proceed: () => {
+        void (async () => {
+          try {
+            await clearLocalData()
+          } catch (err) {
+            console.error('[TerraCore] could not clear the previous account data:', err)
+          }
+          setForeignPending(null)
+          go()
+        })()
+      },
+    })
+  }
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoginTouched({ email: true, password: true })
@@ -388,13 +423,24 @@ export function LoginPage() {
     setLoginLoading(true)
     try {
       const { access, refresh, must_change_password } = await loginUser(email, password)
-      login(access, refresh, must_change_password)
-      navigate(must_change_password ? '/cambiar-clave' : '/panel')
+      await signIn(access, refresh, must_change_password)
     } catch (err) {
       setLoginError(err instanceof AuthError ? err.message : 'Error inesperado. Intenta de nuevo.')
     } finally {
       setLoginLoading(false)
     }
+  }
+
+  // Login answers every failure the same way (no probing of emails), so an account that was
+  // never confirmed looks like a wrong password. This is the way back to the code screen.
+  const openConfirmFromLogin = () => {
+    setConfirmationEmail(email.trim())
+    setConfirmCode('')
+    setConfirmError(null)
+    setResendError(null)
+    setResendSuccess(null)
+    setConfirmFromLogin(true)
+    setAwaitingConfirmation(true)
   }
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -424,6 +470,7 @@ export function LoginPage() {
         documentoTipo,
       )
       setConfirmationEmail(signupEmail)
+      setConfirmFromLogin(false)
       setAwaitingConfirmation(true)
     } catch (err) {
       if (err instanceof AuthError && err.fields) {
@@ -447,6 +494,7 @@ export function LoginPage() {
     try {
       await confirmEmail(confirmationEmail, confirmCode)
       setAwaitingConfirmation(false)
+      setConfirmFromLogin(false)
       setConfirmCode('')
       setConfirmationEmail('')
       setTab('login')
@@ -474,7 +522,7 @@ export function LoginPage() {
       const res = await fetch('/api/v1/auth/resend-confirmation/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: confirmationEmail }),
+        body: JSON.stringify({ email: normalizeEmail(confirmationEmail) }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
@@ -517,8 +565,7 @@ export function LoginPage() {
           setOnboardingStep(1)
           setGoogleOnboarding(true)
         } else {
-          login(data.access, data.refresh)
-          navigate('/panel')
+          await signIn(data.access, data.refresh)
         }
       } catch {
         setLoginError('Error de conexión con Google.')
@@ -600,8 +647,7 @@ export function LoginPage() {
           return
         }
       }
-      login(pendingAccess, pendingRefresh)
-      navigate('/panel')
+      await signIn(pendingAccess, pendingRefresh)
     } catch {
       setOnboardingError('Error de conexión. Intenta de nuevo.')
     } finally {
@@ -713,6 +759,27 @@ export function LoginPage() {
 
       {/* ── Form panel: light sheet on mobile, half screen on desktop ── */}
       <section className="flex flex-1 flex-col bg-background text-foreground max-lg:rounded-t-[28px] px-6 py-7 lg:px-8 lg:py-12">
+        {foreignPending && (
+          <DialogCard
+            icon="triangle-alert"
+            tone="warning"
+            title="Hay cambios sin sincronizar de otra cuenta"
+            description={`Este dispositivo guarda ${foreignPending.count} ${
+              foreignPending.count === 1 ? 'cambio' : 'cambios'
+            } de otra cuenta que aún no llegaron al servidor. Si entras con esta cuenta se descartarán. Para conservarlos, cancela y entra con la cuenta anterior para que se sincronicen.`}
+            ariaLabel="Cambios sin sincronizar de otra cuenta"
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setForeignPending(null)}>
+                  Cancelar
+                </Button>
+                <Button variant="danger" onClick={foreignPending.proceed}>
+                  Descartar y entrar
+                </Button>
+              </>
+            }
+          />
+        )}
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-[400px]">
             {awaitingConfirmation ? (
@@ -781,6 +848,8 @@ export function LoginPage() {
                     size="sm"
                     iconLeft={<ArrowLeft size={14} />}
                     onClick={() => {
+                      if (confirmFromLogin) setTab('login')
+                      setConfirmFromLogin(false)
                       setAwaitingConfirmation(false)
                       setConfirmCode('')
                       setConfirmError(null)
@@ -789,7 +858,7 @@ export function LoginPage() {
                       setCountdown(0)
                     }}
                   >
-                    Volver al registro
+                    {confirmFromLogin ? 'Volver al inicio de sesión' : 'Volver al registro'}
                   </Button>
                 </div>
               </div>
@@ -1143,6 +1212,17 @@ export function LoginPage() {
                             ¿Olvidaste tu contraseña?
                           </TextAction>
                         </div>
+                        {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
+                          <div className="-mt-3 mb-4 flex justify-end">
+                            <TextAction
+                              onClick={openConfirmFromLogin}
+                              icon={<MailCheck size={14} />}
+                              className="shrink-0"
+                            >
+                              ¿No confirmaste tu correo? Ingresa tu código
+                            </TextAction>
+                          </div>
+                        )}
                         <p className="text-xs text-muted-foreground -mt-1">
                           <span className="text-accent">*</span> Campos obligatorios
                         </p>

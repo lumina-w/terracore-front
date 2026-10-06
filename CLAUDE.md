@@ -157,6 +157,9 @@ Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
 with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
+`AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
+cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+
 All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
 split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
 
@@ -243,6 +246,11 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
 4. Add nav link in `src/components/layout/navigation.ts` (it shows in both menus: the sidebar and the bottom menu) and add its tour step in `tourService.ts`
 
+**Suggested codes.** The read-only code of a new animal or crop is the highest `PREFIX-NNN` plus one over
+`useTakenCodes('animals' | 'crops')` (`hooks/useTakenCodes.ts`): every row in Dexie, deleted and other facilities
+included, not the filtered list on screen. The server keeps a code unique per tenant and a deleted record keeps its code.
+Animal type "Otro" has no breed list, so its breed is a free text field (still required: the backend `breed` is).
+
 ### Two independent gating axes
 
 A module can be off for two unrelated reasons, and they need different answers
@@ -324,6 +332,15 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
   demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
 
+**Lost edits and account switches.** When the server wins a version conflict (in the push, or in the pull that
+finds a newer version first) and a queued edit or delete of this device is dropped, `noteLostEdit` (`lib/sync.ts`)
+puts it in the "Cambios rechazados" tray (`sync_rejections`) instead of dropping it silently. Nothing is recorded when
+nothing was lost: a creation the server already had, a delete it also has, values the server copy already holds, a
+relative stock adjustment (the server applies it on its own stock). Signing in as a different account than the one the
+device last synced for wipes the local database (`claimLocalData`); the login page first asks
+(`foreignPendingCount`, `localData.ts`) when that would discard unsynced changes: "Cancelar" saves no tokens and keeps
+them, "Descartar y entrar" wipes and signs in.
+
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
 offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
@@ -400,6 +417,15 @@ and on `visibilitychange`) renews it in the background when the access token is
 expired, about to expire or a day old; no network, 5xx or 429 keep the session, only a
 400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
 first when there are unsynced changes or no connection.
+
+### Auth requests
+
+Every auth request sends its email through `normalizeEmail()` (`lib/email.ts`: trimmed, lowercase), so
+signup, code confirmation, resend, login and recovery agree with the backend's lowercase lookup. `parseErrorMessage`
+(`services/auth.ts`) turns a 429, and a bare 503 on login or recovery (nginx's rate limit, no JSON body), into
+"Demasiados intentos"; a 500 stays "Error del servidor". Login answers every failure with the same 400, so an
+account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
+which opens the code screen (with resend) for the typed email and returns to the login.
 
 ### Phone, document and text fields
 

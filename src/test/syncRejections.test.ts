@@ -7,7 +7,7 @@ vi.mock('@/services/auth', () => ({ getStoredToken: () => null }))
 
 import { db } from '@/lib/db'
 import { addToOutbox } from '@/lib/outbox'
-import { pushToServer, syncAll } from '@/lib/sync'
+import { pullFromServer, pushToServer, syncAll } from '@/lib/sync'
 import { jsonResponse, resetFakeDb, type FakeDb } from './fakeDexie'
 
 const fake = db as unknown as FakeDb
@@ -233,5 +233,95 @@ describe('a refused push', () => {
 
     expect(result).toMatchObject({ success: true, pushed: 1, rejected: 0 })
     expect(await fake.sync_rejections.count()).toBe(0)
+  })
+})
+
+describe('a version conflict the server wins', () => {
+  const server = { id: 'a1', name: 'Lola', code: 'A-7', weight: 310, version: 5, deleted_at: null }
+
+  it('reports the offline edit that was dropped, with the server copy on screen', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Lola', code: 'A-7', weight: 300, version: 2 })
+    await addToOutbox('animals', 'update', 'a1', { id: 'a1', weight: 450, version: 2 })
+
+    await pushToServer(answer({ conflicts: [server] }))
+
+    expect(await fake.sync_rejections.get('animals:a1')).toMatchObject({
+      model: 'animals',
+      operation: 'update',
+      label: 'Lola (A-7)',
+      message: expect.stringContaining('otra persona cambió este registro'),
+    })
+    expect(await fake.animals.get('a1')).toMatchObject({ weight: 310, version: 5 })
+    expect(await fake.outbox.count()).toBe(0)
+  })
+
+  it('says nothing when the server copy already holds the same values', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Lola', code: 'A-7', weight: 300, version: 2 })
+    await addToOutbox('animals', 'update', 'a1', { id: 'a1', weight: '310.00', version: 2 })
+
+    await pushToServer(answer({ conflicts: [server] }))
+
+    expect(await fake.sync_rejections.toArray()).toEqual([])
+  })
+
+  it('says nothing for a creation the server already had, nor for a delete it also has', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Lola', code: 'A-7', version: 1 })
+    await addToOutbox('animals', 'create', 'a1', { id: 'a1', name: 'Lola' })
+    await pushToServer(answer({ conflicts: [server] }))
+    expect(await fake.sync_rejections.toArray()).toEqual([])
+
+    await addToOutbox('animals', 'delete', 'a1', { id: 'a1', version: 5 })
+    await pushToServer(answer({ conflicts: [{ ...server, deleted_at: '2026-10-01T00:00:00Z' }] }))
+    expect(await fake.sync_rejections.toArray()).toEqual([])
+  })
+
+  it('reports an edit lost to a record another person deleted', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Lola', code: 'A-7', weight: 300, version: 2 })
+    await addToOutbox('animals', 'update', 'a1', { id: 'a1', weight: 450, version: 2 })
+
+    await pushToServer(answer({ conflicts: [{ ...server, deleted_at: '2026-10-01T00:00:00Z' }] }))
+
+    expect(await fake.sync_rejections.get('animals:a1')).toMatchObject({
+      message: expect.stringContaining('eliminó este registro'),
+    })
+  })
+
+  it('does not report a relative stock adjustment, which the server applies on its own stock', async () => {
+    await fake.supplies.put({ id: 's1', name: 'Sal', quantity: 10, version: 2 })
+    await addToOutbox('supplies', 'update', 's1', {
+      id: 's1',
+      quantity: 7,
+      quantity_base: 10,
+      adjustment_id: 'adj-1',
+      version: 2,
+    })
+
+    await pushToServer(
+      answer({
+        conflicts: [{ id: 's1', name: 'Sal', quantity: 12, version: 5, deleted_at: null }],
+      }),
+    )
+
+    expect(await fake.sync_rejections.toArray()).toEqual([])
+  })
+
+  it('reports it too when the pull finds the newer server version first', async () => {
+    await fake.animals.put({ id: 'a1', name: 'Lola', code: 'A-7', weight: 300, version: 2 })
+    await addToOutbox('animals', 'update', 'a1', { id: 'a1', weight: 450, version: 2 })
+    const fetch = vi.fn(async () =>
+      jsonResponse(200, {
+        server_timestamp: '2026-09-29T12:00:00.000000+00:00',
+        animals: [server],
+        supplies: [],
+        tools: [],
+        production_batches: [],
+        vaccine_records: [],
+      }),
+    )
+
+    await pullFromServer(fetch)
+
+    expect(await fake.sync_rejections.get('animals:a1')).toMatchObject({ operation: 'update' })
+    expect(await fake.animals.get('a1')).toMatchObject({ weight: 310 })
   })
 })

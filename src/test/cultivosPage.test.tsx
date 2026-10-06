@@ -35,6 +35,8 @@ vi.mock('@/services/exportRequest', () => ({
 }))
 vi.mock('@/hooks/useCultivos', () => ({ useCultivos: vi.fn() }))
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
+const taken = vi.hoisted(() => ({ codes: ['PLA-001', 'CAC-001'] as string[] }))
+vi.mock('@/hooks/useTakenCodes', () => ({ useTakenCodes: () => taken.codes }))
 vi.mock('@/features/cultivos/cultivosService', () => ({ importCrops: vi.fn() }))
 
 import { useRole } from '@/hooks/useRole'
@@ -258,6 +260,19 @@ describe('Cultivos detail, edit and delete', () => {
 })
 
 describe('Cultivos new crop form', () => {
+  it('suggests past a code the list does not show (other facility, deleted, filtered out)', async () => {
+    const user = userEvent.setup()
+    taken.codes = ['PLA-001', 'PLA-007', 'CAC-003']
+    try {
+      renderPage()
+      await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+      const code = await screen.findByLabelText(/^Código/, { selector: 'input' })
+      expect(code).toHaveValue('PLA-008')
+    } finally {
+      taken.codes = ['PLA-001', 'CAC-001']
+    }
+  })
+
   it('suggests the next code by type and only enables Guardar with the required fields', async () => {
     const user = userEvent.setup()
     create.mockResolvedValue(undefined)
