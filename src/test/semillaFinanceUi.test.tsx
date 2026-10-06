@@ -100,3 +100,12 @@ describe('Rentabilidad on Semilla', () => {
     expect(screen.queryByText('Rentabilidad por lote')).toBeNull()
   })
 })
+
+describe('Resumen cards keep their own height', () => {
+  it('the KPI grid does not stretch its cards, so opening one explainer grows only that card', () => {
+    const { container } = render(<SummaryTab summary={SEMILLA} />)
+    const grid = container.querySelector('.md\\:grid-cols-3') as HTMLElement
+    expect(grid).toHaveClass('items-start')
+    expect(grid).not.toHaveClass('items-stretch')
+  })
+})
