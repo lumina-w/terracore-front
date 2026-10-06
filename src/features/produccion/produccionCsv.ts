@@ -1,4 +1,5 @@
 import type { LoteProd, SupplyItem } from './types'
+import { parseQuantityText } from '@/lib/quantity'
 import type { Usuario } from '@/features/usuarios/types'
 import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
 import { isInCategoryGroup, type BackendBatch, type CategoryGroup } from './types'
@@ -230,7 +231,7 @@ export function parseSuppliesCell(
   for (const part of text.split(/\s*;\s*|,\s+/)) {
     if (!part.trim()) continue
     const m = part.trim().match(/^(.+?)\s+(\d[\d.,]*)\s*(\S+)?$/)
-    const quantity = m ? parseDecimalInput(m[2]) : null
+    const quantity = m ? parseQuantityText(m[2]) : null
     if (!m || quantity === null || quantity <= 0) {
       return {
         items: null,
@@ -305,7 +306,7 @@ export function parseImportRows(
         `Producto "${rawProducto}" no reconocido. Usa uno de: ${Object.values(PRODUCT_TYPE_LABELS).join(', ')}`,
       )
 
-    const cantidad = parseDecimalInput(rawCant)
+    const cantidad = parseQuantityText(rawCant)
     if (!rawCant) rowErrors.push('Cantidad vacía')
     else if (cantidad === null || cantidad <= 0 || cantidad > DECIMAL_LIMITS.quantity)
       rowErrors.push(`Cantidad "${rawCant}" no es válida`)

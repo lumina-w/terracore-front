@@ -1,4 +1,5 @@
 import { syncAfterImport } from '@/lib/afterImport'
+import { QTY_DECIMALS, quantityFromClean } from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { NumberInput } from '@/components/ui/number-input'
@@ -2418,6 +2419,7 @@ function VacunaForm({
                 (!d.supply_used || !!initial) && 'opacity-50 cursor-not-allowed',
               )}
               placeholder={initial ? '—' : 'Ej. 5'}
+              decimals={QTY_DECIMALS}
               disabled={!d.supply_used || !!initial}
               value={d.quantity_used}
               onValueChange={(nv) => set('quantity_used', nv)}
@@ -2483,7 +2485,7 @@ function VacunaForm({
               proxima: d.proxima || '—',
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
               supply_used: d.supply_used || null,
-              quantity_used: d.quantity_used === '' ? null : Number(d.quantity_used),
+              quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
               is_expired: false,
               is_due_soon: false,
             })

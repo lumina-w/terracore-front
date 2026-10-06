@@ -261,6 +261,18 @@ describe('creating a batch', () => {
   })
 })
 
+describe('quantity decimals', () => {
+  it('takes up to three decimals in the batch quantity and rejects a fourth', async () => {
+    mockRole(true)
+    renderPage()
+    fireEvent.click(screen.getByText('Nuevo lote'))
+    const cantidad = screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' })
+    await userEvent.type(cantidad, '0,1259')
+    expect(cantidad).toHaveValue('0,125')
+    expect(screen.queryByText(/máximo 3 decimales/)).not.toBeInTheDocument()
+  })
+})
+
 describe('import modal', () => {
   it('keeps the column table and offers neither a sample file nor its download', async () => {
     mockRole(true)

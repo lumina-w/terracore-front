@@ -1,4 +1,11 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import {
+  QTY_DECIMALS,
+  fmtQty,
+  parseQuantityText,
+  quantityFromClean,
+  roundQty,
+} from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
@@ -1024,6 +1031,7 @@ function InsumoForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="100"
+              decimals={QTY_DECIMALS}
               value={d.cantidad}
               onValueChange={(nv) => !initial && set('cantidad', nv)}
               readOnly={!!initial}
@@ -1045,6 +1053,7 @@ function InsumoForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="20"
+              decimals={QTY_DECIMALS}
               value={d.minimo}
               onValueChange={(nv) => set('minimo', nv)}
             />
@@ -1102,8 +1111,8 @@ function InsumoForm({
             onSave({
               ...d,
               categoria: d.categoria as Insumo['categoria'],
-              cantidad: Number(d.cantidad) || 0,
-              minimo: Number(d.minimo) || 0,
+              cantidad: quantityFromClean(d.cantidad) ?? 0,
+              minimo: quantityFromClean(d.minimo) ?? 0,
               unit_cost: d.unit_cost === '' ? null : Number(d.unit_cost),
               nota: d.nota || null,
             })
@@ -1135,8 +1144,8 @@ function StockAdjustForm({
   const [cant, setCant] = useState('')
   const [nota, setNota] = useState('')
   const reason = StockReason.AJUSTE_MANUAL
-  const n = Number(cant) || 0
-  const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
+  const n = quantityFromClean(cant) ?? 0
+  const newCantidad = roundQty(tipo === 'entrada' ? row.cantidad + n : row.cantidad - n)
   const valid = n > 0 && newCantidad >= 0
 
   return (
@@ -1149,7 +1158,7 @@ function StockAdjustForm({
           <>
             Stock actual:{' '}
             <strong>
-              {row.cantidad} {row.unidad}
+              {fmtQty(row.cantidad)} {row.unidad}
             </strong>{' '}
             · Mínimo: {row.minimo} {row.unidad}
           </>
@@ -1176,6 +1185,7 @@ function StockAdjustForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="0"
+              decimals={QTY_DECIMALS}
               value={cant}
               onValueChange={(nv) => setCant(nv)}
             />
@@ -1184,7 +1194,7 @@ function StockAdjustForm({
             <Input
               className={MOBILE_FIELD}
               disabled
-              value={newCantidad < 0 ? '—' : `${newCantidad} ${row.unidad}`}
+              value={newCantidad < 0 ? '—' : `${fmtQty(newCantidad)} ${row.unidad}`}
             />
           </InputGroup>
           <InputGroup label="Motivo">
@@ -1256,7 +1266,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
           <>
             {row.nombre} · Stock actual:{' '}
             <strong>
-              {row.cantidad} {row.unidad}
+              {fmtQty(row.cantidad)} {row.unidad}
             </strong>
           </>
         }
@@ -1308,7 +1318,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                         )}
                       >
                         {isEntrada ? '+' : '-'}
-                        {m.cantidad} {row.unidad}
+                        {fmtQty(m.cantidad)} {row.unidad}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}
@@ -1452,8 +1462,8 @@ function ImportCSVModal({
           id,
           nombre,
           categoria: categoria as Insumo['categoria'],
-          cantidad: cCant >= 0 ? Number(String(r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0,
-          minimo: cMin >= 0 ? Number(String(r[cMin] || '').replace(/[^\d.-]/g, '')) || 0 : 0,
+          cantidad: cCant >= 0 ? (parseQuantityText(r[cCant]) ?? 0) : 0,
+          minimo: cMin >= 0 ? (parseQuantityText(r[cMin]) ?? 0) : 0,
           unidad: cUni >= 0 ? (r[cUni] || 'unidad').trim() : 'unidad',
           proveedor: cProv >= 0 ? (r[cProv] || '').trim() : '',
           ultimaCompra: cFecha >= 0 ? (r[cFecha] || '').trim() : '',
@@ -1473,6 +1483,10 @@ function ImportCSVModal({
         if (!categoria) rowErrors.push('Columna Categoria: vacío — requerido')
         if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
         if (!rawMin) rowErrors.push('Columna Minimo: vacío — requerido')
+        if (rawCant && parseQuantityText(rawCant) === null)
+          rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
+        if (rawMin && parseQuantityText(rawMin) === null)
+          rowErrors.push(`Columna Minimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
         if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
         if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío — requerido')
         if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío — requerido')
@@ -1790,7 +1804,7 @@ function ImportCSVModal({
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.nombre}</td>
                       <td className="px-2.5 py-1.5">{r.categoria}</td>
-                      <td className="px-2.5 py-1.5">{r.cantidad}</td>
+                      <td className="px-2.5 py-1.5">{fmtQty(r.cantidad)}</td>
                       <td className="px-2.5 py-1.5">{r.minimo}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{r.proveedor}</td>
@@ -2270,7 +2284,7 @@ function MovimientosTab() {
                   Se creará{' '}
                   <strong>{confirmInvert.tipo === 'entrada' ? 'salida' : 'entrada'}</strong> de{' '}
                   <strong>
-                    {confirmInvert.cantidad} {confirmInvert.supplyUnit}
+                    {fmtQty(confirmInvert.cantidad)} {confirmInvert.supplyUnit}
                   </strong>{' '}
                   para <strong>{confirmInvert.supplyName}</strong>.
                 </p>
@@ -2877,7 +2891,7 @@ function InsumosContent() {
                             STOCK_TONE[r._stock].text,
                           )}
                         >
-                          {r.cantidad} {r.unidad}
+                          {fmtQty(r.cantidad)} {r.unidad}
                         </span>
                       </div>
                       <div className="mt-2.5 flex items-center gap-2.5">
@@ -3105,7 +3119,7 @@ function InsumosContent() {
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
                             <span className={cn('font-semibold', STOCK_TONE[r._stock].text)}>
-                              {r.cantidad}
+                              {fmtQty(r.cantidad)}
                             </span>{' '}
                             <span className="text-xs text-muted-foreground">{r.unidad}</span>
                           </td>

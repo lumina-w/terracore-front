@@ -1,4 +1,5 @@
 import { db } from './db'
+import { roundQty } from '@/lib/quantity'
 import { provisionalDeltas, withProvisionalStock } from './localEffects'
 import { todayInBogota } from './dates'
 import type {
@@ -145,7 +146,7 @@ function productionByType(
     const day = dayOf(b.date)
     if (!inFacility(b, facilityId) || day < from || day > to) continue
     const type = String(b.product_type ?? '')
-    out[type] = (out[type] ?? 0) + num(b.quantity)
+    out[type] = roundQty((out[type] ?? 0) + num(b.quantity))
   }
   return out
 }
@@ -192,7 +193,7 @@ export function supplyStats(
   for (const s of supplies) {
     if (!inFacility(s, facilityId)) continue
     const key = String(s.category ?? '')
-    totals.set(key, (totals.get(key) ?? 0) + num(s.quantity))
+    totals.set(key, roundQty((totals.get(key) ?? 0) + num(s.quantity)))
   }
   const categories = [...totals.keys()].sort()
   return { categories, data: categories.map((c) => totals.get(c)!) }

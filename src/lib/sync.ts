@@ -1,4 +1,5 @@
 import { db, type OutboxEntry, type SyncModelKey, type SyncRejection } from './db'
+import { roundQty } from '@/lib/quantity'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
 import { markEffectSent, purgeEffects, settleSentEffects } from './localEffects'
@@ -452,7 +453,7 @@ function stockOf(value: unknown): number | undefined {
 }
 
 function roundStock(value: number): number {
-  return Math.round(value * 100) / 100
+  return roundQty(value)
 }
 
 /** The user's fields of `payload` whose value differs from the record as it was sent. */

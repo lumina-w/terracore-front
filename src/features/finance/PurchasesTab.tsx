@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -268,6 +269,7 @@ function PurchaseForm({
                     bare
                     id={`item-qty-${index}`}
                     className={inputCls}
+                    decimals={QTY_DECIMALS}
                     value={item.quantity || null}
                     onValueChange={(n) => setItem(index, { quantity: n ?? 0 })}
                   />

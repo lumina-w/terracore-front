@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -191,6 +192,7 @@ function LossForm({
             bare
             id="loss-quantity"
             className={inputCls}
+            decimals={QTY_DECIMALS}
             value={draft.quantity}
             onValueChange={(n) => set('quantity', n)}
           />

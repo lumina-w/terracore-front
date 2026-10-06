@@ -1,4 +1,5 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
+import { toQtyString } from '@/lib/quantity'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendBatch, LoteProd } from './types'
 import { toDecimalString } from './numbers'
@@ -124,7 +125,7 @@ export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
   const body: Record<string, unknown> = {
     date: l.fecha,
     product_type: l.producto != null ? productTypeFromLabel(l.producto) : undefined,
-    quantity: l.cantidad != null ? toDecimalString(l.cantidad) : undefined,
+    quantity: l.cantidad != null ? toQtyString(l.cantidad) : undefined,
     unit: l.unidad,
     supplies_used: (l.suppliesUsed ?? []).map((s) => {
       const item: Record<string, unknown> = { name: s.name, quantity: s.quantity, unit: s.unit }

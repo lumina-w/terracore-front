@@ -450,6 +450,23 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `POST /auth/google/` carries `profile` (`name`, `phone`, ...) that prefills the onboarding.
   Refusing only the phone scope must not break the login.
 
+### Required fields and quantities in the modals
+
+- **Every field of a create/edit modal is required except Notas** (and read-only or generated values, a
+  disabled single-facility Sede, and fields only shown when they apply: breed "Otro", linked animal/lot/supply
+  of a loss, the supply a vaccine discounts). `lib/requiredFields.ts` holds the rule: a CREATE needs every
+  field; an EDIT only needs a field that was already filled when the form opened (`isMissing`), so an old
+  record with legacy empties is still savable. 0 is a value (cost 0), only empty/null is blank. Label with the
+  form's required mark, gate the save (`requiredFilled` / `valid`) or report with `requiredMessage()`.
+  Auth, profile and company modals are outside this rule.
+- **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
+  (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
+  `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
+  refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
+  hours 2. Animal counts are integers and are not quantities.
+- **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
+  `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
+
 ### Styling
 
 Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.

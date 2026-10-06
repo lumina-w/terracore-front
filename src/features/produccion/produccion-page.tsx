@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import { isMissing } from '@/lib/requiredFields'
 import { TextAction } from '@/components/ui/text-action'
@@ -1675,7 +1676,7 @@ function LoteForm({
       ? `${prefix}-${draft.fecha}-###`
       : `${prefix}-###`
 
-  const cantidadNum = parseDecimalInput(draft.cantidad)
+  const cantidadNum = quantityFromClean(draft.cantidad)
   const horasNum = parseDecimalInput(draft.horas)
   const costoNum = parseDecimalInput(draft.costo)
   const salePriceNum = parseDecimalInput(draft.salePrice)
@@ -1684,8 +1685,8 @@ function LoteForm({
     draft.cantidad.trim() === ''
       ? null
       : cantidadNum === null
-        ? DECIMAL_INPUT_HINT
-        : cantidadNum <= 0 || cantidadNum > DECIMAL_LIMITS.quantity
+        ? QTY_INPUT_HINT
+        : cantidadNum <= 0 || cantidadNum > QTY_MAX
           ? 'La cantidad debe ser mayor que 0.'
           : null
   const horasError =
@@ -1707,11 +1708,11 @@ function LoteForm({
   const costoError = moneyError(draft.costo, costoNum)
   const salePriceError = moneyError(draft.salePrice, salePriceNum)
 
-  const lineQty = (s: SupplyDraft) => parseDecimalInput(s.quantity)
+  const lineQty = (s: SupplyDraft) => quantityFromClean(s.quantity)
   const lineError = (s: SupplyDraft) => {
     if (!s.name || s.quantity.trim() === '') return null
     const q = lineQty(s)
-    if (q === null) return DECIMAL_INPUT_HINT
+    if (q === null) return QTY_INPUT_HINT
     if (q <= 0) return 'La cantidad debe ser mayor que 0.'
     return null
   }
@@ -1719,7 +1720,7 @@ function LoteForm({
     const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
     const q = lineQty(s)
     if (!ins || q === null) return false
-    return q - (originalQty.get(ins._uuid) ?? 0) > ins.cantidad
+    return roundQty(q - (originalQty.get(ins._uuid) ?? 0)) > ins.cantidad
   }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
@@ -1911,6 +1912,7 @@ function LoteForm({
               className={fldCls}
               invalid={!!cantidadError}
               placeholder="0"
+              decimals={QTY_DECIMALS}
               value={draft.cantidad}
               onValueChange={(nv) => set('cantidad', nv)}
             />
@@ -2017,6 +2019,7 @@ function LoteForm({
                         )}
                         invalid={!!qtyError}
                         placeholder="Cant."
+                        decimals={QTY_DECIMALS}
                         value={s.quantity}
                         onValueChange={(nv) => setSupply(i, { quantity: nv })}
                       />
@@ -2266,7 +2269,7 @@ function ImportProdModal({
                         kind: 'exact',
                         desc: 'Cantidad producida',
                         ex: '180,5',
-                        note: 'Solo números, máximo 2 decimales con coma o punto, sin unidades',
+                        note: 'Solo números, máximo 3 decimales con coma o punto, sin unidades',
                       },
                       {
                         col: 'Unidad *',
