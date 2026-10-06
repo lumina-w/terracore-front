@@ -312,6 +312,12 @@ export async function pullFromServer(
         // Deleted on the server: whatever was queued for it is settled, a
         // delete confirmed and an edit lost to the delete.
         if (record.deleted_at !== null) {
+          await noteLostEdit(
+            model,
+            await pendingEntry(model, record.id),
+            (await t.get(record.id)) ?? undefined,
+            record,
+          )
           await t.delete(record.id)
           await removeFromOutbox(model, record.id)
           counts[model]++
@@ -337,6 +343,7 @@ export async function pullFromServer(
           const base = versionOf(pending.payload) ?? versionOf(local) ?? 0
           if ((versionOf(record) ?? 0) > base) {
             if (!(await keepStaleStockAdjustment(model, pending, record))) {
+              await noteLostEdit(model, pending, local ?? undefined, record)
               await t.put({ ...record, _dirty: false, _synced_at: now })
               await removeFromOutbox(model, record.id)
             }
@@ -753,6 +760,61 @@ function recordLabel(...sources: (Record<string, unknown> | null | undefined)[])
   return null
 }
 
+function sameServerValue(a: unknown, b: unknown): boolean {
+  if (sameValue(a, b)) return true
+  // The server sends decimals as strings ("25.00"): same figure, not an edit lost.
+  if (a === null || b === null || a === '' || b === '') return false
+  const na = Number(a)
+  const nb = Number(b)
+  return Number.isFinite(na) && Number.isFinite(nb) && na === nb
+}
+
+/**
+ * The server won a version conflict and the pending change of this device was
+ * dropped: keep that visible in the "Cambios rechazados" tray, where the other
+ * refusals are, so an edit made offline never vanishes without a word. Nothing
+ * is recorded when nothing was lost: a creation (the server already has the
+ * record), a delete the server also has, an edit whose values the server's copy
+ * already holds, or a relative stock adjustment (the server applies it on top
+ * of its own stock even when its version is old).
+ */
+async function noteLostEdit(
+  model: SyncModel,
+  entry: OutboxEntry | undefined,
+  state: Record<string, unknown> | undefined,
+  server: SyncRecord,
+): Promise<void> {
+  if (!entry || entry.model !== model || entry.operation === 'create') return
+  const deletedOnServer = !!server.deleted_at
+  let lost: boolean
+  if (entry.operation === 'delete') {
+    lost = !deletedOnServer
+  } else if (deletedOnServer) {
+    lost = true
+  } else {
+    const relativeStock = model === 'supplies' && entry.payload.quantity_base !== undefined
+    lost = Object.entries(entry.payload).some(
+      ([key, value]) =>
+        !isSyncField(key) &&
+        !(relativeStock && key === 'quantity') &&
+        !sameServerValue(value, server[key]),
+    )
+  }
+  if (!lost) return
+  const what = entry.operation === 'delete' ? 'eliminación' : 'edición'
+  await db.sync_rejections.put({
+    id: rejectionId(model, entry.record_id),
+    model,
+    record_id: entry.record_id,
+    operation: entry.operation,
+    label: recordLabel(state, server),
+    message: deletedOnServer
+      ? `Tu ${what} hecha sin conexión no se aplicó: otra persona eliminó este registro antes de que se sincronizara.`
+      : `Tu ${what} hecha sin conexión no se aplicó: otra persona cambió este registro antes de que se sincronizara. Se muestra la versión del servidor.`,
+    rejected_at: new Date().toISOString(),
+  })
+}
+
 /**
  * What the user reads for a refusal. A field refusal comes with the generic
  * summary in `detail` ("Hay errores en los campos enviados...") and the
@@ -943,6 +1005,7 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
     if (await keepInFlightChange(model, entry, sentState.get(record.id)!, current, record)) {
       continue
     }
+    await noteLostEdit(model, current ?? entry, sentState.get(record.id), record)
     await applyServerCopy(model, record, syncNow)
     await removeFromOutbox(model, record.id)
   }

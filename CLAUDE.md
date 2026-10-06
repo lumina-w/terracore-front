@@ -324,6 +324,15 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
   demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
 
+**Lost edits and account switches.** When the server wins a version conflict (in the push, or in the pull that
+finds a newer version first) and a queued edit or delete of this device is dropped, `noteLostEdit` (`lib/sync.ts`)
+puts it in the "Cambios rechazados" tray (`sync_rejections`) instead of dropping it silently. Nothing is recorded when
+nothing was lost: a creation the server already had, a delete it also has, values the server copy already holds, a
+relative stock adjustment (the server applies it on its own stock). Signing in as a different account than the one the
+device last synced for wipes the local database (`claimLocalData`); the login page first asks
+(`foreignPendingCount`, `localData.ts`) when that would discard unsynced changes: "Cancelar" saves no tokens and keeps
+them, "Descartar y entrar" wipes and signs in.
+
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
 offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
