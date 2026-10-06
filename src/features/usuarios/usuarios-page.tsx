@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -476,13 +477,35 @@ function UsuarioForm({
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
   // A phone or document saved before the dial code and the type existed is not rechecked until
   // it is edited, so opening an old profile does not block the other fields.
-  const phoneMsg = d.telefono !== (initial?.telefono ?? '') ? phoneError(d.telefono) : null
+  // Phone, job title and document are required, but an old user saved without
+  // them stays editable until someone fills them (lib/requiredFields.ts).
+  const phoneMissing = isMissing(d.telefono, initial?.telefono, !!initial)
+  const positionMissing = isMissing(d.position, initial?.position, !!initial)
+  const docMissing = isMissing(d.documento, initial?.documento, !!initial)
+  const phoneMsg =
+    d.telefono !== (initial?.telefono ?? '')
+      ? isBlank(d.telefono)
+        ? REQUIRED_MSG
+        : phoneError(d.telefono)
+      : null
   const docChanged =
     d.documento !== (initial?.documento ?? '') ||
     (d.documentoTipo ?? '') !== (initial?.documentoTipo ?? '')
-  const docMsg = docChanged ? documentError(d.documentoTipo, d.documento) : null
+  const docMsg = docChanged
+    ? isBlank(d.documento)
+      ? REQUIRED_MSG
+      : documentError(d.documentoTipo, d.documento)
+    : null
   const valid =
-    d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol && !phoneMsg && !docMsg
+    d.id.trim() &&
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    d.rol &&
+    !phoneMsg &&
+    !docMsg &&
+    !phoneMissing &&
+    !positionMissing &&
+    !docMissing
   const isDirty =
     !initial ||
     d.nombre !== initial.nombre ||
@@ -543,7 +566,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
@@ -553,7 +581,7 @@ function UsuarioForm({
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
         </div>
 
-        <InputGroup label="Cargo en la finca">
+        <InputGroup label="Cargo en la finca" required>
           <Input
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente General"
@@ -562,7 +590,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Documento de identidad</span>
+          <span className="text-sm font-semibold text-foreground">
+            Documento de identidad
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <DocumentField
             type={d.documentoTipo ?? ''}
             number={d.documento}
@@ -659,8 +692,14 @@ function InviteForm({
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const phoneMsg = phoneError(d.telefono)
-  const valid = d.nombre.trim().length >= 2 && emailOk && !phoneMsg
+  const phoneMsg = isBlank(d.telefono) ? null : phoneError(d.telefono)
+  // Every field but the notes is required; the invitation has no notes.
+  const valid =
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    !phoneMsg &&
+    !isBlank(d.telefono) &&
+    !isBlank(d.position)
 
   return (
     <ModalFrame
@@ -728,7 +767,12 @@ function InviteForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
@@ -740,7 +784,7 @@ function InviteForm({
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
-        <InputGroup label="Cargo en la finca">
+        <InputGroup label="Cargo en la finca" required>
           <Input
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente"

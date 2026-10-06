@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
@@ -148,6 +149,16 @@ function PurchaseForm({
       setError('La fecha de la compra es obligatoria.')
       return
     }
+    if (isMissing(draft.invoiceNumber, initial.invoiceNumber, !isNew)) {
+      setError(requiredMessage('Número de factura'))
+      return
+    }
+    if (
+      draft.items.some((i, n) => isMissing(i.description, initial.items[n]?.description, !isNew))
+    ) {
+      setError(requiredMessage('Descripción del ítem'))
+      return
+    }
     if (draft.items.some((i) => i.quantity <= 0 || i.unitCost < 0)) {
       setError('Cada ítem necesita una cantidad mayor a cero y un costo unitario válido.')
       return
@@ -192,7 +203,7 @@ function PurchaseForm({
             onChange={(e) => set('date', e.target.value)}
           />
         </Field>
-        <Field id="purchase-invoice" label="Número de factura" optional>
+        <Field id="purchase-invoice" label="Número de factura" required>
           <input
             id="purchase-invoice"
             className={inputCls}
@@ -234,7 +245,7 @@ function PurchaseForm({
           {draft.items.map((item, index) => (
             <div key={index} className="border border-border rounded-lg p-3 flex flex-col gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field id={`item-desc-${index}`} label="Descripción" optional>
+                <Field id={`item-desc-${index}`} label="Descripción" required>
                   <input
                     id={`item-desc-${index}`}
                     className={inputCls}

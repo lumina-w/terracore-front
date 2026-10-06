@@ -309,6 +309,8 @@ describe('Cultivos new crop form', () => {
     expect(save).toBeDisabled()
     await user.type(screen.getByLabelText(/^Hectáreas/, { selector: 'input' }), '3,5')
     expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Variedad/, { selector: 'input' }), 'Criollo')
+    expect(save).toBeDisabled()
     // The date comes from the app's own picker, not the browser's.
     await user.click(screen.getByText('DD/MM/AAAA'))
     const calendar = within(document.querySelector('[data-dp-drop]') as HTMLElement)
@@ -320,7 +322,7 @@ describe('Cultivos new crop form', () => {
       expect(create).toHaveBeenCalledWith({
         code: 'CAC-002',
         type: 'cacao',
-        variety: '',
+        variety: 'Criollo',
         area_hectares: '3.5',
         planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
         status: 'activo',

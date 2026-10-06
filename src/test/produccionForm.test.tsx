@@ -226,6 +226,9 @@ describe('creating a batch', () => {
     pick('Seleccionar insumo…', 'Concentrado')
     await userEvent.type(screen.getByLabelText('Cantidad de Concentrado'), '1,5')
     await userEvent.type(screen.getByLabelText(/^Precio de venta por unidad/), '3200')
+    // Cost is required, and 0 is a value.
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/^Costo de producción/), '0')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(create).toHaveBeenCalled())
@@ -233,7 +236,7 @@ describe('creating a batch', () => {
       cantidad: 180.5,
       horas: 4.5,
       responsable: 'u-ana',
-      costo: null,
+      costo: 0,
       sale_price: 3200,
       suppliesUsed: [{ name: 'Concentrado', quantity: 1.5, unit: 'kg', supply_id: 's-a' }],
     })

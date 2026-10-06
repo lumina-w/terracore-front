@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
@@ -121,6 +122,10 @@ function LossForm({
       setError('La fecha de la pérdida es obligatoria.')
       return
     }
+    if (isMissing(draft.quantity, initial.quantity, !isNew)) {
+      setError(requiredMessage('Cantidad'))
+      return
+    }
     if (!(draft.estimatedValue > 0)) {
       setError('El valor estimado debe ser mayor a cero.')
       return
@@ -181,7 +186,7 @@ function LossForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
-        <Field id="loss-quantity" label="Cantidad" optional>
+        <Field id="loss-quantity" label="Cantidad" required>
           <NumberValueInput
             bare
             id="loss-quantity"

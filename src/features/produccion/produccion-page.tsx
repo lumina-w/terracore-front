@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { colMinWidth } from '@/lib/tableWidths'
+import { isMissing } from '@/lib/requiredFields'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -1738,6 +1739,8 @@ function LoteForm({
     !horasError &&
     !costoError &&
     !salePriceError &&
+    !isMissing(draft.costo, initialRef.current.costo, !!initial) &&
+    !isMissing(draft.salePrice, initialRef.current.salePrice, !!initial) &&
     hasValidInsumo &&
     suppliesOk &&
     noOverStock
@@ -2080,7 +2083,7 @@ function LoteForm({
         </div>
         {/* Costo | Precio de venta */}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-costo" optional className="mb-0">
+          <Label htmlFor="lote-costo" required className="mb-0">
             Costo de producción (COP)
           </Label>
           <NumberInput
@@ -2098,7 +2101,7 @@ function LoteForm({
               )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-precio" optional className="mb-0">
+          <Label htmlFor="lote-precio" required className="mb-0">
             Precio de venta por unidad (COP)
           </Label>
           <NumberInput

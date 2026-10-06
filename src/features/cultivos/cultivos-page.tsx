@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -171,7 +172,8 @@ function CropForm({
     d.type &&
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
-    d.status
+    d.status &&
+    !isMissing(d.variety, initialRef.current.variety, !!initial)
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
@@ -266,6 +268,7 @@ function CropForm({
             value={d.variety}
             onChange={(e) => set('variety', e.target.value)}
           />,
+          true,
         )}
         <div className="md:col-span-2">
           {field(

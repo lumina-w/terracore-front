@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useState } from 'react'
@@ -43,11 +44,13 @@ function toDraft(s: Supplier): SupplierDraft {
 function SupplierForm({
   initial,
   title,
+  isNew = false,
   onClose,
   onSave,
 }: {
   initial: SupplierDraft
   title: string
+  isNew?: boolean
   onClose: () => void
   onSave: (draft: SupplierDraft) => Promise<void>
 }) {
@@ -61,6 +64,20 @@ function SupplierForm({
   const submit = async () => {
     if (!draft.name.trim()) {
       setError('El nombre del proveedor es obligatorio.')
+      return
+    }
+    // Everything but the notes is required; on an old supplier a field that was
+    // empty when the form opened stays optional (see lib/requiredFields.ts).
+    const required: [string, string, string][] = [
+      ['NIT', draft.nit, initial.nit],
+      ['Contacto', draft.contactName, initial.contactName],
+      ['Teléfono', draft.phone, initial.phone],
+      ['Correo', draft.email, initial.email],
+      ['Dirección', draft.address, initial.address],
+    ]
+    const missing = required.find(([, v, was]) => isMissing(v, was, !isNew))
+    if (missing) {
+      setError(requiredMessage(missing[0]))
       return
     }
     setSaving(true)
@@ -94,7 +111,7 @@ function SupplierForm({
             onChange={(e) => set('name', e.target.value)}
           />
         </Field>
-        <Field id="supplier-nit" label="NIT" optional>
+        <Field id="supplier-nit" label="NIT" required>
           <input
             id="supplier-nit"
             className={inputCls}
@@ -102,7 +119,7 @@ function SupplierForm({
             onChange={(e) => set('nit', e.target.value)}
           />
         </Field>
-        <Field id="supplier-contact" label="Contacto" optional>
+        <Field id="supplier-contact" label="Contacto" required>
           <input
             id="supplier-contact"
             className={inputCls}
@@ -110,7 +127,7 @@ function SupplierForm({
             onChange={(e) => set('contactName', e.target.value)}
           />
         </Field>
-        <Field id="supplier-phone" label="Teléfono" optional>
+        <Field id="supplier-phone" label="Teléfono" required>
           <input
             id="supplier-phone"
             className={inputCls}
@@ -118,7 +135,7 @@ function SupplierForm({
             onChange={(e) => set('phone', e.target.value)}
           />
         </Field>
-        <Field id="supplier-email" label="Correo" optional>
+        <Field id="supplier-email" label="Correo" required>
           <input
             id="supplier-email"
             type="email"
@@ -127,7 +144,7 @@ function SupplierForm({
             onChange={(e) => set('email', e.target.value)}
           />
         </Field>
-        <Field id="supplier-address" label="Dirección" optional>
+        <Field id="supplier-address" label="Dirección" required>
           <input
             id="supplier-address"
             className={inputCls}
@@ -255,6 +272,7 @@ export function SuppliersTab() {
         <SupplierForm
           initial={EMPTY}
           title="Nuevo proveedor"
+          isNew
           onClose={() => setCreating(false)}
           onSave={create}
         />
