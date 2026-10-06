@@ -61,8 +61,8 @@ describe('quantities with up to three decimals', () => {
 describe('production CSV quantities', () => {
   it('accepts fractional batch and supply quantities', () => {
     const rows = [
-      ['Fecha', 'Producto', 'Cantidad', 'Unidad', 'Horas', 'Insumos'],
-      ['2026-10-01', 'Leche', '0,5', 'L', '2', 'Concentrado 1,25 kg'],
+      ['Fecha', 'Producto', 'Cantidad', 'Unidad', 'Horas', 'Costo', 'PrecioVenta', 'Insumos'],
+      ['2026-10-01', 'Leche', '0,5', 'L', '2', '0', '0', 'Concentrado 1,25 kg'],
     ]
     const out = parseImportRows(rows, [], [])
     expect(out.errors).toEqual([])

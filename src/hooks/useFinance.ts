@@ -19,6 +19,7 @@ import {
   supplierToBackend,
 } from '@/features/finance/financeService'
 import {
+  loadCropProfitability,
   loadLoteCosts,
   loadStatements,
   loadSummary,
@@ -28,6 +29,7 @@ import type {
   BackendLossRecord,
   BackendPurchase,
   BackendSupplier,
+  CropProfitabilityResponse,
   FinanceSummary,
   LossDraft,
   LossRecord,
@@ -38,7 +40,13 @@ import type {
   Supplier,
   SupplierDraft,
 } from '@/features/finance/types'
-import { currentStatement, financeSummary, loteCosts, readSnapshot } from '@/lib/localMetrics'
+import {
+  cropProfitability,
+  currentStatement,
+  financeSummary,
+  loteCosts,
+  readSnapshot,
+} from '@/lib/localMetrics'
 import type { LocalSnapshot } from '@/lib/localMetrics'
 import { knownLevel } from '@/features/finance/localFinance'
 import { useDataSynced } from './useDataSynced'
@@ -171,6 +179,26 @@ export function useLoteCosts() {
     }
   }
   return { loteCosts: data ?? [], source, ...rest }
+}
+
+export function useCropProfitability() {
+  const { facilityId } = useActiveFacility()
+  const offline = useOfflineSnapshot()
+  const load = useCallback(async () => {
+    const r = await loadCropProfitability(facilityId)
+    return { data: r.data, source: r.source }
+  }, [facilityId])
+  const { data, source, ...rest } = useComputed<CropProfitabilityResponse>(load)
+  if (offline) {
+    return {
+      profitability: cropProfitability(offline, facilityId),
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+    }
+  }
+  return { profitability: data, source, ...rest }
 }
 
 // ── Records of the synced models: Dexie, offline-first ──────────────────────

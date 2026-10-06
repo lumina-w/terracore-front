@@ -110,21 +110,22 @@ describe('LoteCostsTab', () => {
     computed_at: '2026-09-24T12:00:00Z',
   }
 
-  it('says the cost, margin and over-budget flag only count supplies', async () => {
+  it('says the cost counts the supplies and the batch extra cost, not labor or health', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(listOf([COST]))
     render(<LoteCostsTab />)
 
     expect(await screen.findByText('LOTE-001')).toBeInTheDocument()
     expect(
-      screen.getByText(/se calculan solo con los insumos del lote/, { exact: false }),
+      screen.getByText(/suma los insumos del lote y su costo extra/, { exact: false }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Costo total (solo insumos)')).toBeInTheDocument()
+    expect(screen.getByText('Costo total')).toBeInTheDocument()
+    expect(screen.getByText('Otros costos')).toBeInTheDocument()
     expect(screen.getByText('Sobrecosto')).toBeInTheDocument()
   })
 
   it('keeps the clarification when there is nothing to list yet', async () => {
     render(<LoteCostsTab />)
     expect(await screen.findByText(/Todavía no hay lotes/)).toBeInTheDocument()
-    expect(screen.getByText(/se calculan solo con los insumos del lote/)).toBeInTheDocument()
+    expect(screen.getByText(/suma los insumos del lote y su costo extra/)).toBeInTheDocument()
   })
 })

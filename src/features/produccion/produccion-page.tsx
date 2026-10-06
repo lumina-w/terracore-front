@@ -2196,9 +2196,10 @@ function ImportProdModal({
       className="md:max-w-3xl"
       sub={
         <>
-          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
-          Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
-          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.
+          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas, Costo,
+          PrecioVenta (0 si no aplica) · opcionales: Insumos, Responsable, Notas, Sede (nombre
+          exacto de una sede existente; si se deja vacía o no existe la columna se usa la sede
+          activa). El código del lote lo asigna el sistema.
         </>
       }
       footer={
@@ -2307,10 +2308,24 @@ function ImportProdModal({
                         note: 'Solo números, máximo 2 decimales',
                       },
                       {
+                        col: 'Costo *',
+                        kind: 'exact',
+                        desc: 'Costo extra del lote, sin contar los insumos (COP)',
+                        ex: '0',
+                        note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no tuvo costo',
+                      },
+                      {
+                        col: 'PrecioVenta *',
+                        kind: 'exact',
+                        desc: 'Precio de venta por unidad (COP)',
+                        ex: '3200',
+                        note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no se vende',
+                      },
+                      {
                         col: 'Notas',
                         kind: 'free',
                         desc: 'Observaciones sobre el lote',
-                        ex: exampleRows.map((r) => r[7]).join(' / '),
+                        ex: exampleRows.map((r) => r[9]).join(' / '),
                         note: null,
                       },
                       {
@@ -2481,6 +2496,8 @@ function ImportProdModal({
                         {r.responsable ? userName(r.responsable) : ''}
                       </td>
                       <td className="px-2.5 py-1.5">{r.horas ?? ''}</td>
+                      <td className="px-2.5 py-1.5">{r.costo ?? ''}</td>
+                      <td className="px-2.5 py-1.5">{r.sale_price ?? ''}</td>
                       <td className="px-2.5 py-1.5">{r.notas}</td>
                     </tr>
                   ))}

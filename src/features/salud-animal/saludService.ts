@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { toQtyString } from '@/lib/quantity'
 import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
@@ -87,7 +88,7 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     next_dose_applied: v.proximaAplicada ?? false,
     responsible: v.veterinario ?? '',
     result: v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
-    dose: v.dosis != null ? String(v.dosis) : null,
+    dose: v.dosis != null ? toQtyString(v.dosis) : null,
     unit: v.unidad ?? '',
     treatment_cost: v.treatment_cost != null ? String(v.treatment_cost) : null,
     supply_used: v.supply_used ?? null,

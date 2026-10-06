@@ -6,10 +6,16 @@ export type FinancePlanLevel = 'semilla' | 'profesional' | 'enterprise'
  * profesional, `costos_*`/`perdidas` from enterprise).
  */
 export interface ExpenseBreakdown {
+  /** What was paid for the animals acquired in the month. */
+  animales?: number
   salud: number
+  /** Semilla: net stock entradas of the month at their unit cost. Profesional+: the month's purchases. */
   insumos: number
+  /** Planting and cycle cost of the crops planted in the month. */
+  cultivos?: number
   produccion: number
-  herramientas: number
+  /** Profesional and Enterprise only (Semilla has no Herramientas). */
+  herramientas?: number
   total: number
 }
 
@@ -18,7 +24,10 @@ export interface FinanceSummary {
   period_start: string
   period_end: string
   plan_level: FinancePlanLevel
+  /** Production sales plus animal sales of the month. */
   ingresos_mes: number
+  ingresos_produccion?: number
+  ingresos_animales?: number
   ingresos_detalle: Record<string, number>
   gastos_salud_mes: number
   utilidad_estimada: number
@@ -28,6 +37,7 @@ export interface FinanceSummary {
   herramientas_aplica?: boolean
   valor_hato: number
   patrimonio_estimado: number
+  /** Every plan, since Semilla now has the five categories. */
   gastos?: ExpenseBreakdown
   costos_fijos?: number
   costos_variables?: number
@@ -55,6 +65,11 @@ export interface BackendStatement {
   tools_applicable?: boolean
   livestock_value: string
   estimated_equity: string
+  /** New in every plan: acquisitions of animals and the cost of the crops of the period. */
+  animal_expenses?: string
+  crop_expenses?: string
+  /** Animal sales, already included in `revenue_total`. */
+  animal_sales?: string
   supply_expenses?: string
   production_costs?: string
   tool_expenses?: string
@@ -84,6 +99,10 @@ export interface Statement {
   toolsApplicable: boolean
   livestockValue: number
   estimatedEquity: number
+  /** Statements saved before these categories existed show 0. */
+  animalExpenses: number
+  cropExpenses: number
+  animalSales: number
   supplyExpenses: number | null
   productionCosts: number | null
   toolExpenses: number | null
@@ -250,3 +269,32 @@ export interface LossRecord {
 }
 
 export type LossDraft = Omit<LossRecord, 'id' | 'recordedByName' | 'createdAt' | 'pending'>
+
+/** One crop of `GET /finance/crop-profitability/`, in every plan. Money arrives as numbers or decimal text. */
+export interface CropProfitabilityRow {
+  crop: string
+  code: string
+  type: string
+  variety: string
+  status: string
+  planting_date: string
+  area_hectares: number | string
+  facility: string | null
+  /** How many batches of production are linked to the crop. */
+  batches: number
+  ingresos: number | string
+  costo_siembra: number | string
+  costo_mantenimiento: number | string
+  costo_insumos: number | string
+  costos_total: number | string
+  utilidad: number | string
+  margen_pct: number | string | null
+}
+
+export interface CropProfitabilityResponse {
+  facility: string | null
+  count: number
+  results: CropProfitabilityRow[]
+  /** Plain-Spanish text per figure. */
+  calculo?: Record<string, string>
+}

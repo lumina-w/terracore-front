@@ -17,6 +17,8 @@ export const EXPORT_HEADERS = [
   'Insumos',
   'Responsable',
   'Horas',
+  'Costo',
+  'PrecioVenta',
   'Notas',
 ]
 
@@ -38,6 +40,8 @@ export const IMPORT_HEADERS = [
   'Insumos',
   'Responsable',
   'Horas',
+  'Costo',
+  'PrecioVenta',
   'Notas',
   'Sede',
 ]
@@ -50,6 +54,8 @@ export const IMPORT_TEMPLATE_ROW = [
   'Concentrado 44 kg; Sal mineralizada 1,5 kg',
   'ana@finca.co',
   '4,5',
+  '0',
+  '3200',
   'Ordeño matutino',
   '',
 ]
@@ -66,6 +72,8 @@ const CROP_EXAMPLE_ROW = [
   'Fertilizante 50 kg',
   'ana@finca.co',
   '6',
+  '50000',
+  '9500',
   'Cosecha del lote norte',
   '',
 ]
@@ -143,6 +151,8 @@ export function rowsToCSV(rows: LoteProd[], resolveUser: (uuid: string) => strin
         formatSupplies(r.suppliesUsed),
         r.responsable ? (resolveUser(r.responsable) ?? r.responsable) : '',
         r.horas != null ? r.horas : '',
+        r.costo ?? '',
+        r.sale_price ?? '',
         r.notas || '',
       ]
         .map(csvEscape)
@@ -257,6 +267,8 @@ const REQUIRED_COLUMNS: Array<[string, string]> = [
   ['cantidad', 'Cantidad'],
   ['unidad', 'Unidad'],
   ['horas', 'Horas'],
+  ['costo', 'Costo'],
+  ['precioventa', 'PrecioVenta'],
 ]
 
 /**
@@ -278,11 +290,14 @@ export function parseImportRows(
     return { valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] }
 
   const hdr = rows[0].map(normalizeText)
-  const idx = (n: string) => hdr.indexOf(n)
+  // `Precio_venta` / `Precio venta` are read as `PrecioVenta`.
+  const normKey = (h: string) => h.replace(/[\s_-]+/g, '')
+  const hdrKeys = hdr.map(normKey)
+  const idx = (n: string) => hdrKeys.indexOf(normKey(n))
   const errors = REQUIRED_COLUMNS.filter(([key]) => idx(key) < 0).map(
     ([, label]) => `Falta la columna '${label}'.`,
   )
-  const col = (r: string[], key: string) => (idx(key) >= 0 ? String(r[idx(key)] ?? '').trim() : '')
+  const col = (r: string[], k: string) => (idx(k) >= 0 ? String(r[idx(k)] ?? '').trim() : '')
 
   const valid: LoteProd[] = []
   const invalid: ImportRowError[] = []
@@ -295,6 +310,8 @@ export function parseImportRows(
     const unidad = col(r, 'unidad')
     const rawHor = col(r, 'horas')
     const rawResp = col(r, 'responsable')
+    const rawCosto = col(r, 'costo')
+    const rawPrecio = col(r, 'precioventa')
 
     if (!fecha) rowErrors.push('Fecha vacía')
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha debe ser YYYY-MM-DD')
@@ -317,6 +334,16 @@ export function parseImportRows(
     if (!rawHor) rowErrors.push('Horas vacías')
     else if (horas === null || horas < 0 || horas > DECIMAL_LIMITS.hours)
       rowErrors.push(`Horas "${rawHor}" no es un número válido`)
+
+    // Both are required; 0 is a valid value (a batch with no extra cost).
+    const costo = parseDecimalInput(rawCosto)
+    if (!rawCosto) rowErrors.push('Costo vacío (escribe 0 si no tuvo costo)')
+    else if (costo === null || costo < 0 || costo > DECIMAL_LIMITS.money)
+      rowErrors.push(`Costo "${rawCosto}" no es un número válido`)
+    const salePrice = parseDecimalInput(rawPrecio)
+    if (!rawPrecio) rowErrors.push('PrecioVenta vacío (escribe 0 si no se vende)')
+    else if (salePrice === null || salePrice < 0 || salePrice > DECIMAL_LIMITS.money)
+      rowErrors.push(`PrecioVenta "${rawPrecio}" no es un número válido`)
 
     let responsable = ''
     if (rawResp) {
@@ -346,6 +373,8 @@ export function parseImportRows(
       suppliesUsed: supplies.items ?? [],
       responsable,
       horas,
+      costo,
+      sale_price: salePrice,
       notas: col(r, 'notas'),
       // Left undefined when the CSV has no "Sede" column or the cell is
       // blank: the page stamps the active facility, same as Animales.

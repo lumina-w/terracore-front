@@ -1,6 +1,12 @@
+import { isMissing } from '@/lib/requiredFields'
 import { syncAfterImport } from '@/lib/afterImport'
-import { fmtQty } from '@/lib/quantity'
-import { QTY_DECIMALS, quantityFromClean } from '@/lib/quantity'
+import {
+  QTY_DECIMALS,
+  fmtQty,
+  parseQuantityText,
+  quantityFromClean,
+  toQtyString,
+} from '@/lib/quantity'
 import {
   NEXT_DOSE_LABEL,
   isNextDoseDueWithin,
@@ -699,7 +705,7 @@ function HistorialTab({
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Dosis</span>
                         <span>
-                          {r.dosis} {r.unidad}
+                          {fmtQty(r.dosis)} {r.unidad}
                         </span>
                       </div>
                       {r.treatment_cost != null && (
@@ -836,7 +842,7 @@ function HistorialTab({
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-sm whitespace-nowrap">
-                            {r.dosis} {r.unidad}
+                            {fmtQty(r.dosis)} {r.unidad}
                           </td>
                           <td className="px-4 py-3.5">
                             <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}>
@@ -2204,7 +2210,10 @@ function VacunaForm({
 
   const vacunaInsumos = insumos.filter((i) => i.categoria === 'Vacuna' && i.cantidad > 0)
   const matchedVacInsumo = vacunaInsumos.find((i) => i.nombre === d.vacuna) ?? null
-  const stockExceeded = matchedVacInsumo !== null && Number(d.dosis) > matchedVacInsumo.cantidad
+  // The dose takes up to 3 decimals (0,125 ml) and is also what the stock gives up.
+  const doseNum = quantityFromClean(d.dosis)
+  const stockExceeded =
+    matchedVacInsumo !== null && doseNum !== null && doseNum > matchedVacInsumo.cantidad
 
   const valid =
     d.animalId &&
@@ -2213,7 +2222,11 @@ function VacunaForm({
     // The applied dose already happened: a future date is never valid.
     d.aplicada <= TODAY_ISO &&
     d.proxima &&
-    Number(d.dosis) > 0 &&
+    doseNum !== null &&
+    doseNum > 0 &&
+    // The treatment cost is required on create (0 is valid); an old record without
+    // it stays editable.
+    !isMissing(d.treatment_cost, initialRef.current.treatment_cost, !!initial) &&
     d.veterinario &&
     !stockExceeded &&
     // The supply and its quantity are only set when registering: an edit does
@@ -2373,6 +2386,7 @@ function VacunaForm({
                   stockExceeded &&
                     'border-destructive-500 focus:border-destructive-500 focus:ring-destructive-200',
                 )}
+                decimals={QTY_DECIMALS}
                 value={d.dosis}
                 onValueChange={(nv) => set('dosis', nv)}
                 style={{ flex: 1 }}
@@ -2483,6 +2497,21 @@ function VacunaForm({
             />,
           )
 
+          const fCosto = row(
+            'Costo del tratamiento (COP)',
+            <>
+              <NumberInput
+                bare
+                className={fldCls}
+                placeholder="0"
+                value={d.treatment_cost}
+                onValueChange={(nv) => set('treatment_cost', nv)}
+              />
+              <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
+            </>,
+            true,
+          )
+
           const fResultado = row(
             'Resultado de la dosis aplicada',
             <CustomSelect
@@ -2509,6 +2538,7 @@ function VacunaForm({
                 fFecha,
                 fProxima,
                 fProximaAplicada,
+                fCosto,
                 fInsumo,
                 fCantidad,
               ]
@@ -2520,6 +2550,7 @@ function VacunaForm({
                 fFecha,
                 fProxima,
                 fProximaAplicada,
+                fCosto,
                 fInsumo,
                 fCantidad,
                 fResultado,
@@ -2563,7 +2594,7 @@ function VacunaForm({
                   ? `${d.aplicada}T${d.aplicadaHora}:00`
                   : `${d.aplicada}T00:00:00`
                 : d.aplicada,
-              dosis: Number(d.dosis),
+              dosis: doseNum ?? 0,
               proxima: d.proxima || '—',
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
               supply_used: d.supply_used || null,
@@ -2808,8 +2839,8 @@ function ImportVacunasCSVModal({
             rowErrors.push(
               `Columna Fecha_vencimiento: "${expires_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
             )
-          if (dose && Number.isNaN(Number(dose.replace(',', '.'))))
-            rowErrors.push(`Columna Dosis: "${dose}" no es un número`)
+          if (dose && parseQuantityText(dose) === null)
+            rowErrors.push(`Columna Dosis: "${dose}" debe ser un número con máximo 3 decimales`)
           if (resultadoRaw && !Object.values(RESULTADO_TO_API).includes(result))
             rowErrors.push(
               `Columna Resultado: "${resultadoRaw}" no reconocido — esperado: exitoso, reaccion, pendiente`,
@@ -2851,7 +2882,7 @@ function ImportVacunasCSVModal({
       expires_at: r.expires_at,
     }
     row.next_dose_applied = r.next_dose_applied === true
-    if (r.dose) row.dose = r.dose
+    if (r.dose) row.dose = toQtyString(parseQuantityText(r.dose) ?? 0)
     if (r.unit) row.unit = r.unit
     if (r.result) row.result = r.result
     if (r.treatment_cost) row.treatment_cost = r.treatment_cost
@@ -2991,7 +3022,12 @@ function ImportVacunasCSVModal({
                         ex: 'No',
                         note: 'Sí o No. Vacío = No',
                       },
-                      { col: 'Dosis', desc: 'Cantidad aplicada', ex: '2', note: 'Solo números' },
+                      {
+                        col: 'Dosis',
+                        desc: 'Cantidad aplicada',
+                        ex: '2',
+                        note: 'Solo números, máximo 3 decimales con coma o punto',
+                      },
                       { col: 'Unidad', desc: 'Unidad de la dosis', ex: 'ml', note: null },
                       {
                         col: 'Resultado',

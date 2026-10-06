@@ -3,6 +3,7 @@ import { withFacility } from '@/features/facilities/facilitiesService'
 import { STALE_HEADER, readCachedList } from '@/lib/apiCache'
 import { ApiError, throwApiError } from '@/lib/apiError'
 import {
+  cropProfitability,
   currentStatement,
   financeSummary,
   loteCosts,
@@ -10,7 +11,13 @@ import {
   readSnapshot,
 } from '@/lib/localMetrics'
 import { readStatusCache } from '@/lib/statusCache'
-import type { BackendLoteCost, BackendStatement, FinancePlanLevel, FinanceSummary } from './types'
+import type {
+  BackendLoteCost,
+  BackendStatement,
+  CropProfitabilityResponse,
+  FinancePlanLevel,
+  FinanceSummary,
+} from './types'
 
 /**
  * Where a figure on screen comes from:
@@ -90,6 +97,28 @@ export async function loadLoteCosts(
   if (!res.ok) await throwApiError(res)
   if (!isStale(res)) return { rows: await allPages<BackendLoteCost>(res), source: 'server' }
   return { rows: loteCosts(await readSnapshot(), facilityId), source: 'local' }
+}
+
+/**
+ * `GET /finance/crop-profitability/` (every plan, `?facility=`). Without a
+ * connection it is computed here from the crops, batches and supplies on this
+ * device, with the same rules (`cropProfitability` in `lib/localMetrics.ts`).
+ */
+export async function loadCropProfitability(
+  facilityId: string | null,
+): Promise<{ data: CropProfitabilityResponse; source: FinanceSource }> {
+  const url = withFacility('/api/v1/finance/crop-profitability/', facilityId)
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return { data: cropProfitability(await readSnapshot(), facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res))
+    return { data: (await res.json()) as CropProfitabilityResponse, source: 'server' }
+  return { data: cropProfitability(await readSnapshot(), facilityId), source: 'local' }
 }
 
 export async function loadStatements(): Promise<{

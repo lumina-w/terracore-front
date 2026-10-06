@@ -86,6 +86,23 @@ function StatementDetail({
         </div>
       </SectionCard>
 
+      {statement.animalSales > 0 && (
+        <SectionCard title="Ingresos por origen">
+          <div className="divide-y divide-muted">
+            <AmountRow
+              label="Ventas de producción"
+              value={fmtMoney(statement.revenueTotal - statement.animalSales)}
+              explain={explain('ingresos-produccion', plan)}
+            />
+            <AmountRow
+              label="Ventas de animales"
+              value={fmtMoney(statement.animalSales)}
+              explain={explain('ingresos-animales', plan)}
+            />
+          </div>
+        </SectionCard>
+      )}
+
       {ingresos.length > 0 && (
         <SectionCard title="Ingresos por tipo de producto">
           <CalcExplainer
@@ -107,18 +124,30 @@ function StatementDetail({
           </CardNote>
         )}
         <div className="divide-y divide-muted">
+          {/* The five categories show in every plan; a statement generated before a
+              category existed shows 0 in it. */}
+          <AmountRow
+            label="Animales"
+            value={fmtMoney(statement.animalExpenses)}
+            explain={explain('gastos-animales', plan)}
+          />
+          {statement.supplyExpenses !== null && (
+            <AmountRow
+              label={hasLevel(statement.planLevel, 'profesional') ? 'Insumos (compras)' : 'Insumos'}
+              value={fmtMoney(statement.supplyExpenses)}
+              explain={explain('gastos-insumos', plan)}
+            />
+          )}
           <AmountRow
             label="Salud animal"
             value={fmtMoney(statement.healthExpenses)}
             explain={explain('gastos-salud', plan)}
           />
-          {statement.supplyExpenses !== null && (
-            <AmountRow
-              label="Insumos (compras)"
-              value={fmtMoney(statement.supplyExpenses)}
-              explain={explain('gastos-insumos', plan)}
-            />
-          )}
+          <AmountRow
+            label="Cultivos"
+            value={fmtMoney(statement.cropExpenses)}
+            explain={explain('gastos-cultivos', plan)}
+          />
           {statement.productionCosts !== null && (
             <AmountRow
               label="Producción"

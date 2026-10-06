@@ -75,8 +75,13 @@ export function statementFromBackend(b: BackendStatement): Statement {
     toolsApplicable: b.tools_applicable ?? pro,
     livestockValue: num(b.livestock_value),
     estimatedEquity: num(b.estimated_equity),
-    supplyExpenses: pro ? optNum(b.supply_expenses) : null,
-    productionCosts: pro ? optNum(b.production_costs) : null,
+    // Statements saved before these categories existed show 0 in them.
+    animalExpenses: num(b.animal_expenses),
+    cropExpenses: num(b.crop_expenses),
+    animalSales: num(b.animal_sales),
+    // Supply and production costs are in every plan now; tools start at Profesional.
+    supplyExpenses: num(b.supply_expenses),
+    productionCosts: num(b.production_costs),
     toolExpenses: pro ? optNum(b.tool_expenses) : null,
     fixedCosts: enterprise ? optNum(b.fixed_costs) : null,
     variableCosts: enterprise ? optNum(b.variable_costs) : null,

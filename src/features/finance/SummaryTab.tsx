@@ -55,6 +55,7 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
   const calculo = summary.calculo
   const gastos = summary.gastos ?? null
   const isEnterprise = summary.plan_level === 'enterprise'
+  const isPro = hasLevel(summary.plan_level, 'profesional')
   // Herramientas is not part of Semilla: the backend sends `herramientas_aplica`
   // false there and already leaves the value out of the equity total.
   const showTools = summary.herramientas_aplica ?? hasLevel(summary.plan_level, 'profesional')
@@ -86,7 +87,7 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
           calculo={calculo}
         />
         <FinanceKpi
-          label="Utilidad estimada"
+          label="Utilidad del mes"
           value={summary.utilidad_estimada}
           icon="circle-dollar-sign"
           tone="profit"
@@ -95,6 +96,29 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
           calculo={calculo}
         />
       </div>
+
+      {(summary.ingresos_produccion !== undefined || summary.ingresos_animales !== undefined) && (
+        <SectionCard title="Ingresos del mes" subtitle="De dónde salen los ingresos">
+          <div className="divide-y divide-muted">
+            <AmountRow
+              label="Ventas de producción"
+              value={fmtMoney(summary.ingresos_produccion ?? 0)}
+              explain={explain('ingresos-produccion', plan, calculo)}
+            />
+            <AmountRow
+              label="Ventas de animales"
+              value={fmtMoney(summary.ingresos_animales ?? 0)}
+              explain={explain('ingresos-animales', plan, calculo)}
+            />
+            <AmountRow
+              label="Total ingresos"
+              value={fmtMoney(summary.ingresos_mes)}
+              strong
+              explain={explain('ingresos', plan, calculo)}
+            />
+          </div>
+        </SectionCard>
+      )}
 
       {ingresosDetalle.length > 0 && (
         <SectionCard title="Ingresos por tipo de producto">
@@ -114,30 +138,43 @@ export function SummaryTab({ summary }: { summary: FinanceSummary }) {
         <SectionCard title="Gastos detallados" subtitle="Desglose del gasto del período por origen">
           <div className="divide-y divide-muted">
             <AmountRow
+              label="Animales"
+              value={fmtMoney(gastos.animales ?? 0)}
+              explain={explain('gastos-animales', plan, calculo)}
+            />
+            <AmountRow
+              label={isPro ? 'Insumos (compras)' : 'Insumos'}
+              value={fmtMoney(gastos.insumos)}
+              explain={explain('gastos-insumos', plan, calculo)}
+            />
+            <AmountRow
               label="Salud animal"
               value={fmtMoney(gastos.salud)}
               explain={explain('gastos-salud', plan, calculo)}
             />
             <AmountRow
-              label="Insumos (compras)"
-              value={fmtMoney(gastos.insumos)}
-              explain={explain('gastos-insumos', plan, calculo)}
+              label="Cultivos"
+              value={fmtMoney(gastos.cultivos ?? 0)}
+              explain={explain('gastos-cultivos', plan, calculo)}
             />
             <AmountRow
               label="Producción"
               value={fmtMoney(gastos.produccion)}
               explain={explain('gastos-produccion', plan, calculo)}
             />
-            <AmountRow
-              label="Mantenimiento de herramientas"
-              value={fmtMoney(gastos.herramientas)}
-              explain={explain('gastos-herramientas', plan, calculo)}
-            />
+            {/* Herramientas is not part of Semilla: the line only exists from Profesional. */}
+            {showTools && gastos.herramientas !== undefined && (
+              <AmountRow
+                label="Mantenimiento de herramientas"
+                value={fmtMoney(gastos.herramientas)}
+                explain={explain('gastos-herramientas', plan, calculo)}
+              />
+            )}
             {isEnterprise ? (
               <div className="bg-muted">
                 <AmountRow label="Total gastos" value={fmtMoney(gastos.total)} strong />
                 <RowHint>
-                  {`Suma las cuatro líneas de arriba más las pérdidas del período (${fmtMoney(perdidas)}), que se detallan más abajo. Las pérdidas ya están incluidas en este total: no se suman otra vez.`}
+                  {`Suma las categorías de arriba más las pérdidas del período (${fmtMoney(perdidas)}), que se detallan más abajo. Las pérdidas ya están incluidas en este total: no se suman otra vez.`}
                 </RowHint>
                 <CalcExplainer
                   items={[explain('gastos-total', plan, calculo)]}
