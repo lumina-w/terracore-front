@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -1448,6 +1449,7 @@ function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
@@ -3508,14 +3510,29 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
-                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell">
+                        <th
+                          className={cn(
+                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell',
+                            colMinWidth('Sede'),
+                          )}
+                        >
                           Sede
                         </th>
-                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell">
+                        <th
+                          className={cn(
+                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell',
+                            colMinWidth('Notas'),
+                          )}
+                        >
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
+                          <th
+                            className={cn(
+                              'bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
+                              colMinWidth('Acciones'),
+                            )}
+                          >
                             Acciones
                           </th>
                         )}

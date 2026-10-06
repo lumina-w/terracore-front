@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -211,13 +212,13 @@ export function SuppliersTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Nombre</th>
-                  <th className={thCls}>NIT</th>
-                  <th className={thCls}>Contacto</th>
-                  <th className={thCls}>Teléfono</th>
-                  <th className={thCls}>Correo</th>
-                  <th className={thCls}>Estado</th>
-                  <th className={cn(thCls, 'text-right')} />
+                  <th className={cn(thCls, colMinWidth('Nombre'))}>Nombre</th>
+                  <th className={cn(thCls, colMinWidth('NIT'))}>NIT</th>
+                  <th className={cn(thCls, colMinWidth('Contacto'))}>Contacto</th>
+                  <th className={cn(thCls, colMinWidth('Teléfono'))}>Teléfono</th>
+                  <th className={cn(thCls, colMinWidth('Correo'))}>Correo</th>
+                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">

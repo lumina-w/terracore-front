@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -1007,6 +1008,7 @@ function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
@@ -2960,9 +2962,13 @@ function AnimalesContent() {
                     filterOpts={ubicaciones}
                     filterValue={colFilters['ubicacion'] ?? null}
                   />
-                  <th className={TH_STATIC}>Sede</th>
-                  <th className={TH_STATIC}>Notas</th>
-                  {hasActions && <th className={cn(TH_STATIC, 'text-right')}>Acciones</th>}
+                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
+                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
+                  {hasActions && (
+                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
+                      Acciones
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>

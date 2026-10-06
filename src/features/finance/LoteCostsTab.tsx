@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
@@ -45,13 +46,19 @@ export function LoteCostsTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Lote</th>
-                  <th className={thCls}>Producto</th>
-                  <th className={cn(thCls, 'text-right')}>Ingreso</th>
-                  <th className={cn(thCls, 'text-right')}>Costo insumos</th>
-                  <th className={cn(thCls, 'text-right')}>Costo total (solo insumos)</th>
-                  <th className={cn(thCls, 'text-right')}>Margen</th>
-                  <th className={cn(thCls, 'text-right')}>Margen %</th>
+                  <th className={cn(thCls, colMinWidth('Lote'))}>Lote</th>
+                  <th className={cn(thCls, colMinWidth('Producto'))}>Producto</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Ingreso'))}>Ingreso</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Costo insumos'))}>
+                    Costo insumos
+                  </th>
+                  <th
+                    className={cn(thCls, 'text-right', colMinWidth('Costo total (solo insumos)'))}
+                  >
+                    Costo total (solo insumos)
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Margen'))}>Margen</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">

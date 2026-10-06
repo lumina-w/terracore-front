@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
@@ -303,13 +304,15 @@ export function LossesTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Fecha</th>
-                  <th className={thCls}>Causa</th>
-                  <th className={cn(thCls, 'text-right')}>Valor estimado</th>
-                  <th className={cn(thCls, 'text-right')}>Cantidad</th>
-                  <th className={thCls}>Vinculado a</th>
-                  <th className={thCls}>Registró</th>
-                  <th className={cn(thCls, 'text-right')} />
+                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
+                  <th className={cn(thCls, colMinWidth('Causa'))}>Causa</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Valor estimado'))}>
+                    Valor estimado
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Cantidad'))}>Cantidad</th>
+                  <th className={cn(thCls, colMinWidth('Vinculado a'))}>Vinculado a</th>
+                  <th className={cn(thCls, colMinWidth('Registró'))}>Registró</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">

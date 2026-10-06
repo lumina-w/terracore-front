@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -646,6 +647,7 @@ function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
@@ -3043,11 +3045,21 @@ function InsumosContent() {
                           numeric
                           className="hidden xl:table-cell"
                         />
-                        <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                        <th
+                          className={cn(
+                            'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                            colMinWidth('Notas'),
+                          )}
+                        >
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                          <th
+                            className={cn(
+                              'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                              colMinWidth('Acciones'),
+                            )}
+                          >
                             Acciones
                           </th>
                         )}

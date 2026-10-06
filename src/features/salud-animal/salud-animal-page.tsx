@@ -1,4 +1,5 @@
 import { syncAfterImport } from '@/lib/afterImport'
+import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { NumberInput } from '@/components/ui/number-input'
 import { createPortal } from 'react-dom'
@@ -724,15 +725,20 @@ function HistorialTab({
               <table className="w-full border-collapse text-sm">
                 <thead className="sticky top-0 z-[35]">
                   <tr>
-                    <th className={thCls}>Animal</th>
-                    <th className={thCls}>Vacuna</th>
-                    <th className={thCls}>Aplicada</th>
-                    <th className={thCls}>Próxima dosis</th>
-                    <th className={thCls}>Dosis</th>
-                    <th className={thCls}>Resultado</th>
-                    <th className={thCls}>Veterinario</th>
+                    <th className={cn(thCls, colMinWidth('Animal'))}>Animal</th>
+                    <th className={cn(thCls, colMinWidth('Vacuna'))}>Vacuna</th>
+                    <th className={cn(thCls, colMinWidth('Aplicada'))}>Aplicada</th>
+                    <th className={cn(thCls, colMinWidth('Próxima dosis'))}>Próxima dosis</th>
+                    <th className={cn(thCls, colMinWidth('Dosis'))}>Dosis</th>
+                    <th className={cn(thCls, colMinWidth('Resultado'))}>Resultado</th>
+                    <th className={cn(thCls, colMinWidth('Veterinario'))}>Veterinario</th>
                     {hasActions && (
-                      <th className="bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
+                      <th
+                        className={cn(
+                          'bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
+                          colMinWidth('Acciones'),
+                        )}
+                      >
                         Acciones
                       </th>
                     )}
@@ -1036,7 +1042,13 @@ function ThSortable({
         filterValue != null &&
         ((filterValue as NumRangeFilter).min || (filterValue as NumRangeFilter).max)))
   return (
-    <th className={cn('bg-background border-b border-border text-left', className)}>
+    <th
+      className={cn(
+        'bg-background border-b border-border text-left',
+        colMinWidth(label, { kind: filterKind }),
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-4 py-2.5">
         <button
           onClick={() => onSort(col)}
@@ -1481,7 +1493,12 @@ function PorAnimalTab({
                   setOpenFilter={setOpenFilter}
                   minDate={todayStr}
                 />
-                <th className="bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
+                <th
+                  className={cn(
+                    'bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
+                    colMinWidth('Acciones'),
+                  )}
+                >
                   Acciones
                 </th>
               </tr>

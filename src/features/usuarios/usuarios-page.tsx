@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -1236,7 +1237,13 @@ function ThSortable({
         filterValue != null &&
         ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
   return (
-    <th className={cn('bg-background border-b border-border text-left', className)}>
+    <th
+      className={cn(
+        'bg-background border-b border-border text-left',
+        colMinWidth(label, { kind: filterKind }),
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
         <button
           onClick={() => onSort(col)}
@@ -1893,7 +1900,12 @@ function UsuariosContent() {
                     filterValue={colFilters['ultimoAcceso'] ?? null}
                     className="hidden lg:table-cell"
                   />
-                  <th className="border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase">
+                  <th
+                    className={cn(
+                      'border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase',
+                      colMinWidth('Acciones'),
+                    )}
+                  >
                     Acciones
                   </th>
                 </tr>

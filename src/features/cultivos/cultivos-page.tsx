@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { CropDetailModal } from '@/components/crops/CropDetailModal'
@@ -1011,9 +1012,13 @@ function CultivosContent() {
                     filterOpts={STATUS_OPTIONS}
                     filterValue={colFilters['status'] ?? null}
                   />
-                  <th className={TH_STATIC}>Sede</th>
-                  <th className={TH_STATIC}>Notas</th>
-                  {hasActions && <th className={cn(TH_STATIC, 'text-right')}>Acciones</th>}
+                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
+                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
+                  {hasActions && (
+                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
+                      Acciones
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>

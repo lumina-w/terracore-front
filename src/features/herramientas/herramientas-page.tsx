@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
@@ -320,7 +321,13 @@ function ThSortable({
         ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
 
   return (
-    <th className={cn('border-b border-border bg-background text-left', className)}>
+    <th
+      className={cn(
+        'border-b border-border bg-background text-left',
+        colMinWidth(label, { kind: filterKind }),
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
         <button
           onClick={() => onSort(col)}
@@ -1275,6 +1282,7 @@ function HerramientasContent() {
                   />
                   <th
                     className={cn(
+                      colMinWidth('Notas'),
                       'hidden border-b border-border bg-background px-5 py-2.5 text-left lg:table-cell',
                       TH_TEXT,
                     )}

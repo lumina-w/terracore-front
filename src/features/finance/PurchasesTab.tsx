@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
@@ -380,13 +381,13 @@ export function PurchasesTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Fecha</th>
-                  <th className={thCls}>Proveedor</th>
-                  <th className={thCls}>Factura</th>
-                  <th className={cn(thCls, 'text-right')}>Ítems</th>
-                  <th className={cn(thCls, 'text-right')}>Total</th>
-                  <th className={thCls}>Estado</th>
-                  <th className={cn(thCls, 'text-right')} />
+                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
+                  <th className={cn(thCls, colMinWidth('Proveedor'))}>Proveedor</th>
+                  <th className={cn(thCls, colMinWidth('Factura'))}>Factura</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Ítems'))}>Ítems</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Total'))}>Total</th>
+                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">
