@@ -1195,7 +1195,7 @@ function CultivosContent() {
           {modal.kind === 'import' && (
             <CsvImportModal
               title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: Codigo, Tipo, Hectareas, Siembra · opcional: Variedad, Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
+              subtitle="Columnas requeridas: Codigo, Tipo, Variedad, Hectareas, Siembra · opcional: Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
               headers={CSV_HEADERS}
               specs={CROP_CSV_SPECS}
               errorsFilename="cultivos-errores"

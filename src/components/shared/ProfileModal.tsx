@@ -8,11 +8,13 @@ import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
 import { documentError } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
+import { REQUIRED_MSG, isBlank } from '@/lib/requiredFields'
 import {
   filteredInput,
   filterAddressText,
   filterCompanyText,
   filterJobTitle,
+  filterPersonName,
 } from '@/lib/textRules'
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
@@ -42,16 +44,18 @@ const fldCls = 'h-[42px] rounded-[10px] max-md:h-12 max-md:rounded-xl'
 function Field({
   label,
   className,
+  required,
   children,
 }: {
   label: string
   className?: string
+  required?: boolean
   children: (id: string) => React.ReactNode
 }) {
   const id = useId()
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <Label htmlFor={id} className="mb-0 text-muted-foreground">
+      <Label htmlFor={id} required={required} className="mb-0 text-muted-foreground">
         {label}
       </Label>
       {children(id)}
@@ -122,7 +126,7 @@ export function ProfileModal({
   const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
-  const setF = (k: keyof Omit<ProfileDraft, 'nombre' | 'correo' | 'rol'>, v: string) =>
+  const setF = (k: keyof Omit<ProfileDraft, 'correo' | 'rol'>, v: string) =>
     setP((p) => ({ ...p, [k]: v }))
 
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
@@ -176,7 +180,8 @@ export function ProfileModal({
 
   const isDirty =
     initialProfile !== null &&
-    (profile.position !== initialProfile.position ||
+    ((isAdmin && profile.nombre.trim() !== initialProfile.nombre.trim()) ||
+      profile.position !== initialProfile.position ||
       profile.phone !== initialProfile.phone ||
       profile.documento !== initialProfile.documento ||
       profile.documento_tipo !== initialProfile.documento_tipo ||
@@ -194,7 +199,9 @@ export function ProfileModal({
       profile.documento_tipo !== initialProfile.documento_tipo)
       ? documentError(profile.documento_tipo, profile.documento)
       : null
-  const personalValid = !phoneMsg && !docMsg
+  // Only an administrator edits the name, and it can never be saved empty.
+  const nameMsg = isAdmin && initialProfile && isBlank(profile.nombre) ? REQUIRED_MSG : null
+  const personalValid = !phoneMsg && !docMsg && !nameMsg
 
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
   const pwValid = pw.current.length > 0 && isStrongPassword(pw.next) && pwMatch
@@ -356,15 +363,26 @@ export function ProfileModal({
               </div>
 
               <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
-                <Field label="Nombre completo">
+                <Field label="Nombre completo" required={isAdmin}>
                   {(id) => (
-                    <Input
-                      id={id}
-                      className={fldCls}
-                      iconLeft={<Icon name="lock" size={14} />}
-                      value={profile.nombre}
-                      disabled
-                    />
+                    <>
+                      <Input
+                        id={id}
+                        className={fldCls}
+                        {...(isAdmin
+                          ? {
+                              placeholder: 'Ej. Carlos Mejía',
+                              invalid: Boolean(nameMsg),
+                              ...filteredInput(filterPersonName, (v) => setF('nombre', v)),
+                            }
+                          : { iconLeft: <Icon name="lock" size={14} /> })}
+                        value={profile.nombre}
+                        disabled={!isAdmin}
+                      />
+                      {nameMsg && (
+                        <span className="text-xs font-medium text-destructive-900">{nameMsg}</span>
+                      )}
+                    </>
                   )}
                 </Field>
                 <Field label="Cargo">
@@ -436,7 +454,7 @@ export function ProfileModal({
               </div>
               <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon name="info" size={14} />
-                Solo un administrador puede editar cargo y teléfono.
+                Solo un administrador puede editar nombre, cargo y teléfono.
               </p>
             </div>
             <FooterBar>
@@ -450,6 +468,7 @@ export function ProfileModal({
                 onClick={async () => {
                   try {
                     await updateMe({
+                      ...(isAdmin ? { full_name: profile.nombre } : {}),
                       phone: profile.phone,
                       position: profile.position,
                       documento: profile.documento,

@@ -30,6 +30,7 @@ export const CSV_HEADERS = [
 export const CSV_REQUIRED_HEADERS = [
   'Codigo',
   'Tipo',
+  'Variedad',
   'Hectareas',
   'Siembra',
   'CostoSiembra',
@@ -192,6 +193,7 @@ export function parseCropsCsv(
   const errors: string[] = []
   if (idx.code < 0) errors.push("Falta columna 'Codigo'.")
   if (idx.type < 0) errors.push("Falta columna 'Tipo'.")
+  if (idx.variety < 0) errors.push("Falta columna 'Variedad'.")
   if (idx.area < 0) errors.push("Falta columna 'Hectareas'.")
   if (idx.date < 0) errors.push("Falta columna 'Siembra'.")
   if (idx.plantingCost < 0) errors.push("Falta columna 'CostoSiembra'.")
@@ -230,7 +232,8 @@ export function parseCropsCsv(
       problems.push(
         `Columna Tipo: "${rawType}" no reconocido, esperado: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')}`,
       )
-    if (variety.length > 100) problems.push('Columna Variedad: máximo 100 caracteres')
+    if (!variety) problems.push('Columna Variedad: vacío (requerido)')
+    else if (variety.length > 100) problems.push('Columna Variedad: máximo 100 caracteres')
     if (!area) problems.push('Columna Hectareas: vacío (requerido)')
     else if (!/^\d+(\.\d{1,2})?$/.test(area) || !(Number(area) > 0))
       problems.push(

@@ -28,7 +28,7 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
     specs: animalImportSpecs(['Bovino'], ['Saludable'], { Bovino: ['Holstein'] }),
     optional: ANIMAL_OPTIONAL_COLS,
   },
-  Cultivos: { specs: CROP_CSV_SPECS, optional: ['Variedad', 'Estado', 'Notas', 'Sede'] },
+  Cultivos: { specs: CROP_CSV_SPECS, optional: ['Estado', 'Notas', 'Sede'] },
   Insumos: { specs: insumoImportSpecs(['Forraje']), optional: INSUMO_OPTIONAL_COLS },
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {

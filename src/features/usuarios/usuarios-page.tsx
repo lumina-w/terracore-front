@@ -1,3 +1,4 @@
+import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -97,32 +98,6 @@ function fmtDate(iso: string) {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-')
   return y && m && d ? `${d}/${m}/${y}` : '—'
-}
-
-function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | null {
-  if (!iso) return null
-  const dt = new Date(iso)
-  if (isNaN(dt.getTime())) return null
-  const diffMs = now.getTime() - dt.getTime()
-  const diffMin = Math.floor(diffMs / 60000)
-  const diffH = diffMs / 3600000
-  const day = String(dt.getDate()).padStart(2, '0')
-  const mo = String(dt.getMonth() + 1).padStart(2, '0')
-  const yr = dt.getFullYear()
-  const hh = String(dt.getHours()).padStart(2, '0')
-  const mm = String(dt.getMinutes()).padStart(2, '0')
-  const abs = `${day}/${mo}/${yr} · ${hh}:${mm}`
-  const rel =
-    diffMin < 1
-      ? 'ahora mismo'
-      : diffMin < 60
-        ? `hace ${diffMin} min`
-        : diffH < 24
-          ? `hace ${Math.floor(diffH)} h`
-          : diffH < 720
-            ? `hace ${Math.floor(diffH / 24)} d`
-            : 'hace meses'
-  return { abs, rel }
 }
 
 function nextUsrId(existingIds: string[]) {
@@ -517,7 +492,7 @@ function UsuarioForm({
     d.documento !== initial.documento ||
     (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '')
 
-  const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
+  const ua = formatLastAccess(d.ultimoAcceso, now)
 
   return (
     <ModalFrame
@@ -661,7 +636,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <InputGroup label="Último acceso">
-          <Input className={mobileField} disabled value={ua ? ua.abs : '—'} readOnly />
+          <Input
+            className={mobileField}
+            disabled
+            value={ua ? `${ua.abs} (${ua.rel})` : noAccessText(d.ultimoAccesoVisible !== false)}
+            readOnly
+          />
         </InputGroup>
       </div>
       {REQUIRED_NOTE}
@@ -1536,24 +1516,24 @@ function UsuariosContent() {
         if (rf.to) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.to)
       } else if (col === 'ultimoAcceso') {
         const rf = val as DateRangeFilter
-        if (rf.from) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso <= rf.to)
+        // A user with no access has no date to compare, so a range leaves them out.
+        if (rf.from)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) >= rf.from)
+        if (rf.to) rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) <= rf.to)
       }
     })
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av =
+        const sortVal = (u: Usuario) =>
           sortKey === 'activo'
-            ? a.activo
+            ? u.activo
               ? 1
               : 0
-            : String(a[sortKey as keyof Usuario] ?? '').toLowerCase()
-        const bv =
-          sortKey === 'activo'
-            ? b.activo
-              ? 1
-              : 0
-            : String(b[sortKey as keyof Usuario] ?? '').toLowerCase()
+            : sortKey === 'ultimoAcceso'
+              ? accessTime(u.ultimoAcceso)
+              : String(u[sortKey as keyof Usuario] ?? '').toLowerCase()
+        const av = sortVal(a)
+        const bv = sortVal(b)
         if (av < bv) return sortDir === 'asc' ? -1 : 1
         if (av > bv) return sortDir === 'asc' ? 1 : -1
         return 0
@@ -1818,7 +1798,7 @@ function UsuariosContent() {
             </div>
           )}
           {filtered.map((r) => {
-            const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
+            const ua = formatLastAccess(r.ultimoAcceso, now)
             return (
               <div
                 key={r._uuid}
@@ -1850,11 +1830,16 @@ function UsuariosContent() {
                   <span className="font-medium text-foreground">{r.correo}</span>
                   {r.telefono && <span className="ml-2 text-muted-foreground">{r.telefono}</span>}
                 </div>
-                {ua && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Último acceso: {ua.abs} <span className="opacity-60">({ua.rel})</span>
-                  </div>
-                )}
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Último acceso:{' '}
+                  {ua ? (
+                    <>
+                      {ua.abs} <span className="opacity-60">({ua.rel})</span>
+                    </>
+                  ) : (
+                    noAccessText(r.ultimoAccesoVisible !== false)
+                  )}
+                </div>
               </div>
             )
           })}
@@ -1978,7 +1963,7 @@ function UsuariosContent() {
                   </tr>
                 )}
                 {filtered.map((r) => {
-                  const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
+                  const ua = formatLastAccess(r.ultimoAcceso, now)
                   return (
                     <tr
                       key={r._uuid}
@@ -2027,7 +2012,9 @@ function UsuariosContent() {
                             <p className="m-0 text-xs text-muted-foreground">{ua.rel}</p>
                           </>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Nunca</span>
+                          <span className="text-xs text-muted-foreground">
+                            {noAccessText(r.ultimoAccesoVisible !== false)}
+                          </span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
