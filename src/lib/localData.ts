@@ -65,6 +65,20 @@ export function ownerFromToken(token: string | null): string | null {
 }
 
 /**
+ * How many unsynced changes this device still holds from a different account
+ * than `owner`, who is about to sign in. Signing in as someone else wipes the
+ * local database (`claimLocalData`), pending changes included, so the login asks
+ * before it does. Zero when it is the same account, a database with no owner yet,
+ * or nothing waiting.
+ */
+export async function foreignPendingCount(owner: string | null): Promise<number> {
+  if (!owner) return 0
+  const stored = (await db.sync_meta.get(OWNER_ROW))?.owner ?? null
+  if (stored === null || stored === owner) return 0
+  return pendingCount()
+}
+
+/**
  * Makes the local database belong to `owner` before anything reads it or
  * pushes its outbox.
  *
