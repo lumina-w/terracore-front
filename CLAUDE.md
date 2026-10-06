@@ -157,6 +157,9 @@ Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
 with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
+`AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
+cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+
 All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
 split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
 

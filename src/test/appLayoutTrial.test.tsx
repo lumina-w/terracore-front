@@ -65,7 +65,7 @@ function signInAs(role: 'admin' | 'operator' | 'readonly') {
   localStorage.setItem('tc_refresh', 'refresh-1')
 }
 
-function renderLayout(role: 'admin' | 'operator' | 'readonly', status: object) {
+function renderLayout(role: 'admin' | 'operator' | 'readonly', status: object, path = '/panel') {
   signInAs(role)
   vi.stubGlobal(
     'fetch',
@@ -75,7 +75,7 @@ function renderLayout(role: 'admin' | 'operator' | 'readonly', status: object) {
     }),
   )
   return render(
-    <MemoryRouter initialEntries={['/panel']}>
+    <MemoryRouter initialEntries={[path]}>
       <AppLayout>
         <div>contenido de la página</div>
       </AppLayout>
@@ -199,5 +199,31 @@ describe('AppLayout with a trial that ended without a card', () => {
     expect(screen.getByRole('button', { name: 'Ingresar código de licencia' })).toBeInTheDocument()
     // It cannot add a card either: only a license reactivates it.
     expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
+  })
+})
+
+describe('AppLayout on the subscription screen of a blocked account', () => {
+  it('does not cover /suscripcion with the expired-trial block', async () => {
+    renderLayout('admin', { ...EXPIRED_NO_CARD, active: false }, '/suscripcion')
+    await statusLoaded()
+
+    expect(screen.queryByText(/TRIAL EXPIRADO/)).toBeNull()
+    expect(screen.getByText('contenido de la página')).toBeInTheDocument()
+  })
+
+  it('does not cover /suscripcion with the paused-subscription block, but does elsewhere', async () => {
+    const cancelled = {
+      ...TRIAL_NO_CARD,
+      billing_status: 'cancelled',
+      is_trial: false,
+      active: false,
+    }
+    const { unmount } = renderLayout('admin', cancelled, '/suscripcion')
+    await statusLoaded()
+    expect(screen.queryByText('Tu suscripción está pausada')).toBeNull()
+    unmount()
+
+    renderLayout('admin', cancelled, '/panel')
+    expect(await screen.findByText('Tu suscripción está pausada')).toBeInTheDocument()
   })
 })
