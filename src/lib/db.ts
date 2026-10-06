@@ -62,6 +62,7 @@ interface LocalVaccineRecord extends SyncBase {
   vaccine_name: string
   applied_at: string | null
   expires_at: string | null
+  next_dose_applied?: boolean
   responsible: string | null
   created_at: string
   [key: string]: unknown

@@ -1,5 +1,13 @@
 import { syncAfterImport } from '@/lib/afterImport'
 import { QTY_DECIMALS, quantityFromClean } from '@/lib/quantity'
+import {
+  NEXT_DOSE_LABEL,
+  isNextDoseDueWithin,
+  isNextDoseExpired,
+  localToday,
+  nextDoseState,
+  type NextDoseState,
+} from './doseStatus'
 import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { NumberInput } from '@/components/ui/number-input'
@@ -110,7 +118,8 @@ const VACUNAS = [
   'Cólera porcina',
 ]
 
-const RESULTADOS: Resultado[] = ['exitoso', 'reacción', 'pendiente']
+/** Outcome of the applied dose. A legacy 'pendiente' record keeps showing it, but is not offered. */
+const RESULTADOS: Resultado[] = ['exitoso', 'reacción']
 const UNIDADES = ['ml', 'cc', 'ui', 'g']
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -185,6 +194,25 @@ function nextId(records: VacunaRecord[]): string {
   return `VAC-${String(next).padStart(3, '0')}`
 }
 
+const RESULT_LABEL: Record<string, string> = {
+  exitoso: 'Exitoso',
+  reacción: 'Reacción adversa',
+  pendiente: 'Pendiente',
+}
+const NEXT_DOSE_TONE: Record<NextDoseState, 'success' | 'error' | 'warning' | 'neutral'> = {
+  aplicada: 'success',
+  vencida: 'error',
+  'por-vencer': 'warning',
+  pendiente: 'neutral',
+  'sin-fecha': 'neutral',
+}
+
+/** Two independent statuses: the applied dose (its result) and the next dose. */
+function NextDoseBadge({ r }: { r: VacunaRecord }) {
+  const state = nextDoseState(r)
+  return <Badge tone={NEXT_DOSE_TONE[state]}>{NEXT_DOSE_LABEL[state]}</Badge>
+}
+
 // ── KpiStrip ──────────────────────────────────────────────────────────────
 function HealthKpi({
   icon,
@@ -242,12 +270,12 @@ function HealthKpi({
 }
 
 function KpiStrip({ historial }: { historial: VacunaRecord[] }) {
-  const expired = historial.filter((r) => r.is_expired).length
-  const dueSoon = historial.filter((r) => r.is_due_soon)
-  const inFiveDays = dueSoon.filter((r) => {
-    const d = daysBetween(r.proxima)
-    return d !== null && d >= 0 && d <= 5
-  }).length
+  // From the next-dose date and its applied flag only, never from the result of
+  // the first dose. A next dose already applied is never overdue or upcoming.
+  const today = localToday()
+  const expired = historial.filter((r) => isNextDoseExpired(r, today)).length
+  const dueSoon = historial.filter((r) => isNextDoseDueWithin(r, 30, today))
+  const inFiveDays = historial.filter((r) => isNextDoseDueWithin(r, 5, today)).length
   const monthPrefix = TODAY_ISO.slice(0, 7)
   const appliedThisMonth = historial.filter((r) => r.aplicada.startsWith(monthPrefix)).length
   return (
@@ -355,10 +383,10 @@ function AlertasTab({
   const overdue: AlertRow[] = []
   const upcoming: AlertRow[] = []
   historial.forEach((r) => {
-    if (r.is_expired && r.resultado !== 'exitoso') {
+    if (isNextDoseExpired(r)) {
       const rel = relDays(r.proxima) ?? { kind: 'overdue' as const, text: 'Vencida', days: -1 }
       overdue.push({ ...r, rel })
-    } else if (r.is_due_soon && r.resultado !== 'exitoso') {
+    } else if (isNextDoseDueWithin(r, 30)) {
       const rel = relDays(r.proxima) ?? {
         kind: 'future' as const,
         text: fmtDate(r.proxima),
@@ -625,7 +653,7 @@ function HistorialTab({
             ) : (
               paginated.map((r) => {
                 const a = animalMap.get(r.animalId)
-                const proxRel = relDays(r.proxima)
+                const proxRel = r.proximaAplicada ? null : relDays(r.proxima)
                 return (
                   <div
                     key={r._uuid}
@@ -641,9 +669,14 @@ function HistorialTab({
                           {a?.nombre ?? '—'} · <span className="font-mono">{a?.id ?? '—'}</span>
                         </p>
                       </div>
-                      <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'} className="capitalize">
-                        {r.resultado}
-                      </Badge>
+                      <div className="flex flex-col items-end gap-1">
+                        <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}>
+                          Dosis: {RESULT_LABEL[r.resultado] ?? r.resultado}
+                        </Badge>
+                        <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                          Próxima: <NextDoseBadge r={r} />
+                        </span>
+                      </div>
                     </div>
                     <div className="text-xs space-y-1 pt-2 border-t border-border">
                       <div className="flex justify-between">
@@ -731,7 +764,10 @@ function HistorialTab({
                     <th className={cn(thCls, colMinWidth('Aplicada'))}>Aplicada</th>
                     <th className={cn(thCls, colMinWidth('Próxima dosis'))}>Próxima dosis</th>
                     <th className={cn(thCls, colMinWidth('Dosis'))}>Dosis</th>
-                    <th className={cn(thCls, colMinWidth('Resultado'))}>Resultado</th>
+                    <th className={cn(thCls, colMinWidth('Dosis aplicada'))}>Dosis aplicada</th>
+                    <th className={cn(thCls, colMinWidth('Estado próxima dosis'))}>
+                      Estado próxima dosis
+                    </th>
                     <th className={cn(thCls, colMinWidth('Veterinario'))}>Veterinario</th>
                     {hasActions && (
                       <th
@@ -749,7 +785,7 @@ function HistorialTab({
                   {filtered.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={9}
                         className="px-4 py-16 text-center text-sm text-muted-foreground"
                       >
                         <p className="font-semibold mb-1">Sin resultados</p>
@@ -761,7 +797,7 @@ function HistorialTab({
                   ) : (
                     paginated.map((r) => {
                       const a = animalMap.get(r.animalId)
-                      const proxRel = relDays(r.proxima)
+                      const proxRel = r.proximaAplicada ? null : relDays(r.proxima)
                       return (
                         <tr
                           key={r._uuid}
@@ -802,12 +838,12 @@ function HistorialTab({
                             {r.dosis} {r.unidad}
                           </td>
                           <td className="px-4 py-3.5">
-                            <Badge
-                              tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}
-                              className="capitalize"
-                            >
-                              {r.resultado}
+                            <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}>
+                              {RESULT_LABEL[r.resultado] ?? r.resultado}
                             </Badge>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <NextDoseBadge r={r} />
                           </td>
                           <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
                             {vetMap.get(r.veterinario) ?? '—'}
@@ -1103,11 +1139,12 @@ function buildAnimalSummary(animal: AnimalSimple, historial: VacunaRecord[]) {
   const sorted = [...own].sort((a, b) => (a.aplicada < b.aplicada ? 1 : -1))
   const ultima = sorted[0]?.aplicada || null
   const next = own
+    .filter((h) => !h.proximaAplicada)
     .map((h) => ({ p: h.proxima, d: parseISO(h.proxima), vacuna: h.vacuna }))
     .filter((x) => x.d && x.d >= TODAY)
     .sort((a, b) => a.d!.getTime() - b.d!.getTime())
-  const hasExpired = own.some((h) => h.is_expired)
-  const hasDueSoon = own.some((h) => h.is_due_soon)
+  const hasExpired = own.some((h) => isNextDoseExpired(h))
+  const hasDueSoon = own.some((h) => isNextDoseDueWithin(h, 30))
   return {
     total: own.length,
     ultima,
@@ -2098,6 +2135,7 @@ type VacunaDraft = {
   unidad: string
   veterinario: string
   proxima: string
+  proximaAplicada: boolean
   resultado: Resultado
   treatment_cost: string
   supply_used: string
@@ -2151,6 +2189,7 @@ function VacunaForm({
           unidad: 'ml',
           veterinario: isAdmin ? '' : currentUserId,
           proxima: '',
+          proximaAplicada: false,
           resultado: 'exitoso',
           treatment_cost: '',
           supply_used: '',
@@ -2170,6 +2209,8 @@ function VacunaForm({
     d.animalId &&
     d.vacuna.trim() &&
     d.aplicada &&
+    // The applied dose already happened: a future date is never valid.
+    d.aplicada <= TODAY_ISO &&
     d.proxima &&
     Number(d.dosis) > 0 &&
     d.veterinario &&
@@ -2385,6 +2426,21 @@ function VacunaForm({
             true,
           )
 
+          // Independent of the first dose's result: only the next-dose date and
+          // this flag decide whether the record is overdue or due soon.
+          const fProximaAplicada = row(
+            'Próxima dosis aplicada',
+            <CustomSelect
+              value={d.proximaAplicada ? 'Sí' : 'No'}
+              onChange={(v) => setD((p) => ({ ...p, proximaAplicada: v === 'Sí' }))}
+              options={[
+                { value: 'No', label: 'No' },
+                { value: 'Sí', label: 'Sí' },
+              ]}
+              disabled={!d.proxima}
+            />,
+          )
+
           // Registering discounts the stock once; an edit cannot move it again,
           // so both fields are read-only when editing.
           const fInsumo = row(
@@ -2427,21 +2483,46 @@ function VacunaForm({
           )
 
           const fResultado = row(
-            'Resultado',
+            'Resultado de la dosis aplicada',
             <CustomSelect
               value={d.resultado}
               onChange={(v) => set('resultado', v as Resultado)}
-              options={RESULTADOS.map((r) => ({
+              options={(initial?.resultado === 'pendiente'
+                ? [...RESULTADOS, 'pendiente' as Resultado]
+                : RESULTADOS
+              ).map((r) => ({
                 value: r,
-                label: r.charAt(0).toUpperCase() + r.slice(1),
+                label:
+                  r === 'reacción' ? 'Reacción adversa' : r.charAt(0).toUpperCase() + r.slice(1),
               }))}
             />,
             true,
           )
 
           const fields = defaultAnimalId
-            ? [fVacuna, fDosis, fVet, fResultado, fFecha, fProxima, fInsumo, fCantidad]
-            : [fAnimal, fVet, fVacuna, fDosis, fFecha, fProxima, fInsumo, fCantidad, fResultado]
+            ? [
+                fVacuna,
+                fDosis,
+                fVet,
+                fResultado,
+                fFecha,
+                fProxima,
+                fProximaAplicada,
+                fInsumo,
+                fCantidad,
+              ]
+            : [
+                fAnimal,
+                fVet,
+                fVacuna,
+                fDosis,
+                fFecha,
+                fProxima,
+                fProximaAplicada,
+                fInsumo,
+                fCantidad,
+                fResultado,
+              ]
 
           return (
             <>
@@ -2486,8 +2567,14 @@ function VacunaForm({
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
               supply_used: d.supply_used || null,
               quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
-              is_expired: false,
-              is_due_soon: false,
+              is_expired: isNextDoseExpired({
+                proxima: d.proxima,
+                proximaAplicada: d.proximaAplicada,
+              }),
+              is_due_soon: isNextDoseDueWithin(
+                { proxima: d.proxima, proximaAplicada: d.proximaAplicada },
+                30,
+              ),
             })
           }
         >
@@ -2504,6 +2591,7 @@ const VAC_CSV_COLS = [
   'Vacuna',
   'Fecha_aplicacion',
   'Fecha_vencimiento',
+  'Proxima_aplicada',
   'Dosis',
   'Unidad',
   'Resultado',
@@ -2612,6 +2700,7 @@ function ImportVacunasCSVModal({
       'Aftosa',
       '2025-03-14',
       '2026-03-14',
+      'No',
       '2',
       'ml',
       'exitoso',
@@ -2646,6 +2735,7 @@ function ImportVacunasCSVModal({
       const cVacuna = idx('Vacuna')
       const cAplic = idx('Fecha_aplicacion')
       const cVence = idx('Fecha_vencimiento')
+      const cProxApl = idx('Proxima_aplicada')
       const cDosis = idx('Dosis')
       const cUnidad = idx('Unidad')
       const cResultado = idx('Resultado')
@@ -2667,6 +2757,11 @@ function ImportVacunasCSVModal({
           const vaccine_name = (r[cVacuna] || '').trim()
           const applied_at = (r[cAplic] || '').trim()
           const expires_at = (r[cVence] || '').trim()
+          const proxAplRaw = cProxApl >= 0 ? (r[cProxApl] || '').trim().toLowerCase() : ''
+          const proxAplOk = ['', 'no', 'false', '0', 'sí', 'si', 'true', '1', 'yes'].includes(
+            proxAplRaw,
+          )
+          const next_dose_applied = ['sí', 'si', 'true', '1', 'yes'].includes(proxAplRaw)
           const dose = cDosis >= 0 ? (r[cDosis] || '').trim() : ''
           const unit = cUnidad >= 0 ? (r[cUnidad] || '').trim() : ''
           const resultadoRaw = cResultado >= 0 ? (r[cResultado] || '').trim() : ''
@@ -2680,6 +2775,7 @@ function ImportVacunasCSVModal({
             vaccine_name,
             applied_at,
             expires_at,
+            next_dose_applied,
             dose,
             unit,
             result,
@@ -2697,6 +2793,14 @@ function ImportVacunasCSVModal({
           else if (!DATE_RE.test(applied_at))
             rowErrors.push(
               `Columna Fecha_aplicacion: "${applied_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
+            )
+          else if (applied_at > localToday())
+            rowErrors.push(
+              `Columna Fecha_aplicacion: "${applied_at}" es una fecha futura — la dosis aplicada no puede ser posterior a hoy`,
+            )
+          if (!proxAplOk)
+            rowErrors.push(
+              `Columna Proxima_aplicada: "${proxAplRaw}" no reconocido — esperado: Sí o No`,
             )
           if (!expires_at) rowErrors.push('Columna Fecha_vencimiento: vacío — requerido')
           else if (!DATE_RE.test(expires_at))
@@ -2745,6 +2849,7 @@ function ImportVacunasCSVModal({
       applied_at: r.applied_at,
       expires_at: r.expires_at,
     }
+    row.next_dose_applied = r.next_dose_applied === true
     if (r.dose) row.dose = r.dose
     if (r.unit) row.unit = r.unit
     if (r.result) row.result = r.result
@@ -2878,6 +2983,12 @@ function ImportVacunasCSVModal({
                         desc: 'Fecha de vencimiento o próxima dosis',
                         ex: '2026-03-14',
                         note: 'Solo YYYY-MM-DD',
+                      },
+                      {
+                        col: 'Proxima_aplicada',
+                        desc: 'La próxima dosis ya se aplicó',
+                        ex: 'No',
+                        note: 'Sí o No. Vacío = No',
                       },
                       { col: 'Dosis', desc: 'Cantidad aplicada', ex: '2', note: 'Solo números' },
                       { col: 'Unidad', desc: 'Unidad de la dosis', ex: 'ml', note: null },
@@ -3193,7 +3304,8 @@ function SaludContent() {
   }
 
   const alertBadge =
-    data.filter((r) => r.is_expired).length + data.filter((r) => r.is_due_soon).length
+    data.filter((r) => isNextDoseExpired(r)).length +
+    data.filter((r) => isNextDoseDueWithin(r, 30)).length
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-6">

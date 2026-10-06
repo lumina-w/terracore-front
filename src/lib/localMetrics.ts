@@ -1,4 +1,5 @@
 import { db } from './db'
+import { isNextDoseDueWithin, isNextDoseExpired } from '@/features/salud-animal/doseStatus'
 import { roundQty } from '@/lib/quantity'
 import { provisionalDeltas, withProvisionalStock } from './localEffects'
 import { todayInBogota } from './dates'
@@ -165,20 +166,20 @@ export function dashboardMetrics(
   const vaccines = snap.vaccines.filter(
     (v) => vaccineFacility(v, snap.animals) === facilityId || facilityId === null,
   )
-  const open = vaccines.filter((v) => String(v.result ?? '') !== 'exitoso')
-  const horizon = addDays(today, 30)
-
+  // Next-dose rules, same as the backend: only the next-dose date and whether it
+  // was applied count, never the result of the first dose.
+  const dose = (v: Row) => ({
+    proxima: dayOf(v.expires_at),
+    proximaAplicada: v.next_dose_applied === true,
+  })
   return {
     animals_active: animals.filter((a) => String(a.health_status ?? '') !== 'fallecido').length,
     animals_this_month: animals.filter((a) => dayOf(a.created_at) >= firstThisMonth).length,
     supplies_low_stock: snap.supplies.filter(
       (s) => inFacility(s, facilityId) && num(s.quantity) < num(s.min_quantity),
     ).length,
-    vaccines_expired: open.filter((v) => dayOf(v.expires_at) < today).length,
-    vaccines_due_soon: open.filter((v) => {
-      const e = dayOf(v.expires_at)
-      return e >= today && e <= horizon
-    }).length,
+    vaccines_expired: vaccines.filter((v) => isNextDoseExpired(dose(v), today)).length,
+    vaccines_due_soon: vaccines.filter((v) => isNextDoseDueWithin(dose(v), 30, today)).length,
     production_this_month: productionByType(snap.batches, firstThisMonth, today, facilityId),
     production_last_month: productionByType(snap.batches, firstLastMonth, lastMonthEnd, facilityId),
   }

@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
 import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
@@ -66,8 +67,12 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     treatment_cost: b.treatment_cost != null ? Number(b.treatment_cost) : null,
     supply_used: b.supply_used ?? null,
     quantity_used: b.quantity_used != null ? Number(b.quantity_used) : null,
-    is_expired: b.is_expired,
-    is_due_soon: b.is_due_soon,
+    proximaAplicada: b.next_dose_applied === true,
+    is_expired: isNextDoseExpired({ proxima: b.expires_at, proximaAplicada: b.next_dose_applied }),
+    is_due_soon: isNextDoseDueWithin(
+      { proxima: b.expires_at, proximaAplicada: b.next_dose_applied },
+      30,
+    ),
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -79,6 +84,7 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     vaccine_name: v.vacuna,
     applied_at: v.aplicada,
     expires_at: v.proxima,
+    next_dose_applied: v.proximaAplicada ?? false,
     responsible: v.veterinario ?? '',
     result: v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
     dose: v.dosis != null ? String(v.dosis) : null,
@@ -185,6 +191,7 @@ export type VacunaImportRow = {
   vaccine_name: string
   applied_at: string
   expires_at: string
+  next_dose_applied?: boolean
   dose?: string
   unit?: string
   result?: string
@@ -293,6 +300,7 @@ export const VAC_EXPORT_HEADERS = [
   'Vacuna',
   'Fecha_aplicacion',
   'Fecha_vencimiento',
+  'Proxima_aplicada',
   'Dosis',
   'Unidad',
   'Resultado',
@@ -338,6 +346,7 @@ export function vacunasToCSV(
         r.vacuna,
         dateOnly(r.aplicada),
         dateOnly(r.proxima),
+        r.proximaAplicada ? 'Sí' : 'No',
         r.dosis,
         r.unidad,
         r.resultado,

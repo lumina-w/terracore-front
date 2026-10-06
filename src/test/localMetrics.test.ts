@@ -152,6 +152,7 @@ function fixture(): LocalSnapshot {
         animal: 'a3',
         applied_at: '2026-09-06T15:00:00Z',
         expires_at: '2026-09-05',
+        next_dose_applied: true,
         result: 'exitoso',
         treatment_cost: '3.00',
       },
@@ -204,7 +205,7 @@ describe('dashboardMetrics (dashboard/services.py)', () => {
     expect(m.animals_this_month).toBe(2)
     // quantity < min_quantity, strictly
     expect(m.supplies_low_stock).toBe(1)
-    // expires before today, and `exitoso` never counts
+    // next dose before today and not applied (an applied one in the past is ignored)
     expect(m.vaccines_expired).toBe(1)
     // from today to 30 days ahead
     expect(m.vaccines_due_soon).toBe(1)
