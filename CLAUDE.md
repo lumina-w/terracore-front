@@ -246,6 +246,11 @@ State/CRUD logic lives in `src/hooks/use<Feature>.ts`, not in the page component
 3. Add route in `App.tsx` wrapped in `ProtectedRoute`, with a Spanish path
 4. Add nav link in `src/components/layout/navigation.ts` (it shows in both menus: the sidebar and the bottom menu) and add its tour step in `tourService.ts`
 
+**Suggested codes.** The read-only code of a new animal or crop is the highest `PREFIX-NNN` plus one over
+`useTakenCodes('animals' | 'crops')` (`hooks/useTakenCodes.ts`): every row in Dexie, deleted and other facilities
+included, not the filtered list on screen. The server keeps a code unique per tenant and a deleted record keeps its code.
+Animal type "Otro" has no breed list, so its breed is a free text field (still required: the backend `breed` is).
+
 ### Two independent gating axes
 
 A module can be off for two unrelated reasons, and they need different answers

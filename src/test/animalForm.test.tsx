@@ -1,0 +1,114 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import React from 'react'
+
+// The new-animal form: the suggested code counts every code the tenant has
+// used (not the filtered list on screen), and "Otro" takes a typed breed.
+
+vi.mock('@/components/layout/AppLayout', () => ({
+  AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}))
+vi.mock('@/components/shared/ScopeBadge', () => ({ ScopeBadge: () => null }))
+vi.mock('@/components/animals/AnimalsSummaryCards', () => ({ AnimalsSummaryCards: () => null }))
+vi.mock('@/hooks/useModuleAccess', () => ({
+  useModuleAccess: () => ({ csvImport: true, csvExport: true }),
+}))
+vi.mock('@/hooks/useTrialGuard', () => ({
+  useTrialGuard: () => ({ isBlocked: false, isReadOnly: false, needsCard: false, status: null }),
+}))
+vi.mock('@/services/csvActivity', () => ({ logCsvActivity: vi.fn() }))
+vi.mock('@/services/exportRequest', () => ({
+  checkExportApproval: vi.fn(),
+  consumeExportApproval: vi.fn(),
+  requestExport: vi.fn(),
+}))
+vi.mock('@/context/facility-context', () => ({
+  useActiveFacility: () => ({
+    facilityId: null,
+    activeFacility: null,
+    facilities: [{ id: 'f-1', name: 'Finca Norte', is_active: true }],
+    loading: false,
+  }),
+}))
+vi.mock('@/hooks/useAnimales', () => ({ useAnimales: vi.fn() }))
+vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
+vi.mock('@/hooks/useTakenCodes', () => ({
+  useTakenCodes: () => ['POR-001', 'POR-004', 'OTR-002'],
+}))
+vi.mock('@/services/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/auth')>()
+  return { ...actual, fetchAllPages: vi.fn().mockResolvedValue([]) }
+})
+
+import { useAnimales } from '@/hooks/useAnimales'
+import { useRole } from '@/hooks/useRole'
+import { AnimalesPage } from '@/features/animales/animales-page'
+
+const create = vi.fn()
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  create.mockResolvedValue(undefined)
+  vi.mocked(useAnimales).mockReturnValue({
+    animals: [],
+    total: 0,
+    loading: false,
+    error: null,
+    load: vi.fn(),
+    refetch: vi.fn(),
+    create,
+    update: vi.fn(),
+    remove: vi.fn(),
+    bulkDelete: vi.fn(),
+  })
+  vi.mocked(useRole).mockReturnValue({
+    role: 'admin',
+    currentUserName: 'ana',
+    currentUserId: '1',
+    isAdmin: true,
+    canWrite: true,
+    canDelete: true,
+    canExport: true,
+    canImport: true,
+  })
+})
+
+async function openForm() {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/animales']}>
+      <AnimalesPage />
+    </MemoryRouter>,
+  )
+  await user.click(screen.getAllByRole('button', { name: 'Nuevo animal' })[0])
+  await screen.findByRole('heading', { name: 'Nuevo animal' })
+  const form = within(
+    screen.getByRole('heading', { name: 'Nuevo animal' }).closest('.bg-card') as HTMLElement,
+  )
+  return { user, form }
+}
+
+describe('New animal form', () => {
+  it('suggests the code past every code the tenant has used, not the list on screen', async () => {
+    const { user, form } = await openForm()
+    expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('POR-005')
+
+    await user.click(form.getByRole('button', { name: 'Otro' }))
+    expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('OTR-003')
+  })
+
+  it('lets "Otro" type the breed, which stays required', async () => {
+    const { user, form } = await openForm()
+    await user.click(form.getByRole('button', { name: 'Otro' }))
+
+    const breed = screen.getByLabelText(/^Raza/, { selector: 'input' })
+    expect(breed).toBeEnabled()
+    await user.type(breed, 'Cruce criollo')
+    expect(breed).toHaveValue('Cruce criollo')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar animal' })).toBeDisabled(),
+    )
+  })
+})
