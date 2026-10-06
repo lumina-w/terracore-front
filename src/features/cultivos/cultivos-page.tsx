@@ -31,6 +31,7 @@ import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useCultivos } from '@/hooks/useCultivos'
+import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -122,7 +123,7 @@ interface CropFormProps {
   title: string
   sub: string
   initial?: Crop
-  existingCrops?: Crop[]
+  existingCrops?: Pick<Crop, 'code'>[]
   facilities?: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onSave: (draft: CropDraft) => Promise<void>
@@ -473,6 +474,7 @@ function CultivosContent() {
     remove,
     bulkRemove,
   } = useCultivos()
+  const takenCropCodes = useTakenCodes('crops')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -1176,7 +1178,9 @@ function CultivosContent() {
                   : 'Modifica los campos y guarda los cambios.'
               }
               initial={modal.kind === 'edit' ? modal.row : undefined}
-              existingCrops={modal.kind === 'new' ? crops : undefined}
+              existingCrops={
+                modal.kind === 'new' ? takenCropCodes.map((code) => ({ code })) : undefined
+              }
               facilities={facilities}
               onCancel={() => setModal(null)}
               onSave={async (draft) => {

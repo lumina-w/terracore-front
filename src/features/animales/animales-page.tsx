@@ -43,6 +43,7 @@ import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { ImportResult, ImportValidationError } from '@/features/animales/animalesService'
 import { useAnimales } from '@/hooks/useAnimales'
+import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
@@ -125,7 +126,7 @@ const TIPO_PREFIX: Record<string, string> = {
   Otro: 'OTR',
 }
 
-function nextAnimalId(tipo: string, existing: Animal[]): string {
+function nextAnimalId(tipo: string, existing: Pick<Animal, 'id'>[]): string {
   const prefix = TIPO_PREFIX[tipo] ?? tipo.slice(0, 3).toUpperCase()
   const re = new RegExp(`^${prefix}-(\\d+)$`)
   const max = existing.reduce((m, a) => {
@@ -1086,7 +1087,7 @@ interface AnimalFormProps {
   title: string
   sub: string
   initial?: Animal
-  existingAnimals?: Animal[]
+  existingAnimals?: Pick<Animal, 'id'>[]
   onCancel: () => void
   onSave: (a: Animal) => void
   ubicaciones?: string[]
@@ -1264,13 +1265,25 @@ function AnimalForm({
         {field(
           'animal-raza',
           'Raza',
-          <CustomSelect
-            id="animal-raza"
-            value={d.raza}
-            options={RAZAS_BY_TIPO[d.tipo] ?? []}
-            onChange={(v) => set('raza', v)}
-            placeholder="Seleccionar raza…"
-          />,
+          (RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
+            // "Otro" has no list to pick from: the breed (or cross) is typed.
+            <Input
+              id="animal-raza"
+              className={INPUT_MOBILE}
+              placeholder="Ej. Cruce criollo"
+              maxLength={100}
+              value={d.raza}
+              onChange={(e) => set('raza', e.target.value)}
+            />
+          ) : (
+            <CustomSelect
+              id="animal-raza"
+              value={d.raza}
+              options={RAZAS_BY_TIPO[d.tipo] ?? []}
+              onChange={(v) => set('raza', v)}
+              placeholder="Seleccionar raza…"
+            />
+          ),
           true,
         )}
         {field(
@@ -2308,6 +2321,7 @@ function AnimalesContent() {
     refetch,
     bulkDelete: bulkDeleteAnimalesHook,
   } = useAnimales()
+  const takenAnimalCodes = useTakenCodes('animals')
   const [searchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -3119,7 +3133,9 @@ function AnimalesContent() {
                     : 'Modifica los campos y guarda los cambios.'
                 }
                 initial={modal.kind === 'edit' ? modal.row : undefined}
-                existingAnimals={modal.kind === 'new' ? data : undefined}
+                existingAnimals={
+                  modal.kind === 'new' ? takenAnimalCodes.map((id) => ({ id })) : undefined
+                }
                 ubicaciones={ubicaciones}
                 razas={razas}
                 facilities={facilities}
