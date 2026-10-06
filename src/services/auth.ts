@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { normalizeEmail } from '@/lib/email'
 import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'
@@ -34,8 +35,14 @@ export class AuthError extends Error {
  * caracteres.") wins over the generic `detail` the backend puts in front of it,
  * through the shared `apiErrorMessage`.
  */
-function parseErrorMessage(status: number, body: unknown): string {
+export const TOO_MANY_ATTEMPTS =
+  'Demasiados intentos. Espera unos minutos antes de intentarlo de nuevo.'
+
+function parseErrorMessage(status: number, body: unknown, tooManyOn503 = false): string {
   if (status === 401) return 'Tu sesión expiró. Inicia sesión de nuevo.'
+  // The rate limit answers 429 (DRF) or a bare 503 (nginx, no JSON body): both mean
+  // "too many attempts", not a server fault, and neither carries a message to show.
+  if (status === 429 || (status === 503 && tooManyOn503)) return TOO_MANY_ATTEMPTS
   if (status >= 500) return 'Error del servidor. Intenta más tarde.'
   return apiErrorMessage(body) ?? 'Datos inválidos. Verifica los campos.'
 }
@@ -49,7 +56,7 @@ export async function loginUser(
     res = await fetch(`${BASE_URL}/auth/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: normalizeEmail(email), password }),
     })
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.')
@@ -59,7 +66,7 @@ export async function loginUser(
   // The backend answers every failed login with the same 400, whether the
   // email does not exist, the password is wrong or the account is not
   // confirmed yet, so nobody can probe which emails have an account.
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body, true))
   return body
 }
 
@@ -82,7 +89,7 @@ export async function registerUser(
   try {
     const body: Record<string, string> = {
       full_name: fullName,
-      email,
+      email: normalizeEmail(email),
       password,
       farm_name: farmName,
     }
@@ -138,7 +145,7 @@ export async function confirmEmail(
     res = await fetch(`${BASE_URL}/auth/confirm-email/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, code }),
+      body: JSON.stringify({ email: normalizeEmail(email), code }),
     })
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.')
@@ -213,14 +220,14 @@ export async function forgotPasswordUser(email: string): Promise<{ detail: strin
     res = await fetch(`${BASE_URL}/auth/forgot-password/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email: normalizeEmail(email) }),
     })
   } catch {
     throw new AuthError(0, 'Sin conexión. Verifica tu red.')
   }
 
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body, true))
   return body
 }
 

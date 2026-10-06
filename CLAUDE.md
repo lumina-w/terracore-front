@@ -157,6 +157,9 @@ Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
 with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling both ran the sign-out twice.
 
+`AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
+cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+
 All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
 split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
 
@@ -405,6 +408,15 @@ and on `visibilitychange`) renews it in the background when the access token is
 expired, about to expire or a day old; no network, 5xx or 429 keep the session, only a
 400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
 first when there are unsynced changes or no connection.
+
+### Auth requests
+
+Every auth request sends its email through `normalizeEmail()` (`lib/email.ts`: trimmed, lowercase), so
+signup, code confirmation, resend, login and recovery agree with the backend's lowercase lookup. `parseErrorMessage`
+(`services/auth.ts`) turns a 429, and a bare 503 on login or recovery (nginx's rate limit, no JSON body), into
+"Demasiados intentos"; a 500 stays "Error del servidor". Login answers every failure with the same 400, so an
+account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
+which opens the code screen (with resend) for the typed email and returns to the login.
 
 ### Phone, document and text fields
 
