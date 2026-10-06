@@ -1,4 +1,5 @@
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { ImportColumnSpec } from '@/components/shared/ImportSpecTable'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
@@ -40,90 +41,83 @@ export const CSV_TEMPLATE =
   '\nPLA-001,Plátano,Hartón,2.50,2026-01-15,450000,120000,Activo,Lote de la ladera norte,' +
   '\nCAC-001,Cacao,CCN-51,1.75,2025-11-02,0,0,Activo,,'
 
-export const CROP_CSV_SPECS: {
-  col: string
-  required: boolean
-  kind: 'free' | 'exact'
-  desc: string
-  ex: string
-  note: string | null
-}[] = [
+export const CROP_CSV_SPECS: ImportColumnSpec[] = [
   {
     col: 'Codigo',
-    required: true,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Codigo'),
+    type: 'text',
     desc: 'Código único del lote',
     ex: 'PLA-001',
     note: 'Máximo 50 caracteres. Único por empresa: no puede repetirse en el archivo ni existir ya en el sistema',
   },
   {
     col: 'Tipo',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Tipo'),
+    type: 'option',
     desc: 'Tipo de cultivo',
     ex: CROP_TYPE_LABEL.platano,
     note: `Exactamente uno de: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')} (se aceptan sin tilde)`,
   },
   {
     col: 'Variedad',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Variedad'),
+    type: 'text',
     desc: 'Variedad sembrada',
     ex: 'Hartón',
     note: 'Máximo 100 caracteres',
   },
   {
     col: 'Hectareas',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Hectareas'),
+    type: 'number',
     desc: 'Superficie sembrada en hectáreas',
     ex: '2.50',
     note: 'Número mayor a 0, punto para decimales (hasta 2), sin unidades ni texto',
   },
   {
     col: 'Siembra',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Siembra'),
+    type: 'date',
     desc: 'Fecha de siembra',
     ex: '2026-01-15',
     note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato. No puede ser futura',
   },
   {
     col: 'CostoSiembra',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('CostoSiembra'),
+    type: 'number',
     desc: 'Costo de la siembra en COP',
     ex: '450000',
     note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
   },
   {
     col: 'CostoMantenimiento',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('CostoMantenimiento'),
+    type: 'number',
     desc: 'Costo del ciclo o mantenimiento en COP',
     ex: '120000',
     note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
   },
   {
     col: 'Estado',
-    required: false,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Estado'),
+    type: 'option',
     desc: 'Estado del cultivo',
     ex: CROP_STATUS_LABEL.activo,
     note: `Uno de: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}. Vacío = Activo`,
   },
   {
     col: 'Notas',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Notas'),
+    type: 'text',
     desc: 'Observaciones del lote',
     ex: 'Lote de la ladera norte',
     note: 'Máximo 2000 caracteres',
   },
   {
     col: 'Sede',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Sede'),
+    type: 'text',
     desc: 'Sede a la que pertenece el cultivo',
     ex: 'Finca La Esperanza',
     note: 'Opcional: nombre exacto de una sede existente; vacía usa la sede activa',

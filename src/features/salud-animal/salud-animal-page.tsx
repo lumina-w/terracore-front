@@ -1,4 +1,5 @@
 import { isMissing } from '@/lib/requiredFields'
+import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
   QTY_DECIMALS,
@@ -2701,6 +2702,84 @@ interface VacParseResult {
   errors: string[]
 }
 
+/** Vaccination import columns that may be left empty (empty = No); every other one is required. */
+export const VAC_OPTIONAL_COLS = ['Proxima_aplicada']
+
+export const VAC_SPECS: ImportColumnSpec[] = [
+  {
+    col: 'Animal',
+    required: !VAC_OPTIONAL_COLS.includes('Animal'),
+    type: 'text',
+    desc: 'Código del animal ya registrado',
+    ex: 'BOV-001',
+    note: 'Debe existir en Animales',
+  },
+  {
+    col: 'Vacuna',
+    required: !VAC_OPTIONAL_COLS.includes('Vacuna'),
+    type: 'text',
+    desc: 'Nombre de la vacuna o tratamiento',
+    ex: 'Aftosa',
+    note: null,
+  },
+  {
+    col: 'Fecha_aplicacion',
+    required: !VAC_OPTIONAL_COLS.includes('Fecha_aplicacion'),
+    type: 'date',
+    desc: 'Fecha en que se aplicó',
+    ex: '2025-03-14',
+    note: 'Solo YYYY-MM-DD. No puede ser futura',
+  },
+  {
+    col: 'Fecha_vencimiento',
+    required: !VAC_OPTIONAL_COLS.includes('Fecha_vencimiento'),
+    type: 'date',
+    desc: 'Fecha de vencimiento o próxima dosis',
+    ex: '2026-03-14',
+    note: 'Solo YYYY-MM-DD',
+  },
+  {
+    col: 'Proxima_aplicada',
+    required: !VAC_OPTIONAL_COLS.includes('Proxima_aplicada'),
+    type: 'bool',
+    desc: 'La próxima dosis ya se aplicó',
+    ex: 'No',
+    note: 'Sí o No. Vacío = No',
+  },
+  {
+    col: 'Dosis',
+    required: !VAC_OPTIONAL_COLS.includes('Dosis'),
+    type: 'number',
+    desc: 'Cantidad aplicada',
+    ex: '2',
+    note: 'Solo números, máximo 3 decimales con coma o punto',
+  },
+  {
+    col: 'Unidad',
+    required: !VAC_OPTIONAL_COLS.includes('Unidad'),
+    type: 'text',
+    desc: 'Unidad de la dosis',
+    ex: 'ml',
+    note: null,
+  },
+  {
+    col: 'Resultado',
+    required: !VAC_OPTIONAL_COLS.includes('Resultado'),
+    type: 'option',
+    desc: 'Resultado del tratamiento',
+    ex: 'exitoso',
+    note: 'Uno de: exitoso, reaccion, pendiente',
+  },
+  {
+    col: 'Costo',
+    required: !VAC_OPTIONAL_COLS.includes('Costo'),
+    type: 'number',
+    desc: 'Costo del tratamiento en COP',
+    ex: '25000',
+    note: 'Número mayor o igual a 0 (0 si no tuvo costo), sin $ ni puntos',
+  },
+]
+
 function ImportVacunasCSVModal({
   animalCodes,
   onCancel,
@@ -2719,7 +2798,6 @@ function ImportVacunasCSVModal({
     error_rows: number[]
     errors: ImportRowError[]
   } | null>(null)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const knownCodes = useMemo(() => new Set(animalCodes), [animalCodes])
@@ -2778,6 +2856,10 @@ function ImportVacunasCSVModal({
       if (cVacuna < 0) errors.push("Falta columna 'Vacuna'.")
       if (cAplic < 0) errors.push("Falta columna 'Fecha_aplicacion'.")
       if (cVence < 0) errors.push("Falta columna 'Fecha_vencimiento'.")
+      if (cDosis < 0) errors.push("Falta columna 'Dosis'.")
+      if (cUnidad < 0) errors.push("Falta columna 'Unidad'.")
+      if (cResultado < 0) errors.push("Falta columna 'Resultado'.")
+      if (cCosto < 0) errors.push("Falta columna 'Costo'.")
 
       const valid: ParsedVacRow[] = []
       const invalid: ParsedVacRow[] = []
@@ -2839,6 +2921,11 @@ function ImportVacunasCSVModal({
             rowErrors.push(
               `Columna Fecha_vencimiento: "${expires_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
             )
+          if (!dose) rowErrors.push('Columna Dosis: vacío — requerido')
+          if (!unit) rowErrors.push('Columna Unidad: vacío — requerido')
+          if (!resultadoRaw) rowErrors.push('Columna Resultado: vacío — requerido')
+          if (!treatment_cost)
+            rowErrors.push('Columna Costo: vacío — requerido (0 si no tuvo costo)')
           if (dose && parseQuantityText(dose) === null)
             rowErrors.push(`Columna Dosis: "${dose}" debe ser un número con máximo 3 decimales`)
           if (resultadoRaw && !Object.values(RESULTADO_TO_API).includes(result))
@@ -2952,124 +3039,7 @@ function ImportVacunasCSVModal({
         </IconButton>
       </div>
       <div className="px-4 md:px-6 pt-2 pb-0 shrink-0">
-        <button
-          type="button"
-          onClick={() => setSpecsOpen((v) => !v)}
-          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-[120ms] flex items-center gap-1.5"
-        >
-          <span
-            className={cn(
-              'transition-transform duration-200 inline-block',
-              specsOpen && 'rotate-90',
-            )}
-          >
-            ▶
-          </span>
-          Ver especificaciones de columnas
-        </button>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-lg overflow-hidden overflow-x-auto text-xs">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-background border-b border-border text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="text-destructive-600 font-bold">*</span> oblig.
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Descripción · Ejemplo
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Regla / Restricción
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      {
-                        col: 'Animal *',
-                        desc: 'Código del animal ya registrado',
-                        ex: 'BOV-001',
-                        note: 'Debe existir en Animales',
-                      },
-                      {
-                        col: 'Vacuna *',
-                        desc: 'Nombre de la vacuna o tratamiento',
-                        ex: 'Aftosa',
-                        note: null,
-                      },
-                      {
-                        col: 'Fecha_aplicacion *',
-                        desc: 'Fecha en que se aplicó',
-                        ex: '2025-03-14',
-                        note: 'Solo YYYY-MM-DD',
-                      },
-                      {
-                        col: 'Fecha_vencimiento *',
-                        desc: 'Fecha de vencimiento o próxima dosis',
-                        ex: '2026-03-14',
-                        note: 'Solo YYYY-MM-DD',
-                      },
-                      {
-                        col: 'Proxima_aplicada',
-                        desc: 'La próxima dosis ya se aplicó',
-                        ex: 'No',
-                        note: 'Sí o No. Vacío = No',
-                      },
-                      {
-                        col: 'Dosis',
-                        desc: 'Cantidad aplicada',
-                        ex: '2',
-                        note: 'Solo números, máximo 3 decimales con coma o punto',
-                      },
-                      { col: 'Unidad', desc: 'Unidad de la dosis', ex: 'ml', note: null },
-                      {
-                        col: 'Resultado',
-                        desc: 'Resultado del tratamiento',
-                        ex: 'exitoso',
-                        note: 'Uno de: exitoso, reaccion, pendiente. Vacío = pendiente',
-                      },
-                      {
-                        col: 'Costo',
-                        desc: 'Costo del tratamiento en COP',
-                        ex: '25000',
-                        note: 'Solo números, sin $ ni puntos',
-                      },
-                    ] as const
-                  ).map(({ col, desc, ex, note }, i) => (
-                    <tr
-                      key={col}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
-                      )}
-                    >
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                        {col}
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {note ? (
-                          <span className="text-amber-600 font-medium">{note}</span>
-                        ) : (
-                          <span className="text-muted-foreground/50 italic">Sin restricciones</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ImportSpecTable specs={VAC_SPECS} />
       </div>
       <div className="px-4 md:px-6 py-4 overflow-y-auto flex-1">
         {stage === 'drop' && (

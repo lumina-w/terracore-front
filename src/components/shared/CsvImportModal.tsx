@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { ImportSpecTable, type ImportColumnSpec } from './ImportSpecTable'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
 import { toneChip } from '@/components/molecules/tones'
@@ -6,20 +7,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
-import { TextAction } from '@/components/ui/text-action'
 import { csvEscape, triggerDownload, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { readImportFile } from '@/lib/importFile'
 import { cn } from '@/lib/utils'
 
 /** One row of the "especificaciones de columnas" table. */
-export interface CsvSpec {
-  col: string
-  required: boolean
-  kind: 'free' | 'exact'
-  desc: string
-  ex: string
-  note: React.ReactNode | null
-}
+export type CsvSpec = ImportColumnSpec
 
 export type CsvImportOutcome =
   | { status: 'OK' }
@@ -88,7 +81,6 @@ export function CsvImportModal<T>({
   const [importError, setImportError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [onlyErrors, setOnlyErrors] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const rows = parsed?.rows ?? []
@@ -225,66 +217,7 @@ export function CsvImportModal<T>({
         </>
       }
     >
-      <TextAction
-        onClick={() => setSpecsOpen((v) => !v)}
-        icon={
-          <Icon
-            name="chevron-right"
-            size={14}
-            className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
-          />
-        }
-      >
-        Ver especificaciones de columnas
-      </TextAction>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-in-out',
-          specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-background border-b border-border">
-                  <th className={TH}>
-                    Columna <span className="text-accent font-bold">*</span> oblig.
-                  </th>
-                  <th className={TH}>Tipo</th>
-                  <th className={TH}>Descripción · Ejemplo</th>
-                  <th className={TH}>Regla / Restricción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {specs.map(({ col, required, kind, desc, ex, note }) => (
-                  <tr key={col} className="border-b border-muted last:border-0">
-                    <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                      {col}
-                      {required && <span className="ml-0.5 font-bold text-accent">*</span>}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
-                        {kind === 'free' ? 'texto libre' : 'formato específico'}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                    </td>
-                    <td className="px-3 py-2">
-                      {note ? (
-                        <span className="text-accent-700 font-medium">{note}</span>
-                      ) : (
-                        <span className="text-muted-foreground/50 italic">Sin restricciones</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <ImportSpecTable specs={specs} />
 
       {stage === 'drop' && (
         <div

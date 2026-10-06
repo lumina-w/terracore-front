@@ -1,0 +1,116 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+// Every import modal shows the same spec table: Columna (red asterisk when
+// required), Tipo (the data type), Descripción · Ejemplo and Regla. The
+// required set of each module is the list its parser/validator uses, so the
+// table cannot drift from it. Everything is required except Notas (and the
+// columns that are optional by contract, listed per module).
+vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
+
+import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
+import { ANIMAL_OPTIONAL_COLS, ANIMAL_SPECS } from '@/features/animales/animales-page'
+import { INSUMO_OPTIONAL_COLS, INSUMO_SPECS } from '@/features/insumos/insumos-page'
+import { TOOL_OPTIONAL_COLS, TOOL_SPECS } from '@/features/herramientas/herramientas-page'
+import { VAC_OPTIONAL_COLS, VAC_SPECS } from '@/features/salud-animal/salud-animal-page'
+import { prodImportSpecs } from '@/features/produccion/produccion-page'
+import { isRequiredImportColumn } from '@/features/produccion/produccionCsv'
+import {
+  CROP_CSV_SPECS,
+  CSV_REQUIRED_HEADERS,
+  parseCropsCsv,
+} from '@/features/cultivos/cultivosCsv'
+
+const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: string[] }> = {
+  Animales: { specs: ANIMAL_SPECS, optional: ANIMAL_OPTIONAL_COLS },
+  Cultivos: { specs: CROP_CSV_SPECS, optional: ['Variedad', 'Estado', 'Notas', 'Sede'] },
+  Insumos: { specs: INSUMO_SPECS, optional: INSUMO_OPTIONAL_COLS },
+  Herramientas: { specs: TOOL_SPECS, optional: TOOL_OPTIONAL_COLS },
+  Producción: {
+    specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
+    optional: ['Insumos', 'Responsable', 'Notas', 'Sede'],
+  },
+  'Salud Animal': { specs: VAC_SPECS, optional: VAC_OPTIONAL_COLS },
+}
+
+describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, optional }) => {
+  it('has the Tipo column and the red asterisk on every required column, never on Notas', async () => {
+    render(<ImportSpecTable specs={specs} />)
+    await userEvent.click(screen.getByText('Ver especificaciones de columnas'))
+    expect(screen.getByRole('columnheader', { name: 'Tipo' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Columna/ })).toHaveTextContent('oblig.')
+
+    for (const spec of specs) {
+      const cell = screen.getByText(spec.col, { selector: 'td' })
+      const marked = within(cell).queryByText('(obligatoria)') !== null
+      expect(marked, spec.col).toBe(spec.required)
+      expect(spec.required, spec.col).toBe(!optional.includes(spec.col))
+    }
+    const notes = specs.find((s) => /^Notas?$/.test(s.col))
+    if (notes) expect(notes.required).toBe(false)
+  })
+
+  it('shows the data type of each column in plain Spanish', async () => {
+    render(<ImportSpecTable specs={specs} />)
+    const types = new Set(['Texto', 'Número', 'Fecha', 'Sí/No', 'Opción'])
+    for (const spec of specs) {
+      const row = screen.getByText(spec.col, { selector: 'td' }).closest('tr') as HTMLElement
+      const label = within(row).getAllByRole('cell')[1].textContent ?? ''
+      expect(types.has(label), `${spec.col}: ${label}`).toBe(true)
+    }
+  })
+})
+
+describe('the required set comes from the parser', () => {
+  it('Cultivos: a blank required column is a row error, a blank optional one is not', () => {
+    const header =
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Notas'
+    const good = ['PLA-001', 'platano', 'Hartón', '2', '2026-01-15', '0', '0', 'Activo', '']
+    expect(CROP_CSV_SPECS.filter((s) => s.required).map((s) => s.col)).toEqual([
+      ...CSV_REQUIRED_HEADERS,
+    ])
+    for (const [i, col] of header.split(',').entries()) {
+      const cells = [...good]
+      cells[i] = ''
+      const row = parseCropsCsv(`${header}\n${cells.join(',')}`).rows[0]
+      const required = (CSV_REQUIRED_HEADERS as readonly string[]).includes(col)
+      // Estado empty means Activo, so it never fails
+      expect(row.ok, col).toBe(!required)
+    }
+  })
+
+  it('Producción: the table reads the parser’s required columns', () => {
+    const specs = prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']])
+    for (const s of specs) expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
+    expect(specs.filter((s) => s.required).map((s) => s.col)).toEqual([
+      'Fecha',
+      'Producto',
+      'Cantidad',
+      'Unidad',
+      'Horas',
+      'Costo',
+      'PrecioVenta',
+    ])
+  })
+
+  it('Salud Animal lists every column, with Costo, Dosis, Unidad and Resultado required', () => {
+    expect(VAC_SPECS.map((s) => s.col)).toEqual([
+      'Animal',
+      'Vacuna',
+      'Fecha_aplicacion',
+      'Fecha_vencimiento',
+      'Proxima_aplicada',
+      'Dosis',
+      'Unidad',
+      'Resultado',
+      'Costo',
+    ])
+    const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
+    expect(required).toEqual(
+      expect.arrayContaining(['Costo', 'Dosis', 'Unidad', 'Resultado', 'Fecha_aplicacion']),
+    )
+    expect(required).not.toContain('Proxima_aplicada')
+    expect(VAC_SPECS.find((s) => s.col === 'Proxima_aplicada')?.type).toBe('bool')
+  })
+})

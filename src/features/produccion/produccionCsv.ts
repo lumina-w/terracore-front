@@ -272,6 +272,16 @@ const REQUIRED_COLUMNS: Array<[string, string]> = [
 ]
 
 /**
+ * Whether the parser requires this column of the file (`Fecha`, `PrecioVenta`...):
+ * the spec table of the import modal reads it from here, so it cannot drift
+ * from `parseImportRows`.
+ */
+export function isRequiredImportColumn(col: string): boolean {
+  const key = (v: string) => v.toLowerCase().replace(/[\s_*-]+/g, '')
+  return REQUIRED_COLUMNS.some(([k]) => key(k) === key(col))
+}
+
+/**
  * Validates the rows of a production CSV (header first) into batches ready for
  * `importLotes`. `responsable` comes out as a user UUID, which is what the
  * backend's `responsible` field takes, or empty when the cell was empty.

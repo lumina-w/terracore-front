@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
 import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
@@ -1474,6 +1475,139 @@ function getPageTabs(current: number, total: number): (number | '...')[] {
   return tabs
 }
 
+/**
+ * Animales import columns that may be left empty: the code (the system assigns
+ * it), Notas and Sede (empty uses the facility on screen). Every other column is
+ * required, and the spec table is built from this list.
+ */
+export const ANIMAL_OPTIONAL_COLS = ['ID', 'Notas', 'Sede']
+
+export const ANIMAL_SPECS: ImportColumnSpec[] = [
+  {
+    col: 'ID',
+    required: !ANIMAL_OPTIONAL_COLS.includes('ID'),
+    type: 'text' as const,
+    desc: 'Identificador único del animal',
+    ex: 'BOV-001',
+    note: (
+      <span className="text-xs leading-snug">
+        <span className="block">
+          Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span> (3 dígitos).
+          Dejar en blanco = sistema lo genera automáticamente.
+        </span>
+        <span className="block mt-0.5">
+          Prefijos por tipo: <span className="font-mono">BOV</span>·Bovino ·{' '}
+          <span className="font-mono">POR</span>·Porcino · <span className="font-mono">OVI</span>
+          ·Ovino · <span className="font-mono">CAP</span>·Caprino ·{' '}
+          <span className="font-mono">EQU</span>·Equino · <span className="font-mono">AVI</span>
+          ·Avícola · <span className="font-mono">OTR</span>·Otro
+        </span>
+        <span className="block mt-0.5">
+          El prefijo debe coincidir con la columna Tipo. Único e irrepetible en el sistema.
+        </span>
+      </span>
+    ),
+  },
+  {
+    col: 'Nombre',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Nombre'),
+    type: 'text' as const,
+    desc: 'Nombre del animal',
+    ex: 'Lola',
+    note: null,
+  },
+  {
+    col: 'Tipo',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Tipo'),
+    type: 'option' as const,
+    desc: 'Categoría del animal',
+    ex: TIPOS[0],
+    note: `Exactamente uno de: ${TIPOS.join(', ')}`,
+  },
+  {
+    col: 'Raza',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Raza'),
+    type: 'text' as const,
+    desc: 'Raza o cruza',
+    ex: 'Holstein',
+    note: (
+      <span className="text-xs leading-snug">
+        {Object.entries(RAZAS_BY_TIPO)
+          .filter(([, rs]) => rs.length > 0)
+          .map(([tipo, rs]) => (
+            <span key={tipo} className="block">
+              <strong>{tipo}:</strong> {rs.join(', ')}
+            </span>
+          ))}
+      </span>
+    ),
+  },
+  {
+    col: 'Nacimiento',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Nacimiento'),
+    type: 'date' as const,
+    desc: 'Fecha de nacimiento',
+    ex: '2024-03-21',
+    note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
+  },
+  {
+    col: 'Peso',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Peso'),
+    type: 'number' as const,
+    desc: 'Peso en kilogramos',
+    ex: '445.50',
+    note: 'Solo números — punto para decimales, sin unidades ni texto',
+  },
+  {
+    col: 'Salud',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Salud'),
+    type: 'option' as const,
+    desc: 'Estado de salud actual',
+    ex: 'Saludable',
+    note: `Exactamente uno de: ${SALUDES.join(', ')} — guión bajo aceptado: En_tratamiento`,
+  },
+  {
+    col: 'Ubicacion',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Ubicacion'),
+    type: 'text' as const,
+    desc: 'Lugar donde está el animal',
+    ex: 'Establo norte',
+    note: null,
+  },
+  {
+    col: 'Precio_adq',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Precio_adq'),
+    type: 'number' as const,
+    desc: 'Precio de adquisición en pesos COP',
+    ex: '5000000',
+    note: 'Número entero — sin puntos, comas, decimales ni $',
+  },
+  {
+    col: 'Fecha_adq',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Fecha_adq'),
+    type: 'date' as const,
+    desc: 'Fecha en que el animal entró al hato',
+    ex: '2024-04-01',
+    note: 'YYYY-MM-DD. No puede ser futura ni anterior al nacimiento',
+  },
+  {
+    col: 'Notas',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Notas'),
+    type: 'text' as const,
+    desc: 'Observaciones sobre el animal',
+    ex: 'Buena producción de leche',
+    note: null,
+  },
+  {
+    col: 'Sede',
+    required: !ANIMAL_OPTIONAL_COLS.includes('Sede'),
+    type: 'text' as const,
+    desc: 'Sede a la que pertenece el animal',
+    ex: 'Establo norte',
+    note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+  },
+]
+
 function ImportCSVModal({
   existingIds,
   facilities,
@@ -1497,7 +1631,6 @@ function ImportCSVModal({
   const [importedRows, setImportedRows] = useState<ImportedRow[] | null>(null)
   const [page, setPage] = useState(1)
   const [onlyErrors, setOnlyErrors] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   const handleImport = async () => {
@@ -1830,180 +1963,7 @@ function ImportCSVModal({
         </>
       }
     >
-      <TextAction
-        onClick={() => setSpecsOpen((v) => !v)}
-        icon={
-          <Icon
-            name="chevron-right"
-            size={14}
-            className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
-          />
-        }
-      >
-        Ver especificaciones de columnas
-      </TextAction>
-      <div
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-in-out',
-          specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-background border-b border-border">
-                  <th className={TH}>
-                    Columna <span className="text-accent font-bold">*</span> oblig.
-                  </th>
-                  <th className={TH}>Tipo</th>
-                  <th className={TH}>Descripción · Ejemplo</th>
-                  <th className={TH}>Regla / Restricción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  {
-                    col: 'ID',
-                    kind: 'exact' as const,
-                    desc: 'Identificador único del animal',
-                    ex: 'BOV-001',
-                    note: (
-                      <span className="text-xs leading-snug">
-                        <span className="block">
-                          Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span>{' '}
-                          (3 dígitos). Dejar en blanco = sistema lo genera automáticamente.
-                        </span>
-                        <span className="block mt-0.5">
-                          Prefijos por tipo: <span className="font-mono">BOV</span>·Bovino ·{' '}
-                          <span className="font-mono">POR</span>·Porcino ·{' '}
-                          <span className="font-mono">OVI</span>·Ovino ·{' '}
-                          <span className="font-mono">CAP</span>·Caprino ·{' '}
-                          <span className="font-mono">EQU</span>·Equino ·{' '}
-                          <span className="font-mono">AVI</span>·Avícola ·{' '}
-                          <span className="font-mono">OTR</span>·Otro
-                        </span>
-                        <span className="block mt-0.5">
-                          El prefijo debe coincidir con la columna Tipo. Único e irrepetible en el
-                          sistema.
-                        </span>
-                      </span>
-                    ),
-                  },
-                  {
-                    col: 'Nombre',
-                    kind: 'free' as const,
-                    desc: 'Nombre del animal',
-                    ex: 'Lola',
-                    note: null,
-                  },
-                  {
-                    col: 'Tipo',
-                    kind: 'exact' as const,
-                    desc: 'Categoría del animal',
-                    ex: TIPOS[0],
-                    note: `Exactamente uno de: ${TIPOS.join(', ')}`,
-                  },
-                  {
-                    col: 'Raza',
-                    kind: 'free' as const,
-                    desc: 'Raza o cruza',
-                    ex: 'Holstein',
-                    note: (
-                      <span className="text-xs leading-snug">
-                        {Object.entries(RAZAS_BY_TIPO)
-                          .filter(([, rs]) => rs.length > 0)
-                          .map(([tipo, rs]) => (
-                            <span key={tipo} className="block">
-                              <strong>{tipo}:</strong> {rs.join(', ')}
-                            </span>
-                          ))}
-                      </span>
-                    ),
-                  },
-                  {
-                    col: 'Nacimiento',
-                    kind: 'exact' as const,
-                    desc: 'Fecha de nacimiento',
-                    ex: '2024-03-21',
-                    note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato',
-                  },
-                  {
-                    col: 'Peso',
-                    kind: 'exact' as const,
-                    desc: 'Peso en kilogramos',
-                    ex: '445.50',
-                    note: 'Solo números — punto para decimales, sin unidades ni texto',
-                  },
-                  {
-                    col: 'Salud',
-                    kind: 'exact' as const,
-                    desc: 'Estado de salud actual',
-                    ex: 'Saludable',
-                    note: `Exactamente uno de: ${SALUDES.join(', ')} — guión bajo aceptado: En_tratamiento`,
-                  },
-                  {
-                    col: 'Ubicacion',
-                    kind: 'free' as const,
-                    desc: 'Lugar donde está el animal',
-                    ex: 'Establo norte',
-                    note: null,
-                  },
-                  {
-                    col: 'Precio_adq',
-                    kind: 'exact' as const,
-                    desc: 'Precio de adquisición en pesos COP',
-                    ex: '5000000',
-                    note: 'Número entero — sin puntos, comas, decimales ni $',
-                  },
-                  {
-                    col: 'Fecha_adq',
-                    kind: 'exact' as const,
-                    desc: 'Fecha en que el animal entró al hato',
-                    ex: '2024-04-01',
-                    note: 'YYYY-MM-DD. No puede ser futura ni anterior al nacimiento',
-                  },
-                  {
-                    col: 'Notas',
-                    kind: 'free' as const,
-                    desc: 'Observaciones sobre el animal',
-                    ex: 'Buena producción de leche',
-                    note: null,
-                  },
-                  {
-                    col: 'Sede',
-                    kind: 'free' as const,
-                    desc: 'Sede a la que pertenece el animal',
-                    ex: 'Establo norte',
-                    note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
-                  },
-                ].map(({ col, kind, desc, ex, note }) => (
-                  <tr key={col} className="border-b border-muted last:border-0">
-                    <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                      {col}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
-                        {kind === 'free' ? 'texto libre' : 'formato específico'}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                    </td>
-                    <td className="px-3 py-2">
-                      {note ? (
-                        <span className="text-accent-700 font-medium">{note}</span>
-                      ) : (
-                        <span className="text-muted-foreground/50 italic">Sin restricciones</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <ImportSpecTable specs={ANIMAL_SPECS} />
 
       {stage === 'drop' && (
         <div

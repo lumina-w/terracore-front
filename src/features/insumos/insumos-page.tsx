@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
 import {
   QTY_DECIMALS,
   fmtQty,
@@ -1364,6 +1365,100 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 }
 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
+/** Insumos import columns that may be left empty; every other one is required. */
+export const INSUMO_OPTIONAL_COLS = ['ID', 'Nota', 'Sede']
+
+export const INSUMO_SPECS: ImportColumnSpec[] = [
+  {
+    col: 'ID',
+    required: !INSUMO_OPTIONAL_COLS.includes('ID'),
+    type: 'text' as const,
+    desc: 'Identificador único del insumo',
+    ex: 'INS-001',
+    note: 'Formato exacto: INS-NNN (3 dígitos) · Dejar en blanco = sistema genera · Único e irrepetible en el sistema',
+  },
+  {
+    col: 'Nombre',
+    required: !INSUMO_OPTIONAL_COLS.includes('Nombre'),
+    type: 'text' as const,
+    desc: 'Nombre del insumo',
+    ex: 'Concentrado 18%',
+    note: null,
+  },
+  {
+    col: 'Categoria',
+    required: !INSUMO_OPTIONAL_COLS.includes('Categoria'),
+    type: 'option' as const,
+    desc: 'Categoría del insumo',
+    ex: 'Forraje',
+    note: `Exactamente uno de: ${CATEGORIAS.join(', ')}`,
+  },
+  {
+    col: 'Cantidad',
+    required: !INSUMO_OPTIONAL_COLS.includes('Cantidad'),
+    type: 'number' as const,
+    desc: 'Cantidad disponible en inventario',
+    ex: '1500',
+    note: 'Solo números — punto para decimales',
+  },
+  {
+    col: 'Minimo',
+    required: !INSUMO_OPTIONAL_COLS.includes('Minimo'),
+    type: 'number' as const,
+    desc: 'Cantidad mínima de alerta',
+    ex: '500',
+    note: 'Solo números — punto para decimales',
+  },
+  {
+    col: 'Unidad',
+    required: !INSUMO_OPTIONAL_COLS.includes('Unidad'),
+    type: 'text' as const,
+    desc: 'Unidad de medida',
+    ex: 'kg',
+    note: null,
+  },
+  {
+    col: 'Proveedor',
+    required: !INSUMO_OPTIONAL_COLS.includes('Proveedor'),
+    type: 'text' as const,
+    desc: 'Nombre del proveedor',
+    ex: 'Solla',
+    note: null,
+  },
+  {
+    col: 'UltimaCompra',
+    required: !INSUMO_OPTIONAL_COLS.includes('UltimaCompra'),
+    type: 'date' as const,
+    desc: 'Fecha de última compra',
+    ex: '2025-01-15',
+    note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato. No fechas futuras.',
+  },
+  {
+    col: 'CostoUnitario',
+    required: !INSUMO_OPTIONAL_COLS.includes('CostoUnitario'),
+    type: 'number' as const,
+    desc: 'Costo unitario del insumo (COP)',
+    ex: '15000',
+    note: 'Solo números — punto para decimales, sin símbolos',
+  },
+  {
+    col: 'Nota',
+    required: !INSUMO_OPTIONAL_COLS.includes('Nota'),
+    type: 'text' as const,
+    desc: 'Observaciones sobre el insumo',
+    ex: 'Proveedor confiable',
+    note: null,
+  },
+  {
+    col: 'Sede',
+    required: !INSUMO_OPTIONAL_COLS.includes('Sede'),
+    type: 'text' as const,
+    desc: 'Sede a la que pertenece el insumo',
+    ex: 'Bodega principal',
+    note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+  },
+]
+
 function ImportCSVModal({
   existingIds,
   facilities,
@@ -1384,7 +1479,6 @@ function ImportCSVModal({
   } | null>(null)
   const [drag, setDrag] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   const handleImport = async () => {
@@ -1545,156 +1639,7 @@ function ImportCSVModal({
         onClose={onCancel}
       />
       <div className="px-6 pt-4 pb-0 shrink-0">
-        <button
-          type="button"
-          onClick={() => setSpecsOpen((v) => !v)}
-          className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent transition-colors duration-[120ms] hover:text-accent-hover"
-        >
-          <span
-            className={cn(
-              'transition-transform duration-200 inline-block',
-              specsOpen && 'rotate-90',
-            )}
-          >
-            ▶
-          </span>
-          Ver especificaciones de columnas
-        </button>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div className="mb-1 mt-2 overflow-hidden overflow-x-auto rounded-xl border border-border text-xs">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-background text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="font-bold text-accent">*</span> oblig.
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Descripción · Ejemplo
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Regla / Restricción
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    {
-                      col: 'ID',
-                      kind: 'exact' as const,
-                      desc: 'Identificador único del insumo',
-                      ex: 'INS-001',
-                      note: 'Formato exacto: INS-NNN (3 dígitos) · Dejar en blanco = sistema genera · Único e irrepetible en el sistema',
-                    },
-                    {
-                      col: 'Nombre',
-                      kind: 'free' as const,
-                      desc: 'Nombre del insumo',
-                      ex: 'Concentrado 18%',
-                      note: null,
-                    },
-                    {
-                      col: 'Categoria',
-                      kind: 'exact' as const,
-                      desc: 'Categoría del insumo',
-                      ex: 'Forraje',
-                      note: `Exactamente uno de: ${CATEGORIAS.join(', ')}`,
-                    },
-                    {
-                      col: 'Cantidad',
-                      kind: 'exact' as const,
-                      desc: 'Cantidad disponible en inventario',
-                      ex: '1500',
-                      note: 'Solo números — punto para decimales',
-                    },
-                    {
-                      col: 'Minimo',
-                      kind: 'exact' as const,
-                      desc: 'Cantidad mínima de alerta',
-                      ex: '500',
-                      note: 'Solo números — punto para decimales',
-                    },
-                    {
-                      col: 'Unidad',
-                      kind: 'free' as const,
-                      desc: 'Unidad de medida',
-                      ex: 'kg',
-                      note: null,
-                    },
-                    {
-                      col: 'Proveedor',
-                      kind: 'free' as const,
-                      desc: 'Nombre del proveedor',
-                      ex: 'Solla',
-                      note: null,
-                    },
-                    {
-                      col: 'UltimaCompra',
-                      kind: 'exact' as const,
-                      desc: 'Fecha de última compra',
-                      ex: '2025-01-15',
-                      note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato. No fechas futuras.',
-                    },
-                    {
-                      col: 'CostoUnitario',
-                      kind: 'exact' as const,
-                      desc: 'Costo unitario del insumo (COP)',
-                      ex: '15000',
-                      note: 'Solo números — punto para decimales, sin símbolos',
-                    },
-                    {
-                      col: 'Nota',
-                      kind: 'free' as const,
-                      desc: 'Observaciones sobre el insumo',
-                      ex: 'Proveedor confiable',
-                      note: null,
-                    },
-                    {
-                      col: 'Sede',
-                      kind: 'free' as const,
-                      desc: 'Sede a la que pertenece el insumo',
-                      ex: 'Bodega principal',
-                      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
-                    },
-                  ].map(({ col, kind, desc, ex, note }, i) => (
-                    <tr
-                      key={col}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-white' : 'bg-background',
-                      )}
-                    >
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                        {col}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
-                          {kind === 'free' ? 'texto libre' : 'formato específico'}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {note ? (
-                          <span className="font-medium text-warning-foreground">{note}</span>
-                        ) : (
-                          <span className="italic text-muted-foreground">Sin restricciones</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ImportSpecTable specs={INSUMO_SPECS} />
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         {stage === 'drop' && (

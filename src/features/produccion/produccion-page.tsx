@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { ImportSpecTable, type ImportColumnSpec } from '@/components/shared/ImportSpecTable'
 import { PeriodBar, PRODUCTION_PERIODS } from '@/components/shared/PeriodBar'
 import {
   fmtQty as fmtQuantity,
@@ -25,6 +26,7 @@ import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
 import {
   IMPORT_HEADERS,
+  isRequiredImportColumn,
   productLabelsForOperation,
   exampleRowsForOperation,
   formatSupplies,
@@ -2104,6 +2106,103 @@ function LoteForm({
 }
 
 // ── ImportProdModal ────────────────────────────────────────────────────────────
+/** The spec table of the production import: its required columns come from the parser. */
+export function prodImportSpecs(
+  productLabels: string[],
+  exampleRows: string[][],
+): ImportColumnSpec[] {
+  return [
+    {
+      col: 'Fecha',
+      required: isRequiredImportColumn('Fecha'),
+      type: 'date' as const,
+      desc: 'Fecha de producción',
+      ex: '2026-05-01',
+      note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
+    },
+    {
+      col: 'Producto',
+      required: isRequiredImportColumn('Producto'),
+      type: 'option' as const,
+      desc: 'Tipo de producto producido',
+      ex: exampleRows.map((r) => r[1]).join(' / '),
+      note: `Uno de: ${productLabels.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
+    },
+    {
+      col: 'Cantidad',
+      required: isRequiredImportColumn('Cantidad'),
+      type: 'number' as const,
+      desc: 'Cantidad producida',
+      ex: '180,5',
+      note: 'Solo números, máximo 3 decimales con coma o punto, sin unidades',
+    },
+    {
+      col: 'Unidad',
+      required: isRequiredImportColumn('Unidad'),
+      type: 'option' as const,
+      desc: 'Unidad de medida del producto',
+      ex: exampleRows.map((r) => r[3]).join(' / '),
+      note: `Por ejemplo: ${UNIDADES_PROD.join(', ')}`,
+    },
+    {
+      col: 'Insumos',
+      required: isRequiredImportColumn('Insumos'),
+      type: 'text' as const,
+      desc: 'Insumos usados, separados por punto y coma',
+      ex: exampleRows.map((r) => r[4]).join(' / '),
+      note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
+    },
+    {
+      col: 'Responsable',
+      required: isRequiredImportColumn('Responsable'),
+      type: 'text' as const,
+      desc: 'Nombre o correo de un usuario de tu equipo',
+      ex: 'ana@finca.co',
+      note: 'Debe existir en Usuarios; déjalo vacío si el lote no tiene responsable',
+    },
+    {
+      col: 'Horas',
+      required: isRequiredImportColumn('Horas'),
+      type: 'number' as const,
+      desc: 'Horas de trabajo invertidas',
+      ex: '4,5',
+      note: 'Solo números, máximo 2 decimales',
+    },
+    {
+      col: 'Costo',
+      required: isRequiredImportColumn('Costo'),
+      type: 'number' as const,
+      desc: 'Costo extra del lote, sin contar los insumos (COP)',
+      ex: '0',
+      note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no tuvo costo',
+    },
+    {
+      col: 'PrecioVenta',
+      required: isRequiredImportColumn('PrecioVenta'),
+      type: 'number' as const,
+      desc: 'Precio de venta por unidad (COP)',
+      ex: '3200',
+      note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no se vende',
+    },
+    {
+      col: 'Notas',
+      required: isRequiredImportColumn('Notas'),
+      type: 'text' as const,
+      desc: 'Observaciones sobre el lote',
+      ex: exampleRows.map((r) => r[9]).join(' / '),
+      note: null,
+    },
+    {
+      col: 'Sede',
+      required: isRequiredImportColumn('Sede'),
+      type: 'text' as const,
+      desc: 'Sede a la que pertenece el lote',
+      ex: 'Finca norte',
+      note: 'Nombre exacto de una sede existente; vacía o ausente usa la sede activa',
+    },
+  ]
+}
+
 function ImportProdModal({
   users,
   facilities,
@@ -2118,7 +2217,6 @@ function ImportProdModal({
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<(ParsedImport & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = (file: File) => {
@@ -2171,170 +2269,7 @@ function ImportProdModal({
         </>
       }
     >
-      <div className="pb-4">
-        <TextAction
-          onClick={() => setSpecsOpen((v) => !v)}
-          icon={
-            <Icon
-              name="chevron-right"
-              size={14}
-              className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
-            />
-          }
-        >
-          Ver especificaciones de columnas
-        </TextAction>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-background border-b border-border text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="text-destructive-600 font-bold">*</span> oblig.
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Descripción · Ejemplo
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Regla / Restricción
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      {
-                        col: 'Fecha *',
-                        kind: 'exact',
-                        desc: 'Fecha de producción',
-                        ex: '2026-05-01',
-                        note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
-                      },
-                      {
-                        col: 'Producto *',
-                        kind: 'exact',
-                        desc: 'Tipo de producto producido',
-                        ex: exampleRows.map((r) => r[1]).join(' / '),
-                        note: `Uno de: ${productLabels.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
-                      },
-                      {
-                        col: 'Cantidad *',
-                        kind: 'exact',
-                        desc: 'Cantidad producida',
-                        ex: '180,5',
-                        note: 'Solo números, máximo 3 decimales con coma o punto, sin unidades',
-                      },
-                      {
-                        col: 'Unidad *',
-                        kind: 'exact',
-                        desc: 'Unidad de medida del producto',
-                        ex: exampleRows.map((r) => r[3]).join(' / '),
-                        note: `Por ejemplo: ${UNIDADES_PROD.join(', ')}`,
-                      },
-                      {
-                        col: 'Insumos',
-                        kind: 'free',
-                        desc: 'Insumos usados, separados por punto y coma',
-                        ex: exampleRows.map((r) => r[4]).join(' / '),
-                        note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
-                      },
-                      {
-                        col: 'Responsable',
-                        kind: 'linked',
-                        desc: 'Nombre o correo de un usuario de tu equipo',
-                        ex: 'ana@finca.co',
-                        note: 'Debe existir en Usuarios; déjalo vacío si el lote no tiene responsable',
-                      },
-                      {
-                        col: 'Horas *',
-                        kind: 'exact',
-                        desc: 'Horas de trabajo invertidas',
-                        ex: '4,5',
-                        note: 'Solo números, máximo 2 decimales',
-                      },
-                      {
-                        col: 'Costo *',
-                        kind: 'exact',
-                        desc: 'Costo extra del lote, sin contar los insumos (COP)',
-                        ex: '0',
-                        note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no tuvo costo',
-                      },
-                      {
-                        col: 'PrecioVenta *',
-                        kind: 'exact',
-                        desc: 'Precio de venta por unidad (COP)',
-                        ex: '3200',
-                        note: 'Número mayor o igual a 0, máximo 2 decimales. Escribe 0 si no se vende',
-                      },
-                      {
-                        col: 'Notas',
-                        kind: 'free',
-                        desc: 'Observaciones sobre el lote',
-                        ex: exampleRows.map((r) => r[9]).join(' / '),
-                        note: null,
-                      },
-                      {
-                        col: 'Sede',
-                        kind: 'linked',
-                        desc: 'Sede a la que pertenece el lote',
-                        ex: 'Finca norte',
-                        note: 'Nombre exacto de una sede existente; vacía o ausente usa la sede activa',
-                      },
-                    ] as const
-                  ).map(({ col, kind, desc, ex, note }, i) => (
-                    <tr
-                      key={col}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
-                      )}
-                    >
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                        {col}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
-                            kind === 'free'
-                              ? 'bg-sky-100 text-sky-700'
-                              : kind === 'exact'
-                                ? 'bg-amber-100 text-amber-700'
-                                : 'bg-violet-100 text-violet-700',
-                          )}
-                        >
-                          {kind === 'free'
-                            ? 'texto libre'
-                            : kind === 'exact'
-                              ? 'formato específico'
-                              : 'vinculado al sistema'}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {note ? (
-                          <span className="text-amber-600 font-medium">{note}</span>
-                        ) : (
-                          <span className="text-muted-foreground/50 italic">Sin restricciones</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ImportSpecTable specs={prodImportSpecs(productLabels, exampleRows)} className="pb-4" />
       <div>
         {stage === 'drop' && (
           <div
