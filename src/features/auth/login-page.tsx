@@ -47,6 +47,7 @@ import {
 } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 import { apiErrorMessage } from '@/lib/apiError'
+import { normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import type { DocumentType } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
@@ -339,6 +340,8 @@ export function LoginPage() {
   const [resendError, setResendError] = useState<string | null>(null)
   const [resendSuccess, setResendSuccess] = useState<string | null>(null)
   const [countdown, setCountdown] = useState(0)
+  // The code screen was opened from the login (an account never confirmed): back returns there.
+  const [confirmFromLogin, setConfirmFromLogin] = useState(false)
 
   // Forgot password
   const [forgotPassword, setForgotPassword] = useState(false)
@@ -397,6 +400,18 @@ export function LoginPage() {
     }
   }
 
+  // Login answers every failure the same way (no probing of emails), so an account that was
+  // never confirmed looks like a wrong password. This is the way back to the code screen.
+  const openConfirmFromLogin = () => {
+    setConfirmationEmail(email.trim())
+    setConfirmCode('')
+    setConfirmError(null)
+    setResendError(null)
+    setResendSuccess(null)
+    setConfirmFromLogin(true)
+    setAwaitingConfirmation(true)
+  }
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
     setSignupError(null)
@@ -424,6 +439,7 @@ export function LoginPage() {
         documentoTipo,
       )
       setConfirmationEmail(signupEmail)
+      setConfirmFromLogin(false)
       setAwaitingConfirmation(true)
     } catch (err) {
       if (err instanceof AuthError && err.fields) {
@@ -447,6 +463,7 @@ export function LoginPage() {
     try {
       await confirmEmail(confirmationEmail, confirmCode)
       setAwaitingConfirmation(false)
+      setConfirmFromLogin(false)
       setConfirmCode('')
       setConfirmationEmail('')
       setTab('login')
@@ -474,7 +491,7 @@ export function LoginPage() {
       const res = await fetch('/api/v1/auth/resend-confirmation/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: confirmationEmail }),
+        body: JSON.stringify({ email: normalizeEmail(confirmationEmail) }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
@@ -781,6 +798,8 @@ export function LoginPage() {
                     size="sm"
                     iconLeft={<ArrowLeft size={14} />}
                     onClick={() => {
+                      if (confirmFromLogin) setTab('login')
+                      setConfirmFromLogin(false)
                       setAwaitingConfirmation(false)
                       setConfirmCode('')
                       setConfirmError(null)
@@ -789,7 +808,7 @@ export function LoginPage() {
                       setCountdown(0)
                     }}
                   >
-                    Volver al registro
+                    {confirmFromLogin ? 'Volver al inicio de sesión' : 'Volver al registro'}
                   </Button>
                 </div>
               </div>
@@ -1143,6 +1162,17 @@ export function LoginPage() {
                             ¿Olvidaste tu contraseña?
                           </TextAction>
                         </div>
+                        {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
+                          <div className="-mt-3 mb-4 flex justify-end">
+                            <TextAction
+                              onClick={openConfirmFromLogin}
+                              icon={<MailCheck size={14} />}
+                              className="shrink-0"
+                            >
+                              ¿No confirmaste tu correo? Ingresa tu código
+                            </TextAction>
+                          </div>
+                        )}
                         <p className="text-xs text-muted-foreground -mt-1">
                           <span className="text-accent">*</span> Campos obligatorios
                         </p>
