@@ -554,17 +554,22 @@ async function fetchRenewingSession(url: string, options: RequestInit): Promise<
   return res
 }
 
+/**
+ * `oldPassword` is null for an account that has no password yet (Google signup,
+ * `has_usable_password === false`): the backend then takes no `current_password`.
+ */
 export async function changePassword(
-  oldPassword: string,
+  oldPassword: string | null,
   newPassword: string,
 ): Promise<{ detail: string }> {
   const res = await fetchWithAuth(`${BASE_URL}/auth/users/me/change-password/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      current_password: oldPassword,
-      new_password: newPassword,
-    }),
+    body: JSON.stringify(
+      oldPassword === null
+        ? { new_password: newPassword }
+        : { current_password: oldPassword, new_password: newPassword },
+    ),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
