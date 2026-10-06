@@ -464,6 +464,18 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
   refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
   hours 2. Animal counts are integers and are not quantities.
+- **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
+  sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
+  offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
+  the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
+  `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a
+  record loaded by mistake (it also removes the sale from the P&L).
+- **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py`): income =
+  production sales + animal sales by exit month; expenses = animales (purchase price by `acquired_at` month),
+  insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
+  purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
+  Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
+  (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
 - **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
   `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
 

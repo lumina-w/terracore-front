@@ -110,6 +110,13 @@ describe('New animal form', () => {
     await user.click(form.getByRole('button', { name: 'Cancelar' }))
   })
 
+  it('asks for the acquisition date, required on create, and keeps Guardar disabled without it', async () => {
+    const { form } = await openForm()
+    const label = screen.getByText('Fecha de adquisición')
+    expect(label.parentElement).toHaveTextContent('*')
+    expect(form.getByRole('button', { name: 'Guardar animal' })).toBeDisabled()
+  })
+
   it('lets "Otro" type the breed, which stays required', async () => {
     const { user, form } = await openForm()
     await user.click(form.getByRole('button', { name: 'Otro' }))

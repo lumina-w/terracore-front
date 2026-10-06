@@ -154,8 +154,11 @@ function PurchaseForm({
       setError(requiredMessage('Número de factura'))
       return
     }
+    // The description is required unless the item is linked to a supply (which names it).
     if (
-      draft.items.some((i, n) => isMissing(i.description, initial.items[n]?.description, !isNew))
+      draft.items.some(
+        (i, n) => !i.supply && isMissing(i.description, initial.items[n]?.description, !isNew),
+      )
     ) {
       setError(requiredMessage('Descripción del ítem'))
       return
@@ -246,7 +249,7 @@ function PurchaseForm({
           {draft.items.map((item, index) => (
             <div key={index} className="border border-border rounded-lg p-3 flex flex-col gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field id={`item-desc-${index}`} label="Descripción" required>
+                <Field id={`item-desc-${index}`} label="Descripción" required={!item.supply}>
                   <input
                     id={`item-desc-${index}`}
                     className={inputCls}

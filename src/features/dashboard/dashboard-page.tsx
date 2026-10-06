@@ -431,7 +431,11 @@ export function DashboardPage() {
     const animalFacility = new Map(snapshot.animals.map((a) => [a.id, a.facility ?? null]))
     return {
       metrics: dashboardMetrics(snapshot, facilityId, today) as DashboardMetrics,
-      animals: scopedToFacility(snapshot.animals, facilityId) as unknown as Animal[],
+      // Animals given de baja are out of the herd on screen.
+      animals: scopedToFacility(
+        snapshot.animals.filter((a) => a.exit_reason == null),
+        facilityId,
+      ) as unknown as Animal[],
       supplies: scopedToFacility(snapshot.supplies, facilityId) as unknown as Supply[],
       // A vaccine has no facility of its own: it follows its animal.
       vaccines: snapshot.vaccines

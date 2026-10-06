@@ -95,7 +95,8 @@ export function fromBackend(b: BackendBatch): LoteProd {
       b.product_type,
     cantidad: Number(b.quantity ?? 0),
     unidad: b.unit,
-    suppliesUsed: b.supplies_used ?? [],
+    // Quantities travel with up to 3 decimals ('1.250' or 1.25): always numbers here.
+    suppliesUsed: (b.supplies_used ?? []).map((s) => ({ ...s, quantity: Number(s.quantity) })),
     responsable: b.responsible ?? '',
     horas: b.hours_worked != null ? Number(b.hours_worked) : null,
     costo: b.cost != null ? Number(b.cost) : null,
