@@ -644,10 +644,13 @@ function InviteForm({
 }: {
   existingIds: string[]
   onCancel: () => void
-  onSave: (u: Usuario) => void
+  /** Rejects with the message to show when the invitation was not created: the form stays open. */
+  onSave: (u: Usuario) => void | Promise<void>
   noColaborador?: boolean
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds])
+  const [busy, setBusy] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [d, setD] = useState({
     nombre: '',
     rol: 'Operario' as Rol,
@@ -675,27 +678,35 @@ function InviteForm({
           <Button
             variant="primary"
             iconLeft={<Icon name="send" size={15} />}
-            disabled={!valid}
-            onClick={() =>
-              valid &&
-              onSave({
-                _uuid: '',
-                id: autoId,
-                nombre: d.nombre,
-                rol: d.rol,
-                correo: d.correo,
-                telefono: d.telefono,
-                position: d.position,
-                activo: true,
-                ultimoAcceso: '',
-                ingreso: d.ingreso,
-                farm_name: '',
-                nit: '',
-                documento: '',
-                company_direction: '',
-                avatar: null,
-              })
-            }
+            disabled={!valid || busy}
+            onClick={async () => {
+              if (!valid || busy) return
+              setBusy(true)
+              setSubmitError(null)
+              try {
+                await onSave({
+                  _uuid: '',
+                  id: autoId,
+                  nombre: d.nombre,
+                  rol: d.rol,
+                  correo: d.correo,
+                  telefono: d.telefono,
+                  position: d.position,
+                  activo: true,
+                  ultimoAcceso: '',
+                  ingreso: d.ingreso,
+                  farm_name: '',
+                  nit: '',
+                  documento: '',
+                  company_direction: '',
+                  avatar: null,
+                })
+              } catch (e) {
+                setSubmitError(e instanceof Error ? e.message : String(e))
+              } finally {
+                setBusy(false)
+              }
+            }}
           >
             Enviar invitación
           </Button>
@@ -769,6 +780,11 @@ function InviteForm({
           <Input className={mobileField} disabled value="—" readOnly />
         </InputGroup>
       </div>
+      {submitError && (
+        <p role="alert" className="mt-3.5 text-sm font-medium text-destructive-900">
+          {submitError}
+        </p>
+      )}
       {REQUIRED_NOTE}
     </ModalFrame>
   )
@@ -2032,7 +2048,10 @@ function UsuariosContent() {
                 window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
                 return
               }
-              showToast(e instanceof Error ? e.message : String(e), 'error')
+              // Anything else (the invitation email could not be sent and the
+              // backend created nobody, a 5xx): the form stays open with the
+              // message so the user can retry. The form shows what we throw.
+              throw e
             }
           }}
         />
