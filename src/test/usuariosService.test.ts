@@ -10,6 +10,7 @@ import {
   fromBackend,
   getUsuarios,
   inviteUsuario,
+  sendResetPassword,
   updateUsuario,
 } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
@@ -130,6 +131,33 @@ describe('inviteUsuario', () => {
 
     expect(result.invitationSent).toBe(false)
     expect(result.detail).toBe('Usuario creado, pero no pudimos enviar el correo.')
+  })
+})
+
+describe('sendResetPassword', () => {
+  it('posts to the resend endpoint and resolves on success', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(jsonResponse(200, { detail: 'ok' }))
+
+    await expect(sendResetPassword('u-2')).resolves.toBeUndefined()
+
+    const [url, init] = vi.mocked(fetchWithAuth).mock.calls[0]
+    expect(String(url)).toContain('/u-2/reset-password/')
+    expect(init?.method).toBe('POST')
+  })
+
+  it('rejects with the backend detail when the email could not be sent (400)', async () => {
+    const detail = 'No pudimos enviar el correo. Intenta de nuevo en unos minutos.'
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(400, { detail, code: 'invitation_email_failed', invitation_sent: false }),
+    )
+
+    await expect(sendResetPassword('u-2')).rejects.toMatchObject({ status: 400, message: detail })
+  })
+
+  it('lets a network failure through untouched, for the offline rule', async () => {
+    vi.mocked(fetchWithAuth).mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await expect(sendResetPassword('u-2')).rejects.toBeInstanceOf(TypeError)
   })
 })
 

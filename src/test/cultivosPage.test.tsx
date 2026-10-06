@@ -273,6 +273,21 @@ describe('Cultivos new crop form', () => {
     }
   })
 
+  it('puts Estado and Notas in the same row of the form, stacked below md', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+    await screen.findByRole('heading', { name: 'Nuevo cultivo' })
+    const notes = document.getElementById('crop-nota') as HTMLElement
+    const status = document.getElementById('crop-status') as HTMLElement
+    const grid = notes.parentElement as HTMLElement
+    expect(grid.className).not.toContain('md:col-span-2')
+    expect(grid.parentElement).toHaveClass('md:grid-cols-2')
+    expect(grid.parentElement).toHaveClass('grid-cols-1')
+    expect(grid.parentElement).toContainElement(status)
+    expect(status.closest('.flex-col')?.nextElementSibling).toBe(grid)
+  })
+
   it('suggests the next code by type and only enables Guardar with the required fields', async () => {
     const user = userEvent.setup()
     create.mockResolvedValue(undefined)
@@ -378,16 +393,16 @@ describe('Cultivos CSV import', () => {
     await user.upload(input, new File([text], 'cultivos.csv', { type: 'text/csv' }))
   }
 
-  it('explains the columns with required marks, examples and a template', async () => {
+  it('explains the columns with required marks, and examples', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     expect(await screen.findByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
     expect(screen.getByText('Regla / Restricción')).toBeInTheDocument()
     expect(screen.getByText(/Número mayor a 0/)).toBeInTheDocument()
-    expect(screen.getByText('Ejemplo de archivo')).toBeInTheDocument()
+    expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {

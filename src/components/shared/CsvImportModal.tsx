@@ -34,13 +34,11 @@ export type CsvImportOutcome =
 interface CsvImportModalProps<T> {
   /** "Importar cultivos desde CSV o Excel". */
   title: string
-  /** What the columns are; the "Descargar plantilla" link follows it. */
+  /** What the columns are. */
   subtitle: React.ReactNode
   /** Preview columns, in the order of `CsvPreviewRow.cells`. */
   headers: readonly string[]
   specs: CsvSpec[]
-  template: string
-  templateFilename: string
   /** Base name of the error report ("cultivos-errores" -> cultivos-errores-2026-01-01.csv). */
   errorsFilename: string
   parse: (text: string) => CsvParseResult<T>
@@ -74,8 +72,6 @@ export function CsvImportModal<T>({
   subtitle,
   headers,
   specs,
-  template,
-  templateFilename,
   errorsFilename,
   parse,
   onImport,
@@ -198,17 +194,7 @@ export function CsvImportModal<T>({
       fullScreen
       title={title}
       onClose={onCancel}
-      subtitle={
-        <>
-          {subtitle}{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => triggerDownload(templateFilename, template)}
-          >
-            Descargar plantilla
-          </TextAction>
-        </>
-      }
+      subtitle={subtitle}
       footer={
         <>
           {backendErrors && (
@@ -297,10 +283,6 @@ export function CsvImportModal<T>({
               </tbody>
             </table>
           </div>
-          <p className="mb-1 text-xs font-semibold text-foreground">Ejemplo de archivo</p>
-          <pre className="mb-4 overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
-            {template}
-          </pre>
         </div>
       </div>
 

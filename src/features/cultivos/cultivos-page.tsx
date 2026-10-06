@@ -51,7 +51,7 @@ import {
   viewCrops,
 } from './cropView'
 import { importCrops } from './cultivosService'
-import { CROP_CSV_SPECS, CSV_HEADERS, CSV_TEMPLATE, cropsToCsv, parseCropsCsv } from './cultivosCsv'
+import { CROP_CSV_SPECS, CSV_HEADERS, cropsToCsv, parseCropsCsv } from './cultivosCsv'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
@@ -310,6 +310,22 @@ function CropForm({
           />,
           true,
         )}
+        {initial && facilities.length > 0 && (
+          <div className="md:col-span-2">
+            {field(
+              'crop-sede',
+              'Sede',
+              <CustomSelect
+                id="crop-sede"
+                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
+                options={facilityOptions}
+                onChange={(v) =>
+                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
+                }
+              />,
+            )}
+          </div>
+        )}
         {field(
           'crop-status',
           'Estado',
@@ -321,21 +337,7 @@ function CropForm({
           />,
           true,
         )}
-        {initial &&
-          facilities.length > 0 &&
-          field(
-            'crop-sede',
-            'Sede',
-            <CustomSelect
-              id="crop-sede"
-              value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-              options={facilityOptions}
-              onChange={(v) =>
-                set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-              }
-            />,
-          )}
-        <div className="flex flex-col gap-1.5 md:col-span-2">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="crop-nota" optional className="mb-0 max-md:text-sm">
             Notas
           </Label>
@@ -1142,8 +1144,6 @@ function CultivosContent() {
               subtitle="Columnas requeridas: Codigo, Tipo, Hectareas, Siembra · opcional: Variedad, Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
               headers={CSV_HEADERS}
               specs={CROP_CSV_SPECS}
-              template={CSV_TEMPLATE}
-              templateFilename="plantilla_cultivos.csv"
               errorsFilename="cultivos-errores"
               parse={(text) =>
                 parseCropsCsv(text, {

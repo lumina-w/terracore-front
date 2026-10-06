@@ -99,6 +99,15 @@ describe('New animal form', () => {
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('OTR-003')
   })
 
+  it('locks the facility to the only active one', async () => {
+    const { user, form } = await openForm()
+    const sede = screen.getByLabelText(/^Sede/, { selector: 'input' })
+    expect(sede).toHaveValue('Finca Norte')
+    expect(sede).toBeDisabled()
+    expect(form.queryByRole('button', { name: 'Sin sede' })).not.toBeInTheDocument()
+    await user.click(form.getByRole('button', { name: 'Cancelar' }))
+  })
+
   it('lets "Otro" type the breed, which stays required', async () => {
     const { user, form } = await openForm()
     await user.click(form.getByRole('button', { name: 'Otro' }))

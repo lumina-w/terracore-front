@@ -1092,7 +1092,7 @@ interface AnimalFormProps {
   onSave: (a: Animal) => void
   ubicaciones?: string[]
   razas?: string[]
-  facilities?: Pick<Facility, 'id' | 'name'>[]
+  facilities?: (Pick<Facility, 'id' | 'name'> & Partial<Pick<Facility, 'is_active'>>)[]
 }
 
 function AnimalForm({
@@ -1106,6 +1106,12 @@ function AnimalForm({
   razas: _razas = [],
   facilities = [],
 }: AnimalFormProps) {
+  // A tenant with exactly one active facility (Semilla): a new animal is born
+  // there and the field cannot be changed. A record that already had none keeps
+  // the "Sin sede" rule.
+  const activeFacilities = facilities.filter((f) => f.is_active !== false)
+  const onlyFacility = activeFacilities.length === 1 ? activeFacilities[0] : null
+  const facilityLocked = !!onlyFacility && (!initial || initial.facility === onlyFacility.id)
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
       ? {
@@ -1126,7 +1132,7 @@ function AnimalForm({
           ubicacion: '',
           purchase_price: '',
           note: '',
-          facility: '',
+          facility: onlyFacility?.id ?? '',
         },
   )
   const initialRef = useRef(d)
@@ -1346,7 +1352,14 @@ function AnimalForm({
           />,
           true,
         )}
-        {initial &&
+        {facilityLocked &&
+          field(
+            'animal-sede',
+            'Sede',
+            <Input id="animal-sede" value={onlyFacility.name} disabled readOnly />,
+          )}
+        {!facilityLocked &&
+          initial &&
           facilities.length > 0 &&
           field(
             'animal-sede',
