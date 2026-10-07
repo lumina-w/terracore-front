@@ -212,6 +212,24 @@ describe('FacilitiesPage facility limit', () => {
     expect(screen.getByText('Guardar sede')).toBeInTheDocument()
   })
 
+  it('requires name and address to save a new facility, and Notas-like fields stay out', async () => {
+    vi.mocked(useTenantStatus).mockReturnValue({
+      ...tenantStatus('semilla'),
+      limits: {
+        users: { limit: 5, used: 1, remaining: 4, reached: false, next_plan: 'profesional' },
+        facilities: { limit: 1, used: 0, remaining: 1, reached: false, next_plan: 'profesional' },
+      },
+    })
+    mockFacilitiesList([FACILITY])
+    renderFacilities()
+    await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
+    const save = screen.getByText('Guardar sede').closest('button')!
+    await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), 'Finca Sur')
+    expect(save).toBeDisabled()
+    await userEvent.type(screen.getByPlaceholderText('Vereda, municipio, departamento'), 'Vereda 1')
+    expect(save).toBeEnabled()
+  })
+
   it('never disables the button for Enterprise, which sells no cap', () => {
     vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('enterprise'))
     mockFacilitiesList(

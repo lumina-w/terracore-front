@@ -20,6 +20,12 @@ interface LocalAnimal extends SyncBase {
   weight: number | null
   status: string
   purchase_price: number | null
+  /** Date the animal joined the herd (YYYY-MM-DD). */
+  acquired_at?: string | null
+  /** Set when the animal was given de baja; all three travel together. */
+  exit_reason?: 'venta' | 'muerte' | 'otro' | null
+  sale_value?: number | string | null
+  exited_at?: string | null
   created_at: string
   [key: string]: unknown
 }
@@ -62,6 +68,7 @@ interface LocalVaccineRecord extends SyncBase {
   vaccine_name: string
   applied_at: string | null
   expires_at: string | null
+  next_dose_applied?: boolean
   responsible: string | null
   created_at: string
   [key: string]: unknown
@@ -93,6 +100,8 @@ interface LocalCrop extends SyncBase {
   variety: string
   area_hectares: string | number
   planting_date: string
+  planting_cost?: string | number | null
+  maintenance_cost?: string | number | null
   status: string
   facility: string | null
   note: string

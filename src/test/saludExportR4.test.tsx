@@ -71,6 +71,7 @@ const RECORD: VacunaRecord = {
   unidad: 'ml',
   veterinario: 'vet-1',
   proxima: '2026-07-20',
+  proximaAplicada: false,
   resultado: 'exitoso',
   treatment_cost: 25000,
   is_expired: false,
@@ -227,7 +228,7 @@ describe('vacunasToCSV', () => {
   it('has the expected Spanish headers, in the order the Historial table shows them', () => {
     const csv = vacunasToCSV([], animals, vets)
     expect(csv.split('\n')[0]).toBe(
-      'Animal,Nombre_animal,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Dosis,Unidad,Resultado,Veterinario',
+      'Animal,Nombre_animal,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Proxima_aplicada,Dosis,Unidad,Resultado,Veterinario',
     )
   })
 

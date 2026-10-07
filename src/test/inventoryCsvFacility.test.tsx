@@ -177,10 +177,10 @@ describe('Insumos: CSV import resolves the optional "Sede" column', () => {
 
 describe('Herramientas: CSV import resolves the optional "Sede" column', () => {
   const CSV = [
-    'ID,Nombre,Condicion,UltimoMantenimiento,Notas,Sede',
-    'HER-020,Motosierra,Bueno,2026-01-01,,bodega PRINCIPAL',
-    'HER-021,Guadaña,Bueno,2026-01-01,,Sede Fantasma',
-    'HER-022,Pala,Bueno,2026-01-01,,',
+    'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas,Sede',
+    'HER-020,Motosierra,Bueno,2026-01-01,0,0,,bodega PRINCIPAL',
+    'HER-021,Guadaña,Bueno,2026-01-01,0,0,,Sede Fantasma',
+    'HER-022,Pala,Bueno,2026-01-01,0,0,,',
   ].join('\n')
 
   it('matches a facility name case-insensitively, flags an unknown one and stamps a blank cell with the facility on screen', async () => {
@@ -198,5 +198,22 @@ describe('Herramientas: CSV import resolves the optional "Sede" column', () => {
     const byId = new Map(rows.map((r) => [r.id, r]))
     expect(byId.get('HER-020')?.facility).toBe('fac-1')
     expect(byId.get('HER-022')?.facility).toBe('fac-2')
+  })
+})
+
+describe('Herramientas: CSV costs are required, 0 is valid', () => {
+  it('flags a missing cost and a negative one, and accepts 0', async () => {
+    renderPage(<HerramientasPage />)
+    await uploadCsv(
+      [
+        'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas',
+        'HER-030,Azadón,Bueno,2026-01-01,0,0,',
+        'HER-031,Rastrillo,Bueno,2026-01-01,,5,',
+        'HER-032,Machete,Bueno,2026-01-01,-3,5,',
+      ].join('\n'),
+    )
+    expect(await screen.findByText(/Columna CostoCompra: vacío/)).toBeInTheDocument()
+    expect(await screen.findByText(/Columna CostoCompra: "-3"/)).toBeInTheDocument()
+    expect(await screen.findByText('Importar 1 fila')).toBeInTheDocument()
   })
 })

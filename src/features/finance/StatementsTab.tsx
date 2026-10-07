@@ -2,7 +2,12 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useEffect, useState } from 'react'
-import { useFinanceStatements } from '@/hooks/useFinance'
+import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
+import { Notice } from '@/components/molecules/notice'
+import { PeriodBar } from '@/components/shared/PeriodBar'
+import { HISTORY_PERIODS } from '@/components/shared/periods'
+import { todayInBogota } from '@/lib/dates'
+import { addDaysISO, rangeErrorText, resolveHistoryRange, validateRange } from '@/lib/periodRange'
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
@@ -39,6 +44,8 @@ function StatementDetail({
   statement: Statement
   currentLevel?: FinancePlanLevel
 }) {
+  // A ranged statement has the patrimonio of today, not of the end of the range.
+  const equityIsToday = statement.equityAsOf === 'today'
   // Herramientas is not part of Semilla: a period read on that plan hides it.
   const showTools =
     statement.toolsApplicable &&
@@ -63,7 +70,11 @@ function StatementDetail({
     <div className="space-y-6">
       <SectionCard
         title="Resultado del período"
-        subtitle={`Generado el ${fmtDate(statement.generatedAt)}${statement.isClosed ? ' · Período cerrado' : ''}`}
+        subtitle={
+          statement.generatedAt
+            ? `Generado el ${fmtDate(statement.generatedAt)}${statement.isClosed ? ' · Período cerrado' : ''}`
+            : fmtPeriod(statement.periodStart, statement.periodEnd)
+        }
       >
         <div className="divide-y divide-muted">
           <AmountRow
@@ -86,6 +97,23 @@ function StatementDetail({
         </div>
       </SectionCard>
 
+      {statement.animalSales > 0 && (
+        <SectionCard title="Ingresos por origen">
+          <div className="divide-y divide-muted">
+            <AmountRow
+              label="Ventas de producción"
+              value={fmtMoney(statement.revenueTotal - statement.animalSales)}
+              explain={explain('ingresos-produccion', plan)}
+            />
+            <AmountRow
+              label="Ventas de animales"
+              value={fmtMoney(statement.animalSales)}
+              explain={explain('ingresos-animales', plan)}
+            />
+          </div>
+        </SectionCard>
+      )}
+
       {ingresos.length > 0 && (
         <SectionCard title="Ingresos por tipo de producto">
           <CalcExplainer
@@ -107,18 +135,30 @@ function StatementDetail({
           </CardNote>
         )}
         <div className="divide-y divide-muted">
+          {/* The five categories show in every plan; a statement generated before a
+              category existed shows 0 in it. */}
+          <AmountRow
+            label="Animales"
+            value={fmtMoney(statement.animalExpenses)}
+            explain={explain('gastos-animales', plan)}
+          />
+          {statement.supplyExpenses !== null && (
+            <AmountRow
+              label={hasLevel(statement.planLevel, 'profesional') ? 'Insumos (compras)' : 'Insumos'}
+              value={fmtMoney(statement.supplyExpenses)}
+              explain={explain('gastos-insumos', plan)}
+            />
+          )}
           <AmountRow
             label="Salud animal"
             value={fmtMoney(statement.healthExpenses)}
             explain={explain('gastos-salud', plan)}
           />
-          {statement.supplyExpenses !== null && (
-            <AmountRow
-              label="Insumos (compras)"
-              value={fmtMoney(statement.supplyExpenses)}
-              explain={explain('gastos-insumos', plan)}
-            />
-          )}
+          <AmountRow
+            label="Cultivos"
+            value={fmtMoney(statement.cropExpenses)}
+            explain={explain('gastos-cultivos', plan)}
+          />
           {statement.productionCosts !== null && (
             <AmountRow
               label="Producción"
@@ -155,7 +195,15 @@ function StatementDetail({
         </div>
       </SectionCard>
 
-      <SectionCard title="Patrimonio al cierre del período">
+      <SectionCard
+        title={equityIsToday ? 'Patrimonio al día de hoy' : 'Patrimonio al cierre del período'}
+      >
+        {equityIsToday && (
+          <CardNote>
+            {statement.equityNote ??
+              'El patrimonio es el valor de hoy, no el del último día del rango: el sistema no guarda el patrimonio de cada día.'}
+          </CardNote>
+        )}
         <div className="divide-y divide-muted">
           <AmountRow
             label="Valor inventario insumos"
@@ -192,8 +240,91 @@ function StatementDetail({
  * from the row itself (see `statementFromBackend`).
  */
 export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = {}) {
-  const { statements, loading, error, errorStatus, refetch, source, hasPending } =
-    useFinanceStatements()
+  const [period, setPeriod] = useState('month')
+  const today = todayInBogota()
+  const [customFrom, setCustomFrom] = useState(() => addDaysISO(todayInBogota(), -29))
+  const [customTo, setCustomTo] = useState(() => todayInBogota())
+  const customErrors = period === 'custom' ? validateRange(customFrom, customTo, today) : null
+  const range = period === 'month' ? null : resolveHistoryRange(period, customFrom, customTo, today)
+
+  const monthly = useFinanceStatements()
+  const ranged = useRangeStatement(range?.start ?? null, range?.end ?? null)
+
+  // A user limited to some facilities is refused the history (403): there is no
+  // period to choose, so the control is not offered, like the monthly list.
+  const restricted = monthly.errorStatus === 403 || ranged.errorStatus === 403
+  const serverError = rangeErrorText(ranged.fieldErrors ?? null)
+
+  const bar = restricted ? null : (
+    <PeriodBar
+      period={period}
+      setPeriod={setPeriod}
+      customFrom={customFrom}
+      customTo={customTo}
+      setCustomFrom={setCustomFrom}
+      setCustomTo={setCustomTo}
+      options={HISTORY_PERIODS}
+      max={today}
+      error={rangeErrorText(customErrors) ?? serverError}
+    />
+  )
+
+  return (
+    <div className="space-y-6">
+      {bar}
+      {ranged.errorStatus === 403 ? (
+        // The server's own words, no retry: the account is limited to some facilities.
+        <StateMessage tone="error">{ranged.error}</StateMessage>
+      ) : period === 'month' || restricted ? (
+        <MonthlyHistory planLevel={planLevel} history={monthly} />
+      ) : (
+        <RangeView range={range} planLevel={planLevel} data={ranged} />
+      )}
+    </div>
+  )
+}
+
+/** The figures of a date range: from the server online, from Dexie offline. */
+function RangeView({
+  range,
+  planLevel,
+  data,
+}: {
+  range: { start: string; end: string } | null
+  planLevel?: FinancePlanLevel
+  data: ReturnType<typeof useRangeStatement>
+}) {
+  const { statement, loading, error, source, hasPending, fieldErrors } = data
+  if (!range) {
+    return <StateMessage>Elige las dos fechas del rango para ver los resultados.</StateMessage>
+  }
+  if (loading) return <StateMessage>Cargando resultados…</StateMessage>
+  // The field messages are already under the date pickers.
+  if (error && !fieldErrors)
+    return <StateMessage tone="error">No se pudo cargar el período: {error}</StateMessage>
+  if (!statement) return null
+  return (
+    <div className="space-y-6">
+      <LocalFigureNotice source={source} hasPending={hasPending} />
+      {source === 'local' && (
+        <Notice tone="info" icon={<Icon name="info" size={16} className="shrink-0" />}>
+          Sin conexión, el gasto en insumos de Semilla (sale de los movimientos de stock) y el
+          patrimonio son aproximados: el patrimonio es el de hoy.
+        </Notice>
+      )}
+      <StatementDetail statement={statement} currentLevel={planLevel} />
+    </div>
+  )
+}
+
+function MonthlyHistory({
+  planLevel,
+  history,
+}: {
+  planLevel?: FinancePlanLevel
+  history: ReturnType<typeof useFinanceStatements>
+}) {
+  const { statements, loading, error, errorStatus, refetch, source, hasPending } = history
   const [selectedId, setSelectedId] = useState('')
 
   useEffect(() => {

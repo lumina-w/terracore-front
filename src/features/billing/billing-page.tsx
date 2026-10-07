@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { COL_MIN_W } from '@/lib/tableWidths'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
@@ -56,8 +57,8 @@ function Badge({
 
 export function PaymentRow({ payment }: { payment: Payment }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3 border-b border-muted last:border-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 border-b border-muted last:border-0">
+      <div className={cn('flex items-center gap-3', COL_MIN_W.short)}>
         <div className="size-8 rounded-pill bg-muted flex items-center justify-center shrink-0">
           <Icon name="receipt" size={14} className="text-muted-foreground" />
         </div>

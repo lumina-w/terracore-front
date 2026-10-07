@@ -6,6 +6,8 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
 
 /** Product type keys come from production, so their labels do too. */
 export function productLabel(key: string): string {
+  // Animal sales appear under this key in the revenue of a ranged statement.
+  if (key.toLowerCase() === 'animales') return 'Venta de animales'
   return PRODUCT_TYPE_LABELS[key.toLowerCase() as BackendBatch['product_type']] ?? key
 }
 

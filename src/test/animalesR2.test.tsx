@@ -192,6 +192,8 @@ beforeEach(() => {
     refetch: noop,
     create: noop,
     update: noop,
+    registerExit: noop,
+    revertExit: noop,
     remove: noop,
     bulkDelete: noop,
   })

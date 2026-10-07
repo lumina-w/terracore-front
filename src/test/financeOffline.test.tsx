@@ -224,7 +224,9 @@ describe('the figures offline are recomputed from Dexie as it changes', () => {
     await waitFor(() => expect(result.current.summary).not.toBeNull())
     expect(result.current.summary?.valor_herramientas).toBe(0)
     expect(result.current.summary?.herramientas_aplica).toBe(false)
-    expect(result.current.summary?.gastos).toBeUndefined()
+    // Semilla has the five categories now, but no Herramientas line.
+    expect(result.current.summary?.gastos?.herramientas).toBeUndefined()
+    expect(result.current.summary?.gastos?.total).toBe(0)
   })
 
   it('the summary follows the facility on screen', async () => {

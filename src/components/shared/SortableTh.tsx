@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { colMinWidth } from '@/lib/tableWidths'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -220,6 +221,7 @@ export function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,

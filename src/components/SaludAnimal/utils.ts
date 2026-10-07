@@ -1,7 +1,9 @@
 // Shared date helpers for SaludAnimal calendar components
+import { localToday } from '@/features/salud-animal/doseStatus'
 
-export const TODAY = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')
-export const TODAY_ISO = new Date().toISOString().slice(0, 10)
+// The local calendar date, not UTC: after 7 pm in Colombia the UTC date is already tomorrow.
+export const TODAY_ISO = localToday()
+export const TODAY = new Date(TODAY_ISO + 'T00:00:00')
 
 export type CalBadge = 'overdue' | 'today' | 'soon' | 'future'
 

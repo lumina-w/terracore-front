@@ -22,11 +22,11 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  it('semilla only gets the read-only tabs', () => {
-    expect(keys('semilla')).toEqual(['resumen', 'historico'])
+  it('semilla gets the summary, the history and the profitability per crop', () => {
+    expect(keys('semilla')).toEqual(['resumen', 'historico', 'rentabilidad'])
   })
 
-  it('profesional adds lote profitability, suppliers and purchases', () => {
+  it('profesional adds suppliers and purchases (and lote profitability inside Rentabilidad)', () => {
     expect(keys('profesional')).toEqual([
       'resumen',
       'historico',
@@ -182,9 +182,33 @@ describe('statementFromBackend', () => {
     const stmt = statementFromBackend(SEMILLA_STATEMENT)
     expect(stmt.revenueTotal).toBe(500_000)
     expect(stmt.revenueByProduct).toEqual({ leche: 500_000 })
-    expect(stmt.supplyExpenses).toBeNull()
+    // Supply and production costs are in every plan now; an old row shows 0 in the
+    // categories that did not exist when it was generated.
+    expect(stmt.supplyExpenses).toBe(0)
+    expect(stmt.animalExpenses).toBe(0)
+    expect(stmt.cropExpenses).toBe(0)
+    expect(stmt.animalSales).toBe(0)
+    expect(stmt.toolExpenses).toBeNull()
     expect(stmt.fixedCosts).toBeNull()
     expect(stmt.lossTotal).toBeNull()
+  })
+
+  it('reads the new categories of a statement that has them', () => {
+    const stmt = statementFromBackend({
+      ...SEMILLA_STATEMENT,
+      animal_expenses: '1200000.00',
+      crop_expenses: '450000.50',
+      animal_sales: '3000000.00',
+      supply_expenses: '90000.00',
+      production_costs: '15000.00',
+    })
+    expect(stmt).toMatchObject({
+      animalExpenses: 1_200_000,
+      cropExpenses: 450_000.5,
+      animalSales: 3_000_000,
+      supplyExpenses: 90_000,
+      productionCosts: 15_000,
+    })
   })
 
   it('drops lines the row never computed, even if an older backend sends them', () => {
@@ -199,8 +223,9 @@ describe('statementFromBackend', () => {
       variable_costs: '0.00',
       loss_total: '0.00',
     })
-    expect(stmt.supplyExpenses).toBeNull()
-    expect(stmt.productionCosts).toBeNull()
+    // Supply and production costs show in every plan; tools and the enterprise lines do not.
+    expect(stmt.supplyExpenses).toBe(0)
+    expect(stmt.productionCosts).toBe(0)
     expect(stmt.toolExpenses).toBeNull()
     expect(stmt.fixedCosts).toBeNull()
     expect(stmt.variableCosts).toBeNull()

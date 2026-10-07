@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { fmtQty } from '@/lib/quantity'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
@@ -260,7 +261,7 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
                     key={r._uuid}
                     tone="danger"
                     name={r.nombre}
-                    detail={`${r.cantidad} ${r.unidad}`}
+                    detail={`${fmtQty(r.cantidad)} ${r.unidad}`}
                   />
                 ))
             )}
@@ -287,9 +288,9 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
                   name={r.nombre}
                   detail={
                     <>
-                      {r.cantidad}{' '}
+                      {fmtQty(r.cantidad)}{' '}
                       <span className="font-normal opacity-60">
-                        / {r.minimo} {r.unidad}
+                        / {fmtQty(r.minimo)} {r.unidad}
                       </span>
                     </>
                   }

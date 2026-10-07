@@ -1,4 +1,7 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { QTY_DECIMALS } from '@/lib/quantity'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
+import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
@@ -120,6 +123,10 @@ function LossForm({
       setError('La fecha de la pérdida es obligatoria.')
       return
     }
+    if (isMissing(draft.quantity, initial.quantity, !isNew)) {
+      setError(requiredMessage('Cantidad'))
+      return
+    }
     if (!(draft.estimatedValue > 0)) {
       setError('El valor estimado debe ser mayor a cero.')
       return
@@ -180,11 +187,12 @@ function LossForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
-        <Field id="loss-quantity" label="Cantidad" optional>
+        <Field id="loss-quantity" label="Cantidad" required>
           <NumberValueInput
             bare
             id="loss-quantity"
             className={inputCls}
+            decimals={QTY_DECIMALS}
             value={draft.quantity}
             onValueChange={(n) => set('quantity', n)}
           />
@@ -303,13 +311,15 @@ export function LossesTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Fecha</th>
-                  <th className={thCls}>Causa</th>
-                  <th className={cn(thCls, 'text-right')}>Valor estimado</th>
-                  <th className={cn(thCls, 'text-right')}>Cantidad</th>
-                  <th className={thCls}>Vinculado a</th>
-                  <th className={thCls}>Registró</th>
-                  <th className={cn(thCls, 'text-right')} />
+                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
+                  <th className={cn(thCls, colMinWidth('Causa'))}>Causa</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Valor estimado'))}>
+                    Valor estimado
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Cantidad'))}>Cantidad</th>
+                  <th className={cn(thCls, colMinWidth('Vinculado a'))}>Vinculado a</th>
+                  <th className={cn(thCls, colMinWidth('Registró'))}>Registró</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">
