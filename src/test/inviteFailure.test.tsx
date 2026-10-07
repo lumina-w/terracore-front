@@ -199,6 +199,9 @@ describe('Usuarios page invite form', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /Invitar/ })[0])
     await userEvent.type(screen.getByPlaceholderText('Ej. Carlos Mejía'), 'Ana Gómez')
     await userEvent.type(screen.getByPlaceholderText('usuario@terracore.co'), 'ana@finca.co')
+    // Phone and job title are required since the semilla finance merge.
+    await userEvent.type(screen.getByPlaceholderText('300 000 0000'), '3001234567')
+    await userEvent.type(screen.getByPlaceholderText('Ej. Veterinario, Gerente'), 'Veterinaria')
     await userEvent.click(screen.getByRole('button', { name: /Enviar invitación/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(MAIL_FAILED.detail)
