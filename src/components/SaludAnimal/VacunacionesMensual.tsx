@@ -48,6 +48,9 @@ export function VacunacionesMensual({
     const map = new Map<string, VacunaRecord[]>()
     records.forEach((r) => {
       if (!r.proxima || r.proxima === '—') return
+      // A next dose already applied is not pending: it is not on the calendar. An
+      // unapplied one sits on its day, today or later, or is overdue if it passed.
+      if (r.proximaAplicada) return
       const key = r.proxima.slice(0, 10)
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(r)

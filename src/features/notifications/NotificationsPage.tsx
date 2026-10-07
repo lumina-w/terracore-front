@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { COL_MIN_W } from '@/lib/tableWidths'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { TextAction } from '@/components/ui/text-action'
@@ -504,7 +505,7 @@ export function NotificationsPage() {
                           >
                             <ModIcon size={18} strokeWidth={1.75} />
                           </span>
-                          <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                          <span className={cn('flex flex-1 flex-col gap-[3px]', COL_MIN_W.name)}>
                             <span
                               className={cn(
                                 'flex items-center gap-2 text-md leading-snug',

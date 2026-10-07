@@ -450,6 +450,42 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `POST /auth/google/` carries `profile` (`name`, `phone`, ...) that prefills the onboarding.
   Refusing only the phone scope must not break the login.
 
+### Required fields and quantities in the modals
+
+- **Every field of a create/edit modal is required except Notas** (and read-only or generated values, a
+  disabled single-facility Sede, and fields only shown when they apply: breed "Otro", linked animal/lot/supply
+  of a loss, the supply a vaccine discounts). `lib/requiredFields.ts` holds the rule: a CREATE needs every
+  field; an EDIT only needs a field that was already filled when the form opened (`isMissing`), so an old
+  record with legacy empties is still savable. 0 is a value (cost 0), only empty/null is blank. Label with the
+  form's required mark, gate the save (`requiredFilled` / `valid`) or report with `requiredMessage()`.
+  Auth, profile and company modals are outside this rule.
+- **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
+  (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
+  `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
+  refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
+  hours 2. Animal counts are integers and are not quantities.
+- **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
+  sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
+  offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
+  the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
+  `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a
+  record loaded by mistake (it also removes the sale from the P&L).
+- **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py`): income =
+  production sales + animal sales by exit month; expenses = animales (purchase price by `acquired_at` month),
+  insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
+  purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
+  Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
+  (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
+- **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
+  6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
+  `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
+  the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
+  equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared
+  `components/shared/PeriodBar.tsx` (Producción uses it with `PRODUCTION_PERIODS`, Histórico with `HISTORY_PERIODS`);
+  date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
+- **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
+  `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
+
 ### Styling
 
 Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.

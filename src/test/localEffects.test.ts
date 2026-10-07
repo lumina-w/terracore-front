@@ -335,6 +335,25 @@ describe('a batch made offline', () => {
     expect(await shown()).toBe(35)
   })
 
+  it('keeps up to three decimals in the discount and the adjustment, with no float drift', async () => {
+    const { result } = renderHook(() => useProduccion())
+    await result.current.create({
+      ...LOTE,
+      suppliesUsed: [
+        { name: 'Concentrado', quantity: 1.25, unit: 'kg', supply_id: 's1' },
+        { name: 'Concentrado', quantity: 0.125, unit: 'kg', supply_id: 's1' },
+      ],
+    })
+    expect(await shown()).toBe(48.625)
+
+    await queueStockAdjustment('s1', 'salida', 0.5)
+    expect(await shown()).toBe(48.125)
+    await queueStockAdjustment('s1', 'entrada', 0.1)
+    await queueStockAdjustment('s1', 'entrada', 0.2)
+    // 0.1 + 0.2 would be 0.30000000000000004 as a float.
+    expect(await shown()).toBe(48.425)
+  })
+
   it('a line with no supply, or a supply this device does not know, discounts nothing', async () => {
     const { result } = renderHook(() => useProduccion())
     await result.current.create({

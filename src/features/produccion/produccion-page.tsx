@@ -1,4 +1,18 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import { prodImportSpecs } from './importSpecs'
+import { PeriodBar } from '@/components/shared/PeriodBar'
+import { PRODUCTION_PERIODS } from '@/components/shared/periods'
+import {
+  fmtQty as fmtQuantity,
+  roundQty,
+  QTY_DECIMALS,
+  QTY_INPUT_HINT,
+  QTY_MAX,
+  quantityFromClean,
+} from '@/lib/quantity'
+import { colMinWidth } from '@/lib/tableWidths'
+import { isMissing } from '@/lib/requiredFields'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -16,7 +30,6 @@ import {
   IMPORT_HEADERS,
   productLabelsForOperation,
   exampleRowsForOperation,
-  templateForOperation,
   formatSupplies,
   parseCSV,
   parseImportRows,
@@ -888,55 +901,6 @@ function ProductoPill({ value }: { value: string }) {
   )
 }
 
-// ── PeriodBar ──────────────────────────────────────────────────────────────────
-function PeriodBar({
-  period,
-  setPeriod,
-  customFrom,
-  customTo,
-  setCustomFrom,
-  setCustomTo,
-}: {
-  period: string
-  setPeriod: (p: string) => void
-  customFrom: string
-  customTo: string
-  setCustomFrom: (v: string) => void
-  setCustomTo: (v: string) => void
-}) {
-  const opts = [
-    { id: '7d', label: '7 días' },
-    { id: '30d', label: '30 días' },
-    { id: '90d', label: '90 días' },
-    { id: 'year', label: 'Año' },
-    { id: 'custom', label: 'Personalizado' },
-  ]
-  return (
-    <div className="flex items-center gap-3 flex-wrap">
-      <Segmented
-        value={period}
-        onValueChange={setPeriod}
-        ariaLabel="Período"
-        className="max-md:w-full md:w-fit"
-      >
-        {opts.map((o) => (
-          <Segment key={o.id} value={o.id}>
-            {o.id === 'custom' && <Icon name="calendar-range" size={14} />}
-            {o.label}
-          </Segment>
-        ))}
-      </Segmented>
-      {period === 'custom' && (
-        <div className="inline-flex items-center gap-2 flex-wrap">
-          <DatePickerInput value={customFrom} onChange={setCustomFrom} max={TODAY} />
-          <span className="text-sm text-muted-foreground">→</span>
-          <DatePickerInput value={customTo} onChange={setCustomTo} max={TODAY} />
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── CustomSelect ───────────────────────────────────────────────────────────────
 function CustomSelect({
   value,
@@ -1449,6 +1413,7 @@ function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
@@ -1673,7 +1638,7 @@ function LoteForm({
       ? `${prefix}-${draft.fecha}-###`
       : `${prefix}-###`
 
-  const cantidadNum = parseDecimalInput(draft.cantidad)
+  const cantidadNum = quantityFromClean(draft.cantidad)
   const horasNum = parseDecimalInput(draft.horas)
   const costoNum = parseDecimalInput(draft.costo)
   const salePriceNum = parseDecimalInput(draft.salePrice)
@@ -1682,8 +1647,8 @@ function LoteForm({
     draft.cantidad.trim() === ''
       ? null
       : cantidadNum === null
-        ? DECIMAL_INPUT_HINT
-        : cantidadNum <= 0 || cantidadNum > DECIMAL_LIMITS.quantity
+        ? QTY_INPUT_HINT
+        : cantidadNum <= 0 || cantidadNum > QTY_MAX
           ? 'La cantidad debe ser mayor que 0.'
           : null
   const horasError =
@@ -1705,11 +1670,11 @@ function LoteForm({
   const costoError = moneyError(draft.costo, costoNum)
   const salePriceError = moneyError(draft.salePrice, salePriceNum)
 
-  const lineQty = (s: SupplyDraft) => parseDecimalInput(s.quantity)
+  const lineQty = (s: SupplyDraft) => quantityFromClean(s.quantity)
   const lineError = (s: SupplyDraft) => {
     if (!s.name || s.quantity.trim() === '') return null
     const q = lineQty(s)
-    if (q === null) return DECIMAL_INPUT_HINT
+    if (q === null) return QTY_INPUT_HINT
     if (q <= 0) return 'La cantidad debe ser mayor que 0.'
     return null
   }
@@ -1717,7 +1682,7 @@ function LoteForm({
     const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
     const q = lineQty(s)
     if (!ins || q === null) return false
-    return q - (originalQty.get(ins._uuid) ?? 0) > ins.cantidad
+    return roundQty(q - (originalQty.get(ins._uuid) ?? 0)) > ins.cantidad
   }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
@@ -1737,6 +1702,8 @@ function LoteForm({
     !horasError &&
     !costoError &&
     !salePriceError &&
+    !isMissing(draft.costo, initialRef.current.costo, !!initial) &&
+    !isMissing(draft.salePrice, initialRef.current.salePrice, !!initial) &&
     hasValidInsumo &&
     suppliesOk &&
     noOverStock
@@ -1907,6 +1874,7 @@ function LoteForm({
               className={fldCls}
               invalid={!!cantidadError}
               placeholder="0"
+              decimals={QTY_DECIMALS}
               value={draft.cantidad}
               onValueChange={(nv) => set('cantidad', nv)}
             />
@@ -2013,6 +1981,7 @@ function LoteForm({
                         )}
                         invalid={!!qtyError}
                         placeholder="Cant."
+                        decimals={QTY_DECIMALS}
                         value={s.quantity}
                         onValueChange={(nv) => setSupply(i, { quantity: nv })}
                       />
@@ -2079,7 +2048,7 @@ function LoteForm({
         </div>
         {/* Costo | Precio de venta */}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-costo" optional className="mb-0">
+          <Label htmlFor="lote-costo" required className="mb-0">
             Costo de producción (COP)
           </Label>
           <NumberInput
@@ -2097,7 +2066,7 @@ function LoteForm({
               )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-precio" optional className="mb-0">
+          <Label htmlFor="lote-precio" required className="mb-0">
             Precio de venta por unidad (COP)
           </Label>
           <NumberInput
@@ -2138,6 +2107,7 @@ function LoteForm({
 }
 
 // ── ImportProdModal ────────────────────────────────────────────────────────────
+
 function ImportProdModal({
   users,
   facilities,
@@ -2152,7 +2122,6 @@ function ImportProdModal({
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<(ParsedImport & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = (file: File) => {
@@ -2170,7 +2139,6 @@ function ImportProdModal({
 
   const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
   const operationType = useTenantStatus()?.operation_type
-  const template = templateForOperation(operationType)
   const productLabels = productLabelsForOperation(operationType)
   const exampleRows = exampleRowsForOperation(operationType)
 
@@ -2183,15 +2151,10 @@ function ImportProdModal({
       className="md:max-w-3xl"
       sub={
         <>
-          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas · opcionales:
-          Insumos, Responsable, Notas, Sede (nombre exacto de una sede existente; si se deja vacía o
-          no existe la columna se usa la sede activa). El código del lote lo asigna el sistema.{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => downloadFile('plantilla_produccion.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
+          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas, Costo,
+          PrecioVenta (0 si no aplica) · opcionales: Insumos, Responsable, Notas, Sede (nombre
+          exacto de una sede existente; si se deja vacía o no existe la columna se usa la sede
+          activa). El código del lote lo asigna el sistema.
         </>
       }
       footer={
@@ -2211,160 +2174,10 @@ function ImportProdModal({
         </>
       }
     >
-      <div className="pb-4">
-        <TextAction
-          onClick={() => setSpecsOpen((v) => !v)}
-          icon={
-            <Icon
-              name="chevron-right"
-              size={14}
-              className={cn('transition-transform duration-200', specsOpen && 'rotate-90')}
-            />
-          }
-        >
-          Ver especificaciones de columnas
-        </TextAction>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div className="mt-2 mb-1 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-background border-b border-border text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="text-destructive-600 font-bold">*</span> oblig.
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Descripción · Ejemplo
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Regla / Restricción
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      {
-                        col: 'Fecha *',
-                        kind: 'exact',
-                        desc: 'Fecha de producción',
-                        ex: '2026-05-01',
-                        note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
-                      },
-                      {
-                        col: 'Producto *',
-                        kind: 'exact',
-                        desc: 'Tipo de producto producido',
-                        ex: exampleRows.map((r) => r[1]).join(' / '),
-                        note: `Uno de: ${productLabels.join(', ')} (sin importar mayúsculas, tildes ni plural)`,
-                      },
-                      {
-                        col: 'Cantidad *',
-                        kind: 'exact',
-                        desc: 'Cantidad producida',
-                        ex: '180,5',
-                        note: 'Solo números, máximo 2 decimales con coma o punto, sin unidades',
-                      },
-                      {
-                        col: 'Unidad *',
-                        kind: 'exact',
-                        desc: 'Unidad de medida del producto',
-                        ex: exampleRows.map((r) => r[3]).join(' / '),
-                        note: `Por ejemplo: ${UNIDADES_PROD.join(', ')}`,
-                      },
-                      {
-                        col: 'Insumos',
-                        kind: 'free',
-                        desc: 'Insumos usados, separados por punto y coma',
-                        ex: exampleRows.map((r) => r[4]).join(' / '),
-                        note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
-                      },
-                      {
-                        col: 'Responsable',
-                        kind: 'linked',
-                        desc: 'Nombre o correo de un usuario de tu equipo',
-                        ex: 'ana@finca.co',
-                        note: 'Debe existir en Usuarios; déjalo vacío si el lote no tiene responsable',
-                      },
-                      {
-                        col: 'Horas *',
-                        kind: 'exact',
-                        desc: 'Horas de trabajo invertidas',
-                        ex: '4,5',
-                        note: 'Solo números, máximo 2 decimales',
-                      },
-                      {
-                        col: 'Notas',
-                        kind: 'free',
-                        desc: 'Observaciones sobre el lote',
-                        ex: exampleRows.map((r) => r[7]).join(' / '),
-                        note: null,
-                      },
-                      {
-                        col: 'Sede',
-                        kind: 'linked',
-                        desc: 'Sede a la que pertenece el lote',
-                        ex: 'Finca norte',
-                        note: 'Nombre exacto de una sede existente; vacía o ausente usa la sede activa',
-                      },
-                    ] as const
-                  ).map(({ col, kind, desc, ex, note }, i) => (
-                    <tr
-                      key={col}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-background' : 'bg-muted/40',
-                      )}
-                    >
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                        {col}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            'inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded',
-                            kind === 'free'
-                              ? 'bg-sky-100 text-sky-700'
-                              : kind === 'exact'
-                                ? 'bg-amber-100 text-amber-700'
-                                : 'bg-violet-100 text-violet-700',
-                          )}
-                        >
-                          {kind === 'free'
-                            ? 'texto libre'
-                            : kind === 'exact'
-                              ? 'formato específico'
-                              : 'vinculado al sistema'}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {note ? (
-                          <span className="text-amber-600 font-medium">{note}</span>
-                        ) : (
-                          <span className="text-muted-foreground/50 italic">Sin restricciones</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mb-1 mt-3 text-xs font-semibold text-foreground">Ejemplo de archivo</p>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
-              {template}
-            </pre>
-          </div>
-        </div>
-      </div>
+      <ImportSpecTable
+        specs={prodImportSpecs(productLabels, exampleRows, UNIDADES_PROD)}
+        className="pb-4"
+      />
       <div>
         {stage === 'drop' && (
           <div
@@ -2471,13 +2284,15 @@ function ImportProdModal({
                       </td>
                       <td className="px-2.5 py-1.5">{r.fecha}</td>
                       <td className="px-2.5 py-1.5">{r.producto}</td>
-                      <td className="px-2.5 py-1.5">{r.cantidad}</td>
+                      <td className="px-2.5 py-1.5">{fmtQuantity(r.cantidad)}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{formatSupplies(r.suppliesUsed)}</td>
                       <td className="px-2.5 py-1.5">
                         {r.responsable ? userName(r.responsable) : ''}
                       </td>
                       <td className="px-2.5 py-1.5">{r.horas ?? ''}</td>
+                      <td className="px-2.5 py-1.5">{r.costo ?? ''}</td>
+                      <td className="px-2.5 py-1.5">{r.sale_price ?? ''}</td>
                       <td className="px-2.5 py-1.5">{r.notas}</td>
                     </tr>
                   ))}
@@ -3015,6 +2830,8 @@ function ProduccionContent() {
         customTo={customTo}
         setCustomFrom={setCustomFrom}
         setCustomTo={setCustomTo}
+        options={PRODUCTION_PERIODS}
+        max={TODAY}
       />
 
       {/* Charts row: bar always + donut only at 1350px+ */}
@@ -3520,14 +3337,29 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
-                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell">
+                        <th
+                          className={cn(
+                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell',
+                            colMinWidth('Sede'),
+                          )}
+                        >
                           Sede
                         </th>
-                        <th className="bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell">
+                        <th
+                          className={cn(
+                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell',
+                            colMinWidth('Notas'),
+                          )}
+                        >
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
+                          <th
+                            className={cn(
+                              'bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
+                              colMinWidth('Acciones'),
+                            )}
+                          >
                             Acciones
                           </th>
                         )}

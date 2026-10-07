@@ -273,6 +273,21 @@ describe('Cultivos new crop form', () => {
     }
   })
 
+  it('puts Estado and Notas in the same row of the form, stacked below md', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
+    await screen.findByRole('heading', { name: 'Nuevo cultivo' })
+    const notes = document.getElementById('crop-nota') as HTMLElement
+    const status = document.getElementById('crop-status') as HTMLElement
+    const grid = notes.parentElement as HTMLElement
+    expect(grid.className).not.toContain('md:col-span-2')
+    expect(grid.parentElement).toHaveClass('md:grid-cols-2')
+    expect(grid.parentElement).toHaveClass('grid-cols-1')
+    expect(grid.parentElement).toContainElement(status)
+    expect(status.closest('.flex-col')?.nextElementSibling).toBe(grid)
+  })
+
   it('suggests the next code by type and only enables Guardar with the required fields', async () => {
     const user = userEvent.setup()
     create.mockResolvedValue(undefined)
@@ -294,10 +309,17 @@ describe('Cultivos new crop form', () => {
     expect(save).toBeDisabled()
     await user.type(screen.getByLabelText(/^Hectáreas/, { selector: 'input' }), '3,5')
     expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Variedad/, { selector: 'input' }), 'Criollo')
+    expect(save).toBeDisabled()
     // The date comes from the app's own picker, not the browser's.
     await user.click(screen.getByText('DD/MM/AAAA'))
     const calendar = within(document.querySelector('[data-dp-drop]') as HTMLElement)
     await user.click(calendar.getByRole('button', { name: '1' }))
+    // Both costs are required, and 0 is a value.
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Costo de siembra/, { selector: 'input' }), '0')
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/^Costo de ciclo/, { selector: 'input' }), '1500')
     expect(save).toBeEnabled()
 
     await user.click(save)
@@ -305,9 +327,11 @@ describe('Cultivos new crop form', () => {
       expect(create).toHaveBeenCalledWith({
         code: 'CAC-002',
         type: 'cacao',
-        variety: '',
+        variety: 'Criollo',
         area_hectares: '3.5',
         planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+        planting_cost: '0',
+        maintenance_cost: '1500',
         status: 'activo',
         facility: null,
         note: '',
@@ -367,10 +391,10 @@ describe('Cultivos bulk delete', () => {
 
 describe('Cultivos CSV import', () => {
   const FILE =
-    'Codigo,Tipo,Variedad,Hectareas,Siembra,Estado\n' +
-    'MAI-001,Maíz,Amarillo,4,2026-02-01,Activo\n' +
-    'PLA-001,platano,,1,2026-02-01,\n' +
-    'CAF-001,café,,x,2026-02-01,'
+    'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado\n' +
+    'MAI-001,Maíz,Amarillo,4,2026-02-01,0,0,Activo\n' +
+    'PLA-001,platano,,1,2026-02-01,100,0,\n' +
+    'CAF-001,café,,x,2026-02-01,0,0,'
 
   async function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
@@ -378,16 +402,16 @@ describe('Cultivos CSV import', () => {
     await user.upload(input, new File([text], 'cultivos.csv', { type: 'text/csv' }))
   }
 
-  it('explains the columns with required marks, examples and a template', async () => {
+  it('explains the columns with required marks, and examples', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     expect(await screen.findByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
     expect(screen.getByText('Regla / Restricción')).toBeInTheDocument()
     expect(screen.getByText(/Número mayor a 0/)).toBeInTheDocument()
-    expect(screen.getByText('Ejemplo de archivo')).toBeInTheDocument()
+    expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {
@@ -441,9 +465,9 @@ describe('Cultivos CSV import', () => {
     const input = await screen.findByTestId('csv-file-input')
     expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
     const xlsx = buildXlsx([
-      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra'],
-      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }],
-      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }],
+      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra', 'CostoSiembra', 'CostoMantenimiento'],
+      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }, 0, 0],
+      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }, 0, 0],
     ])
     await user.upload(
       input,

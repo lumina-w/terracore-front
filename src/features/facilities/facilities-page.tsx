@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing } from '@/lib/requiredFields'
 import { Building2, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -73,7 +74,10 @@ function FacilityForm({
       : EMPTY_DRAFT,
   )
   const [saving, setSaving] = useState(false)
-  const valid = draft.name.trim().length > 0
+  // Name and address are required (the type always has a value). An old facility
+  // saved without an address stays editable (lib/requiredFields.ts).
+  const valid =
+    draft.name.trim().length > 0 && !isMissing(draft.address, initial?.address, !!initial)
 
   const set = <K extends keyof FacilityDraft>(key: K, value: FacilityDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
@@ -152,7 +156,7 @@ function FacilityForm({
             })}
           </div>
         </div>
-        <InputGroup id="facility-address" label="Dirección" optional size="lg">
+        <InputGroup id="facility-address" label="Dirección" required size="lg">
           <Input
             iconLeft={<Icon name="map-pin" size={15} />}
             placeholder="Vereda, municipio, departamento"

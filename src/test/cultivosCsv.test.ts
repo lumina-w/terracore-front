@@ -11,8 +11,8 @@ import type { Crop } from '@/features/cultivos/types'
 describe('parseCropsCsv', () => {
   it('reads the Spanish headers and normalizes type and status written as labels', () => {
     const { rows, errors } = parseCropsCsv(
-      'Codigo,Tipo,Variedad,Hectareas,Siembra,Estado,Notas\n' +
-        'PLA-001,Plátano,Hartón,2.50,2026-01-15,Cosechado,Lote norte',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Notas\n' +
+        'PLA-001,Plátano,Hartón,2.50,2026-01-15,0,0,Cosechado,Lote norte',
     )
     expect(errors).toEqual([])
     expect(rows).toHaveLength(1)
@@ -23,6 +23,8 @@ describe('parseCropsCsv', () => {
       variety: 'Hartón',
       area_hectares: '2.50',
       planting_date: '2026-01-15',
+      planting_cost: '0',
+      maintenance_cost: '0',
       status: 'cosechado',
       facility: null,
       note: 'Lote norte',
@@ -34,6 +36,8 @@ describe('parseCropsCsv', () => {
       'Hartón',
       '2.50',
       '2026-01-15',
+      '0',
+      '0',
       'Cosechado',
       'Lote norte',
     ])
@@ -41,7 +45,7 @@ describe('parseCropsCsv', () => {
 
   it('recognizes Hortalizas with or without capitals and sends the hortalizas code', () => {
     const { rows, errors } = parseCropsCsv(
-      'Codigo,Tipo,Hectareas,Siembra\nHOR-001,Hortalizas,0.5,2026-02-01\nHOR-002, HORTALIZAS ,1,2026-02-02',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\nHOR-001,Hortalizas,Hartón,0.5,2026-02-01,0,0\nHOR-002, HORTALIZAS ,Hartón,1,2026-02-02,0,0',
     )
     expect(errors).toEqual([])
     expect(rows.map((r) => r.data?.type)).toEqual(['hortalizas', 'hortalizas'])
@@ -55,15 +59,15 @@ describe('parseCropsCsv', () => {
 
   it('still accepts the API field names as headers and defaults the status to activo', () => {
     const { rows, errors } = parseCropsCsv(
-      'code,type,area_hectares,planting_date\nPLA-001,platano,2.5,2026-01-15',
+      'code,type,variety,area_hectares,planting_date,planting_cost,maintenance_cost\nPLA-001,platano,Hartón,2.5,2026-01-15,0,0',
     )
     expect(errors).toEqual([])
-    expect(rows[0].data).toMatchObject({ code: 'PLA-001', status: 'activo', variety: '' })
+    expect(rows[0].data).toMatchObject({ code: 'PLA-001', status: 'activo', variety: 'Hartón' })
   })
 
   it('keeps a quoted cell with a comma in it', () => {
     const { rows } = parseCropsCsv(
-      'Codigo,Tipo,Hectareas,Siembra,Notas\nPLA-001,platano,1,2026-01-15,"Lote, norte"',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Notas\nPLA-001,platano,Hartón,1,2026-01-15,0,0,"Lote, norte"',
     )
     expect(rows[0].data?.note).toBe('Lote, norte')
   })
@@ -71,19 +75,40 @@ describe('parseCropsCsv', () => {
   it('reports the missing required columns as problems of the whole file', () => {
     const result = parseCropsCsv('Codigo,Tipo\nA,platano')
     expect(result.rows).toEqual([])
-    expect(result.errors).toEqual(["Falta columna 'Hectareas'.", "Falta columna 'Siembra'."])
+    expect(result.errors).toEqual([
+      "Falta columna 'Variedad'.",
+      "Falta columna 'Hectareas'.",
+      "Falta columna 'Siembra'.",
+      "Falta columna 'CostoSiembra'.",
+      "Falta columna 'CostoMantenimiento'.",
+    ])
+  })
+
+  it('requires Variedad: a row without it is rejected with a readable error, Estado stays optional', () => {
+    const { rows, errors } = parseCropsCsv(
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado\n' +
+        'A-1,maiz,,1,2026-01-15,0,0,\n' +
+        'A-2,maiz,Criollo,1,2026-01-15,0,0,',
+    )
+    expect(errors).toEqual([])
+    expect(rows[0].ok).toBe(false)
+    expect(rows[0].error).toBe('Columna Variedad: vacío (requerido)')
+    expect(rows[1].ok).toBe(true)
+    expect(rows[1].data?.status).toBe('activo')
   })
 
   it('reports an empty file', () => {
     expect(parseCropsCsv('').errors[0]).toMatch(/vacío/)
-    expect(parseCropsCsv('Codigo,Tipo,Hectareas,Siembra').errors[0]).toMatch(/vacío/)
+    expect(
+      parseCropsCsv('Codigo,Tipo,Hectareas,Siembra,CostoSiembra,CostoMantenimiento').errors[0],
+    ).toMatch(/vacío/)
   })
 
   it('flags each bad row with every reason and keeps the good ones importable', () => {
     const { rows } = parseCropsCsv(
-      'Codigo,Tipo,Hectareas,Siembra,Estado\n' +
-        'PLA-001,platano,2.5,2026-01-15,\n' +
-        'X-1,trigo,abc,15/01/2026,raro',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado\n' +
+        'PLA-001,platano,Hartón,2.5,2026-01-15,0,0,\n' +
+        'X-1,trigo,Hartón,abc,15/01/2026,0,0,raro',
     )
     expect(rows[0].ok).toBe(true)
     expect(rows[1].ok).toBe(false)
@@ -100,11 +125,11 @@ describe('parseCropsCsv', () => {
     vi.setSystemTime(new Date('2026-06-15T12:00:00-05:00'))
     try {
       const { rows } = parseCropsCsv(
-        'Codigo,Tipo,Hectareas,Siembra\n' +
-          'A-1,maiz,0,2026-01-15\n' +
-          'A-2,maiz,1.234,2026-01-15\n' +
-          'A-3,maiz,1,2026-06-16\n' +
-          'A-4,maiz,1,2026-02-30',
+        'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\n' +
+          'A-1,maiz,Hartón,0,2026-01-15,0,0\n' +
+          'A-2,maiz,Hartón,1.234,2026-01-15,0,0\n' +
+          'A-3,maiz,Hartón,1,2026-06-16,0,0\n' +
+          'A-4,maiz,Hartón,1,2026-02-30,0,0',
       )
       expect(rows.map((r) => r.ok)).toEqual([false, false, false, false])
       expect(rows[0].error).toMatch(/Hectareas/)
@@ -118,10 +143,10 @@ describe('parseCropsCsv', () => {
 
   it('flags a code already in the system and one repeated inside the file', () => {
     const { rows } = parseCropsCsv(
-      'Codigo,Tipo,Hectareas,Siembra\n' +
-        'CUL-001,maiz,1,2026-01-15\n' +
-        'NEW-1,maiz,1,2026-01-15\n' +
-        'new-1,maiz,1,2026-01-15',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\n' +
+        'CUL-001,maiz,Hartón,1,2026-01-15,0,0\n' +
+        'NEW-1,maiz,Hartón,1,2026-01-15,0,0\n' +
+        'new-1,maiz,Hartón,1,2026-01-15,0,0',
       { existingCodes: ['CUL-001'] },
     )
     expect(rows.map((r) => r.ok)).toEqual([false, true, false])
@@ -132,10 +157,10 @@ describe('parseCropsCsv', () => {
   it('resolves the optional Sede column by name and flags one that matches nothing', () => {
     const facilities = [{ id: 'f-1', name: 'Finca Norte' }]
     const { rows } = parseCropsCsv(
-      'Codigo,Tipo,Hectareas,Siembra,Sede\n' +
-        'A-1,maiz,1,2026-01-15,finca norte\n' +
-        'A-2,maiz,1,2026-01-15,\n' +
-        'A-3,maiz,1,2026-01-15,Otra',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Sede\n' +
+        'A-1,maiz,Hartón,1,2026-01-15,0,0,finca norte\n' +
+        'A-2,maiz,Hartón,1,2026-01-15,0,0,\n' +
+        'A-3,maiz,Hartón,1,2026-01-15,0,0,Otra',
       { facilities },
     )
     expect(rows[0].data?.facility).toBe('f-1')
@@ -146,7 +171,7 @@ describe('parseCropsCsv', () => {
 
   it('enforces the length limits of the API', () => {
     const { rows } = parseCropsCsv(
-      `Codigo,Tipo,Variedad,Hectareas,Siembra\n${'C'.repeat(51)},maiz,${'v'.repeat(101)},1,2026-01-15`,
+      `Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\n${'C'.repeat(51)},maiz,${'v'.repeat(101)},1,2026-01-15,0,0`,
     )
     expect(rows[0].error).toContain('Codigo')
     expect(rows[0].error).toContain('Variedad')
@@ -154,10 +179,25 @@ describe('parseCropsCsv', () => {
 
   it('ignores a byte order mark at the start of the file', () => {
     const { rows, errors } = parseCropsCsv(
-      '\uFEFFCodigo,Tipo,Hectareas,Siembra\nA-1,maiz,1,2026-01-15',
+      '\uFEFFCodigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\nA-1,maiz,Hartón,1,2026-01-15,0,0',
     )
     expect(errors).toEqual([])
     expect(rows[0].ok).toBe(true)
+  })
+
+  it('requires both costs, accepts 0 and a decimal comma, and rejects negatives', () => {
+    const { rows } = parseCropsCsv(
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\n' +
+        'A-1,maiz,Hartón,1,2026-01-15,0,0\n' +
+        'A-2,maiz,Hartón,1,2026-01-15,"1500,50",200\n' +
+        'A-3,maiz,Hartón,1,2026-01-15,,10\n' +
+        'A-4,maiz,Hartón,1,2026-01-15,-5,abc',
+    )
+    expect(rows.map((r) => r.ok)).toEqual([true, true, false, false])
+    expect(rows[1].data?.planting_cost).toBe('1500.5')
+    expect(rows[2].error).toContain('Escribe 0 si no tuvo costo')
+    expect(rows[3].error).toContain('CostoSiembra')
+    expect(rows[3].error).toContain('CostoMantenimiento')
   })
 
   it('parses its own template without a single error', () => {
@@ -173,8 +213,11 @@ describe('crop CSV documentation', () => {
     expect(CROP_CSV_SPECS.filter((s) => s.required).map((s) => s.col)).toEqual([
       'Codigo',
       'Tipo',
+      'Variedad',
       'Hectareas',
       'Siembra',
+      'CostoSiembra',
+      'CostoMantenimiento',
     ])
   })
 })
@@ -187,6 +230,8 @@ describe('cropsToCsv', () => {
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
+    planting_cost: '450000',
+    maintenance_cost: '0',
     status: 'activo',
     facility: null,
     note: 'Lote, norte',
@@ -201,6 +246,8 @@ describe('cropsToCsv', () => {
       code: 'PLA-001',
       type: 'platano',
       area_hectares: '2.50',
+      planting_cost: '450000',
+      maintenance_cost: '0',
       status: 'activo',
       note: 'Lote, norte',
     })

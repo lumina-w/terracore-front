@@ -258,6 +258,15 @@ describe('auth service error messages', () => {
     })
   })
 
+  it('creates the first password without sending current_password', async () => {
+    mockFetch(() => json(200, { detail: 'Contraseña creada correctamente.' }))
+    saveTokens('access-1', 'refresh-1')
+
+    await changePassword(null, NEW_PW)
+
+    expect(JSON.parse(callInit().body)).toEqual({ new_password: NEW_PW })
+  })
+
   it('redeems a license with the token it is given', async () => {
     mockFetch(() => json(200, { detail: 'Plan profesional activado.', plan: 'profesional' }))
 

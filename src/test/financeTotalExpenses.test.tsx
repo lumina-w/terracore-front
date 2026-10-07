@@ -49,7 +49,7 @@ describe('SummaryTab total expenses in Enterprise', () => {
     expect(total).toHaveTextContent('455.000')
 
     const hint = screen.getByText(INCLUDES_LOSSES)
-    expect(hint).toHaveTextContent('Suma las cuatro líneas de arriba más las pérdidas del período')
+    expect(hint).toHaveTextContent('Suma las categorías de arriba más las pérdidas del período')
     expect(hint).toHaveTextContent('80.000')
     // Same block as the total, so it reads as its caption.
     expect(hint.parentElement).toContainElement(total)

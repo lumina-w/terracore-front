@@ -1,4 +1,5 @@
 import { db, type LocalEffect, type SyncModelKey } from './db'
+import { roundQty } from '@/lib/quantity'
 
 /**
  * Cross-module effects, mirrored on the device.
@@ -38,8 +39,6 @@ const EFFECT_MODELS: readonly SyncModelKey[] = ['production_batches', 'vaccine_r
 
 export type EffectLine = { supply_id: string; delta: number }
 
-const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
-
 function num(v: unknown): number {
   const n = Number(v ?? 0)
   return Number.isFinite(n) ? n : 0
@@ -55,7 +54,7 @@ function normalize(lines: EffectLine[]): EffectLine[] {
   const acc = new Map<string, number>()
   for (const l of lines) acc.set(l.supply_id, (acc.get(l.supply_id) ?? 0) + l.delta)
   return [...acc.entries()]
-    .map(([supply_id, delta]) => ({ supply_id, delta: round2(delta) }))
+    .map(([supply_id, delta]) => ({ supply_id, delta: roundQty(delta) }))
     .filter((l) => l.delta !== 0)
 }
 
@@ -205,7 +204,7 @@ export async function provisionalDeltas(): Promise<Map<string, number>> {
   const deltas = new Map<string, number>()
   for (const effect of await countingEffects()) {
     for (const line of effect.lines) {
-      deltas.set(line.supply_id, round2((deltas.get(line.supply_id) ?? 0) + line.delta))
+      deltas.set(line.supply_id, roundQty((deltas.get(line.supply_id) ?? 0) + line.delta))
     }
   }
   return deltas
@@ -227,10 +226,10 @@ export function withProvisionalStock<T extends Row>(
   return supplies.map((row) => {
     const delta = deltas.get(String(row.id))
     if (!delta) return row
-    const shown = Math.max(0, round2(num(row.quantity) + delta))
+    const shown = Math.max(0, roundQty(num(row.quantity) + delta))
     return {
       ...row,
-      quantity: typeof row.quantity === 'string' ? shown.toFixed(2) : shown,
+      quantity: typeof row.quantity === 'string' ? shown.toFixed(3) : shown,
       _dirty: true,
     }
   })
@@ -250,7 +249,7 @@ export async function shownQuantity(supplyId: string): Promise<number | undefine
   const row = await db.supplies.get(supplyId)
   if (!row) return undefined
   const delta = (await provisionalDeltas()).get(supplyId) ?? 0
-  return Math.max(0, round2(num(row.quantity) + delta))
+  return Math.max(0, roundQty(num(row.quantity) + delta))
 }
 
 /**

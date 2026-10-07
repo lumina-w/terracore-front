@@ -111,6 +111,8 @@ beforeEach(() => {
     error: null,
     load: noop,
     ...crud,
+    registerExit: noop,
+    revertExit: noop,
     bulkDelete: noop,
   })
 })

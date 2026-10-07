@@ -10,8 +10,21 @@ export type BackendAnimal = {
   location: string
   facility?: string | null
   purchase_price?: string | null
+  acquired_at?: string | null
+  exit_reason?: ExitReason | null
+  sale_value?: string | null
+  exited_at?: string | null
   created_at?: string
   note?: string | null
+}
+
+/** Why an animal left the herd. It is never deleted: the exit keeps its sale in the P&L. */
+export type ExitReason = 'venta' | 'muerte' | 'otro'
+
+export const EXIT_REASON_LABEL: Record<ExitReason, string> = {
+  venta: 'Venta',
+  muerte: 'Muerte',
+  otro: 'Otro',
 }
 
 export type Animal = {
@@ -27,6 +40,15 @@ export type Animal = {
   ubicacion: string
   facility?: string | null
   purchase_price?: number | null
+  /** Date the animal joined the herd (required on create, not before birth, not future). */
+  acquired_at?: string | null
+  /** Set when the animal was given de baja (all three travel together). */
+  exit_reason?: ExitReason | null
+  sale_value?: number | null
+  exited_at?: string | null
   created_at?: string
   note?: string | null
 }
+
+/** An animal that left the herd: out of the active counts and the herd value. */
+export const isExited = (a: { exit_reason?: unknown }): boolean => a.exit_reason != null

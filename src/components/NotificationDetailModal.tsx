@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fmtQty } from '@/lib/quantity'
 import { X, ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -297,7 +298,8 @@ const MODULE_DISPLAY: Record<string, string> = {
 function stripZeros(str: string): string {
   const n = parseFloat(str)
   if (isNaN(n)) return str
-  return n % 1 === 0 ? String(Math.round(n)) : str
+  // Up to 3 decimals without trailing zeros ("1.250" -> "1,25"): quantities are decimal.
+  return n % 1 === 0 ? String(Math.round(n)) : fmtQty(n)
 }
 
 function cap(str: string): string {
