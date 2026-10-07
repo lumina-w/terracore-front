@@ -17,6 +17,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
 import { updateMe } from '@/features/usuarios/usuariosService'
+import { cacheMerge } from '@/lib/pendingActions'
 import { changePassword, fetchWithAuth } from '@/services/auth'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
@@ -128,6 +129,8 @@ export function ProfileModal({
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [pwError, setPwE] = useState<string | null>(null)
   const [showPw, setShowPw] = useState(false)
+  // Missing field (older backend or cached profile) counts as true: the current behavior.
+  const [hasPassword, setHasPassword] = useState(true)
   const setPwF = (k: keyof typeof pw, v: string) => setPw((p) => ({ ...p, [k]: v }))
 
   const isAdmin = (() => {
@@ -170,6 +173,7 @@ export function ProfileModal({
         setP(mapped)
         setInitialProfile({ ...mapped })
         setAvatarUrl(u.avatar ?? null)
+        setHasPassword(u.has_usable_password !== false)
       })
       .catch(() => {})
   }, [])
@@ -197,7 +201,7 @@ export function ProfileModal({
   const personalValid = !phoneMsg && !docMsg
 
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
-  const pwValid = pw.current.length > 0 && isStrongPassword(pw.next) && pwMatch
+  const pwValid = (!hasPassword || pw.current.length > 0) && isStrongPassword(pw.next) && pwMatch
 
   const tabCls = (active: boolean) =>
     cn(
@@ -564,18 +568,25 @@ export function ProfileModal({
                   {showPw ? 'Ocultar' : 'Mostrar'} contraseñas
                 </button>
               </div>
-              <Field label="Contraseña actual">
-                {(id) => (
-                  <Input
-                    id={id}
-                    className={fldCls}
-                    type={showPw ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    value={pw.current}
-                    onChange={(e) => setPwF('current', e.target.value)}
-                  />
-                )}
-              </Field>
+              {hasPassword ? (
+                <Field label="Contraseña actual">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      className={fldCls}
+                      type={showPw ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={pw.current}
+                      onChange={(e) => setPwF('current', e.target.value)}
+                    />
+                  )}
+                </Field>
+              ) : (
+                <Notice tone="info" icon={<Icon name="info" size={16} />}>
+                  Entraste con Google y aún no tienes contraseña. Crea una para poder ingresar
+                  también con tu correo.
+                </Notice>
+              )}
               <Field label="Nueva contraseña">
                 {(id) => (
                   <Input
@@ -636,15 +647,22 @@ export function ProfileModal({
                   if (!pwValid || blockedOffline()) return
                   setPwE(null)
                   try {
-                    await changePassword(pw.current, pw.next)
-                    onSave('Contraseña actualizada')
+                    await changePassword(hasPassword ? pw.current : null, pw.next)
+                    if (!hasPassword) {
+                      // The saved profile must stop saying "no password" for the next offline open.
+                      await cacheMerge('/api/v1/auth/users/me/', {
+                        has_usable_password: true,
+                      }).catch(() => {})
+                      setHasPassword(true)
+                    }
+                    onSave(hasPassword ? 'Contraseña actualizada' : 'Contraseña creada')
                     onClose()
                   } catch (e) {
                     setPwE(e instanceof Error ? e.message : String(e))
                   }
                 }}
               >
-                Actualizar contraseña
+                {hasPassword ? 'Actualizar contraseña' : 'Crear contraseña'}
               </Button>
             </FooterBar>
           </div>
