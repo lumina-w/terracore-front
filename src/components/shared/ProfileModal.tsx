@@ -506,7 +506,6 @@ export function ProfileModal({
                     <Input
                       id={id}
                       className={fldCls}
-                      placeholder="Hacienda El Encanto"
                       value={profile.farm_name}
                       {...filteredInput(filterCompanyText, (v) => setF('farm_name', v))}
                       disabled={!isAdmin}
