@@ -60,6 +60,8 @@ beforeEach(() => {
     refetch: vi.fn(),
     create,
     update: vi.fn(),
+    registerExit: vi.fn(),
+    revertExit: vi.fn(),
     remove: vi.fn(),
     bulkDelete: vi.fn(),
   })
@@ -97,6 +99,22 @@ describe('New animal form', () => {
 
     await user.click(form.getByRole('button', { name: 'Otro' }))
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('OTR-003')
+  })
+
+  it('locks the facility to the only active one', async () => {
+    const { user, form } = await openForm()
+    const sede = screen.getByLabelText(/^Sede/, { selector: 'input' })
+    expect(sede).toHaveValue('Finca Norte')
+    expect(sede).toBeDisabled()
+    expect(form.queryByRole('button', { name: 'Sin sede' })).not.toBeInTheDocument()
+    await user.click(form.getByRole('button', { name: 'Cancelar' }))
+  })
+
+  it('asks for the acquisition date, required on create, and keeps Guardar disabled without it', async () => {
+    const { form } = await openForm()
+    const label = screen.getByText('Fecha de adquisición')
+    expect(label.parentElement).toHaveTextContent('*')
+    expect(form.getByRole('button', { name: 'Guardar animal' })).toBeDisabled()
   })
 
   it('lets "Otro" type the breed, which stays required', async () => {

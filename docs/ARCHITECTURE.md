@@ -11,7 +11,7 @@
 | Estilos | Tailwind v4 vía `@tailwindcss/vite` (sin `tailwind.config.js`)                  |
 | Charts  | Recharts 3                                                                      |
 | Íconos  | lucide-react                                                                    |
-| Auth    | @react-oauth/google, JWT en localStorage                                       |
+| Auth    | @react-oauth/google, JWT en localStorage                                        |
 | Testing | Vitest + jsdom + @testing-library/react                                         |
 | Linting | ESLint 10 + typescript-eslint                                                   |
 | Hosting | Docker + nginx en el VPS de Hostinger (imagen en GHCR; CSP en el proxy del VPS) |
@@ -160,11 +160,11 @@ La regla es que **todas las acciones de todos los módulos funcionan sin conexi�
 sincronizan al volver la red. La única excepción física es el cobro con tarjeta (Wompi). Hay
 tres piezas, cada una para un tipo de dato:
 
-| Pieza                          | Qué cubre                                                                                                                                                                                                                                                                                  | Dónde                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| **Dexie + outbox + `/sync/`**  | Los diez modelos que `backend/sync/` lleva: Sedes, Cultivos, Proveedores, Animales, Insumos, Herramientas, Producción, Salud animal, Compras y Pérdidas                                                                                                                                    | `lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`, `lib/sync.ts` |
+| Pieza                          | Qué cubre                                                                                                                                                                                                                                                                      | Dónde                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **Dexie + outbox + `/sync/`**  | Los diez modelos que `backend/sync/` lleva: Sedes, Cultivos, Proveedores, Animales, Insumos, Herramientas, Producción, Salud animal, Compras y Pérdidas                                                                                                                        | `lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`, `lib/sync.ts` |
 | **Cola de acciones diferidas** | Toda escritura REST que no es un registro de esos modelos: invitar usuario, editar rol o estado, reenviar acceso, permisos por sede, tipo de operación, perfil y empresa, cancelar suscripción, referido, notificaciones, solicitudes de exportación, historial de movimientos | `lib/pendingActions.ts`                                               |
-| **Lecturas guardadas**         | Las respuestas GET del API, para abrir cada pantalla sin red                                                                                                                                                                                                                               | `lib/apiCache.ts`, `lib/warmCache.ts`                                 |
+| **Lecturas guardadas**         | Las respuestas GET del API, para abrir cada pantalla sin red                                                                                                                                                                                                                   | `lib/apiCache.ts`, `lib/warmCache.ts`                                 |
 
 ### Registros sincronizables (Dexie)
 
@@ -187,6 +187,18 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   Semilla) y llevan un aviso ("incluye cambios sin sincronizar"). Al sincronizar se vuelven a
   pedir al servidor. El histórico se persiste en el servidor cuando se lista (`GET /statements/`),
   así que no hay nada que encolar: se recalcula al sincronizar.
+  **Histórico por período**: "Mensual" (por defecto) lista las filas persistidas de
+  `GET /finance/statements/`. "Semana" (últimos 7 días), "3 meses" (90), "6 meses" (180) y "Rango"
+  (dos fechas, ambas obligatorias, fin >= inicio, fin <= hoy, máximo 366 días) piden
+  `GET /finance/statements/range/?start=&end=` (consolidado: nunca se manda `?facility=`; un
+  usuario limitado a sedes recibe 403 y no ve el control). Sin conexión se calcula desde Dexie con
+  `statementData` (`rangeStatement` en `lib/localMetrics.ts`): los flujos (ingresos y gastos por
+  categoría) son exactos con los registros del dispositivo; el gasto en insumos de Semilla (sale
+  de movimientos de stock) y el patrimonio (siempre el valor de hoy, `equity_as_of: "today"`) son
+  aproximados y la pantalla lo dice. El control es `components/shared/PeriodBar.tsx`, el mismo de
+  Producción con otro conjunto de opciones (`PRODUCTION_PERIODS`, `HISTORY_PERIODS`); las reglas de
+  fechas viven en `lib/periodRange.ts`. La rentabilidad por cultivo no recibe rango (es de toda la
+  vida del cultivo).
 - **Panel**: todas las métricas salen de Dexie (también en línea) y "Actividad reciente" lista
   primero lo pendiente con la marca "Pendiente" (`usePendingActivity`).
 - **Sede obligatoria**: ningún módulo crea registros ni importa filas sin sede (el backend
@@ -218,11 +230,11 @@ Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
 (`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
 Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 
-| Registro origen | Efecto en el servidor | Espejo local |
-| --- | --- | --- |
+| Registro origen               | Efecto en el servidor                                                                | Espejo local                 |
+| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
 | Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo | resta provisional por insumo |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` | resta provisional |
-| Registro de vacuna (borrado) | `_return_vaccine_stock`: devuelve lo descontado | suma provisional |
+| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                | resta provisional            |
+| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                      | suma provisional             |
 
 Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote ya sincronizado no
 mueven ni devuelven stock en el servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
@@ -327,13 +339,13 @@ Sin librería de estado global (sin Redux/Zustand). El estado vive en:
 
 Toda la definición de rutas está en `App.tsx`. Cinco guards:
 
-| Guard            | Comportamiento                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------- |
+| Guard            | Comportamiento                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `ProtectedRoute` | Redirige a `/ingresar` si no hay token, espera si `authReady` es falso y redirige a `/cambiar-clave` si `mustChangePassword` |
-| `PublicRoute`    | Redirige a `/panel` si ya hay token                                                         |
-| `PlanRoute`      | Verifica el plan del tenant (`tools`, `finance`, `facilities`); renderiza `ProtectedRoute` por dentro |
-| `OperationRoute` | Verifica lo que produce el tenant (`animals`, `crops`, `healthAnimals`); no depende del plan |
-| `AdminRoute`     | Verifica el rol admin (solo `/usuarios` hoy); va dentro de `ProtectedRoute`                 |
+| `PublicRoute`    | Redirige a `/panel` si ya hay token                                                                                          |
+| `PlanRoute`      | Verifica el plan del tenant (`tools`, `finance`, `facilities`); renderiza `ProtectedRoute` por dentro                        |
+| `OperationRoute` | Verifica lo que produce el tenant (`animals`, `crops`, `healthAnimals`); no depende del plan                                 |
+| `AdminRoute`     | Verifica el rol admin (solo `/usuarios` hoy); va dentro de `ProtectedRoute`                                                  |
 
 ## Alias de paths
 

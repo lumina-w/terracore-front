@@ -49,7 +49,7 @@ export function toDecimalString(n: number): string {
 
 /** Largest value each DecimalField accepts (`max_digits` minus the 2 decimals). */
 export const DECIMAL_LIMITS = {
-  quantity: 99_999_999.99, // quantity: max_digits=10
+  quantity: 99_999_999.999, // quantity: 3 decimals (see lib/quantity.ts)
   hours: 999.99, // hours_worked: max_digits=5
   money: 9_999_999_999.99, // cost, sale_price: max_digits=12
 } as const

@@ -213,7 +213,7 @@ async function pick(trigger: string, option: string) {
 }
 
 /** Registers a vaccination of Lucera with Aftosa, 2 ml, as a user would. */
-async function registerVaccination() {
+async function registerVaccination(doseText = '2') {
   renderPage()
   await userEvent.click(await screen.findByText('Historial'))
   await userEvent.click(screen.getAllByRole('button', { name: /Registrar vacuna/ })[0])
@@ -223,10 +223,13 @@ async function registerVaccination() {
   await pick('— Seleccionar vacuna —', 'Aftosa')
   const dose = screen.getByDisplayValue('5')
   await userEvent.clear(dose)
-  await userEvent.type(dose, '2')
+  await userEvent.type(dose, doseText)
   await userEvent.click(screen.getByText('DD/MM/AAAA'))
   const calendar = document.querySelector('[data-dp-drop]') as HTMLElement
   fireEvent.mouseDown(within(calendar).getByText('28'))
+
+  // The treatment cost is required on create; 0 is a valid cost.
+  await userEvent.type(screen.getByPlaceholderText('0'), '0')
 
   await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
 }
@@ -236,6 +239,21 @@ function outboxOf(model: string) {
 }
 
 describe('registering a vaccination without connection', () => {
+  it('takes a dose with up to 3 decimals and discounts exactly that from the stock', async () => {
+    net.status = false
+    net.reachable = false
+
+    await registerVaccination('0,125')
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
+    )
+    expect(outboxOf('vaccine_records')[0]).toMatchObject({
+      payload: { vaccine_name: 'Aftosa', dose: '0.125' },
+    })
+    expect(Number((await fake.supplies.get('vac-1'))?.quantity)).toBe(9.875)
+  })
+
   it.each([
     ['the device is offline', { status: false, reachable: false }],
     ['the connection drops while the app thinks it is online', { status: true, reachable: false }],

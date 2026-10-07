@@ -1,4 +1,5 @@
 import type { LoteProd, SupplyItem } from './types'
+import { roundQty } from '@/lib/quantity'
 import type { Insumo } from '@/features/insumos/types'
 import type { CreateLoteResult } from '@/hooks/useProduccion'
 import { ApiError } from '@/lib/apiError'
@@ -58,7 +59,7 @@ export function supplyDeltas(
   before.forEach((l) => add(l, -1))
   after.forEach((l) => add(l, 1))
   return [...acc.entries()]
-    .map(([key, v]) => ({ key, ...v, delta: Math.round(v.delta * 100) / 100 }))
+    .map(([key, v]) => ({ key, ...v, delta: roundQty(v.delta) }))
     .filter((d) => d.delta !== 0)
 }
 

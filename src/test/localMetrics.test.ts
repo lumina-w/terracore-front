@@ -152,6 +152,7 @@ function fixture(): LocalSnapshot {
         animal: 'a3',
         applied_at: '2026-09-06T15:00:00Z',
         expires_at: '2026-09-05',
+        next_dose_applied: true,
         result: 'exitoso',
         treatment_cost: '3.00',
       },
@@ -204,7 +205,7 @@ describe('dashboardMetrics (dashboard/services.py)', () => {
     expect(m.animals_this_month).toBe(2)
     // quantity < min_quantity, strictly
     expect(m.supplies_low_stock).toBe(1)
-    // expires before today, and `exitoso` never counts
+    // next dose before today and not applied (an applied one in the past is ignored)
     expect(m.vaccines_expired).toBe(1)
     // from today to 30 days ahead
     expect(m.vaccines_due_soon).toBe(1)
@@ -262,29 +263,52 @@ describe('period helpers', () => {
 })
 
 describe('financeSummary (build_statement_data)', () => {
-  it('Semilla: revenue, health and equity only, and no tools in the equity', () => {
+  it('Semilla: the five expense categories, no tools, and the equity without tools', () => {
     const s = financeSummary(fixture(), 'semilla', null, TODAY)
     expect(s.mes).toBe('septiembre 2026')
     expect(s.ingresos_mes).toBe(30)
     expect(s.ingresos_detalle).toEqual({ leche: 30 })
     // the vaccines applied in the month: 12 + 1 + the exitoso one (3)
     expect(s.gastos_salud_mes).toBe(16)
-    expect(s.utilidad_estimada).toBe(14)
+    // Semilla now has the five categories; the production cost of the month is in (8 + 5).
+    expect(s.gastos).toEqual({
+      animales: 0,
+      salud: 16,
+      insumos: 0,
+      cultivos: 0,
+      produccion: 13,
+      total: 29,
+    })
+    expect(s.gastos?.herramientas).toBeUndefined()
+    expect(s.utilidad_estimada).toBe(30 - 29)
     expect(s.valor_inventario).toBe(100 + 75)
     expect(s.valor_herramientas).toBe(0)
     expect(s.herramientas_aplica).toBe(false)
-    expect(s.valor_hato).toBe(1500)
-    expect(s.patrimonio_estimado).toBe(175 + 1500)
-    expect(s.gastos).toBeUndefined()
+    // a2 is fallecido: it is not in the herd value
+    expect(s.valor_hato).toBe(1000)
+    expect(s.patrimonio_estimado).toBe(175 + 1000)
     expect(s.perdidas).toBeUndefined()
-    expect(Object.keys(s.calculo ?? {})).not.toContain('gastos.total')
+    const calculo = Object.keys(s.calculo ?? {})
+    expect(calculo).toEqual(
+      expect.arrayContaining([
+        'gastos.animales',
+        'gastos.insumos',
+        'gastos.salud',
+        'gastos.cultivos',
+        'gastos.produccion',
+        'gastos.total',
+      ]),
+    )
+    expect(calculo).not.toContain('gastos.herramientas')
   })
 
   it('Profesional adds purchases (not the cancelled ones), production cost and tool maintenance', () => {
     const s = financeSummary(fixture(), 'profesional', null, TODAY)
     expect(s.gastos).toEqual({
+      animales: 0,
       salud: 16,
       insumos: 100,
+      cultivos: 0,
       produccion: 13,
       herramientas: 40,
       total: 169,
@@ -292,7 +316,7 @@ describe('financeSummary (build_statement_data)', () => {
     expect(s.utilidad_estimada).toBe(30 - 169)
     expect(s.valor_herramientas).toBe(400)
     expect(s.herramientas_aplica).toBe(true)
-    expect(s.patrimonio_estimado).toBe(175 + 400 + 1500)
+    expect(s.patrimonio_estimado).toBe(175 + 400 + 1000)
     expect(s.perdidas).toBeUndefined()
     expect(Object.keys(s.calculo ?? {})).toContain('gastos.total')
   })
@@ -311,7 +335,7 @@ describe('financeSummary (build_statement_data)', () => {
     const s = financeSummary(fixture(), 'profesional', 'f1', TODAY)
     expect(s.ingresos_mes).toBe(30)
     expect(s.gastos?.produccion).toBe(8)
-    expect(s.valor_hato).toBe(1500)
+    expect(s.valor_hato).toBe(1000)
     // the vaccine of the animal without facility drops out of f1
     expect(s.gastos_salud_mes).toBe(13)
   })
@@ -364,7 +388,13 @@ describe('currentStatement', () => {
       tools_applicable: false,
       generated_at: '2026-09-15T12:00:00Z',
     })
-    expect(semilla.supply_expenses).toBeUndefined()
+    // Supply and production costs are in every plan; tools start at Profesional.
+    expect(semilla.supply_expenses).toBe('0.00')
+    expect(semilla.production_costs).toBe('13.00')
+    expect(semilla.tool_expenses).toBeUndefined()
+    expect(semilla.animal_expenses).toBe('0.00')
+    expect(semilla.crop_expenses).toBe('0.00')
+    expect(semilla.animal_sales).toBe('0.00')
 
     const enterprise = currentStatement(fixture(), 'enterprise', [], TODAY)
     expect(enterprise).toMatchObject({
@@ -395,26 +425,31 @@ describe('loteCosts (compute_lote_cost)', () => {
     const rows = loteCosts(fixture(), null)
     const byCode = Object.fromEntries(rows.map((r) => [r.batch_code, r]))
     // 2 x 20 (supply s1) + 1 x 7 (line price) = 47; revenue 10 x 3 = 30
+    // other_cost is the batch's own extra cost (8), the total is both: 47 + 8 = 55
     expect(byCode['L-1']).toMatchObject({
       supplies_cost: '47.00',
-      total_cost: '47.00',
+      other_cost: '8.00',
+      total_cost: '55.00',
       revenue: '30.00',
-      margin: '-17.00',
-      margin_pct: '-56.67',
+      margin: '-25.00',
+      margin_pct: '-83.33',
       is_over_budget: true,
       labor_cost: '0.00',
     })
     expect(byCode['L-2']).toMatchObject({
+      other_cost: '0.00',
       revenue: '20.00',
       margin: '20.00',
       margin_pct: '100.00',
       is_over_budget: false,
     })
-    // no sale price: no revenue, no percentage
+    // no sale price: no revenue, no percentage; its own cost (5) is still a cost
     expect(byCode['L-3']).toMatchObject({
+      other_cost: '5.00',
+      total_cost: '5.00',
       revenue: '0.00',
       margin_pct: null,
-      is_over_budget: false,
+      is_over_budget: true,
     })
     expect(rows.map((r) => r.batch_code)).toEqual(['L-2', 'L-1', 'L-3'])
   })

@@ -1,4 +1,5 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
+import { roundQty } from '@/lib/quantity'
 import {
   importWithFallback,
   isNetworkError,
@@ -183,6 +184,7 @@ function movementFromBackend(m: BackendStockMovement): StockMovement {
     userEmail: m.user_name ?? null,
     userName: formatDisplayName(m.user_name),
     userFullName: m.user_full_name ? formatDisplayName(m.user_full_name) : null,
+    unitCost: m.unit_cost != null && m.unit_cost !== '' ? Number(m.unit_cost) : null,
     createdAt: m.created_at,
   }
 }
@@ -326,8 +328,8 @@ export async function queueStockAdjustment(
   const current = Number(supply?.quantity ?? 0)
   const shown = (await shownQuantity(uuid)) ?? current
   const delta = await provisionalDeltaOf(uuid)
-  const target = tipo === 'entrada' ? shown + cantidad : Math.max(0, shown - cantidad)
-  const next = Math.round((target - delta) * 100) / 100
+  const target = roundQty(tipo === 'entrada' ? shown + cantidad : Math.max(0, shown - cantidad))
+  const next = roundQty(target - delta)
   await db.supplies.update(uuid, { quantity: next, _dirty: true })
   if (supply) {
     await addToOutbox('supplies', 'update', uuid, {

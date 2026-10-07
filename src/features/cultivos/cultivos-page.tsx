@@ -1,4 +1,6 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { isMissing } from '@/lib/requiredFields'
+import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { CropDetailModal } from '@/components/crops/CropDetailModal'
@@ -51,7 +53,7 @@ import {
   viewCrops,
 } from './cropView'
 import { importCrops } from './cultivosService'
-import { CROP_CSV_SPECS, CSV_HEADERS, CSV_TEMPLATE, cropsToCsv, parseCropsCsv } from './cultivosCsv'
+import { CROP_CSV_SPECS, CSV_HEADERS, cropsToCsv, parseCropsCsv } from './cultivosCsv'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
@@ -99,6 +101,8 @@ const toDraft = (c: Crop): CropDraft => ({
   variety: c.variety,
   area_hectares: c.area_hectares,
   planting_date: c.planting_date,
+  planting_cost: c.planting_cost,
+  maintenance_cost: c.maintenance_cost,
   status: c.status,
   facility: c.facility,
   note: c.note,
@@ -114,6 +118,8 @@ type FormDraft = {
   variety: string
   area_hectares: string
   planting_date: string
+  planting_cost: string
+  maintenance_cost: string
   status: CropStatus
   note: string
   facility: string
@@ -140,13 +146,20 @@ function CropForm({
 }: CropFormProps) {
   const [d, setD] = useState<FormDraft>(() =>
     initial
-      ? { ...initial, facility: initial.facility ?? '' }
+      ? {
+          ...initial,
+          planting_cost: initial.planting_cost ?? '',
+          maintenance_cost: initial.maintenance_cost ?? '',
+          facility: initial.facility ?? '',
+        }
       : {
           code: nextCropCode(CROP_TYPE_PREFIX.platano, existingCrops),
           type: 'platano',
           variety: '',
           area_hectares: '',
           planting_date: '',
+          planting_cost: '',
+          maintenance_cost: '',
           status: 'activo',
           note: '',
           facility: '',
@@ -170,7 +183,11 @@ function CropForm({
     d.type &&
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
-    d.status
+    d.status &&
+    !isMissing(d.variety, initialRef.current.variety, !!initial) &&
+    // 0 is a valid cost: only an empty field is missing.
+    !isMissing(d.planting_cost, initialRef.current.planting_cost, !!initial) &&
+    !isMissing(d.maintenance_cost, initialRef.current.maintenance_cost, !!initial)
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
@@ -203,6 +220,8 @@ function CropForm({
         variety: d.variety.trim(),
         area_hectares: d.area_hectares.replace(/\.$/, ''),
         planting_date: d.planting_date,
+        planting_cost: d.planting_cost.replace(/\.$/, ''),
+        maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
         status: d.status,
         facility: d.facility || null,
         note: d.note,
@@ -265,6 +284,7 @@ function CropForm({
             value={d.variety}
             onChange={(e) => set('variety', e.target.value)}
           />,
+          true,
         )}
         <div className="md:col-span-2">
           {field(
@@ -311,6 +331,52 @@ function CropForm({
           true,
         )}
         {field(
+          'crop-planting-cost',
+          'Costo de siembra (COP)',
+          <>
+            <NumberInput
+              id="crop-planting-cost"
+              className={INPUT_MOBILE}
+              placeholder="0"
+              value={d.planting_cost}
+              onValueChange={(v) => set('planting_cost', v)}
+            />
+            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
+          </>,
+          true,
+        )}
+        {field(
+          'crop-maintenance-cost',
+          'Costo de ciclo o mantenimiento (COP)',
+          <>
+            <NumberInput
+              id="crop-maintenance-cost"
+              className={INPUT_MOBILE}
+              placeholder="0"
+              value={d.maintenance_cost}
+              onValueChange={(v) => set('maintenance_cost', v)}
+            />
+            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
+          </>,
+          true,
+        )}
+        {initial && facilities.length > 0 && (
+          <div className="md:col-span-2">
+            {field(
+              'crop-sede',
+              'Sede',
+              <CustomSelect
+                id="crop-sede"
+                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
+                options={facilityOptions}
+                onChange={(v) =>
+                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
+                }
+              />,
+            )}
+          </div>
+        )}
+        {field(
           'crop-status',
           'Estado',
           <CustomSelect
@@ -321,21 +387,7 @@ function CropForm({
           />,
           true,
         )}
-        {initial &&
-          facilities.length > 0 &&
-          field(
-            'crop-sede',
-            'Sede',
-            <CustomSelect
-              id="crop-sede"
-              value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-              options={facilityOptions}
-              onChange={(v) =>
-                set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-              }
-            />,
-          )}
-        <div className="flex flex-col gap-1.5 md:col-span-2">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="crop-nota" optional className="mb-0 max-md:text-sm">
             Notas
           </Label>
@@ -1009,9 +1061,13 @@ function CultivosContent() {
                     filterOpts={STATUS_OPTIONS}
                     filterValue={colFilters['status'] ?? null}
                   />
-                  <th className={TH_STATIC}>Sede</th>
-                  <th className={TH_STATIC}>Notas</th>
-                  {hasActions && <th className={cn(TH_STATIC, 'text-right')}>Acciones</th>}
+                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
+                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
+                  {hasActions && (
+                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
+                      Acciones
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -1139,11 +1195,9 @@ function CultivosContent() {
           {modal.kind === 'import' && (
             <CsvImportModal
               title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: Codigo, Tipo, Hectareas, Siembra · opcional: Variedad, Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
+              subtitle="Columnas requeridas: Codigo, Tipo, Variedad, Hectareas, Siembra · opcional: Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
               headers={CSV_HEADERS}
               specs={CROP_CSV_SPECS}
-              template={CSV_TEMPLATE}
-              templateFilename="plantilla_cultivos.csv"
               errorsFilename="cultivos-errores"
               parse={(text) =>
                 parseCropsCsv(text, {

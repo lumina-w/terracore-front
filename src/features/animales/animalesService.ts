@@ -6,7 +6,7 @@ import {
   queueImportedRows,
 } from '@/lib/offlineImport'
 import { offlineMutation } from '@/lib/offlineMutation'
-import type { BackendAnimal, Animal } from './types'
+import type { BackendAnimal, Animal, ExitReason } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
@@ -64,6 +64,10 @@ export function fromBackend(b: BackendAnimal): Animal {
     ubicacion: b.location,
     facility: b.facility ?? null,
     purchase_price: b.purchase_price != null ? Number(b.purchase_price) : null,
+    acquired_at: b.acquired_at ?? null,
+    exit_reason: b.exit_reason ?? null,
+    sale_value: b.sale_value != null ? Number(b.sale_value) : null,
+    exited_at: b.exited_at ?? null,
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
@@ -86,8 +90,37 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     // rows the CSV left blank).
     facility: a.facility !== undefined ? a.facility : undefined,
     purchase_price: a.purchase_price ?? null,
+    // An empty date is left out, never sent as null/'': the backend refuses to clear
+    // a field that has a value, and a create without it is blocked by the form.
+    acquired_at: a.acquired_at ? a.acquired_at : undefined,
     note: a.note ?? '',
   }
+}
+
+export interface ExitInput {
+  reason: ExitReason
+  /** Only a sale can have a value; anything else is sent as 0. */
+  saleValue: number
+  exitedAt: string
+}
+
+/**
+ * The three exit fields travel together (PATCH /animals/{id}/ or the outbox
+ * update). A death also marks the animal fallecido, so the list reflects it at
+ * once and offline.
+ */
+export function exitPayload(e: ExitInput): Record<string, unknown> {
+  return {
+    exit_reason: e.reason,
+    sale_value: e.reason === 'venta' ? e.saleValue : 0,
+    exited_at: e.exitedAt,
+    ...(e.reason === 'muerte' ? { health_status: 'fallecido' } : {}),
+  }
+}
+
+/** `exit_reason: null` reverts the exit and clears the three fields. */
+export function revertExitPayload(): Record<string, unknown> {
+  return { exit_reason: null, sale_value: null, exited_at: null }
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {

@@ -1,4 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import { insumoImportSpecs } from './importSpecs'
+import {
+  QTY_DECIMALS,
+  fmtQty,
+  parseQuantityText,
+  quantityFromClean,
+  roundQty,
+} from '@/lib/quantity'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
@@ -646,6 +656,7 @@ function ThSortable({
   return (
     <th
       className={cn(
+        colMinWidth(label, { numeric, kind: filterKind }),
         'bg-background border-b border-border',
         numeric ? 'text-right' : 'text-left',
         className,
@@ -1022,6 +1033,7 @@ function InsumoForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="100"
+              decimals={QTY_DECIMALS}
               value={d.cantidad}
               onValueChange={(nv) => !initial && set('cantidad', nv)}
               readOnly={!!initial}
@@ -1043,6 +1055,7 @@ function InsumoForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="20"
+              decimals={QTY_DECIMALS}
               value={d.minimo}
               onValueChange={(nv) => set('minimo', nv)}
             />
@@ -1100,8 +1113,8 @@ function InsumoForm({
             onSave({
               ...d,
               categoria: d.categoria as Insumo['categoria'],
-              cantidad: Number(d.cantidad) || 0,
-              minimo: Number(d.minimo) || 0,
+              cantidad: quantityFromClean(d.cantidad) ?? 0,
+              minimo: quantityFromClean(d.minimo) ?? 0,
               unit_cost: d.unit_cost === '' ? null : Number(d.unit_cost),
               nota: d.nota || null,
             })
@@ -1133,8 +1146,8 @@ function StockAdjustForm({
   const [cant, setCant] = useState('')
   const [nota, setNota] = useState('')
   const reason = StockReason.AJUSTE_MANUAL
-  const n = Number(cant) || 0
-  const newCantidad = tipo === 'entrada' ? row.cantidad + n : row.cantidad - n
+  const n = quantityFromClean(cant) ?? 0
+  const newCantidad = roundQty(tipo === 'entrada' ? row.cantidad + n : row.cantidad - n)
   const valid = n > 0 && newCantidad >= 0
 
   return (
@@ -1147,7 +1160,7 @@ function StockAdjustForm({
           <>
             Stock actual:{' '}
             <strong>
-              {row.cantidad} {row.unidad}
+              {fmtQty(row.cantidad)} {row.unidad}
             </strong>{' '}
             · Mínimo: {row.minimo} {row.unidad}
           </>
@@ -1174,6 +1187,7 @@ function StockAdjustForm({
             <NumberInput
               className={MOBILE_FIELD}
               placeholder="0"
+              decimals={QTY_DECIMALS}
               value={cant}
               onValueChange={(nv) => setCant(nv)}
             />
@@ -1182,7 +1196,7 @@ function StockAdjustForm({
             <Input
               className={MOBILE_FIELD}
               disabled
-              value={newCantidad < 0 ? '—' : `${newCantidad} ${row.unidad}`}
+              value={newCantidad < 0 ? '—' : `${fmtQty(newCantidad)} ${row.unidad}`}
             />
           </InputGroup>
           <InputGroup label="Motivo">
@@ -1254,7 +1268,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
           <>
             {row.nombre} · Stock actual:{' '}
             <strong>
-              {row.cantidad} {row.unidad}
+              {fmtQty(row.cantidad)} {row.unidad}
             </strong>
           </>
         }
@@ -1306,7 +1320,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
                         )}
                       >
                         {isEntrada ? '+' : '-'}
-                        {m.cantidad} {row.unidad}
+                        {fmtQty(m.cantidad)} {row.unidad}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {m.cantidadAnterior} → {m.cantidadNueva} {row.unidad}
@@ -1352,6 +1366,8 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
 }
 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
+const INSUMO_SPECS = insumoImportSpecs(CATEGORIAS)
+
 function ImportCSVModal({
   existingIds,
   facilities,
@@ -1372,7 +1388,6 @@ function ImportCSVModal({
   } | null>(null)
   const [drag, setDrag] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [specsOpen, setSpecsOpen] = useState(false)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   const handleImport = async () => {
@@ -1450,8 +1465,8 @@ function ImportCSVModal({
           id,
           nombre,
           categoria: categoria as Insumo['categoria'],
-          cantidad: cCant >= 0 ? Number(String(r[cCant] || '').replace(/[^\d.-]/g, '')) || 0 : 0,
-          minimo: cMin >= 0 ? Number(String(r[cMin] || '').replace(/[^\d.-]/g, '')) || 0 : 0,
+          cantidad: cCant >= 0 ? (parseQuantityText(r[cCant]) ?? 0) : 0,
+          minimo: cMin >= 0 ? (parseQuantityText(r[cMin]) ?? 0) : 0,
           unidad: cUni >= 0 ? (r[cUni] || 'unidad').trim() : 'unidad',
           proveedor: cProv >= 0 ? (r[cProv] || '').trim() : '',
           ultimaCompra: cFecha >= 0 ? (r[cFecha] || '').trim() : '',
@@ -1471,6 +1486,10 @@ function ImportCSVModal({
         if (!categoria) rowErrors.push('Columna Categoria: vacío — requerido')
         if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
         if (!rawMin) rowErrors.push('Columna Minimo: vacío — requerido')
+        if (rawCant && parseQuantityText(rawCant) === null)
+          rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
+        if (rawMin && parseQuantityText(rawMin) === null)
+          rowErrors.push(`Columna Minimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
         if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
         if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío — requerido')
         if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío — requerido')
@@ -1529,156 +1548,7 @@ function ImportCSVModal({
         onClose={onCancel}
       />
       <div className="px-6 pt-4 pb-0 shrink-0">
-        <button
-          type="button"
-          onClick={() => setSpecsOpen((v) => !v)}
-          className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent transition-colors duration-[120ms] hover:text-accent-hover"
-        >
-          <span
-            className={cn(
-              'transition-transform duration-200 inline-block',
-              specsOpen && 'rotate-90',
-            )}
-          >
-            ▶
-          </span>
-          Ver especificaciones de columnas
-        </button>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            specsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div className="mb-1 mt-2 overflow-hidden overflow-x-auto rounded-xl border border-border text-xs">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-background text-muted-foreground">
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Columna <span className="font-bold text-accent">*</span> oblig.
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Tipo</th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Descripción · Ejemplo
-                    </th>
-                    <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">
-                      Regla / Restricción
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    {
-                      col: 'ID',
-                      kind: 'exact' as const,
-                      desc: 'Identificador único del insumo',
-                      ex: 'INS-001',
-                      note: 'Formato exacto: INS-NNN (3 dígitos) · Dejar en blanco = sistema genera · Único e irrepetible en el sistema',
-                    },
-                    {
-                      col: 'Nombre',
-                      kind: 'free' as const,
-                      desc: 'Nombre del insumo',
-                      ex: 'Concentrado 18%',
-                      note: null,
-                    },
-                    {
-                      col: 'Categoria',
-                      kind: 'exact' as const,
-                      desc: 'Categoría del insumo',
-                      ex: 'Forraje',
-                      note: `Exactamente uno de: ${CATEGORIAS.join(', ')}`,
-                    },
-                    {
-                      col: 'Cantidad',
-                      kind: 'exact' as const,
-                      desc: 'Cantidad disponible en inventario',
-                      ex: '1500',
-                      note: 'Solo números — punto para decimales',
-                    },
-                    {
-                      col: 'Minimo',
-                      kind: 'exact' as const,
-                      desc: 'Cantidad mínima de alerta',
-                      ex: '500',
-                      note: 'Solo números — punto para decimales',
-                    },
-                    {
-                      col: 'Unidad',
-                      kind: 'free' as const,
-                      desc: 'Unidad de medida',
-                      ex: 'kg',
-                      note: null,
-                    },
-                    {
-                      col: 'Proveedor',
-                      kind: 'free' as const,
-                      desc: 'Nombre del proveedor',
-                      ex: 'Solla',
-                      note: null,
-                    },
-                    {
-                      col: 'UltimaCompra',
-                      kind: 'exact' as const,
-                      desc: 'Fecha de última compra',
-                      ex: '2025-01-15',
-                      note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato. No fechas futuras.',
-                    },
-                    {
-                      col: 'CostoUnitario',
-                      kind: 'exact' as const,
-                      desc: 'Costo unitario del insumo (COP)',
-                      ex: '15000',
-                      note: 'Solo números — punto para decimales, sin símbolos',
-                    },
-                    {
-                      col: 'Nota',
-                      kind: 'free' as const,
-                      desc: 'Observaciones sobre el insumo',
-                      ex: 'Proveedor confiable',
-                      note: null,
-                    },
-                    {
-                      col: 'Sede',
-                      kind: 'free' as const,
-                      desc: 'Sede a la que pertenece el insumo',
-                      ex: 'Bodega principal',
-                      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
-                    },
-                  ].map(({ col, kind, desc, ex, note }, i) => (
-                    <tr
-                      key={col}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        i % 2 === 0 ? 'bg-white' : 'bg-background',
-                      )}
-                    >
-                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                        {col}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <Badge tone={kind === 'free' ? 'info' : 'warning'} dot={false}>
-                          {kind === 'free' ? 'texto libre' : 'formato específico'}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {note ? (
-                          <span className="font-medium text-warning-foreground">{note}</span>
-                        ) : (
-                          <span className="italic text-muted-foreground">Sin restricciones</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ImportSpecTable specs={INSUMO_SPECS} />
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">
         {stage === 'drop' && (
@@ -1788,7 +1658,7 @@ function ImportCSVModal({
                       <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
                       <td className="px-2.5 py-1.5">{r.nombre}</td>
                       <td className="px-2.5 py-1.5">{r.categoria}</td>
-                      <td className="px-2.5 py-1.5">{r.cantidad}</td>
+                      <td className="px-2.5 py-1.5">{fmtQty(r.cantidad)}</td>
                       <td className="px-2.5 py-1.5">{r.minimo}</td>
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{r.proveedor}</td>
@@ -2151,10 +2021,20 @@ function MovimientosTab() {
                       filterValue={colFilters['cantidad'] ?? null}
                       numeric
                     />
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Anterior'),
+                      )}
+                    >
                       Anterior
                     </th>
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Nuevo'),
+                      )}
+                    >
                       Nuevo
                     </th>
                     <ThSortable
@@ -2180,10 +2060,20 @@ function MovimientosTab() {
                       filterKind="daterange"
                       filterValue={colFilters['fecha'] ?? null}
                     />
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Nota'),
+                      )}
+                    >
                       Nota
                     </th>
-                    <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-center text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                    <th
+                      className={cn(
+                        'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-center text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                        colMinWidth('Acciones'),
+                      )}
+                    >
                       Acciones
                     </th>
                   </tr>
@@ -2268,7 +2158,7 @@ function MovimientosTab() {
                   Se creará{' '}
                   <strong>{confirmInvert.tipo === 'entrada' ? 'salida' : 'entrada'}</strong> de{' '}
                   <strong>
-                    {confirmInvert.cantidad} {confirmInvert.supplyUnit}
+                    {fmtQty(confirmInvert.cantidad)} {confirmInvert.supplyUnit}
                   </strong>{' '}
                   para <strong>{confirmInvert.supplyName}</strong>.
                 </p>
@@ -2875,7 +2765,7 @@ function InsumosContent() {
                             STOCK_TONE[r._stock].text,
                           )}
                         >
-                          {r.cantidad} {r.unidad}
+                          {fmtQty(r.cantidad)} {r.unidad}
                         </span>
                       </div>
                       <div className="mt-2.5 flex items-center gap-2.5">
@@ -3043,11 +2933,21 @@ function InsumosContent() {
                           numeric
                           className="hidden xl:table-cell"
                         />
-                        <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                        <th
+                          className={cn(
+                            'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                            colMinWidth('Notas'),
+                          )}
+                        >
                           Notas
                         </th>
                         {hasActions && (
-                          <th className="whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                          <th
+                            className={cn(
+                              'whitespace-nowrap border-b border-border bg-background px-4 py-3.5 text-right text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground',
+                              colMinWidth('Acciones'),
+                            )}
+                          >
                             Acciones
                           </th>
                         )}
@@ -3093,7 +2993,7 @@ function InsumosContent() {
                           </td>
                           <td className="px-4 py-3.5 text-right tabular-nums">
                             <span className={cn('font-semibold', STOCK_TONE[r._stock].text)}>
-                              {r.cantidad}
+                              {fmtQty(r.cantidad)}
                             </span>{' '}
                             <span className="text-xs text-muted-foreground">{r.unidad}</span>
                           </td>
@@ -3352,7 +3252,7 @@ function InsumosContent() {
                         await refetch()
                         setModal(null)
                         showToast(
-                          `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${cantidad} ${unidad} en ${nombre}`,
+                          `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${fmtQty(cantidad)} ${unidad} en ${nombre}`,
                         )
                       } catch (e) {
                         showToast(

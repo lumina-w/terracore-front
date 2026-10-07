@@ -9,8 +9,10 @@ export type BackendVaccineRecord = {
   result: 'exitoso' | 'reaccion' | 'pendiente'
   dose: string | null
   unit: string
-  is_expired: boolean
-  is_due_soon: boolean
+  is_expired?: boolean
+  is_due_soon?: boolean
+  /** The next dose (`expires_at`) was already given. Absent on older backends. */
+  next_dose_applied?: boolean
   treatment_cost?: string | null
   supply_used?: string | null
   quantity_used?: string | null
@@ -48,6 +50,9 @@ export type VacunaRecord = {
   treatment_cost?: number | null
   supply_used?: string | null
   quantity_used?: number | null
+  /** The next dose (`proxima`) was already applied. Default false. */
+  proximaAplicada: boolean
+  /** Derived from `proxima` + `proximaAplicada` with the local date (see doseStatus.ts). */
   is_expired: boolean
   is_due_soon: boolean
 }

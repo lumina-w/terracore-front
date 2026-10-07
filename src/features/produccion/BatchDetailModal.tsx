@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
@@ -119,7 +120,7 @@ export function BatchDetailModal({
         <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4.5">
           <div className="grid grid-cols-2 gap-2.5">
             <DataTile label="Cantidad" icon="package">
-              <span className="text-lg font-bold tabular-nums">{batch.cantidad}</span>{' '}
+              <span className="text-lg font-bold tabular-nums">{fmtQty(batch.cantidad)}</span>{' '}
               <span className="text-sm font-normal text-muted-foreground">{batch.unidad}</span>
             </DataTile>
             <DataTile label="Horas de trabajo" icon="clock">
@@ -197,7 +198,7 @@ export function BatchDetailModal({
                     </span>
                     <span className="flex-1 text-sm font-semibold text-foreground">{s.name}</span>
                     <span className="text-sm font-bold text-warning-foreground tabular-nums">
-                      {s.quantity} {s.unit}
+                      {fmtQty(s.quantity)} {s.unit}
                     </span>
                   </div>
                 ))}

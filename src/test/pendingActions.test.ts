@@ -431,6 +431,23 @@ describe('processPendingActions', () => {
     })
   })
 
+  it('a resend whose email failed (400 invitation_email_failed) is a refusal with the server message, not a retry', async () => {
+    const id = await addAction({
+      url: '/api/v1/auth/users/u-1/reset-password/',
+      label: 'Reenviar acceso',
+    })
+    const detail = 'No pudimos enviar el correo. Intenta de nuevo en unos minutos.'
+    send.mockResolvedValueOnce(
+      json({ detail, code: 'invitation_email_failed', invitation_sent: false }, 400),
+    )
+
+    const result = await processPendingActions(send)
+
+    expect(result).toMatchObject({ sent: 0, rejected: 1, remaining: 0 })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(await fake.sync_rejections.get(`action:${id}`)).toMatchObject({ message: detail })
+  })
+
   it('keeps everything queued when the session cannot be renewed', async () => {
     await addAction()
     send.mockResolvedValue(json({ detail: 'x' }, 401))

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { useFinanceSummary } from '@/hooks/useFinance'
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { LossesTab } from './LossesTab'
-import { LoteCostsTab } from './LoteCostsTab'
+import { ProfitabilityTab } from './ProfitabilityTab'
 import { PurchasesTab } from './PurchasesTab'
 import { StatementsTab } from './StatementsTab'
 import { SummaryTab } from './SummaryTab'
@@ -125,7 +125,7 @@ export function FinancePage() {
 
         {activeTab === 'resumen' && <SummaryTab summary={summary} />}
         {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
-        {activeTab === 'rentabilidad' && <LoteCostsTab />}
+        {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
         {activeTab === 'proveedores' && <SuppliersTab />}
         {activeTab === 'compras' && <PurchasesTab />}
         {activeTab === 'perdidas' && <LossesTab />}
