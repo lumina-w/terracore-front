@@ -26,6 +26,7 @@ export function DocumentField({
   className,
   numberId,
   describedBy,
+  sideBySide,
 }: {
   type: DocumentType | ''
   number: string
@@ -37,9 +38,16 @@ export function DocumentField({
   className?: string
   numberId?: string
   describedBy?: string
+  /** Type and number in two columns from `md` up (stacked below it). */
+  sideBySide?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      className={cn(
+        'gap-2',
+        sideBySide ? 'grid grid-cols-1 md:grid-cols-2 md:gap-x-4' : 'flex flex-col',
+      )}
+    >
       <CustomSelect
         value={documentTypeLabel(type)}
         options={TYPE_LABELS}

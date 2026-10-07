@@ -407,10 +407,11 @@ export function ProfileModal({
                     </>
                   )}
                 </Field>
-                <Field label="Documento de identidad">
+                <Field label="Documento de identidad" className="md:col-span-2">
                   {(id) => (
                     <>
                       <DocumentField
+                        sideBySide
                         numberId={id}
                         className={fldCls}
                         type={profile.documento_tipo}
