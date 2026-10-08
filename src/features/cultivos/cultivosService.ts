@@ -56,6 +56,8 @@ export function cropFromRow(row: Record<string, unknown>): Crop {
     variety: String(row.variety ?? ''),
     area_hectares: row.area_hectares == null ? '0' : String(row.area_hectares),
     planting_date: String(row.planting_date ?? ''),
+    planting_cost: row.planting_cost == null ? null : String(row.planting_cost),
+    maintenance_cost: row.maintenance_cost == null ? null : String(row.maintenance_cost),
     status: (row.status ?? 'activo') as Crop['status'],
     facility: (row.facility as string | null | undefined) ?? null,
     note: String(row.note ?? ''),
@@ -72,7 +74,15 @@ export function cropFromRow(row: Record<string, unknown>): Crop {
 
 /** The fields the server accepts for a crop (what `POST/PATCH /crops/` and `/sync/` read). */
 export function cropToPayload(draft: CropDraft): Record<string, unknown> {
+  // An empty cost is left out: the backend rejects an explicit null/'' on a field
+  // that already has a value, and a create without it is refused by the form.
+  const costs: Record<string, unknown> = {}
+  if (draft.planting_cost != null && draft.planting_cost !== '')
+    costs.planting_cost = draft.planting_cost
+  if (draft.maintenance_cost != null && draft.maintenance_cost !== '')
+    costs.maintenance_cost = draft.maintenance_cost
   return {
+    ...costs,
     code: draft.code,
     type: draft.type,
     variety: draft.variety,

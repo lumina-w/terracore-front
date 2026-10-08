@@ -43,6 +43,8 @@ export interface BackendStockMovement {
   user_id?: number | string | null
   user_name: string | null
   user_full_name?: string | null
+  /** Read-only. An entrada carries the supply's unit cost at that moment; null on older rows. */
+  unit_cost?: string | null
   created_at: string
 }
 
@@ -58,6 +60,8 @@ export interface StockMovement {
   userEmail: string | null
   userName: string | null
   userFullName: string | null
+  /** Unit cost the entrada carried (read-only). Null when the movement has none. */
+  unitCost: number | null
   createdAt: string
 }
 

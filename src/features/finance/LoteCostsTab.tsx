@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
@@ -28,8 +29,9 @@ export function LoteCostsTab() {
           rate and no link between a vaccine and a batch yet. Every cost figure
           on this table is therefore supplies only, and it has to say so. */}
         <CardNote>
-          El costo total, el margen y el sobrecosto se calculan solo con los insumos del lote. La
-          mano de obra y la salud animal están en desarrollo y todavía no se suman.
+          El costo total suma los insumos del lote y su costo extra; con él se calculan el margen y
+          el sobrecosto. La mano de obra y la salud animal están en desarrollo y todavía no se
+          suman.
         </CardNote>
         <CalcExplainer
           items={explainAll(
@@ -45,13 +47,20 @@ export function LoteCostsTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Lote</th>
-                  <th className={thCls}>Producto</th>
-                  <th className={cn(thCls, 'text-right')}>Ingreso</th>
-                  <th className={cn(thCls, 'text-right')}>Costo insumos</th>
-                  <th className={cn(thCls, 'text-right')}>Costo total (solo insumos)</th>
-                  <th className={cn(thCls, 'text-right')}>Margen</th>
-                  <th className={cn(thCls, 'text-right')}>Margen %</th>
+                  <th className={cn(thCls, colMinWidth('Lote'))}>Lote</th>
+                  <th className={cn(thCls, colMinWidth('Producto'))}>Producto</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Ingreso'))}>Ingreso</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Costo insumos'))}>
+                    Costo insumos
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Otros costos'))}>
+                    Otros costos
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Costo total'))}>
+                    Costo total
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Margen'))}>Margen</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">
@@ -61,7 +70,7 @@ export function LoteCostsTab() {
                       <div className="flex items-center gap-2">
                         {c.batchCode}
                         {c.isOverBudget && (
-                          <span title="El costo de insumos del lote supera su ingreso.">
+                          <span title="El costo total del lote supera su ingreso.">
                             <Badge tone="error" dot={false}>
                               <Icon name="alert-triangle" size={11} />
                               Sobrecosto
@@ -74,6 +83,9 @@ export function LoteCostsTab() {
                     <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(c.revenue)}</td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtMoney(c.suppliesCost)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {fmtMoney(c.otherCost)}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtMoney(c.totalCost)}

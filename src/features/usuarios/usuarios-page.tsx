@@ -1,4 +1,7 @@
+import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
+import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -95,32 +98,6 @@ function fmtDate(iso: string) {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-')
   return y && m && d ? `${d}/${m}/${y}` : '—'
-}
-
-function fmtDateTime(iso: string, now: Date): { abs: string; rel: string } | null {
-  if (!iso) return null
-  const dt = new Date(iso)
-  if (isNaN(dt.getTime())) return null
-  const diffMs = now.getTime() - dt.getTime()
-  const diffMin = Math.floor(diffMs / 60000)
-  const diffH = diffMs / 3600000
-  const day = String(dt.getDate()).padStart(2, '0')
-  const mo = String(dt.getMonth() + 1).padStart(2, '0')
-  const yr = dt.getFullYear()
-  const hh = String(dt.getHours()).padStart(2, '0')
-  const mm = String(dt.getMinutes()).padStart(2, '0')
-  const abs = `${day}/${mo}/${yr} · ${hh}:${mm}`
-  const rel =
-    diffMin < 1
-      ? 'ahora mismo'
-      : diffMin < 60
-        ? `hace ${diffMin} min`
-        : diffH < 24
-          ? `hace ${Math.floor(diffH)} h`
-          : diffH < 720
-            ? `hace ${Math.floor(diffH / 24)} d`
-            : 'hace meses'
-  return { abs, rel }
 }
 
 function nextUsrId(existingIds: string[]) {
@@ -475,13 +452,35 @@ function UsuarioForm({
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
   // A phone or document saved before the dial code and the type existed is not rechecked until
   // it is edited, so opening an old profile does not block the other fields.
-  const phoneMsg = d.telefono !== (initial?.telefono ?? '') ? phoneError(d.telefono) : null
+  // Phone, job title and document are required, but an old user saved without
+  // them stays editable until someone fills them (lib/requiredFields.ts).
+  const phoneMissing = isMissing(d.telefono, initial?.telefono, !!initial)
+  const positionMissing = isMissing(d.position, initial?.position, !!initial)
+  const docMissing = isMissing(d.documento, initial?.documento, !!initial)
+  const phoneMsg =
+    d.telefono !== (initial?.telefono ?? '')
+      ? isBlank(d.telefono)
+        ? REQUIRED_MSG
+        : phoneError(d.telefono)
+      : null
   const docChanged =
     d.documento !== (initial?.documento ?? '') ||
     (d.documentoTipo ?? '') !== (initial?.documentoTipo ?? '')
-  const docMsg = docChanged ? documentError(d.documentoTipo, d.documento) : null
+  const docMsg = docChanged
+    ? isBlank(d.documento)
+      ? REQUIRED_MSG
+      : documentError(d.documentoTipo, d.documento)
+    : null
   const valid =
-    d.id.trim() && d.nombre.trim().length >= 2 && emailOk && d.rol && !phoneMsg && !docMsg
+    d.id.trim() &&
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    d.rol &&
+    !phoneMsg &&
+    !docMsg &&
+    !phoneMissing &&
+    !positionMissing &&
+    !docMissing
   const isDirty =
     !initial ||
     d.nombre !== initial.nombre ||
@@ -493,7 +492,7 @@ function UsuarioForm({
     d.documento !== initial.documento ||
     (d.documentoTipo ?? '') !== (initial.documentoTipo ?? '')
 
-  const ua = d.ultimoAcceso ? fmtDateTime(d.ultimoAcceso, now) : null
+  const ua = formatLastAccess(d.ultimoAcceso, now)
 
   return (
     <ModalFrame
@@ -542,7 +541,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
@@ -552,7 +556,7 @@ function UsuarioForm({
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
         </div>
 
-        <InputGroup label="Cargo en la finca">
+        <InputGroup label="Cargo en la finca" required>
           <Input
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente General"
@@ -561,7 +565,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Documento de identidad</span>
+          <span className="text-sm font-semibold text-foreground">
+            Documento de identidad
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <DocumentField
             type={d.documentoTipo ?? ''}
             number={d.documento}
@@ -627,7 +636,12 @@ function UsuarioForm({
           />
         </InputGroup>
         <InputGroup label="Último acceso">
-          <Input className={mobileField} disabled value={ua ? ua.abs : '—'} readOnly />
+          <Input
+            className={mobileField}
+            disabled
+            value={ua ? `${ua.abs} (${ua.rel})` : noAccessText(d.ultimoAccesoVisible !== false)}
+            readOnly
+          />
         </InputGroup>
       </div>
       {REQUIRED_NOTE}
@@ -644,10 +658,13 @@ function InviteForm({
 }: {
   existingIds: string[]
   onCancel: () => void
-  onSave: (u: Usuario) => void
+  /** Rejects with the message to show when the invitation was not created: the form stays open. */
+  onSave: (u: Usuario) => void | Promise<void>
   noColaborador?: boolean
 }) {
   const autoId = useMemo(() => nextUsrId(existingIds), [existingIds])
+  const [busy, setBusy] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [d, setD] = useState({
     nombre: '',
     rol: 'Operario' as Rol,
@@ -658,8 +675,14 @@ function InviteForm({
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((p) => ({ ...p, [k]: v }))
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)
-  const phoneMsg = phoneError(d.telefono)
-  const valid = d.nombre.trim().length >= 2 && emailOk && !phoneMsg
+  const phoneMsg = isBlank(d.telefono) ? null : phoneError(d.telefono)
+  // Every field but the notes is required; the invitation has no notes.
+  const valid =
+    d.nombre.trim().length >= 2 &&
+    emailOk &&
+    !phoneMsg &&
+    !isBlank(d.telefono) &&
+    !isBlank(d.position)
 
   return (
     <ModalFrame
@@ -675,27 +698,35 @@ function InviteForm({
           <Button
             variant="primary"
             iconLeft={<Icon name="send" size={15} />}
-            disabled={!valid}
-            onClick={() =>
-              valid &&
-              onSave({
-                _uuid: '',
-                id: autoId,
-                nombre: d.nombre,
-                rol: d.rol,
-                correo: d.correo,
-                telefono: d.telefono,
-                position: d.position,
-                activo: true,
-                ultimoAcceso: '',
-                ingreso: d.ingreso,
-                farm_name: '',
-                nit: '',
-                documento: '',
-                company_direction: '',
-                avatar: null,
-              })
-            }
+            disabled={!valid || busy}
+            onClick={async () => {
+              if (!valid || busy) return
+              setBusy(true)
+              setSubmitError(null)
+              try {
+                await onSave({
+                  _uuid: '',
+                  id: autoId,
+                  nombre: d.nombre,
+                  rol: d.rol,
+                  correo: d.correo,
+                  telefono: d.telefono,
+                  position: d.position,
+                  activo: true,
+                  ultimoAcceso: '',
+                  ingreso: d.ingreso,
+                  farm_name: '',
+                  nit: '',
+                  documento: '',
+                  company_direction: '',
+                  avatar: null,
+                })
+              } catch (e) {
+                setSubmitError(e instanceof Error ? e.message : String(e))
+              } finally {
+                setBusy(false)
+              }
+            }}
           >
             Enviar invitación
           </Button>
@@ -727,7 +758,12 @@ function InviteForm({
           />
         </InputGroup>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">Teléfono</span>
+          <span className="text-sm font-semibold text-foreground">
+            Teléfono
+            <span aria-hidden="true" className="ml-0.5 text-accent">
+              *
+            </span>
+          </span>
           <PhoneInput
             value={d.telefono}
             onChange={(v) => set('telefono', v)}
@@ -739,7 +775,7 @@ function InviteForm({
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
-        <InputGroup label="Cargo en la finca">
+        <InputGroup label="Cargo en la finca" required>
           <Input
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente"
@@ -769,6 +805,11 @@ function InviteForm({
           <Input className={mobileField} disabled value="—" readOnly />
         </InputGroup>
       </div>
+      {submitError && (
+        <p role="alert" className="mt-3.5 text-sm font-medium text-destructive-900">
+          {submitError}
+        </p>
+      )}
       {REQUIRED_NOTE}
     </ModalFrame>
   )
@@ -1236,7 +1277,13 @@ function ThSortable({
         filterValue != null &&
         ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
   return (
-    <th className={cn('bg-background border-b border-border text-left', className)}>
+    <th
+      className={cn(
+        'bg-background border-b border-border text-left',
+        colMinWidth(label, { kind: filterKind }),
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
         <button
           onClick={() => onSort(col)}
@@ -1485,24 +1532,24 @@ function UsuariosContent() {
         if (rf.to) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.to)
       } else if (col === 'ultimoAcceso') {
         const rf = val as DateRangeFilter
-        if (rf.from) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !r.ultimoAcceso || r.ultimoAcceso <= rf.to)
+        // A user with no access has no date to compare, so a range leaves them out.
+        if (rf.from)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) >= rf.from)
+        if (rf.to) rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) <= rf.to)
       }
     })
     if (sortKey) {
       rows = [...rows].sort((a, b) => {
-        const av =
+        const sortVal = (u: Usuario) =>
           sortKey === 'activo'
-            ? a.activo
+            ? u.activo
               ? 1
               : 0
-            : String(a[sortKey as keyof Usuario] ?? '').toLowerCase()
-        const bv =
-          sortKey === 'activo'
-            ? b.activo
-              ? 1
-              : 0
-            : String(b[sortKey as keyof Usuario] ?? '').toLowerCase()
+            : sortKey === 'ultimoAcceso'
+              ? accessTime(u.ultimoAcceso)
+              : String(u[sortKey as keyof Usuario] ?? '').toLowerCase()
+        const av = sortVal(a)
+        const bv = sortVal(b)
         if (av < bv) return sortDir === 'asc' ? -1 : 1
         if (av > bv) return sortDir === 'asc' ? 1 : -1
         return 0
@@ -1767,7 +1814,7 @@ function UsuariosContent() {
             </div>
           )}
           {filtered.map((r) => {
-            const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
+            const ua = formatLastAccess(r.ultimoAcceso, now)
             return (
               <div
                 key={r._uuid}
@@ -1799,11 +1846,16 @@ function UsuariosContent() {
                   <span className="font-medium text-foreground">{r.correo}</span>
                   {r.telefono && <span className="ml-2 text-muted-foreground">{r.telefono}</span>}
                 </div>
-                {ua && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Último acceso: {ua.abs} <span className="opacity-60">({ua.rel})</span>
-                  </div>
-                )}
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Último acceso:{' '}
+                  {ua ? (
+                    <>
+                      {ua.abs} <span className="opacity-60">({ua.rel})</span>
+                    </>
+                  ) : (
+                    noAccessText(r.ultimoAccesoVisible !== false)
+                  )}
+                </div>
               </div>
             )
           })}
@@ -1893,7 +1945,12 @@ function UsuariosContent() {
                     filterValue={colFilters['ultimoAcceso'] ?? null}
                     className="hidden lg:table-cell"
                   />
-                  <th className="border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase">
+                  <th
+                    className={cn(
+                      'border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase',
+                      colMinWidth('Acciones'),
+                    )}
+                  >
                     Acciones
                   </th>
                 </tr>
@@ -1922,7 +1979,7 @@ function UsuariosContent() {
                   </tr>
                 )}
                 {filtered.map((r) => {
-                  const ua = r.ultimoAcceso ? fmtDateTime(r.ultimoAcceso, now) : null
+                  const ua = formatLastAccess(r.ultimoAcceso, now)
                   return (
                     <tr
                       key={r._uuid}
@@ -1971,7 +2028,9 @@ function UsuariosContent() {
                             <p className="m-0 text-xs text-muted-foreground">{ua.rel}</p>
                           </>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Nunca</span>
+                          <span className="text-xs text-muted-foreground">
+                            {noAccessText(r.ultimoAccesoVisible !== false)}
+                          </span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
@@ -2032,7 +2091,10 @@ function UsuariosContent() {
                 window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
                 return
               }
-              showToast(e instanceof Error ? e.message : String(e), 'error')
+              // Anything else (the invitation email could not be sent and the
+              // backend created nobody, a 5xx): the form stays open with the
+              // message so the user can retry. The form shows what we throw.
+              throw e
             }
           }}
         />

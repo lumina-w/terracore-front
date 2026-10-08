@@ -1,4 +1,7 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { QTY_DECIMALS } from '@/lib/quantity'
+import { isMissing, requiredMessage } from '@/lib/requiredFields'
+import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
@@ -147,6 +150,19 @@ function PurchaseForm({
       setError('La fecha de la compra es obligatoria.')
       return
     }
+    if (isMissing(draft.invoiceNumber, initial.invoiceNumber, !isNew)) {
+      setError(requiredMessage('Número de factura'))
+      return
+    }
+    // The description is required unless the item is linked to a supply (which names it).
+    if (
+      draft.items.some(
+        (i, n) => !i.supply && isMissing(i.description, initial.items[n]?.description, !isNew),
+      )
+    ) {
+      setError(requiredMessage('Descripción del ítem'))
+      return
+    }
     if (draft.items.some((i) => i.quantity <= 0 || i.unitCost < 0)) {
       setError('Cada ítem necesita una cantidad mayor a cero y un costo unitario válido.')
       return
@@ -191,7 +207,7 @@ function PurchaseForm({
             onChange={(e) => set('date', e.target.value)}
           />
         </Field>
-        <Field id="purchase-invoice" label="Número de factura" optional>
+        <Field id="purchase-invoice" label="Número de factura" required>
           <input
             id="purchase-invoice"
             className={inputCls}
@@ -233,7 +249,7 @@ function PurchaseForm({
           {draft.items.map((item, index) => (
             <div key={index} className="border border-border rounded-lg p-3 flex flex-col gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field id={`item-desc-${index}`} label="Descripción" optional>
+                <Field id={`item-desc-${index}`} label="Descripción" required={!item.supply}>
                   <input
                     id={`item-desc-${index}`}
                     className={inputCls}
@@ -256,6 +272,7 @@ function PurchaseForm({
                     bare
                     id={`item-qty-${index}`}
                     className={inputCls}
+                    decimals={QTY_DECIMALS}
                     value={item.quantity || null}
                     onValueChange={(n) => setItem(index, { quantity: n ?? 0 })}
                   />
@@ -380,13 +397,13 @@ export function PurchasesTab() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className={thCls}>Fecha</th>
-                  <th className={thCls}>Proveedor</th>
-                  <th className={thCls}>Factura</th>
-                  <th className={cn(thCls, 'text-right')}>Ítems</th>
-                  <th className={cn(thCls, 'text-right')}>Total</th>
-                  <th className={thCls}>Estado</th>
-                  <th className={cn(thCls, 'text-right')} />
+                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
+                  <th className={cn(thCls, colMinWidth('Proveedor'))}>Proveedor</th>
+                  <th className={cn(thCls, colMinWidth('Factura'))}>Factura</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Ítems'))}>Ítems</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Total'))}>Total</th>
+                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-muted">

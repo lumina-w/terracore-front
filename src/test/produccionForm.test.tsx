@@ -226,6 +226,9 @@ describe('creating a batch', () => {
     pick('Seleccionar insumo…', 'Concentrado')
     await userEvent.type(screen.getByLabelText('Cantidad de Concentrado'), '1,5')
     await userEvent.type(screen.getByLabelText(/^Precio de venta por unidad/), '3200')
+    // Cost is required, and 0 is a value.
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(/^Costo de producción/), '0')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(create).toHaveBeenCalled())
@@ -233,7 +236,7 @@ describe('creating a batch', () => {
       cantidad: 180.5,
       horas: 4.5,
       responsable: 'u-ana',
-      costo: null,
+      costo: 0,
       sale_price: 3200,
       suppliesUsed: [{ name: 'Concentrado', quantity: 1.5, unit: 'kg', supply_id: 's-a' }],
     })
@@ -255,5 +258,30 @@ describe('creating a batch', () => {
     )
     expect(screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' })).toHaveValue('1.500')
     expect(screen.queryByText(/máximo 2 decimales/)).not.toBeInTheDocument()
+  })
+})
+
+describe('quantity decimals', () => {
+  it('takes up to three decimals in the batch quantity and rejects a fourth', async () => {
+    mockRole(true)
+    renderPage()
+    fireEvent.click(screen.getByText('Nuevo lote'))
+    const cantidad = screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' })
+    await userEvent.type(cantidad, '0,1259')
+    expect(cantidad).toHaveValue('0,125')
+    expect(screen.queryByText(/máximo 3 decimales/)).not.toBeInTheDocument()
+  })
+})
+
+describe('import modal', () => {
+  it('keeps the column table and offers neither a sample file nor its download', async () => {
+    mockRole(true)
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: /Importar CSV/ })[0])
+    expect(await screen.findByText('Importar lotes desde CSV o Excel')).toBeInTheDocument()
+    expect(screen.getByText(/Columnas requeridas: Fecha/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 })

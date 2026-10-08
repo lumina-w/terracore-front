@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
+import { isNextDoseDueWithin } from '@/features/salud-animal/doseStatus'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
@@ -427,22 +428,31 @@ export function DashboardPage() {
       }
     }
     const today = todayInBogota()
-    const horizon = new Date(`${today}T00:00:00Z`)
-    horizon.setUTCDate(horizon.getUTCDate() + 30)
-    const limit = horizon.toISOString().slice(0, 10)
     const animalFacility = new Map(snapshot.animals.map((a) => [a.id, a.facility ?? null]))
     return {
       metrics: dashboardMetrics(snapshot, facilityId, today) as DashboardMetrics,
-      animals: scopedToFacility(snapshot.animals, facilityId) as unknown as Animal[],
+      // Animals given de baja are out of the herd on screen.
+      animals: scopedToFacility(
+        snapshot.animals.filter((a) => a.exit_reason == null),
+        facilityId,
+      ) as unknown as Animal[],
       supplies: scopedToFacility(snapshot.supplies, facilityId) as unknown as Supply[],
       // A vaccine has no facility of its own: it follows its animal.
       vaccines: snapshot.vaccines
         .filter((v) => facilityId === null || animalFacility.get(v.animal) === facilityId)
         .map((v) => {
-          const expires = String(v.expires_at ?? '').slice(0, 10)
+          // Next-dose rules (features/salud-animal/doseStatus.ts): only the date of
+          // the next dose and whether it was applied, not the first dose's result.
           return {
             ...v,
-            is_due_soon: v.result !== 'exitoso' && expires >= today && expires <= limit,
+            is_due_soon: isNextDoseDueWithin(
+              {
+                proxima: String(v.expires_at ?? ''),
+                proximaAplicada: v.next_dose_applied === true,
+              },
+              30,
+              today,
+            ),
           }
         }) as unknown as VaccineRecord[],
       batches: scopedToFacility(snapshot.batches, facilityId) as unknown as ProductionBatch[],
@@ -550,6 +560,7 @@ export function DashboardPage() {
   const donutData = buildDonutData(animals)
   const vacunas = vaccines
     .filter((v) => v.is_due_soon)
+    .sort((a, b) => String(a.expires_at).localeCompare(String(b.expires_at)))
     .slice(0, 6)
     .map((v) => ({
       vacuna: v.vaccine_name,

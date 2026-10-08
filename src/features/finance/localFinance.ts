@@ -3,14 +3,22 @@ import { withFacility } from '@/features/facilities/facilitiesService'
 import { STALE_HEADER, readCachedList } from '@/lib/apiCache'
 import { ApiError, throwApiError } from '@/lib/apiError'
 import {
+  cropProfitability,
   currentStatement,
   financeSummary,
   loteCosts,
   planToLevel,
+  rangeStatement,
   readSnapshot,
 } from '@/lib/localMetrics'
 import { readStatusCache } from '@/lib/statusCache'
-import type { BackendLoteCost, BackendStatement, FinancePlanLevel, FinanceSummary } from './types'
+import type {
+  BackendLoteCost,
+  BackendStatement,
+  CropProfitabilityResponse,
+  FinancePlanLevel,
+  FinanceSummary,
+} from './types'
 
 /**
  * Where a figure on screen comes from:
@@ -90,6 +98,59 @@ export async function loadLoteCosts(
   if (!res.ok) await throwApiError(res)
   if (!isStale(res)) return { rows: await allPages<BackendLoteCost>(res), source: 'server' }
   return { rows: loteCosts(await readSnapshot(), facilityId), source: 'local' }
+}
+
+/**
+ * `GET /finance/crop-profitability/` (every plan, `?facility=`). Without a
+ * connection it is computed here from the crops, batches and supplies on this
+ * device, with the same rules (`cropProfitability` in `lib/localMetrics.ts`).
+ */
+export async function loadCropProfitability(
+  facilityId: string | null,
+): Promise<{ data: CropProfitabilityResponse; source: FinanceSource }> {
+  const url = withFacility('/api/v1/finance/crop-profitability/', facilityId)
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return { data: cropProfitability(await readSnapshot(), facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res))
+    return { data: (await res.json()) as CropProfitabilityResponse, source: 'server' }
+  return { data: cropProfitability(await readSnapshot(), facilityId), source: 'local' }
+}
+
+/**
+ * `GET /finance/statements/range/?start=&end=`: the statement of any range up to
+ * 366 days ending today. Consolidated: it never takes a facility (the endpoint
+ * answers 400). Without a connection it is computed from Dexie with the same
+ * rules (`rangeStatement`), exact for the flows and approximate for Semilla's
+ * supply expense and the equity.
+ */
+export async function loadRangeStatement(
+  start: string,
+  end: string,
+): Promise<{ row: BackendStatement; source: FinanceSource }> {
+  const url = `/api/v1/finance/statements/range/?start=${start}&end=${end}`
+  const local = async (level: FinancePlanLevel | null) => {
+    if (!level) throw new TypeError('Failed to fetch')
+    return {
+      row: rangeStatement(await readSnapshot(), level, start, end),
+      source: 'local' as const,
+    }
+  }
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return local(knownLevel())
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res)) return { row: (await res.json()) as BackendStatement, source: 'server' }
+  return local(knownLevel())
 }
 
 export async function loadStatements(): Promise<{

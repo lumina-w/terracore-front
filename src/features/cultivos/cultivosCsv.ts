@@ -1,6 +1,8 @@
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
+import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
@@ -19,85 +21,104 @@ export const CSV_HEADERS = [
   'Variedad',
   'Hectareas',
   'Siembra',
+  'CostoSiembra',
+  'CostoMantenimiento',
   'Estado',
   'Notas',
 ] as const
 
-export const CSV_REQUIRED_HEADERS = ['Codigo', 'Tipo', 'Hectareas', 'Siembra'] as const
+export const CSV_REQUIRED_HEADERS = [
+  'Codigo',
+  'Tipo',
+  'Variedad',
+  'Hectareas',
+  'Siembra',
+  'CostoSiembra',
+  'CostoMantenimiento',
+] as const
 
 export const CSV_TEMPLATE =
   [...CSV_HEADERS, 'Sede'].join(',') +
-  '\nPLA-001,Plátano,Hartón,2.50,2026-01-15,Activo,Lote de la ladera norte,' +
-  '\nCAC-001,Cacao,CCN-51,1.75,2025-11-02,Activo,,'
+  '\nPLA-001,Plátano,Hartón,2.50,2026-01-15,450000,120000,Activo,Lote de la ladera norte,' +
+  '\nCAC-001,Cacao,CCN-51,1.75,2025-11-02,0,0,Activo,,'
 
-export const CROP_CSV_SPECS: {
-  col: string
-  required: boolean
-  kind: 'free' | 'exact'
-  desc: string
-  ex: string
-  note: string | null
-}[] = [
+export const CROP_CSV_SPECS: ImportColumnSpec[] = [
   {
     col: 'Codigo',
-    required: true,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Codigo'),
+    type: 'text',
     desc: 'Código único del lote',
     ex: 'PLA-001',
     note: 'Máximo 50 caracteres. Único por empresa: no puede repetirse en el archivo ni existir ya en el sistema',
   },
   {
     col: 'Tipo',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Tipo'),
+    type: 'option',
     desc: 'Tipo de cultivo',
     ex: CROP_TYPE_LABEL.platano,
     note: `Exactamente uno de: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')} (se aceptan sin tilde)`,
   },
   {
     col: 'Variedad',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Variedad'),
+    type: 'text',
     desc: 'Variedad sembrada',
     ex: 'Hartón',
     note: 'Máximo 100 caracteres',
   },
   {
     col: 'Hectareas',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Hectareas'),
+    type: 'number',
     desc: 'Superficie sembrada en hectáreas',
     ex: '2.50',
     note: 'Número mayor a 0, punto para decimales (hasta 2), sin unidades ni texto',
   },
   {
     col: 'Siembra',
-    required: true,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Siembra'),
+    type: 'date',
     desc: 'Fecha de siembra',
     ex: '2026-01-15',
     note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato. No puede ser futura',
   },
   {
+    col: 'CostoSiembra',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('CostoSiembra'),
+    type: 'number',
+    desc: 'Costo de la siembra en COP',
+    ex: '450000',
+    note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
+  },
+  {
+    col: 'CostoMantenimiento',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('CostoMantenimiento'),
+    type: 'number',
+    desc: 'Costo del ciclo o mantenimiento en COP',
+    ex: '120000',
+    note: 'Número mayor o igual a 0, hasta 2 decimales. Escribe 0 si no tuvo costo',
+  },
+  {
     col: 'Estado',
-    required: false,
-    kind: 'exact',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Estado'),
+    type: 'option',
     desc: 'Estado del cultivo',
     ex: CROP_STATUS_LABEL.activo,
     note: `Uno de: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}. Vacío = Activo`,
   },
   {
     col: 'Notas',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Notas'),
+    type: 'text',
     desc: 'Observaciones del lote',
     ex: 'Lote de la ladera norte',
     note: 'Máximo 2000 caracteres',
   },
   {
     col: 'Sede',
-    required: false,
-    kind: 'free',
+    required: (CSV_REQUIRED_HEADERS as readonly string[]).includes('Sede'),
+    type: 'text',
     desc: 'Sede a la que pertenece el cultivo',
     ex: 'Finca La Esperanza',
     note: 'Opcional: nombre exacto de una sede existente; vacía usa la sede activa',
@@ -116,6 +137,8 @@ const HEADER_ALIASES: Record<string, string[]> = {
   variety: ['variedad', 'variety'],
   area: ['hectareas', 'areahectares', 'area'],
   date: ['siembra', 'fechasiembra', 'plantingdate'],
+  plantingCost: ['costosiembra', 'plantingcost'],
+  maintenanceCost: ['costomantenimiento', 'costociclo', 'maintenancecost'],
   status: ['estado', 'status'],
   note: ['notas', 'nota', 'note'],
   facility: ['sede', 'facility'],
@@ -160,6 +183,8 @@ export function parseCropsCsv(
     variety: col('variety'),
     area: col('area'),
     date: col('date'),
+    plantingCost: col('plantingCost'),
+    maintenanceCost: col('maintenanceCost'),
     status: col('status'),
     note: col('note'),
     facility: col('facility'),
@@ -168,8 +193,11 @@ export function parseCropsCsv(
   const errors: string[] = []
   if (idx.code < 0) errors.push("Falta columna 'Codigo'.")
   if (idx.type < 0) errors.push("Falta columna 'Tipo'.")
+  if (idx.variety < 0) errors.push("Falta columna 'Variedad'.")
   if (idx.area < 0) errors.push("Falta columna 'Hectareas'.")
   if (idx.date < 0) errors.push("Falta columna 'Siembra'.")
+  if (idx.plantingCost < 0) errors.push("Falta columna 'CostoSiembra'.")
+  if (idx.maintenanceCost < 0) errors.push("Falta columna 'CostoMantenimiento'.")
   if (errors.length > 0) return { rows: [], errors }
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -183,6 +211,8 @@ export function parseCropsCsv(
     const variety = cell(r, idx.variety)
     const area = cell(r, idx.area)
     const date = cell(r, idx.date)
+    const rawPlantingCost = cell(r, idx.plantingCost)
+    const rawMaintenanceCost = cell(r, idx.maintenanceCost)
     const rawStatus = cell(r, idx.status)
     const note = cell(r, idx.note)
     const sede = cell(r, idx.facility)
@@ -202,7 +232,8 @@ export function parseCropsCsv(
       problems.push(
         `Columna Tipo: "${rawType}" no reconocido, esperado: ${CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]).join(', ')}`,
       )
-    if (variety.length > 100) problems.push('Columna Variedad: máximo 100 caracteres')
+    if (!variety) problems.push('Columna Variedad: vacío (requerido)')
+    else if (variety.length > 100) problems.push('Columna Variedad: máximo 100 caracteres')
     if (!area) problems.push('Columna Hectareas: vacío (requerido)')
     else if (!/^\d+(\.\d{1,2})?$/.test(area) || !(Number(area) > 0))
       problems.push(
@@ -212,6 +243,22 @@ export function parseCropsCsv(
     if (!date) problems.push('Columna Siembra: vacío (requerido)')
     else if (!isRealDate(date)) problems.push(`Columna Siembra: "${date}" debe ser YYYY-MM-DD`)
     else if (date > today) problems.push('Columna Siembra: no puede ser una fecha futura')
+    const moneyProblem = (col: string, raw: string): number | null => {
+      if (!raw) {
+        problems.push(`Columna ${col}: vacío (requerido). Escribe 0 si no tuvo costo`)
+        return null
+      }
+      const n = parseDecimalInput(raw)
+      if (n === null || n < 0 || n > DECIMAL_LIMITS.money) {
+        problems.push(
+          `Columna ${col}: "${raw}" debe ser un número mayor o igual a 0, con hasta 2 decimales`,
+        )
+        return null
+      }
+      return n
+    }
+    const plantingCost = moneyProblem('CostoSiembra', rawPlantingCost)
+    const maintenanceCost = moneyProblem('CostoMantenimiento', rawMaintenanceCost)
     if (rawStatus && !isCropStatus(status))
       problems.push(
         `Columna Estado: "${rawStatus}" no reconocido, esperado: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}`,
@@ -232,6 +279,8 @@ export function parseCropsCsv(
         variety,
         area,
         date,
+        rawPlantingCost,
+        rawMaintenanceCost,
         isCropStatus(status) ? CROP_STATUS_LABEL[status] : rawStatus,
         note,
       ],
@@ -242,6 +291,8 @@ export function parseCropsCsv(
             variety,
             area_hectares: area,
             planting_date: date,
+            planting_cost: String(plantingCost),
+            maintenance_cost: String(maintenanceCost),
             status: status as CropDraft['status'],
             facility,
             note,
@@ -264,6 +315,8 @@ export function cropsToCsv(rows: Crop[]): string {
         r.variety,
         r.area_hectares,
         r.planting_date,
+        r.planting_cost ?? '',
+        r.maintenance_cost ?? '',
         CROP_STATUS_LABEL[r.status],
         r.note,
       ]

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -119,7 +120,7 @@ function StockBox({
         <span>{tone.label}</span>
       </div>
       <span className="text-[28px] font-bold leading-none tabular-nums max-md:text-[26px]">
-        {cantidad} <span className="text-md font-medium">{unidad}</span>
+        {fmtQty(cantidad)} <span className="text-md font-medium">{unidad}</span>
       </span>
       <div className="h-2 overflow-hidden rounded-pill bg-white/70" aria-hidden>
         <div className={cn('h-full rounded-pill', tone.bar)} style={{ width: `${pct}%` }} />
@@ -252,7 +253,7 @@ export function SupplyDetailModal({
                 label="Cantidad"
                 value={
                   <span>
-                    {supply.cantidad}{' '}
+                    {fmtQty(supply.cantidad)}{' '}
                     <span className="text-muted-foreground font-normal">{supply.unidad}</span>
                   </span>
                 }
@@ -329,11 +330,11 @@ export function SupplyDetailModal({
                           className="mt-0.5 shrink-0"
                         >
                           {m.tipo === 'entrada' ? '+' : '−'}
-                          {m.cantidad}
+                          {fmtQty(m.cantidad)}
                         </Badge>
                         <div className="min-w-0">
                           <p className="text-xs text-muted-foreground tabular-nums">
-                            {m.cantidadAnterior} → {m.cantidadNueva}{' '}
+                            {fmtQty(m.cantidadAnterior)} → {fmtQty(m.cantidadNueva)}{' '}
                             <span className="text-muted-foreground/60">{supply.unidad}</span>
                           </p>
                           {m.reason && STOCK_REASON_LABELS[m.reason] && (

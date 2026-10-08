@@ -10,6 +10,7 @@
  *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
 import type { ReactNode } from 'react'
+import { fmtQty } from '@/lib/quantity'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -222,14 +223,16 @@ export function MovimientosTable({
                   <TipoBadge tipo={m.tipo} />
                 </td>
                 {/* Cantidad */}
-                <td className="px-4 py-3 text-right font-semibold tabular-nums">{m.cantidad}</td>
+                <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                  {fmtQty(m.cantidad)}
+                </td>
                 {/* Anterior */}
                 <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                  {m.cantidadAnterior}
+                  {fmtQty(m.cantidadAnterior)}
                 </td>
                 {/* Nuevo */}
                 <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
-                  {m.cantidadNueva}
+                  {fmtQty(m.cantidadNueva)}
                 </td>
                 {/* Motivo */}
                 <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
@@ -312,7 +315,7 @@ export function MovimientosMobileCards({
                 className="shrink-0"
               >
                 {m.tipo === 'entrada' ? '+' : '−'}
-                {m.cantidad}
+                {fmtQty(m.cantidad)}
               </Badge>
               <span className="truncate text-md font-semibold text-foreground">{m.supplyName}</span>
             </div>
@@ -325,7 +328,7 @@ export function MovimientosMobileCards({
           <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
             <span className="font-mono text-muted-foreground/70">{m.supplyCode}</span>
             <span>
-              {m.cantidadAnterior} → {m.cantidadNueva}
+              {fmtQty(m.cantidadAnterior)} → {fmtQty(m.cantidadNueva)}
             </span>
             {(m.userFullName ?? m.userName) && <span>· {m.userFullName ?? m.userName}</span>}
             {m.reason && STOCK_REASON_LABELS[m.reason.trim()] && (

@@ -38,6 +38,12 @@ export function useUsuarios() {
   useDataSynced(() => {
     void fetchData()
   })
+  // A name or phone saved in the profile modal also changes this list.
+  useEffect(() => {
+    const reload = () => void fetchData()
+    window.addEventListener('tc:profile-updated', reload)
+    return () => window.removeEventListener('tc:profile-updated', reload)
+  }, [fetchData])
 
   const invite = async (u: Usuario) => {
     const result = await inviteUsuario(u)

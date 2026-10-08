@@ -79,7 +79,7 @@ describe('CalcExplainer', () => {
     await user.click(btn)
     expect(btn).toHaveAttribute('aria-expanded', 'true')
     expect(panel).not.toHaveAttribute('inert')
-    expect(screen.getByText(/precio de venta de cada lote/)).toBeInTheDocument()
+    expect(screen.getByText(/valor de venta de los animales dados de baja/)).toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(btn).toHaveAttribute('aria-expanded', 'false')
   })

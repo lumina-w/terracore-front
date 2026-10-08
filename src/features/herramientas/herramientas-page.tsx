@@ -1,4 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import { toolImportSpecs } from './importSpecs'
+import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
+import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
@@ -60,7 +64,15 @@ type ModalState =
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
-const CSV_HEADERS = ['ID', 'Nombre', 'Condicion', 'UltimoMantenimiento', 'Notas']
+const CSV_HEADERS = [
+  'ID',
+  'Nombre',
+  'Condicion',
+  'UltimoMantenimiento',
+  'CostoCompra',
+  'CostoMantenimiento',
+  'Notas',
+]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -78,7 +90,17 @@ function toCSV(rows: Herramienta[]) {
   const head = CSV_HEADERS.join(',')
   const body = rows
     .map((r) =>
-      [r.id, r.nombre, r.condicion, r.ultimoMantenimiento, r.notas].map(csvEscape).join(','),
+      [
+        r.id,
+        r.nombre,
+        r.condicion,
+        r.ultimoMantenimiento,
+        r.purchase_cost ?? '',
+        r.maintenance_cost ?? '',
+        r.notas,
+      ]
+        .map(csvEscape)
+        .join(','),
     )
     .join('\n')
   return head + '\n' + body
@@ -320,7 +342,13 @@ function ThSortable({
         ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
 
   return (
-    <th className={cn('border-b border-border bg-background text-left', className)}>
+    <th
+      className={cn(
+        'border-b border-border bg-background text-left',
+        colMinWidth(label, { kind: filterKind }),
+        className,
+      )}
+    >
       <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
         <button
           onClick={() => onSort(col)}
@@ -369,6 +397,8 @@ function ThSortable({
 }
 
 // ── ImportCSVModal ─────────────────────────────────────────────────────────
+const TOOL_SPECS = toolImportSpecs(CONDICIONES)
+
 function ImportCSVModal({
   existingIds,
   facilities,
@@ -435,6 +465,8 @@ function ImportCSVModal({
       const cNom = idx('nombre')
       const cCond = idx('condicion')
       const cMant = idx('ultimomantenimiento')
+      const cCompra = idx('costocompra')
+      const cCostoMant = idx('costomantenimiento')
       const cNot = idx('notas')
       const cSede = idx('sede')
       const errors: string[] = []
@@ -442,6 +474,8 @@ function ImportCSVModal({
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
       if (cCond < 0) errors.push("Falta columna 'Condicion'.")
       if (cMant < 0) errors.push("Falta columna 'UltimoMantenimiento'.")
+      if (cCompra < 0) errors.push("Falta columna 'CostoCompra'.")
+      if (cCostoMant < 0) errors.push("Falta columna 'CostoMantenimiento'.")
       const seen = new Set(existingIds)
       const valid: Herramienta[] = []
       const invalid: Array<Herramienta & { _error: string; _line: number }> = []
@@ -451,6 +485,10 @@ function ImportCSVModal({
         const rawCond = cCond >= 0 ? (r[cCond] || '').trim() : ''
         const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
         const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
+        const rawCompra = cCompra >= 0 ? (r[cCompra] || '').trim() : ''
+        const rawCostoMant = cCostoMant >= 0 ? (r[cCostoMant] || '').trim() : ''
+        const purchaseCost = parseDecimalInput(rawCompra)
+        const maintenanceCost = parseDecimalInput(rawCostoMant)
         const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
         const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const h: Herramienta = {
@@ -459,6 +497,8 @@ function ImportCSVModal({
           nombre,
           condicion,
           ultimoMantenimiento,
+          purchase_cost: purchaseCost,
+          maintenance_cost: maintenanceCost,
           notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
           // Left undefined when the CSV has no "Sede" column or the cell is
           // blank: the caller fills it with the active facility, same as a
@@ -475,6 +515,15 @@ function ImportCSVModal({
             `Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`,
           )
         if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
+        const costProblem = (col: string, raw: string, n: number | null) => {
+          if (!raw) rowErrors.push(`Columna ${col}: vacío — requerido. Escribe 0 si no tuvo costo`)
+          else if (n === null || n < 0 || n > DECIMAL_LIMITS.money)
+            rowErrors.push(
+              `Columna ${col}: "${raw}" debe ser un número mayor o igual a 0, con hasta 2 decimales`,
+            )
+        }
+        costProblem('CostoCompra', rawCompra, purchaseCost)
+        costProblem('CostoMantenimiento', rawCostoMant, maintenanceCost)
         if (sedeRaw && facilityId === null)
           rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
         if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
@@ -489,7 +538,9 @@ function ImportCSVModal({
   }
 
   const template =
-    CSV_HEADERS.join(',') + ',Sede' + '\nHER-016,Tractor New Holland,Bueno,2026-04-01,,'
+    CSV_HEADERS.join(',') +
+    ',Sede' +
+    '\nHER-016,Tractor New Holland,Bueno,2026-04-01,85000000,350000,,'
 
   return (
     <ModalFrame
@@ -497,8 +548,9 @@ function ImportCSVModal({
       title="Importar herramientas desde CSV o Excel"
       subtitle={
         <>
-          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento · opcional: Notas, Sede
-          (nombre exacto de una sede existente; si se deja vacía se usa la sede activa).{' '}
+          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento, CostoCompra,
+          CostoMantenimiento (0 si no tuvo costo) · opcional: Notas, Sede (nombre exacto de una sede
+          existente; si se deja vacía se usa la sede activa).{' '}
           <TextAction
             icon={<Icon name="download" size={14} />}
             onClick={() => triggerDownload('plantilla_herramientas.csv', template)}
@@ -529,6 +581,7 @@ function ImportCSVModal({
         </>
       }
     >
+      <ImportSpecTable specs={TOOL_SPECS} className="mb-1" />
       {stage === 'drop' && (
         <div
           onClick={() => fileRef.current?.click()}
@@ -622,6 +675,8 @@ function ImportCSVModal({
                     <td className="px-2.5 py-1.5">{r.nombre}</td>
                     <td className="px-2.5 py-1.5">{r.condicion}</td>
                     <td className="px-2.5 py-1.5">{r.ultimoMantenimiento}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_cost ?? '—'}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums">{r.maintenance_cost ?? '—'}</td>
                     <td className="px-2.5 py-1.5">{r.notas}</td>
                   </tr>
                 ))}
@@ -1275,6 +1330,7 @@ function HerramientasContent() {
                   />
                   <th
                     className={cn(
+                      colMinWidth('Notas'),
                       'hidden border-b border-border bg-background px-5 py-2.5 text-left lg:table-cell',
                       TH_TEXT,
                     )}

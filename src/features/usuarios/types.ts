@@ -20,6 +20,8 @@ export type BackendUser = {
   date_joined?: string
   last_login?: string | null
   must_change_password?: boolean
+  /** False for an account created with Google that never set a password; absent on an older backend. */
+  has_usable_password?: boolean
   /** Set by the offline queue on a user whose invitation or edit has not been sent. */
   _pending?: boolean
 }
@@ -67,6 +69,8 @@ export type Usuario = {
   avatar: string | null
   activo: boolean
   ultimoAcceso: string
+  /** False when the API sent no `last_login` at all (reduced directory of non-admins). */
+  ultimoAccesoVisible?: boolean
   ingreso: string
   /** True while a change of this user waits in the queue of deferred actions. */
   pending?: boolean

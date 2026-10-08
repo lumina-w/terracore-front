@@ -210,7 +210,7 @@ describe('CSV export', () => {
 })
 
 describe('CSV import', () => {
-  const HEADER = 'Fecha,Producto,Cantidad,Unidad,Insumos,Responsable,Horas,Notas'
+  const HEADER = 'Fecha,Producto,Cantidad,Unidad,Insumos,Responsable,Horas,Costo,PrecioVenta,Notas'
 
   function parse(...lines: string[]) {
     return parseImportRows(parseCSV([HEADER, ...lines].join('\n')), USERS)
@@ -218,16 +218,16 @@ describe('CSV import', () => {
 
   it('resolves the responsible by email or name to the UUID the backend takes', () => {
     const out = parse(
-      '2026-05-01,Leche,180,L,,ana@finca.co,4,',
-      '2026-05-01,Leche,180,L,,luis gomez,4,',
-      '2026-05-01,Leche,180,L,,Ana Perez - Ordeñadora,4,',
+      '2026-05-01,Leche,180,L,,ana@finca.co,4,0,0,',
+      '2026-05-01,Leche,180,L,,luis gomez,4,0,0,',
+      '2026-05-01,Leche,180,L,,Ana Perez - Ordeñadora,4,0,0,',
     )
     expect(out.invalid).toEqual([])
     expect(out.valid.map((r) => r.responsable)).toEqual(['u-ana', 'u-luis', 'u-ana'])
   })
 
   it('leaves an empty responsible empty, and flags one that matches nobody', () => {
-    const out = parse('2026-05-01,Leche,180,L,,,4,', '2026-05-01,Leche,180,L,,Pedro,4,')
+    const out = parse('2026-05-01,Leche,180,L,,,4,0,0,', '2026-05-01,Leche,180,L,,Pedro,4,0,0,')
     expect(out.valid).toHaveLength(1)
     expect(out.valid[0].responsable).toBe('')
     expect(out.invalid).toHaveLength(1)
@@ -236,24 +236,24 @@ describe('CSV import', () => {
   })
 
   it('maps product labels that are not exact instead of dropping them into otro', () => {
-    const out = parse('2026-05-01,HUEVO,30,unidades,,,1,', '2026-05-01,Café,10,kg,,,1,')
+    const out = parse('2026-05-01,HUEVO,30,unidades,,,1,0,0,', '2026-05-01,Café,10,kg,,,1,0,0,')
     expect(out.valid.map((r) => productTypeFromLabel(r.producto))).toEqual(['huevo', 'cafe'])
   })
 
   it('refuses an unknown product with a row error', () => {
-    const out = parse('2026-05-01,Yogur,30,L,,,1,')
+    const out = parse('2026-05-01,Yogur,30,L,,,1,0,0,')
     expect(out.valid).toEqual([])
     expect(out.invalid[0]._error).toContain('Producto "Yogur" no reconocido')
   })
 
   it('reads decimal commas in quantity and hours', () => {
-    const out = parse('2026-05-01,Leche,"180,5",L,,,"4,5",')
+    const out = parse('2026-05-01,Leche,"180,5",L,,,"4,5",0,0,')
     expect(out.valid[0].cantidad).toBe(180.5)
     expect(out.valid[0].horas).toBe(4.5)
   })
 
   it('connects the Insumos column as descriptive lines, without supply_id', () => {
-    const out = parse('2026-05-01,Leche,180,L,"Concentrado 44 kg; Sal mineralizada 1,5 kg",,4,')
+    const out = parse('2026-05-01,Leche,180,L,"Concentrado 44 kg; Sal mineralizada 1,5 kg",,4,0,0,')
     expect(out.valid[0].suppliesUsed).toEqual([
       { name: 'Concentrado', quantity: 44, unit: 'kg' },
       { name: 'Sal mineralizada', quantity: 1.5, unit: 'kg' },
@@ -278,7 +278,9 @@ describe('CSV import', () => {
 
   it('only asks for the columns the backend needs', () => {
     const out = parseImportRows(
-      parseCSV('Fecha,Producto,Cantidad,Unidad,Horas\n2026-05-01,Leche,1,L,1'),
+      parseCSV(
+        'Fecha,Producto,Cantidad,Unidad,Horas,Costo,PrecioVenta\n2026-05-01,Leche,1,L,1,0,0',
+      ),
       USERS,
     )
     expect(out.errors).toEqual([])
@@ -288,6 +290,8 @@ describe('CSV import', () => {
       "Falta la columna 'Cantidad'.",
       "Falta la columna 'Unidad'.",
       "Falta la columna 'Horas'.",
+      "Falta la columna 'Costo'.",
+      "Falta la columna 'PrecioVenta'.",
     ])
   })
 
@@ -303,28 +307,51 @@ describe('CSV import', () => {
     }
 
     it('resolves the facility name case-insensitively to its id', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,finca NORTE')
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,finca NORTE')
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBe('f-norte')
     })
 
     it('leaves facility undefined so the caller stamps the active one, when the cell is blank', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,')
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,')
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBeUndefined()
     })
 
     it('leaves facility undefined when there is no Sede column at all', () => {
-      const out = parse('2026-05-01,Leche,180,L,,,4,')
+      const out = parse('2026-05-01,Leche,180,L,,,4,0,0,')
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBeUndefined()
     })
 
     it('reports a row error when the Sede cell matches no facility', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,,Sede inexistente')
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,Sede inexistente')
       expect(out.valid).toEqual([])
       expect(out.invalid[0]._error).toContain('Sede "Sede inexistente"')
     })
+  })
+
+  it('requires Costo and PrecioVenta per row, accepts 0, and reads decimal commas', () => {
+    const out = parse(
+      '2026-05-01,Leche,180,L,,,4,0,0,',
+      '2026-05-01,Leche,180,L,,,4,"1500,5","3200,25",',
+      '2026-05-01,Leche,180,L,,,4,,3200,',
+      '2026-05-01,Leche,180,L,,,4,10,-1,',
+    )
+    expect(out.valid.map((r) => [r.costo, r.sale_price])).toEqual([
+      [0, 0],
+      [1500.5, 3200.25],
+    ])
+    expect(out.invalid[0]._error).toContain('Costo vacío')
+    expect(out.invalid[1]._error).toContain('PrecioVenta "-1"')
+  })
+
+  it('exports Costo and PrecioVenta so the file imports back', () => {
+    const csv = rowsToCSV([{ ...LOTE, costo: 1500, sale_price: 3.25 }], () => null)
+    expect(csv.split('\n')[0]).toContain('Horas,Costo,PrecioVenta,Notas')
+    const out = parseImportRows(parseCSV(csv), USERS)
+    expect(out.invalid).toEqual([])
+    expect(out.valid[0]).toMatchObject({ costo: 1500, sale_price: 3.25 })
   })
 
   it('parses the supplies cell and rejects a line without quantity', () => {

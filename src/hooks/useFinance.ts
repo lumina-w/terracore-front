@@ -19,7 +19,9 @@ import {
   supplierToBackend,
 } from '@/features/finance/financeService'
 import {
+  loadCropProfitability,
   loadLoteCosts,
+  loadRangeStatement,
   loadStatements,
   loadSummary,
   type FinanceSource,
@@ -28,6 +30,7 @@ import type {
   BackendLossRecord,
   BackendPurchase,
   BackendSupplier,
+  CropProfitabilityResponse,
   FinanceSummary,
   LossDraft,
   LossRecord,
@@ -38,7 +41,14 @@ import type {
   Supplier,
   SupplierDraft,
 } from '@/features/finance/types'
-import { currentStatement, financeSummary, loteCosts, readSnapshot } from '@/lib/localMetrics'
+import {
+  cropProfitability,
+  currentStatement,
+  rangeStatement,
+  financeSummary,
+  loteCosts,
+  readSnapshot,
+} from '@/lib/localMetrics'
 import type { LocalSnapshot } from '@/lib/localMetrics'
 import { knownLevel } from '@/features/finance/localFinance'
 import { useDataSynced } from './useDataSynced'
@@ -153,6 +163,54 @@ export function useFinanceStatements() {
   return { statements: data ?? [], source, ...rest }
 }
 
+/**
+ * The statement of a date range (Histórico's Semana, 3 meses, 6 meses and Rango).
+ * `null` start/end loads nothing. Online the server computes it; offline it is
+ * recomputed from Dexie every time a row changes.
+ */
+export function useRangeStatement(start: string | null, end: string | null) {
+  const offline = useOfflineSnapshot()
+  const [fieldErrors, setFieldErrors] = useState<{ start?: string; end?: string } | null>(null)
+  const load = useCallback(async () => {
+    setFieldErrors(null)
+    if (!start || !end) return { data: null as Statement | null, source: 'server' as FinanceSource }
+    try {
+      const r = await loadRangeStatement(start, end)
+      return { data: statementFromBackend(r.row) as Statement | null, source: r.source }
+    } catch (e) {
+      // 400 with `errors.start` / `errors.end`: shown under the date pickers.
+      if (e instanceof ApiError && e.status === 400) setFieldErrors(rangeFieldErrors(e.body))
+      throw e
+    }
+  }, [start, end])
+  const { data, source, ...rest } = useComputed<Statement | null>(load)
+  const level = knownLevel(data?.planLevel)
+  if (offline && level && start && end) {
+    return {
+      statement: statementFromBackend(
+        rangeStatement(offline, level, start, end),
+      ) as Statement | null,
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+      errorStatus: null,
+      fieldErrors: null,
+    }
+  }
+  return { statement: data, source, ...rest, fieldErrors }
+}
+
+/** `errors.start` / `errors.end` of a 400 from `statements/range/`, the first message of each. */
+export function rangeFieldErrors(body: unknown): { start?: string; end?: string } | null {
+  const errors = (body as { errors?: Record<string, unknown> } | null)?.errors
+  if (!errors || typeof errors !== 'object') return null
+  const first = (v: unknown) =>
+    (Array.isArray(v) ? v : [v]).find((m): m is string => typeof m === 'string')
+  const out = { start: first(errors.start), end: first(errors.end) }
+  return out.start || out.end ? out : null
+}
+
 export function useLoteCosts() {
   const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
@@ -171,6 +229,26 @@ export function useLoteCosts() {
     }
   }
   return { loteCosts: data ?? [], source, ...rest }
+}
+
+export function useCropProfitability() {
+  const { facilityId } = useActiveFacility()
+  const offline = useOfflineSnapshot()
+  const load = useCallback(async () => {
+    const r = await loadCropProfitability(facilityId)
+    return { data: r.data, source: r.source }
+  }, [facilityId])
+  const { data, source, ...rest } = useComputed<CropProfitabilityResponse>(load)
+  if (offline) {
+    return {
+      profitability: cropProfitability(offline, facilityId),
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+    }
+  }
+  return { profitability: data, source, ...rest }
 }
 
 // ── Records of the synced models: Dexie, offline-first ──────────────────────
