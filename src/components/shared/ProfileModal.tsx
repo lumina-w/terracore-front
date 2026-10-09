@@ -8,6 +8,7 @@ import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
 import { documentError } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
+import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { REQUIRED_MSG, isBlank } from '@/lib/requiredFields'
 import {
   filteredInput,
@@ -127,8 +128,7 @@ export function ProfileModal({
   const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
-  const setF = (k: keyof Omit<ProfileDraft, 'correo' | 'rol'>, v: string) =>
-    setP((p) => ({ ...p, [k]: v }))
+  const setF = (k: keyof Omit<ProfileDraft, 'rol'>, v: string) => setP((p) => ({ ...p, [k]: v }))
 
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [pwError, setPwE] = useState<string | null>(null)
@@ -182,9 +182,13 @@ export function ProfileModal({
       .catch(() => {})
   }, [])
 
+  const emailChanged =
+    initialProfile !== null &&
+    normalizeEmail(profile.correo) !== normalizeEmail(initialProfile.correo)
   const isDirty =
     initialProfile !== null &&
     ((isAdmin && profile.nombre.trim() !== initialProfile.nombre.trim()) ||
+      emailChanged ||
       profile.position !== initialProfile.position ||
       profile.phone !== initialProfile.phone ||
       profile.documento !== initialProfile.documento ||
@@ -205,7 +209,14 @@ export function ProfileModal({
       : null
   // Only an administrator edits the name, and it can never be saved empty.
   const nameMsg = isAdmin && initialProfile && isBlank(profile.nombre) ? REQUIRED_MSG : null
-  const personalValid = !phoneMsg && !docMsg && !nameMsg
+  // Any role can change its own email; it is only checked once it is edited.
+  const emailMsg =
+    emailChanged && isBlank(profile.correo)
+      ? REQUIRED_MSG
+      : emailChanged && !isValidEmail(profile.correo)
+        ? 'Escribe un correo válido.'
+        : null
+  const personalValid = !phoneMsg && !docMsg && !nameMsg && !emailMsg
 
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
   const pwValid = (!hasPassword || pw.current.length > 0) && isStrongPassword(pw.next) && pwMatch
@@ -401,15 +412,22 @@ export function ProfileModal({
                     />
                   )}
                 </Field>
-                <Field label="Correo electrónico">
+                <Field label="Correo electrónico" required>
                   {(id) => (
-                    <Input
-                      id={id}
-                      className={fldCls}
-                      iconLeft={<Icon name="lock" size={14} />}
-                      value={profile.correo}
-                      disabled
-                    />
+                    <>
+                      <Input
+                        id={id}
+                        type="email"
+                        className={fldCls}
+                        placeholder="correo@ejemplo.com"
+                        value={profile.correo}
+                        invalid={Boolean(emailMsg)}
+                        onChange={(e) => setF('correo', e.target.value)}
+                      />
+                      {emailMsg && (
+                        <span className="text-xs font-medium text-destructive-900">{emailMsg}</span>
+                      )}
+                    </>
                   )}
                 </Field>
                 <Field label="Teléfono">
@@ -473,6 +491,7 @@ export function ProfileModal({
                   try {
                     await updateMe({
                       ...(isAdmin ? { full_name: profile.nombre } : {}),
+                      ...(emailChanged ? { email: profile.correo } : {}),
                       phone: profile.phone,
                       position: profile.position,
                       documento: profile.documento,

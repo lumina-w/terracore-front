@@ -444,6 +444,9 @@ which opens the code screen (with resend) for the typed email and returns to the
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
 set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
   the accent is cancelled before the vowel arrives.
+- **Own profile** (`ProfileModal`): the email is editable by every role (`isValidEmail` + `normalizeEmail`, `lib/email.ts`;
+  sent in `PATCH /auth/users/me/` only when it changed; the backend answers 400 `errors.email` if another account has it).
+  Name, Cargo and Teléfono are admin-only (disabled for the rest; the backend answers 403 if forced).
 - **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
   The license and referral code fields of signup and the Google onboarding use it.
 - **Google signup** asks `openid email profile` plus `user.phonenumbers.read`; the answer of

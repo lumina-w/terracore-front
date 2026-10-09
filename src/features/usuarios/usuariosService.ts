@@ -2,6 +2,7 @@ import type { BackendUser, Usuario, UpdateMePayload } from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { wasQueued } from '@/lib/pendingActions'
+import { normalizeEmail } from '@/lib/email'
 
 const BASE = '/api/v1/auth/users'
 
@@ -64,6 +65,7 @@ export async function getMe(): Promise<Usuario> {
 export async function updateMe(payload: UpdateMePayload): Promise<Usuario> {
   const body: Record<string, string> = {}
   if (payload.full_name !== undefined) body.full_name = payload.full_name.trim()
+  if (payload.email !== undefined) body.email = normalizeEmail(payload.email)
   if (payload.phone !== undefined) body.phone = payload.phone.trim()
   if (payload.position !== undefined) body.position = payload.position.trim()
   if (payload.documento !== undefined) body.documento = payload.documento.trim()
