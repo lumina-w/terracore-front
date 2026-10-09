@@ -86,11 +86,11 @@ describe('ProfileModal name', () => {
     expect(patches).toHaveLength(0)
   })
 
-  it('keeps the name locked for an operator and never sends it', async () => {
+  it('keeps the name locked for an operator but leaves the email editable', async () => {
     localStorage.setItem('tc_access', operatorToken())
     me.role = 'operator'
     await open()
     expect(screen.getByLabelText(/^Nombre completo/)).toBeDisabled()
-    expect(screen.getByLabelText(/^Correo electrónico/)).toBeDisabled()
+    expect(screen.getByLabelText(/^Correo electrónico/)).toBeEnabled()
   })
 })

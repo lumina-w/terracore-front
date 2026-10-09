@@ -29,6 +29,7 @@ export type BackendUser = {
 /** Payload enviado a PATCH /auth/users/me/ */
 export type UpdateMePayload = {
   full_name?: string
+  email?: string
   phone?: string
   position?: string
   documento_tipo?: string
