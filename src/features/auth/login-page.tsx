@@ -47,7 +47,7 @@ import {
 } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 import { apiErrorMessage } from '@/lib/apiError'
-import { normalizeEmail } from '@/lib/email'
+import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
 import { DialogCard } from '@/components/molecules/dialog-card'
@@ -198,8 +198,6 @@ const AUTH_ROW_BUTTON = 'rounded-[10px] max-md:min-h-[52px] max-md:rounded-[14px
 
 const AUTH_LINK_BUTTON =
   'inline-flex h-[46px] items-center justify-center gap-2 rounded-[10px] bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover max-md:min-h-[52px] max-md:rounded-[14px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring'
-
-const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
 function FieldError({ msg }: { msg: string | undefined }) {
   if (!msg) return null
