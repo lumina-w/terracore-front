@@ -201,7 +201,7 @@ modal que lee un archivo llama a `readImportFile`, no a `FileReader`.
 El backend también acepta el libro directamente (`multipart/form-data`, campo `file`), pero
 **este cliente no lo usa**: siempre envía `records`. Los encabezados que entiende ese camino
 son los campos de la API; los de las plantillas del cliente son los del propio parser CSV de
-cada módulo y pueden diferir (ver `ROADMAP.md`).
+cada módulo y pueden diferir (ver `docs/roadmap-2026-10-19.md`).
 
 Cada fila lleva su `facility`: la de su columna "Sede" o, si no trae, la que usaría un alta
 manual (`useStampImportFacility()`: la activa o la única del tenant); el backend además admite `facility` en la raíz del cuerpo
