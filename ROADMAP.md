@@ -1,6 +1,6 @@
 # Roadmap (terracore-front)
 
-Last updated: 2026-10-04
+Last updated: 2026-10-19
 
 Items for this repo, from the product owner's decisions of 2026-10-03.
 The product-wide roadmap, with the full description of each item, lives in
@@ -44,3 +44,7 @@ The product-wide roadmap, with the full description of each item, lives in
   should be aligned before the direct upload is used.
 - **Size and row limits are duplicated by hand** (5 MB, 50 MB unzipped, 5000 rows, 50 columns): once in
   `src/lib/importFile.ts` and once in `terracore-back` `core/spreadsheet.py`. Change both together.
+
+## Later / scope decision pending
+
+- [ ] **Cattle reproductive control.** Track the age of heifers to know when they are ready for service with the bull, plus the associated reproductive control. Does not exist today: the back's `Animal` has no sex, category, reproductive status, service, gestation, calving or sire/dam fields, there is no age field or filter, and no notification uses `birth_date` as a trigger (back `dev` `c9d858f5`). No committed date.
