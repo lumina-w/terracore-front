@@ -13,6 +13,10 @@ export default defineConfig({
     // .claude holds agent worktrees: running their copy of the suite against
     // this checkout's sources reports failures that belong to another branch.
     exclude: ['**/node_modules/**', '**/dist/**', '**/.claude/**'],
+    // The multi-step forms (signup, Google onboarding, invite) type field by
+    // field with user-event: alone they take 1-2 s, but in the full parallel
+    // run (pre-push hook, CI) they crossed the 5 s default and failed at random.
+    testTimeout: 15_000,
   },
   plugins: [
     react(),
