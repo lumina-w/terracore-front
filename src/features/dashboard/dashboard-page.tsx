@@ -622,37 +622,37 @@ export function DashboardPage() {
     <AppLayout activeNav="dashboard">
       <div className="flex flex-col gap-4 p-4 md:gap-6 md:p-6 lg:p-8">
         <PageHeader
-          eyebrow={
-            <>
-              <Icon name="calendar" size={14} />
-              {capitalize(
-                new Date().toLocaleDateString('es-CO', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                }),
-              )}
-            </>
-          }
           title={`Panel Central${tenantName ? ` de ${tenantName}` : ''}`}
           subtitle={
-            <span data-testid="welcome">
-              {greeting(bogotaHour())}
-              {firstName ? `, ${firstName}` : ''}. Bienvenid@ a TerraCore.
-              {weather.sentence && <> {weather.sentence}</>}
-              {weather.canAskLocation && (
-                <>
-                  {' '}
-                  <TextAction
-                    onClick={weather.askDeviceLocation}
-                    icon={<Icon name="map-pin" size={14} />}
-                    className="align-baseline"
-                  >
-                    Ver el clima de mi ubicación
-                  </TextAction>
-                </>
-              )}
+            <span className="flex flex-col gap-1.5">
+              <span className="block" data-testid="welcome">
+                {greeting(bogotaHour())}
+                {firstName ? `, ${firstName}` : ''}. Bienvenid@ a TerraCore.
+                {weather.sentence && <> {weather.sentence}</>}
+                {weather.canAskLocation && (
+                  <>
+                    {' '}
+                    <TextAction
+                      onClick={weather.askDeviceLocation}
+                      icon={<Icon name="map-pin" size={14} />}
+                      className="align-baseline"
+                    >
+                      Ver el clima de mi ubicación
+                    </TextAction>
+                  </>
+                )}
+              </span>
+              <span className="flex items-center gap-1.5 text-sm" data-testid="today">
+                <Icon name="calendar" size={14} />
+                {capitalize(
+                  new Date().toLocaleDateString('es-CO', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  }),
+                )}
+              </span>
             </span>
           }
           actions={<ScopeBadge />}
