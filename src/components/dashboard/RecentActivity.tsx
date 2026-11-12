@@ -101,7 +101,7 @@ export function RecentActivity() {
     body = <div className="px-5 py-6 text-sm text-destructive-900">Error al cargar actividad.</div>
   } else if (!items.length && pendingRows.length === 0) {
     body = (
-      <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
         <Icon name="clock" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
         <div className="flex flex-col gap-2.5 w-full max-w-50">
           {[0, 1, 2].map((i) => (
@@ -157,7 +157,7 @@ export function RecentActivity() {
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-1 flex-col">
       <div className="flex justify-end px-5 pt-3 pb-1">
         <ScopeBadge scoped={false} />
       </div>

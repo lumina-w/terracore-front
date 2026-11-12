@@ -265,7 +265,7 @@ function AnimalDonut({
 
   if (data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 px-6 pt-2 pb-8">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
         <Icon name="pie-chart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
         <svg width="84" height="84" viewBox="0 0 84 84">
           <circle
@@ -698,7 +698,7 @@ export function DashboardPage() {
             }
           >
             {productTypes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 pt-4 pb-10">
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
                 <Icon
                   name="trending-up"
                   size={22}
@@ -894,7 +894,7 @@ export function DashboardPage() {
             }
           >
             {vacunas.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
                 <Icon
                   name="calendar"
                   size={22}
@@ -935,7 +935,7 @@ export function DashboardPage() {
             }
           >
             {stockBajo.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
                 <Icon
                   name="alert-triangle"
                   size={22}
