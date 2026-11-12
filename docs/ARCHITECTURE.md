@@ -236,8 +236,8 @@ Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 | Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                 | resta provisional por insumo              |
 | Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado | suma o resta provisional de la diferencia |
 | Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                              | suma provisional                          |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                                | resta provisional                         |
-| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                                      | suma provisional                          |
+| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` y la dosis del insumo Vacuna   | resta provisional por insumo              |
+| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado a cada insumo                                        | suma provisional                          |
 
 El servidor es el dueño del stock de un lote durante toda su vida, por REST y por `/sync/`, en la
 misma transacción que la escritura del lote. Por eso **ninguna pantalla ajusta el stock de un lote
@@ -285,6 +285,41 @@ servidor, así que cuando el registro sincroniza y el pull la reemplaza no hay n
 - Un lote o una vacuna que no alcanza con el stock que muestra el dispositivo se guarda igual
   (el dispositivo puede estar desactualizado) con un aviso; la decisión es del servidor y, si lo
   rechaza, el descuento se revierte y el rechazo queda en la bandeja.
+
+**La dosis de una vacunación.** Además de `supply_used`, el servidor descuenta la dosis aplicada
+del insumo de categoría Vacuna que se llama como la vacuna, en la misma escritura que crea el
+registro (REST y `/sync/`), y la devuelve al borrarlo. Antes lo hacía esta app con un
+`decrease-stock` aparte después de guardar (o un ajuste encolado sin conexión): no era atómico con
+el registro, se aplicaba aunque `/sync/` lo rechazara y nunca se devolvía. **Ninguna pantalla ajusta
+un insumo por una vacunación.**
+
+- `vaccineDoseDiscount` (`lib/localEffects.ts`) es el espejo de la regla del servidor
+  (`match_dose_supply`): insumo vivo de categoría `vacuna` con exactamente ese nombre; si hay
+  varios, el de la sede del animal, luego el de menor código, luego el de menor id. Nunca el propio
+  `supply_used` del registro (un insumo no se descuenta dos veces) y nada si el stock que se
+  muestra no cubre la dosis. Dexie solo tiene los insumos que el usuario puede ver, que es el
+  recorte del servidor para un usuario acotado a unas sedes.
+- Sin conexión, `useSaludAnimal.create` escribe un solo efecto `create` con las dos líneas
+  (`supply_used` y la dosis). Editar un registro cuya creación sigue en el outbox lo recalcula
+  (la edición viaja dentro de esa creación); editar uno que el servidor ya tiene no mueve nada,
+  porque lo descontado se fija al crear.
+- Borrar escribe la devolución de lo que el registro dice que descontó (`vaccineReturn`:
+  `quantity_used` a `supply_used` y `dose_quantity_used` a `dose_supply`). Un registro anterior al
+  cambio no trae `dose_supply` y no devuelve nada por la dosis.
+- Con conexión la escritura es el registro solo. La respuesta trae `supply_decreased` y
+  `dose_decreased`; si movió stock, el hook hace un pull enseguida, igual que al borrar.
+- Sin stock para la dosis la vacunación no se bloquea: el registro se guarda, no se descuenta nada
+  y se avisa (`doseShortage` del resultado de `create`). Con conexión lo dice el servidor
+  (`dose_decreased.discounted = false`, `reason: "insufficient_stock"`); sin conexión, el stock
+  que muestra el dispositivo. Si el servidor no pudo descontarla al sincronizar, el push lo
+  devuelve en `warnings` (`dose_not_discounted`) y el aviso queda en la bandeja de cambios
+  rechazados, con el registro ya aceptado.
+- Un historial importado sin conexión entra a `/sync/` como altas: cada fila lleva
+  `skip_dose_discount` para que el servidor no descuente su dosis, como el importe con conexión.
+- Versiones distintas: una respuesta sin `dose_decreased` significa que el servidor no hizo nada
+  por la dosis (ningún insumo coincide, o es un backend anterior al cambio), y esta app no lo hace
+  en su lugar. Una app anterior al cambio contra el backend nuevo la descuenta dos veces. Por eso
+  los dos repos se promueven juntos, el backend primero.
 
 ### Cola de acciones diferidas
 

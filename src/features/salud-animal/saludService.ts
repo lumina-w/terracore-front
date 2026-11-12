@@ -2,10 +2,15 @@ import { db } from '@/lib/db'
 import { toQtyString } from '@/lib/quantity'
 import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
-import type { BackendVaccineRecord, VacunaRecord, AnimalSimple, SupplyDecreased } from './types'
+import type {
+  BackendVaccineRecord,
+  VacunaRecord,
+  AnimalSimple,
+  SupplyDecreased,
+  DoseDecreased,
+} from './types'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
-import type { Insumo } from '@/features/insumos/types'
 import type { Usuario } from '@/features/usuarios/types'
 
 const BASE_VAC = '/api/v1/health/vaccines'
@@ -127,18 +132,47 @@ export function supplyDecreasedOf(data: unknown): SupplyDecreased | null {
 }
 
 /**
- * The stock the client still discounts after registering a vaccination: the
- * `Vacuna` supply named like the vaccine, by the applied dose. `supply_used`
- * never appears here, because the POST already discounted it by
- * `quantity_used`.
+ * The `dose_decreased` block of a create response, or null when there is none:
+ * no supply matched the vaccine, or the backend is one that does not discount
+ * the dose. Either way the server moved nothing for the dose, and neither does
+ * this client: the dose is the server's to discount.
  */
-export function vaccineDoseDiscount(
-  v: Pick<VacunaRecord, 'vacuna' | 'dosis'>,
-  insumos: Insumo[],
-): { uuid: string; cantidad: number } | null {
-  const vacInsumo = insumos.find((i) => i.categoria === 'Vacuna' && i.nombre === v.vacuna)
-  if (!vacInsumo || !(v.dosis > 0)) return null
-  return { uuid: vacInsumo._uuid, cantidad: v.dosis }
+export function doseDecreasedOf(data: unknown): DoseDecreased | null {
+  if (typeof data !== 'object' || data === null) return null
+  const block = (data as { dose_decreased?: unknown }).dose_decreased
+  if (typeof block !== 'object' || block === null) return null
+  const dd = block as Partial<DoseDecreased>
+  if (typeof dd.supply_name !== 'string' || typeof dd.discounted !== 'boolean') return null
+  const number = (v: unknown) => (typeof v === 'number' ? v : undefined)
+  return {
+    supply_id: String(dd.supply_id ?? ''),
+    supply_name: dd.supply_name,
+    discounted: dd.discounted,
+    reason: typeof dd.reason === 'string' ? dd.reason : undefined,
+    quantity_decreased: number(dd.quantity_decreased),
+    remaining: number(dd.remaining),
+    available: number(dd.available),
+    requested: number(dd.requested),
+    unit: typeof dd.unit === 'string' ? dd.unit : undefined,
+  }
+}
+
+/** Same text as the backend (`health/serializers.py`, `errors.expires_at`). */
+export const NEXT_DOSE_BEFORE_APPLIED_MSG =
+  'La fecha de la próxima dosis no puede ser anterior a la fecha de aplicación.'
+
+/**
+ * The next dose cannot fall before the day the dose was applied; the same day
+ * is fine. Both are compared as calendar days (`YYYY-MM-DD`, the first ten
+ * characters of either shape the form and the import produce). An empty or
+ * unreadable date is not this rule's to refuse.
+ */
+export function isNextDoseBeforeApplied(aplicada: string, proxima: string): boolean {
+  const day = (v: string) => (v ?? '').slice(0, 10)
+  const a = day(aplicada)
+  const p = day(proxima)
+  const iso = /^\d{4}-\d{2}-\d{2}$/
+  return iso.test(a) && iso.test(p) && p < a
 }
 
 export async function getAnimalesSalud(): Promise<AnimalSimple[]> {
@@ -252,7 +286,10 @@ async function importVacunasOffline(records: VacunaImportRow[]): Promise<ImportR
       return
     }
     const { animal_code: _code, ...rest } = r
-    payloads.push({ ...rest, animal })
+    // Imported rows enter `/sync/` as plain creations. `skip_dose_discount`
+    // tells the server what the online import already does: a history loaded
+    // today must not take its dose out of today's stock.
+    payloads.push({ ...rest, animal, skip_dose_discount: true })
   })
   if (errors.length > 0) {
     return {

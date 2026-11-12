@@ -347,7 +347,8 @@ offline. A batch owns the stock of its `supplies_used` on the server for its who
 consumes them (`_consume_batch_supplies`), editing it takes or gives back the difference per supply
 against what the server has stored (`_settle_batch_supplies`) and deleting it gives everything back
 (`_return_batch_supplies`), by REST and by `/sync/`. A vaccine record discounts `supply_used` by
-`quantity_used` and deleting it gives it back. The effect is an overlay, never written into the
+`quantity_used` and, for the applied dose, the `Vacuna` supply named like the vaccine; deleting it
+gives both back (see "The dose of a vaccination" below). The effect is an overlay, never written into the
 supply row: shown stock = `row.quantity` + the effects that count (`readLiveSupplies`, used by
 `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect counts only while its source
 record has its outbox entry, so a cancelled, rejected or overwritten record reverts by itself; a
@@ -364,6 +365,27 @@ effect (`batchDelta`, `addUpdateEffect`, after `purgeEffects`); a delete writes 
 (`pullFromServer`), since the answer does not carry the supplies. A line with no `supply_id` moves
 no stock, and the edit form does not link it by name. Purchases, losses, animals and crops move no
 stock on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+
+**The dose of a vaccination is the server's to discount.** Creating a vaccine record makes
+`terracore-back` take the applied dose from the `Vacuna` supply named like the vaccine, in the same
+write (REST and `/sync/`), keep it on the record (`dose_supply`, `dose_quantity_used`) and give it
+back when the record is deleted. **No screen calls `adjustSupply` or queues a stock adjustment for a
+vaccination**: the server would count it twice. `useSaludAnimal` mirrors it: offline, the `create`
+effect is `supply_used` plus the dose (`vaccineDoseDiscount` in `lib/localEffects.ts`, the mirror of
+the server's match: live `vacuna` supply with exactly that name, the animal's facility first, then the
+lowest code, then the lowest id; never the record's own `supply_used`; nothing when the stock shown
+does not cover the dose), an edit of a record whose creation is still queued recomputes it, and a
+delete writes the return of both from what the record says it discounted (`vaccineReturn`). Online,
+the write is the record alone, followed by a pull. Not enough stock for the dose never blocks the
+vaccination: the record is saved, nothing is discounted and the user is told
+(`CreateVacunaResult.doseShortage`, from `dose_decreased` online and from the stock shown offline; a
+record synced later that the server could not discount comes back in `warnings` of the push and lands
+in the "Cambios rechazados" tray). A backend that answers no `dose_decreased` did nothing for the dose,
+and this client does not do it in its place. The rows of a history imported offline carry
+`skip_dose_discount`, so the server leaves their dose alone like the online import does. An edit of a
+synced record moves no stock. The next dose cannot be earlier than the application date
+(`isNextDoseBeforeApplied`, same message as the backend), in the form and in the import; an edit only
+checks it when one of the two dates changed.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility

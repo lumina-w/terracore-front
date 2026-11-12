@@ -16,9 +16,9 @@ import {
 // @ bd20a78, 34 values): every value the backend can put in a notification's
 // `type` field. Where they are emitted:
 //   - notifications/signals.py: animal_*, supply_*, tool_*, batch_*, vaccine_*,
-//     animal_enfermo, stock_low, dosis_completada
-//   - notifications/services.py (scheduled): vacuna_hoy, vacuna_vencida,
-//     stock_critico
+//     animal_enfermo, stock_low
+//   - notifications/services.py (scheduled, from the vaccine records):
+//     vacuna_hoy, vacuna_vencida, stock_critico
 //   - finance/signals.py: lote_sobrecosto
 //   - notifications/views.py (CSV activity log): csv_export_completado,
 //     csv_import_request
@@ -26,7 +26,8 @@ import {
 //   - core/management/commands/check_trial_notifications.py: trial_10_days,
 //     trial_5_days, trial_expired, plan_recommended
 // In the enum but emitted by nothing today: csv_import_approved,
-// csv_import_rejected, welcome. They stay in the maps on purpose.
+// csv_import_rejected, welcome and dosis_completada (its emitter went with the
+// retired vaccination subsystem). They stay in the maps on purpose.
 const BACKEND_TYPES = [
   'animal_created',
   'animal_updated',

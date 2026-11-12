@@ -120,6 +120,42 @@ describe('NotificationDetailModal metadata keys', () => {
   })
 })
 
+describe('NotificationDetailModal next-dose reminders', () => {
+  // What `_notificar_dosis_proximas` and `_notificar_vacunas_vencidas` write.
+  const metadata = {
+    model: 'vaccine_record',
+    id: '0b0c6f0e-6a3e-4f43-9d0b-0d6f5a1f7c11',
+    vacuna: 'Aftosa',
+    codigo: 'VAC-007',
+    animal: 'Lucera',
+    animal_codigo: 'BOV-001',
+    fecha_vencimiento: '2026-11-13',
+  }
+
+  it.each(['vacuna_hoy', 'vacuna_vencida'])(
+    'shows the record of a %s reminder and leads to Salud Animal',
+    (type) => {
+      render(
+        <NotificationDetailModal
+          notification={makeNotif({ type, metadata, message: 'La próxima dosis de Aftosa' })}
+          onClose={() => {}}
+        />,
+      )
+
+      expect(screen.getByText('Vacuna')).toBeInTheDocument()
+      expect(screen.getByText('Aftosa')).toBeInTheDocument()
+      expect(screen.getByText('Lucera')).toBeInTheDocument()
+      // The next-dose date is read as a date, not as the number 2026.
+      expect(screen.getByText('Fecha de vencimiento')).toBeInTheDocument()
+      expect(screen.getByText(/13 de noviembre de 2026/)).toBeInTheDocument()
+      // Identifiers of the record are never shown as fields.
+      expect(screen.queryByText(metadata.id)).not.toBeInTheDocument()
+      expect(screen.queryByText('vaccine_record')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ir a Salud animal' })).toBeInTheDocument()
+    },
+  )
+})
+
 describe('NotificationDetailModal delete', () => {
   it('does not show a delete button when onDelete is not provided', () => {
     render(<NotificationDetailModal notification={makeNotif({})} onClose={() => {}} />)

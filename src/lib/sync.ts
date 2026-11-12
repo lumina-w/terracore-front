@@ -70,6 +70,13 @@ interface PushResponse {
   rejected?: RejectedRecord[]
   /** What the server changed in a creation it accepted (a crop code that was taken). */
   reconciled?: { model?: string; id: string; record?: SyncRecord | null }[]
+  /**
+   * Notices about records that ARE in `accepted`: something the server could
+   * not do for them without refusing the record. Today, the applied dose of a
+   * vaccination it did not discount for lack of stock (`dose_not_discounted`).
+   * Absent on a backend from before it discounted the dose.
+   */
+  warnings?: { model?: string; id: string; code?: string; detail?: string }[]
 }
 
 type PullCounts = Record<SyncModel, number>
@@ -979,6 +986,26 @@ export async function pushToServer(fetch: FetchFn): Promise<PushResult> {
       _dirty: false,
       _synced_at: syncNow,
       ...(newVersion !== undefined ? { version: newVersion } : {}),
+    })
+  }
+
+  // Warnings: the record synced, but part of what it should have moved did not
+  // (the dose of a vaccination with no stock to take it from). The user was
+  // told nothing when it was saved offline, so it goes where the refusals of a
+  // sync are read. After the loop above, which clears the record's old notice.
+  for (const item of response.warnings ?? []) {
+    const model = isSyncModel(item.model) ? item.model : modelOf.get(item.id)
+    const message = textOf(item.detail)
+    if (!model || !message) continue
+    const entry = entryOf.get(item.id)
+    await db.sync_rejections.put({
+      id: rejectionId(model, item.id),
+      model,
+      record_id: item.id,
+      operation: entry?.model === model ? entry.operation : null,
+      label: recordLabel(sentState.get(item.id)),
+      message,
+      rejected_at: new Date().toISOString(),
     })
   }
 

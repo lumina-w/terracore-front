@@ -39,10 +39,10 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useInsumos } from '@/hooks/useInsumos'
-import { StockReason } from '@/features/insumos/insumosService'
 import {
   supplyDecreasedOf,
-  vaccineDoseDiscount,
+  isNextDoseBeforeApplied,
+  NEXT_DOSE_BEFORE_APPLIED_MSG,
   importVacunas,
   vacunasToCSV,
 } from '@/features/salud-animal/saludService'
@@ -2216,6 +2216,14 @@ function VacunaForm({
   const doseNum = quantityFromClean(d.dosis)
   const stockExceeded =
     matchedVacInsumo !== null && doseNum !== null && doseNum > matchedVacInsumo.cantidad
+  // The next dose cannot fall before the day of the applied one (the same day
+  // is fine). Like the backend, an edit only checks it when one of the two
+  // dates changed, so a record from before the rule stays editable.
+  const datesChanged =
+    !initial ||
+    d.aplicada !== initialRef.current.aplicada ||
+    d.proxima !== initialRef.current.proxima
+  const nextDoseTooEarly = datesChanged && isNextDoseBeforeApplied(d.aplicada, d.proxima)
 
   const valid =
     d.animalId &&
@@ -2224,6 +2232,7 @@ function VacunaForm({
     // The applied dose already happened: a future date is never valid.
     d.aplicada <= TODAY_ISO &&
     d.proxima &&
+    !nextDoseTooEarly &&
     doseNum !== null &&
     doseNum > 0 &&
     // The treatment cost is required on create (0 is valid); an old record without
@@ -2435,11 +2444,18 @@ function VacunaForm({
 
           const fProxima = row(
             'Próxima dosis',
-            <DatePickerInput
-              value={d.proxima}
-              onChange={(v) => set('proxima', v)}
-              className="w-full"
-            />,
+            <div className="flex flex-col gap-1">
+              <DatePickerInput
+                value={d.proxima}
+                onChange={(v) => set('proxima', v)}
+                className="w-full"
+              />
+              {nextDoseTooEarly && (
+                <p role="alert" className="text-xs font-semibold text-destructive-700">
+                  {NEXT_DOSE_BEFORE_APPLIED_MSG}
+                </p>
+              )}
+            </div>,
             true,
           )
 
@@ -2844,6 +2860,8 @@ function ImportVacunasCSVModal({
             rowErrors.push(
               `Columna Fecha_vencimiento: "${expires_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
             )
+          else if (isNextDoseBeforeApplied(applied_at, expires_at))
+            rowErrors.push(`Columna Fecha_vencimiento: ${NEXT_DOSE_BEFORE_APPLIED_MSG}`)
           if (!dose) rowErrors.push('Columna Dosis: vacío — requerido')
           if (!unit) rowErrors.push('Columna Unidad: vacío — requerido')
           if (!resultadoRaw) rowErrors.push('Columna Resultado: vacío — requerido')
@@ -3205,7 +3223,7 @@ function SaludContent() {
   useEffect(() => {
     loadAnimales('')
   }, [loadAnimales])
-  const { insumos, adjust: adjustSupply } = useInsumos()
+  const { insumos } = useInsumos()
   const animales: AnimalSimple[] = animalesRaw.map((a) => ({
     _uuid: a._uuid,
     id: a.id,
@@ -3405,41 +3423,26 @@ function SaludContent() {
                         return
                       }
                       // From here the record exists, on the server or in the
-                      // outbox: the modal closes whatever the dose discount does,
-                      // or saving again would register the vaccination twice.
+                      // outbox: the modal closes, or saving again would register
+                      // the vaccination twice.
                       setCalSyncKey((k) => k + 1)
-                      // The POST already discounted `supply_used` by `quantity_used`
-                      // and left the stock movement: calling decrease-stock here
-                      // discounted it a second time.
+                      // The server moved the stock in the same request (or will,
+                      // when `/sync/` creates the record): `supply_used` by
+                      // `quantity_used` and the applied dose from the `Vacuna`
+                      // insumo named like the vaccine. Nothing is adjusted here:
+                      // a second discount from the browser counted it twice.
                       const decreased = supplyDecreasedOf(result.success ? result.data : null)
-                      // A different discount, on purpose: the `Vacuna` insumo named
-                      // like the vaccine, by the applied dose. The backend only moves
-                      // `supply_used` (a Medicamento) by `quantity_used`, on the REST
-                      // create and on the /sync/ push alike, and never touches this
-                      // one, so it stays here. `adjustSupply` sends it to
-                      // decrease-stock online and, without connection, queues it in
-                      // the outbox as a relative adjustment that travels with the
-                      // record on the next push.
-                      const doseDiscount = vaccineDoseDiscount(r, insumos)
-                      let doseError: string | null = null
-                      if (doseDiscount) {
-                        try {
-                          await adjustSupply(
-                            doseDiscount.uuid,
-                            'salida',
-                            doseDiscount.cantidad,
-                            '',
-                            StockReason.VACUNA_REGISTRADA,
-                          )
-                        } catch (e) {
-                          doseError = e instanceof Error ? e.message : String(e)
-                        }
-                      }
+                      // The one thing left to say: the dose found its insumo
+                      // without enough stock, so the record was saved and
+                      // nothing was discounted for it.
+                      const short = result.doseShortage
                       setModal(null)
                       const animalName = animalById(r.animalId, animales).nombre
-                      if (doseError) {
+                      if (short) {
+                        const qty = (n: number) =>
+                          short.unit ? `${fmtQty(n)} ${short.unit}` : fmtQty(n)
                         showToast(
-                          `Vacunación de ${animalName} registrada, pero la dosis no se descontó de ${r.vacuna} (${doseError}). Ajusta el stock en Insumos.`,
+                          `Vacunación de ${animalName} registrada, pero la dosis no se descontó de ${short.supply_name}: tienes ${qty(short.available)} y la dosis usa ${qty(short.requested)}. Ajusta el stock en Insumos.`,
                           'error',
                         )
                       } else if (result.offline) {
