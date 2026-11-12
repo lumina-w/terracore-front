@@ -234,6 +234,50 @@ defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesPage`
 `RULES` de `lib/pendingActions.ts`, declarada antes de la de `notifications/<id>/`. El envío
 lo hace el backend; las notificaciones push del dispositivo (PWA) todavía no existen.
 
+## Tarjeta y cobro con Wompi
+
+Hecho con la documentación de Wompi (docs.wompi.co, Colombia, leída el 2026-11-12) y probado
+solo con `fetch` mockeado: todavía no ha corrido contra el sandbox. El navegador usa solo la
+llave pública (`VITE_WOMPI_PUBLIC_KEY`) y habla con `VITE_WOMPI_BASE_URL`; la llave privada y
+los cobros son del backend.
+
+Guardar una tarjeta (`CardForm`, solo admin, siempre con conexión) son cuatro pasos:
+
+1. **Documentos de Wompi.** Al abrir, `fetchAcceptanceTokens()` (`src/lib/wompi.ts`) pide
+   `GET {base}/merchants/info` con el header `x-merchant-public-key` y lee
+   `data.presigned_acceptance` y `data.presigned_personal_data_auth` (cada uno con
+   `acceptance_token` y `permalink`). Un `permalink` que no sea `https` se rechaza: termina en
+   un `href`.
+2. **Aceptación explícita.** Dos casillas obligatorias, sin marcar por defecto, cada una con
+   el enlace a su PDF (pestaña nueva, `rel="noopener noreferrer"`): términos y condiciones de
+   Wompi, y autorización para el tratamiento de datos personales. "Guardar tarjeta" queda
+   deshabilitado hasta que los tokens carguen y las dos estén marcadas. Si los tokens no
+   cargan, el formulario lo dice y ofrece "Reintentar" (sin conexión abre
+   `NeedsConnectionModal`).
+3. **Tokenizar.** `tokenizeCard()` hace `POST {base}/tokens/cards` con la llave pública.
+4. **Enviar al backend.** `POST /api/v1/billing/payment-method/` con `wompi_token`,
+   `last_four`, `card_brand`, `acceptance_token` (términos) y `accept_personal_auth` (datos
+   personales). El backend crea la fuente de pago en Wompi y solo guarda si queda disponible;
+   si no, responde un `detail` que el formulario muestra tal cual (`400` tarjeta rechazada o
+   verificación 3-D Secure pendiente, `502` Wompi no responde, `503` pagos sin configurar,
+   `429` más de 10 intentos por hora).
+
+Los tokens de aceptación vencen (el del ejemplo de Wompi dura una hora). Si pasaron más de 30
+minutos desde que se cargaron (`ACCEPTANCE_MAX_AGE_MS`), o el intento anterior falló, el
+formulario pide unos nuevos justo antes de enviar; si los documentos cambiaron (otro
+`permalink`), desmarca las casillas y pide aceptarlos otra vez.
+
+`GET /billing/status/` trae `has_payment_method` (`true` solo si la tarjeta se puede cobrar)
+y `payment_method_needs_update`: `true` para una tarjeta guardada antes de este flujo, que ya
+no se puede cobrar. `PaymentMethodSection` muestra entonces "Vuelve a ingresar tu tarjeta" con
+la marca y los últimos cuatro dígitos, y el botón "Ingresar tarjeta de nuevo" (solo admin), que
+abre el mismo formulario y la reemplaza. Como `has_payment_method` llega en `false`, el resto
+de la app la trata como sin tarjeta (`trialNeedsCard`, `TrialBanner`).
+
+Las dos peticiones a Wompi van al host de `VITE_WOMPI_BASE_URL`; el CSP de nginx (repo
+`terracore-back`, `connect-src`) permite `sandbox.wompi.co` y `production.wompi.co`. El service
+worker no las guarda.
+
 ## Exportación CSV
 
 El botón de exportar solo se pinta si `csvExport` de `useModuleAccess()` es `true`

@@ -439,6 +439,25 @@ signup, code confirmation, resend, login and recovery agree with the backend's l
 account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
 which opens the code screen (with resend) for the typed email and returns to the login.
 
+### Card and Wompi
+
+Built from the Wompi documentation (docs.wompi.co, Colombia, read on 2026-11-12) and tested
+with mocked `fetch` only. The browser holds the public key alone and makes two requests to
+`VITE_WOMPI_BASE_URL` (`src/lib/wompi.ts`): `fetchAcceptanceTokens()`
+(`GET /merchants/info`, header `x-merchant-public-key`) and `tokenizeCard()`
+(`POST /tokens/cards`). `CardForm` loads the tokens when it opens and shows two required
+checkboxes, unchecked by default, each linking its PDF in a new tab: Wompi's terms and
+conditions, and the personal data authorization. The save button stays disabled until the tokens
+are loaded and both are accepted; a failed load shows a retry. Both tokens go to
+`POST /billing/payment-method/` with the card token (`acceptance_token`,
+`accept_personal_auth`): the backend creates the Wompi payment source and charges with it.
+Tokens older than `ACCEPTANCE_MAX_AGE_MS` (30 min), or from a refused attempt, are fetched again
+before sending, and changed documents must be accepted again. `payment_method_needs_update` of
+`/billing/status/` marks a card saved before payment sources: `PaymentMethodSection` asks the
+admin to enter it again, and `has_payment_method` is already `false` for it. A test that
+renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
+`docs/API_INTEGRATION.md § Tarjeta y cobro con Wompi`.
+
 ### Phone, document and text fields
 
 - **Phone** travels as `+<dial> <national number>` (`+57 3001234567`), the backend format.
