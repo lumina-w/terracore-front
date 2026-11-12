@@ -1,3 +1,5 @@
+import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
+
 const TOUR_FLAG = 'tc_tour_seen'
 
 /** The breakpoint where the sidebar replaces the bottom menu (Tailwind `lg`). */
@@ -18,10 +20,13 @@ const sidebarLink = (href: string) => `aside[data-tour="nav"] a[href="${href}"]`
 const navLink = (href: string) =>
   `nav[data-tour="nav"] a[href="${href}"], [data-nav-sheet] a[href="${href}"]`
 
+/** Text of a step, fixed or written for what the tenant produces. */
+type StepText = string | ((operation: OperationType | null) => string)
+
 export interface TourStep {
   /** CSS selector of the target. No selector means a centered, floating step. */
   element?: string
-  intro: string
+  intro: StepText
   position?: 'top' | 'bottom' | 'left' | 'right' | 'floating' | 'bottom-right-aligned'
   title?: string
   tooltipClass?: string
@@ -35,21 +40,64 @@ export interface TourStep {
   mobileOnly?: boolean
   /** What changes on desktop, where the target is in the sidebar instead. */
   desktop?: { element?: string; intro?: string; position?: TourStep['position'] }
+  /**
+   * The operation-type axis the step belongs to. A ganadera tenant gets no
+   * Cultivos step and an agrícola one no Animales or Salud Animal, even while
+   * the menu still shows them because the status has not loaded yet.
+   */
+  needs?: 'animals' | 'crops'
 }
 
-export interface ResolvedTourStep extends Omit<TourStep, 'element' | 'order' | 'desktop'> {
+export interface ResolvedTourStep extends Omit<
+  TourStep,
+  'element' | 'order' | 'desktop' | 'needs' | 'intro'
+> {
   element?: Element
+  intro: string
 }
 
-const offlineIntro = [
-  '<span class="tc-tour-badge">Funciona sin internet</span>',
-  'Todos los módulos funcionan aunque estés en el potrero sin señal: animales, cultivos, insumos, herramientas, producción, salud animal, sedes, finanzas, usuarios y más. Los cambios se guardan en tu dispositivo y se sincronizan solos al volver la conexión. Lo único que necesita internet es pagar con tarjeta.',
-  '<ul class="tc-tour-legend">',
-  '<li><span class="tc-tour-dot tc-tour-dot--ok"></span>Todo sincronizado</li>',
-  '<li><span class="tc-tour-dot tc-tour-dot--pending"></span>Cambios pendientes por subir</li>',
-  '<li><span class="tc-tour-dot tc-tour-dot--off"></span>Sin conexión, trabajando local</li>',
-  '</ul>',
-].join('')
+/** The modules of the tenant, in menu order, for the offline step. */
+function moduleList(operation: OperationType | null): string {
+  const animals = showsAnimals(operation)
+  const crops = showsCrops(operation)
+  return [
+    animals && 'animales',
+    crops && 'cultivos',
+    'insumos',
+    'herramientas',
+    'producción',
+    animals && 'salud animal',
+    'sedes',
+    'finanzas',
+    'usuarios y más',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** Picks the phrase for a ganadera, an agrícola or a mixta operation. */
+function byOperation(
+  operation: OperationType | null,
+  text: { ganadera: string; agricola: string; mixta: string },
+): string {
+  if (operation === 'ganadera' || operation === 'agricola') return text[operation]
+  return text.mixta
+}
+
+const offlineIntro = (operation: OperationType | null) =>
+  [
+    '<span class="tc-tour-badge">Funciona sin internet</span>',
+    `Todos los módulos funcionan aunque estés ${byOperation(operation, {
+      ganadera: 'en el potrero',
+      agricola: 'en el cultivo',
+      mixta: 'en el potrero o en el cultivo',
+    })} sin señal: ${moduleList(operation)}. Los cambios se guardan en tu dispositivo y se sincronizan solos al volver la conexión. Lo único que necesita internet es pagar con tarjeta.`,
+    '<ul class="tc-tour-legend">',
+    '<li><span class="tc-tour-dot tc-tour-dot--ok"></span>Todo sincronizado</li>',
+    '<li><span class="tc-tour-dot tc-tour-dot--pending"></span>Cambios pendientes por subir</li>',
+    '<li><span class="tc-tour-dot tc-tour-dot--off"></span>Sin conexión, trabajando local</li>',
+    '</ul>',
+  ].join('')
 
 /**
  * Every step of the tour, the same modules and actions on both menus.
@@ -90,8 +138,10 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/panel'),
     desktop: { element: sidebarLink('/panel'), position: 'right' },
     title: 'Panel Central',
-    intro:
-      'Resumen de tu operación: indicadores clave, alertas de stock y vacunas, y la tendencia de producción.',
+    intro: (operation) =>
+      showsAnimals(operation)
+        ? 'Resumen de tu operación: indicadores clave, alertas de stock y vacunas, y la tendencia de producción.'
+        : 'Resumen de tu operación: indicadores clave, alertas de stock y la tendencia de producción.',
     position: 'top',
   },
   {
@@ -100,6 +150,7 @@ const ALL_STEPS: TourStep[] = [
     title: 'Animales',
     intro: 'Registra y consulta cada animal con su código, raza, peso y estado sanitario.',
     position: 'top',
+    needs: 'animals',
   },
   {
     element: navLink('/cultivos'),
@@ -107,13 +158,18 @@ const ALL_STEPS: TourStep[] = [
     title: 'Cultivos',
     intro: 'Lleva tus lotes sembrados: cultivo, área, fecha de siembra y estado hasta la cosecha.',
     position: 'top',
+    needs: 'crops',
   },
   {
     element: navLink('/insumos'),
     desktop: { element: sidebarLink('/insumos'), position: 'right' },
     title: 'Insumos',
-    intro:
-      'Inventario de alimentos, medicamentos y fertilizantes, con alertas cuando el stock baja del mínimo.',
+    intro: (operation) =>
+      `Inventario de ${byOperation(operation, {
+        ganadera: 'alimentos, medicamentos y suplementos',
+        agricola: 'semillas, fertilizantes y agroquímicos',
+        mixta: 'alimentos, medicamentos y fertilizantes',
+      })}, con alertas cuando el stock baja del mínimo.`,
     position: 'top',
   },
   {
@@ -127,7 +183,12 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/produccion'),
     desktop: { element: sidebarLink('/produccion'), position: 'right' },
     title: 'Producción',
-    intro: 'Registra lotes de leche, huevos, carne o cosecha y mira cómo evolucionan mes a mes.',
+    intro: (operation) =>
+      `Registra lotes de ${byOperation(operation, {
+        ganadera: 'leche, huevos o carne',
+        agricola: 'cosecha, frutas, hortalizas o café',
+        mixta: 'leche, huevos, carne o cosecha',
+      })} y mira cómo evolucionan mes a mes.`,
     position: 'top',
   },
   {
@@ -137,6 +198,7 @@ const ALL_STEPS: TourStep[] = [
     intro:
       'Programa vacunas y tratamientos, y recibe avisos antes de que venzan las próximas dosis.',
     position: 'top',
+    needs: 'animals',
   },
   {
     element: '[data-tour="more"]',
@@ -231,11 +293,20 @@ export const tourService = {
    * tour order. On desktop that is the array order. On mobile a module step has
    * no fixed place (a tab or the sheet), so it sorts by where it was found: bar
    * modules before the "Más" step, sheet modules after it.
+   *
+   * `operation` is what the tenant produces (null while unknown, which reads as
+   * mixta): it drops the steps of the other axis and words the texts for it.
    */
-  resolveSteps: (isDesktop: boolean = isDesktopViewport()): ResolvedTourStep[] =>
+  resolveSteps: (
+    isDesktop: boolean = isDesktopViewport(),
+    operation: OperationType | null = null,
+  ): ResolvedTourStep[] =>
     ALL_STEPS.flatMap((step, index) => {
-      const { element, order, mobileOnly, desktop, ...rest } = step
+      const { element, order, mobileOnly, desktop, needs, intro, ...base } = step
       if (isDesktop && mobileOnly) return []
+      if (needs === 'animals' && !showsAnimals(operation)) return []
+      if (needs === 'crops' && !showsCrops(operation)) return []
+      const rest = { ...base, intro: typeof intro === 'function' ? intro(operation) : intro }
       const { element: desktopElement, ...desktopRest } = desktop ?? {}
       const shown = isDesktop ? { ...rest, ...desktopRest } : rest
       const selector = isDesktop ? (desktopElement ?? element) : element

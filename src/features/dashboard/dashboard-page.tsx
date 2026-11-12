@@ -25,6 +25,7 @@ import { RecentActivity } from '@/components/dashboard/RecentActivity'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { TextAction } from '@/components/ui/text-action'
 import { useTour } from '@/hooks/useTour'
+import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useActiveFacility } from '@/context/facility-context'
 import { OnboardingGuide } from '@/components/shared/OnboardingGuide'
 import type { DashboardMetrics } from '@/lib/localMetrics'
@@ -409,6 +410,8 @@ export function DashboardPage() {
   const [tenantName, setTenantName] = useState<string>('')
   const [hoveredLine, setHoveredLine] = useState<string | null>(null)
   const { startTour } = useTour()
+  const tenantStatus = useTenantStatus()
+  const operationType = tenantStatus?.operation_type ?? null
 
   // Every figure comes from Dexie, the same data the modules show, so the panel
   // reflects what was done offline the moment it is saved and no request is
@@ -479,13 +482,17 @@ export function DashboardPage() {
   }, [loadMe, location.key])
   useDataSynced(loadMe)
 
+  // The first tour waits for the tenant status as well as the data: before it
+  // the menu shows every module, and the tour would walk the ones a ganadera
+  // or agrícola tenant does not have.
+  const statusKnown = tenantStatus !== null
   useEffect(() => {
-    if (!loading) {
-      const t = setTimeout(() => startTour(), 600)
+    if (!loading && statusKnown) {
+      const t = setTimeout(() => startTour(false, operationType), 600)
       return () => clearTimeout(t)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
+  }, [loading, statusKnown])
 
   if (loading)
     return (

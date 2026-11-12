@@ -106,6 +106,36 @@ describe('tourService.resolveSteps', () => {
     }
   })
 
+  it('leaves out Cultivos for a ganadera tenant even while the menu still shows it', () => {
+    renderShell(ALL_HREFS)
+    const steps = tourService.resolveSteps(false, 'ganadera')
+    const shown = steps.map((s) => s.title)
+    expect(shown).toContain('Animales')
+    expect(shown).toContain('Salud Animal')
+    expect(shown).not.toContain('Cultivos')
+    const text = steps.map((s) => s.intro).join(' ')
+    expect(text).not.toMatch(/cultivos|cosecha|fertilizantes/i)
+  })
+
+  it('leaves out Animales and Salud Animal for an agrícola tenant and drops vaccines from the text', () => {
+    renderShell(ALL_HREFS)
+    const steps = tourService.resolveSteps(false, 'agricola')
+    const shown = steps.map((s) => s.title)
+    expect(shown).toContain('Cultivos')
+    expect(shown).not.toContain('Animales')
+    expect(shown).not.toContain('Salud Animal')
+    const text = steps.map((s) => s.intro).join(' ')
+    expect(text).not.toMatch(/animales|vacunas|potrero|leche/i)
+  })
+
+  it('keeps both axes for a mixta tenant and while the operation is unknown', () => {
+    renderShell(ALL_HREFS)
+    for (const operation of ['mixta', null] as const) {
+      const shown = tourService.resolveSteps(false, operation).map((s) => s.title)
+      expect(shown).toEqual(expect.arrayContaining(['Animales', 'Cultivos', 'Salud Animal']))
+    }
+  })
+
   it('always highlights the offline indicator as a feature', () => {
     renderShell(['/panel'])
     const offline = tourService.resolveSteps().find((s) => s.title === 'Modo sin conexión')
