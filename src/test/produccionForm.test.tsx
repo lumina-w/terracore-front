@@ -14,9 +14,11 @@ vi.mock('@/hooks/useTrialGuard', () => ({ useTrialGuard: vi.fn() }))
 vi.mock('@/hooks/useProduccion', () => ({ useProduccion: vi.fn() }))
 vi.mock('@/context/facility-context', () => ({ useActiveFacility: vi.fn() }))
 vi.mock('@/features/usuarios/usuariosService', () => ({ getUsuarios: vi.fn() }))
+// The page must never move stock itself: the server does it with the batch.
 vi.mock('@/features/insumos/insumosService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/insumos/insumosService')>()),
   adjustStock: vi.fn(),
+  queueStockAdjustment: vi.fn(),
 }))
 
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -26,7 +28,8 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { useProduccion } from '@/hooks/useProduccion'
 import { useActiveFacility } from '@/context/facility-context'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
-import { adjustStock } from '@/features/insumos/insumosService'
+import { adjustStock, queueStockAdjustment } from '@/features/insumos/insumosService'
+import { ApiError } from '@/lib/apiError'
 import { ProduccionPage } from '@/features/produccion/produccion-page'
 import type { LoteProd } from '@/features/produccion/types'
 import type { Insumo } from '@/features/insumos/types'
@@ -79,6 +82,7 @@ const LOTE: LoteProd = {
 
 const create = vi.fn()
 const update = vi.fn()
+const remove = vi.fn()
 
 function mockRole(isAdmin: boolean) {
   vi.mocked(useRole).mockReturnValue({
@@ -112,7 +116,9 @@ function pick(trigger: string, option: string) {
 beforeEach(() => {
   create.mockReset()
   update.mockReset().mockResolvedValue(undefined)
+  remove.mockReset().mockResolvedValue(undefined)
   vi.mocked(adjustStock).mockReset()
+  vi.mocked(queueStockAdjustment).mockReset()
   vi.mocked(getUsuarios).mockResolvedValue([ANA])
   vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
   vi.mocked(useTrialGuard).mockReturnValue({
@@ -130,7 +136,7 @@ beforeEach(() => {
     refetch: vi.fn(),
     create,
     update,
-    remove: vi.fn(),
+    remove,
     bulkDelete: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
@@ -195,8 +201,116 @@ describe('editing a batch', () => {
     const [row, isAdmin] = update.mock.calls[0]
     expect(isAdmin).toBe(false)
     expect(row).toMatchObject({ costo: 1500, sale_price: 3.25, id: 'LCH-2026-05-03-001' })
-    // Same consumption as before: nothing to settle against the stock.
     expect(adjustStock).not.toHaveBeenCalled()
+  })
+
+  it("saves a change of consumption through the batch alone: the stock is the server's", async () => {
+    mockRole(false)
+    renderPage()
+
+    fireEvent.click(screen.getAllByTitle('Editar')[0])
+    const cantidad = screen.getByLabelText('Cantidad de Concentrado')
+    await userEvent.clear(cantidad)
+    await userEvent.type(cantidad, '20')
+    expect(
+      screen.getByText(/se ajusta por la diferencia con lo que el lote ya tenía/),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][0]).toMatchObject({
+      suppliesUsed: [{ name: 'Concentrado', quantity: 20, unit: 'kg', supply_id: 's-a' }],
+    })
+    expect(await screen.findByText('Lote LCH-2026-05-03-001 actualizado')).toBeInTheDocument()
+    // Neither a request per supply nor an adjustment queued for one.
+    expect(adjustStock).not.toHaveBeenCalled()
+    expect(queueStockAdjustment).not.toHaveBeenCalled()
+  })
+
+  it('only the increase has to fit in the stock that is left', async () => {
+    mockRole(false)
+    renderPage()
+
+    fireEvent.click(screen.getAllByTitle('Editar')[0])
+    const cantidad = screen.getByLabelText('Cantidad de Concentrado')
+    // 12 already taken and 50 left: up to 62 fits, 63 does not.
+    await userEvent.clear(cantidad)
+    await userEvent.type(cantidad, '62')
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+    await userEvent.clear(cantidad)
+    await userEvent.type(cantidad, '63')
+    expect(screen.getByText(/Supera el stock disponible/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  })
+
+  it('says how much more the server needed when it refuses for lack of stock', async () => {
+    mockRole(false)
+    update.mockRejectedValue(
+      new ApiError(400, 'Stock insuficiente para uno o más insumos requeridos en el lote.', {
+        detail: 'Stock insuficiente para uno o más insumos requeridos en el lote.',
+        insufficient_supplies: [
+          { supply_id: 's-a', supply_name: 'Concentrado', available: 3, requested: 8 },
+        ],
+      }),
+    )
+    renderPage()
+
+    fireEvent.click(screen.getAllByTitle('Editar')[0])
+    const cantidad = screen.getByLabelText('Cantidad de Concentrado')
+    await userEvent.clear(cantidad)
+    await userEvent.type(cantidad, '20')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(
+      await screen.findByText('Stock insuficiente: Concentrado (hay 3, el cambio necesita 8 más).'),
+    ).toBeInTheDocument()
+    // The form stays open with what the user typed, and nothing was patched.
+    expect(screen.getByLabelText('Cantidad de Concentrado')).toHaveValue('20')
+    expect(adjustStock).not.toHaveBeenCalled()
+  })
+
+  it('leaves a line with no link to the inventory unlinked, even with a namesake supply', async () => {
+    // Imported from CSV, or saved before lines were linked: it took no stock.
+    // Linking it by name on edit would make the server consume it whole.
+    mockRole(false)
+    vi.mocked(useProduccion).mockReturnValue({
+      lotes: [{ ...LOTE, suppliesUsed: [{ name: 'Concentrado', quantity: 12, unit: 'kg' }] }],
+      insumos: [CONCENTRADO],
+      crops: [],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+      create,
+      update,
+      remove,
+      bulkDelete: vi.fn(),
+    })
+    renderPage()
+
+    fireEvent.click(screen.getAllByTitle('Editar')[0])
+    expect(screen.getByText('Concentrado (sin vínculo al inventario)')).toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText('Observaciones, lote, condiciones…'), 'ok')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    const saved = update.mock.calls[0][0] as LoteProd
+    expect(saved.suppliesUsed).toEqual([{ name: 'Concentrado', quantity: 12, unit: 'kg' }])
+  })
+})
+
+describe('deleting a batch', () => {
+  it('says the supplies go back to the stock and deletes through the hook alone', async () => {
+    mockRole(true)
+    renderPage()
+
+    fireEvent.click(screen.getAllByTitle('Eliminar')[0])
+    expect(screen.getByText(/Los insumos que consumió vuelven al stock/)).toBeInTheDocument()
+    // The row has its own "Eliminar"; the one of the confirmation comes last.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Eliminar' }).at(-1)!)
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('b-1'))
+    expect(adjustStock).not.toHaveBeenCalled()
+    expect(queueStockAdjustment).not.toHaveBeenCalled()
   })
 })
 

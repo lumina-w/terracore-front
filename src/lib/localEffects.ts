@@ -5,12 +5,17 @@ import { roundQty } from '@/lib/quantity'
  * Cross-module effects, mirrored on the device.
  *
  * Some records move the stock of another module when the server applies them
- * (`backend/sync/services.py`): a production batch consumes the supplies of its
- * lines (`_consume_batch_supplies`), a vaccine record discounts its
- * `supply_used` (`_discount_vaccine_stock`) and deleting one gives it back
+ * (`backend/sync/services.py`). A production batch owns the stock of its lines
+ * for its whole life: creating it consumes them (`_consume_batch_supplies`),
+ * editing it takes or gives back the difference per supply
+ * (`_settle_batch_supplies`) and deleting it gives everything back
+ * (`_return_batch_supplies`). A vaccine record discounts its `supply_used`
+ * (`_discount_vaccine_stock`) and deleting one gives it back
  * (`_return_vaccine_stock`). Offline, the user must see that at once in
  * Insumos, the Panel and the forms, so each of those writes a provisional
- * effect here, tied to the id of the record that causes it.
+ * effect here, tied to the id of the record that causes it. The stock is the
+ * server's to move: nothing here, and no screen, adjusts a supply by hand for
+ * a batch.
  *
  * The effect is an OVERLAY, never written into the supply row:
  *
@@ -44,7 +49,7 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
-/** One effect per record and operation: a record that was created and then deleted has two. */
+/** One pending effect per record and operation: a synced record edited and then deleted has two. */
 export function effectId(model: SyncModelKey, id: string, op: LocalEffect['source_op']): string {
   return `${model}:${id}:${op}`
 }
@@ -75,6 +80,20 @@ export async function batchConsumption(suppliesUsed: unknown): Promise<EffectLin
     lines.push({ supply_id: supplyId, delta: -num(item.quantity) })
   }
   return normalize(lines)
+}
+
+/**
+ * What the stock gets when the lines of a batch the server already has go from
+ * `before` to `after`: the server takes what a supply went up by and gives
+ * back what it went down by. `after` empty is the batch being deleted, which
+ * gives everything back. Supplies this device does not know, or holds as
+ * deleted, move nothing: the server gives nothing back to a deleted supply and
+ * refuses to take from one.
+ */
+export async function batchDelta(before: unknown, after: unknown): Promise<EffectLine[]> {
+  const was = await batchConsumption(before)
+  const is = await batchConsumption(after)
+  return normalize([...is, ...was.map((l) => ({ supply_id: l.supply_id, delta: -l.delta }))])
 }
 
 /** What a vaccine record discounts: `quantity_used` of `supply_used`, if both are set. */
@@ -154,6 +173,25 @@ export async function refreshCreationEffect(
 }
 
 /**
+ * An edit, made offline, of a record the server already has. The server
+ * applies the difference when the edit reaches it, against what it has
+ * stored, and every edit made before that travels as one outbox entry: so the
+ * difference of this edit is added to what the earlier ones already moved.
+ *
+ * Call `purgeEffects` before the edit is queued: what is left then in the
+ * record's `update` effect is of an edit still waiting, not of one the server
+ * rejected or the pull overwrote.
+ */
+export async function addUpdateEffect(
+  model: SyncModelKey,
+  sourceId: string,
+  lines: EffectLine[],
+): Promise<void> {
+  const current = await db.local_effects.get(effectId(model, sourceId, 'update'))
+  await setEffect(model, sourceId, 'update', [...(current?.lines ?? []), ...lines])
+}
+
+/**
  * True while the record still waits to be created or deleted on the server and
  * carries a provisional effect that the server will apply with it. An edit of
  * such a record is part of that same pending write: the effect follows it and
@@ -184,11 +222,29 @@ export async function markEffectSent(
   sourceId: string,
   op: string,
 ): Promise<void> {
-  if (op !== 'create' && op !== 'delete') return
-  const id = effectId(model, sourceId, op)
-  const effect = await db.local_effects.get(id)
-  if (!effect) return
-  await db.local_effects.put({ ...effect, state: 'sent', sent_at: new Date().toISOString() })
+  if (op !== 'create' && op !== 'update' && op !== 'delete') return
+  const sentAt = new Date().toISOString()
+  // A delete that follows offline edits travels as one entry: the server gives
+  // back what it has stored, which is what the delete and those edits add up to.
+  const ops: LocalEffect['source_op'][] = op === 'delete' ? ['delete', 'update'] : [op]
+  for (const sourceOp of ops) {
+    const id = effectId(model, sourceId, sourceOp)
+    const effect = await db.local_effects.get(id)
+    if (!effect) continue
+    if (sourceOp === 'update') {
+      // The record stays and can be edited again before the pull: the accepted
+      // edit keeps counting under a key of its own and leaves the slot free.
+      await db.local_effects.delete(id)
+      await db.local_effects.put({
+        ...effect,
+        id: `${id}:${crypto.randomUUID()}`,
+        state: 'sent',
+        sent_at: sentAt,
+      })
+    } else {
+      await db.local_effects.put({ ...effect, state: 'sent', sent_at: sentAt })
+    }
+  }
 }
 
 /** The effects that count right now: `sent` ones, and `pending` ones whose source is still queued. */

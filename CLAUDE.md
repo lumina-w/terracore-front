@@ -343,18 +343,27 @@ them, "Descartar y entrar" wipes and signs in.
 
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
-offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
-discounts `supply_used` by `quantity_used` and deleting it gives it back. The effect is an overlay,
-never written into the supply row: shown stock = `row.quantity` + the effects that count
-(`readLiveSupplies`, used by `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect
-counts only while its source record has its outbox entry, so a cancelled, rejected or overwritten
-record reverts by itself; a `sent` one (push accepted) counts until a pull brings the supply
-(`settleSentEffects`), so it is never applied twice and the server's figure rules. A new write that
-creates or deletes a record with a server-side stock effect must call `setEffect`; reading supplies
-for display goes through `readLiveSupplies`/`withProvisionalStock`, never `db.supplies` directly.
-Editing a batch whose creation is still queued recomputes the effect (`refreshCreationEffect`) and
-the page must not also adjust the stock by hand. Purchases, losses, animals and crops move no stock
-on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+offline. A batch owns the stock of its `supplies_used` on the server for its whole life: creating it
+consumes them (`_consume_batch_supplies`), editing it takes or gives back the difference per supply
+against what the server has stored (`_settle_batch_supplies`) and deleting it gives everything back
+(`_return_batch_supplies`), by REST and by `/sync/`. A vaccine record discounts `supply_used` by
+`quantity_used` and deleting it gives it back. The effect is an overlay, never written into the
+supply row: shown stock = `row.quantity` + the effects that count (`readLiveSupplies`, used by
+`useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect counts only while its source
+record has its outbox entry, so a cancelled, rejected or overwritten record reverts by itself; a
+`sent` one (push accepted) counts until a pull brings the supply (`settleSentEffects`), so it is
+never applied twice and the server's figure rules. A new write that creates, edits or deletes a
+record with a server-side stock effect must write its effect (`setEffect`, `addUpdateEffect`);
+reading supplies for display goes through `readLiveSupplies`/`withProvisionalStock`, never
+`db.supplies` directly. **No screen adjusts the stock of a batch by hand** (no `adjust-stock`, no
+queued adjustment): the server would count it twice. Offline, `useProduccion` writes the effect of
+each write: the edit of a batch whose creation is still queued recomputes its `create` effect
+(`refreshCreationEffect`); the edit of a synced batch adds its difference to the batch's `update`
+effect (`batchDelta`, `addUpdateEffect`, after `purgeEffects`); a delete writes the return as a
+`delete` effect. Online, the write is the batch alone and the hook pulls right after
+(`pullFromServer`), since the answer does not carry the supplies. A line with no `supply_id` moves
+no stock, and the edit form does not link it by name. Purchases, losses, animals and crops move no
+stock on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
@@ -394,6 +403,18 @@ screen so they open offline without a prior visit. Nothing is saved for `/sync/`
 `/export*` or the login endpoints. Everything is wiped on logout or when another user
 signs in (`localData.ts`, the queue and the new tables included).
 
+**The service worker caches no API answer.** It is the generated Workbox one and only
+precaches the app shell (`workbox.globPatterns` in `vite.config.ts`). Never add a
+`runtimeCaching` route for `/api/`: Cache Storage is keyed by URL, not by user or token, so
+the `NetworkFirst` route that used to be there answered the next account on a shared device,
+with no network or a slow one (10 s), with the previous account's body as a normal 200. It
+carried no `X-TC-Stale`, so `fetchWithAuth` took it for a fresh answer and saved it. Offline
+reads of the API come only from `lib/apiCache.ts`. Builds from before left an `api-cache` in
+Cache Storage that Workbox never deletes: `dropLegacyApiCache()` (`lib/swCache.ts`) deletes
+it at app start (`main.tsx`) and inside `clearLocalData()` (logout, account switch). It does
+nothing without the Cache API, never throws and the wipe does not wait for it.
+`test/swCache.test.ts` fails if the route comes back.
+
 A write that cannot reach the server and matches no rule (a synced model's REST route
 called outside `offlineMutation`, a payment) rejects with `OfflineError` (a `TypeError`
 subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the only
@@ -426,6 +447,25 @@ signup, code confirmation, resend, login and recovery agree with the backend's l
 "Demasiados intentos"; a 500 stays "Error del servidor". Login answers every failure with the same 400, so an
 account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
 which opens the code screen (with resend) for the typed email and returns to the login.
+
+### Card and Wompi
+
+Built from the Wompi documentation (docs.wompi.co, Colombia, read on 2026-11-12) and tested
+with mocked `fetch` only. The browser holds the public key alone and makes two requests to
+`VITE_WOMPI_BASE_URL` (`src/lib/wompi.ts`): `fetchAcceptanceTokens()`
+(`GET /merchants/info`, header `x-merchant-public-key`) and `tokenizeCard()`
+(`POST /tokens/cards`). `CardForm` loads the tokens when it opens and shows two required
+checkboxes, unchecked by default, each linking its PDF in a new tab: Wompi's terms and
+conditions, and the personal data authorization. The save button stays disabled until the tokens
+are loaded and both are accepted; a failed load shows a retry. Both tokens go to
+`POST /billing/payment-method/` with the card token (`acceptance_token`,
+`accept_personal_auth`): the backend creates the Wompi payment source and charges with it.
+Tokens older than `ACCEPTANCE_MAX_AGE_MS` (30 min), or from a refused attempt, are fetched again
+before sending, and changed documents must be accepted again. `payment_method_needs_update` of
+`/billing/status/` marks a card saved before payment sources: `PaymentMethodSection` asks the
+admin to enter it again, and `has_payment_method` is already `false` for it. A test that
+renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
+`docs/API_INTEGRATION.md § Tarjeta y cobro con Wompi`.
 
 ### Phone, document and text fields
 

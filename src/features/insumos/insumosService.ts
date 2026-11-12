@@ -265,7 +265,8 @@ async function storeServerStock(
 /**
  * `entrada` goes to adjust-stock, `salida` to decrease-stock; both keep the
  * note on the movement they create. The server's resulting stock is written to
- * Dexie before returning, for every caller (Insumos, Producción, Salud Animal).
+ * Dexie before returning. It is the manual adjustment of Insumos: a batch or a
+ * vaccine record never calls it, the server moves their stock with the record.
  */
 export async function adjustStock(
   uuid: string,

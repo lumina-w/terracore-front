@@ -31,7 +31,15 @@ export type BillingStatus = {
   trial_ends_at: string | null
   trial_expired: boolean
   days_remaining: number | null
+  /** True only for a card that can be charged (it has a Wompi payment source). */
   has_payment_method: boolean
+  /**
+   * A card saved before payment sources existed: it cannot be charged, so the
+   * backend reports `has_payment_method: false` and asks for it to be entered
+   * again. `last_four` and `card_brand` still say which card it is. Older
+   * cached statuses lack the field.
+   */
+  payment_method_needs_update?: boolean
   last_four: string | null
   card_brand: string | null
   recent_payments: Payment[]

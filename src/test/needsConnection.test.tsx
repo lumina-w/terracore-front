@@ -6,7 +6,11 @@ vi.mock('@/hooks/useRole', () => ({ useRole: () => ({ isAdmin: true }) }))
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/services/auth', () => ({ fetchWithAuth }))
 const tokenize = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/wompi', () => ({ tokenizeCard: tokenize }))
+const acceptanceTokens = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/wompi', () => ({
+  tokenizeCard: tokenize,
+  fetchAcceptanceTokens: acceptanceTokens,
+}))
 
 import { PaymentMethodSection } from '@/components/billing/PaymentMethodSection'
 import { RemovePaymentMethodModal } from '@/components/billing/RemovePaymentMethodModal'
@@ -36,6 +40,12 @@ function setOnline(value: boolean) {
 beforeEach(() => {
   fetchWithAuth.mockReset()
   tokenize.mockReset()
+  acceptanceTokens.mockReset()
+  // The card form reads Wompi's two documents when it opens.
+  acceptanceTokens.mockResolvedValue({
+    terms: { token: 'terms-token', permalink: 'https://wompi.co/terminos.pdf' },
+    personalData: { token: 'personal-data-token', permalink: 'https://wompi.com/datos.pdf' },
+  })
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -91,9 +101,13 @@ describe('the one thing that needs the network: paying with Wompi', () => {
   })
 
   it('a card form submitted after the connection dropped opens the notice, with no tokenizing', async () => {
-    setOnline(false)
+    setOnline(true)
     render(<CardForm onSuccess={() => {}} onCancel={() => {}} />)
     await userEvent.type(screen.getByLabelText('Número de tarjeta'), '4242424242424242')
+    // The save button opens once both documents of Wompi are accepted.
+    await userEvent.click(await screen.findByRole('checkbox', { name: /términos y condiciones/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /datos personales/ }))
+    setOnline(false)
 
     await userEvent.click(screen.getByRole('button', { name: /Guardar|Agregar/ }))
 
