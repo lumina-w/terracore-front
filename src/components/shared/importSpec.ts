@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** The kind of value a column holds, shown in the "Tipo" column of the spec table. */
-export type ImportDataType = 'text' | 'number' | 'date' | 'bool' | 'option'
+export type ImportDataType = 'text' | 'number' | 'date' | 'bool' | 'option' | 'id'
 
 export const DATA_TYPE_LABEL: Record<ImportDataType, string> = {
   text: 'Texto',
@@ -9,6 +9,7 @@ export const DATA_TYPE_LABEL: Record<ImportDataType, string> = {
   date: 'Fecha',
   bool: 'Sí/No',
   option: 'Opción',
+  id: 'Identificador único',
 }
 
 export interface ImportColumnSpec {

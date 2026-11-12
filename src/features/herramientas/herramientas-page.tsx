@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
-import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { toolImportSpecs } from './importSpecs'
 import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -557,6 +557,7 @@ function ImportCSVModal({
           >
             Descargar plantilla
           </TextAction>
+          <RequiredLegend />
         </>
       }
       onClose={onCancel}

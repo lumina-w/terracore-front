@@ -3,7 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Every import modal shows the same spec table: Columna (red asterisk when
-// required), Tipo (the data type), Descripción · Ejemplo and Regla. The
+// required, its key sits under the modal title), Tipo (the data type),
+// Descripción, Regla and Ejemplo. The
 // required set of each module is the list its parser/validator uses, so the
 // table cannot drift from it. Everything is required except Notas (and the
 // columns that are optional by contract, listed per module).
@@ -43,7 +44,15 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
     render(<ImportSpecTable specs={specs} />)
     await userEvent.click(screen.getByText('Ver especificaciones de columnas'))
     expect(screen.getByRole('columnheader', { name: 'Tipo' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: /Columna/ })).toHaveTextContent('oblig.')
+    expect(screen.getByRole('columnheader', { name: 'Columna' })).not.toHaveTextContent('*')
+    expect(screen.getByRole('columnheader', { name: 'Descripción' })).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Columna',
+      'Tipo',
+      'Descripción',
+      'Regla / Restricción',
+      'Ejemplo',
+    ])
 
     for (const spec of specs) {
       const cell = screen.getByText(spec.col, { selector: 'td' })
@@ -57,7 +66,7 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
 
   it('shows the data type of each column in plain Spanish', async () => {
     render(<ImportSpecTable specs={specs} />)
-    const types = new Set(['Texto', 'Número', 'Fecha', 'Sí/No', 'Opción'])
+    const types = new Set(['Texto', 'Número', 'Fecha', 'Sí/No', 'Opción', 'Identificador único'])
     for (const spec of specs) {
       const row = screen.getByText(spec.col, { selector: 'td' }).closest('tr') as HTMLElement
       const label = within(row).getAllByRole('cell')[1].textContent ?? ''

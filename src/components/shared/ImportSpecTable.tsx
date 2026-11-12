@@ -20,10 +20,22 @@ export function RequiredMark() {
   )
 }
 
+/** The key of the asterisk, shown under the title of the import modal. */
+export function RequiredLegend() {
+  return (
+    <span className="block">
+      <span aria-hidden="true" className="font-bold text-accent">
+        *
+      </span>{' '}
+      Columna obligatoria
+    </span>
+  )
+}
+
 /**
  * The "Ver especificaciones de columnas" block of every import modal: Columna
- * (with the red asterisk when required), Tipo (the data type), Descripción ·
- * Ejemplo and Regla / Restricción. One component for every module, so they all
+ * (with the red asterisk when required, its key is `RequiredLegend`), Tipo (the
+ * data type), Descripción, Regla / Restricción and Ejemplo. One component for every module, so they all
  * read the same; each module keeps its own list of `specs`.
  */
 export function ImportSpecTable({
@@ -60,12 +72,11 @@ export function ImportSpecTable({
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-background border-b border-border">
-                  <th className={TH}>
-                    Columna <span className="text-accent font-bold">*</span> oblig.
-                  </th>
+                  <th className={TH}>Columna</th>
                   <th className={TH}>Tipo</th>
-                  <th className={TH}>Descripción · Ejemplo</th>
+                  <th className={TH}>Descripción</th>
                   <th className={TH}>Regla / Restricción</th>
+                  <th className={TH}>Ejemplo</th>
                 </tr>
               </thead>
               <tbody>
@@ -76,13 +87,14 @@ export function ImportSpecTable({
                       {required && <RequiredMark />}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge tone={type === 'text' ? 'info' : 'warning'} dot={false}>
+                      <Badge
+                        tone={type === 'text' || type === 'id' ? 'info' : 'warning'}
+                        dot={false}
+                      >
                         {DATA_TYPE_LABEL[type]}
                       </Badge>
                     </td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      {desc} · ej: <span className="font-mono text-foreground">{ex}</span>
-                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">{desc}</td>
                     <td className="px-3 py-2">
                       {note ? (
                         <span className="text-accent-700 font-medium">{note}</span>
@@ -90,6 +102,7 @@ export function ImportSpecTable({
                         <span className="text-muted-foreground/50 italic">Sin restricciones</span>
                       )}
                     </td>
+                    <td className="px-3 py-2 font-mono text-foreground whitespace-nowrap">{ex}</td>
                   </tr>
                 ))}
               </tbody>

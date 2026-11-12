@@ -1,5 +1,5 @@
 import { isMissing } from '@/lib/requiredFields'
-import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
+import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { VAC_SPECS } from './importSpecs'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
@@ -2954,6 +2954,7 @@ function ImportVacunasCSVModal({
               >
                 Descargar plantilla
               </TextAction>
+              <RequiredLegend />
             </p>
           </div>
         </div>

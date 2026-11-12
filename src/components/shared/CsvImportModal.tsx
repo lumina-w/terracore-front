@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { ImportSpecTable } from './ImportSpecTable'
+import { ImportSpecTable, RequiredLegend } from './ImportSpecTable'
 import type { ImportColumnSpec } from './importSpec'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
@@ -187,7 +187,12 @@ export function CsvImportModal<T>({
       fullScreen
       title={title}
       onClose={onCancel}
-      subtitle={subtitle}
+      subtitle={
+        <>
+          {subtitle}
+          <RequiredLegend />
+        </>
+      }
       footer={
         <>
           {backendErrors && (
