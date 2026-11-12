@@ -271,18 +271,24 @@ interface PendingAction {
 
 /**
  * The stock a record made offline will move on the server when it syncs
- * (a batch consumes supplies, a vaccine record discounts or gives one back),
- * shown on this device meanwhile. Provisional: it is an overlay on top of the
- * supply row, never written into it, so the server's figure replaces it
- * without being added twice. See `lib/localEffects.ts`.
+ * (a batch consumes supplies, takes or gives back the difference when it is
+ * edited and gives everything back when it is deleted; a vaccine record
+ * discounts or gives one back), shown on this device meanwhile. Provisional:
+ * it is an overlay on top of the supply row, never written into it, so the
+ * server's figure replaces it without being added twice. See
+ * `lib/localEffects.ts`.
  */
 interface LocalEffect {
-  /** `<source_model>:<source_id>`: one effect per record. */
+  /**
+   * `<source_model>:<source_id>:<source_op>`: one pending effect per record and
+   * operation. An `update` the server accepted moves to its own key, so the
+   * next edit of the record made before the pull has its slot free.
+   */
   id: string
   source_model: SyncModelKey
   source_id: string
-  /** The outbox operation of the source that carries the effect. */
-  source_op: 'create' | 'delete'
+  /** What was done to the source: its creation, an edit of it once synced, or its delete. */
+  source_op: 'create' | 'update' | 'delete'
   /** Signed stock change per supply. */
   lines: { supply_id: string; delta: number }[]
   /**

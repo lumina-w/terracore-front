@@ -53,14 +53,11 @@ import { useProduccion } from '@/hooks/useProduccion'
 import {
   createErrorMessage,
   createdBatchMessage,
-  resolveSupply,
-  supplyDeltas,
-  supplyKey,
+  updateErrorMessage,
 } from '@/features/produccion/produccionStock'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
-import { adjustStock, StockReason } from '@/features/insumos/insumosService'
 import type { Insumo } from '@/features/insumos/types'
 import type { Crop } from '@/features/cultivos/types'
 import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
@@ -1562,7 +1559,10 @@ function LoteForm({
           supplies:
             (initial.suppliesUsed ?? []).length > 0
               ? (initial.suppliesUsed ?? []).map((s) => ({
-                  supplyId: s.supply_id ?? resolveSupply(s, insumos)?._uuid ?? '',
+                  // A line saved with no link to the inventory moved no stock on
+                  // the server and stays unlinked: linking it by name here would
+                  // make this save consume it whole, as a supply just added.
+                  supplyId: s.supply_id ?? '',
                   name: s.name ?? '',
                   quantity: String(s.quantity ?? ''),
                   unit: s.unit ?? '',
@@ -1614,15 +1614,16 @@ function LoteForm({
     }))
 
   // On edit the stock already paid for the original consumption, so only the
-  // increase has to fit in what is left.
+  // increase has to fit in what is left: the server takes the difference per
+  // supply, and a line with no link to the inventory had taken nothing.
   const originalQty = useMemo(() => {
     const m = new Map<string, number>()
     for (const s of initial?.suppliesUsed ?? []) {
-      const k = supplyKey(s, insumos)
-      m.set(k, (m.get(k) ?? 0) + Number(s.quantity || 0))
+      if (!s.supply_id) continue
+      m.set(s.supply_id, (m.get(s.supply_id) ?? 0) + Number(s.quantity || 0))
     }
     return m
-  }, [initial, insumos])
+  }, [initial])
 
   const prefix =
     PROD_PREFIX[draft.producto] ??
@@ -2039,11 +2040,11 @@ function LoteForm({
             >
               Agregar insumo
             </TextAction>
-            {!initial && (
-              <span className="text-2xs text-muted-foreground">
-                Al guardar se descuenta del stock de cada insumo lo que registres aquí.
-              </span>
-            )}
+            <span className="text-2xs text-muted-foreground">
+              {initial
+                ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
+                : 'Al guardar se descuenta del stock de cada insumo lo que registres aquí.'}
+            </span>
           </div>
         </div>
         {/* Costo | Precio de venta */}
@@ -3585,7 +3586,8 @@ function ProduccionContent() {
               >
                 <p className="text-md">
                   ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                  {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
+                  {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro? Los insumos que{' '}
+                  {selectedIds.size === 1 ? 'consumió' : 'consumieron'} vuelven al stock.
                 </p>
               </ModalShell>
             ) : modal.kind === 'new' ? (
@@ -3622,56 +3624,17 @@ function ProduccionContent() {
                 currentUserId={currentUserId}
                 onCancel={() => setModal(null)}
                 onSave={async (row) => {
-                  const prevSupplies = modal.row.suppliesUsed ?? []
-                  let stockHandled: boolean
+                  // The server moves the stock with the batch: it takes or
+                  // gives back the difference in the consumption of each supply
+                  // in the same write. Nothing is adjusted from here.
                   try {
-                    ;({ stockHandled } = await update(row, isAdmin))
+                    await update(row, isAdmin)
                   } catch (e) {
-                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                    showToast(updateErrorMessage(e), 'error')
                     return
                   }
                   setModal(null)
                   showToast(`Lote ${row.id} actualizado`)
-                  // The backend only discounts stock when the batch is
-                  // created, so a change of consumption on edit is settled
-                  // here, supply by supply, by id within this facility.
-                  // Unless the batch still waits to be created: then the edit is part
-                  // of that creation and its stock effect follows it (`useProduccion`).
-                  const deltas = stockHandled
-                    ? []
-                    : supplyDeltas(prevSupplies, row.suppliesUsed, insumos)
-                  for (const d of deltas) {
-                    if (!d.supply) {
-                      showToast(
-                        `Insumo "${d.name}" no encontrado en el inventario de esta sede`,
-                        'error',
-                      )
-                      continue
-                    }
-                    try {
-                      if (d.delta > 0)
-                        await adjustStock(
-                          d.supply._uuid,
-                          'salida',
-                          d.delta,
-                          `Lote ${row.id}`,
-                          StockReason.PRODUCCION_REGISTRADA,
-                        )
-                      else
-                        await adjustStock(
-                          d.supply._uuid,
-                          'entrada',
-                          -d.delta,
-                          `Corrección lote ${row.id}`,
-                          StockReason.AJUSTE_MANUAL,
-                        )
-                    } catch (adjErr) {
-                      showToast(
-                        `Error stock ${d.name}: ${adjErr instanceof Error ? adjErr.message : String(adjErr)}`,
-                        'error',
-                      )
-                    }
-                  }
                 }}
               />
             ) : (
@@ -3711,7 +3674,8 @@ function ProduccionContent() {
               >
                 <p className="text-md">
                   ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
-                  {modal.row.producto}, {fmtFecha(modal.row.fecha)})?
+                  {modal.row.producto}, {fmtFecha(modal.row.fecha)})? Los insumos que consumió
+                  vuelven al stock.
                 </p>
               </ModalShell>
             )}

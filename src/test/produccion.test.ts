@@ -16,12 +16,11 @@ import {
 import {
   createErrorMessage,
   createdBatchMessage,
-  supplyDeltas,
+  updateErrorMessage,
 } from '@/features/produccion/produccionStock'
 import { ApiError } from '@/lib/apiError'
 import type { BackendBatch, LoteProd } from '@/features/produccion/types'
 import type { Usuario } from '@/features/usuarios/types'
-import type { Insumo } from '@/features/insumos/types'
 
 function user(uuid: string, nombre: string, correo: string, position = ''): Usuario {
   return {
@@ -46,10 +45,6 @@ function user(uuid: string, nombre: string, correo: string, position = ''): Usua
 const ANA = user('u-ana', 'Ana Pérez', 'ana@finca.co', 'Ordeñadora')
 const LUIS = user('u-luis', 'Luis Gómez', 'luis@finca.co')
 const USERS = [ANA, LUIS]
-
-function insumo(uuid: string, nombre: string, cantidad = 50): Insumo {
-  return { _uuid: uuid, id: '', nombre, cantidad, unidad: 'kg' } as unknown as Insumo
-}
 
 const LOTE: LoteProd = {
   _uuid: 'b-1',
@@ -372,33 +367,6 @@ describe('CSV import', () => {
   })
 })
 
-describe('supplyDeltas', () => {
-  const insumos = [insumo('s-1', 'Concentrado'), insumo('s-2', 'Sal')]
-
-  it('compares consumption by supply id, not by name', () => {
-    const deltas = supplyDeltas(
-      [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-1' }],
-      [{ name: 'Concentrado', quantity: 15, unit: 'kg', supply_id: 's-1' }],
-      insumos,
-    )
-    expect(deltas).toEqual([{ key: 's-1', name: 'Concentrado', delta: 3, supply: insumos[0] }])
-  })
-
-  it('treats linking an old name-only line to its supply as no change', () => {
-    const deltas = supplyDeltas(
-      [{ name: 'concentrado', quantity: 12, unit: 'kg' }],
-      [{ name: 'Concentrado', quantity: 12, unit: 'kg', supply_id: 's-1' }],
-      insumos,
-    )
-    expect(deltas).toEqual([])
-  })
-
-  it('reports a line whose supply is not in this facility', () => {
-    const deltas = supplyDeltas([], [{ name: 'Ajeno', quantity: 2, unit: 'kg' }], insumos)
-    expect(deltas).toEqual([{ key: 'name:ajeno', name: 'Ajeno', delta: 2, supply: undefined }])
-  })
-})
-
 describe('createdBatchMessage', () => {
   it('names the code and what the backend discounted', () => {
     const msg = createdBatchMessage(LOTE, {
@@ -439,5 +407,27 @@ describe('createErrorMessage', () => {
 
   it('keeps any other message as it came', () => {
     expect(createErrorMessage(new ApiError(403, 'No tienes permiso.'))).toBe('No tienes permiso.')
+  })
+})
+
+describe('updateErrorMessage', () => {
+  it('says how much more the edit needs, which is what the backend compares with the stock', () => {
+    const err = new ApiError(
+      400,
+      'Stock insuficiente para uno o más insumos requeridos en el lote.',
+      {
+        detail: 'Stock insuficiente para uno o más insumos requeridos en el lote.',
+        insufficient_supplies: [
+          { supply_id: 's-1', supply_name: 'Concentrado', available: 6, requested: 16.5 },
+        ],
+      },
+    )
+    expect(updateErrorMessage(err)).toBe(
+      'Stock insuficiente: Concentrado (hay 6, el cambio necesita 16,5 más).',
+    )
+  })
+
+  it('keeps any other message as it came', () => {
+    expect(updateErrorMessage(new ApiError(403, 'No tienes permiso.'))).toBe('No tienes permiso.')
   })
 })

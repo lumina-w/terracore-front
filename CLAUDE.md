@@ -343,18 +343,27 @@ them, "Descartar y entrar" wipes and signs in.
 
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
-offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
-discounts `supply_used` by `quantity_used` and deleting it gives it back. The effect is an overlay,
-never written into the supply row: shown stock = `row.quantity` + the effects that count
-(`readLiveSupplies`, used by `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect
-counts only while its source record has its outbox entry, so a cancelled, rejected or overwritten
-record reverts by itself; a `sent` one (push accepted) counts until a pull brings the supply
-(`settleSentEffects`), so it is never applied twice and the server's figure rules. A new write that
-creates or deletes a record with a server-side stock effect must call `setEffect`; reading supplies
-for display goes through `readLiveSupplies`/`withProvisionalStock`, never `db.supplies` directly.
-Editing a batch whose creation is still queued recomputes the effect (`refreshCreationEffect`) and
-the page must not also adjust the stock by hand. Purchases, losses, animals and crops move no stock
-on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+offline. A batch owns the stock of its `supplies_used` on the server for its whole life: creating it
+consumes them (`_consume_batch_supplies`), editing it takes or gives back the difference per supply
+against what the server has stored (`_settle_batch_supplies`) and deleting it gives everything back
+(`_return_batch_supplies`), by REST and by `/sync/`. A vaccine record discounts `supply_used` by
+`quantity_used` and deleting it gives it back. The effect is an overlay, never written into the
+supply row: shown stock = `row.quantity` + the effects that count (`readLiveSupplies`, used by
+`useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect counts only while its source
+record has its outbox entry, so a cancelled, rejected or overwritten record reverts by itself; a
+`sent` one (push accepted) counts until a pull brings the supply (`settleSentEffects`), so it is
+never applied twice and the server's figure rules. A new write that creates, edits or deletes a
+record with a server-side stock effect must write its effect (`setEffect`, `addUpdateEffect`);
+reading supplies for display goes through `readLiveSupplies`/`withProvisionalStock`, never
+`db.supplies` directly. **No screen adjusts the stock of a batch by hand** (no `adjust-stock`, no
+queued adjustment): the server would count it twice. Offline, `useProduccion` writes the effect of
+each write: the edit of a batch whose creation is still queued recomputes its `create` effect
+(`refreshCreationEffect`); the edit of a synced batch adds its difference to the batch's `update`
+effect (`batchDelta`, `addUpdateEffect`, after `purgeEffects`); a delete writes the return as a
+`delete` effect. Online, the write is the batch alone and the hook pulls right after
+(`pullFromServer`), since the answer does not carry the supplies. A line with no `supply_id` moves
+no stock, and the edit form does not link it by name. Purchases, losses, animals and crops move no
+stock on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility

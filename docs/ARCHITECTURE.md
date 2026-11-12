@@ -231,14 +231,19 @@ Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
 (`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
 Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 
-| Registro origen               | Efecto en el servidor                                                                | Espejo local                 |
-| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo | resta provisional por insumo |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                | resta provisional            |
-| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                      | suma provisional             |
+| Registro origen               | Efecto en el servidor                                                                                | Espejo local                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                 | resta provisional por insumo              |
+| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado | suma o resta provisional de la diferencia |
+| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                              | suma provisional                          |
+| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                                | resta provisional                         |
+| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                                      | suma provisional                          |
 
-Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote ya sincronizado no
-mueven ni devuelven stock en el servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
+El servidor es el dueño del stock de un lote durante toda su vida, por REST y por `/sync/`, en la
+misma transacción que la escritura del lote. Por eso **ninguna pantalla ajusta el stock de un lote
+a mano** (ni `adjust-stock` ni un ajuste encolado): el servidor lo contaría dos veces. Compras,
+pérdidas, animales y cultivos no mueven ni devuelven stock en el servidor (el costo de lote y las
+cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
 
 **El efecto es una capa encima de la fila, nunca se escribe en ella.** La tabla `local_effects`
 guarda el delta ligado al registro origen (`<modelo>:<id>:<operación>`) y lo que se muestra es
@@ -253,9 +258,28 @@ servidor, así que cuando el registro sincroniza y el pull la reemplaza no hay n
   contando hasta que un pull que empezó después trae el insumo (`settleSentEffects`), o una
   respuesta del servidor con su stock (ajuste online). Si el insumo tiene un cambio propio sin
   enviar, conserva el efecto hasta que su fila se reemplace.
-- Editar un lote cuya creación sigue en el outbox recalcula el efecto desde sus líneas nuevas
-  (`refreshCreationEffect`) y la pantalla no ajusta el stock a mano, que el servidor contaría dos
-  veces. Editar un lote ya sincronizado sigue ajustando por diferencia (el servidor no recalcula).
+- Editar un lote cuya creación sigue en el outbox recalcula su efecto `create` desde las líneas
+  nuevas (`refreshCreationEffect`): la edición viaja dentro de esa creación.
+- Editar sin conexión un lote que el servidor ya tiene suma la diferencia de esa edición
+  (`batchDelta`) al efecto `update` del lote (`addUpdateEffect`). Varias ediciones antes de
+  sincronizar viajan como una sola entrada del outbox y el servidor compara con lo que tiene
+  guardado, así que el efecto acumulado es justo lo que el servidor va a mover. Antes de encolar
+  se llama a `purgeEffects`, para que un efecto de una edición que ya no espera (rechazada o
+  pisada por el pull) no vuelva a contar con la entrada nueva. Un `update` aceptado pasa a `sent`
+  con una clave propia, y deja libre el hueco para otra edición hecha antes del pull.
+- Borrar sin conexión un lote que el servidor ya tiene escribe la devolución como efecto `delete`
+  (todo lo que el lote tiene en el dispositivo). Si antes hubo ediciones sin sincronizar, el
+  borrado viaja en la misma entrada y `markEffectSent` marca los dos efectos: juntos suman lo que
+  el servidor devuelve, que es lo que él tenía guardado.
+- Con conexión el lote se guarda por REST y el servidor mueve el stock en la misma petición. La
+  respuesta no trae los insumos, así que `useProduccion` hace un pull enseguida (`pullFromServer`)
+  cuando la escritura cambió el consumo, igual que al borrar una vacuna.
+- Una línea sin `supply_id` (texto libre, importada de CSV o anterior al vínculo con el
+  inventario) no mueve stock, ni aquí ni en el servidor. El formulario de edición no la vincula
+  por nombre: vincularla es agregar ese insumo al lote y el servidor la descontaría entera.
+- Límite conocido: una edición hecha sin conexión justo mientras el push de ese mismo lote está
+  en vuelo queda encolada sin su parte del efecto hasta la sincronización siguiente, que la
+  aplica y trae la cifra del servidor. Es un desfase de pantalla, no de datos.
 - El ajuste manual (`queueStockAdjustment`) parte de lo que se ve, pero se escribe sobre la fila y
   su `quantity_base` es el de la fila: los efectos nunca se cuelan en lo que se envía.
 - Un lote o una vacuna que no alcanza con el stock que muestra el dispositivo se guarda igual
