@@ -591,6 +591,15 @@ button to `/sedes?nueva=1`, or a list to choose from when there are several and 
 `assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
 offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
 
+**Panel welcome and weather.** The Panel subtitle greets by time of day and first name and adds the
+weather of the facility on screen (`lib/weather.ts`, `useWeather`): Open-Meteo, called from the
+browser, the facility address geocoded by its parts (town first, `countryCode=CO`), else the company
+address, else the device position the user shares with "Ver el clima de mi ubicación". Places and the
+last forecast (30 min) live in localStorage and `clearTokens()` forgets them. Both Open-Meteo hosts
+are in the backend nginx CSP `connect-src`; a new host the browser calls needs the same change there.
+The guided tour also follows the operation type (`resolveSteps(isDesktop, operation)`, steps with
+`needs`), and the Panel starts it only once the tenant status is known.
+
 **First-login guide.** `OnboardingGuide` (Panel, admins only) lists the steps profile, users,
 facility, derived from the data (`lib/onboarding.ts`) so it disappears by itself; "Ocultar guía"
 is stored per user. Its steps lead to `/sedes?nueva=1` and `/usuarios?invitar=1`, which open
