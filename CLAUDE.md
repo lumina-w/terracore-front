@@ -571,8 +571,10 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
 - **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
   6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
-  `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
-  the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
+  `GET /finance/statements/range/?start&end`. The list and the ranges follow the facility of the header
+  (`withFacility`, see "Finanzas is scoped per tab"); a 403 (the consolidated history for a facility-limited user, or
+  a facility that is not theirs) hides the control. Offline the range is `rangeStatement` over Dexie with the same
+  scope: flows exact, Semilla's insumos expense and the
   equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared
   `components/shared/PeriodBar.tsx` (Producción uses it with `PRODUCTION_PERIODS`, Histórico with `HISTORY_PERIODS`);
   date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
@@ -609,15 +611,15 @@ Two rules that keep the numbers honest:
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
 `/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
 `/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
-`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
-`/finance/purchases/` and `/finance/losses/`. Two do not:
-`/finance/statements/` answers 400, since the persisted history is written
-company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
+`/health/vaccines/`, `/finance/summary/`, `/finance/statements/` and
+`/finance/statements/range/` (the history is saved per facility too),
+`/finance/batch-costs/`, `/finance/purchases/` and `/finance/losses/`. One does not:
+`/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.
 
 Cultivos is offline-first like the rest (Dexie, `scopedToFacility`): `withFacility` only
-serves the screens that still read the API (`/finance/summary/`, `/finance/batch-costs/`
-online).
+serves the screens that still read the API (`/finance/summary/`, `/finance/statements/`,
+`/finance/batch-costs/` online).
 
 **The offline-first lists do not use `withFacility`.** Animales, Insumos,
 Herramientas, Producción, Cultivos and the records of Finanzas (compras, pérdidas) render from Dexie (`useLiveQuery`), not from a list
@@ -654,17 +656,42 @@ no `facility` column, so `useSaludAnimal` resolves the animals of the facility i
 Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
 the backend, where the animal is the single source of truth for the location.
 
-**Finanzas is scoped per tab, because the backend is.** `resumen`,
+**Finanzas is scoped per tab, because the backend is.** `resumen`, `historico`,
 `rentabilidad`, `compras` and `perdidas` reach endpoints that honour
 `?facility=`; `FINANCE_TABS` records which ones with `facilityScoped`, and
 `FinancePage` reads it to decide whether the `<ScopeBadge>` shows the facility or
 "Todas las sedes", printing a notice on the tabs that are always consolidated.
 
-`historico` and `proveedores` stay consolidated, and for different reasons. The
-statements endpoint rejects the param outright. The supplier one ignores it by
+`proveedores` stays consolidated: the supplier endpoint ignores the param by
 design: a supplier is contracted company-wide and bought from at any facility, so
 `Supplier` has no facility column at all. The facility of a purchase lives on the
 purchase.
+
+**Histórico has two histories, the consolidated one and one per facility**, and
+they are never mixed (`FinancialStatement.facility` on the backend, `facility` on
+each row). `useFinanceStatements` and `useRangeStatement` take the facility from
+the header, send it with `withFacility`, load again when it changes and tag what
+they loaded with its scope, so rows loaded for one scope are never shown under
+another. The records with no facility only count in the consolidated one, so the
+facilities do not have to add up to it. Rules that keep it honest:
+
+- **A user limited to some facilities** gets the history of each of their
+  facilities and never the consolidated one. On "all facilities" the backend
+  answers 403 and `StatementsTab` shows its explanation (no error, no retry, no
+  period control), pointing at the picker when there is one; the same for a
+  facility that is not theirs. With one of their facilities picked the list and
+  the ranges load.
+- **Offline** each scope reads its own saved list: the saved read is keyed by
+  the url, facility included, and `warmApiCache` saves the consolidated list plus
+  one per facility the header can pick (`facilityStatementsUrl`, the same url
+  `withFacility` builds). This month and the ranges are recomputed from Dexie
+  with the same scope (`currentStatement`, `rangeStatement`).
+- **A backend from before the per-facility history** answers 400 to
+  `?facility=`. `loadStatements` / `loadRangeStatement` recognise that refusal
+  (`isConsolidatedOnlyRefusal`, not any 400: "Sede no encontrada." and the
+  range's field errors stay errors), load the consolidated history instead and
+  report `consolidatedOnly`; `FinancePage` then labels the tab "Todas las sedes"
+  with the "always consolidated" notice. No flag.
 
 `usePurchases` and `useLosses` stamp `facility` on create when one is active,
 same as the offline hooks, and honour the value if the caller already set one.

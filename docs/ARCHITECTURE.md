@@ -188,11 +188,20 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   Semilla) y llevan un aviso ("incluye cambios sin sincronizar"). Al sincronizar se vuelven a
   pedir al servidor. El histórico se persiste en el servidor cuando se lista (`GET /statements/`),
   así que no hay nada que encolar: se recalcula al sincronizar.
+  **Histórico por sede**: el histórico sigue la sede del encabezado, como el Resumen. Hay dos
+  historiales que no se mezclan, el consolidado (`GET /finance/statements/`) y el de cada sede
+  (`?facility=`), y cada uno tiene su propia lectura guardada: la clave es la url con su query, así
+  que una sede nunca abre sin conexión con la lista consolidada ni al revés. `warmApiCache` guarda
+  la consolidada y una por cada sede que el encabezado deja elegir. El mes en curso se recalcula en
+  el dispositivo con el mismo alcance (`currentStatement`), y un registro sin sede solo cuenta en
+  el consolidado: las sedes no tienen que sumarlo. Los hooks etiquetan lo cargado con su alcance y
+  no lo muestran bajo otro mientras llega la respuesta de la sede nueva.
   **Histórico por período**: "Mensual" (por defecto) lista las filas persistidas de
   `GET /finance/statements/`. "Semana" (últimos 7 días), "3 meses" (90), "6 meses" (180) y "Rango"
   (dos fechas, ambas obligatorias, fin >= inicio, fin <= hoy, máximo 366 días) piden
-  `GET /finance/statements/range/?start=&end=` (consolidado: nunca se manda `?facility=`; un
-  usuario limitado a sedes recibe 403 y no ve el control). Sin conexión se calcula desde Dexie con
+  `GET /finance/statements/range/?start=&end=` (con `?facility=` si hay sede activa; un
+  usuario limitado a sedes recibe 403 en el consolidado o en una sede que no es suya, y entonces
+  no ve el control sino la explicación). Sin conexión se calcula desde Dexie con el mismo alcance,
   `statementData` (`rangeStatement` en `lib/localMetrics.ts`): los flujos (ingresos y gastos por
   categoría) son exactos con los registros del dispositivo; el gasto en insumos de Semilla (sale
   de movimientos de stock) y el patrimonio (siempre el valor de hoy, `equity_as_of: "today"`) son

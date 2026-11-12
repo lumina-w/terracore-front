@@ -28,6 +28,9 @@ export function FinancePage() {
   const { summary, loading, error, refetch, source, hasPending } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
   const [requestedTab, setRequestedTab] = useState<FinanceTabKey>('resumen')
+  // Histórico follows the facility unless the backend only has the consolidated
+  // history (one from before it existed per facility): the tab reports it.
+  const [historyConsolidatedOnly, setHistoryConsolidatedOnly] = useState(false)
 
   if (loading) {
     return (
@@ -58,7 +61,8 @@ export function FinancePage() {
 
   const tabs = visibleFinanceTabs(summary.plan_level)
   const activeTab = resolveActiveTab(summary.plan_level, requestedTab)
-  const tabIsScoped = isFacilityScoped(activeTab)
+  const tabIsScoped =
+    isFacilityScoped(activeTab) && !(activeTab === 'historico' && historyConsolidatedOnly)
 
   return (
     <AppLayout activeNav="finance">
@@ -124,7 +128,12 @@ export function FinancePage() {
         </div>
 
         {activeTab === 'resumen' && <SummaryTab summary={summary} />}
-        {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
+        {activeTab === 'historico' && (
+          <StatementsTab
+            planLevel={summary.plan_level}
+            onConsolidatedOnly={setHistoryConsolidatedOnly}
+          />
+        )}
         {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
         {activeTab === 'proveedores' && <SuppliersTab />}
         {activeTab === 'compras' && <PurchasesTab />}

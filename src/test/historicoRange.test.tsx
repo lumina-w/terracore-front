@@ -8,6 +8,7 @@ const online = vi.hoisted(() => ({ value: true }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => online.value }))
 vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: 'f-1', activeFacility: null, facilities: [] }),
+  useFacilityChoice: () => true,
 }))
 vi.mock('@/services/auth', () => ({
   fetchWithAuth: vi.fn(),
@@ -149,7 +150,7 @@ describe('Histórico online', () => {
     generated_at: null,
   }
 
-  it('Semana asks the range endpoint, without a facility, and says the patrimonio is today’s', async () => {
+  it('Semana asks the range endpoint for the facility on screen and says the patrimonio is today’s', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
       const u = String(url)
       const body = u.includes('/statements/range/') ? STATEMENT : { results: [], next: null }
@@ -165,8 +166,8 @@ describe('Histórico online', () => {
       .mocked(fetchWithAuth)
       .mock.calls.map((c) => String(c[0]))
       .find((u) => u.includes('/statements/range/'))!
-    expect(rangeCall).toMatch(/start=\d{4}-\d{2}-\d{2}&end=\d{4}-\d{2}-\d{2}$/)
-    expect(rangeCall).not.toContain('facility')
+    // scoped like the monthly list: the header's facility travels with the range
+    expect(rangeCall).toMatch(/start=\d{4}-\d{2}-\d{2}&end=\d{4}-\d{2}-\d{2}&facility=f-1$/)
   })
 
   it('maps a 400 on the dates to the field message under the pickers', async () => {
@@ -246,7 +247,7 @@ describe('Histórico offline', () => {
     vi.mocked(fetchWithAuth).mockRejectedValue(new OfflineError())
   })
 
-  it('computes the range from Dexie, consolidated, with the equity of today', async () => {
+  it('computes the range from Dexie for the facility on screen, with the equity of today', async () => {
     await fake.animals.put({
       id: 'a1',
       purchase_price: '1000',
@@ -277,10 +278,11 @@ describe('Histórico offline', () => {
     await waitFor(() => expect(result.current.statement).not.toBeNull())
     const s = result.current.statement!
     expect(result.current.source).toBe('local')
-    // consolidated: a1 + a2 acquired in the range (the facility on screen is not used)
-    expect(s.animalExpenses).toBe(1500)
-    expect(s.animalSales).toBe(800)
-    expect(s.revenueTotal).toBe(800)
+    // f-1 only, like the server with `?facility=`: a2 (bought and sold in f-2)
+    // and a3 (no facility) are not part of it
+    expect(s.animalExpenses).toBe(1000)
+    expect(s.animalSales).toBe(0)
+    expect(s.revenueTotal).toBe(0)
     expect(s.equityAsOf).toBe('today')
     expect(s.periodType).toBe('personalizado')
   })
@@ -304,7 +306,9 @@ describe('Histórico offline', () => {
       purchases: [],
       losses: [],
     } as unknown as LocalSnapshot
-    expect(rangeStatement(snap, 'semilla', '2026-09-30', TODAY).animal_sales).toBe('0.00')
-    expect(rangeStatement(snap, 'semilla', '2025-12-31', '2026-01-02').animal_sales).toBe('10.00')
+    expect(rangeStatement(snap, 'semilla', '2026-09-30', TODAY, null).animal_sales).toBe('0.00')
+    expect(rangeStatement(snap, 'semilla', '2025-12-31', '2026-01-02', null).animal_sales).toBe(
+      '10.00',
+    )
   })
 })

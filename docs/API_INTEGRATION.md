@@ -121,10 +121,17 @@ intacta cuando no hay sede activa, y eso es justamente lo que pide la vista cons
 fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId))
 ```
 
-No todos los endpoints lo aceptan. `/finance/statements/` responde 400, porque el
-histórico se persiste a nivel de empresa. `/finance/suppliers/` lo ignora a propósito:
+No todos los endpoints lo aceptan. `/finance/suppliers/` lo ignora a propósito:
 un proveedor se contrata a nivel de empresa y se le compra desde cualquier sede, así que
-`Supplier` no tiene columna de sede. Antes de añadir el parámetro a una llamada nueva,
+`Supplier` no tiene columna de sede. `/finance/statements/` y `/finance/statements/range/`
+sí lo aceptan: el histórico se guarda también por sede, sin el parámetro responden el
+consolidado y con él el de esa sede, que son dos listas que no se mezclan (cada fila trae
+`facility`, el id o `null`). Un usuario limitado a sedes recibe 403 en el consolidado y en
+una sede que no es suya, y el histórico de las suyas; la pestaña muestra una explicación,
+no un error. Un backend anterior a este cambio responde 400 a `?facility=` ("El histórico
+de statements es consolidado..."): `loadStatements` y `loadRangeStatement`
+(`features/finance/localFinance.ts`) reconocen ese rechazo, cargan el consolidado y lo
+avisan con `consolidatedOnly`, y la página lo rotula como "Todas las sedes". Antes de añadir el parámetro a una llamada nueva,
 comprueba en el backend que su `get_queryset` filtra por `facility`: si lo ignora,
 devolverá todas las sedes y ese es el caso peligroso, porque parece haber funcionado.
 

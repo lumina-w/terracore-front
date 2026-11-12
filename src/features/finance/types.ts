@@ -50,6 +50,12 @@ export type StatementPeriodType = 'mensual' | 'trimestral' | 'anual' | 'personal
 
 export interface BackendStatement {
   id: string
+  /**
+   * Whose statement it is: a facility id, or `null` for the consolidated one.
+   * Absent on a backend from before the history existed per facility, where
+   * every statement is consolidated.
+   */
+  facility?: string | null
   period_start: string
   period_end: string
   period_type: StatementPeriodType
