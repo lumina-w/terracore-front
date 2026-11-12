@@ -19,11 +19,29 @@ function setSheet(open: boolean) {
   window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: { open } }))
 }
 
+/**
+ * The tour on screen, shared by every `useTour` (the Panel's auto-start and the
+ * header's "?" each hold their own hook). Without it a second start, such as
+ * the Panel mounting again before the first tour was finished, drew a second
+ * tour over the first one.
+ */
+let activeTour: ReturnType<typeof introJs> | null = null
+
+/** For tests: whether a tour is open. */
+export const isTourActive = (): boolean => activeTour !== null
+
 export function useTour() {
   const instanceRef = useRef<ReturnType<typeof introJs> | null>(null)
 
   const startTour = useCallback((force = false, operation?: OperationType | null) => {
     if (!force && tourService.hasSeenTour()) return
+    if (activeTour) {
+      // An automatic start never stacks on an open tour; "?" restarts it.
+      if (!force) return
+      const previous = activeTour
+      activeTour = null
+      void previous.exit(true)
+    }
 
     const isDesktop = isDesktopViewport()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -31,13 +49,14 @@ export function useTour() {
 
     const instance = introJs()
     instanceRef.current = instance
+    activeTour = instance
 
     instance.setOptions({
       steps,
       nextLabel: 'Siguiente',
       prevLabel: 'Anterior',
       doneLabel: '¡Empezar!',
-      skipLabel: 'Cerrar tour',
+      skipLabel: 'Cerrar',
       tooltipClass: 'tc-tour-tooltip',
       highlightClass: 'tc-tour-highlight',
       overlayOpacity: 0.5,
@@ -78,18 +97,25 @@ export function useTour() {
       })
     }
 
+    // intro.js draws each tooltip after its own callbacks run, so moving the
+    // close button from them missed the first step (it stayed hidden in the
+    // header) and left the welcome with no way out. An observer moves it once
+    // the tooltip is actually in the DOM, on every step.
+    const observer = new MutationObserver(moveSkipBtn)
+    observer.observe(document.body, { childList: true, subtree: true })
+
     const finish = () => {
+      observer.disconnect()
       if (sheetOpen) setSheet(false)
       sheetOpen = false
+      if (activeTour === instance) activeTour = null
       tourService.markTourSeen()
     }
 
-    instance.onafterchange(moveSkipBtn)
     instance.oncomplete(finish)
     instance.onexit(finish)
 
-    instance.start()
-    requestAnimationFrame(moveSkipBtn)
+    void instance.start()
   }, [])
 
   const resetAndStart = useCallback(() => {
