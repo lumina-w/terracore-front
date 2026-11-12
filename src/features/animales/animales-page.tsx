@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
-import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
-import { animalImportSpecs } from './importSpecs'
+import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
+import { ANIMAL_CSV_COLS, animalImportSpecs, normalizeAnimalHeader } from './importSpecs'
 import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { TextAction } from '@/components/ui/text-action'
@@ -156,19 +156,10 @@ const SALUDES: Animal['salud'][] = [
   'Cuarentena',
   'Fallecido',
 ]
-const CSV_COLS = [
-  'ID',
-  'Nombre',
-  'Tipo',
-  'Raza',
-  'Nacimiento',
-  'Peso',
-  'Salud',
-  'Ubicacion',
-  'Precio_adq',
-  'Fecha_adq',
-  'Notas',
-]
+const ALL_TIPOS = 'Todos los tipos'
+const ALL_SALUDES = 'Todos los estados'
+
+const CSV_COLS = ANIMAL_CSV_COLS
 
 // ── Server-side query builder ─────────────────────────────────────────────
 const TIPO_TO_API: Record<string, string> = {
@@ -268,7 +259,7 @@ function csvEscape(v: unknown) {
   return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-function toCSV(rows: Animal[]) {
+function toCSV(rows: Animal[], facilityNameById: Map<string, string>) {
   const head = CSV_COLS.join(',')
   const body = rows
     .map((r) =>
@@ -279,10 +270,11 @@ function toCSV(rows: Animal[]) {
         r.raza,
         r.nacimiento,
         r.peso,
-        r.salud,
-        r.ubicacion,
         r.purchase_price ?? '',
         r.acquired_at ?? '',
+        r.salud,
+        r.ubicacion,
+        r.facility ? (facilityNameById.get(r.facility) ?? '') : '',
         r.note ?? '',
       ]
         .map(csvEscape)
@@ -426,12 +418,14 @@ function CustomSelect({
   onChange,
   placeholder,
   id,
+  disabled = false,
 }: {
   value: string
   options: string[]
   onChange: (v: string) => void
   placeholder?: string
   id?: string
+  disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -462,10 +456,12 @@ function CustomSelect({
         ref={triggerRef}
         id={id}
         data-cs-trigger=""
+        disabled={disabled}
         onClick={open ? () => setOpen(false) : openMenu}
         className={cn(
           'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
+          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           open && 'border-primary ring-[3px] ring-ring',
           FIELD_MOBILE,
         )}
@@ -1279,30 +1275,21 @@ function AnimalForm({
           />,
           true,
         )}
-        <div className="md:col-span-2">
-          {field(
-            'animal-tipo',
-            'Tipo',
-            initial ? (
-              <Input id="animal-tipo" className={INPUT_MOBILE} value={d.tipo} readOnly />
-            ) : (
-              <div id="animal-tipo" className="flex flex-wrap gap-1.5" role="group">
-                {TIPOS.map((t) => (
-                  <Chip
-                    key={t}
-                    active={d.tipo === t}
-                    className="h-9 px-3.5 max-md:h-10"
-                    onClick={() => setTipo(t)}
-                  >
-                    {d.tipo === t && <Icon name="check" size={14} />}
-                    {t}
-                  </Chip>
-                ))}
-              </div>
-            ),
-            true,
-          )}
-        </div>
+        {field(
+          'animal-tipo',
+          'Tipo',
+          // The type sets the ID prefix, so an existing animal keeps its own:
+          // on edit the dropdown shows it locked.
+          <CustomSelect
+            id="animal-tipo"
+            value={d.tipo}
+            options={TIPOS}
+            onChange={setTipo}
+            disabled={!!initial}
+            placeholder="Seleccionar tipo…"
+          />,
+          true,
+        )}
         {field(
           'animal-raza',
           'Raza',
@@ -1476,8 +1463,6 @@ function getPageTabs(current: number, total: number): (number | '...')[] {
   return tabs
 }
 
-const ANIMAL_SPECS = animalImportSpecs(TIPOS, SALUDES, RAZAS_BY_TIPO)
-
 function ImportCSVModal({
   existingIds,
   facilities,
@@ -1485,10 +1470,26 @@ function ImportCSVModal({
   onImport,
 }: {
   existingIds: string[]
-  facilities: Pick<Facility, 'id' | 'name'>[]
+  facilities: (Pick<Facility, 'id' | 'name'> & { is_active?: boolean })[]
   onCancel: () => void
   onImport: (rows: Animal[]) => Promise<ImportResult>
 }) {
+  const sedeNameById = useMemo(() => new Map(facilities.map((f) => [f.id, f.name])), [facilities])
+  const specs = useMemo(
+    () =>
+      animalImportSpecs(
+        TIPOS,
+        SALUDES,
+        RAZAS_BY_TIPO,
+        facilities.map((f) => f.name),
+      ),
+    [facilities],
+  )
+  // The Sede column is checked against the local copy of the facilities: pull
+  // it first, so a sede renamed or deleted elsewhere is not read stale.
+  useEffect(() => {
+    void syncAfterImport()
+  }, [])
   const [stage, setStage] = useState<'drop' | 'preview' | 'done'>('drop')
   const [parsed, setParsed] = useState<ParseResult | null>(null)
   const [drag, setDrag] = useState(false)
@@ -1591,8 +1592,9 @@ function ImportCSVModal({
         setStage('preview')
         return
       }
-      const hdr = rows[0].map((h) => h.trim().toLowerCase())
-      const idx = (n: string) => hdr.indexOf(n.toLowerCase())
+      // "Precio adq.", "precio_adq" and "PRECIO ADQ" are the same column.
+      const hdr = rows[0].map(normalizeAnimalHeader)
+      const idx = (n: string) => hdr.indexOf(n)
       const cId = idx('id'),
         cNom = idx('nombre'),
         cTip = idx('tipo')
@@ -1605,6 +1607,11 @@ function ImportCSVModal({
         cAdq = idx('fecha_adq'),
         cNotas = idx('notas'),
         cSede = idx('sede')
+      const registeredSedes =
+        facilities.length > 0
+          ? `Sedes registradas: ${facilities.map((f) => f.name).join(', ')}`
+          : 'No hay sedes registradas.'
+      const hasSeveralSedes = facilities.filter((f) => f.is_active !== false).length > 1
       const errors: string[] = []
       if (cId < 0) errors.push("Falta columna 'ID'.")
       if (cNom < 0) errors.push("Falta columna 'Nombre'.")
@@ -1613,9 +1620,9 @@ function ImportCSVModal({
       if (cNac < 0) errors.push("Falta columna 'Nacimiento'.")
       if (cPes < 0) errors.push("Falta columna 'Peso'.")
       if (cSal < 0) errors.push("Falta columna 'Salud'.")
-      if (cUbi < 0) errors.push("Falta columna 'Ubicacion'.")
-      if (cPriceAdq < 0) errors.push("Falta columna 'Precio_adq'.")
-      if (cAdq < 0) errors.push("Falta columna 'Fecha_adq'.")
+      if (cUbi < 0) errors.push("Falta columna 'Ubicación'.")
+      if (cPriceAdq < 0) errors.push("Falta columna 'Precio adq.'.")
+      if (cAdq < 0) errors.push("Falta columna 'Fecha adq.'.")
       const normalize = (s: string) => s.replace(/_/g, ' ').trim()
       const seen: Set<string> = new Set(existingIds)
       const valid: Animal[] = []
@@ -1629,7 +1636,9 @@ function ImportCSVModal({
         const priceRaw = cPriceAdq >= 0 ? String(r[cPriceAdq] || '').trim() : ''
         const purchase_price = parsePrecioAdqCSV(priceRaw)
         const acquired_at = cAdq >= 0 ? (r[cAdq] || '').trim() : ''
-        const raza = cRaz >= 0 ? (r[cRaz] || '').trim() : ''
+        const rawRaza = cRaz >= 0 ? (r[cRaz] || '').trim() : ''
+        const breedList = RAZAS_BY_TIPO[tipo] ?? []
+        const raza = breedList.find((b) => b.toLowerCase() === rawRaza.toLowerCase()) ?? rawRaza
         const nacimiento = cNac >= 0 ? (r[cNac] || '').trim() : ''
         const rawPeso = cPes >= 0 ? String(r[cPes] || '').trim() : ''
         const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
@@ -1653,11 +1662,17 @@ function ImportCSVModal({
           note: cNotas >= 0 ? (r[cNotas] || '').trim() || null : null,
         }
         const rowErrors: string[] = []
+        if (!id) rowErrors.push('Columna ID: vacío, requerido')
         if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
         if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido')
         if (tipo && !TIPOS.includes(tipo))
           rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`)
         if (!raza) rowErrors.push('Columna Raza: vacío — requerido')
+        else if (breedList.length > 0 && !breedList.includes(raza))
+          // Only "Otro" takes a free breed: every other type picks from its list.
+          rowErrors.push(
+            `Columna Raza: "${raza}" no es una raza de ${tipo}. Esperado: ${breedList.join(', ')}`,
+          )
         if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío — requerido')
         if (!rawPeso) rowErrors.push('Columna Peso: vacío — requerido')
         if (!salud) rowErrors.push('Columna Salud: vacío — requerido')
@@ -1676,8 +1691,10 @@ function ImportCSVModal({
           rowErrors.push('Columna Fecha_adq: no puede ser una fecha futura')
         else if (nacimiento && acquired_at < nacimiento)
           rowErrors.push('Columna Fecha_adq: no puede ser anterior al nacimiento')
+        if (!sedeRaw && hasSeveralSedes)
+          rowErrors.push('Columna Sede: vacía. Con más de una sede debes indicar la del animal')
         if (sedeRaw && facilityId === null)
-          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
+          rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
         if (id) {
           if (!ID_RE.test(id)) {
             rowErrors.push(
@@ -1711,11 +1728,11 @@ function ImportCSVModal({
     })
   }
 
+  const exampleSede = facilities[0]?.name ?? ''
   const template =
     CSV_COLS.join(',') +
-    ',Sede' +
-    '\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,Saludable,Establo norte,2500000,2024-04-01,Buena producción de leche,' +
-    '\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,Saludable,Corral 2,800000,2023-09-01,,'
+    `\nBOV-001,Lola,Bovino,Holstein,2024-03-21,445,2500000,2024-04-01,Saludable,Potrero 1,${csvEscape(exampleSede)},Buena producción de leche` +
+    `\nPOR-001,Manchas,Porcino,Duroc,2023-08-10,120,800000,2023-09-01,Saludable,Corral 2,${csvEscape(exampleSede)},`
 
   const pager = (filteredCount: number) => {
     const totalPages = Math.max(1, Math.ceil(filteredCount / IMPORT_PAGE_SIZE))
@@ -1775,14 +1792,18 @@ function ImportCSVModal({
       onClose={onCancel}
       subtitle={
         <>
-          Columnas requeridas: todas excepto Notas y Sede · opcional: Notas, Sede (nombre exacto de
-          una sede existente; si se deja vacía se usa la sede activa).{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => triggerDownload('plantilla_animales.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
+          <span className="block">Columnas requeridas: todas excepto Sede y Notas.</span>
+          <span className="block">
+            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
+            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.{' '}
+            <TextAction
+              icon={<Icon name="download" size={14} />}
+              onClick={() => triggerDownload('plantilla_animales.csv', template)}
+            >
+              Descargar plantilla
+            </TextAction>
+          </span>
+          <RequiredLegend />
         </>
       }
       footer={
@@ -1833,7 +1854,7 @@ function ImportCSVModal({
         </>
       }
     >
-      <ImportSpecTable specs={ANIMAL_SPECS} />
+      <ImportSpecTable specs={specs} />
 
       {stage === 'drop' && (
         <div
@@ -2008,12 +2029,15 @@ function ImportCSVModal({
                               <td className="px-2.5 py-1.5">{r.raza}</td>
                               <td className="px-2.5 py-1.5">{r.nacimiento}</td>
                               <td className="px-2.5 py-1.5">{r.peso}</td>
-                              <td className="px-2.5 py-1.5">{r.salud}</td>
-                              <td className="px-2.5 py-1.5">{r.ubicacion}</td>
                               <td className="px-2.5 py-1.5 tabular-nums">
                                 {r.purchase_price ?? '—'}
                               </td>
                               <td className="px-2.5 py-1.5 tabular-nums">{r.acquired_at || '—'}</td>
+                              <td className="px-2.5 py-1.5">{r.salud}</td>
+                              <td className="px-2.5 py-1.5">{r.ubicacion}</td>
+                              <td className="px-2.5 py-1.5">
+                                {(r.facility && sedeNameById.get(r.facility)) || 'Sede activa'}
+                              </td>
                               <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
                             </tr>
                           ))}
@@ -2635,7 +2659,10 @@ function AnimalesContent() {
     const doExport = async () => {
       setExportBusy(true)
       try {
-        triggerDownload(`animales_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(data))
+        triggerDownload(
+          `animales_${new Date().toISOString().slice(0, 10)}.csv`,
+          toCSV(data, facilityNameById),
+        )
         showToast(`Exportadas ${data.length} filas a CSV`)
         logCsvActivity('exportacion', 'animales', data.length)
       } finally {
@@ -2682,7 +2709,7 @@ function AnimalesContent() {
               <Button
                 variant="primary"
                 iconLeft={<Icon name="plus" size={16} />}
-                className="max-md:hidden"
+                className="max-md:flex-1"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
               >
                 Nuevo animal
@@ -2767,7 +2794,7 @@ function AnimalesContent() {
             </Button>
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto max-lg:-mx-4 max-lg:px-4 lg:flex-wrap [scrollbar-width:none]">
+          <div className="hidden lg:flex flex-wrap gap-1.5">
             <Chip
               active={activeSalud.length === 0}
               count={scopeMeta.length}
@@ -2800,20 +2827,40 @@ function AnimalesContent() {
 
         {/* ── Mobile filters (< lg): tipo + sorting ───────────────────────── */}
         <div className="lg:hidden flex flex-col gap-2">
-          <div className="flex gap-1.5 items-center overflow-x-auto max-lg:-mx-4 max-lg:px-4 [scrollbar-width:none]">
-            <span className="shrink-0 text-xs font-semibold text-muted-foreground mr-0.5">
-              Tipo:
-            </span>
-            {TIPOS.map((t) => (
-              <Chip
-                key={t}
-                active={(colFilters.tipo as string[] | undefined)?.includes(t) ?? false}
-                className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('tipo', t)}
-              >
-                {t}
-              </Chip>
-            ))}
+          {/* Dropdowns instead of chip rows: no horizontal scroll on a phone. */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="animales-filtro-tipo" className="mb-0 text-xs">
+                Tipo
+              </Label>
+              <CustomSelect
+                id="animales-filtro-tipo"
+                value={(colFilters.tipo as string[] | undefined)?.[0] ?? ALL_TIPOS}
+                options={[ALL_TIPOS, ...TIPOS]}
+                onChange={(v) => setColFilter('tipo', v === ALL_TIPOS ? [] : [v])}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="animales-filtro-salud" className="mb-0 text-xs">
+                Salud
+              </Label>
+              <CustomSelect
+                id="animales-filtro-salud"
+                value={activeSalud[0] ?? ALL_SALUDES}
+                options={[ALL_SALUDES, ...SALUDES]}
+                onChange={(v) => setColFilter('salud', v === ALL_SALUDES ? [] : [v])}
+              />
+            </div>
+          </div>
+          <div className="flex">
+            <Chip
+              active={showExited}
+              count={metaAnimals.filter(isExited).length}
+              className="max-md:h-9"
+              onClick={() => setShowExited((v) => !v)}
+            >
+              Dados de baja
+            </Chip>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
             <div className="flex items-center gap-1.5">
@@ -2873,18 +2920,8 @@ function AnimalesContent() {
             }
             className="text-center"
             action={
-              total === 0 && !hasActiveFilter ? (
-                canWrite && (
-                  <Button
-                    variant="primary"
-                    iconLeft={<Icon name="plus" size={16} />}
-                    className="mt-2"
-                    onClick={() => guard(() => setModal({ kind: 'new' }))}
-                  >
-                    Nuevo animal
-                  </Button>
-                )
-              ) : (
+              // With no animals at all the header already offers "Nuevo animal".
+              total === 0 && !hasActiveFilter ? undefined : (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -3180,18 +3217,6 @@ function AnimalesContent() {
           </div>
         )}
       </section>
-
-      {/* ── Mobile FAB ──────────────────────────────────────────────────── */}
-      {canWrite && (
-        <Button
-          size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
-          className="md:hidden fixed right-4 bottom-[102px] z-20"
-          onClick={() => guard(() => setModal({ kind: 'new' }))}
-        >
-          Nuevo animal
-        </Button>
-      )}
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal &&

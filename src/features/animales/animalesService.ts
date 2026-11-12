@@ -247,18 +247,28 @@ export function parsePrecioAdqCSV(raw: string): number | null {
 }
 
 /**
- * Resolves an optional "Sede" CSV cell to a facility id by exact,
- * case-insensitive name match. Returns null for a blank cell (the caller
+ * Resolves an optional "Sede" CSV cell to a facility id by exact name match,
+ * ignoring case, accents and repeated spaces. Returns null for a blank cell (the caller
  * falls back to the active facility) or a name that matches nothing.
  */
 export function resolveFacilityIdCSV(
   raw: string,
   facilities: { id: string; name: string }[],
 ): string | null {
-  const name = raw.trim()
+  const name = facilityKey(raw)
   if (!name) return null
-  const match = facilities.find((f) => f.name.toLowerCase() === name.toLowerCase())
+  const match = facilities.find((f) => facilityKey(f.name) === name)
   return match?.id ?? null
+}
+
+/** A facility name as the CSV match reads it: no case, accents or extra spaces. */
+function facilityKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
 }
 
 export async function importAnimales(records: Animal[]): Promise<ImportResult> {

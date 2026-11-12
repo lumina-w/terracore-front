@@ -92,12 +92,25 @@ async function openForm() {
   return { user, form }
 }
 
+/** Tipo is a dropdown (it sets the ID prefix): open it and pick an option. */
+async function pickTipo(user: ReturnType<typeof userEvent.setup>, tipo: string) {
+  await user.click(document.getElementById('animal-tipo') as HTMLElement)
+  await user.click(screen.getByRole('button', { name: tipo }))
+}
+
 describe('New animal form', () => {
+  it('shows Tipo as a dropdown, not a row of chips', async () => {
+    await openForm()
+    const tipo = document.getElementById('animal-tipo') as HTMLElement
+    expect(tipo.tagName).toBe('BUTTON')
+    expect(screen.queryByRole('button', { name: 'Bovino' })).not.toBeInTheDocument()
+  })
+
   it('suggests the code past every code the tenant has used, not the list on screen', async () => {
-    const { user, form } = await openForm()
+    const { user } = await openForm()
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('POR-005')
 
-    await user.click(form.getByRole('button', { name: 'Otro' }))
+    await pickTipo(user, 'Otro')
     expect(screen.getByLabelText(/^ID/, { selector: 'input' })).toHaveValue('OTR-003')
   })
 
@@ -118,8 +131,8 @@ describe('New animal form', () => {
   })
 
   it('lets "Otro" type the breed, which stays required', async () => {
-    const { user, form } = await openForm()
-    await user.click(form.getByRole('button', { name: 'Otro' }))
+    const { user } = await openForm()
+    await pickTipo(user, 'Otro')
 
     const breed = screen.getByLabelText(/^Raza/, { selector: 'input' })
     expect(breed).toBeEnabled()
