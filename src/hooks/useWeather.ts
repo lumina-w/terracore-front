@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   DEVICE_KEY,
+  FORECAST_TTL_MS,
   bogotaHour,
+  clockTime,
   fetchForecast,
   geocode,
   weatherSentence,
@@ -30,6 +32,23 @@ export function useWeather(address: string) {
   const [canAskLocation, setCanAskLocation] = useState(false)
   const [deviceCoords, setDeviceCoords] = useState<Coordinates | null>(savedDeviceCoords)
 
+  // Bumped every TTL while the Panel is open and when the tab comes back to the
+  // front, so the weather follows the day instead of the moment the page opened.
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') setTick((t) => t + 1)
+    }
+    const id = window.setInterval(refresh, FORECAST_TTL_MS)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -41,13 +60,22 @@ export function useWeather(address: string) {
         return
       }
       setCanAskLocation(false)
-      const forecast = await fetchForecast(coords)
-      if (!cancelled) setSentence(forecast ? weatherSentence(forecast, bogotaHour()) : null)
+      const reading = await fetchForecast(coords)
+      if (cancelled) return
+      setSentence(
+        reading
+          ? weatherSentence(
+              reading.forecast,
+              bogotaHour(),
+              reading.stale ? clockTime(reading.at) : undefined,
+            )
+          : null,
+      )
     })()
     return () => {
       cancelled = true
     }
-  }, [address, deviceCoords])
+  }, [address, deviceCoords, tick])
 
   const askDeviceLocation = useCallback(() => {
     navigator.geolocation?.getCurrentPosition(

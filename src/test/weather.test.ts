@@ -4,6 +4,7 @@ import {
   fetchForecast,
   geocode,
   greeting,
+  OFFLINE_MAX_AGE_MS,
   placeCandidates,
   rainOutlook,
   weatherSentence,
@@ -44,6 +45,12 @@ describe('weatherSentence', () => {
 
   it('says nothing about rain below the threshold', () => {
     expect(weatherSentence(day({ 15: 40 }, 18, 0), 9)).toBe('El clima está a 18 °C, despejado.')
+  })
+
+  it('tells an old forecast in the past, with its time', () => {
+    expect(weatherSentence(day({ 15: 70 }), 9, '9:10 a. m.')).toBe(
+      'El clima a las 9:10 a. m. estaba a 24 °C, parcialmente nublado. Posiblemente llueva en la tarde.',
+    )
   })
 
   it('does not forecast rain while it is already raining', () => {
@@ -92,14 +99,21 @@ describe('fetchForecast', () => {
     hourly: { time: ['2026-11-12T15:00'], precipitation_probability: [80] },
   }
 
-  it('reuses a fresh forecast and falls back to the saved one offline', async () => {
+  it('reuses a fresh forecast without asking again', async () => {
     const fetcher = vi.fn(() => json(body))
     const first = await fetchForecast(coords, fetcher, 1_000)
-    expect(first?.temperature).toBe(21.2)
+    expect(first).toMatchObject({ at: 1_000, stale: false })
+    expect(first?.forecast.temperature).toBe(21.2)
     await fetchForecast(coords, fetcher, 2_000)
     expect(fetcher).toHaveBeenCalledTimes(1)
-    const offline = await fetchForecast(coords, () => Promise.reject(new TypeError()), 10_000_000)
-    expect(offline?.weatherCode).toBe(3)
+  })
+
+  it('offline, shows the last forecast as old, and none once it is too old', async () => {
+    await fetchForecast(coords, () => json(body), 0)
+    const offline = () => Promise.reject(new TypeError('offline'))
+    const recent = await fetchForecast(coords, offline, OFFLINE_MAX_AGE_MS)
+    expect(recent).toMatchObject({ at: 0, stale: true })
+    expect(await fetchForecast(coords, offline, OFFLINE_MAX_AGE_MS + 1)).toBeNull()
   })
 
   it('is forgotten on logout', async () => {

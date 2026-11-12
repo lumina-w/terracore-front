@@ -14,7 +14,12 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const TIMEZONE = 'America/Bogota'
 
 /** A forecast is reused for this long, so reopening the Panel makes no request. */
-const FORECAST_TTL_MS = 30 * 60 * 1000
+export const FORECAST_TTL_MS = 30 * 60 * 1000
+/**
+ * Offline, the last forecast is shown, with its time, up to this age. Past it
+ * the greeting goes without weather rather than pass old weather as today's.
+ */
+export const OFFLINE_MAX_AGE_MS = 3 * 60 * 60 * 1000
 /** An hour at or above this chance of rain counts as "posiblemente llueva". */
 export const RAIN_CHANCE = 50
 
@@ -48,6 +53,13 @@ export interface Forecast {
   /** ISO local times (`2026-11-12T15:00`), one per hour of today. */
   hours: string[]
   rainChance: (number | null)[]
+}
+
+/** A forecast and when it was fetched; `stale` once it is older than the TTL. */
+export interface ForecastReading {
+  forecast: Forecast
+  at: number
+  stale: boolean
 }
 
 type Fetcher = (url: string) => Promise<Response>
@@ -118,10 +130,18 @@ export async function fetchForecast(
   coords: Coordinates,
   fetcher: Fetcher = fetch,
   now: number = Date.now(),
-): Promise<Forecast | null> {
+): Promise<ForecastReading | null> {
   const place = `${coords.latitude.toFixed(2)},${coords.longitude.toFixed(2)}`
   const saved = readJson<{ place: string; at: number; forecast: Forecast }>(FORECAST_KEY)
-  if (saved && saved.place === place && now - saved.at < FORECAST_TTL_MS) return saved.forecast
+  const mine = saved && saved.place === place ? saved : null
+  if (mine && now - mine.at < FORECAST_TTL_MS) {
+    return { forecast: mine.forecast, at: mine.at, stale: false }
+  }
+  // No network: the last forecast of the same place, while it is recent enough.
+  const fallback = (): ForecastReading | null =>
+    mine && now - mine.at <= OFFLINE_MAX_AGE_MS
+      ? { forecast: mine.forecast, at: mine.at, stale: true }
+      : null
   try {
     const params = new URLSearchParams({
       latitude: String(coords.latitude),
@@ -132,7 +152,7 @@ export async function fetchForecast(
       forecast_days: '1',
     })
     const res = await fetcher(`${FORECAST_URL}?${params}`)
-    if (!res.ok) return saved?.place === place ? saved.forecast : null
+    if (!res.ok) return fallback()
     const body = (await res.json()) as {
       current?: { temperature_2m?: number; weather_code?: number }
       hourly?: { time?: string[]; precipitation_probability?: (number | null)[] }
@@ -145,10 +165,9 @@ export async function fetchForecast(
       rainChance: body.hourly?.precipitation_probability ?? [],
     }
     writeJson(FORECAST_KEY, { place, at: now, forecast })
-    return forecast
+    return { forecast, at: now, stale: false }
   } catch {
-    // Offline: the last forecast of the same place is still better than none.
-    return saved?.place === place ? saved.forecast : null
+    return fallback()
   }
 }
 
@@ -194,13 +213,35 @@ export function rainOutlook(forecast: Forecast, hourNow: number): string | null 
 }
 
 /** "El clima está a 24 °C, parcialmente nublado. Posiblemente llueva en la tarde." */
-export function weatherSentence(forecast: Forecast, hourNow: number): string {
+/**
+ * With `asOf` (the time of an old forecast shown offline) it is told in the
+ * past: "El clima a las 3:10 p. m. estaba a 24 °C, parcialmente nublado."
+ */
+export function weatherSentence(forecast: Forecast, hourNow: number, asOf?: string): string {
   const sky = skyLabel(forecast.weatherCode)
-  const base = `El clima está a ${Math.round(forecast.temperature)} °C${
-    sky === 'variable' ? '' : sky === 'lloviendo' ? ' y está lloviendo' : `, ${sky}`
-  }.`
+  const skyText =
+    sky === 'variable'
+      ? ''
+      : sky === 'lloviendo'
+        ? asOf
+          ? ' y estaba lloviendo'
+          : ' y está lloviendo'
+        : `, ${sky}`
+  const temp = `${Math.round(forecast.temperature)} °C`
+  const base = asOf
+    ? `El clima a las ${asOf} estaba a ${temp}${skyText}.`
+    : `El clima está a ${temp}${skyText}.`
   const rain = sky === 'lloviendo' ? null : rainOutlook(forecast, hourNow)
   return rain ? `${base} Posiblemente llueva ${rain}.` : base
+}
+
+/** "3:10 p. m.": the time of a forecast, in Bogotá. */
+export function clockTime(at: number): string {
+  return new Intl.DateTimeFormat('es-CO', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: TIMEZONE,
+  }).format(new Date(at))
 }
 
 /** The current hour in Bogotá, the time the forecast hours are written in. */
