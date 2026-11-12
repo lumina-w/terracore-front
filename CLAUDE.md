@@ -394,6 +394,18 @@ screen so they open offline without a prior visit. Nothing is saved for `/sync/`
 `/export*` or the login endpoints. Everything is wiped on logout or when another user
 signs in (`localData.ts`, the queue and the new tables included).
 
+**The service worker caches no API answer.** It is the generated Workbox one and only
+precaches the app shell (`workbox.globPatterns` in `vite.config.ts`). Never add a
+`runtimeCaching` route for `/api/`: Cache Storage is keyed by URL, not by user or token, so
+the `NetworkFirst` route that used to be there answered the next account on a shared device,
+with no network or a slow one (10 s), with the previous account's body as a normal 200. It
+carried no `X-TC-Stale`, so `fetchWithAuth` took it for a fresh answer and saved it. Offline
+reads of the API come only from `lib/apiCache.ts`. Builds from before left an `api-cache` in
+Cache Storage that Workbox never deletes: `dropLegacyApiCache()` (`lib/swCache.ts`) deletes
+it at app start (`main.tsx`) and inside `clearLocalData()` (logout, account switch). It does
+nothing without the Cache API, never throws and the wipe does not wait for it.
+`test/swCache.test.ts` fails if the route comes back.
+
 A write that cannot reach the server and matches no rule (a synced model's REST route
 called outside `offlineMutation`, a payment) rejects with `OfflineError` (a `TypeError`
 subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the only

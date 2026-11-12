@@ -107,6 +107,7 @@ src/
 │   ├── localEffects.ts            # Efectos entre módulos en Dexie (`local_effects`): stock provisional
 │   ├── onboarding.ts              # Pasos de la guía del primer ingreso, derivados de los datos
 │   ├── apiCache.ts                # Lecturas GET guardadas en Dexie (`api_cache`)
+│   ├── swCache.ts                 # Borra el `api-cache` que dejó el service worker de versiones anteriores
 │   ├── statusCache.ts             # Último estado del tenant y del usuario, para arrancar sin red
 │   ├── operation.ts               # showsAnimals() / showsCrops() según el tipo de operación
 │   ├── offlineMutation.ts         # Escrituras optimistas contra la base local
@@ -299,6 +300,23 @@ servidor acepta trabajo encolado se dispara `DATA_SYNCED` (`useDataSynced`,
 `warmApiCache` guarda las lecturas REST tras sincronizar, para que cada pantalla abra sin red
 aunque no se haya visitado antes.
 
+### Service worker
+
+El service worker es el que genera Workbox (`vite-plugin-pwa`, en `vite.config.ts`) y **solo
+precachea el shell de la app** (JS, CSS, HTML, íconos y fuentes): no guarda ninguna respuesta del
+API. No agregues una ruta `runtimeCaching` para `/api/`. Cache Storage se indexa por URL, sin
+usuario ni token, así que la ruta `NetworkFirst` que existía antes le respondía a la cuenta
+siguiente de un dispositivo compartido, sin red o con red lenta (10 s), con la respuesta de la
+cuenta anterior como un `200` normal. Esa respuesta no traía `X-TC-Stale`, y `fetchWithAuth` la
+tomaba por fresca y la guardaba. Las lecturas sin conexión del API salen solo de `lib/apiCache.ts`
+(Dexie, por usuario).
+
+Las versiones anteriores dejaron un caché `api-cache` en Cache Storage que Workbox no borra por sí
+solo. `dropLegacyApiCache()` (`lib/swCache.ts`) lo borra al arrancar la app (`main.tsx`) y dentro
+de `clearLocalData()`, es decir, al cerrar sesión y al cambiar de cuenta. No hace nada donde no
+hay Cache API, nunca lanza y el borrado de la base local no lo espera. `test/swCache.test.ts`
+falla si la ruta vuelve a `vite.config.ts`.
+
 ### Preferencias de notificación (WhatsApp)
 
 `/actividad/preferencias` (`NotificationPreferencesPage`, `useNotificationPreferences`) muestra el
@@ -319,7 +337,8 @@ fingir éxito; los botones no se deshabilitan.
 
 Cerrar sesión borra todas las tablas (`clearLocalData`, incluidas las de los modelos nuevos y la
 cola); el menú pide confirmación si hay pendientes (outbox o acciones) o no hay conexión. Un
-usuario distinto nunca hereda la base del anterior (`claimLocalData`).
+usuario distinto nunca hereda la base del anterior (`claimLocalData`). `clearLocalData` también
+borra el `api-cache` de Cache Storage que dejaron las versiones anteriores (ver Service worker).
 
 ## Mapeo backend ↔ frontend
 
