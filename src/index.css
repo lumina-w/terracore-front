@@ -460,7 +460,7 @@ aside {
   box-shadow: none;
 }
 
-/* "Cerrar tour" (moved into the button row by JS): the design system's
+/* "Cerrar" (moved into the button row by JS): the design system's
    secondary button (components/ui/button.tsx), white with a border. */
 .tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton {
   position: static;
@@ -543,7 +543,9 @@ aside {
 }
 
 .tc-tour-badge {
-  display: inline-block;
+  /* Its own line: the step text starts below it, not next to it. */
+  display: block;
+  width: fit-content;
   margin-bottom: 8px;
   padding: 2px 8px;
   border-radius: 9999px;
