@@ -1,11 +1,13 @@
 import { db, type OutboxEntry, type SyncModelKey, type SyncRejection } from './db'
 import { roundQty } from '@/lib/quantity'
+import { dropFacilityScopedReads } from './apiCache'
 import { claimLocalData, ownerFromToken } from './localData'
 import { addToOutbox } from './outbox'
 import { markEffectSent, purgeEffects, settleSentEffects } from './localEffects'
 import { processPendingActions } from './pendingActions'
 import { nextPlanOf, PLAN_DISPLAY_NAME } from './plan'
 import { readStatusCache } from './statusCache'
+import { resetWarmCache } from './warmCache'
 import { getStoredToken } from '@/services/auth'
 
 type FetchFn = (url: string, options?: RequestInit) => Promise<Response>
@@ -45,6 +47,29 @@ interface SyncRecord extends Record<string, unknown> {
  */
 export type SyncPage = { server_timestamp?: string } & Partial<Record<SyncModel, SyncRecord[]>> &
   Record<string, unknown>
+
+/**
+ * The facilities the server cut a pull by (`facility_scope` of `GET /sync/`):
+ * `null` for a user with no restriction (an admin never has one), or the ids of
+ * the facilities a restricted user may see, possibly none.
+ */
+export type FacilityScope = string[] | null
+
+/** `sync_meta` row that remembers the scope the rows on this device were cut by. */
+export const FACILITY_SCOPE = 'facility_scope'
+
+/**
+ * The scope a page states, with its ids sorted, or `undefined` when it states
+ * none: an older backend does not send the field, and anything else than `null`
+ * or a list of ids is not a scope. `undefined` always means "not known", never
+ * "no restriction" and never "no facility".
+ */
+function facilityScopeOf(page: SyncPage): FacilityScope | undefined {
+  const raw = page.facility_scope
+  if (raw === null) return null
+  if (Array.isArray(raw) && raw.every((id) => typeof id === 'string')) return [...raw].sort()
+  return undefined
+}
 
 /** A record the server refused (role, plan, facility or validation). */
 interface RejectedRecord {
@@ -140,11 +165,23 @@ async function applyServerCopy(model: SyncModel, record: SyncRecord, syncedAt: s
 }
 
 /** What a walk over the pages of `GET /sync/` found. */
-interface SyncWalk {
+export interface SyncWalk {
   /** `server_timestamp` of the first page. */
   serverTimestamp: string | null
   /** Every model was read to its last page: none stopped with rows left unread. */
   complete: boolean
+  /** The facility scope the first page stated, or `undefined` when it stated none. */
+  scope: FacilityScope | undefined
+  /** No later page stated another scope than the first: the rows were all cut alike. */
+  scopeSteady: boolean
+}
+
+/**
+ * The scope a walk can vouch for the rows it read: stated by the backend, the
+ * same on every page, and with no page left unread. `undefined` otherwise.
+ */
+export function scopeOfWalk(walk: SyncWalk): FacilityScope | undefined {
+  return walk.complete && walk.scopeSteady ? walk.scope : undefined
 }
 
 /**
@@ -160,8 +197,13 @@ interface SyncWalk {
  * `serverTimestamp` is the one of the first page. That is the one to store as
  * the next `last_sync`: anything changed while the later pages were fetched is
  * newer than it and comes back in the next pull.
+ *
+ * `scope` is the facility scope of the first page too, for the same reason: the
+ * server reads it before the rows, so a scope that changed while the pages were
+ * fetched is the newer one and the next pull states it. `scopeSteady` says
+ * whether every page agreed with the first.
  */
-async function walkSyncPages(
+export async function walkSyncPages(
   fetch: FetchFn,
   lastSync: string | null,
   onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
@@ -170,6 +212,8 @@ async function walkSyncPages(
   const cursors: Partial<Record<SyncModel, string>> = {}
   let serverTimestamp: string | null = null
   let complete = true
+  let scope: FacilityScope | undefined
+  let scopeSteady = true
 
   for (let page = 0; pending.length > 0; page++) {
     if (page >= MAX_PAGES) throw new Error('pull failed: too many pages')
@@ -186,6 +230,9 @@ async function walkSyncPages(
 
     const data: SyncPage = await res.json()
     if (serverTimestamp === null) serverTimestamp = data.server_timestamp ?? null
+    const stated = facilityScopeOf(data)
+    if (page === 0) scope = stated
+    else if (stated !== undefined && !sameValue(scope, stated)) scopeSteady = false
     await onPage(data, pending)
 
     const next: SyncModel[] = []
@@ -204,19 +251,7 @@ async function walkSyncPages(
     pending = next
   }
 
-  return { serverTimestamp, complete }
-}
-
-/**
- * `walkSyncPages` for a caller that only needs the `server_timestamp` of the
- * first page, the one to store as the next `last_sync`.
- */
-export async function fetchSyncPages(
-  fetch: FetchFn,
-  lastSync: string | null,
-  onPage: (page: SyncPage, models: readonly SyncModel[]) => Promise<void>,
-): Promise<string | null> {
-  return (await walkSyncPages(fetch, lastSync, onPage)).serverTimestamp
+  return { serverTimestamp, complete, scope, scopeSteady }
 }
 
 /** `sync_meta` row whose `last_sync` is when the last full pull ended, or null to ask for one. */
@@ -225,8 +260,11 @@ const FULL_PULL_EVERY_MS = 24 * 60 * 60 * 1000
 
 /**
  * Makes the next sync pull everything instead of what changed (see
- * `dropOutOfScope`). For when what this user may see could have changed: a
- * change of the facilities they have access to.
+ * `dropOutOfScope`). For when what this user may see could have changed and
+ * the server has not said so yet: a change of the facilities they have access
+ * to made on this device, or a push refused without the server's copy. A
+ * change the server states in the pull (`facility_scope`) needs no request:
+ * `pullFromServer` sees it by itself.
  */
 export async function requestFullPull(): Promise<void> {
   await db.sync_meta.put({ id: FULL_PULL, last_sync: null })
@@ -283,16 +321,21 @@ async function dropOutOfScope(
   return removed
 }
 
+interface PullRun {
+  pulled: PullCounts
+  removed: number
+  walk: SyncWalk
+  /** It asked for everything and read every page, so `dropOutOfScope` ran. */
+  reconciled: boolean
+}
+
 /**
- * Brings what changed on the server since `last_sync`, or everything when
+ * One pull: what changed on the server since `last_sync`, or everything when
  * there is no `last_sync` or `full` asks for it. A full pull that reads every
  * page also drops the rows the server no longer lets this user see
  * (`dropOutOfScope`).
  */
-export async function pullFromServer(
-  fetch: FetchFn,
-  { full = false }: { full?: boolean } = {},
-): Promise<{ pulled: PullCounts; removed: number }> {
+async function pullOnce(fetch: FetchFn, full: boolean): Promise<PullRun> {
   const meta = await db.sync_meta.get('global')
   const lastSync = full ? null : (meta?.last_sync ?? null)
   const now = new Date().toISOString()
@@ -401,7 +444,79 @@ export async function pullFromServer(
   })
   if (reconciled) await db.sync_meta.put({ id: FULL_PULL, last_sync: now })
 
-  return { pulled: counts, removed }
+  return { pulled: counts, removed, walk, reconciled }
+}
+
+/**
+ * Brings what changed on the server since `last_sync`, or everything when
+ * there is no `last_sync` or `full` asks for it (`pullOnce`), and catches up
+ * with a change of the user's facility scope.
+ *
+ * An access granted or revoked changes no row, so the incremental pull cannot
+ * tell: the rows of a facility lost just stop coming and stay readable on the
+ * device, and the older rows of a facility gained are behind `last_sync`. The
+ * server states the scope it cut the pull by (`facility_scope`) and this device
+ * remembers the one of its last settled pull (`sync_meta`, wiped with the rest
+ * by `clearLocalData`). When they differ, or the device never recorded one, the
+ * pull is done again asking for everything and reading every page: that brings
+ * what the user gained and `dropOutOfScope` drops what they lost, records with
+ * no facility included (a restricted user does not get them) and the ones that
+ * inherit their facility (a vaccine record through its animal, the lines of a
+ * purchase with it). The device then holds what a new sign-in would, plus its
+ * own pending changes. The saved reads of the REST screens go too
+ * (`dropFacilityScopedReads`), and the warm-up saves them again right after.
+ * `facilities` is not cut by scope on the server, so it is not here either.
+ *
+ * Nothing pending is lost: `dropOutOfScope` never touches a dirty row or one
+ * with an outbox entry, and `syncAll` pushes before it pulls, so an entry that
+ * points at a facility lost was already refused by the server and is in the
+ * "Cambios rechazados" tray by the time the scope is looked at. A pull made on
+ * its own keeps those rows until the push that settles them.
+ *
+ * The new scope is recorded only once that full pull is settled. It is
+ * forgotten first, so a pull cut short by the network, or a scope that moved
+ * again between pages, is noticed again on the next sync instead of being
+ * taken for done.
+ *
+ * A backend that states no scope (an older one) changes nothing here: nothing
+ * is compared, recorded or dropped, and the pull is the one it always was.
+ */
+export async function pullFromServer(
+  fetch: FetchFn,
+  { full = false }: { full?: boolean } = {},
+): Promise<{ pulled: PullCounts; removed: number; scopeChanged?: boolean }> {
+  const hadData = !!(await db.sync_meta.get('global'))?.last_sync
+  const known = await db.sync_meta.get(FACILITY_SCOPE)
+  const first = await pullOnce(fetch, full)
+  const { pulled } = first
+  let { removed } = first
+
+  const stated = first.walk.scope
+  if (stated === undefined) return { pulled, removed }
+  if (known && first.walk.scopeSteady && sameValue(known.scope ?? null, stated)) {
+    return { pulled, removed }
+  }
+
+  await db.sync_meta.delete(FACILITY_SCOPE)
+  let scope = first.reconciled ? scopeOfWalk(first.walk) : undefined
+  if (scope === undefined) {
+    const again = await pullOnce(fetch, true)
+    for (const model of SYNC_MODELS) pulled[model] += again.pulled[model]
+    removed += again.removed
+    scope = again.reconciled ? scopeOfWalk(again.walk) : undefined
+  }
+  // Not settled (pages left unread, or the scope moved again): the next sync retries.
+  if (scope === undefined) return { pulled, removed }
+
+  // A device that had never synced holds nothing cut by another scope: it only
+  // records the one it starts with.
+  const scopeChanged = hadData || !!known
+  if (scopeChanged) {
+    await dropFacilityScopedReads()
+    resetWarmCache()
+  }
+  await db.sync_meta.put({ id: FACILITY_SCOPE, last_sync: null, scope })
+  return { pulled, removed, scopeChanged }
 }
 
 /**
@@ -1082,6 +1197,8 @@ type SyncSuccess = {
   pulled: PullCounts
   /** Rows dropped because the user can no longer see them (`dropOutOfScope`). */
   removed: number
+  /** The user's facility scope is not the one of the last sync (`pullFromServer`). */
+  scopeChanged?: boolean
   /** Deferred REST actions sent and refused in this run (`lib/pendingActions.ts`). */
   actions?: { sent: number; rejected: number; remaining: number }
 }

@@ -173,6 +173,17 @@ aquí a mano: son dos copias, no una fuente compartida.
 `otro` pertenece a las dos mitades a propósito, igual que en el backend: es el cajón de
 sastre y esconderlo de un lado dejaría lotes fuera de todo listado filtrado.
 
+## Alcance por sede en el pull de `/sync/`
+
+`GET /api/v1/sync/` trae `facility_scope` en cada página: `null` si el usuario no está acotado
+(un admin nunca lo está) o la lista ordenada de los ids de sus sedes, que puede ser `[]` (acotado
+y sin ninguna sede). Es con lo que el servidor recortó las filas de esa respuesta. `lib/sync.ts`
+guarda el de su último pull (`sync_meta`, fila `facility_scope`) y, si el que llega es otro, pide
+todo de nuevo sin `last_sync` y quita lo que ese pull completo no trajo (`pullFromServer`,
+`dropOutOfScope`); el detalle está en "Alcance por sede" de `docs/ARCHITECTURE.md`. Tres valores
+que no se confunden: `null` es "sin restricción", `[]` es "ninguna sede" y la ausencia del campo
+(un backend anterior) es "no se sabe", y entonces no se compara ni se borra nada.
+
 ## Sede obligatoria al crear
 
 Crear animales, cultivos, lotes de producción, insumos, herramientas, compras y pérdidas
@@ -207,6 +218,12 @@ Cada fila lleva su `facility`: la de su columna "Sede" o, si no trae, la que usa
 manual (`useStampImportFacility()`: la activa o la única del tenant); el backend además admite `facility` en la raíz del cuerpo
 (`{"facility": "<uuid>", "records": [...]}`), que este cliente no necesita. Sin conexión cada
 fila se vuelve una creación pendiente (`lib/offlineImport.ts`).
+
+Los números de una celda se leen con cuidado antes de salir: las cantidades con
+`parseQuantityText` (tres decimales) y el peso y el precio de Animales, como el dinero de los
+demás importes, con `parseDecimalInput` (dos decimales). `445,5` y `445.5` viajan como
+`weight_kg: "445.5"`; una celda ambigua (`1.500`) o que no es un número es un error de fila y esa
+fila no se envía ni se encola.
 
 ## Tipo de cultivo Hortalizas
 

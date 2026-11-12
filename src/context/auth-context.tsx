@@ -6,6 +6,7 @@ import {
   refreshSessionIfDue,
   saveTokens,
 } from '@/services/auth'
+import { requestPersistentStorage } from '@/lib/persistStorage'
 
 interface AuthContextValue {
   token: string | null
@@ -37,6 +38,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {})
       .finally(() => setAuthReady(true))
+  }, [token])
+
+  // With a session the device starts holding offline data and unsynced changes: ask the
+  // browser not to evict them. Never without one, since some browsers show a prompt.
+  useEffect(() => {
+    if (token) requestPersistentStorage()
   }, [token])
 
   // The session renews itself in the background: when the app opens, when the connection

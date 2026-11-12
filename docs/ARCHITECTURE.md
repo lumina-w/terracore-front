@@ -224,6 +224,53 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   el navegador (`readImportFile`) y siempre viaja como `records`; sin conexión cada fila es
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).
+- **Peso y precio en el importe de Animales**: se leen con `parseDecimalInput`
+  (`features/produccion/numbers.ts`), el mismo lector de dos decimales de los importes de
+  Herramientas, Producción y Cultivos y hermano de `parseQuantityText` (tres decimales, Insumos).
+  `445,5` y `445.5` son 445.5; `1.500`, `1,500`, `445 kg` o un texto son un error de fila
+  ("debe ser un número con máximo 2 decimales"), nunca un número distinto del escrito. Antes el
+  peso se limpiaba con una expresión que quitaba la coma y `445,5` se importaba como 4455. Las
+  filas de un CSV, de un `.xlsx` y de un importe sin conexión salen del mismo parser.
+
+### Alcance por sede: cuando cambia lo que el usuario puede ver
+
+Otorgar o retirar un acceso a una sede no cambia ninguna fila, así que el pull incremental no lo
+delata: las filas de la sede perdida solo dejan de venir (y seguían legibles sin conexión), y las
+filas anteriores de una sede ganada quedan detrás de `last_sync`. Hay dos mecanismos:
+
+- **El pull completo** (`pullFromServer(fetch, { full: true })`): pide todo, sin `last_sync`, y si
+  leyó todas las páginas `dropOutOfScope` quita las filas que no vinieron. Nunca quita una fila
+  con `_dirty`, con una entrada en el outbox o escrita después de empezar el pull. Corre una vez
+  al día (`fullPullDue`) y cuando se pide (`requestFullPull`: el admin cambia sus propios accesos
+  en este dispositivo, o un push vuelve rechazado sin la copia del servidor).
+- **El alcance que anuncia el servidor**: cada página de `GET /sync/` trae `facility_scope`
+  (`null` sin restricción, o la lista de sedes, que puede ser vacía). El dispositivo guarda el
+  de su último pull en `sync_meta` (fila `facility_scope`, que `clearLocalData` borra con el
+  resto; la siembra inicial la deja escrita). Cuando el que llega es distinto, o el dispositivo
+  nunca guardó uno, `pullFromServer` hace enseguida ese pull completo: trae lo ganado y quita lo
+  perdido, incluidos los registros sin sede (un usuario acotado no los recibe) y los que heredan
+  la sede (la vacuna por su animal, las líneas de una compra con ella). También borra las
+  lecturas guardadas de `lib/apiCache.ts` (`dropFacilityScopedReads`: todo menos
+  `/auth/users/me/` y `/billing/status/`, que no hablan de sedes y hacen falta para arrancar sin
+  red) y reinicia el calentamiento para que `warmApiCache` las guarde de nuevo. `useSync` avisa
+  con `DATA_SYNCED` para que las pantallas que leen el API se recarguen. La tabla `facilities`
+  no se recorta: el servidor le lista todas las sedes a cualquier rol.
+
+Lo pendiente nunca se pierde en silencio. `syncAll` empuja antes de traer: una entrada del
+outbox que apunta a una sede perdida ya fue rechazada por el servidor y está en la bandeja
+"Cambios rechazados" cuando se mira el alcance. Si el push no pudo resolverla (cuenta en solo
+lectura, un pull suelto), su fila se conserva hasta el push que la resuelva. `local_effects` no
+necesita nada propio: sus filas son ids y diferencias de stock, las `sent` se liquidan en
+cada pull que lee todas las páginas y las `pending` viven mientras su registro siga en el outbox. El alcance
+nuevo se guarda solo cuando el pull completo terminó; antes se olvida el anterior, para que un
+pull cortado por la red, o un alcance que volvió a moverse entre páginas, se reintente en la
+sincronización siguiente. Un cambio de rol entra por el mismo camino: un admin nunca está
+acotado (`null`), así que pasar a admin o dejar de serlo mueve el alcance.
+
+Compatibilidad sin banderas: un backend anterior no manda `facility_scope` y entonces no se
+compara, no se guarda y no se borra nada (el comportamiento de siempre, con el pull completo
+diario); un valor que no sea `null` ni una lista de ids se lee como ausente. Un front anterior
+ignora el campo.
 
 ### Efectos entre módulos (`lib/localEffects.ts`)
 
@@ -375,6 +422,19 @@ solo. `dropLegacyApiCache()` (`lib/swCache.ts`) lo borra al arrancar la app (`ma
 de `clearLocalData()`, es decir, al cerrar sesión y al cambiar de cuenta. No hace nada donde no
 hay Cache API, nunca lanza y el borrado de la base local no lo espera. `test/swCache.test.ts`
 falla si la ruta vuelve a `vite.config.ts`.
+
+### Almacenamiento persistente
+
+Todo lo que la app guarda en el dispositivo vive en IndexedDB: las tablas de Dexie, el outbox con
+los cambios sin sincronizar y la cola de acciones diferidas. Por defecto ese almacenamiento es
+"best effort": un navegador con poco espacio puede borrar el origen entero sin preguntar.
+`requestPersistentStorage()` (`lib/persistStorage.ts`) le pide al navegador conservarlo
+(`navigator.storage.persist()`). Detecta la API antes de usarla, no pide de nuevo si ya es
+persistente (`persisted()`), corre en segundo plano sin bloquear nada, nunca lanza y pide como
+mucho una vez por carga de la página. Lo llama `AuthProvider` cuando hay sesión, nunca en las
+pantallas públicas: algunos navegadores muestran un aviso de permiso. El navegador decide
+(Chromium según sus propias heurísticas, por ejemplo una PWA instalada; Firefox puede preguntar)
+y una negativa deja todo como estaba. No hay interfaz nueva.
 
 ### Preferencias de notificación (WhatsApp)
 

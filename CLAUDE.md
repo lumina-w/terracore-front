@@ -341,6 +341,21 @@ device last synced for wipes the local database (`claimLocalData`); the login pa
 (`foreignPendingCount`, `localData.ts`) when that would discard unsynced changes: "Cancelar" saves no tokens and keeps
 them, "Descartar y entrar" wipes and signs in.
 
+**Facility scope.** An access granted or revoked changes no row, so the incremental pull cannot tell. Every page of
+`GET /sync/` states the scope it was cut by (`facility_scope`: `null` for no restriction, or the ids of the user's
+facilities, possibly none) and the device remembers the one of its last pull (`sync_meta` row `facility_scope`, written
+by the seed too, wiped by `clearLocalData`). When they differ, `pullFromServer` (`lib/sync.ts`) pulls everything again
+in the same sync and `dropOutOfScope` drops what did not come: the rows of a facility lost, the ones with no facility
+when the user becomes restricted, and what inherits its facility (vaccine records, purchase lines). It also drops the
+saved reads (`dropFacilityScopedReads` in `lib/apiCache.ts`, all but `/auth/users/me/` and `/billing/status/`) and
+resets the warm-up so they are saved again. `facilities` is never cut: the server lists them all to every role. Pending
+changes are never dropped: `syncAll` pushes first, so an entry that points at a facility lost is already in the
+"Cambios rechazados" tray, and `dropOutOfScope` skips any row that is dirty or has an outbox entry. The new scope is
+recorded only when that full pull read every page; a failure is retried on the next sync. `undefined` (an older
+backend does not send the field) is "not known" and changes nothing, never "no restriction": compare a scope with
+`=== null` and `=== undefined`, never with `!scope`, since `[]` is a restricted user with no facility. The daily full
+pull and `requestFullPull` stay as they were.
+
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
 offline. A batch owns the stock of its `supplies_used` on the server for its whole life: creating it
@@ -461,6 +476,14 @@ expired, about to expire or a day old; no network, 5xx or 429 keep the session, 
 400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
 first when there are unsynced changes or no connection.
 
+**Persistent storage.** IndexedDB is best-effort storage: a browser short of space may evict the
+whole origin, unsynced changes included. `requestPersistentStorage()` (`lib/persistStorage.ts`)
+asks the browser to keep it (`navigator.storage.persist()`): feature-detected, skipped when
+`persisted()` already says yes, in the background, never throwing, at most once per page load.
+`AuthProvider` calls it only when there is a session, never on the public screens, because some
+browsers show a permission prompt. The browser decides and a refusal changes nothing; there is no
+UI for it.
+
 ### Auth requests
 
 Every auth request sends its email through `normalizeEmail()` (`lib/email.ts`: trimmed, lowercase), so
@@ -529,6 +552,11 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
   refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
   hours 2. Animal counts are integers and are not quantities.
+- **A number read from a CSV or Excel cell goes through a parser, never through a regex that strips characters.**
+  `parseQuantityText` for quantities (3 decimals) and `parseDecimalInput` (`features/produccion/numbers.ts`, 2 decimals)
+  for money, hours and the weight of an animal: the Animales import reads Peso and Precio_adq with it (`parsePesoCSV`,
+  `parsePrecioAdqCSV`), so `445,5` is 445.5 and not 4455, and a cell that is ambiguous (`1.500`) or not a number is a
+  row error. `Number(raw.replace(/[^\d.-]/g, ''))` drops the decimal comma: do not write it again.
 - **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
   sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
   offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears

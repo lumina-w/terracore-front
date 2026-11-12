@@ -39,6 +39,7 @@ import {
   importAnimales,
   patchAnimalNote,
   fromBackend,
+  parsePesoCSV,
   parsePrecioAdqCSV,
   resolveFacilityIdCSV,
 } from '@/features/animales/animalesService'
@@ -1632,6 +1633,7 @@ function ImportCSVModal({
         const raza = cRaz >= 0 ? (r[cRaz] || '').trim() : ''
         const nacimiento = cNac >= 0 ? (r[cNac] || '').trim() : ''
         const rawPeso = cPes >= 0 ? String(r[cPes] || '').trim() : ''
+        const peso = parsePesoCSV(rawPeso)
         const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
         const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
         const row: Animal = {
@@ -1641,7 +1643,7 @@ function ImportCSVModal({
           tipo: tipo as Animal['tipo'],
           raza,
           nacimiento,
-          peso: rawPeso !== '' ? Number(rawPeso.replace(/[^\d.-]/g, '')) || 0 : 0,
+          peso: peso ?? 0,
           salud,
           ubicacion,
           // Left undefined when the CSV has no "Sede" column or the cell is
@@ -1660,6 +1662,8 @@ function ImportCSVModal({
         if (!raza) rowErrors.push('Columna Raza: vacío — requerido')
         if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío — requerido')
         if (!rawPeso) rowErrors.push('Columna Peso: vacío — requerido')
+        else if (peso === null)
+          rowErrors.push(`Columna Peso: "${rawPeso}" debe ser un número con máximo 2 decimales`)
         if (!salud) rowErrors.push('Columna Salud: vacío — requerido')
         else if (!SALUDES.includes(salud))
           rowErrors.push(

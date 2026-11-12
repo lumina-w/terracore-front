@@ -55,8 +55,12 @@ export function useSync() {
     // Every screen that reads the API gets its saved copy for offline use.
     if (result.success) void warmApiCache(fetchWithAuth, fetchAllPages)
 
-    // The screens that read the API load again once the server has the changes.
-    if (result.success && (result.pushed > 0 || result.actions?.sent || result.actions?.rejected)) {
+    // The screens that read the API load again once the server has the changes,
+    // or once the facilities this user may see are not the ones they showed.
+    if (
+      result.success &&
+      (result.pushed > 0 || result.actions?.sent || result.actions?.rejected || result.scopeChanged)
+    ) {
       announceDataSynced()
     }
   }, [])

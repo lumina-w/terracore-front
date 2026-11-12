@@ -170,6 +170,11 @@ interface SyncMeta {
   last_sync: string | null
   /** Only on the `owner` row: `<tenant_id>:<user_id>` of the data stored here. */
   owner?: string | null
+  /**
+   * Only on the `facility_scope` row: the facilities the server cut the rows of
+   * this device by, `null` for no restriction (`lib/sync.ts`, `pullFromServer`).
+   */
+  scope?: string[] | null
 }
 
 /**
