@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '@/lib/apiError'
+import { clearWeatherCache } from '@/lib/weather'
 import { normalizeEmail } from '@/lib/email'
 import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { clearLocalData } from '@/lib/localData'
@@ -202,6 +203,7 @@ export function getStoredToken(): string | null {
 export function clearTokens(): void {
   clearTenantInactive()
   clearStatusCache()
+  clearWeatherCache()
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
   localStorage.removeItem(REFRESHED_AT_KEY)

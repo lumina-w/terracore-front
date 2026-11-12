@@ -26,6 +26,8 @@ import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
 import { TextAction } from '@/components/ui/text-action'
 import { useTour } from '@/hooks/useTour'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
+import { useWeather } from '@/hooks/useWeather'
+import { bogotaHour, greeting } from '@/lib/weather'
 import { useActiveFacility } from '@/context/facility-context'
 import { OnboardingGuide } from '@/components/shared/OnboardingGuide'
 import type { DashboardMetrics } from '@/lib/localMetrics'
@@ -406,8 +408,17 @@ function AnimalDonut({
 export function DashboardPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, activeFacility, facilities } = useActiveFacility()
   const [tenantName, setTenantName] = useState<string>('')
+  const [firstName, setFirstName] = useState<string>('')
+  const [companyAddress, setCompanyAddress] = useState<string>('')
+  // The weather of the facility on screen; on "all" the first one with an
+  // address, then the company's own address.
+  const weatherAddress =
+    activeFacility?.address?.trim() ||
+    facilities.find((f) => f.is_active && f.address?.trim())?.address.trim() ||
+    companyAddress
+  const weather = useWeather(weatherAddress)
   const [hoveredLine, setHoveredLine] = useState<string | null>(null)
   const { startTour } = useTour()
   const tenantStatus = useTenantStatus()
@@ -470,6 +481,12 @@ export function DashboardPage() {
         if (!meRes.ok) return
         const meData = await meRes.json()
         setTenantName(meData.farm_name ?? '')
+        setFirstName(
+          String(meData.full_name ?? '')
+            .trim()
+            .split(/\s+/)[0] ?? '',
+        )
+        setCompanyAddress(String(meData.company_direction ?? '').trim())
         if (meData.must_change_password) navigate('/cambiar-clave')
       })
       .catch(() => {
@@ -619,6 +636,25 @@ export function DashboardPage() {
             </>
           }
           title={`Panel Central${tenantName ? ` de ${tenantName}` : ''}`}
+          subtitle={
+            <span data-testid="welcome">
+              {greeting(bogotaHour())}
+              {firstName ? `, ${firstName}` : ''}. Bienvenid@ a TerraCore.
+              {weather.sentence && <> {weather.sentence}</>}
+              {weather.canAskLocation && (
+                <>
+                  {' '}
+                  <TextAction
+                    onClick={weather.askDeviceLocation}
+                    icon={<Icon name="map-pin" size={14} />}
+                    className="align-baseline"
+                  >
+                    Ver el clima de mi ubicación
+                  </TextAction>
+                </>
+              )}
+            </span>
+          }
           actions={<ScopeBadge />}
         />
 
