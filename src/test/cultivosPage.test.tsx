@@ -128,8 +128,10 @@ describe('Cultivos layout matches Animales', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
-    // Header button and mobile FAB.
-    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(2)
+    // One button, in the header next to Importar on every width (no mobile FAB).
+    const nuevo = screen.getAllByRole('button', { name: 'Nuevo cultivo' })
+    expect(nuevo).toHaveLength(1)
+    expect(nuevo[0]).not.toHaveClass('max-md:hidden')
   })
 
   it('disables Exportar instead of hiding it when there is nothing to export', () => {

@@ -763,7 +763,7 @@ function CultivosContent() {
               <Button
                 variant="primary"
                 iconLeft={<Icon name="plus" size={16} />}
-                className="max-md:hidden"
+                className="max-md:flex-1"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
               >
                 Nuevo cultivo
@@ -1176,18 +1176,6 @@ function CultivosContent() {
           </div>
         )}
       </section>
-
-      {/* ── Mobile FAB ──────────────────────────────────────────────────── */}
-      {canWrite && (
-        <Button
-          size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
-          className="md:hidden fixed right-4 bottom-[102px] z-20"
-          onClick={() => guard(() => setModal({ kind: 'new' }))}
-        >
-          Nuevo cultivo
-        </Button>
-      )}
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal && modal.kind !== 'detail' && (
