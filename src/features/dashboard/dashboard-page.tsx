@@ -522,6 +522,7 @@ export function DashboardPage() {
           : 'con buena salud',
       icon: 'beef',
       tone: 'primary' as const,
+      link: { label: 'Ver animales', icon: 'beef' },
     },
     {
       key: 'produccion',
@@ -532,6 +533,7 @@ export function DashboardPage() {
         : 'sin registros este mes',
       icon: 'trending-up',
       tone: 'success' as const,
+      link: { label: 'Ver producción', icon: 'trending-up' },
     },
     {
       key: 'insumos',
@@ -540,6 +542,7 @@ export function DashboardPage() {
       sub: 'ítems en stock',
       icon: 'package',
       tone: 'info' as const,
+      link: { label: 'Ver insumos', icon: 'package' },
     },
     {
       key: 'alertas',
@@ -548,6 +551,9 @@ export function DashboardPage() {
       sub: 'insumos requieren atención',
       icon: 'alert-triangle',
       tone: 'danger' as const,
+      // The alerts are supplies under their minimum: the link goes to Insumos
+      // and carries that module's icon, the triangle stays the card's own.
+      link: { label: 'Ver alertas', icon: 'package' },
     },
   ]
 
@@ -643,7 +649,17 @@ export function DashboardPage() {
                   sub={kpi.sub}
                   icon={<Icon name={kpi.icon} size={20} />}
                   tone={kpi.tone}
-                  onClick={CARD_ROUTES[kpi.key] ?? undefined}
+                  action={
+                    CARD_ROUTES[kpi.key] ? (
+                      <TextAction
+                        onClick={CARD_ROUTES[kpi.key] as () => void}
+                        icon={<Icon name={kpi.link.icon} size={14} />}
+                        className="max-md:text-xs"
+                      >
+                        {kpi.link.label}
+                      </TextAction>
+                    ) : undefined
+                  }
                   className="w-full max-md:gap-3.5 max-md:p-3.5"
                 />
                 {prodEntries.length > 0 && (
@@ -675,9 +691,9 @@ export function DashboardPage() {
             action={
               <TextAction
                 onClick={() => navigate('/produccion?period=6m')}
-                icon={<Icon name="arrow-up-right" size={14} />}
+                icon={<Icon name="trending-up" size={14} />}
               >
-                Ver detalles
+                Ver producción
               </TextAction>
             }
           >
@@ -822,9 +838,9 @@ export function DashboardPage() {
             action={
               <TextAction
                 onClick={() => navigate('/animales?exclude_dead=true')}
-                icon={<Icon name="arrow-up-right" size={14} />}
+                icon={<Icon name="beef" size={14} />}
               >
-                Ver
+                Ver animales
               </TextAction>
             }
           >
@@ -841,10 +857,10 @@ export function DashboardPage() {
           divided={false}
           action={
             <TextAction
-              onClick={() => navigate('/produccion')}
-              icon={<Icon name="arrow-up-right" size={14} />}
+              onClick={() => navigate('/insumos')}
+              icon={<Icon name="package" size={14} />}
             >
-              Ver detalles
+              Ver insumos
             </TextAction>
           }
         >
@@ -868,6 +884,12 @@ export function DashboardPage() {
                     {vaccinesDueSoon} por vencer
                   </Badge>
                 )}
+                <TextAction
+                  onClick={() => navigate('/salud-animal')}
+                  icon={<Icon name="stethoscope" size={14} />}
+                >
+                  Ver vacunas
+                </TextAction>
               </div>
             }
           >
@@ -899,13 +921,6 @@ export function DashboardPage() {
                 />
               ))
             )}
-            <TextAction
-              onClick={() => navigate('/salud-animal')}
-              icon={<Icon name="stethoscope" size={14} />}
-              className="w-full justify-center p-3"
-            >
-              Ir a Salud Animal
-            </TextAction>
           </SectionCard>
 
           <SectionCard
@@ -913,9 +928,9 @@ export function DashboardPage() {
             action={
               <TextAction
                 onClick={() => navigate('/insumos?filter=stock_bajo')}
-                icon={<Icon name="arrow-up-right" size={14} />}
+                icon={<Icon name="package" size={14} />}
               >
-                Ver
+                Ver insumos
               </TextAction>
             }
           >
@@ -956,7 +971,7 @@ export function DashboardPage() {
                 onClick={() => navigate('/actividad')}
                 icon={<Icon name="history" size={14} />}
               >
-                Historial
+                Ver historial
               </TextAction>
             }
           >
