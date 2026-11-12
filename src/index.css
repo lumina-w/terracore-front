@@ -437,16 +437,17 @@ aside {
   color: #ffffff;
 }
 
-/* Anterior: ghost */
+/* Anterior: the design system's secondary button (components/ui/button.tsx),
+   white with a border. */
 .tc-tour-tooltip .introjs-prevbutton {
-  background-color: transparent;
-  color: rgba(249, 247, 244, 0.7);
-  border: 1px solid rgba(249, 247, 244, 0.22);
+  background-color: #ffffff;
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
 }
 
 .tc-tour-tooltip .introjs-prevbutton:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #f9f7f4;
+  background-color: var(--color-muted);
+  color: var(--color-foreground);
 }
 
 /* Disabled prev (first step) — keep grid slot but invisible */
@@ -460,8 +461,7 @@ aside {
   box-shadow: none;
 }
 
-/* "Cerrar" (moved into the button row by JS): the design system's
-   secondary button (components/ui/button.tsx), white with a border. */
+/* "Cerrar" (moved into the button row by JS): ghost, the quietest of the three. */
 .tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton {
   position: static;
   top: auto;
@@ -471,12 +471,12 @@ aside {
   line-height: 1.3;
   display: block;
   float: none;
-  background-color: #ffffff;
-  color: var(--color-foreground);
+  background-color: transparent;
+  color: rgba(249, 247, 244, 0.7);
   font-family: 'Inter', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--color-border);
+  border: 1px solid rgba(249, 247, 244, 0.22);
   border-radius: 6px;
   padding: 8px 10px;
   white-space: nowrap;
@@ -490,8 +490,8 @@ aside {
 }
 
 .tc-tour-tooltip .introjs-tooltipbuttons .introjs-skipbutton:hover {
-  background-color: var(--color-muted);
-  color: var(--color-foreground);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f9f7f4;
 }
 
 /* Hide skip while still in header (before JS moves it) */
