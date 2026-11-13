@@ -211,7 +211,7 @@ export function SuppliersTab() {
           canWrite && (
             <Button
               size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
+              iconLeft={<Icon name="truck" size={14} />}
               onClick={() => setCreating(true)}
             >
               Nuevo proveedor

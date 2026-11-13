@@ -2474,7 +2474,7 @@ function InsumosContent() {
           canWrite && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="plus" size={15} />}
+              iconLeft={<Icon name="package" size={15} />}
               onClick={() => guard(() => setModal({ kind: 'new' }))}
             >
               Nuevo insumo
@@ -2572,7 +2572,7 @@ function InsumosContent() {
                 <Button
                   variant="primary"
                   size="md"
-                  iconLeft={<Icon name="plus" size={15} />}
+                  iconLeft={<Icon name="package" size={15} />}
                   className="max-md:hidden"
                   onClick={() => guard(() => setModal({ kind: 'new' }))}
                 >
@@ -3127,7 +3127,7 @@ function InsumosContent() {
         <Button
           variant="primary"
           size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
+          iconLeft={<Icon name="package" size={20} />}
           className="fixed bottom-[102px] right-4 z-20 md:hidden"
           onClick={() => guard(() => setModal({ kind: 'new' }))}
         >

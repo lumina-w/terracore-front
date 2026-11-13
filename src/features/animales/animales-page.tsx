@@ -2785,7 +2785,7 @@ function AnimalesContent() {
             {canWrite && (
               <Button
                 variant="primary"
-                iconLeft={<Icon name="plus" size={16} />}
+                iconLeft={<Icon name="beef" size={16} />}
                 className="max-md:flex-1"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
               >

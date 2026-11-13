@@ -296,7 +296,7 @@ export function LossesTab() {
           canWrite && (
             <Button
               size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
+              iconLeft={<Icon name="trending-down" size={14} />}
               onClick={() => setCreating(true)}
             >
               Nueva pérdida

@@ -3080,7 +3080,7 @@ function ProduccionContent() {
                 <Button
                   variant="primary"
                   size="md"
-                  iconLeft={<Icon name="plus" size={15} />}
+                  iconLeft={<Icon name="trending-up" size={15} />}
                   className="max-md:fixed max-md:bottom-[102px] max-md:right-4 max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:shadow-fab justify-center"
                   onClick={() => guard(() => setModal({ kind: 'new' }))}
                 >

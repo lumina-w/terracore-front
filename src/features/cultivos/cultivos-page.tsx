@@ -769,7 +769,7 @@ function CultivosContent() {
             {canWrite && (
               <Button
                 variant="primary"
-                iconLeft={<Icon name="plus" size={16} />}
+                iconLeft={<Icon name="sprout" size={16} />}
                 className="max-md:flex-1"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
               >
@@ -946,7 +946,7 @@ function CultivosContent() {
                 canWrite && (
                   <Button
                     variant="primary"
-                    iconLeft={<Icon name="plus" size={16} />}
+                    iconLeft={<Icon name="sprout" size={16} />}
                     className="mt-2"
                     onClick={() => guard(() => setModal({ kind: 'new' }))}
                   >

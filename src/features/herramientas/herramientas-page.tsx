@@ -1112,7 +1112,7 @@ function HerramientasContent() {
             {canWrite && (
               <Button
                 variant="primary"
-                iconLeft={<Icon name="plus" size={15} />}
+                iconLeft={<Icon name="wrench" size={15} />}
                 className="max-md:hidden"
                 onClick={newTool}
               >
@@ -1458,7 +1458,7 @@ function HerramientasContent() {
         <Button
           variant="primary"
           size="fab"
-          iconLeft={<Icon name="plus" size={20} />}
+          iconLeft={<Icon name="wrench" size={20} />}
           className="fixed bottom-[102px] right-4 z-20 md:hidden"
           onClick={newTool}
         >

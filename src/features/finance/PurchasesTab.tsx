@@ -374,7 +374,7 @@ export function PurchasesTab() {
           canWrite && (
             <Button
               size="sm"
-              iconLeft={<Icon name="plus" size={14} />}
+              iconLeft={<Icon name="shopping-cart" size={14} />}
               disabled={!canCreate}
               onClick={() => setCreating(true)}
             >

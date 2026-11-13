@@ -634,7 +634,7 @@ function HistorialTab({
                 <Button
                   variant="primary"
                   size="md"
-                  iconLeft={<Icon name="plus" size={15} />}
+                  iconLeft={<Icon name="syringe" size={15} />}
                   className="mt-2"
                   onClick={() => onNew()}
                 >
@@ -3550,7 +3550,7 @@ function SaludContent() {
                   <Button
                     variant="primary"
                     size="md"
-                    iconLeft={<Icon name="plus" size={14} />}
+                    iconLeft={<Icon name="syringe" size={14} />}
                     onClick={() => {
                       setDetailAnimal(null)
                       guard(() => setModal({ kind: 'new', animalId: detailAnimal._uuid }))
