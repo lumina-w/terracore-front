@@ -32,7 +32,7 @@ const json = (body: unknown, ok = true, status = 200) =>
 const termsBox = () => screen.findByRole('checkbox', { name: /términos y condiciones de Wompi/i })
 const personalDataBox = () =>
   screen.findByRole('checkbox', { name: /tratamiento de mis datos personales/i })
-const saveButton = () => screen.getByRole('button', { name: /Guardar tarjeta/ })
+const saveButton = () => screen.getByRole('button', { name: /Guardar cambios/ })
 
 async function fillCard() {
   await userEvent.type(screen.getByLabelText('Número de tarjeta'), '4242424242424242')

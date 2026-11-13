@@ -1,9 +1,9 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Lock } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
-import { Button } from '@/components/ui/button'
+import { SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { TextAction } from '@/components/ui/text-action'
 import {
@@ -120,18 +120,14 @@ export function ResetPasswordPage() {
             />
           </InputGroup>
 
-          <Button
+          <SaveButton
             type="submit"
-            variant="primary"
             size="lg"
             fullWidth
             loading={loading}
             disabled={!isValid || loading}
-            iconLeft={<KeyRound size={16} />}
             className={CARD_BUTTON_CLASS}
-          >
-            Guardar nueva contraseña
-          </Button>
+          />
         </form>
       )}
       <div className="flex justify-center">

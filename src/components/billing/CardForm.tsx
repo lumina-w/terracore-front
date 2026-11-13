@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { CancelButton } from '@/components/ui/action-buttons'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/molecules/notice'
@@ -342,20 +342,15 @@ export function CardForm({ onSuccess, onCancel }: Props) {
         {onCancel && (
           <CancelButton type="button" onClick={onCancel} disabled={loadingStep !== null} />
         )}
-        <Button
-          type="submit"
-          loading={loadingStep !== null}
-          disabled={!canSave}
-          iconLeft={<Icon name="save" size={16} />}
-        >
+        <SaveButton type="submit" loading={loadingStep !== null} disabled={!canSave}>
           {loadingStep === 'documents'
             ? 'Actualizando documentos...'
             : loadingStep === 'wompi'
               ? 'Verificando tarjeta...'
               : loadingStep === 'backend'
                 ? 'Guardando...'
-                : 'Guardar tarjeta'}
-        </Button>
+                : 'Guardar cambios'}
+        </SaveButton>
       </div>
       {connectionModal}
     </form>

@@ -127,9 +127,7 @@ function FacilityForm({
                 setSaving(false)
               }
             }}
-          >
-            {initial ? 'Guardar cambios' : 'Guardar sede'}
-          </SaveButton>
+          />
         </>
       }
     >

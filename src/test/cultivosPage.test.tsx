@@ -307,7 +307,7 @@ describe('Cultivos new crop form', () => {
     await user.click(form.getByRole('button', { name: 'Cacao' }))
     expect(code).toHaveValue('CAC-002')
 
-    const save = screen.getByRole('button', { name: 'Guardar cultivo' })
+    const save = screen.getByRole('button', { name: 'Guardar cambios' })
     expect(save).toBeDisabled()
     await user.type(screen.getByLabelText(/^Hectáreas/, { selector: 'input' }), '3,5')
     expect(save).toBeDisabled()

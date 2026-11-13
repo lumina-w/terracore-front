@@ -246,9 +246,7 @@ function CropForm({
       footer={
         <>
           <CancelButton onClick={onCancel} />
-          <SaveButton disabled={!valid || busy} onClick={submit}>
-            {initial ? 'Guardar cambios' : 'Guardar cultivo'}
-          </SaveButton>
+          <SaveButton disabled={!valid || busy} onClick={submit} />
         </>
       }
     >

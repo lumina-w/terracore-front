@@ -37,7 +37,7 @@ describe('ProfileModal password tab', () => {
     render(<ProfileModal onClose={() => {}} onSave={onSave} />)
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
     const inputs = screen.getAllByPlaceholderText('••••••••')
-    const submit = screen.getByRole('button', { name: 'Actualizar contraseña' })
+    const submit = screen.getByRole('button', { name: 'Guardar cambios' })
 
     // The old profile rule (8 characters and a digit) is not enough.
     fill(inputs, 'Actual-2026x', 'Abcdef1!')
@@ -60,7 +60,7 @@ describe('ProfileModal password tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
     fill(screen.getAllByPlaceholderText('••••••••'), 'Mala-2026xx', 'Nueva-Clave-2026')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Actualizar contraseña' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(await screen.findByText('Contraseña actual incorrecta.')).toBeInTheDocument()
   })
@@ -71,7 +71,7 @@ describe('ProfileModal password tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
     expect(await screen.findByText('Contraseña actual')).toBeInTheDocument()
     expect(screen.getAllByPlaceholderText('••••••••')).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Actualizar contraseña' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument()
   })
 
   it('creates the first password of a Google account without asking for the current one', async () => {
@@ -79,7 +79,7 @@ describe('ProfileModal password tab', () => {
     const onSave = vi.fn()
     render(<ProfileModal onClose={() => {}} onSave={onSave} />)
     fireEvent.click(screen.getByRole('button', { name: 'Contraseña' }))
-    const submit = await screen.findByRole('button', { name: 'Crear contraseña' })
+    const submit = await screen.findByRole('button', { name: 'Guardar cambios' })
 
     expect(screen.queryByText('Contraseña actual')).not.toBeInTheDocument()
     const inputs = screen.getAllByPlaceholderText('••••••••')

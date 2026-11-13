@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
 import { PLAN_HIGHLIGHTS } from '@/lib/plan'
-import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -764,9 +763,7 @@ export function ProfileModal({
             </div>
             <FooterBar>
               <CancelButton onClick={onClose} />
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="key-round" size={16} />}
+              <SaveButton
                 disabled={!pwValid}
                 onClick={async () => {
                   if (!pwValid || blockedOffline()) return
@@ -786,9 +783,7 @@ export function ProfileModal({
                     setPwE(e instanceof Error ? e.message : String(e))
                   }
                 }}
-              >
-                {hasPassword ? 'Actualizar contraseña' : 'Crear contraseña'}
-              </Button>
+              />
             </FooterBar>
           </div>
         )}

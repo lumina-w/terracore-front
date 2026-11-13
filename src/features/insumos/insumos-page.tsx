@@ -1126,9 +1126,7 @@ function InsumoForm({
               nota: d.nota || null,
             })
           }
-        >
-          {initial ? 'Guardar cambios' : 'Guardar insumo'}
-        </SaveButton>
+        />
       </ModalFooter>
     </>
   )

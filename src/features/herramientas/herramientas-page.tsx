@@ -765,9 +765,7 @@ function HerramientaForm({
                 maintenance_cost: d.maintenance_cost === '' ? null : Number(d.maintenance_cost),
               })
             }
-          >
-            {initial ? 'Guardar cambios' : 'Guardar herramienta'}
-          </SaveButton>
+          />
         </>
       }
     >

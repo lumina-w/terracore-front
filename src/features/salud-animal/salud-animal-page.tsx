@@ -2609,9 +2609,7 @@ function VacunaForm({
               ),
             })
           }
-        >
-          {initial ? 'Guardar cambios' : 'Registrar'}
-        </SaveButton>
+        />
       </div>
     </>
   )

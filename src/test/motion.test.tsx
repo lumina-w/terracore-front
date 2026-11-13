@@ -79,13 +79,12 @@ describe('shared action buttons', () => {
         <SaveButton />
         <DeleteButton />
         <CancelButton />
-        <SaveButton>Guardar animal</SaveButton>
       </>,
     )
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toHaveClass('bg-primary')
     expect(screen.getByRole('button', { name: 'Eliminar' })).toHaveClass('text-destructive-900')
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveClass('bg-white')
-    expect(screen.getByRole('button', { name: 'Guardar animal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument()
   })
 
   it('shows a busy delete as loading', () => {

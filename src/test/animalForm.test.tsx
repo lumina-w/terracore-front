@@ -134,7 +134,7 @@ describe('New animal form', () => {
     const { form } = await openForm()
     const label = screen.getByText('Fecha de adquisición')
     expect(label.parentElement).toHaveTextContent('*')
-    expect(form.getByRole('button', { name: 'Guardar animal' })).toBeDisabled()
+    expect(form.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
   it('lets "Otro" type the breed, which stays required', async () => {
@@ -146,7 +146,7 @@ describe('New animal form', () => {
     await user.type(breed, 'Cruce criollo')
     expect(breed).toHaveValue('Cruce criollo')
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Guardar animal' })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled(),
     )
   })
 })

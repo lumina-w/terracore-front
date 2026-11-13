@@ -190,7 +190,6 @@ export function ModalShell({
   icon,
   onClose,
   onSubmit,
-  submitLabel,
   saving,
   error,
   children,
@@ -199,7 +198,6 @@ export function ModalShell({
   icon: string
   onClose: () => void
   onSubmit: () => void
-  submitLabel: string
   saving?: boolean
   error?: string | null
   children: React.ReactNode
@@ -241,9 +239,7 @@ export function ModalShell({
 
         <div className="px-6 py-3.5 border-t border-border bg-background shrink-0 flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
           <CancelButton onClick={onClose} />
-          <SaveButton type="submit" loading={saving}>
-            {submitLabel}
-          </SaveButton>
+          <SaveButton type="submit" loading={saving} />
         </div>
       </form>
     </div>,

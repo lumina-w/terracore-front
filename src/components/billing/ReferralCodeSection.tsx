@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/molecules/notice'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -81,14 +81,7 @@ export function ReferralCodeSection({ status, onChange }: Props) {
                   invalid={Boolean(error)}
                 />
               </div>
-              <Button
-                type="submit"
-                variant="outline"
-                loading={saving}
-                disabled={saving || !code.trim()}
-              >
-                Guardar código
-              </Button>
+              <SaveButton type="submit" loading={saving} disabled={saving || !code.trim()} />
             </div>
             <p className="text-xs text-muted-foreground">
               Solo puedes guardarlo una vez y antes de tu primer pago.

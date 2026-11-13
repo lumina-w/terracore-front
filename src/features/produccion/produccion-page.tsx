@@ -1793,9 +1793,7 @@ function LoteForm({
                 notas: draft.notas,
               })
             }
-          >
-            {initial ? 'Guardar cambios' : 'Guardar lote'}
-          </SaveButton>
+          />
         </>
       }
     >

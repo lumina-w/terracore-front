@@ -4,8 +4,9 @@ import { Icon } from '@/components/ui/icon'
 type ActionButtonProps = Omit<ButtonProps, 'variant' | 'iconLeft' | 'iconRight'>
 
 /**
- * The one save button of every form: primary, floppy icon, "Guardar cambios".
- * A create form passes its own label as children ("Guardar animal").
+ * The one save button of the app, creating or editing: primary, floppy icon,
+ * "Guardar cambios". Children only replace the label while a multi-step save
+ * says what it is doing (the card form).
  */
 export function SaveButton({ children = 'Guardar cambios', ...props }: ActionButtonProps) {
   return (

@@ -100,7 +100,6 @@ function SupplierForm({
       icon="truck"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={isNew ? 'Guardar proveedor' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >

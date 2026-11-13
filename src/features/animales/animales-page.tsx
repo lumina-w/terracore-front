@@ -1201,9 +1201,7 @@ function AnimalForm({
                 facility: d.facility || null,
               })
             }
-          >
-            {initial ? 'Guardar cambios' : 'Guardar animal'}
-          </SaveButton>
+          />
         </>
       }
     >

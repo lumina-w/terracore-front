@@ -189,7 +189,6 @@ function PurchaseForm({
       icon="shopping-cart"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={isNew ? 'Guardar compra' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >

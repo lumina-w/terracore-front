@@ -231,7 +231,7 @@ async function registerVaccination(doseText = '2') {
   // The treatment cost is required on create; 0 is a valid cost.
   await userEvent.type(screen.getByPlaceholderText('0'), '0')
 
-  await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 }
 
 function outboxOf(model: string) {

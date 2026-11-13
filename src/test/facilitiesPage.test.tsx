@@ -215,7 +215,7 @@ describe('FacilitiesPage facility limit', () => {
     renderFacilities()
     await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
     expect(screen.queryByText('Límite de sedes alcanzado')).toBeNull()
-    expect(screen.getByText('Guardar sede')).toBeInTheDocument()
+    expect(screen.getByText('Guardar cambios')).toBeInTheDocument()
   })
 
   it('requires name and address to save a new facility, and Notas-like fields stay out', async () => {
@@ -229,7 +229,7 @@ describe('FacilitiesPage facility limit', () => {
     mockFacilitiesList([FACILITY])
     renderFacilities()
     await userEvent.click(screen.getByText('Nueva sede').closest('button')!)
-    const save = screen.getByText('Guardar sede').closest('button')!
+    const save = screen.getByText('Guardar cambios').closest('button')!
     await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), 'Finca Sur')
     expect(save).toBeDisabled()
     await userEvent.type(screen.getByPlaceholderText('Vereda, municipio, departamento'), 'Vereda 1')

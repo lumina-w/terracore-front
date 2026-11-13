@@ -153,7 +153,6 @@ function LossForm({
       icon="trending-down"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={isNew ? 'Guardar pérdida' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >

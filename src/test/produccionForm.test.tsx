@@ -341,9 +341,9 @@ describe('creating a batch', () => {
     await userEvent.type(screen.getByLabelText('Cantidad de Concentrado'), '1,5')
     await userEvent.type(screen.getByLabelText(/^Precio de venta por unidad/), '3200')
     // Cost is required, and 0 is a value.
-    expect(screen.getByRole('button', { name: 'Guardar lote' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText(/^Costo de producción/), '0')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar lote' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(create).toHaveBeenCalled())
     expect(create.mock.calls[0][0]).toMatchObject({
