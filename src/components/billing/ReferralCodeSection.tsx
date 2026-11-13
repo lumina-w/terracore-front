@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SaveButton } from '@/components/ui/action-buttons'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/molecules/notice'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -55,9 +56,15 @@ export function ReferralCodeSection({ status, onChange }: Props) {
       <div className="flex flex-col gap-3 p-5">
         {current ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              Código de referido: <span className="font-semibold text-foreground">{current}</span>
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-muted-foreground">
+                Código de referido: <span className="font-semibold text-foreground">{current}</span>
+              </p>
+              <InfoTip label="Código de referido">
+                El código de referido se registra una sola vez: ya quedó guardado y no se puede
+                cambiar ni reemplazar por otro.
+              </InfoTip>
+            </div>
             {savedCode && (
               <div role="status">
                 <Notice tone="success">Código de referido guardado.</Notice>

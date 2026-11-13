@@ -10,11 +10,12 @@ import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SectionCard } from '@/components/molecules/section-card'
 import { CancelSubscriptionSection } from '@/components/billing/CancelSubscriptionSection'
+import { PlanStatusSection } from '@/components/billing/PlanStatusSection'
 import { cn } from '@/lib/utils'
 import { fmtLongDate as fmtDate } from '@/lib/dates'
 import type { Payment } from '@/hooks/useBilling'
 import { useRole } from '@/hooks/useRole'
-import { PLAN_COLOR, STATUS_LABEL, STATUS_COLOR, PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
+import { PAYMENT_LABEL, PAYMENT_COLOR } from './labels'
 import {
   OPERATION_TYPES,
   OPERATION_TYPE_HINT,
@@ -194,47 +195,7 @@ export function BillingPage() {
 
         {data && (
           <div className="space-y-5">
-            {/* ── Plan Status ─────────────────────────────────────────── */}
-            <SectionCard title="Estado del plan">
-              <div className="flex flex-col gap-3 p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    label={data.plan}
-                    colorClass={
-                      PLAN_COLOR[data.plan] ?? 'bg-muted text-muted-foreground border-border'
-                    }
-                    className="uppercase tracking-[0.08em] font-bold"
-                  />
-                  <Badge
-                    label={STATUS_LABEL[data.billing_status] ?? data.billing_status}
-                    colorClass={
-                      STATUS_COLOR[data.billing_status] ??
-                      'bg-muted text-muted-foreground border-border'
-                    }
-                  />
-                </div>
-                {data.is_trial && data.trial_ends_at && (
-                  <p className="text-sm text-muted-foreground">
-                    Tu prueba vence el{' '}
-                    <span className="font-medium text-foreground">
-                      {fmtDate(data.trial_ends_at)}
-                    </span>
-                  </p>
-                )}
-                {/* A scheduled cancellation stops the charges but leaves
-                    next_billing_date set, so announcing it would be a lie. */}
-                {data.billing_status === 'active' &&
-                  data.next_billing_date &&
-                  !data.cancellation_effective_at && (
-                    <p className="text-sm text-muted-foreground">
-                      Próximo cobro:{' '}
-                      <span className="font-medium text-foreground">
-                        {fmtDate(data.next_billing_date)}
-                      </span>
-                    </p>
-                  )}
-              </div>
-            </SectionCard>
+            <PlanStatusSection status={data} />
 
             <OperationTypeSection current={data.operation_type} onChange={updateOperationType} />
 
