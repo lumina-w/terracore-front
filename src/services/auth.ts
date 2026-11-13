@@ -200,6 +200,20 @@ export function getStoredToken(): string | null {
   return getToken('tc_access')
 }
 
+/** Set when the app signs the user out on its own, so the login page can say why. */
+export const SESSION_ENDED_KEY = 'tc_session_ended'
+
+/**
+ * Ends a session the server refused to renew (expired, revoked, or the user was
+ * deactivated) and goes to the login, which explains it instead of just
+ * appearing.
+ */
+function endRejectedSession(): void {
+  clearTokens()
+  sessionStorage.setItem(SESSION_ENDED_KEY, '1')
+  window.location.href = '/ingresar'
+}
+
 export function clearTokens(): void {
   clearTenantInactive()
   clearStatusCache()
@@ -402,10 +416,7 @@ export async function refreshSessionIfDue(): Promise<void> {
     expiry - Date.now() > REFRESH_AHEAD_MS && Date.now() - refreshedAt < REFRESH_EVERY_MS
   if (fresh) return
   try {
-    if ((await refreshSession()) === 'rejected') {
-      clearTokens()
-      window.location.href = '/ingresar'
-    }
+    if ((await refreshSession()) === 'rejected') endRejectedSession()
   } catch {
     // Server not reached: the session is still valid, try again at the next trigger.
   }
@@ -607,10 +618,7 @@ async function fetchRenewingSession(url: string, options: RequestInit): Promise<
 
   const outcome = await refreshSession()
   if (outcome === 'refreshed') return timedFetch(url, { ...options, headers: makeHeaders() })
-  if (outcome === 'rejected') {
-    clearTokens()
-    window.location.href = '/ingresar'
-  }
+  if (outcome === 'rejected') endRejectedSession()
   return res
 }
 

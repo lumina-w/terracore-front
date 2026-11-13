@@ -43,6 +43,7 @@ import {
   confirmEmail,
   loginUser,
   registerUser,
+  SESSION_ENDED_KEY,
 } from '@/services/auth'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
 import { apiErrorMessage } from '@/lib/apiError'
@@ -301,6 +302,11 @@ export function LoginPage() {
     }
     return null
   })
+  const [sessionEnded, setSessionEnded] = useState(() => {
+    const flag = sessionStorage.getItem(SESSION_ENDED_KEY)
+    if (flag) sessionStorage.removeItem(SESSION_ENDED_KEY)
+    return !!flag
+  })
 
   // Signup
   const [signupStep, setSignupStep] = useState<1 | 2 | 3>(1)
@@ -416,6 +422,7 @@ export function LoginPage() {
     setLoginTouched({ email: true, password: true })
     setLoginError(null)
     setLoginSuccess(null)
+    setSessionEnded(false)
     if (!email.trim() || !isValidEmail(email) || !password.trim()) return
     setLoginLoading(true)
     try {
@@ -1130,6 +1137,17 @@ export function LoginPage() {
                         {tab === 'login' ? (
                           <>
                             {loginSuccess && <SuccessBanner message={loginSuccess} />}
+                            {sessionEnded && (
+                              <Notice
+                                tone="warning"
+                                icon={<AlertCircle size={16} className="shrink-0" />}
+                                className="mb-3.5"
+                              >
+                                Tu sesión terminó y debes iniciar sesión de nuevo. Si no puedes
+                                entrar, pide a la persona administradora de tu cuenta que revise tu
+                                usuario.
+                              </Notice>
+                            )}
                             {loginError === 'ACCOUNT_INACTIVE' ? (
                               <InactiveAccountBanner />
                             ) : (
