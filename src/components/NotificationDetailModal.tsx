@@ -12,6 +12,7 @@ import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
+import { navIconForRoute } from '@/components/layout/navigation'
 import { Notice } from '@/components/molecules/notice'
 import {
   ACTIVITY_MODULE_LABEL,
@@ -455,9 +456,19 @@ interface Props {
    * confirm step and surfaces a failure.
    */
   onDelete?: (id: string) => Promise<void>
+  /**
+   * Runs instead of `onClose` when the user follows "Ir a …", so a caller that
+   * opened this modal from a panel (the bell) can close that panel too.
+   */
+  onNavigate?: () => void
 }
 
-export function NotificationDetailModal({ notification: initial, onClose, onDelete }: Props) {
+export function NotificationDetailModal({
+  notification: initial,
+  onClose,
+  onDelete,
+  onNavigate,
+}: Props) {
   const navigate = useNavigate()
   const { isAdmin } = useRole()
   const [notif, setNotif] = useState<AppNotification>(initial)
@@ -773,10 +784,10 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
         {/* Footer */}
         {
           <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-background px-[22px] py-3.5">
+            <ModalCloseButton onClick={onClose} />
             {onDelete && (
               <DeleteButton
                 aria-label="Eliminar notificación"
-                className="sm:mr-auto"
                 disabled={confirmingDelete}
                 onClick={() => {
                   setDeleteError(null)
@@ -784,7 +795,6 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                 }}
               />
             )}
-            <ModalCloseButton onClick={onClose} />
             {showApproval ? (
               <>
                 <Button
@@ -808,9 +818,15 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
               route && (
                 <Button
                   variant="primary"
-                  iconLeft={<ArrowRight size={16} />}
+                  iconLeft={
+                    navIconForRoute(route) ? (
+                      <Icon name={navIconForRoute(route)!} size={16} />
+                    ) : (
+                      <ArrowRight size={16} />
+                    )
+                  }
                   onClick={() => {
-                    onClose()
+                    ;(onNavigate ?? onClose)()
                     navigate(route)
                   }}
                 >

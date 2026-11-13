@@ -112,9 +112,10 @@ export function getNotificationPriority(type: string): NotificationPriority {
 }
 
 export const PRIORITY_STYLE: Record<NotificationPriority, { bg: string; dot: string }> = {
-  critical: { bg: 'bg-red-50/50', dot: 'bg-red-400' },
-  operational: { bg: 'bg-orange-50/40', dot: 'bg-orange-400' },
-  info: { bg: 'bg-muted/60', dot: 'bg-slate-400' },
+  // Row tint of an unread notification: a step darker than the hover, so it reads apart.
+  critical: { bg: 'bg-red-100/60', dot: 'bg-red-400' },
+  operational: { bg: 'bg-orange-100/60', dot: 'bg-orange-400' },
+  info: { bg: 'bg-muted', dot: 'bg-slate-400' },
 }
 
 // csv_export_completado is deliberately absent: NotificationDetailModal builds
@@ -406,4 +407,21 @@ export function getNotificationText(n: {
 }): string {
   if (n.message && n.message.trim()) return n.message
   return getActivitySummary(n.type, n.metadata) ?? getNotificationTitle(n.type, n.titulo)
+}
+
+/**
+ * Every list of notifications on screen (the bell, the Notificaciones page) hears
+ * when one of them marks notifications as read, so the unread rows and counts
+ * change everywhere at once, with no reload. `ids` absent means all of them.
+ */
+export const NOTIFICATIONS_READ_EVENT = 'tc:notifications-read'
+
+export function announceNotificationsRead(ids?: string[]) {
+  window.dispatchEvent(new CustomEvent(NOTIFICATIONS_READ_EVENT, { detail: { ids } }))
+}
+
+export function onNotificationsRead(handler: (ids: string[] | undefined) => void): () => void {
+  const listener = (e: Event) => handler((e as CustomEvent<{ ids?: string[] }>).detail?.ids)
+  window.addEventListener(NOTIFICATIONS_READ_EVENT, listener)
+  return () => window.removeEventListener(NOTIFICATIONS_READ_EVENT, listener)
 }

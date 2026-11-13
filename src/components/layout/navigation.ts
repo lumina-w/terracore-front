@@ -101,6 +101,15 @@ const navGroups: NavGroup[] = [
   },
 ]
 
+/** Icon of the module a route belongs to (`/sedes?accesos=1` is Sedes), as the menu shows it. */
+export function navIconForRoute(route: string): string | undefined {
+  const path = route.split(/[?#]/)[0]
+  for (const group of navGroups)
+    for (const item of group.items)
+      if (path === item.href || path.startsWith(`${item.href}/`)) return item.icon
+  return undefined
+}
+
 export function getVisibleNavGroups(moduleAccess: ModuleAccess, userRole: string): NavGroup[] {
   return navGroups
     .map((group) => ({

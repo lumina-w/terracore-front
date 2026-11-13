@@ -50,6 +50,8 @@ import {
   getNotificationPriority,
   getNotificationText,
   PRIORITY_STYLE,
+  announceNotificationsRead,
+  onNotificationsRead,
   type NotificationModule,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
@@ -256,13 +258,27 @@ export function NotificationsPage() {
       body: JSON.stringify({}),
     })
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
+    announceNotificationsRead()
   }
 
   const markOneRead = (notif: AppNotification) => {
     if (notif.read) return
     fetchWithAuth(`/api/v1/notifications/${notif.id}/`, { method: 'PATCH' }).catch(() => {})
     setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)))
+    // The bell's badge drops at once, without waiting for its next poll.
+    announceNotificationsRead([notif.id])
   }
+
+  // A read made from the bell shows here too.
+  useEffect(
+    () =>
+      onNotificationsRead((ids) =>
+        setNotifications((prev) =>
+          prev.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)),
+        ),
+      ),
+    [],
+  )
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
@@ -377,6 +393,15 @@ export function NotificationsPage() {
           actions={
             <>
               <ClearFiltersButton disabled={!hasActiveFilters} onClick={clearFilters} />
+              {notifications.some((n) => !n.read) && (
+                <Button
+                  variant="secondary"
+                  iconLeft={<CheckCheck size={16} />}
+                  onClick={markAllRead}
+                >
+                  Marcar todas como leídas
+                </Button>
+              )}
               <Button
                 variant="primary"
                 iconLeft={<Settings size={16} />}
@@ -384,11 +409,6 @@ export function NotificationsPage() {
               >
                 Preferencias
               </Button>
-              {notifications.some((n) => !n.read) && (
-                <Button variant="outline" iconLeft={<CheckCheck size={16} />} onClick={markAllRead}>
-                  Marcar todas como leídas
-                </Button>
-              )}
             </>
           }
         />
@@ -560,7 +580,7 @@ export function NotificationsPage() {
                             <span
                               className={cn(
                                 'flex items-center gap-2 text-md leading-snug',
-                                n.read ? 'font-semibold' : 'font-bold',
+                                n.read ? 'font-normal' : 'font-bold',
                               )}
                             >
                               {getNotificationText(n)}

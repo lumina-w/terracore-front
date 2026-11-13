@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
-import { ArrowRight, Bell, CheckCheck } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
@@ -90,7 +90,7 @@ export function NotificacionesCampana() {
               <ModalCloseButton onClick={() => setOpen(false)} />
               <Button
                 variant="primary"
-                iconLeft={<ArrowRight size={16} />}
+                iconLeft={<Bell size={16} />}
                 onClick={() => {
                   setOpen(false)
                   navigate('/actividad')
@@ -118,7 +118,7 @@ export function NotificacionesCampana() {
               </div>
               {unreadCount > 0 && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   iconLeft={<CheckCheck size={16} />}
                   onClick={() => markRead()}
                 >
@@ -158,6 +158,10 @@ export function NotificacionesCampana() {
         <NotificationDetailModal
           notification={selected}
           onClose={() => setSelected(null)}
+          onNavigate={() => {
+            setSelected(null)
+            setOpen(false)
+          }}
           onDelete={deleteNotification}
         />
       )}
@@ -186,7 +190,14 @@ function NotifItem({
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className="break-words text-sm leading-snug text-foreground">{getNotificationText(n)}</p>
+        <p
+          className={cn(
+            'break-words text-sm leading-snug text-foreground',
+            n.read ? 'font-normal' : 'font-semibold',
+          )}
+        >
+          {getNotificationText(n)}
+        </p>
         <p className="mt-0.5 text-xs text-muted-foreground">{fmtAgo(n.created_at)}</p>
       </div>
 
