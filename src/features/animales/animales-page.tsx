@@ -48,6 +48,7 @@ import type { BackendAnimal } from '@/features/animales/types'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
+import { useLostInvestment } from '@/lib/animalLoss'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
 import { readImportFile } from '@/lib/importFile'
@@ -2189,6 +2190,21 @@ function ImportCSVModal({
 // ── ExitAnimalModal ────────────────────────────────────────────────────────
 const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
 
+/** What dies with the animal: its purchase price plus its health costs. */
+function DeathLoss({ animal }: { animal: Animal }) {
+  const loss = useLostInvestment(animal._uuid, animal.purchase_price)
+  return (
+    <div className="flex flex-col gap-1 rounded-xl bg-destructive-100 px-3.5 py-3 text-sm text-destructive-900">
+      <span className="text-xs">Inversión perdida</span>
+      <span className="text-lg font-bold tabular-nums">{fmtCOP(loss.total)}</span>
+      <span className="text-xs">
+        Compra {fmtCOP(loss.purchase)} · Sanidad {fmtCOP(loss.health)}. Ya están en los gastos de su
+        mes; se marcará como fallecido.
+      </span>
+    </div>
+  )
+}
+
 /**
  * "Dar de baja": the animal leaves the herd without being deleted, so its sale
  * stays in the P&L and its history stays. Reason, value and date travel together.
@@ -2289,10 +2305,6 @@ function ExitAnimalModal({
               Entra como ingreso del mes de la baja. Escribe 0 si no hubo pago.
             </span>
           </div>
-        ) : reason === 'muerte' ? (
-          <p className="m-0 text-xs text-muted-foreground">
-            Sin venta: el valor registrado es 0. Se marcará como fallecido.
-          </p>
         ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="exit-date" required className="mb-0">
@@ -2307,6 +2319,7 @@ function ExitAnimalModal({
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
         </div>
+        {reason === 'muerte' && <DeathLoss animal={animal} />}
         {reason === 'otro' && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exit-note" required className="mb-0">

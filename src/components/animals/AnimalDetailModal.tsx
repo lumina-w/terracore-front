@@ -10,6 +10,7 @@ import { HealthBadge } from '@/components/animals/HealthBadge'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { EXIT_REASON_LABEL, type Animal } from '@/features/animales/types'
 import { useActiveFacility } from '@/context/facility-context'
+import { useLostInvestment } from '@/lib/animalLoss'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchAllPages } from '@/services/auth'
@@ -126,6 +127,7 @@ export function AnimalDetailModal({
   actions,
 }: AnimalDetailModalProps) {
   const { facilities } = useActiveFacility()
+  const loss = useLostInvestment(animal._uuid, animal.purchase_price)
   const sede = animal.facility
     ? (facilities.find((f) => f.id === animal.facility)?.name ?? 'Sede eliminada')
     : 'Sin sede'
@@ -209,6 +211,12 @@ export function AnimalDetailModal({
                   <> · Vendido por {fmtCOP(animal.sale_value)}</>
                 )}
               </span>
+              {animal.exit_reason === 'muerte' && (
+                <span className="text-destructive-900">
+                  Inversión perdida: {fmtCOP(loss.total)} (compra {fmtCOP(loss.purchase)} · sanidad{' '}
+                  {fmtCOP(loss.health)})
+                </span>
+              )}
               {animal.exit_reason === 'otro' && animal.exit_note && (
                 <span className="whitespace-pre-wrap text-foreground">{animal.exit_note}</span>
               )}
