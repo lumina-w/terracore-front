@@ -1,5 +1,12 @@
 import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
-import { CROP_STATUS_LABEL, CROP_STATUSES, CROP_TYPE_LABEL, CROP_TYPES, type Crop } from './types'
+import {
+  CROP_STATUS_LABEL,
+  CROP_STATUSES,
+  CROP_TYPE_LABEL,
+  CROP_TYPES,
+  cropDisplayName,
+  type Crop,
+} from './types'
 
 export const TYPE_OPTIONS = CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])
 export const STATUS_OPTIONS = CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])
@@ -33,11 +40,13 @@ export function hasActiveFilter(state: CropViewState): boolean {
 
 const SORTERS: Record<string, (a: Crop, b: Crop) => number> = {
   code: (a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }),
+  name: (a, b) => cropDisplayName(a).localeCompare(cropDisplayName(b), 'es'),
   type: (a, b) => CROP_TYPE_LABEL[a.type].localeCompare(CROP_TYPE_LABEL[b.type], 'es'),
   variety: (a, b) => a.variety.localeCompare(b.variety, 'es'),
   planting_date: (a, b) => a.planting_date.localeCompare(b.planting_date),
   area: (a, b) => Number(a.area_hectares) - Number(b.area_hectares),
   status: (a, b) => CROP_STATUS_LABEL[a.status].localeCompare(CROP_STATUS_LABEL[b.status], 'es'),
+  location: (a, b) => a.location.localeCompare(b.location, 'es'),
 }
 
 /**
@@ -53,6 +62,8 @@ export function viewCrops(crops: Crop[], state: CropViewState): Crop[] {
   const range = (key: string) => (isRange(f[key] ?? null) ? (f[key] as RangeFilter) : null)
 
   const code = text('code')
+  const name = text('name')
+  const locations = list('location')
   const variety = text('variety')
   const types = list('type')
   const statuses = list('status')
@@ -61,11 +72,15 @@ export function viewCrops(crops: Crop[], state: CropViewState): Crop[] {
 
   const out = crops.filter((c) => {
     if (q) {
-      const haystack = fold(`${c.code} ${c.variety} ${CROP_TYPE_LABEL[c.type]} ${c.note}`)
+      const haystack = fold(
+        `${c.code} ${c.name} ${c.variety} ${CROP_TYPE_LABEL[c.type]} ${c.location} ${c.note}`,
+      )
       if (!haystack.includes(q)) return false
     }
     if (code && !fold(c.code).includes(code)) return false
+    if (name && !fold(cropDisplayName(c)).includes(name)) return false
     if (variety && !fold(c.variety).includes(variety)) return false
+    if (locations.length > 0 && !locations.includes(c.location)) return false
     if (types.length > 0 && !types.includes(CROP_TYPE_LABEL[c.type])) return false
     if (statuses.length > 0 && !statuses.includes(CROP_STATUS_LABEL[c.status])) return false
     const ha = Number(c.area_hectares)
@@ -82,7 +97,7 @@ export function viewCrops(crops: Crop[], state: CropViewState): Crop[] {
   return [...out].sort((a, b) => dir * sorter(a, b))
 }
 
-/** Next free code for a type: `PLA-001`, `PLA-002`... after the highest one in use. */
+/** Next free code for a type: `CER-001`, `CER-002`... after the highest one in use. */
 export function nextCropCode(prefix: string, existing: Pick<Crop, 'code'>[]): string {
   const re = new RegExp(`^${prefix}-(\\d+)$`, 'i')
   const max = existing.reduce((m, c) => {

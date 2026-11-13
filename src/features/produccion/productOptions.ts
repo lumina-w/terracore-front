@@ -19,12 +19,20 @@ const PRODUCTS_BY_ANIMAL: Record<string, readonly string[]> = {
   otro: ['Miel', 'Otro'],
 }
 
+/** What each crop category yields; coffee is the only crop with its own product. */
 const PRODUCTS_BY_CROP: Record<CropType, readonly string[]> = {
-  platano: ['Frutas'],
-  cacao: ['Cultivo'],
-  maiz: ['Cultivo'],
-  cafe: ['Café'],
+  cereales: ['Cultivo'],
+  leguminosas: ['Cultivo'],
   hortalizas: ['Hortalizas'],
+  frutales: ['Frutas'],
+  raices: ['Cultivo'],
+  oleaginosas: ['Cultivo'],
+  bebidas: ['Café', 'Cultivo'],
+  azucareros: ['Cultivo'],
+  forrajeros: ['Cultivo'],
+  fibra: ['Cultivo'],
+  aromaticas: ['Cultivo'],
+  ornamentales: ['Cultivo'],
   otro: ['Cultivo'],
 }
 

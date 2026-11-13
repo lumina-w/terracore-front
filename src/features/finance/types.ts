@@ -284,6 +284,8 @@ export interface CropProfitabilityRow {
   crop: string
   code: string
   type: string
+  /** Free-text crop name; empty on rows from before the categories. */
+  name?: string
   variety: string
   status: string
   planting_date: string

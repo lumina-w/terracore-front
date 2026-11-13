@@ -8,8 +8,9 @@ describe('productOptionsFor', () => {
   })
 
   it('merges animals and crops without duplicates, in the form order', () => {
-    expect(productOptionsFor(['avicola', 'porcino'], ['cafe', 'platano'], [])).toEqual([
+    expect(productOptionsFor(['avicola', 'porcino'], ['bebidas', 'frutales'], [])).toEqual([
       'Huevos',
+      'Cultivo',
       'Carne',
       'Frutas',
       'Café',

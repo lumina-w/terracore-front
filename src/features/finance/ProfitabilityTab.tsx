@@ -85,7 +85,7 @@ function CropProfitabilitySection() {
                       <td className={tdCls}>
                         <span className="font-mono text-xs">{r.code}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {CROP_TYPE_LABEL[r.type as CropType] ?? r.type}
+                          {r.name || CROP_TYPE_LABEL[r.type as CropType] || r.type}
                           {r.variety ? ` · ${r.variety}` : ''}
                         </span>
                       </td>

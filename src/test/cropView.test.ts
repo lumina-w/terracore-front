@@ -11,7 +11,9 @@ function crop(over: Partial<Crop>): Crop {
   return {
     id: over.code ?? 'x',
     code: 'PLA-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: '',
     area_hectares: '1',
     planting_date: '2026-01-01',
@@ -25,21 +27,27 @@ function crop(over: Partial<Crop>): Crop {
 const CROPS = [
   crop({
     code: 'PLA-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.5',
     note: 'ladera',
   }),
   crop({
     code: 'CAC-001',
-    type: 'cacao',
+    type: 'bebidas',
+    name: 'Cacao',
+    location: 'Lote 1',
     variety: 'CCN-51',
     area_hectares: '10',
     planting_date: '2025-06-01',
   }),
   crop({
     code: 'CAF-001',
-    type: 'cafe',
+    type: 'bebidas',
+    name: 'Café',
+    location: 'Lote 1',
     area_hectares: '0.5',
     status: 'perdido',
     planting_date: '2026-03-01',
@@ -79,10 +87,9 @@ describe('viewCrops', () => {
   })
 
   it('filters by the type and status labels chosen in the chips and headers', () => {
-    expect(codes(viewCrops(CROPS, { ...EMPTY, filters: { type: ['Cacao', 'Café'] } }))).toEqual([
-      'CAC-001',
-      'CAF-001',
-    ])
+    expect(
+      codes(viewCrops(CROPS, { ...EMPTY, filters: { type: ['Cultivos para bebidas'] } })),
+    ).toEqual(['CAC-001', 'CAF-001'])
     expect(codes(viewCrops(CROPS, { ...EMPTY, filters: { status: ['Perdido'] } }))).toEqual([
       'CAF-001',
     ])

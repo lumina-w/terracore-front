@@ -6,10 +6,12 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Badge } from '@/components/ui/badge'
+import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import {
   CROP_STATUS_LABEL,
   CROP_STATUS_TONE,
   CROP_TYPE_LABEL,
+  cropDisplayName,
   fmtHa,
   type Crop,
 } from '@/features/cultivos/types'
@@ -103,15 +105,15 @@ export function CropDetailModal({
       >
         {/* Header */}
         <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-base font-bold text-white md:size-13">
-            {typeLabel.slice(0, 2).toUpperCase()}
-          </span>
+          <CropTypeIcon type={crop.type} label={typeLabel} size={48} className="rounded-[14px]" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="m-0 truncate text-xl font-bold tracking-[-0.02em] text-foreground">
-              {typeLabel}
+              {cropDisplayName(crop)}
               {crop.variety && ` · ${crop.variety}`}
             </h2>
-            <span className="truncate font-mono text-xs text-muted-foreground">{crop.code}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              <span className="font-mono">{crop.code}</span> · {typeLabel}
+            </span>
           </div>
         </div>
 
@@ -126,12 +128,8 @@ export function CropDetailModal({
             <InfoTile icon="hourglass" label="Tiempo sembrado" value={sown || '-'} />
             <InfoTile icon="sprout" label="Variedad" value={crop.variety || '-'} />
             <InfoTile icon="calendar" label="Siembra" value={fmtDateLong(crop.planting_date)} />
-            <InfoTile
-              icon="map-pin"
-              label="Sede"
-              value={facilityName || '-'}
-              className="col-span-2"
-            />
+            <InfoTile icon="locate" label="Ubicación" value={crop.location || '-'} />
+            <InfoTile icon="map-pin" label="Sede" value={facilityName || '-'} />
           </div>
 
           <div className="flex flex-col gap-2">

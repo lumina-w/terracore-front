@@ -115,7 +115,9 @@ describe('Cultivos filters', () => {
     {
       id: '1',
       code: 'PLA-1',
-      type: 'platano',
+      type: 'frutales',
+      name: 'Plátano',
+      location: 'Lote 1',
       variety: 'Hartón',
       area_hectares: '2',
       planting_date: '2026-01-01',
@@ -126,7 +128,9 @@ describe('Cultivos filters', () => {
     {
       id: '2',
       code: 'CAC-1',
-      type: 'cacao',
+      type: 'bebidas',
+      name: 'Cacao',
+      location: 'Lote 1',
       variety: 'CCN-51',
       area_hectares: '1',
       planting_date: '2026-02-01',
@@ -137,7 +141,7 @@ describe('Cultivos filters', () => {
   ]
 
   it('filters the saved list locally like the server would', () => {
-    expect(filterCropsLocally(crops, { type: 'cacao' }).map((c) => c.id)).toEqual(['2'])
+    expect(filterCropsLocally(crops, { type: 'bebidas' }).map((c) => c.id)).toEqual(['2'])
     expect(filterCropsLocally(crops, { status: 'activo' }).map((c) => c.id)).toEqual(['1'])
     expect(filterCropsLocally(crops, { search: 'NORTE' }).map((c) => c.id)).toEqual(['2'])
     expect(filterCropsLocally(crops, { type: 'all', status: 'all' })).toHaveLength(2)

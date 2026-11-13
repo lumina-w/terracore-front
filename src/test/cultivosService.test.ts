@@ -12,7 +12,9 @@ import { resetFakeDb, type FakeDb } from './fakeDexie'
 const RECORDS: CropDraft[] = [
   {
     code: 'CUL-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
@@ -93,7 +95,9 @@ describe('cropFromRow / cropToPayload', () => {
     const crop = cropFromRow({
       id: 'c-1',
       code: 'PLA-001',
-      type: 'platano',
+      type: 'frutales',
+      name: 'Plátano',
+      location: 'Lote 1',
       variety: null,
       area_hectares: '2.50',
       planting_date: '2026-01-15',
@@ -116,7 +120,9 @@ describe('cropFromRow / cropToPayload', () => {
   it('sends only the fields the server accepts', () => {
     expect(cropToPayload({ ...RECORDS[0], facility: 'f-1' })).toEqual({
       code: 'CUL-001',
-      type: 'platano',
+      type: 'frutales',
+      name: 'Plátano',
+      location: 'Lote 1',
       variety: 'Hartón',
       area_hectares: '2.50',
       planting_date: '2026-01-15',

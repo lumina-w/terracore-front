@@ -231,7 +231,9 @@ describe('CSV imports without a connection', () => {
     const result = await importCrops([
       {
         code: 'CAC-001',
-        type: 'cacao',
+        type: 'bebidas',
+        name: 'Cacao',
+        location: 'Lote 1',
         variety: '',
         area_hectares: '1',
         planting_date: '2026-01-01',

@@ -35,7 +35,7 @@ vi.mock('@/services/exportRequest', () => ({
 }))
 vi.mock('@/hooks/useCultivos', () => ({ useCultivos: vi.fn() }))
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
-const taken = vi.hoisted(() => ({ codes: ['PLA-001', 'CAC-001'] as string[] }))
+const taken = vi.hoisted(() => ({ codes: ['FRU-001', 'BEB-001'] as string[] }))
 vi.mock('@/hooks/useTakenCodes', () => ({ useTakenCodes: () => taken.codes }))
 vi.mock('@/features/cultivos/cultivosService', () => ({ importCrops: vi.fn() }))
 vi.mock('@/lib/afterImport', () => ({ syncAfterImport: vi.fn() }))
@@ -57,8 +57,10 @@ import { CSV_HEADERS, CSV_REQUIRED_HEADERS } from '@/features/cultivos/cultivosC
 function crop(over: Partial<Crop> = {}): Crop {
   return {
     id: 'c1',
-    code: 'PLA-001',
-    type: 'platano',
+    code: 'FRU-001',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
@@ -73,8 +75,10 @@ const CROPS = [
   crop(),
   crop({
     id: 'c2',
-    code: 'CAC-001',
-    type: 'cacao',
+    code: 'BEB-001',
+    type: 'bebidas',
+    name: 'Cacao',
+    location: 'Lote 1',
     variety: 'CCN-51',
     area_hectares: '10',
     status: 'perdido',
@@ -155,7 +159,12 @@ describe('Cultivos layout matches Animales', () => {
     })
     renderPage()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
-    expect(screen.getByText('Sin cultivos registrados')).toBeInTheDocument()
+    // The empty state sits in the card list and inside the table, whose headers
+    // and filters stay on screen with no rows.
+    expect(screen.getAllByText('Sin cultivos registrados').length).toBeGreaterThan(0)
+    const table = screen.getByRole('table')
+    for (const col of ['ID', 'Nombre', 'Tipo', 'Ubicación', 'Sede'])
+      expect(within(table).getAllByText(col).length, col).toBeGreaterThan(0)
     // The empty table offers no second create button: it lives in the header only.
     expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
   })
@@ -180,23 +189,32 @@ describe('Cultivos layout matches Animales', () => {
 
     await user.click(screen.getByRole('button', { name: /^Perdido\s*1$/ }))
     const table = screen.getByRole('table')
-    expect(within(table).getByText('CAC-001')).toBeInTheDocument()
-    expect(within(table).queryByText('PLA-001')).not.toBeInTheDocument()
+    expect(within(table).getByText('BEB-001')).toBeInTheDocument()
+    expect(within(table).queryByText('FRU-001')).not.toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
-    expect(within(table).getByText('PLA-001')).toBeInTheDocument()
+    expect(within(table).getByText('FRU-001')).toBeInTheDocument()
+  })
+
+  it('shows the name with the icon of its category, and Tipo and Ubicación as columns', () => {
+    renderPage()
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByRole('img', { name: 'Frutales' }).length).toBeGreaterThan(0)
+    expect(within(table).getByRole('button', { name: 'Plátano' })).toBeInTheDocument()
+    expect(within(table).getByText('Cultivos para bebidas')).toBeInTheDocument()
+    expect(within(table).getAllByText('Lote 1').length).toBe(2)
   })
 
   it('searches and explains an empty result with a way out', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.type(screen.getByPlaceholderText('Buscar ID, variedad o tipo…'), 'zzz')
-    expect(screen.getByText('Sin resultados')).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText('Buscar ID, nombre, variedad o ubicación…'), 'zzz')
+    expect(screen.getAllByText('Sin resultados').length).toBeGreaterThan(0)
     // One Limpiar filtros only, next to Importar and Nuevo cultivo in the header.
     expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
-    expect(within(screen.getByRole('table')).getByText('PLA-001')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('FRU-001')).toBeInTheDocument()
   })
 
   it('paginates with the shared Pagination', () => {
@@ -210,7 +228,7 @@ describe('Cultivos layout matches Animales', () => {
     renderPage()
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Nuevo cultivo' })).not.toBeInTheDocument()
-    expect(screen.queryAllByRole('button', { name: /Editar PLA-001/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: /Editar FRU-001/ })).toHaveLength(0)
     expect(screen.queryByRole('button', { name: /Importar CSV/ })).not.toBeInTheDocument()
   })
 })
@@ -232,21 +250,21 @@ describe('Cultivos detail, edit and delete', () => {
     const user = userEvent.setup()
     remove.mockResolvedValue(undefined)
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: 'Eliminar CAC-001' })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Eliminar BEB-001' })[0])
     const heading = await screen.findByRole('heading', { name: 'Eliminar cultivo' })
     const dialog = within(heading.closest('.bg-card') as HTMLElement)
     expect(dialog.getByText(/¿Seguro que quieres eliminar/)).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('c2'))
-    expect(await screen.findByText('CAC-001 eliminado')).toBeInTheDocument()
+    expect(await screen.findByText('BEB-001 eliminado')).toBeInTheDocument()
   })
 
   it('edits a crop through the shared form and keeps Guardar off until something changed', async () => {
     const user = userEvent.setup()
     update.mockResolvedValue(undefined)
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: 'Editar PLA-001' })[0])
-    expect(await screen.findByRole('heading', { name: 'Editar PLA-001' })).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
+    expect(await screen.findByRole('heading', { name: 'Editar FRU-001' })).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Guardar cambios' })
     expect(save).toBeDisabled()
     await user.clear(screen.getByLabelText(/^Variedad/, { selector: 'input' }))
@@ -256,35 +274,38 @@ describe('Cultivos detail, edit and delete', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
         'c1',
-        expect.objectContaining({ code: 'PLA-001', variety: 'Dominico', area_hectares: '2.50' }),
+        expect.objectContaining({ code: 'FRU-001', variety: 'Dominico', area_hectares: '2.50' }),
       ),
     )
-    expect(await screen.findByText('PLA-001 actualizado')).toBeInTheDocument()
+    expect(await screen.findByText('FRU-001 actualizado')).toBeInTheDocument()
   })
 
   it('shows the error of the server in a toast and leaves the form open', async () => {
     const user = userEvent.setup()
     update.mockRejectedValue(new Error('Ya existe un cultivo con ese código.'))
     renderPage()
-    await user.click(screen.getAllByRole('button', { name: 'Editar PLA-001' })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Editar FRU-001' })[0])
     await user.type(await screen.findByLabelText(/^Variedad/, { selector: 'input' }), 'x')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText('Ya existe un cultivo con ese código.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Editar PLA-001' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Editar FRU-001' })).toBeInTheDocument()
   })
 })
 
 describe('Cultivos new crop form', () => {
   it('suggests past a code the list does not show (other facility, deleted, filtered out)', async () => {
     const user = userEvent.setup()
-    taken.codes = ['PLA-001', 'PLA-007', 'CAC-003']
+    taken.codes = ['FRU-001', 'FRU-007', 'BEB-003']
     try {
       renderPage()
       await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
       const code = await screen.findByLabelText(/^ID/, { selector: 'input' })
-      expect(code).toHaveValue('PLA-008')
+      await user.click(document.getElementById('crop-type')!)
+      const typeMenu = within(document.querySelector('[data-cs-drop]') as HTMLElement)
+      await user.click(typeMenu.getByRole('button', { name: 'Frutales' }))
+      expect(code).toHaveValue('FRU-008')
     } finally {
-      taken.codes = ['PLA-001', 'CAC-001']
+      taken.codes = ['FRU-001', 'BEB-001']
     }
   })
 
@@ -311,13 +332,22 @@ describe('Cultivos new crop form', () => {
     expect(await screen.findByRole('heading', { name: 'Nuevo cultivo' })).toBeInTheDocument()
 
     const code = screen.getByLabelText(/^ID/, { selector: 'input' })
-    expect(code).toHaveValue('PLA-002')
+    // No ID until a type is picked: the prefix comes from the category.
+    expect(code).toHaveValue('')
     expect(code).toHaveAttribute('readonly')
-    // Changing the type (a dropdown, like Animales) regenerates the code from its prefix.
-    await user.click(document.getElementById('crop-type')!)
-    const typeMenu = within(document.querySelector('[data-cs-drop]') as HTMLElement)
-    await user.click(typeMenu.getByRole('button', { name: 'Cacao' }))
-    expect(code).toHaveValue('CAC-002')
+    const pickType = async (label: string) => {
+      await user.click(document.getElementById('crop-type')!)
+      const typeMenu = within(document.querySelector('[data-cs-drop]') as HTMLElement)
+      await user.click(typeMenu.getByRole('button', { name: label }))
+    }
+    await pickType('Frutales')
+    expect(code).toHaveValue('FRU-002')
+    await pickType('Cultivos para bebidas')
+    expect(code).toHaveValue('BEB-002')
+    // The examples of the category show under the field.
+    expect(screen.getByText('Ej.: café, cacao y té')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^Nombre/, { selector: 'input' }), 'Cacao')
+    await user.type(screen.getByLabelText(/^Ubicación/, { selector: 'input' }), 'Lote 1')
 
     const sede = screen.getByLabelText(/^Sede/, { selector: 'input' })
     expect(sede).toHaveValue('Finca Norte')
@@ -343,8 +373,10 @@ describe('Cultivos new crop form', () => {
     await user.click(save)
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({
-        code: 'CAC-002',
-        type: 'cacao',
+        code: 'BEB-002',
+        type: 'bebidas',
+        name: 'Cacao',
+        location: 'Lote 1',
         variety: 'Criollo',
         area_hectares: '3.5',
         planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
@@ -356,7 +388,7 @@ describe('Cultivos new crop form', () => {
         note: '',
       }),
     )
-    expect(await screen.findByText('CAC-002 agregado')).toBeInTheDocument()
+    expect(await screen.findByText('BEB-002 agregado')).toBeInTheDocument()
   })
 })
 
@@ -410,10 +442,10 @@ describe('Cultivos bulk delete', () => {
 
 describe('Cultivos CSV import', () => {
   const FILE =
-    'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado\n' +
-    'MAI-001,Maíz,Amarillo,4,2026-02-01,0,0,Activo\n' +
-    'PLA-001,platano,,1,2026-02-01,100,0,\n' +
-    'CAF-001,café,,x,2026-02-01,0,0,'
+    'ID,Nombre,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Ubicación\n' +
+    'CER-001,Maíz,Cereales,Amarillo,4,2026-02-01,0,0,Activo,Lote 1\n' +
+    'FRU-001,Plátano,Frutales,,1,2026-02-01,100,0,,Lote 1\n' +
+    'BEB-009,Café,Cultivos para bebidas,,x,2026-02-01,0,0,,Lote 1'
 
   async function uploadFile(user: ReturnType<typeof userEvent.setup>, text: string) {
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
@@ -461,10 +493,10 @@ describe('Cultivos CSV import', () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Tipo,Variedad,Siembra,Hectareas,Estado,Sede,Notas,CostoSiembra,CostoMantenimiento',
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Estado,Ubicación,Sede,Notas',
     )
     // The example rows carry the tenant's facility in the Sede column.
-    expect(lines[1].split(',')[6]).toBe('Finca Norte')
+    expect(lines[1].split(',')[10]).toBe('Finca Norte')
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {
@@ -480,18 +512,20 @@ describe('Cultivos CSV import', () => {
 
     expect(await screen.findByText('cultivos.csv')).toBeInTheDocument()
     expect(screen.getByText(/filas\s+listas/)).toBeInTheDocument()
-    // MAI-001 is valid; PLA-001 already exists in the list; CAF-001 has a bad area.
+    // CER-001 is valid; FRU-001 already exists in the list; BEB-009 has a bad area.
     const importBtn = screen.getByRole('button', { name: 'Importar 1 fila' })
     await user.click(screen.getByRole('checkbox', { name: /Solo errores \(2\)/ }))
-    expect(screen.queryByText('MAI-001')).not.toBeInTheDocument()
+    expect(screen.queryByText('CER-001')).not.toBeInTheDocument()
     expect(screen.getByText(/duplicado/)).toBeInTheDocument()
 
     await user.click(importBtn)
     await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
     expect(importCrops).toHaveBeenCalledWith([
       expect.objectContaining({
-        code: 'MAI-001',
-        type: 'maiz',
+        code: 'CER-001',
+        type: 'cereales',
+        name: 'Maíz',
+        location: 'Lote 1',
         area_hectares: '4',
         status: 'activo',
         // No "Sede" cell: the only facility the tenant has.
@@ -518,9 +552,19 @@ describe('Cultivos CSV import', () => {
     const input = await screen.findByTestId('csv-file-input')
     expect(input).toHaveAttribute('accept', expect.stringContaining('.xlsx'))
     const xlsx = buildXlsx([
-      ['Codigo', 'Tipo', 'Variedad', 'Hectareas', 'Siembra', 'CostoSiembra', 'CostoMantenimiento'],
-      ['MAI-001', 'Maíz', 'Amarillo', 4, { date: 45000 }, 0, 0],
-      ['CAF-001', 'Café', 'Castillo', 'abc', { date: 45000 }, 0, 0],
+      [
+        'Codigo',
+        'Nombre',
+        'Tipo',
+        'Variedad',
+        'Hectareas',
+        'Siembra',
+        'CostoSiembra',
+        'CostoMantenimiento',
+        'Ubicación',
+      ],
+      ['CER-001', 'Maíz', 'Cereales', 'Amarillo', 4, { date: 45000 }, 0, 0, 'Lote 1'],
+      ['BEB-009', 'Café', 'Bebidas', 'Castillo', 'abc', { date: 45000 }, 0, 0, 'Lote 1'],
     ])
     await user.upload(
       input,
@@ -533,7 +577,7 @@ describe('Cultivos CSV import', () => {
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
     await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
     expect(importCrops).toHaveBeenCalledWith([
-      expect.objectContaining({ code: 'MAI-001', area_hectares: '4' }),
+      expect.objectContaining({ code: 'CER-001', area_hectares: '4' }),
     ])
   })
 
@@ -556,7 +600,7 @@ describe('Cultivos CSV import', () => {
       total_rows: 1,
       error_count: 1,
       error_rows: [1],
-      errors: [{ row: 1, fields: { code: ["Campo 'Código': 'MAI-001' ya existe"] } }],
+      errors: [{ row: 1, fields: { code: ["Campo 'Código': 'CER-001' ya existe"] } }],
       message: 'Archivo contiene errores en 1 filas.',
     })
     renderPage()
@@ -564,7 +608,7 @@ describe('Cultivos CSV import', () => {
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
 
     expect(await screen.findByText('El archivo contiene 1 error')).toBeInTheDocument()
-    expect(screen.getByText("Campo 'Código': 'MAI-001' ya existe")).toBeInTheDocument()
+    expect(screen.getByText("Campo 'Código': 'CER-001' ya existe")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Descargar errores en CSV/ })).toBeInTheDocument()
     expect(refetch).not.toHaveBeenCalled()
   })

@@ -1,13 +1,5 @@
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { ImportColumnSpec } from '@/components/shared/importSpec'
-import {
-  facilitySpec,
-  headerIndex,
-  moneySpec,
-  notesSpec,
-  optionsNote,
-  parseMoneyCell,
-} from '@/components/shared/importCommon'
+import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
 import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
@@ -16,6 +8,8 @@ import {
   CROP_STATUS_LABEL,
   CROP_TYPES,
   CROP_TYPE_LABEL,
+  CROP_TYPE_PREFIX,
+  LEGACY_CROP_TYPES,
   isCropStatus,
   isCropType,
   type Crop,
@@ -23,21 +17,24 @@ import {
 } from './types'
 
 /**
- * Columns of the file, in the order of the Cultivos table (ID, Tipo, Variedad, Siembra,
- * Área, Estado, Sede, Notas); the two costs have no table column, so they go last. The
- * export, the template, the preview and the spec table all use this order.
+ * Columns of the file, in the order of the Cultivos table (ID, Nombre, Tipo, Variedad,
+ * Siembra, Área, Estado, Ubicación, Sede, Notas). The two costs have no table column:
+ * they sit next to the area, the way Animales puts its acquisition date next to the
+ * price. The export, the template, the preview and the spec table all use this order.
  */
 export const CSV_HEADERS = [
   'ID',
+  'Nombre',
   'Tipo',
   'Variedad',
   'Siembra',
   'Hectareas',
-  'Estado',
-  'Sede',
-  'Notas',
   'CostoSiembra',
   'CostoMantenimiento',
+  'Estado',
+  'Ubicación',
+  'Sede',
+  'Notas',
 ] as const
 
 /** Columns that may be left empty: Estado (empty = Activo), Sede (empty = active one) and Notas. */
@@ -45,69 +42,11 @@ export const CROP_OPTIONAL_COLS = ['Estado', 'Sede', 'Notas']
 
 export const CSV_REQUIRED_HEADERS = CSV_HEADERS.filter((h) => !CROP_OPTIONAL_COLS.includes(h))
 
-const NOTE_MAX = 2000
+export const CROP_NOTE_MAX = 2000
+const NOTE_MAX = CROP_NOTE_MAX
 
-/** The import guide: one row per column of `CSV_HEADERS`, same order. */
-export function cropImportSpecs(facilityNames: string[] = []): ImportColumnSpec[] {
-  const specs: Omit<ImportColumnSpec, 'required'>[] = [
-    {
-      col: 'ID',
-      type: 'id',
-      desc: 'Identificador único del lote',
-      ex: 'PLA-001',
-      note: 'Máximo 50 caracteres. Único por empresa: no puede repetirse en el archivo ni existir ya en el sistema',
-    },
-    {
-      col: 'Tipo',
-      type: 'option',
-      desc: 'Tipo de cultivo',
-      ex: CROP_TYPE_LABEL.platano,
-      note: optionsNote(
-        CROP_TYPES.map((t) => CROP_TYPE_LABEL[t]),
-        'Exactamente uno de (se aceptan sin tilde):',
-      ),
-    },
-    {
-      col: 'Variedad',
-      type: 'text',
-      desc: 'Variedad sembrada',
-      ex: 'Hartón',
-      note: 'Máximo 100 caracteres',
-    },
-    {
-      col: 'Siembra',
-      type: 'date',
-      desc: 'Fecha de siembra',
-      ex: '2026-01-15',
-      note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato. No puede ser futura',
-    },
-    {
-      col: 'Hectareas',
-      type: 'number',
-      desc: 'Área sembrada en hectáreas',
-      ex: '2.50',
-      note: 'Número mayor a 0, punto para decimales (hasta 2), sin unidades ni texto',
-    },
-    {
-      col: 'Estado',
-      type: 'option',
-      desc: 'Estado del cultivo',
-      ex: CROP_STATUS_LABEL.activo,
-      note: optionsNote(
-        CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
-        'Uno de (vacío = Activo):',
-      ),
-    },
-    facilitySpec(facilityNames, 'Sede a la que pertenece el cultivo'),
-    notesSpec('Observaciones del lote', 'Lote de la ladera norte', NOTE_MAX),
-    moneySpec('CostoSiembra', 'Costo de la siembra en COP', '450000'),
-    moneySpec('CostoMantenimiento', 'Costo del ciclo o mantenimiento en COP', '120000'),
-  ]
-  return specs.map((s) => ({ ...s, required: !CROP_OPTIONAL_COLS.includes(s.col) }))
-}
-
-/** The spec table with no facility list, for callers that do not know the facilities. */
-export const CROP_CSV_SPECS: ImportColumnSpec[] = cropImportSpecs()
+/** `CER-001`: the prefix of a category and three digits. */
+const ID_RE = new RegExp(`^(${Object.values(CROP_TYPE_PREFIX).join('|')})-\\d{3}$`)
 
 /** "Descargar plantilla": the import columns and two rows that pass `parseCropsCsv`. */
 export function cropCsvTemplate(facilityNames: string[] = []) {
@@ -117,18 +56,33 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
     headers: CSV_HEADERS,
     rows: [
       [
-        'PLA-001',
+        'FRU-001',
         'Plátano',
+        'Frutales',
         'Hartón',
         '2026-01-15',
         '2.50',
-        'Activo',
-        sede,
-        'Lote de la ladera norte',
         '450000',
         '120000',
+        'Activo',
+        'Lote 3',
+        sede,
+        'Lote de la ladera norte',
       ],
-      ['CAC-001', 'Cacao', 'CCN-51', '2025-11-02', '1.75', 'Activo', sede, '', '0', '0'],
+      [
+        'BEB-001',
+        'Cacao',
+        'Cultivos para bebidas',
+        'CCN-51',
+        '2025-11-02',
+        '1.75',
+        '0',
+        '0',
+        'Activo',
+        'Ladera norte',
+        sede,
+        '',
+      ],
     ],
   }
 }
@@ -136,17 +90,22 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
 /** `Plátano`, `platano` and ` PLATANO ` are the same word. */
 const norm = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
+/** `Cultivos para bebidas` and `bebidas` are the same category. */
+const TYPE_BY_LABEL = new Map(CROP_TYPES.map((t) => [norm(CROP_TYPE_LABEL[t]), t]))
+
 /**
  * Accepted header spellings per column: the current name, older names and the API field
  * name. "Codigo"/"Código" is read as "ID" by `headerIndex`.
  */
 const HEADER_ALIASES = {
   code: ['ID', 'code'],
+  name: ['Nombre', 'name'],
   type: ['Tipo', 'type'],
   variety: ['Variedad', 'variety'],
   date: ['Siembra', 'Fecha siembra', 'planting_date'],
   area: ['Hectareas', 'Área', 'area_hectares'],
   status: ['Estado', 'status'],
+  location: ['Ubicación', 'Ubicacion', 'location'],
   facility: ['Sede', 'facility'],
   note: ['Notas', 'Nota', 'note'],
   plantingCost: ['CostoSiembra', 'planting_cost'],
@@ -188,11 +147,13 @@ export function parseCropsCsv(
   const col = (name: keyof typeof HEADER_ALIASES) => headerIndex(header, ...HEADER_ALIASES[name])
   const idx = {
     code: col('code'),
+    name: col('name'),
     type: col('type'),
     variety: col('variety'),
     date: col('date'),
     area: col('area'),
     status: col('status'),
+    location: col('location'),
     facility: col('facility'),
     note: col('note'),
     plantingCost: col('plantingCost'),
@@ -201,12 +162,14 @@ export function parseCropsCsv(
 
   const errors: string[] = []
   if (idx.code < 0) errors.push("Falta columna 'ID'.")
+  if (idx.name < 0) errors.push("Falta columna 'Nombre'.")
   if (idx.type < 0) errors.push("Falta columna 'Tipo'.")
   if (idx.variety < 0) errors.push("Falta columna 'Variedad'.")
   if (idx.date < 0) errors.push("Falta columna 'Siembra'.")
   if (idx.area < 0) errors.push("Falta columna 'Hectareas'.")
   if (idx.plantingCost < 0) errors.push("Falta columna 'CostoSiembra'.")
   if (idx.maintenanceCost < 0) errors.push("Falta columna 'CostoMantenimiento'.")
+  if (idx.location < 0) errors.push("Falta columna 'Ubicación'.")
   if (errors.length > 0) return { rows: [], errors }
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -221,26 +184,39 @@ export function parseCropsCsv(
 
   table.slice(1).forEach((r, i) => {
     const code = cell(r, idx.code)
+    const rawName = cell(r, idx.name)
     const rawType = cell(r, idx.type)
     const variety = cell(r, idx.variety)
     const date = cell(r, idx.date)
     const area = cell(r, idx.area)
     const rawStatus = cell(r, idx.status)
+    const location = cell(r, idx.location)
     const sede = cell(r, idx.facility)
     const note = cell(r, idx.note)
     const rawPlantingCost = cell(r, idx.plantingCost)
     const rawMaintenanceCost = cell(r, idx.maintenanceCost)
-    const type = norm(rawType)
+    // Plátano, Cacao, Maíz and Café were types before the categories: an old file
+    // still reads, with the old type as the name when the row has none.
+    const legacy = LEGACY_CROP_TYPES[norm(rawType)]
+    const type = legacy ? legacy.type : (TYPE_BY_LABEL.get(norm(rawType)) ?? norm(rawType))
+    const name = rawName || legacy?.name || ''
     const status = norm(rawStatus) || 'activo'
     const facility = resolveFacilityIdCSV(sede, facilities)
 
     const problems: string[] = []
     if (!code) problems.push('Columna ID: vacío (requerido)')
-    else if (code.length > 50) problems.push('Columna ID: máximo 50 caracteres')
+    else if (!ID_RE.test(code))
+      problems.push(`Columna ID: "${code}" formato inválido: debe ser PREFIJO-NNN (ej: CER-001)`)
+    else if (isCropType(type) && code.split('-')[0] !== CROP_TYPE_PREFIX[type])
+      problems.push(
+        `Columna ID: prefijo "${code.split('-')[0]}" no corresponde al tipo "${CROP_TYPE_LABEL[type]}": esperado "${CROP_TYPE_PREFIX[type]}"`,
+      )
     else if (seen.has(code.toLowerCase()))
       problems.push(
         `Columna ID: "${code}" duplicado, ya existe en el sistema o se repite en el archivo`,
       )
+    if (!name) problems.push('Columna Nombre: vacío (requerido)')
+    else if (name.length > 100) problems.push('Columna Nombre: máximo 100 caracteres')
     if (!rawType) problems.push('Columna Tipo: vacío (requerido)')
     else if (!isCropType(type))
       problems.push(
@@ -257,6 +233,8 @@ export function parseCropsCsv(
         `Columna Hectareas: "${area}" debe ser un número mayor a 0, con punto y hasta 2 decimales`,
       )
     else if (Number(area) >= 1e8) problems.push('Columna Hectareas: el valor es demasiado grande')
+    if (!location) problems.push('Columna Ubicación: vacío (requerido)')
+    else if (location.length > 100) problems.push('Columna Ubicación: máximo 100 caracteres')
     if (rawStatus && !isCropStatus(status))
       problems.push(
         `Columna Estado: "${rawStatus}" no reconocido, esperado: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}`,
@@ -289,26 +267,30 @@ export function parseCropsCsv(
       error: problems.join('; '),
       cells: [
         code,
+        name,
         isCropType(type) ? CROP_TYPE_LABEL[type] : rawType,
         variety,
         date,
         area,
-        isCropStatus(status) ? CROP_STATUS_LABEL[status] : rawStatus,
-        sede ? (facilities.find((f) => f.id === facility)?.name ?? sede) : '',
-        note,
         rawPlantingCost,
         rawMaintenanceCost,
+        isCropStatus(status) ? CROP_STATUS_LABEL[status] : rawStatus,
+        location,
+        sede ? (facilities.find((f) => f.id === facility)?.name ?? sede) : '',
+        note,
       ],
       data: ok
         ? {
             code,
             type: type as CropDraft['type'],
+            name,
             variety,
             area_hectares: area,
             planting_date: date,
             planting_cost: String(plantingCost),
             maintenance_cost: String(maintenanceCost),
             status: status as CropDraft['status'],
+            location,
             facility,
             note,
           }
@@ -329,15 +311,17 @@ export function cropsToCsv(rows: Crop[], facilityNameById?: Map<string, string>)
     .map((r) =>
       [
         r.code,
+        r.name,
         CROP_TYPE_LABEL[r.type],
         r.variety,
         r.planting_date,
         r.area_hectares,
-        CROP_STATUS_LABEL[r.status],
-        (r.facility && facilityNameById?.get(r.facility)) || '',
-        r.note,
         r.planting_cost ?? '',
         r.maintenance_cost ?? '',
+        CROP_STATUS_LABEL[r.status],
+        r.location,
+        (r.facility && facilityNameById?.get(r.facility)) || '',
+        r.note,
       ]
         .map(csvEscape)
         .join(','),

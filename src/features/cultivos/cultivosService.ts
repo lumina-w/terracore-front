@@ -1,5 +1,12 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
-import type { Crop, CropDraft, CropStatus, CropType } from './types'
+import {
+  LEGACY_CROP_TYPES,
+  isCropType,
+  type Crop,
+  type CropDraft,
+  type CropStatus,
+  type CropType,
+} from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import {
@@ -13,7 +20,8 @@ const BASE = '/api/v1/crops'
 
 /**
  * `GET /crops/` filters supported by `backend/crops/services.py`
- * (`get_filtered_crops`): `search` (matches `code`, `variety` and `note`),
+ * (`get_filtered_crops`): `search` (matches `code`, `name`, `variety`,
+ * `location` and `note`),
  * `type`, `status`, `planting_date_min/max`, `area_min/max` and `ordering`.
  * The page only exposes `search`/`type`/`status` today, so only those are
  * sent; add the rest here if the UI ever grows those controls.
@@ -26,8 +34,8 @@ export interface CropListFilters {
 
 /**
  * Applies the list filters to rows already in hand, the same way
- * `get_filtered_crops` does on the server: `search` matches code, variety and
- * note (case-insensitive), `type` and `status` match exactly.
+ * `get_filtered_crops` does on the server: `search` matches code, name,
+ * variety, location and note (case-insensitive), `type` and `status` match exactly.
  */
 export function filterCropsLocally(crops: Crop[], filters: CropListFilters = {}): Crop[] {
   const search = filters.search?.trim().toLowerCase()
@@ -35,7 +43,7 @@ export function filterCropsLocally(crops: Crop[], filters: CropListFilters = {})
     if (filters.type && filters.type !== 'all' && c.type !== filters.type) return false
     if (filters.status && filters.status !== 'all' && c.status !== filters.status) return false
     if (search) {
-      const haystack = `${c.code} ${c.variety} ${c.note}`.toLowerCase()
+      const haystack = `${c.code} ${c.name} ${c.variety} ${c.location} ${c.note}`.toLowerCase()
       if (!haystack.includes(search)) return false
     }
     return true
@@ -49,16 +57,21 @@ export function filterCropsLocally(crops: Crop[], filters: CropListFilters = {})
  * on its way back.
  */
 export function cropFromRow(row: Record<string, unknown>): Crop {
+  const rawType = String(row.type ?? 'otro')
+  // A row cached before the categories still carries `platano`, `cafe`...
+  const legacy = LEGACY_CROP_TYPES[rawType]
   return {
     id: String(row.id),
     code: String(row.code ?? ''),
-    type: (row.type ?? 'otro') as Crop['type'],
+    type: legacy ? legacy.type : isCropType(rawType) ? rawType : 'otro',
+    name: String(row.name ?? '') || (legacy?.name ?? ''),
     variety: String(row.variety ?? ''),
     area_hectares: row.area_hectares == null ? '0' : String(row.area_hectares),
     planting_date: String(row.planting_date ?? ''),
     planting_cost: row.planting_cost == null ? null : String(row.planting_cost),
     maintenance_cost: row.maintenance_cost == null ? null : String(row.maintenance_cost),
     status: (row.status ?? 'activo') as Crop['status'],
+    location: String(row.location ?? ''),
     facility: (row.facility as string | null | undefined) ?? null,
     note: String(row.note ?? ''),
     // A crop saved offline has no server `created_at` yet: it sorts by when it was saved.
@@ -85,10 +98,12 @@ export function cropToPayload(draft: CropDraft): Record<string, unknown> {
     ...costs,
     code: draft.code,
     type: draft.type,
+    name: draft.name,
     variety: draft.variety,
     area_hectares: draft.area_hectares,
     planting_date: draft.planting_date,
     status: draft.status,
+    location: draft.location,
     facility: draft.facility,
     note: draft.note,
   }

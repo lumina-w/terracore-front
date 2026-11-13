@@ -98,13 +98,15 @@ describe('readImportFile', () => {
       'Siembra',
       'CostoSiembra',
       'CostoMantenimiento',
+      'Ubicación',
+      'Nombre',
     ]
     const res = await readImportFile(
       file(
         buildXlsx([
           header,
-          ['CUL-001', 'Maíz', 'Amarillo', 2.5, { date: 45000 }, 0, 0],
-          ['CUL-002', 'Maíz', 'Blanco', 'abc', { date: 45000 }, 0, 0],
+          ['CER-001', 'Maíz', 'Amarillo', 2.5, { date: 45000 }, 0, 0, 'Lote 1', 'Maíz'],
+          ['CER-002', 'Maíz', 'Blanco', 'abc', { date: 45000 }, 0, 0, 'Lote 1', 'Maíz'],
         ]),
         'cultivos.xlsx',
       ),
@@ -113,7 +115,7 @@ describe('readImportFile', () => {
     if (!res.ok) return
     const fromXlsx = parseCropsCsv(res.text)
     const fromCsv = parseCropsCsv(
-      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento\nCUL-001,Maíz,Amarillo,2.5,2023-03-15,0,0\nCUL-002,Maíz,Blanco,abc,2023-03-15,0,0',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Ubicación,Nombre\nCER-001,Maíz,Amarillo,2.5,2023-03-15,0,0,Lote 1,Maíz\nCER-002,Maíz,Blanco,abc,2023-03-15,0,0,Lote 1,Maíz',
     )
     expect(fromXlsx).toEqual(fromCsv)
     expect(fromXlsx.rows.map((r) => r.ok)).toEqual([true, false])

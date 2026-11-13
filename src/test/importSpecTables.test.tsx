@@ -18,11 +18,8 @@ import { TOOL_OPTIONAL_COLS, toolImportSpecs } from '@/features/herramientas/imp
 import { VAC_OPTIONAL_COLS, vacImportSpecs } from '@/features/salud-animal/importSpecs'
 import { prodImportSpecs } from '@/features/produccion/importSpecs'
 import { isRequiredImportColumn } from '@/features/produccion/produccionCsv'
-import {
-  CROP_CSV_SPECS,
-  CSV_REQUIRED_HEADERS,
-  parseCropsCsv,
-} from '@/features/cultivos/cultivosCsv'
+import { CSV_REQUIRED_HEADERS, parseCropsCsv } from '@/features/cultivos/cultivosCsv'
+import { CROP_CSV_SPECS } from '@/features/cultivos/importSpecs'
 
 const VAC_SPECS = vacImportSpecs(['Aftosa'])
 
@@ -83,8 +80,21 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
 describe('the required set comes from the parser', () => {
   it('Cultivos: a blank required column is a row error, a blank optional one is not', () => {
     const header =
-      'ID,Tipo,Variedad,Siembra,Hectareas,Estado,Sede,Notas,CostoSiembra,CostoMantenimiento'
-    const good = ['PLA-001', 'platano', 'Hartón', '2026-01-15', '2', 'Activo', '', '', '0', '0']
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Estado,Ubicación,Sede,Notas'
+    const good = [
+      'FRU-001',
+      'Plátano',
+      'Frutales',
+      'Hartón',
+      '2026-01-15',
+      '2',
+      '0',
+      '0',
+      'Activo',
+      'Lote 3',
+      '',
+      '',
+    ]
     expect(CROP_CSV_SPECS.filter((s) => s.required).map((s) => s.col)).toEqual([
       ...CSV_REQUIRED_HEADERS,
     ])

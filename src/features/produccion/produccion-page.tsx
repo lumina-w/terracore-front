@@ -45,7 +45,7 @@ import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Crop } from '@/features/cultivos/types'
-import { CROP_TYPE_LABEL } from '@/features/cultivos/types'
+import { cropDisplayName } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
@@ -1528,7 +1528,7 @@ function LoteForm({
   const cropOptions = [
     { label: 'Sin cultivo', value: '' },
     ...crops.map((c) => ({
-      label: `${c.code} · ${CROP_TYPE_LABEL[c.type] ?? c.type}${c.variety ? ` ${c.variety}` : ''}`,
+      label: `${c.code} · ${cropDisplayName(c)}${c.variety ? ` ${c.variety}` : ''}`,
       value: c.id,
     })),
     // The crop stored on the batch may be out of this view (another facility).
@@ -3252,7 +3252,7 @@ function ProduccionContent() {
           resolveFacility={facilityName}
           resolveCrop={(id) => {
             const c = crops.find((x) => x.id === id)
-            return c ? `${c.code} · ${CROP_TYPE_LABEL[c.type] ?? c.type}` : null
+            return c ? `${c.code} · ${cropDisplayName(c)}` : null
           }}
           onEdit={
             canWrite

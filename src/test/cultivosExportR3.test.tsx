@@ -72,7 +72,9 @@ function crop(overrides: Partial<Crop> = {}): Crop {
   return {
     id: 'c1',
     code: 'PLA-001',
-    type: 'platano',
+    type: 'frutales',
+    name: 'Plátano',
+    location: 'Lote 1',
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',

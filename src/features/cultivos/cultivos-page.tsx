@@ -31,7 +31,8 @@ import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Pagination } from '@/components/shared/Pagination'
 import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
-import { Avatar } from '@/components/ui/avatar'
+import { CropTypeIcon } from '@/components/ui/crop-type-icon'
+import { ComboInput } from '@/components/molecules/combo-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
@@ -63,21 +64,18 @@ import {
   viewCrops,
 } from './cropView'
 import { importCrops } from './cultivosService'
-import {
-  CSV_HEADERS,
-  cropCsvTemplate,
-  cropImportSpecs,
-  cropsToCsv,
-  parseCropsCsv,
-} from './cultivosCsv'
+import { CSV_HEADERS, cropCsvTemplate, cropsToCsv, parseCropsCsv } from './cultivosCsv'
+import { cropImportSpecs } from './importSpecs'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
   CROP_STATUS_TONE,
   CROP_TYPES,
+  CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
   CROP_TYPE_PREFIX,
+  cropDisplayName,
   fmtHa,
   type Crop,
   type CropDraft,
@@ -106,20 +104,20 @@ function fmtDate(iso: string) {
   return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
-const cropName = (c: Pick<Crop, 'type' | 'variety'>) =>
-  `${CROP_TYPE_LABEL[c.type]}${c.variety ? ` · ${c.variety}` : ''}`
-
-const cropInitials = (c: Pick<Crop, 'type'>) => CROP_TYPE_LABEL[c.type].slice(0, 2).toUpperCase()
+const cropName = (c: Pick<Crop, 'type' | 'name' | 'variety'>) =>
+  `${cropDisplayName(c)}${c.variety ? ` · ${c.variety}` : ''}`
 
 const toDraft = (c: Crop): CropDraft => ({
   code: c.code,
   type: c.type,
+  name: c.name,
   variety: c.variety,
   area_hectares: c.area_hectares,
   planting_date: c.planting_date,
   planting_cost: c.planting_cost,
   maintenance_cost: c.maintenance_cost,
   status: c.status,
+  location: c.location,
   facility: c.facility,
   note: c.note,
 })
@@ -130,13 +128,16 @@ const statusFromLabel = (label: string): CropStatus =>
 // ── CropForm ───────────────────────────────────────────────────────────────
 type FormDraft = {
   code: string
-  type: CropType
+  /** Empty until the user picks one: the ID prefix depends on it. */
+  type: CropType | ''
+  name: string
   variety: string
   area_hectares: string
   planting_date: string
   planting_cost: string
   maintenance_cost: string
   status: CropStatus
+  location: string
   note: string
   facility: string
 }
@@ -146,6 +147,8 @@ interface CropFormProps {
   sub: string
   initial?: Crop
   existingCrops?: Pick<Crop, 'code'>[]
+  /** Locations already in use, offered as suggestions. */
+  locations?: string[]
   facilities?: Pick<Facility, 'id' | 'name'>[]
   onCancel: () => void
   onSave: (draft: CropDraft) => Promise<void>
@@ -156,6 +159,7 @@ function CropForm({
   sub,
   initial,
   existingCrops = [],
+  locations = [],
   facilities = [],
   onCancel,
   onSave,
@@ -170,14 +174,16 @@ function CropForm({
           facility: initial.facility ?? '',
         }
       : {
-          code: nextCropCode(CROP_TYPE_PREFIX.platano, existingCrops),
-          type: 'platano',
+          code: '',
+          type: '',
+          name: '',
           variety: '',
           area_hectares: '',
           planting_date: '',
           planting_cost: '',
           maintenance_cost: '',
           status: 'activo',
+          location: '',
           note: '',
           facility: facilityState.defaultId,
         },
@@ -198,6 +204,8 @@ function CropForm({
   const requiredFilled = !!(
     d.code.trim() &&
     d.type &&
+    !isMissing(d.name, initialRef.current.name, !!initial) &&
+    !isMissing(d.location, initialRef.current.location, !!initial) &&
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
     d.status &&
@@ -209,18 +217,20 @@ function CropForm({
   const valid = requiredFilled && (initial ? isDirty : true)
 
   const submit = async () => {
-    if (!valid || busy) return
+    if (!valid || busy || !d.type) return
     setBusy(true)
     try {
       await onSave({
         code: d.code.trim(),
         type: d.type,
+        name: d.name.trim(),
         variety: d.variety.trim(),
         area_hectares: d.area_hectares.replace(/\.$/, ''),
         planting_date: d.planting_date,
         planting_cost: d.planting_cost.replace(/\.$/, ''),
         maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
         status: d.status,
+        location: d.location.trim(),
         facility: d.facility || null,
         note: d.note,
       })
@@ -247,8 +257,36 @@ function CropForm({
           id="crop-code"
           className={cn('font-mono', INPUT_MOBILE)}
           iconLeft={<Icon name="hash" size={16} />}
+          placeholder="Se asigna al elegir el tipo"
           value={d.code}
           readOnly
+        />
+      </FormField>
+      <FormField id="crop-name" label="Nombre" required>
+        <Input
+          id="crop-name"
+          className={INPUT_MOBILE}
+          placeholder="Ej. Plátano"
+          maxLength={100}
+          value={d.name}
+          onChange={(e) => set('name', e.target.value)}
+        />
+      </FormField>
+      <FormField
+        id="crop-type"
+        label="Tipo"
+        required
+        hint={d.type ? `Ej.: ${CROP_TYPE_EXAMPLES[d.type]}` : undefined}
+      >
+        <CustomSelect
+          id="crop-type"
+          value={d.type ? CROP_TYPE_LABEL[d.type] : ''}
+          options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
+          onChange={(v) => {
+            const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
+            if (t) setType(t)
+          }}
+          placeholder="Seleccionar tipo…"
         />
       </FormField>
       <FormField id="crop-variety" label="Variedad" required>
@@ -261,16 +299,12 @@ function CropForm({
           onChange={(e) => set('variety', e.target.value)}
         />
       </FormField>
-      <FormField id="crop-type" label="Tipo" required>
-        <CustomSelect
-          id="crop-type"
-          value={CROP_TYPE_LABEL[d.type]}
-          options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
-          onChange={(v) => {
-            const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
-            if (t) setType(t)
-          }}
-          placeholder="Seleccionar tipo…"
+      <FormField id="crop-date" label="Fecha de siembra" required>
+        <DatePickerInput
+          id="crop-date"
+          value={d.planting_date}
+          onChange={(v) => set('planting_date', v)}
+          max={TODAY}
         />
       </FormField>
       <FormField id="crop-area" label="Hectáreas" required>
@@ -281,14 +315,6 @@ function CropForm({
           suffix="ha"
           value={d.area_hectares}
           onValueChange={(v) => set('area_hectares', v)}
-        />
-      </FormField>
-      <FormField id="crop-date" label="Fecha de siembra" required>
-        <DatePickerInput
-          id="crop-date"
-          value={d.planting_date}
-          onChange={(v) => set('planting_date', v)}
-          max={TODAY}
         />
       </FormField>
       <FormField id="crop-planting-cost" label="Costo de siembra (COP)" required>
@@ -311,6 +337,23 @@ function CropForm({
           onValueChange={(v) => set('maintenance_cost', v)}
         />
       </FormField>
+      <FormField id="crop-status" label="Estado" required>
+        <CustomSelect
+          id="crop-status"
+          value={CROP_STATUS_LABEL[d.status]}
+          options={STATUS_OPTIONS}
+          onChange={(v) => set('status', statusFromLabel(v))}
+        />
+      </FormField>
+      <FormField id="crop-location" label="Ubicación" required>
+        <ComboInput
+          id="crop-location"
+          value={d.location}
+          options={locations}
+          onChange={(v) => set('location', v.slice(0, 100))}
+          placeholder="Seleccionar o escribir ubicación…"
+        />
+      </FormField>
       {facilityState.shown && (
         <FacilityField
           id="crop-sede"
@@ -321,14 +364,6 @@ function CropForm({
           onChange={(v) => set('facility', v)}
         />
       )}
-      <FormField id="crop-status" label="Estado" required>
-        <CustomSelect
-          id="crop-status"
-          value={CROP_STATUS_LABEL[d.status]}
-          options={STATUS_OPTIONS}
-          onChange={(v) => set('status', statusFromLabel(v))}
-        />
-      </FormField>
       <NotesField
         id="crop-nota"
         maxLength={NOTE_MAX}
@@ -366,7 +401,12 @@ function CropCard({
         onClick={onDetail}
         className="w-full flex items-center gap-3 p-3 text-left cursor-pointer hover:bg-background transition-colors duration-[120ms]"
       >
-        <Avatar initials={cropInitials(r)} size={40} className="size-11 rounded-xl" />
+        <CropTypeIcon
+          type={r.type}
+          label={CROP_TYPE_LABEL[r.type]}
+          size={40}
+          className="size-11 rounded-xl"
+        />
         <span className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{cropName(r)}</span>
@@ -380,6 +420,7 @@ function CropCard({
           </span>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{CROP_TYPE_LABEL[r.type]}</span>
+            {r.location && <span>{r.location}</span>}
             {facilityName && (
               <span className="inline-flex items-center gap-1">
                 <Icon name="map-pin" size={12} />
@@ -468,6 +509,13 @@ function CultivosContent() {
     [facilities],
   )
   const facilityName = (id: string | null) => (id ? (facilityNameById.get(id) ?? null) : null)
+  const locations = useMemo(
+    () =>
+      [...new Set(crops.map((c) => c.location).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [crops],
+  )
 
   const data = useMemo(
     () => viewCrops(crops, { query, filters: colFilters, sortKey, sortDir }),
@@ -526,6 +574,8 @@ function CultivosContent() {
       if (col === 'type') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
       else if (col === 'status') parts.push(`Estado: ${(val as string[]).join(', ')}`)
       else if (col === 'code') parts.push(`ID: "${val as string}"`)
+      else if (col === 'name') parts.push(`Nombre: "${val as string}"`)
+      else if (col === 'location') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
       else if (col === 'variety') parts.push(`Variedad: "${val as string}"`)
       else if (col === 'area') {
         const rf = val as RangeFilter
@@ -708,6 +758,34 @@ function CultivosContent() {
       setSortDir('asc')
     } else onSort(key)
   }
+  // ID, Nombre, Tipo, Variedad, Siembra, Área, Estado, Ubicación, Sede, Notas.
+  const tableCols = 10 + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)
+  const emptyState = (
+    <EmptyState
+      icon={
+        <Icon
+          name={crops.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
+          size={36}
+          className="text-muted-foreground/40"
+        />
+      }
+      className="text-center"
+    >
+      {crops.length === 0 && !hasActiveFilter ? (
+        <>
+          <span className="text-base font-semibold text-foreground">Sin cultivos registrados</span>
+          <span>Agrega tu primer cultivo o impórtalos desde una plantilla.</span>
+        </>
+      ) : (
+        <>
+          <span className="text-base font-semibold text-foreground">Sin resultados</span>
+          {filterSummary.length > 0 && (
+            <span className="text-xs max-w-sm leading-relaxed">{filterSummary.join(' · ')}</span>
+          )}
+        </>
+      )}
+    </EmptyState>
+  )
   const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
 
   return (
@@ -726,7 +804,7 @@ function CultivosContent() {
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:p-4 lg:border-b lg:border-border">
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             <SearchField
-              placeholder="Buscar ID, variedad o tipo…"
+              placeholder="Buscar ID, nombre, variedad o ubicación…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
@@ -802,38 +880,8 @@ function CultivosContent() {
           onSort={cycleSort}
         />
 
-        {data.length === 0 && (
-          <EmptyState
-            icon={
-              <Icon
-                name={crops.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
-                size={36}
-                className="text-muted-foreground/40"
-              />
-            }
-            className="text-center"
-          >
-            {crops.length === 0 && !hasActiveFilter ? (
-              <>
-                <span className="text-base font-semibold text-foreground">
-                  Sin cultivos registrados
-                </span>
-                <span>Agrega tu primer cultivo o impórtalos desde una plantilla.</span>
-              </>
-            ) : (
-              <>
-                <span className="text-base font-semibold text-foreground">Sin resultados</span>
-                {filterSummary.length > 0 && (
-                  <span className="text-xs max-w-sm leading-relaxed">
-                    {filterSummary.join(' · ')}
-                  </span>
-                )}
-              </>
-            )}
-          </EmptyState>
-        )}
-
         {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
+        {data.length === 0 && <div className="lg:hidden">{emptyState}</div>}
         {data.length > 0 && (
           <div className="lg:hidden flex flex-col gap-2">
             {displayData.map((r) => (
@@ -856,170 +904,189 @@ function CultivosContent() {
           </div>
         )}
 
-        {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-        {data.length > 0 && (
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
+        {/* ── Desktop table (lg+): the headers and their filters stay with no rows ── */}
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead className="sticky top-0 z-[35]">
+              <tr>
+                {canDelete && (
+                  <th className="bg-background border-b border-border px-4 py-2.5 w-11">
+                    <input
+                      ref={headerCheckRef}
+                      type="checkbox"
+                      aria-label="Seleccionar todos"
+                      className="size-[18px] cursor-pointer accent-primary align-middle"
+                      checked={allSelectedOnPage}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
+                )}
+                <ThSortable
+                  col="code"
+                  label="ID"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters['code'] ?? null}
+                />
+                <ThSortable
+                  col="name"
+                  label="Nombre"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters['name'] ?? null}
+                />
+                <ThSortable
+                  col="type"
+                  label="Tipo"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={TYPE_OPTIONS}
+                  filterValue={colFilters['type'] ?? null}
+                />
+                <ThSortable
+                  col="variety"
+                  label="Variedad"
+                  {...thProps}
+                  filterKind="text"
+                  filterValue={colFilters['variety'] ?? null}
+                />
+                <ThSortable
+                  col="planting_date"
+                  label="Siembra"
+                  {...thProps}
+                  filterKind="daterange"
+                  maxDate={TODAY}
+                  filterValue={colFilters['planting_date'] ?? null}
+                />
+                <ThSortable
+                  col="area"
+                  label="Área"
+                  {...thProps}
+                  filterKind="range"
+                  rangeDecimals={2}
+                  filterValue={colFilters['area'] ?? null}
+                  numeric
+                />
+                <ThSortable
+                  col="status"
+                  label="Estado"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={STATUS_OPTIONS}
+                  filterValue={colFilters['status'] ?? null}
+                />
+                <ThSortable
+                  col="location"
+                  label="Ubicación"
+                  {...thProps}
+                  filterKind="multi"
+                  filterOpts={locations}
+                  filterValue={colFilters['location'] ?? null}
+                />
+                <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
+                <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
+                {hasActions && (
+                  <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>Acciones</th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {data.length === 0 && (
                 <tr>
-                  {canDelete && (
-                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
-                      <input
-                        ref={headerCheckRef}
-                        type="checkbox"
-                        aria-label="Seleccionar todos"
-                        className="size-[18px] cursor-pointer accent-primary align-middle"
-                        checked={allSelectedOnPage}
-                        onChange={toggleSelectAll}
-                      />
-                    </th>
+                  <td colSpan={tableCols}>{emptyState}</td>
+                </tr>
+              )}
+              {displayData.map((r) => (
+                <tr
+                  key={r.id}
+                  {...lockedRowProps(rowLock(r))}
+                  className={cn(
+                    'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                    selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
+                    rowLock(r) && LOCKED_ROW_CLASS,
                   )}
-                  <ThSortable
-                    col="code"
-                    label="ID"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['code'] ?? null}
-                  />
-                  <ThSortable
-                    col="type"
-                    label="Tipo"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={TYPE_OPTIONS}
-                    filterValue={colFilters['type'] ?? null}
-                  />
-                  <ThSortable
-                    col="variety"
-                    label="Variedad"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['variety'] ?? null}
-                  />
-                  <ThSortable
-                    col="planting_date"
-                    label="Siembra"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['planting_date'] ?? null}
-                  />
-                  <ThSortable
-                    col="area"
-                    label="Área"
-                    {...thProps}
-                    filterKind="range"
-                    rangeDecimals={2}
-                    filterValue={colFilters['area'] ?? null}
-                    numeric
-                  />
-                  <ThSortable
-                    col="status"
-                    label="Estado"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={STATUS_OPTIONS}
-                    filterValue={colFilters['status'] ?? null}
-                  />
-                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
-                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
+                >
+                  {canDelete && (
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar ${r.code}`}
+                        className="size-[18px] cursor-pointer accent-primary align-middle"
+                        checked={selectedIds.has(r.id)}
+                        onChange={() => toggleSelect(r.id)}
+                      />
+                    </td>
+                  )}
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                    {r.code}
+                    <DirtyIndicator isDirty={r._dirty} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      <CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />
+                      <button
+                        type="button"
+                        onClick={() => setModal({ kind: 'detail', row: r })}
+                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                      >
+                        {cropDisplayName(r)}
+                      </button>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{CROP_TYPE_LABEL[r.type]}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
+                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                    {fmtDate(r.planting_date)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
+                    {fmtHa(Number(r.area_hectares))} ha
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">{r.location || '-'}</td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {facilityName(r.facility) ?? '-'}
+                  </td>
+                  <td className="px-4 py-3 max-w-[200px]">
+                    <ExpandableNote
+                      note={r.note || null}
+                      onEdit={() => guard(() => openNoteEditor(r))}
+                      canWrite={canWrite}
+                    />
+                  </td>
                   {hasActions && (
-                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
-                      Acciones
-                    </th>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {canWrite && (
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Editar ${r.code}`}
+                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                        >
+                          <Icon name="pencil" size={16} />
+                        </IconButton>
+                      )}
+                      {canDelete && (
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Eliminar ${r.code}`}
+                          title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                          className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                        >
+                          <Icon name="trash-2" size={16} />
+                        </IconButton>
+                      )}
+                    </td>
                   )}
                 </tr>
-              </thead>
-              <tbody>
-                {displayData.map((r) => (
-                  <tr
-                    key={r.id}
-                    {...lockedRowProps(rowLock(r))}
-                    className={cn(
-                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                      selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
-                      rowLock(r) && LOCKED_ROW_CLASS,
-                    )}
-                  >
-                    {canDelete && (
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Seleccionar ${r.code}`}
-                          className="size-[18px] cursor-pointer accent-primary align-middle"
-                          checked={selectedIds.has(r.id)}
-                          onChange={() => toggleSelect(r.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      {r.code}
-                      <DirtyIndicator isDirty={r._dirty} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <Avatar initials={cropInitials(r)} />
-                        <button
-                          type="button"
-                          onClick={() => setModal({ kind: 'detail', row: r })}
-                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                        >
-                          {CROP_TYPE_LABEL[r.type]}
-                        </button>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.planting_date)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
-                      {fmtHa(Number(r.area_hectares))} ha
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {facilityName(r.facility) ?? '-'}
-                    </td>
-                    <td className="px-4 py-3 max-w-[200px]">
-                      <ExpandableNote
-                        note={r.note || null}
-                        onEdit={() => guard(() => openNoteEditor(r))}
-                        canWrite={canWrite}
-                      />
-                    </td>
-                    {hasActions && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Editar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={16} />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Eliminar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={16} />
-                          </IconButton>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {/* Footer */}
         {total > 0 && (
@@ -1086,6 +1153,7 @@ function CultivosContent() {
               existingCrops={
                 modal.kind === 'new' ? takenCropCodes.map((code) => ({ code })) : undefined
               }
+              locations={locations}
               facilities={facilities}
               onCancel={() => setModal(null)}
               onSave={async (draft) => {

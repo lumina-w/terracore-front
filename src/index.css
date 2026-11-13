@@ -93,6 +93,34 @@
   --color-animal-otro: #e9f4f3;
   --color-animal-otro-foreground: #2f6a63;
 
+  /* ── Crop categories: the chip next to a crop's name (soft fill, deep icon) ── */
+  --color-crop-cereales: #fdf6d8;
+  --color-crop-cereales-foreground: #7d6000;
+  --color-crop-leguminosas: #f6ebe6;
+  --color-crop-leguminosas-foreground: #83402a;
+  --color-crop-hortalizas: #e8f5e4;
+  --color-crop-hortalizas-foreground: #2f6b1f;
+  --color-crop-frutales: #fdeaea;
+  --color-crop-frutales-foreground: #a3333d;
+  --color-crop-raices: #fdeee3;
+  --color-crop-raices-foreground: #9a4a12;
+  --color-crop-oleaginosas: #f1f3df;
+  --color-crop-oleaginosas-foreground: #5d6417;
+  --color-crop-bebidas: #f1e9e3;
+  --color-crop-bebidas-foreground: #6b3f24;
+  --color-crop-azucareros: #fbe9f3;
+  --color-crop-azucareros-foreground: #a03673;
+  --color-crop-forrajeros: #e6f4ec;
+  --color-crop-forrajeros-foreground: #1f6a45;
+  --color-crop-fibra: #ebeff6;
+  --color-crop-fibra-foreground: #3f5578;
+  --color-crop-aromaticas: #e6f3f1;
+  --color-crop-aromaticas-foreground: #256a62;
+  --color-crop-ornamentales: #f3ebf8;
+  --color-crop-ornamentales-foreground: #7342a0;
+  --color-crop-otro: #e9f4f3;
+  --color-crop-otro-foreground: #2f6a63;
+
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
