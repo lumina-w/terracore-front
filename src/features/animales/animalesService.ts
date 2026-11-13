@@ -112,8 +112,15 @@ export interface ExitInput {
  * update). A death also marks the animal fallecido, so the list reflects it at
  * once and offline.
  */
-export function exitPayload(e: ExitInput): Record<string, unknown> {
+export function exitPayload(e: ExitInput, currentHealth?: string): Record<string, unknown> {
+  // A death keeps the health it had, so reverting it gives that back (the
+  // server keeps its own copy; this one is for the row on this device).
+  const before =
+    e.reason === 'muerte' && currentHealth && currentHealth !== 'fallecido'
+      ? { health_before_exit: currentHealth }
+      : {}
   return {
+    ...before,
     exit_reason: e.reason,
     sale_value: e.reason === 'venta' ? e.saleValue : 0,
     exited_at: e.exitedAt,
@@ -122,9 +129,20 @@ export function exitPayload(e: ExitInput): Record<string, unknown> {
   }
 }
 
-/** `exit_reason: null` reverts the exit and clears the three fields. */
-export function revertExitPayload(): Record<string, unknown> {
-  return { exit_reason: null, sale_value: null, exited_at: null, exit_note: '' }
+/**
+ * `exit_reason: null` reverts the exit and clears its fields; a death also gets
+ * back the health the animal had before it.
+ */
+export function revertExitPayload(row?: Record<string, unknown>): Record<string, unknown> {
+  const before = row?.health_status === 'fallecido' ? row?.health_before_exit : undefined
+  return {
+    exit_reason: null,
+    sale_value: null,
+    exited_at: null,
+    exit_note: '',
+    health_before_exit: '',
+    ...(typeof before === 'string' && before ? { health_status: before } : {}),
+  }
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {

@@ -211,12 +211,17 @@ export function AnimalDetailModal({
                   <> · Vendido por {fmtCOP(animal.sale_value)}</>
                 )}
               </span>
-              {animal.exit_reason === 'muerte' && (
-                <span className="text-destructive-900">
-                  Inversión perdida: {fmtCOP(loss.total)} (compra {fmtCOP(loss.purchase)} · sanidad{' '}
-                  {fmtCOP(loss.health)})
-                </span>
-              )}
+              <span
+                className={
+                  (animal.sale_value ?? 0) - loss.total > 0
+                    ? 'text-success-foreground'
+                    : 'text-destructive-900'
+                }
+              >
+                {(animal.sale_value ?? 0) - loss.total > 0 ? 'Ganancia' : 'Pérdida'}:{' '}
+                {fmtCOP(Math.abs((animal.sale_value ?? 0) - loss.total))} (venta{' '}
+                {fmtCOP(animal.sale_value ?? 0)} menos inversión {fmtCOP(loss.total)})
+              </span>
               {animal.exit_reason === 'otro' && animal.exit_note && (
                 <span className="whitespace-pre-wrap text-foreground">{animal.exit_note}</span>
               )}

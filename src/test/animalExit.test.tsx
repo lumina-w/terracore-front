@@ -95,7 +95,21 @@ describe('exit payloads', () => {
       sale_value: null,
       exited_at: null,
       exit_note: '',
+      health_before_exit: '',
     })
+  })
+
+  it('a death keeps the health it had, and reverting it gives that health back', () => {
+    expect(
+      exitPayload({ reason: 'muerte', saleValue: 0, exitedAt: '2026-09-05' }, 'enfermo'),
+    ).toMatchObject({ health_status: 'fallecido', health_before_exit: 'enfermo' })
+    expect(
+      exitPayload({ reason: 'venta', saleValue: 1, exitedAt: '2026-09-05' }, 'enfermo'),
+    ).not.toHaveProperty('health_before_exit')
+    expect(
+      revertExitPayload({ health_status: 'fallecido', health_before_exit: 'enfermo' }),
+    ).toMatchObject({ health_status: 'enfermo', health_before_exit: '' })
+    expect(revertExitPayload({ health_status: 'sano' })).not.toHaveProperty('health_status')
   })
 
   it('reads and sends the acquisition date, and leaves it out when empty', () => {

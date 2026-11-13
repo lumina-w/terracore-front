@@ -15,6 +15,7 @@ export type BackendAnimal = {
   sale_value?: string | null
   exited_at?: string | null
   exit_note?: string
+  health_before_exit?: string
   created_at?: string
   note?: string | null
 }

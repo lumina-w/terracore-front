@@ -234,10 +234,16 @@ export function useAnimales() {
   }
 
   /** Dar de baja: reason, sale value and date go together. Never a delete. */
-  const registerExit = (uuid: string, exit: ExitInput) => patch(uuid, exitPayload(exit))
+  const registerExit = async (uuid: string, exit: ExitInput) => {
+    const row = await db.animals.get(uuid)
+    await patch(uuid, exitPayload(exit, row?.health_status as string | undefined))
+  }
 
   /** Revertir baja: clears the three exit fields. */
-  const revertExit = (uuid: string) => patch(uuid, revertExitPayload())
+  const revertExit = async (uuid: string) => {
+    const row = await db.animals.get(uuid)
+    await patch(uuid, revertExitPayload(row as Record<string, unknown> | undefined))
+  }
 
   const remove = async (uuid: string) => {
     await offlineMutation({

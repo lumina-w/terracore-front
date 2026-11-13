@@ -210,6 +210,9 @@ describe('Edit animal form', () => {
     expect(submit).toBeDisabled()
     await user.type(note, 'Se donó a la vereda')
     expect(submit).toBeEnabled()
+    // Any reason shows the result: no sale, so the 2.500.000 purchase is lost.
+    expect(screen.getByText('Pérdida')).toBeInTheDocument()
+    expect(screen.getAllByText(/\$2\.500\.000/).length).toBeGreaterThan(0)
   })
 
   it('offers Revertir baja for an animal that already left', async () => {

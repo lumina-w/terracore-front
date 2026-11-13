@@ -2190,16 +2190,28 @@ function ImportCSVModal({
 // ── ExitAnimalModal ────────────────────────────────────────────────────────
 const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
 
-/** What dies with the animal: its purchase price plus its health costs. */
-function DeathLoss({ animal }: { animal: Animal }) {
-  const loss = useLostInvestment(animal._uuid, animal.purchase_price)
+/**
+ * The result of an exit, whatever the reason: the sale value (0 unless it is a
+ * sale) minus what was put into the animal (purchase price plus health costs).
+ */
+function ExitResult({ animal, saleValue }: { animal: Animal; saleValue: number }) {
+  const { purchase, health, total } = useLostInvestment(animal._uuid, animal.purchase_price)
+  const result = saleValue - total
+  const gain = result > 0
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-destructive-100 px-3.5 py-3 text-sm text-destructive-900">
-      <span className="text-xs">Inversión perdida</span>
-      <span className="text-lg font-bold tabular-nums">{fmtCOP(loss.total)}</span>
+    <div
+      className={cn(
+        'flex flex-col gap-1 rounded-xl px-3.5 py-3 text-sm',
+        gain ? 'bg-success-100 text-success-foreground' : 'bg-destructive-100 text-destructive-900',
+      )}
+    >
       <span className="text-xs">
-        Compra {fmtCOP(loss.purchase)} · Sanidad {fmtCOP(loss.health)}. Ya están en los gastos de su
-        mes; se marcará como fallecido.
+        {gain ? 'Ganancia' : result === 0 ? 'Sin ganancia ni pérdida' : 'Pérdida'}
+      </span>
+      <span className="text-lg font-bold tabular-nums">{fmtCOP(Math.abs(result))}</span>
+      <span className="text-xs">
+        Venta {fmtCOP(saleValue)} menos inversión {fmtCOP(total)} (compra {fmtCOP(purchase)} ·
+        sanidad {fmtCOP(health)}).
       </span>
     </div>
   )
@@ -2319,7 +2331,6 @@ function ExitAnimalModal({
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
         </div>
-        {reason === 'muerte' && <DeathLoss animal={animal} />}
         {reason === 'otro' && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="exit-note" required className="mb-0">
@@ -2339,6 +2350,7 @@ function ExitAnimalModal({
             </span>
           </div>
         )}
+        <ExitResult animal={animal} saleValue={reason === 'venta' ? Number(saleValue) || 0 : 0} />
       </FormGrid>
     </ModalShell>
   )
