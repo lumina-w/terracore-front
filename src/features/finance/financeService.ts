@@ -94,14 +94,15 @@ export function statementFromBackend(b: BackendStatement): Statement {
 }
 
 /**
- * Never takes a facility. The endpoint answers 400 when `?facility=` is sent:
- * the persisted history is written company-wide, and the backend points at
- * `/finance/summary/?facility=` for the per-facility figures instead.
+ * The saved history: the consolidated one, or the one of a facility with
+ * `?facility=` (two lists the server never mixes). The screen loads it through
+ * `loadStatements` (`localFinance.ts`), which also covers offline and a backend
+ * from before the history existed per facility.
  */
-export async function getStatements(): Promise<Statement[]> {
+export async function getStatements(facilityId: string | null = null): Promise<Statement[]> {
   let raw: BackendStatement[]
   try {
-    raw = await fetchAllPages<BackendStatement>(`${BASE}/statements/`)
+    raw = await fetchAllPages<BackendStatement>(withFacility(`${BASE}/statements/`, facilityId))
   } catch (e) {
     // `fetchAllPages` reports a failed page as an Error whose message is the status.
     const status = e instanceof Error && /^\d{3}$/.test(e.message) ? Number(e.message) : null

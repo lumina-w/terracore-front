@@ -10,11 +10,12 @@ export interface FinanceTab {
   /** Lowest plan level the backend serves this tab to. */
   minLevel: FinancePlanLevel
   /**
-   * Whether the endpoint behind the tab honours `?facility=`. Two do not:
-   * `statements/` answers 400 because the persisted history is written
-   * company-wide, and `suppliers/` ignores the param on purpose, since a
-   * supplier is contracted company-wide and bought from at any facility. The
-   * facility of a purchase lives on the purchase, not on the supplier.
+   * Whether the endpoint behind the tab honours `?facility=`. One does not:
+   * `suppliers/` ignores the param on purpose, since a supplier is contracted
+   * company-wide and bought from at any facility. The facility of a purchase
+   * lives on the purchase, not on the supplier. `statements/` does since the
+   * history is also saved per facility; against a backend from before that, the
+   * tab falls back to the consolidated history and says so (`StatementsTab`).
    */
   facilityScoped: boolean
 }
@@ -38,7 +39,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     label: 'Histórico',
     icon: 'history',
     minLevel: 'semilla',
-    facilityScoped: false,
+    facilityScoped: true,
   },
   {
     key: 'rentabilidad',

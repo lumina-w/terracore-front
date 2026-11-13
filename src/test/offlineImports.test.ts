@@ -203,6 +203,35 @@ describe('CSV imports without a connection', () => {
     expect(entry.payload).not.toHaveProperty('animal_code')
   })
 
+  it('salud: an imported history never takes its dose out of the stock of today', async () => {
+    goOffline()
+    await fake.animals.put({ id: 'uuid-1', code: 'BOV-001' })
+    await fake.supplies.put({
+      id: 'vac-1',
+      name: 'Aftosa',
+      category: 'vacuna',
+      quantity: '10.000',
+      deleted_at: null,
+    })
+
+    await importVacunas([
+      {
+        animal_code: 'BOV-001',
+        vaccine_name: 'Aftosa',
+        applied_at: '2025-03-14',
+        expires_at: '2026-03-14',
+        dose: '2',
+        unit: 'ml',
+      },
+    ])
+
+    // The row enters `/sync/` as a creation: this tells the server to leave the
+    // dose alone, as the online import does, and nothing is shown discounted.
+    const [entry] = await queued('vaccine_records')
+    expect(entry.payload).toMatchObject({ skip_dose_discount: true })
+    expect(await fake.local_effects.count()).toBe(0)
+  })
+
   it('salud: an animal that is not on this device fails the whole file with the row error, like the server', async () => {
     goOffline()
     await fake.animals.put({ id: 'uuid-1', code: 'BOV-001' })

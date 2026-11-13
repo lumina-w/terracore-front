@@ -1,6 +1,6 @@
 import { db } from './db'
 import { claimLocalData, ownerFromToken } from './localData'
-import { fetchSyncPages, SYNC_MODELS, type SyncModel } from './sync'
+import { FACILITY_SCOPE, scopeOfWalk, SYNC_MODELS, walkSyncPages, type SyncModel } from './sync'
 import { getStoredToken, type fetchWithAuth as FetchWithAuth } from '@/services/auth'
 
 type FetchFn = typeof FetchWithAuth
@@ -39,7 +39,7 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
       SyncModel,
       Record<string, unknown>[]
     >
-    const serverTimestamp = await fetchSyncPages(fetch, null, async (page, models) => {
+    const walk = await walkSyncPages(fetch, null, async (page, models) => {
       for (const model of models) {
         for (const record of page[model] ?? []) {
           if (!record.deleted_at) rows[model].push(attachSyncFields(record))
@@ -55,8 +55,14 @@ export async function seedLocalDB(fetch: FetchFn): Promise<SeedResult | SeedErro
       }
       await db.sync_meta.put({
         id: 'global',
-        last_sync: serverTimestamp ?? now,
+        last_sync: walk.serverTimestamp ?? now,
       })
+      // The facility scope these rows were cut by, when the server states it:
+      // the first sync then knows it and does not have to pull everything again.
+      const scope = scopeOfWalk(walk)
+      if (scope !== undefined) {
+        await db.sync_meta.put({ id: FACILITY_SCOPE, last_sync: null, scope })
+      }
     })
 
     const counts = Object.fromEntries(

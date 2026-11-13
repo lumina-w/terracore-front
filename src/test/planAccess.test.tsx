@@ -54,6 +54,8 @@ describe('PlanRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: false })
 
@@ -98,6 +100,8 @@ describe('PlanRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, finance: false })
 
@@ -146,6 +150,8 @@ describe('PlanRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     vi.mocked(useModuleAccess).mockReturnValue({ ...ALL_ACCESS, tools: true })
 
@@ -175,6 +181,8 @@ describe('PlanRoute', () => {
       authReady: true,
       mustChangePassword: false,
       clearMustChangePassword: vi.fn(),
+      termsRequired: false,
+      clearTermsRequired: vi.fn(),
     })
     vi.mocked(useModuleAccess).mockReturnValue(ALL_ACCESS)
 

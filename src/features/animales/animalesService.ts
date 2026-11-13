@@ -7,6 +7,7 @@ import {
 } from '@/lib/offlineImport'
 import { offlineMutation } from '@/lib/offlineMutation'
 import type { BackendAnimal, Animal, ExitReason } from './types'
+import { parseDecimalInput } from '@/features/produccion/numbers'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { db } from '@/lib/db'
@@ -234,16 +235,29 @@ export async function patchAnimalNote(uuid: string, note: string): Promise<Anima
  * cell, or text that isn't a number), which the caller reports as required.
  * A literal 0 is a valid price and must stay 0, not fall back to null: `||`
  * would turn it into null because `0` is falsy.
+ *
+ * Read with `parseDecimalInput`, like the weight and like the money columns of
+ * the other imports: stripping every character that is not a digit or a point
+ * turned `2500000,50` into 250000050.
  */
 export function parsePrecioAdqCSV(raw: string): number | null {
-  if (raw === '') return null
-  const cleaned = raw.replace(/[^\d.-]/g, '')
-  // Text with no digits at all (e.g. "abc") strips down to '', and
-  // `Number('')` is 0, not NaN: without this check it would misreport as a
-  // valid price of 0 instead of "not a number".
-  if (cleaned === '') return null
-  const n = Number(cleaned)
-  return Number.isNaN(n) ? null : n
+  return parseDecimalInput(raw)
+}
+
+/**
+ * Parses the "Peso" column of the import (kg, two decimals on the server and in
+ * the form). `null` is a cell that is empty or cannot be read as one number,
+ * which the caller reports as a row error. It used to strip every character
+ * that is not a digit or a point, so `445,5` was imported as 4455.
+ *
+ * `parseDecimalInput` is the two-decimal sibling of `parseQuantityText`, the one
+ * the Herramientas, Producción and Cultivos imports already read their figures
+ * with: `445,5` and `445.5` work, and `1.500` or `1,500` are refused, since
+ * three digits after one separator are thousands to one reader and decimals to
+ * another.
+ */
+export function parsePesoCSV(raw: string): number | null {
+  return parseDecimalInput(raw)
 }
 
 /**

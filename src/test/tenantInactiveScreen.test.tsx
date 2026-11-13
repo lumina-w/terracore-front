@@ -37,6 +37,8 @@ function setAuth(token: string | null) {
     authReady: true,
     mustChangePassword: false,
     clearMustChangePassword: vi.fn(),
+    termsRequired: false,
+    clearTermsRequired: vi.fn(),
   })
 }
 

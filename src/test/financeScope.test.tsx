@@ -81,16 +81,16 @@ afterEach(() => {
 })
 
 describe('which finance tabs the backend can scope', () => {
-  it('scopes the summary, lote costs, purchases and losses', () => {
+  it('scopes the summary, the history, lote costs, purchases and losses', () => {
     const scoped = FINANCE_TABS.filter((t) => t.facilityScoped).map((t) => t.key)
-    expect(scoped).toEqual(['resumen', 'rentabilidad', 'compras', 'perdidas'])
+    expect(scoped).toEqual(['resumen', 'historico', 'rentabilidad', 'compras', 'perdidas'])
   })
 
-  it('leaves statements and suppliers unscoped', () => {
-    // statements/ answers 400 when the param is sent. suppliers/ ignores it on
-    // purpose: a supplier is contracted company-wide, and the facility of a
-    // purchase lives on the purchase.
-    expect(isFacilityScoped('historico')).toBe(false)
+  it('leaves only suppliers unscoped', () => {
+    // suppliers/ ignores the param on purpose: a supplier is contracted
+    // company-wide, and the facility of a purchase lives on the purchase.
+    // statements/ takes it since the history is also saved per facility.
+    expect(isFacilityScoped('historico')).toBe(true)
     expect(isFacilityScoped('proveedores')).toBe(false)
   })
 })
@@ -124,11 +124,19 @@ describe('useLoteCosts', () => {
 })
 
 describe('useFinanceStatements', () => {
-  it('never sends the facility, since the endpoint answers 400 for it', async () => {
-    localStorage.setItem(STORAGE_KEY, NORTH.id)
+  it('asks for the consolidated history when no facility is active', async () => {
     renderHook(() => useFinanceStatements(), { wrapper })
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
     expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe('/api/v1/finance/statements/')
+  })
+
+  it('appends the active facility, since the history is also saved per facility', async () => {
+    localStorage.setItem(STORAGE_KEY, NORTH.id)
+    renderHook(() => useFinanceStatements(), { wrapper })
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe(
+      '/api/v1/finance/statements/?facility=f-north',
+    )
   })
 })
 

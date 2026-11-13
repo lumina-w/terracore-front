@@ -33,14 +33,15 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import {
   fromBackend,
   importVacunas,
+  doseDecreasedOf,
+  isNextDoseBeforeApplied,
+  NEXT_DOSE_BEFORE_APPLIED_MSG,
   supplyDecreasedOf,
   toBackendUpdate,
-  vaccineDoseDiscount,
 } from '@/features/salud-animal/saludService'
 import { fmtDateTime } from '@/features/salud-animal/dates'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
-import type { Insumo } from '@/features/insumos/types'
 import type { Animal } from '@/features/animales/types'
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -107,30 +108,147 @@ describe('registering a vaccination', () => {
     expect(supplyDecreasedOf(outcome.success ? outcome.data : null)).toEqual(supplyDecreased)
   })
 
-  it('only discounts the vaccine supply by dose on its own, never supply_used', () => {
-    const insumos = [
-      { _uuid: 'med-1', nombre: 'Ivermectina', categoria: 'Medicamento', cantidad: 10 },
-      { _uuid: 'vac-1', nombre: 'Aftosa', categoria: 'Vacuna', cantidad: 10 },
-    ] as unknown as Insumo[]
+  /** Every request that writes: the vaccine POST must be the only one. */
+  function writes() {
+    return vi
+      .mocked(fetchWithAuth)
+      .mock.calls.filter(([, init]) => init?.method && init.method !== 'GET')
+      .map(([url]) => String(url))
+  }
 
-    expect(vaccineDoseDiscount(RECORD, insumos)).toEqual({ uuid: 'vac-1', cantidad: 2 })
-    expect(vaccineDoseDiscount({ ...RECORD, vacuna: 'Otra' }, insumos)).toBeNull()
+  const NO_SUPPLY = { supply_used: null, quantity_used: null }
+
+  it('sends no stock request for the dose: the server discounts it with the record', async () => {
+    const doseDecreased = {
+      supply_id: 'vac-1',
+      supply_name: 'Aftosa',
+      discounted: true,
+      quantity_decreased: 2,
+      remaining: 8,
+      unit: 'ml',
+    }
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, {
+        ...BACKEND_RECORD,
+        ...NO_SUPPLY,
+        dose_supply: 'vac-1',
+        dose_quantity_used: '2.000',
+        dose_decreased: doseDecreased,
+      }),
+    )
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create({ ...RECORD, _uuid: '', ...NO_SUPPLY })
+
+    expect(writes()).toEqual(['/api/v1/health/vaccines/'])
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))
+    expect(urls.some((url) => /decrease-stock|adjust-stock/.test(url))).toBe(false)
+    expect(outcome.doseShortage).toBeNull()
+    expect(doseDecreasedOf(outcome.success ? outcome.data : null)).toMatchObject(doseDecreased)
   })
 
-  it('never picks a Medicamento, the only category supply_used can name', () => {
-    // The backend already discounts supply_used by quantity_used. If the dose
-    // discount could land on the same insumo, it would be taken twice.
-    const insumos = [
-      { _uuid: 'med-1', nombre: 'Aftosa', categoria: 'Medicamento', cantidad: 10 },
-    ] as unknown as Insumo[]
+  it('hands back the dose the server did not discount for lack of stock', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, {
+        ...BACKEND_RECORD,
+        ...NO_SUPPLY,
+        dose_supply: null,
+        dose_quantity_used: null,
+        dose_decreased: {
+          supply_id: 'vac-1',
+          supply_name: 'Aftosa',
+          discounted: false,
+          reason: 'insufficient_stock',
+          available: 1.5,
+          requested: 2,
+          unit: 'ml',
+        },
+      }),
+    )
+    const { result } = renderHook(() => useSaludAnimal())
 
-    expect(vaccineDoseDiscount(RECORD, insumos)).toBeNull()
+    const outcome = await result.current.create({ ...RECORD, _uuid: '', ...NO_SUPPLY })
+
+    // The record is saved all the same, and nothing is discounted from here.
+    expect(outcome.success).toBe(true)
+    expect(writes()).toEqual(['/api/v1/health/vaccines/'])
+    expect(outcome.doseShortage).toEqual({
+      supply_id: 'vac-1',
+      supply_name: 'Aftosa',
+      available: 1.5,
+      requested: 2,
+      unit: 'ml',
+    })
+  })
+
+  it('does not warn when the matching supply is the record own supply_used', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, {
+        ...BACKEND_RECORD,
+        dose_decreased: {
+          supply_id: 'med-1',
+          supply_name: 'Aftosa',
+          discounted: false,
+          reason: 'same_supply',
+        },
+      }),
+    )
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create({ ...RECORD, _uuid: '' })
+
+    expect(outcome.doseShortage).toBeNull()
+  })
+
+  it('works against a backend that says nothing about the dose', async () => {
+    // No `dose_decreased`: that server discounted nothing for the dose, and this
+    // client does not do it in its place.
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      jsonResponse(201, { ...BACKEND_RECORD, ...NO_SUPPLY }),
+    )
+    const { result } = renderHook(() => useSaludAnimal())
+
+    const outcome = await result.current.create({ ...RECORD, _uuid: '', ...NO_SUPPLY })
+
+    expect(outcome.success).toBe(true)
+    expect(outcome.doseShortage).toBeNull()
+    expect(doseDecreasedOf(outcome.success ? outcome.data : null)).toBeNull()
+    expect(writes()).toEqual(['/api/v1/health/vaccines/'])
+    // Nothing moved, so there is no stock to pull either.
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))
+    expect(urls.some((url) => /stock|\/sync\//.test(url))).toBe(false)
   })
 
   it('reads no supply_decreased from a response without one', () => {
     expect(supplyDecreasedOf(BACKEND_RECORD)).toBeNull()
     expect(supplyDecreasedOf(null)).toBeNull()
     expect(supplyDecreasedOf(undefined)).toBeNull()
+  })
+})
+
+describe('the next dose and the applied dose', () => {
+  it('refuses a next dose before the day of the application', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-09')).toBe(true)
+    expect(isNextDoseBeforeApplied('2026-03-10T08:30:00-05:00', '2026-03-09')).toBe(true)
+  })
+
+  it('accepts the same day and any later one', () => {
+    expect(isNextDoseBeforeApplied('2026-03-10', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10T23:30:00', '2026-03-10')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '2027-03-10')).toBe(false)
+  })
+
+  it('leaves an empty or unreadable date to the rules that own it', () => {
+    expect(isNextDoseBeforeApplied('', '2026-03-09')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '')).toBe(false)
+    expect(isNextDoseBeforeApplied('2026-03-10', '—')).toBe(false)
+    expect(isNextDoseBeforeApplied('10/03/2026', '2026-03-09')).toBe(false)
+  })
+
+  it('says it with the words of the backend', () => {
+    expect(NEXT_DOSE_BEFORE_APPLIED_MSG).toBe(
+      'La fecha de la próxima dosis no puede ser anterior a la fecha de aplicación.',
+    )
   })
 })
 

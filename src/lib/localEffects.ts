@@ -9,13 +9,14 @@ import { roundQty } from '@/lib/quantity'
  * for its whole life: creating it consumes them (`_consume_batch_supplies`),
  * editing it takes or gives back the difference per supply
  * (`_settle_batch_supplies`) and deleting it gives everything back
- * (`_return_batch_supplies`). A vaccine record discounts its `supply_used`
- * (`_discount_vaccine_stock`) and deleting one gives it back
+ * (`_return_batch_supplies`). A vaccine record discounts its `supply_used` by
+ * `quantity_used` and, for the applied dose, the `Vacuna` supply named like the
+ * vaccine (`_discount_vaccine_stock`); deleting one gives both back
  * (`_return_vaccine_stock`). Offline, the user must see that at once in
  * Insumos, the Panel and the forms, so each of those writes a provisional
  * effect here, tied to the id of the record that causes it. The stock is the
  * server's to move: nothing here, and no screen, adjusts a supply by hand for
- * a batch.
+ * a batch or for a vaccination.
  *
  * The effect is an OVERLAY, never written into the supply row:
  *
@@ -108,6 +109,106 @@ export async function vaccineDiscount(
   // discount one it does not have.
   if (!supply || supply.deleted_at) return []
   return normalize([{ supply_id: supplyUsed, delta: sign * num(quantityUsed) }])
+}
+
+/** Why a dose was left undiscounted: the supply that matched and what it lacked. */
+export type DoseShortage = {
+  supply_id: string
+  supply_name: string
+  available: number
+  requested: number
+  unit: string
+}
+
+type DoseRecord = {
+  vaccine_name?: unknown
+  dose?: unknown
+  animal?: unknown
+  supply_used?: unknown
+  /** Set on rows of an offline import: the server leaves their dose alone. */
+  skip_dose_discount?: unknown
+}
+
+/**
+ * The supply the server takes the applied dose from: the mirror of
+ * `match_dose_supply` (`backend/health/services.py`) over Dexie. A live supply
+ * of category `vacuna` whose name is exactly the vaccine's. With several, the
+ * one in the animal's facility wins, then the lowest `code`, then the lowest
+ * id. This device only holds the supplies the user may see, which is the
+ * server's own cut for a user restricted to some facilities.
+ */
+export async function matchDoseSupply(
+  vaccineName: unknown,
+  animalId: unknown,
+): Promise<Row | undefined> {
+  if (typeof vaccineName !== 'string' || !vaccineName) return undefined
+  const candidates = (await db.supplies
+    .filter((r) => !r.deleted_at && r.category === 'vacuna' && r.name === vaccineName)
+    .toArray()) as Row[]
+  if (candidates.length === 0) return undefined
+  const animal = typeof animalId === 'string' && animalId ? await db.animals.get(animalId) : null
+  const facility = (animal as Row | null | undefined)?.facility ?? null
+  const rank = (row: Row): [number, string, string] => [
+    (row.facility ?? null) === facility ? 0 : 1,
+    String(row.code ?? ''),
+    String(row.id),
+  ]
+  return [...candidates].sort((a, b) => {
+    const [fa, ca, ia] = rank(a)
+    const [fb, cb, ib] = rank(b)
+    if (fa !== fb) return fa - fb
+    if (ca !== cb) return ca < cb ? -1 : 1
+    return ia < ib ? -1 : ia > ib ? 1 : 0
+  })[0]
+}
+
+/**
+ * What the server discounts for the applied dose when it creates a vaccine
+ * record (`discount_vaccine_dose`), by the same rules: nothing without a dose
+ * or a matching supply, nothing when that supply is the record's own
+ * `supply_used` (never the same supply twice), and nothing when the stock this
+ * device shows does not cover the dose. That last case never blocks the
+ * record: `short` says what was missing so the screen can warn. Call it before
+ * the record's own effect is written, so it is not counted against itself.
+ */
+export async function vaccineDoseDiscount(
+  record: DoseRecord,
+): Promise<{ lines: EffectLine[]; short: DoseShortage | null }> {
+  const none = { lines: [], short: null }
+  const dose = num(record.dose)
+  if (!(dose > 0) || record.skip_dose_discount === true) return none
+  const supply = await matchDoseSupply(record.vaccine_name, record.animal)
+  if (!supply) return none
+  const supplyId = String(supply.id)
+  if (supplyId === record.supply_used) return none
+  const available = (await shownQuantity(supplyId)) ?? 0
+  if (available < dose) {
+    return {
+      lines: [],
+      short: {
+        supply_id: supplyId,
+        supply_name: String(supply.name ?? ''),
+        available,
+        requested: dose,
+        unit: String(supply.unit ?? ''),
+      },
+    }
+  }
+  return { lines: normalize([{ supply_id: supplyId, delta: -dose }]), short: null }
+}
+
+/**
+ * What the server gives back when it deletes a vaccine record: `quantity_used`
+ * to `supply_used` and `dose_quantity_used` to `dose_supply`, the two discounts
+ * the record itself says it made. A record from before the dose was the
+ * server's carries no `dose_supply` and gets nothing back for it.
+ */
+export async function vaccineReturn(row: Row | undefined): Promise<EffectLine[]> {
+  if (!row) return []
+  return normalize([
+    ...(await vaccineDiscount(row.supply_used, row.quantity_used, 1)),
+    ...(await vaccineDiscount(row.dose_supply, row.dose_quantity_used, 1)),
+  ])
 }
 
 /** Saves the effect of a record (replacing its previous one), or removes it when it moves nothing. */

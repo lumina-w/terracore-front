@@ -88,6 +88,23 @@ export async function readCached(url: string): Promise<Response | null> {
   }
 }
 
+/**
+ * Saved answers that describe the session and not a record of a facility. A
+ * cold start with no connection needs them to know the user and the plan.
+ */
+const SESSION_READS = ['/api/v1/auth/users/me/', '/api/v1/billing/status/']
+
+/**
+ * Forgets every saved answer that may hold records of a facility, for when the
+ * facilities this user may see changed (`pullFromServer` in `lib/sync.ts`): a
+ * list, a summary or a history saved under the old scope would keep showing
+ * offline what the server no longer lets them read. Everything goes except the
+ * session reads; the screens ask again and `warmApiCache` saves the lists anew.
+ */
+export async function dropFacilityScopedReads(): Promise<void> {
+  await db.api_cache.filter((row) => !SESSION_READS.includes(row.key.split('?')[0])).delete()
+}
+
 // ---------------------------------------------------------------------------
 // "Showing saved data" flag, read by the layout.
 // ---------------------------------------------------------------------------

@@ -86,7 +86,7 @@ export function animalImportSpecs(
       type: 'number' as const,
       desc: 'Peso en kilogramos',
       ex: '445.50',
-      note: 'Solo números — punto para decimales, sin unidades ni texto',
+      note: 'Solo números, con máximo 2 decimales (445,5 o 445.5), sin unidades ni texto',
     },
     {
       col: 'Salud',

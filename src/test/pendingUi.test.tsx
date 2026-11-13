@@ -257,6 +257,26 @@ describe('warming the saved answers', () => {
     expect(get.mock.calls.length + pages.mock.calls.length).toBe(asked * 2)
   })
 
+  it('asks for the payment history only when the user is an administrator', async () => {
+    // The backend answers 403 on `billing/payments/` to any other role.
+    const PAYMENTS = '/api/v1/billing/payments/?page=1'
+    const get = vi.fn(async (_url: string) => new Response('{}'))
+    const pages = vi.fn(async (_url: string) => [])
+    const asked = () => get.mock.calls.map((c) => c[0])
+
+    resetWarmCache()
+    await warmApiCache(get, pages as never, 1)
+    expect(asked()).not.toContain(PAYMENTS)
+
+    resetWarmCache()
+    await warmApiCache(get, pages as never, 1, { isAdmin: false })
+    expect(asked()).not.toContain(PAYMENTS)
+
+    resetWarmCache()
+    await warmApiCache(get, pages as never, 1, { isAdmin: true })
+    expect(asked()).toContain(PAYMENTS)
+  })
+
   it('never fails because an endpoint is closed to the role', async () => {
     resetWarmCache()
     const get = vi.fn(async (_url: string): Promise<Response> => {

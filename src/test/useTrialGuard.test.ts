@@ -68,6 +68,76 @@ describe('useTrialGuard', () => {
   })
 })
 
+describe('useTrialGuard: a subscription that stopped being paid or was cancelled', () => {
+  // A plan took over from the trial: the backend clears `trial_ends_at` then, so
+  // the trial fields are off and only the billing state changes.
+  const PAID: TenantStatus = {
+    ...BASE,
+    plan: 'profesional',
+    is_trial: false,
+    trial_expired: false,
+    days_remaining: null,
+    active: true,
+    has_payment_method: true,
+  }
+
+  it('past_due is read-only, not blocked: its own modal sends to the card', () => {
+    // While past_due was also part of isBlocked every screen opened the plan
+    // modal first and "Acceso de solo lectura" could never show.
+    vi.mocked(useTenantStatus).mockReturnValue({ ...PAID, billing_status: 'past_due' })
+    const { result } = renderHook(() => useTrialGuard())
+    expect(result.current.isReadOnly).toBe(true)
+    expect(result.current.isBlocked).toBe(false)
+  })
+
+  it('cancelled is blocked, not read-only', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...PAID, billing_status: 'cancelled' })
+    const { result } = renderHook(() => useTrialGuard())
+    expect(result.current.isBlocked).toBe(true)
+    expect(result.current.isReadOnly).toBe(false)
+  })
+
+  it('both keep the export: the backend leaves that flow open for them', () => {
+    for (const billing_status of ['past_due', 'cancelled']) {
+      vi.mocked(useTenantStatus).mockReturnValue({ ...PAID, billing_status })
+      expect(renderHook(() => useTrialGuard()).result.current.isExportBlocked).toBe(false)
+    }
+  })
+
+  it('a trial that ended loses the export too: it never had a subscription', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, trial_expired: true, active: true })
+    expect(renderHook(() => useTrialGuard()).result.current.isExportBlocked).toBe(true)
+
+    vi.mocked(useTenantStatus).mockReturnValue({ ...BASE, trial_expired: true, active: false })
+    expect(renderHook(() => useTrialGuard()).result.current.isExportBlocked).toBe(true)
+  })
+
+  it('an account in good standing is neither blocked nor read-only, and exports', () => {
+    vi.mocked(useTenantStatus).mockReturnValue({ ...PAID, billing_status: 'active' })
+    const { result } = renderHook(() => useTrialGuard())
+    expect(result.current).toMatchObject({
+      isBlocked: false,
+      isReadOnly: false,
+      isExportBlocked: false,
+    })
+  })
+
+  it('never answers blocked and read-only at once: each one opens its own modal', () => {
+    const states: TenantStatus[] = [
+      { ...PAID, billing_status: 'past_due' },
+      { ...PAID, billing_status: 'cancelled' },
+      { ...PAID, billing_status: 'past_due', active: false },
+      { ...BASE, trial_expired: true, active: true },
+      { ...BASE, trial_expired: true, active: false },
+    ]
+    for (const status of states) {
+      vi.mocked(useTenantStatus).mockReturnValue(status)
+      const { isBlocked, isReadOnly } = renderHook(() => useTrialGuard()).result.current
+      expect(isBlocked && isReadOnly).toBe(false)
+    }
+  })
+})
+
 describe('useTrialGuard needsCard', () => {
   const RUNNING = { ...BASE, active: true, trial_ends_at: '2026-10-14T15:00:00Z' }
 
