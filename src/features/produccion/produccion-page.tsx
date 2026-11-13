@@ -50,6 +50,8 @@ import {
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
@@ -58,6 +60,7 @@ import {
   createdBatchMessage,
   updateErrorMessage,
 } from '@/features/produccion/produccionStock'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
 import type { Insumo } from '@/features/insumos/types'
@@ -85,8 +88,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Chip } from '@/components/ui/chip'
 import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/molecules/page-header'
-import { ModuleActions } from '@/components/molecules/module-actions'
-import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { Notice } from '@/components/molecules/notice'
@@ -180,8 +181,6 @@ const MONTH_NAMES_ES = [
   'Diciembre',
 ]
 const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
-const ALL_PRODUCTOS = 'Todos los productos'
-const ALL_RESPONSABLES = 'Todos los responsables'
 const PRODUCTOS_BASE = [
   'Leche',
   'Huevos',
@@ -2733,47 +2732,6 @@ function ProduccionContent() {
   if (loading) return <PageSkeleton label="Cargando producción…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
-  const onExportClick = async () => {
-                    if (isBlocked) {
-                      setBlockModal(true)
-                      return
-                    }
-                    if (isReadOnly) {
-                      setPastDueModal(true)
-                      return
-                    }
-                    if (!canExport) {
-                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
-                      return
-                    }
-                    const doExport = async () => {
-                      setExportBusy(true)
-                      try {
-                        downloadFile(
-                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                          rowsToCSV(filtered, userNameOf),
-                        )
-                        showToast(`Exportadas ${filtered.length} filas a CSV`)
-                        logCsvActivity('exportacion', 'produccion', filtered.length)
-                      } finally {
-                        setExportBusy(false)
-                      }
-                    }
-                    // Same request/check/consume flow for every role, admin
-                    // included: skipping it for admins meant an admin's
-                    // export never touched the backend at all (audit 2.13
-                    // follow-up).
-                    setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('produccion')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
-                    }
-                    await doExport()
-                    if (id) consumeExportApproval(id)
-                  }
-
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
@@ -2782,20 +2740,7 @@ function ProduccionContent() {
       <PageHeader
         title="Producción"
         subtitle="Bitácora de lotes de producción de tu finca."
-        actions={
-          <ModuleActions
-            onClearFilters={clearAll}
-            hasActiveFilter={hasFilter}
-            onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={filtered.length === 0 || exportBusy}
-            createLabel="Nuevo lote"
-            createIcon="trending-up"
-            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-          />
-        }
+        actions={<ScopeBadge />}
       />
 
       {/* KPI cards */}
@@ -3065,52 +3010,160 @@ function ProduccionContent() {
                   </span>
                 </Button>
               )}
+              {canImport && canImportCsv && (
+                <ImportButton
+                  className="flex-1 sm:flex-none justify-center"
+                  onClick={() => guard(() => setModal({ kind: 'import' }))}
+                />
+              )}
+              {canExportCsv && (
+                <ExportButton
+                  className="flex-1 sm:flex-none justify-center"
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
+                    if (isBlocked) {
+                      setBlockModal(true)
+                      return
+                    }
+                    if (isReadOnly) {
+                      setPastDueModal(true)
+                      return
+                    }
+                    if (!canExport) {
+                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+                      return
+                    }
+                    const doExport = async () => {
+                      setExportBusy(true)
+                      try {
+                        downloadFile(
+                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+                          rowsToCSV(filtered, userNameOf),
+                        )
+                        showToast(`Exportadas ${filtered.length} filas a CSV`)
+                        logCsvActivity('exportacion', 'produccion', filtered.length)
+                      } finally {
+                        setExportBusy(false)
+                      }
+                    }
+                    // Same request/check/consume flow for every role, admin
+                    // included: skipping it for admins meant an admin's
+                    // export never touched the backend at all (audit 2.13
+                    // follow-up).
+                    setExportBusy(true)
+                    const { approved, id } = await checkExportApproval('produccion')
+                    setExportBusy(false)
+                    if (!approved) {
+                      setShowExportReq(true)
+                      return
+                    }
+                    await doExport()
+                    if (id) consumeExportApproval(id)
+                  }}
+                />
+              )}
+              <Button
+                variant="outline"
+                size="md"
+                iconLeft={<Icon name="x" size={15} />}
+                className="flex-1 sm:flex-none justify-center"
+                disabled={!hasFilter}
+                onClick={clearAll}
+              >
+                <span className="hidden sm:inline">Limpiar filtros</span>
+              </Button>
+              {canWrite && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="trending-up" size={15} />}
+                  className="max-md:fixed max-md:bottom-[102px] max-md:right-4 max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:shadow-fab justify-center"
+                  onClick={() => guard(() => setModal({ kind: 'new' }))}
+                >
+                  Nuevo lote
+                </Button>
+              )}
             </div>
           </div>
 
           {/* Mobile filters (< lg) */}
-          <MobileListFilters
-            selects={[
-              {
-                id: 'produccion-filtro-producto',
-                label: 'Producto',
-                value: (colFilters.producto as string[] | undefined)?.[0] ?? ALL_PRODUCTOS,
-                allLabel: ALL_PRODUCTOS,
-                options: PRODUCTOS_BASE,
-                onChange: (v) => setColFilter('producto', v ? [v] : []),
-              },
-              ...(teamUsers.length > 0
-                ? [
-                    {
-                      id: 'produccion-filtro-responsable',
-                      label: 'Responsable',
-                      value: (colFilters.responsable as string | undefined) || ALL_RESPONSABLES,
-                      allLabel: ALL_RESPONSABLES,
-                      options: teamUsers.map((u) => u.nombre),
-                      onChange: (v: string | null) => setColFilter('responsable', v ?? ''),
-                    },
-                  ]
-                : []),
-            ]}
-            sorts={[
-              { key: 'cantidad', label: 'Cantidad', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
-              {
-                key: 'fecha',
-                label: 'Fecha',
-                icon: 'calendar',
-                asc: 'Ant. → Rec.',
-                desc: 'Rec. → Ant.',
-              },
-            ]}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={(key) => {
-              if (sortKey === key && sortDir === 'desc') {
-                setSortKey(null)
-                setSortDir('asc')
-              } else onSort(key)
-            }}
-          />
+          <div className="lg:hidden space-y-2">
+            <div className="flex gap-1.5 items-center overflow-x-auto -mx-4 px-4 pb-1">
+              <span className="text-xs text-primary font-bold mr-0.5 shrink-0">Producto:</span>
+              {PRODUCTOS_BASE.map((p) => {
+                const active = (colFilters.producto as string[] | undefined)?.includes(p) ?? false
+                return (
+                  <Chip
+                    key={p}
+                    active={active}
+                    onClick={() => {
+                      const cur = (colFilters.producto as string[]) ?? []
+                      setColFilter('producto', active ? cur.filter((x) => x !== p) : [...cur, p])
+                    }}
+                  >
+                    {p}
+                  </Chip>
+                )
+              })}
+            </div>
+            {teamUsers.length > 0 && (
+              <div className="flex gap-1.5 items-center overflow-x-auto -mx-4 px-4 pb-1">
+                <span className="text-xs text-primary font-bold mr-0.5 shrink-0">Responsable:</span>
+                {teamUsers.map((u) => {
+                  const active = (colFilters.responsable as string | undefined) === u.nombre
+                  return (
+                    <Chip
+                      key={u._uuid}
+                      active={active}
+                      onClick={() => setColFilter('responsable', active ? '' : u.nombre)}
+                    >
+                      {u.nombre}
+                    </Chip>
+                  )
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-primary font-bold mr-0.5">Cantidad:</span>
+                <Chip
+                  active={sortKey === 'cantidad'}
+                  onClick={() => {
+                    if (sortKey === 'cantidad' && sortDir === 'desc') {
+                      setSortKey(null)
+                      setSortDir('asc')
+                    } else onSort('cantidad')
+                  }}
+                >
+                  <Icon name="arrow-up-down" size={12} />
+                  {sortKey === 'cantidad'
+                    ? sortDir === 'asc'
+                      ? 'Menor → Mayor'
+                      : 'Mayor → Menor'
+                    : 'Sin orden'}
+                </Chip>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-primary font-bold mr-0.5">Fecha:</span>
+                <Chip
+                  active={sortKey === 'fecha'}
+                  onClick={() => {
+                    if (sortKey === 'fecha' && sortDir === 'desc') {
+                      setSortKey(null)
+                      setSortDir('asc')
+                    } else onSort('fecha')
+                  }}
+                >
+                  <Icon name="calendar" size={12} />
+                  {sortKey === 'fecha'
+                    ? sortDir === 'asc'
+                      ? 'Ant. → Rec.'
+                      : 'Rec. → Ant.'
+                    : 'Sin orden'}
+                </Chip>
+              </div>
+            </div>
+          </div>
 
           {/* Mobile card list */}
           <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
@@ -3118,6 +3171,11 @@ function ProduccionContent() {
               <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
                 <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
                 <p>No hay lotes que coincidan con los filtros actuales.</p>
+                {hasFilter && (
+                  <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                    Limpiar filtros
+                  </Button>
+                )}
               </div>
             )}
             {paginated.map((r) => (
@@ -3151,7 +3209,7 @@ function ProduccionContent() {
                         onClick={() => setSelectedBatch(r)}
                         className="cursor-pointer text-left hover:text-primary"
                       >
-                        {r.id || 'Sin ID aún'}
+                        {r.id || 'Sin código aún'}
                       </button>
                       <DirtyIndicator isDirty={r._dirty} />
                     </p>
@@ -3335,6 +3393,11 @@ function ProduccionContent() {
                             Sin resultados
                           </p>
                           <p>No hay lotes que coincidan con los filtros actuales.</p>
+                          {hasFilter && (
+                            <Button variant="ghost" size="sm" className="mt-3" onClick={clearAll}>
+                              Limpiar filtros
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -3371,7 +3434,7 @@ function ProduccionContent() {
                             onClick={() => setSelectedBatch(r)}
                             className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
                           >
-                            {r.id || 'Sin ID aún'}
+                            {r.id || 'Sin código aún'}
                           </button>
                           <DirtyIndicator isDirty={r._dirty} />
                         </span>

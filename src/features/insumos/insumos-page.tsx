@@ -31,8 +31,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
-import { ModuleActions } from '@/components/molecules/module-actions'
-import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { toneChip, type Tone } from '@/components/molecules/tones'
@@ -54,11 +52,14 @@ import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
 import { useInsumos } from '@/hooks/useInsumos'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
@@ -113,8 +114,6 @@ const CATEGORIAS = [
 ]
 const UNIDADES = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
 const STOCK_LEVELS: StockLevel[] = ['OK', 'Bajo', 'Crítico']
-const ALL_CATEGORIAS = 'Todas las categorías'
-const ALL_STOCK = 'Todos los niveles'
 const CSV_HEADERS = [
   'ID',
   'Nombre',
@@ -2443,7 +2442,67 @@ function InsumosContent() {
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
-  const onExportClick = async () => {
+  const emptyState = (
+    <EmptyState
+      icon={<Icon name={data.length === 0 ? 'package' : 'search-x'} size={22} />}
+      action={
+        data.length === 0 ? (
+          canWrite && (
+            <Button
+              variant="primary"
+              iconLeft={<Icon name="package" size={15} />}
+              onClick={() => guard(() => setModal({ kind: 'new' }))}
+            >
+              Nuevo insumo
+            </Button>
+          )
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconLeft={<Icon name="x" size={14} />}
+            onClick={clearAll}
+          >
+            Limpiar filtros
+          </Button>
+        )
+      }
+    >
+      <p className="text-base font-semibold text-foreground">
+        {data.length === 0 ? 'Sin insumos registrados' : 'Sin resultados'}
+      </p>
+      {data.length === 0 && <p>Agrega tu primer insumo para comenzar.</p>}
+    </EmptyState>
+  )
+
+  const searchBox = (
+    <Input
+      className="h-9 max-md:h-12 max-md:rounded-xl"
+      iconLeft={<Icon name="search" size={16} />}
+      placeholder="Buscar insumo, proveedor o categoría…"
+      value={query}
+      onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+    />
+  )
+
+  return (
+    <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
+      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+
+      <PageHeader
+        eyebrow={<ScopeBadge />}
+        title="Insumos"
+        subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
+        actions={
+          activeTab === 'inventario' ? (
+            <>
+              {canImport && canImportCsv && (
+                <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
+              )}
+              {canExportCsv && (
+                <ExportButton
+                  disabled={filtered.length === 0 || exportBusy}
+                  onClick={async () => {
                     if (isBlocked) {
                       setBlockModal(true)
                       return
@@ -2482,52 +2541,21 @@ function InsumosContent() {
                     }
                     await doExport()
                     if (id) consumeExportApproval(id)
-                  }
-
-  const emptyState = (
-    <EmptyState
-      icon={<Icon name={data.length === 0 ? 'package' : 'search-x'} size={22} />}
-    >
-      <p className="text-base font-semibold text-foreground">
-        {data.length === 0 ? 'Sin insumos registrados' : 'Sin resultados'}
-      </p>
-      {data.length === 0 && <p>Agrega tu primer insumo para comenzar.</p>}
-    </EmptyState>
-  )
-
-  const searchBox = (
-    <Input
-      className="h-9 max-md:h-12 max-md:rounded-xl"
-      iconLeft={<Icon name="search" size={16} />}
-      placeholder="Buscar insumo, proveedor o categoría…"
-      value={query}
-      onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
-    />
-  )
-
-  return (
-    <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
-
-      <PageHeader
-        title="Insumos"
-        subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
-        actions={
-          activeTab === 'inventario' ? (
-            <ModuleActions
-              onClearFilters={clearAll}
-              hasActiveFilter={hasActiveFilter}
-              onImport={
-                canImport && canImportCsv
-                  ? () => guard(() => setModal({ kind: 'import' }))
-                  : undefined
-              }
-              onExport={canExportCsv ? onExportClick : undefined}
-              exportDisabled={filtered.length === 0 || exportBusy}
-              createLabel="Nuevo insumo"
-              createIcon="package"
-              onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-            />
+                  }}
+                />
+              )}
+              {canWrite && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="package" size={15} />}
+                  className="max-md:hidden"
+                  onClick={() => guard(() => setModal({ kind: 'new' }))}
+                >
+                  Nuevo insumo
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -2570,6 +2598,16 @@ function InsumosContent() {
                     </span>
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft={<Icon name="x" size={14} />}
+                  disabled={!hasActiveFilter}
+                  onClick={clearAll}
+                >
+                  Limpiar filtros
+                </Button>
+
                 <div className="min-w-0 flex-1 md:w-[280px] md:flex-none">{searchBox}</div>
               </div>
             )}
@@ -2577,7 +2615,7 @@ function InsumosContent() {
           {activeTab === 'inventario' && (
             <>
               {/* ── Category chips ───────────────────────────────────────────── */}
-              <div className="hidden lg:flex flex-wrap gap-2">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
                 <Chip
                   active={!((colFilters.categoria as string[] | undefined)?.length ?? 0)}
                   className="max-md:h-9"
@@ -2605,44 +2643,70 @@ function InsumosContent() {
               </div>
 
               {/* ── Mobile filters (< lg) ─────────────────────────────────────── */}
-              <MobileListFilters
-                selects={[
-                  {
-                    id: 'insumos-filtro-categoria',
-                    label: 'Categoría',
-                    value: (colFilters.categoria as string[] | undefined)?.[0] ?? ALL_CATEGORIAS,
-                    allLabel: ALL_CATEGORIAS,
-                    options: CATEGORIAS,
-                    onChange: (v) => setColFilter('categoria', v ? [v] : null),
-                  },
-                  {
-                    id: 'insumos-filtro-stock',
-                    label: 'Stock',
-                    value: (colFilters._stock as string[] | undefined)?.[0] ?? ALL_STOCK,
-                    allLabel: ALL_STOCK,
-                    options: STOCK_LEVELS,
-                    onChange: (v) => setColFilter('_stock', v ? [v] : null),
-                  },
-                ]}
-                sorts={[
-                  { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
-                  {
-                    key: 'ultimaCompra',
-                    label: 'Fecha',
-                    icon: 'calendar',
-                    asc: 'Ant. → Rec.',
-                    desc: 'Rec. → Ant.',
-                  },
-                ]}
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onSort={(key) => {
-                  if (sortKey === key && sortDir === 'desc') {
-                    setSortKey(null)
-                    setSortDir('asc')
-                  } else onSort(key)
-                }}
-              />
+              <div className="flex flex-col gap-2 lg:hidden">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-xs font-semibold text-muted-foreground">Stock:</span>
+                  {STOCK_LEVELS.map((lv) => {
+                    const active =
+                      (colFilters._stock as string[] | undefined)?.includes(lv) ?? false
+                    return (
+                      <Chip
+                        key={lv}
+                        active={active}
+                        onClick={() => {
+                          const cur = (colFilters._stock as string[]) ?? []
+                          setColFilter(
+                            '_stock',
+                            active ? cur.filter((x) => x !== lv) : [...cur, lv],
+                          )
+                        }}
+                      >
+                        {lv}
+                      </Chip>
+                    )
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-0.5 text-xs font-semibold text-muted-foreground">
+                      Nombre:
+                    </span>
+                    <Chip
+                      active={sortKey === 'nombre'}
+                      onClick={() => {
+                        if (sortKey === 'nombre' && sortDir === 'desc') {
+                          setSortKey(null)
+                          setSortDir('asc')
+                        } else onSort('nombre')
+                      }}
+                    >
+                      <Icon name="arrow-up-down" size={12} />
+                      {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
+                    </Chip>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-0.5 text-xs font-semibold text-muted-foreground">
+                      Fecha:
+                    </span>
+                    <Chip
+                      active={sortKey === 'ultimaCompra'}
+                      onClick={() => {
+                        if (sortKey === 'ultimaCompra' && sortDir === 'desc') {
+                          setSortKey(null)
+                          setSortDir('asc')
+                        } else onSort('ultimaCompra')
+                      }}
+                    >
+                      <Icon name="calendar" size={12} />
+                      {sortKey === 'ultimaCompra'
+                        ? sortDir === 'asc'
+                          ? 'Ant. → Rec.'
+                          : 'Rec. → Ant.'
+                        : 'Sin orden'}
+                    </Chip>
+                  </div>
+                </div>
+              </div>
             </>
           )}
         </div>
@@ -3031,6 +3095,17 @@ function InsumosContent() {
         )}
       </div>
 
+      {canWrite && (
+        <Button
+          variant="primary"
+          size="fab"
+          iconLeft={<Icon name="package" size={20} />}
+          className="fixed bottom-[102px] right-4 z-20 md:hidden"
+          onClick={() => guard(() => setModal({ kind: 'new' }))}
+        >
+          Nuevo insumo
+        </Button>
+      )}
 
       {/* Detail modal */}
       {modal?.kind === 'detail' && (

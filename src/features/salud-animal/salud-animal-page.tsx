@@ -22,6 +22,10 @@ import {
   type NextDoseState,
 } from './doseStatus'
 import { colMinWidth } from '@/lib/tableWidths'
+import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
+import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
+import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { NumberInput } from '@/components/ui/number-input'
 import { createPortal } from 'react-dom'
@@ -59,7 +63,6 @@ import type {
 import { parseISO, fmtDateTime } from '@/features/salud-animal/dates'
 import type { SupplyDecreased } from '@/features/salud-animal/types'
 import type { Insumo } from '@/features/insumos/types'
-import { Checkbox } from '@/components/ui/checkbox'
 import { useRole } from '@/hooks/useRole'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -92,17 +95,6 @@ function getCurrentUserUuid(): string {
 type Resultado = 'exitoso' | 'reacción' | 'pendiente'
 type Tab = 'alertas' | 'historial' | 'por-animal'
 
-interface DateRangeFilter {
-  from: string
-  to: string
-}
-interface NumRangeFilter {
-  min: string
-  max: string
-}
-type ColFilterVal = string | string[] | DateRangeFilter | NumRangeFilter | null
-type FilterKind = 'text' | 'daterange' | 'multi' | 'numrange'
-
 type ModalState =
   | { kind: 'new'; animalId?: string }
   | { kind: 'edit'; row: VacunaRecord }
@@ -114,23 +106,6 @@ const _n = new Date()
 const _pad = (n: number) => String(n).padStart(2, '0')
 const TODAY_ISO = `${_n.getFullYear()}-${_pad(_n.getMonth() + 1)}-${_pad(_n.getDate())}`
 const TODAY = new Date(TODAY_ISO + 'T00:00:00')
-
-const VACUNAS = [
-  'Aftosa + Brucella',
-  'Antiparasitario',
-  'Antiparasitario ivermectina',
-  'Antibiótico Penicilina',
-  'Triple Bovina',
-  'Reproductiva',
-  'Oxitetraciclina',
-  'Encefalitis equina',
-  'Tétanos equino',
-  'Vitamina ADE',
-  'Parvovirus porcino',
-  'Desparasitación porcina',
-  'Mixta ovina',
-  'Cólera porcina',
-]
 
 /** Outcome of the applied dose. A legacy 'pendiente' record keeps showing it, but is not offered. */
 const RESULTADOS: Resultado[] = ['exitoso', 'reacción']
@@ -225,86 +200,6 @@ const NEXT_DOSE_TONE: Record<NextDoseState, 'success' | 'error' | 'warning' | 'n
 function NextDoseBadge({ r }: { r: VacunaRecord }) {
   const state = nextDoseState(r)
   return <Badge tone={NEXT_DOSE_TONE[state]}>{NEXT_DOSE_LABEL[state]}</Badge>
-}
-
-// ── KpiStrip ──────────────────────────────────────────────────────────────
-function HealthKpi({
-  icon,
-  value,
-  label,
-  tone,
-}: {
-  icon: string
-  value: number
-  label: string
-  tone: 'danger' | 'warning' | 'info' | 'success'
-}) {
-  const shell = {
-    danger: 'bg-destructive-100 border-destructive-300 text-destructive-900',
-    warning: 'bg-warning-100 border-warning-300 text-warning-foreground',
-    info: 'bg-white border-border text-foreground',
-    success: 'bg-white border-border text-foreground',
-  }[tone]
-  const chip = {
-    danger: 'bg-white text-destructive-900',
-    warning: 'bg-white text-warning-foreground',
-    info: 'bg-info-100 text-info-foreground',
-    success: 'bg-success-100 text-success-foreground',
-  }[tone]
-  const tinted = tone === 'danger' || tone === 'warning'
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-3.5 rounded-xl border px-5 py-[18px]',
-        'max-md:w-[132px] max-md:shrink-0 max-md:flex-col max-md:items-start max-md:gap-2 max-md:p-3',
-        shell,
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-[12px]',
-          'max-md:size-auto max-md:bg-transparent',
-          chip,
-        )}
-      >
-        <Icon name={icon} size={20} />
-      </span>
-      <span className="flex flex-col gap-0.5">
-        <span className="text-[26px] font-bold leading-none tabular-nums max-md:text-[22px]">
-          {value}
-        </span>
-        <span
-          className={cn('text-xs', tinted ? 'font-semibold' : 'font-medium text-muted-foreground')}
-        >
-          {label}
-        </span>
-      </span>
-    </div>
-  )
-}
-
-function KpiStrip({ historial }: { historial: VacunaRecord[] }) {
-  // From the next-dose date and its applied flag only, never from the result of
-  // the first dose. A next dose already applied is never overdue or upcoming.
-  const today = localToday()
-  const expired = historial.filter((r) => isNextDoseExpired(r, today)).length
-  const dueSoon = historial.filter((r) => isNextDoseDueWithin(r, 30, today))
-  const inFiveDays = historial.filter((r) => isNextDoseDueWithin(r, 5, today)).length
-  const monthPrefix = TODAY_ISO.slice(0, 7)
-  const appliedThisMonth = historial.filter((r) => r.aplicada.startsWith(monthPrefix)).length
-  return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0">
-      <HealthKpi icon="circle-alert" value={expired} label="Vacunas vencidas" tone="danger" />
-      <HealthKpi icon="clock" value={inFiveDays} label="Vencen en 5 días" tone="warning" />
-      <HealthKpi icon="calendar-days" value={dueSoon.length} label="Próximos 30 días" tone="info" />
-      <HealthKpi
-        icon="circle-check"
-        value={appliedThisMonth}
-        label="Aplicadas este mes"
-        tone="success"
-      />
-    </div>
-  )
 }
 
 // ── AlertasTab ────────────────────────────────────────────────────────────
@@ -640,7 +535,7 @@ function HistorialTab({
                   className="mt-2"
                   onClick={() => onNew()}
                 >
-                  Registrar vacuna
+                  Nueva vacuna
                 </Button>
               ) : undefined
             }
@@ -924,235 +819,6 @@ function HistorialTab({
   )
 }
 
-// ── FilterPopover ──────────────────────────────────────────────────────────
-const inputPopCls =
-  'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-  minDate,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-  minDate?: string
-}) {
-  const foot = (onClear: () => void) => (
-    <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={onClear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={onClose}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Listo
-      </button>
-    </div>
-  )
-  const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5'
-  const ttl =
-    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
-
-  if (kind === 'text')
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Contiene</p>
-        <input
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputPopCls}
-        />
-        {foot(() => onChange(''))}
-      </div>
-    )
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <input
-            type="date"
-            value={v.from}
-            min={minDate}
-            onChange={(e) => onChange({ ...v, from: e.target.value })}
-            className={inputPopCls}
-          />
-          <input
-            type="date"
-            value={v.to}
-            min={minDate ?? v.from}
-            onChange={(e) => onChange({ ...v, to: e.target.value })}
-            className={inputPopCls}
-          />
-        </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
-    )
-  }
-  if (kind === 'numrange') {
-    const v = (value as NumRangeFilter) || { min: '', max: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango</p>
-        <div className="flex flex-col gap-1.5">
-          <NumberInput
-            bare
-            decimals={0}
-            placeholder="Mín"
-            value={v.min}
-            onValueChange={(nv) => onChange({ ...v, min: nv })}
-            className={inputPopCls}
-          />
-          <NumberInput
-            bare
-            decimals={0}
-            placeholder="Máx"
-            value={v.max}
-            onValueChange={(nv) => onChange({ ...v, max: nv })}
-            className={inputPopCls}
-          />
-        </div>
-        {foot(() => onChange({ min: '', max: '' }))}
-      </div>
-    )
-  }
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={baseBox}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="px-2 py-1.5 rounded-md hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
-    </div>
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  className?: string
-  minDate?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  className,
-  minDate,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)) ||
-      (filterKind === 'numrange' &&
-        filterValue != null &&
-        ((filterValue as NumRangeFilter).min || (filterValue as NumRangeFilter).max)))
-  return (
-    <th
-      className={cn(
-        'bg-background border-b border-border text-left',
-        colMinWidth(label, { kind: filterKind }),
-        className,
-      )}
-    >
-      <div className="relative inline-flex items-center gap-1 px-4 py-2.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-        {filterKind && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn(
-              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-              hasFilter
-                ? 'text-accent bg-accent-100'
-                : 'text-muted-foreground hover:bg-border hover:text-foreground',
-            )}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </button>
-        )}
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
-            minDate={minDate}
-          />
-        )}
-      </div>
-    </th>
-  )
-}
-
 // ── PorAnimalTab ──────────────────────────────────────────────────────────
 function buildAnimalSummary(animal: AnimalSimple, historial: VacunaRecord[]) {
   const own = historial.filter((h) => h.animalId === animal._uuid)
@@ -1165,7 +831,10 @@ function buildAnimalSummary(animal: AnimalSimple, historial: VacunaRecord[]) {
     .sort((a, b) => a.d!.getTime() - b.d!.getTime())
   const hasExpired = own.some((h) => isNextDoseExpired(h))
   const hasDueSoon = own.some((h) => isNextDoseDueWithin(h, 30))
+  // The note of the latest record that has one.
+  const notas = sorted.find((h) => (h.notas ?? '').trim())?.notas ?? ''
   return {
+    notas,
     total: own.length,
     ultima,
     proxima: next[0]?.p || null,
@@ -1216,7 +885,6 @@ function PorAnimalTab({
 
   const base = useMemo(() => animals.filter((a) => a.estado !== 'Fallecido'), [animals])
 
-  const todayStr = new Date().toISOString().slice(0, 10)
   const especieOpts = useMemo(
     () => [...new Set(base.map((a) => a.especie))].filter(Boolean).sort(),
     [base],
@@ -1266,18 +934,20 @@ function PorAnimalTab({
           case 'estado':
             return (val as string[]).includes(a.estado)
           case 'total': {
-            const nr = val as NumRangeFilter
+            const nr = val as RangeFilter
             if (nr.min !== '' && s.total < Number(nr.min)) return false
             if (nr.max !== '' && s.total > Number(nr.max)) return false
             return true
           }
+          // Both read the date of the next dose: the next vaccine is the one due then.
           case 'proximaVacuna':
-            return (s.proximaVacuna ?? '').toLowerCase().includes((val as string).toLowerCase())
           case 'proxima': {
-            const dr = val as DateRangeFilter
+            const dr = val as RangeFilter
+            if (!dr.min && !dr.max) return true
             const d = s.proxima ?? ''
-            if (dr.from && d < dr.from) return false
-            if (dr.to && d > dr.to) return false
+            if (!d) return false
+            if (dr.min && d < dr.min) return false
+            if (dr.max && d > dr.max) return false
             return true
           }
           default:
@@ -1333,12 +1003,7 @@ function PorAnimalTab({
     Object.values(colFilters).some((v) => {
       if (v == null || v === '') return false
       if (Array.isArray(v)) return v.length > 0
-      if (typeof v === 'object') {
-        if ('from' in v || 'to' in v)
-          return !!(v as DateRangeFilter).from || !!(v as DateRangeFilter).to
-        if ('min' in v || 'max' in v)
-          return !!(v as NumRangeFilter).min || !!(v as NumRangeFilter).max
-      }
+      if (typeof v === 'object') return !!(v as RangeFilter).min || !!(v as RangeFilter).max
       return true
     })
 
@@ -1516,7 +1181,8 @@ function PorAnimalTab({
                   sortKey={sortKey}
                   sortDir={sortDir}
                   onSort={onSort}
-                  filterKind="numrange"
+                  filterKind="range"
+                  numeric
                   filterValue={colFilters['total'] ?? null}
                   onFilterChange={setColFilter}
                   openFilter={openFilter}
@@ -1529,7 +1195,7 @@ function PorAnimalTab({
                   sortKey={sortKey}
                   sortDir={sortDir}
                   onSort={onSort}
-                  filterKind="text"
+                  filterKind="daterange"
                   filterValue={colFilters['proximaVacuna'] ?? null}
                   onFilterChange={setColFilter}
                   openFilter={openFilter}
@@ -1546,8 +1212,15 @@ function PorAnimalTab({
                   onFilterChange={setColFilter}
                   openFilter={openFilter}
                   setOpenFilter={setOpenFilter}
-                  minDate={todayStr}
                 />
+                <th
+                  className={cn(
+                    'bg-background border-b border-border text-left px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
+                    colMinWidth('Notas'),
+                  )}
+                >
+                  Notas
+                </th>
                 <th
                   className={cn(
                     'bg-background border-b border-border text-right px-4 py-2.5 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
@@ -1561,14 +1234,14 @@ function PorAnimalTab({
             <tbody>
               {animalesLoading && animals.length === 0 ? (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={9}>
                     <ListSkeleton rows={6} label="Cargando animales…" className="px-4" />
                   </td>
                 </tr>
               ) : (
                 filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={9}>
                       <div className="py-16 text-center text-sm text-muted-foreground">
                         <p className="text-base font-semibold mb-1">Sin resultados</p>
                         <p>Ajusta los filtros para ver animales.</p>
@@ -1590,13 +1263,16 @@ function PorAnimalTab({
                     className="border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]"
                   >
                     <td className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => onDetail(a)}
-                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                      >
-                        {a.nombre}
-                      </button>
+                      <span className="flex items-center gap-3">
+                        <AnimalTypeIcon tipo={a.especie} />
+                        <button
+                          type="button"
+                          onClick={() => onDetail(a)}
+                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                        >
+                          {a.nombre}
+                        </button>
+                      </span>
                     </td>
                     <td className="px-4 py-3.5 text-sm">
                       <p>{a.especie}</p>
@@ -1618,13 +1294,16 @@ function PorAnimalTab({
                         {fmtDate(s.proxima ?? '')}
                       </span>
                     </td>
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground max-w-[240px]">
+                      {s.notas ? <ExpandableNote note={s.notas} /> : '-'}
+                    </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       {canWrite && (
                         <IconButton
                           variant="ghost"
                           size="sm"
-                          aria-label="Registrar vacuna"
-                          title="Registrar vacuna"
+                          aria-label="Nueva vacuna"
+                          title="Nueva vacuna"
                           className="text-primary"
                           onClick={() => onNew(a._uuid)}
                         >
@@ -2154,6 +1833,8 @@ type VacunaDraft = {
   treatment_cost: string
   supply_used: string
   quantity_used: string
+  proximaHora: string
+  notas: string
 }
 
 function VacunaForm({
@@ -2191,12 +1872,18 @@ function VacunaForm({
           treatment_cost: String(initial.treatment_cost ?? ''),
           supply_used: initial.supply_used ?? '',
           quantity_used: String(initial.quantity_used ?? ''),
+          proximaHora: initial.proximaHora ?? '',
+          notas: initial.notas ?? '',
         }
       : {
           _uuid: '',
           id: nextId(records),
           animalId: defaultAnimalId ?? animals[0]?._uuid ?? '',
-          vacuna: VACUNAS[0],
+          // The vaccine always comes from Insumos (category Vacuna, with stock).
+          vacuna:
+            [...insumos]
+              .filter((i) => i.categoria === 'Vacuna' && i.cantidad > 0)
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))[0]?.nombre ?? '',
           aplicada: TODAY_ISO,
           aplicadaHora: new Date().toTimeString().slice(0, 5),
           dosis: '5',
@@ -2208,6 +1895,8 @@ function VacunaForm({
           treatment_cost: '',
           supply_used: '',
           quantity_used: '',
+          proximaHora: '',
+          notas: '',
         },
   )
   const initialRef = useRef(d)
@@ -2217,6 +1906,8 @@ function VacunaForm({
 
   const vacunaInsumos = insumos.filter((i) => i.categoria === 'Vacuna' && i.cantidad > 0)
   const matchedVacInsumo = vacunaInsumos.find((i) => i.nombre === d.vacuna) ?? null
+  // A new record needs a vaccine registered in Insumos; an edit keeps the name it had.
+  const vaccineFromInsumos = !!initial || matchedVacInsumo !== null
   // The dose takes up to 3 decimals (0,125 ml) and is also what the stock gives up.
   const doseNum = quantityFromClean(d.dosis)
   const stockExceeded =
@@ -2235,6 +1926,7 @@ function VacunaForm({
     // it stays editable.
     !isMissing(d.treatment_cost, initialRef.current.treatment_cost, !!initial) &&
     d.veterinario &&
+    vaccineFromInsumos &&
     !stockExceeded &&
     // The supply and its quantity are only set when registering: an edit does
     // not send them (see toBackendUpdate), so it must not demand them either.
@@ -2264,7 +1956,7 @@ function VacunaForm({
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-lg font-bold text-foreground tracking-tight">
-              {initial ? 'Editar vacunación' : 'Registrar vacuna'}
+              {initial ? 'Editar vacunación' : 'Nueva vacuna'}
             </h2>
             {defaultAnimalId ? (
               (() => {
@@ -2293,15 +1985,17 @@ function VacunaForm({
           const sort = (arr: { label: string; value: string; sub?: string }[]) =>
             [...arr].sort((a, b) => a.label.localeCompare(b.label, 'es'))
           const supplyInsumos = insumos.filter((i) => i.categoria === 'Medicamento')
-          const vacunaOptions = sort(
-            vacunaInsumos.length > 0
-              ? vacunaInsumos.map((i) => ({
-                  value: i.nombre,
-                  label: i.nombre,
-                  sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
-                }))
-              : VACUNAS.map((v) => ({ value: v, label: v })),
-          )
+          const vacunaOptions = sort([
+            ...vacunaInsumos.map((i) => ({
+              value: i.nombre,
+              label: i.nombre,
+              sub: `${fmtQty(i.cantidad)} ${i.unidad}`,
+            })),
+            // An edited record keeps its vaccine even if Insumos no longer has it.
+            ...(initial && !vacunaInsumos.some((i) => i.nombre === initial.vacuna)
+              ? [{ value: initial.vacuna, label: initial.vacuna }]
+              : []),
+          ])
 
           const fAnimal = !defaultAnimalId
             ? row(
@@ -2315,7 +2009,7 @@ function VacunaForm({
                     animals.map((a) => ({
                       value: a._uuid,
                       label: a.nombre,
-                      sub: `${a.id} · ${a.especie}`,
+                      sub: a.id,
                     })),
                   )}
                 />,
@@ -2354,10 +2048,16 @@ function VacunaForm({
               <CustomSelect
                 value={d.vacuna}
                 onChange={(v) => set('vacuna', v)}
-                placeholder="Seleccionar vacuna"
+                placeholder={vacunaOptions.length ? 'Seleccionar vacuna' : 'Sin vacunas en Insumos'}
                 searchable
+                disabled={vacunaOptions.length === 0}
                 options={vacunaOptions}
               />
+              {!initial && vacunaInsumos.length === 0 && (
+                <p className="text-xs font-medium text-destructive-700">
+                  Primero registra la vacuna en Insumos (categoría Vacuna, con stock).
+                </p>
+              )}
               {matchedVacInsumo && (
                 <p
                   className={cn(
@@ -2436,13 +2136,38 @@ function VacunaForm({
           )
 
           const fProxima = row(
-            'Próxima dosis',
-            <DatePickerInput
-              value={d.proxima}
-              onChange={(v) => set('proxima', v)}
-              className="w-full"
-            />,
+            'Fecha y hora de la próxima dosis',
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <DatePickerInput
+                  value={d.proxima}
+                  onChange={(v) => set('proxima', v)}
+                  className="w-full"
+                />
+              </div>
+              <TimePickerInput
+                value={d.proximaHora}
+                onChange={(val) => set('proximaHora', val)}
+                className="w-28 shrink-0"
+              />
+            </div>,
             true,
+          )
+
+          const fNotas = row(
+            'Notas',
+            <textarea
+              className={cn(
+                'w-full min-h-10 rounded-lg border border-border bg-white px-3 py-2.5 text-md text-foreground',
+                'placeholder:text-placeholder field-sizing-content resize-none',
+                'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring max-md:rounded-xl',
+              )}
+              rows={2}
+              maxLength={500}
+              placeholder="Ej. Se aplicó después del ordeño"
+              value={d.notas}
+              onChange={(e) => set('notas', e.target.value)}
+            />,
           )
 
           // Independent of the first dose's result: only the next-dose date and
@@ -2545,6 +2270,7 @@ function VacunaForm({
                 fCosto,
                 fInsumo,
                 fCantidad,
+                fNotas,
               ]
             : [
                 fAnimal,
@@ -2558,6 +2284,7 @@ function VacunaForm({
                 fInsumo,
                 fCantidad,
                 fResultado,
+                fNotas,
               ]
 
           return (
@@ -3248,14 +2975,14 @@ function SaludContent() {
                 className="max-md:hidden"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
               >
-                Registrar vacuna
+                Nueva vacuna
               </Button>
             )}
           </>
         }
       />
 
-      <KpiStrip historial={data} />
+      <HealthSummaryCards historial={data} animals={animales} />
 
       <div className="flex flex-col gap-4">
         <Segmented
@@ -3529,7 +3256,7 @@ function SaludContent() {
                       guard(() => setModal({ kind: 'new', animalId: detailAnimal._uuid }))
                     }}
                   >
-                    Registrar vacuna
+                    Nueva vacuna
                   </Button>
                 ) : undefined
               }
@@ -3545,7 +3272,7 @@ function SaludContent() {
           className="fixed bottom-[102px] right-4 z-20 md:hidden"
           onClick={() => guard(() => setModal({ kind: 'new' }))}
         >
-          Registrar vacuna
+          Nueva vacuna
         </Button>
       )}
 

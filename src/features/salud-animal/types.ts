@@ -16,6 +16,9 @@ export type BackendVaccineRecord = {
   treatment_cost?: string | null
   supply_used?: string | null
   quantity_used?: string | null
+  /** `HH:MM:SS` of the next dose, or null. Absent on older backends. */
+  expires_time?: string | null
+  notes?: string
 }
 
 /** `supply_decreased` of a create response: the stock the backend discounted. */
@@ -52,6 +55,9 @@ export type VacunaRecord = {
   quantity_used?: number | null
   /** The next dose (`proxima`) was already applied. Default false. */
   proximaAplicada: boolean
+  /** `HH:MM` of the next dose, empty when not given. */
+  proximaHora?: string
+  notas?: string
   /** Derived from `proxima` + `proximaAplicada` with the local date (see doseStatus.ts). */
   is_expired: boolean
   is_due_soon: boolean

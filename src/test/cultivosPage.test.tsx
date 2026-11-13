@@ -148,8 +148,6 @@ describe('Cultivos layout matches Animales', () => {
     renderPage()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
     expect(screen.getByText('Sin cultivos registrados')).toBeInTheDocument()
-    // The empty table offers no second create button: it lives in the header only.
-    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
   })
 
   it('shows the summary cards with the totals and a collapsible toggle', async () => {
@@ -182,12 +180,9 @@ describe('Cultivos layout matches Animales', () => {
   it('searches and explains an empty result with a way out', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.type(screen.getByPlaceholderText('Buscar ID, variedad o tipo…'), 'zzz')
+    await user.type(screen.getByPlaceholderText('Buscar código, variedad o tipo…'), 'zzz')
     expect(screen.getByText('Sin resultados')).toBeInTheDocument()
-    // One Limpiar filtros only, next to Importar and Nuevo cultivo in the header.
-    expect(screen.getAllByRole('button', { name: 'Limpiar filtros' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[1])
     expect(within(screen.getByRole('table')).getByText('PLA-001')).toBeInTheDocument()
   })
 
@@ -273,7 +268,7 @@ describe('Cultivos new crop form', () => {
     try {
       renderPage()
       await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
-      const code = await screen.findByLabelText(/^ID/, { selector: 'input' })
+      const code = await screen.findByLabelText(/^Código/, { selector: 'input' })
       expect(code).toHaveValue('PLA-008')
     } finally {
       taken.codes = ['PLA-001', 'CAC-001']
@@ -302,7 +297,7 @@ describe('Cultivos new crop form', () => {
     await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
     expect(await screen.findByRole('heading', { name: 'Nuevo cultivo' })).toBeInTheDocument()
 
-    const code = screen.getByLabelText(/^ID/, { selector: 'input' })
+    const code = screen.getByLabelText(/^Código/, { selector: 'input' })
     expect(code).toHaveValue('PLA-002')
     expect(code).toHaveAttribute('readonly')
     // Changing the type regenerates the code from its prefix.

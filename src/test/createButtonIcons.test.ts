@@ -14,14 +14,14 @@ const CASES: [file: string, label: string, icon: string][] = [
   ['insumos/insumos-page.tsx', 'Nuevo insumo', 'package'],
   ['herramientas/herramientas-page.tsx', 'Nueva herramienta', 'wrench'],
   ['produccion/produccion-page.tsx', 'Nuevo lote', 'trending-up'],
-  ['salud-animal/salud-animal-page.tsx', 'Registrar vacuna', 'syringe'],
+  ['salud-animal/salud-animal-page.tsx', 'Nueva vacuna', 'syringe'],
   ['facilities/facilities-page.tsx', 'Nueva sede', 'map-pin'],
   ['finance/SuppliersTab.tsx', 'Nuevo proveedor', 'truck'],
   ['finance/PurchasesTab.tsx', 'Nueva compra', 'shopping-cart'],
   ['finance/LossesTab.tsx', 'Nueva pérdida', 'trending-down'],
 ]
 
-/** Icon names of every `<Button>` whose text is exactly `label`, and of `ModuleActions` creating it. */
+/** Icon names of every `<Button>` whose text is exactly `label`. */
 function buttonIcons(src: string, label: string): string[] {
   const out: string[] = []
   for (const chunk of src.split(/<Button\b/).slice(1)) {
@@ -31,8 +31,6 @@ function buttonIcons(src: string, label: string): string[] {
     const icon = /iconLeft=\{<Icon name="([^"]+)"/.exec(body)
     if (icon) out.push(icon[1])
   }
-  const shared = new RegExp(`createLabel="${label}"\\s*createIcon="([^"]+)"`, 'g')
-  for (const m of src.matchAll(shared)) out.push(m[1])
   return out
 }
 

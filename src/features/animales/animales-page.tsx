@@ -25,8 +25,6 @@ import { Label } from '@/components/ui/label'
 import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
-import { ModuleActions } from '@/components/molecules/module-actions'
-import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
 import { Notice } from '@/components/molecules/notice'
 import { EmptyState } from '@/components/molecules/empty-state'
@@ -56,11 +54,14 @@ import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
 import { useLostInvestment } from '@/lib/animalLoss'
+import { ExportButton } from '@/components/shared/ExportButton'
+import { ImportButton } from '@/components/shared/ImportButton'
 import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { ImportResult, ImportValidationError } from '@/features/animales/animalesService'
 import { useAnimales } from '@/hooks/useAnimales'
 import { useTakenCodes } from '@/hooks/useTakenCodes'
+import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -2747,20 +2748,41 @@ function AnimalesContent() {
       subtitle="Registro y seguimiento del ganado de tu finca."
       actions={
         loading ? undefined : (
-          <ModuleActions
-            onClearFilters={clearAll}
-            hasActiveFilter={hasActiveFilter}
-            onImport={
-              canImport && canImportCsv
-                ? () => guard(() => setModal({ kind: 'import' }))
-                : undefined
-            }
-            onExport={canExportCsv ? onExportClick : undefined}
-            exportDisabled={total === 0 || exportBusy}
-            createLabel="Nuevo animal"
-            createIcon="beef"
-            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-          />
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <ScopeBadge className="max-md:mr-auto" />
+            <Button
+              variant="outline"
+              iconLeft={<Icon name="x" size={16} />}
+              className="max-md:flex-1"
+              disabled={!hasActiveFilter}
+              onClick={clearAll}
+            >
+              Limpiar filtros
+            </Button>
+            {canImport && canImportCsv && (
+              <ImportButton
+                className="max-md:flex-1"
+                onClick={() => guard(() => setModal({ kind: 'import' }))}
+              />
+            )}
+            {canExportCsv && (
+              <ExportButton
+                className="max-md:flex-1"
+                disabled={total === 0 || exportBusy}
+                onClick={onExportClick}
+              />
+            )}
+            {canWrite && (
+              <Button
+                variant="primary"
+                iconLeft={<Icon name="beef" size={16} />}
+                className="max-md:flex-1"
+                onClick={() => guard(() => setModal({ kind: 'new' }))}
+              >
+                Nuevo animal
+              </Button>
+            )}
+          </div>
         )
       }
     />
@@ -2859,27 +2881,34 @@ function AnimalesContent() {
           </div>
         </div>
 
-        {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
-        <MobileListFilters
-          selects={[
-            {
-              id: 'animales-filtro-tipo',
-              label: 'Tipo',
-              value: (colFilters.tipo as string[] | undefined)?.[0] ?? ALL_TIPOS,
-              allLabel: ALL_TIPOS,
-              options: TIPOS,
-              onChange: (v) => setColFilter('tipo', v ? [v] : []),
-            },
-            {
-              id: 'animales-filtro-salud',
-              label: 'Salud',
-              value: activeSalud[0] ?? ALL_SALUDES,
-              allLabel: ALL_SALUDES,
-              options: SALUDES,
-              onChange: (v) => setColFilter('salud', v ? [v] : []),
-            },
-          ]}
-          toggles={
+        {/* ── Mobile filters (< lg): tipo + sorting ───────────────────────── */}
+        <div className="lg:hidden flex flex-col gap-2">
+          {/* Dropdowns instead of chip rows: no horizontal scroll on a phone. */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="animales-filtro-tipo" className="mb-0 text-xs">
+                Tipo
+              </Label>
+              <CustomSelect
+                id="animales-filtro-tipo"
+                value={(colFilters.tipo as string[] | undefined)?.[0] ?? ALL_TIPOS}
+                options={[ALL_TIPOS, ...TIPOS]}
+                onChange={(v) => setColFilter('tipo', v === ALL_TIPOS ? [] : [v])}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="animales-filtro-salud" className="mb-0 text-xs">
+                Salud
+              </Label>
+              <CustomSelect
+                id="animales-filtro-salud"
+                value={activeSalud[0] ?? ALL_SALUDES}
+                options={[ALL_SALUDES, ...SALUDES]}
+                onChange={(v) => setColFilter('salud', v === ALL_SALUDES ? [] : [v])}
+              />
+            </div>
+          </div>
+          <div className="flex">
             <Chip
               active={showExited}
               count={metaAnimals.filter(isExited).length}
@@ -2888,22 +2917,53 @@ function AnimalesContent() {
             >
               Dados de baja
             </Chip>
-          }
-          sorts={[
-            { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
-            { key: 'peso', label: 'Peso', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
-            {
-              key: 'nacimiento',
-              label: 'Fecha',
-              icon: 'calendar',
-              asc: 'Ant. → Rec.',
-              desc: 'Rec. → Ant.',
-            },
-          ]}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={cycleSort}
-        />
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">
+                Ordenar por nombre:
+              </span>
+              <Chip
+                active={sortKey === 'nombre'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('nombre')}
+              >
+                <Icon name="arrow-up-down" size={12} />
+                {sortKey === 'nombre' ? (sortDir === 'asc' ? 'A → Z' : 'Z → A') : 'Sin orden'}
+              </Chip>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">Peso:</span>
+              <Chip
+                active={sortKey === 'peso'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('peso')}
+              >
+                <Icon name="arrow-up-down" size={12} />
+                {sortKey === 'peso'
+                  ? sortDir === 'asc'
+                    ? 'Menor → Mayor'
+                    : 'Mayor → Menor'
+                  : 'Sin orden'}
+              </Chip>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">Fecha:</span>
+              <Chip
+                active={sortKey === 'nacimiento'}
+                className="max-md:h-9"
+                onClick={() => cycleSort('nacimiento')}
+              >
+                <Icon name="calendar" size={12} />
+                {sortKey === 'nacimiento'
+                  ? sortDir === 'asc'
+                    ? 'Ant. → Rec.'
+                    : 'Rec. → Ant.'
+                  : 'Sin orden'}
+              </Chip>
+            </div>
+          </div>
+        </div>
 
         {data.length === 0 && (
           <EmptyState

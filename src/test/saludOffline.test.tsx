@@ -216,11 +216,12 @@ async function pick(trigger: string, option: string) {
 async function registerVaccination(doseText = '2') {
   renderPage()
   await userEvent.click(await screen.findByText('Historial'))
-  await userEvent.click(screen.getAllByRole('button', { name: /Registrar vacuna/ })[0])
-  await screen.findByRole('heading', { name: 'Registrar vacuna' })
+  await userEvent.click(screen.getAllByRole('button', { name: /Nueva vacuna/ })[0])
+  await screen.findByRole('heading', { name: 'Nueva vacuna' })
 
   await pick('Seleccionar', 'Ana Ruiz')
-  await pick('Seleccionar vacuna', 'Aftosa')
+  // The vaccine comes from Insumos and the only one there is picked by default.
+  expect(screen.getByText('Aftosa')).toBeInTheDocument()
   const dose = screen.getByDisplayValue('5')
   await userEvent.clear(dose)
   await userEvent.type(dose, doseText)
@@ -245,9 +246,7 @@ describe('registering a vaccination without connection', () => {
 
     await registerVaccination('0,125')
 
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
-    )
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nueva vacuna' })).toBeNull())
     expect(outboxOf('vaccine_records')[0]).toMatchObject({
       payload: { vaccine_name: 'Aftosa', dose: '0.125' },
     })
@@ -264,9 +263,7 @@ describe('registering a vaccination without connection', () => {
     await registerVaccination()
 
     // The modal closes on success: no error, nothing left to save twice.
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
-    )
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nueva vacuna' })).toBeNull())
     expect(await screen.findByText(/Vacunación de Lucera guardada sin conexión/)).toBeVisible()
     expect(screen.queryByText(/Failed to fetch/)).toBeNull()
 
@@ -309,9 +306,7 @@ describe('registering a vaccination online', () => {
 
     await registerVaccination()
 
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
-    )
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nueva vacuna' })).toBeNull())
     expect(await screen.findByText(/Stock insuficiente\. Disponible: 1\.0\./)).toBeVisible()
     expect(server.requests.filter((r) => r === 'POST /api/v1/health/vaccines/')).toHaveLength(1)
     expect(server.vaccines.size).toBe(1)

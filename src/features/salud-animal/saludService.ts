@@ -69,6 +69,8 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     supply_used: b.supply_used ?? null,
     quantity_used: b.quantity_used != null ? Number(b.quantity_used) : null,
     proximaAplicada: b.next_dose_applied === true,
+    proximaHora: b.expires_time ? b.expires_time.slice(0, 5) : '',
+    notas: b.notes ?? '',
     is_expired: isNextDoseExpired({ proxima: b.expires_at, proximaAplicada: b.next_dose_applied }),
     is_due_soon: isNextDoseDueWithin(
       { proxima: b.expires_at, proximaAplicada: b.next_dose_applied },
@@ -86,6 +88,8 @@ export function toBackend(v: Partial<VacunaRecord>): Record<string, unknown> {
     applied_at: v.aplicada,
     expires_at: v.proxima,
     next_dose_applied: v.proximaAplicada ?? false,
+    expires_time: v.proximaHora ? `${v.proximaHora}:00` : null,
+    notes: (v.notas ?? '').trim(),
     responsible: v.veterinario ?? '',
     result: v.resultado != null ? RESULT_MAP_INV[v.resultado] : undefined,
     dose: v.dosis != null ? toQtyString(v.dosis) : null,
