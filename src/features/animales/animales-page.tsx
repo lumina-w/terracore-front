@@ -3582,13 +3582,32 @@ function AnimalesContent() {
           animal={modal.row}
           isOpen
           onClose={() => setModal(null)}
-          onEdit={(row: Animal) => {
-            setModal({ kind: 'edit', row })
-          }}
-          onDelete={(uuid: string) => {
-            const row = data.find((a) => a._uuid === uuid)
-            if (row) setModal({ kind: 'delete', row })
-          }}
+          onEdit={
+            canWrite ? (row: Animal) => guard(() => setModal({ kind: 'edit', row })) : undefined
+          }
+          onDelete={
+            canDelete
+              ? (uuid: string) => {
+                  const row = data.find((a) => a._uuid === uuid)
+                  if (row) guard(() => setModal({ kind: 'delete', row }))
+                }
+              : undefined
+          }
+          actions={
+            canWrite ? (
+              <Button
+                variant="secondary"
+                iconLeft={<Icon name={isExited(modal.row) ? 'undo-2' : 'log-out'} size={14} />}
+                onClick={() =>
+                  guard(() =>
+                    setModal({ kind: isExited(modal.row) ? 'revert' : 'exit', row: modal.row }),
+                  )
+                }
+              >
+                {isExited(modal.row) ? 'Revertir baja' : 'Dar de baja'}
+              </Button>
+            ) : undefined
+          }
         />
       )}
 
