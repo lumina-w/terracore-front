@@ -80,6 +80,16 @@ describe('PlanStatusSection', () => {
     expect(screen.getByText(/qué cambia cuando termina tu prueba/i)).toBeInTheDocument()
   })
 
+  it('says the trial has no end date instead of printing a dash', () => {
+    render(
+      <PlanStatusSection
+        status={{ ...ACTIVE, billing_status: 'trial', is_trial: false, next_billing_date: null }}
+      />,
+    )
+    expect(screen.getByText(/prueba gratuita, sin fecha de vencimiento/i)).toBeInTheDocument()
+    expect(screen.queryByText(/hasta el -/)).toBeNull()
+  })
+
   it('explains what changes when the subscription ends', () => {
     render(<PlanStatusSection status={ACTIVE} />)
     expect(screen.getByText(/qué cambia cuando termina tu suscripción/i)).toBeInTheDocument()

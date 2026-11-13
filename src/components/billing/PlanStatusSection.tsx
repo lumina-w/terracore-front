@@ -55,9 +55,12 @@ function TermLine({ term }: { term: PlanTerm }) {
         return (
           <>Tu prueba gratuita terminó{term.date && <> el {strong(fmtLongDate(term.date))}</>}.</>
         )
+      // An account from before trials started at signup (or opened with a
+      // license) can be in `trial` with no end date: the backend never closes it.
+      if (!term.date) return <>Estás en prueba gratuita, sin fecha de vencimiento.</>
       return (
         <>
-          Prueba gratuita hasta el {strong(term.date ? fmtLongDate(term.date) : '-')}
+          Prueba gratuita hasta el {strong(fmtLongDate(term.date))}
           {term.daysRemaining !== null && <> (quedan {days(term.daysRemaining)})</>}.
         </>
       )
