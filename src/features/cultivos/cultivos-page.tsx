@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -260,7 +261,7 @@ function CropForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+      <FormGrid>
         {field(
           'crop-code',
           'Código',
@@ -404,7 +405,7 @@ function CropForm({
             {d.note.length}/{NOTE_MAX}
           </span>
         </div>
-      </div>
+      </FormGrid>
       <p className="mt-4 text-xs text-muted-foreground flex items-center gap-1">
         <span className="text-accent font-semibold">*</span> Los campos marcados con asterisco son
         obligatorios.

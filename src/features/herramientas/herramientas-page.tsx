@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { toolImportSpecs } from './importSpecs'
 import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
@@ -772,7 +773,7 @@ function HerramientaForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <FormGrid>
         <InputGroup label="ID" required>
           <Input
             className={cn('font-mono', MOBILE_FIELD)}
@@ -850,7 +851,7 @@ function HerramientaForm({
             onChange={(e) => set('notas', e.target.value)}
           />
         </div>
-      </div>
+      </FormGrid>
       <p className="mt-3 flex items-center gap-1 text-xs text-muted-foreground">
         <span className="font-medium text-accent">*</span> Los campos marcados con asterisco son
         obligatorios.

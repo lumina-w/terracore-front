@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { insumoImportSpecs } from './importSpecs'
 import {
@@ -1013,7 +1014,7 @@ function InsumoForm({
         onClose={onCancel}
       />
       <div className="flex-1 overflow-y-auto px-6 py-5">
-        <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
+        <FormGrid>
           <InputGroup label="ID" required>
             <Input className={cn('font-mono', MOBILE_FIELD)} value={d.id} readOnly />
           </InputGroup>
@@ -1097,7 +1098,7 @@ function InsumoForm({
             />
             <span className="text-right text-xs text-muted-foreground">{d.nota.length}/500</span>
           </Field>
-        </div>
+        </FormGrid>
         <RequiredNote />
       </div>
       <ModalFooter>
@@ -1168,7 +1169,7 @@ function StockAdjustForm({
         onClose={onCancel}
       />
       <div className="flex-1 overflow-y-auto px-6 py-5">
-        <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
+        <FormGrid>
           <Field label="Tipo de movimiento" className="md:col-span-2">
             <Segmented
               value={tipo}
@@ -1210,7 +1211,7 @@ function StockAdjustForm({
               onChange={(e) => setNota(e.target.value)}
             />
           </InputGroup>
-        </div>
+        </FormGrid>
         {n > 0 && newCantidad < 0 && (
           <Notice tone="warning" icon={<Icon name="triangle-alert" size={14} />} className="mt-3">
             La salida supera el stock disponible.

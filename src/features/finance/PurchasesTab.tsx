@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -189,7 +190,7 @@ function PurchaseForm({
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="purchase-supplier" label="Proveedor" required>
           <SelectNative
             id="purchase-supplier"
@@ -230,7 +231,7 @@ function PurchaseForm({
           isNew={isNew}
           onChange={(v) => set('facility', v)}
         />
-      </div>
+      </FormGrid>
 
       <div>
         <div className="flex items-center justify-between mb-2">

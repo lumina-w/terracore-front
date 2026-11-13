@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -377,7 +378,7 @@ export function ProfileModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+              <FormGrid>
                 <Field label="Nombre completo" required={isAdmin}>
                   {(id) => (
                     <>
@@ -473,7 +474,7 @@ export function ProfileModal({
                     </div>
                   )}
                 </Field>
-              </div>
+              </FormGrid>
               <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon name="info" size={14} />
                 Solo un administrador puede editar nombre, cargo y teléfono.
@@ -519,7 +520,7 @@ export function ProfileModal({
             className="flex flex-1 animate-tc-fade-up flex-col overflow-hidden"
           >
             <div className="flex-1 overflow-y-auto px-6 py-[22px]">
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+              <FormGrid>
                 <Field label="Nombre de la finca / empresa">
                   {(id) => (
                     <Input
@@ -555,7 +556,7 @@ export function ProfileModal({
                     />
                   )}
                 </Field>
-              </div>
+              </FormGrid>
               <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon name="file-text" size={14} />
                 Estos datos aparecen en exportaciones y estados financieros.

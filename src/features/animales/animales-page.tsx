@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { ANIMAL_CSV_COLS, animalImportSpecs, normalizeAnimalHeader } from './importSpecs'
 import { isMissing } from '@/lib/requiredFields'
@@ -1279,7 +1280,7 @@ function AnimalForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+      <FormGrid>
         {field(
           'animal-id',
           'ID',
@@ -1454,7 +1455,7 @@ function AnimalForm({
           />
           <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
         </div>
-      </div>
+      </FormGrid>
       <p className="mt-4 text-xs text-muted-foreground flex items-center gap-1">
         <span className="text-accent font-semibold">*</span> Los campos marcados con asterisco son
         obligatorios.
@@ -2237,7 +2238,7 @@ function ExitAnimalModal({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <FormGrid>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="exit-reason" required className="mb-0">
             Motivo
@@ -2289,7 +2290,7 @@ function ExitAnimalModal({
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
         </div>
-      </div>
+      </FormGrid>
     </ModalShell>
   )
 }

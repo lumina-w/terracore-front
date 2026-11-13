@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
 import { prodImportSpecs } from './importSpecs'
 import { PeriodBar } from '@/components/shared/PeriodBar'
@@ -1792,7 +1793,7 @@ function LoteForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
+      <FormGrid>
         {/* Row 1: Lote ID | Responsable */}
         <div className="flex flex-col gap-1.5">
           <span className={lblCls}>Lote (ID)</span>
@@ -2098,7 +2099,7 @@ function LoteForm({
             onChange={(e) => set('notas', e.target.value)}
           />
         </div>
-      </div>
+      </FormGrid>
       <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
         <span className="text-accent font-medium">*</span> Los campos marcados con asterisco son
         obligatorios.

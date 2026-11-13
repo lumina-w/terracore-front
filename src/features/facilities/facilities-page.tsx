@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing } from '@/lib/requiredFields'
 import { Building2, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -113,7 +114,7 @@ function FacilityForm({
         </>
       }
     >
-      <div className="space-y-4">
+      <FormGrid>
         <InputGroup id="facility-name" label="Nombre" required size="lg">
           <Input
             autoFocus
@@ -122,7 +123,7 @@ function FacilityForm({
             onChange={(e) => set('name', (e.target as HTMLInputElement).value)}
           />
         </InputGroup>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" data-wide>
           <span id="facility-type-label" className="text-sm font-medium text-foreground">
             Tipo
           </span>
@@ -169,7 +170,7 @@ function FacilityForm({
           onCheckedChange={(v) => set('is_active', v)}
           label="Sede activa"
         />
-      </div>
+      </FormGrid>
     </ModalFrame>
   )
 }

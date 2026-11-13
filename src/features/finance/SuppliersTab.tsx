@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -102,7 +103,7 @@ function SupplierForm({
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="supplier-name" label="Nombre" required>
           <input
             id="supplier-name"
@@ -152,7 +153,7 @@ function SupplierForm({
             onChange={(e) => set('address', e.target.value)}
           />
         </Field>
-      </div>
+      </FormGrid>
 
       <Field id="supplier-notes" label="Notas" optional>
         <textarea

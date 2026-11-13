@@ -275,19 +275,21 @@ describe('Cultivos new crop form', () => {
     }
   })
 
-  it('puts Estado and Notas in the same row of the form, stacked below md', async () => {
+  it('puts Estado and Notas in the same row of the two-column form, on every width', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getAllByRole('button', { name: 'Nuevo cultivo' })[0])
     await screen.findByRole('heading', { name: 'Nuevo cultivo' })
-    const notes = document.getElementById('crop-nota') as HTMLElement
-    const status = document.getElementById('crop-status') as HTMLElement
+    const cell = (id: string) =>
+      (document.getElementById(id) as HTMLElement).closest('.min-w-0') as HTMLElement
+    const notes = cell('crop-nota')
+    const status = cell('crop-status')
     const grid = notes.parentElement as HTMLElement
-    expect(grid.className).not.toContain('md:col-span-2')
-    expect(grid.parentElement).toHaveClass('md:grid-cols-2')
-    expect(grid.parentElement).toHaveClass('grid-cols-1')
-    expect(grid.parentElement).toContainElement(status)
-    expect(status.closest('.flex-col')?.nextElementSibling).toBe(grid)
+    expect(grid).toHaveClass('grid-cols-2')
+    expect(grid).not.toHaveClass('grid-cols-1')
+    expect(notes).not.toHaveClass('col-span-2')
+    expect(status).not.toHaveClass('col-span-2')
+    expect(status.nextElementSibling).toBe(notes)
   })
 
   it('suggests the next code by type and only enables Guardar with the required fields', async () => {

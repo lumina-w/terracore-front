@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -153,7 +154,7 @@ function LossForm({
       saving={saving}
       error={error}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <FormGrid>
         <Field id="loss-cause" label="Causa" required>
           <SelectNative
             id="loss-cause"
@@ -221,7 +222,7 @@ function LossForm({
             options={links.supplies}
           />
         </Field>
-      </div>
+      </FormGrid>
 
       <Field id="loss-description" label="Descripción" optional>
         <textarea

@@ -1,4 +1,5 @@
 import { isMissing } from '@/lib/requiredFields'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { VAC_SPECS } from './importSpecs'
 import { syncAfterImport } from '@/lib/afterImport'
@@ -2560,11 +2561,11 @@ function VacunaForm({
 
           return (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3.5">
+              <FormGrid>
                 {fields.map((f, i) => (
                   <React.Fragment key={i}>{f}</React.Fragment>
                 ))}
-              </div>
+              </FormGrid>
               {initial && d.supply_used && (
                 <p className="mt-3 text-xs text-muted-foreground">
                   El insumo y la cantidad se descontaron al registrar la vacunación y no cambian al

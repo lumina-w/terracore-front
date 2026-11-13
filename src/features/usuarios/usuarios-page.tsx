@@ -1,4 +1,5 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { FormGrid } from '@/components/molecules/form-grid'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -516,7 +517,7 @@ function UsuarioForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+      <FormGrid>
         <InputGroup label="Nombre completo" required className="md:col-span-2">
           <Input
             className={mobileField}
@@ -643,7 +644,7 @@ function UsuarioForm({
             readOnly
           />
         </InputGroup>
-      </div>
+      </FormGrid>
       {REQUIRED_NOTE}
     </ModalFrame>
   )
@@ -733,7 +734,7 @@ function InviteForm({
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2">
+      <FormGrid>
         <InputGroup label="Nombre completo" required className="md:col-span-2">
           <Input
             className={mobileField}
@@ -804,7 +805,7 @@ function InviteForm({
         <InputGroup label="Último acceso">
           <Input className={mobileField} disabled value="—" readOnly />
         </InputGroup>
-      </div>
+      </FormGrid>
       {submitError && (
         <p role="alert" className="mt-3.5 text-sm font-medium text-destructive-900">
           {submitError}
