@@ -152,7 +152,10 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 - `AdminRoute`: the role, only `/usuarios` today. It checks the role and nothing else, so wrap it in
   `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the menu
   hides Sedes, Finanzas and Suscripción from a non-admin, but the backend lets every role read them and their pages
-  hide the write actions themselves
+  hide the write actions themselves. The card and the payment history are the exception: the backend answers 403 to
+  a non-admin on `billing/payment-method/` and `billing/payments/` and sends them `/billing/status/` without the
+  card, so `BillingPage` does not draw those two sections for them and `warmApiCache` only asks for the payments
+  when the user is an admin
 
 Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the routes) covers the whole app when a
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
@@ -160,6 +163,21 @@ with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling bo
 
 `AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
 cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+
+`useTrialGuard()` (`hooks/useTrialGuard.ts`) is what the billing state lets the user do on a screen, and every
+page asks it before a write. Its three answers are separate on purpose:
+
+- `isBlocked`: no plan behind the account (a trial that ended, or a cancelled subscription). `TrialBlockModal`,
+  "Plan requerido".
+- `isReadOnly`: a plan whose last charge failed (`past_due`). `PastDueModal`, "Acceso de solo lectura", which sends
+  to the card. The two are never true together: every page asks `isBlocked` first, so while `past_due` was also
+  part of it this modal could never open.
+- `isExportBlocked`: only a trial that ended. An overdue or cancelled account keeps the export flow on the backend
+  (`TrialExpiredMiddleware` lets `exports/request|approve|reject|consume` through for `past_due` and `cancelled`),
+  so "Exportar CSV" asks this one and never the write guard. Whether the plan sells export and whether the role may
+  ask stay with `csvExport` of `useModuleAccess` and `canExport` of `useRole`. One limit stays: for an admin of a
+  cancelled account `BlockedScreen` still covers every screen but `/suscripcion`, so there the export button is only
+  reachable by the other roles. Whether that block steps aside is a product decision still open.
 
 All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
 split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
@@ -413,7 +431,8 @@ screen shows it (`_pending` rows get the `DirtyIndicator`), and answers `202` wi
 `syncAll(fetch, { sendAction: fetchLive })` pushes, replays the queue **in order** and
 pulls. Network failure stops the run; 5xx/429 back off (5 s doubling to 10 min, 6 tries);
 any other 4xx removes the action and keeps a readable refusal in `sync_rejections`
-(never lost silently); 401 and the read-only 403 leave everything queued. Actions are
+(never lost silently); 401 and the read-only 403 leave everything queued, except the export
+flow, which a read-only account still sends past the writes that wait. Actions are
 idempotent: one runner, `sending` mark, "already exists" on a retried creation counts as
 done, same-resource writes merge (`dedupe_key`), `tmp-` placeholder ids are replaced by
 the real one in later actions. To queue a new endpoint add a rule to `RULES`; never queue

@@ -8,6 +8,9 @@
  * Best effort and quiet: an endpoint the role or the plan does not open answers
  * 403 and is skipped, and nothing here ever shows an error. It runs after a
  * successful sync, at most once every `EVERY_MS`.
+ *
+ * The payment history is the administrator's (`ADMIN_ONLY`): it is only asked
+ * for when the caller says the user is one, so the other roles never request it.
  */
 import { db } from './db'
 
@@ -21,8 +24,9 @@ const SINGLE = [
   '/api/v1/notifications/?global=true',
   '/api/v1/notifications/',
   '/api/v1/notifications/preferences/',
-  '/api/v1/billing/payments/?page=1',
 ]
+
+const ADMIN_ONLY = ['/api/v1/billing/payments/?page=1']
 
 const LISTS = [
   '/api/v1/auth/users/',
@@ -72,12 +76,14 @@ export async function warmApiCache(
   fetch: Fetcher,
   fetchAllPages: PagesFetcher,
   now: number = Date.now(),
+  { isAdmin = false }: { isAdmin?: boolean } = {},
 ): Promise<void> {
   if (lastRun !== null && now - lastRun < EVERY_MS) return
   lastRun = now
   const perFacility = await facilityStatementLists()
   await Promise.allSettled([
     ...SINGLE.map((url) => fetch(url)),
+    ...(isAdmin ? ADMIN_ONLY : []).map((url) => fetch(url)),
     ...[...LISTS, ...perFacility].map((url) => fetchAllPages(url)),
   ])
 }

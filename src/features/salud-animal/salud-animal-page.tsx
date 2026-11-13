@@ -492,10 +492,8 @@ function HistorialTab({
   canImportCsv,
   canExportCsv,
   canExport,
-  isBlocked,
-  isReadOnly,
+  isExportBlocked,
   onBlocked,
-  onPastDue,
   onToast,
 }: {
   historial: VacunaRecord[]
@@ -510,10 +508,9 @@ function HistorialTab({
   canImportCsv?: boolean
   canExportCsv?: boolean
   canExport?: boolean
-  isBlocked?: boolean
-  isReadOnly?: boolean
+  /** The export guard of `useTrialGuard`, not the write one. */
+  isExportBlocked?: boolean
   onBlocked?: () => void
-  onPastDue?: () => void
   onToast?: (text: string, kind?: 'ok' | 'error') => void
 }) {
   const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
@@ -585,12 +582,9 @@ function HistorialTab({
             <ExportButton
               disabled={filtered.length === 0 || exportBusy}
               onClick={async () => {
-                if (isBlocked) {
+                // Not the write guard: an overdue or cancelled account still exports.
+                if (isExportBlocked) {
                   onBlocked?.()
-                  return
-                }
-                if (isReadOnly) {
-                  onPastDue?.()
                   return
                 }
                 if (!canExport) {
@@ -3194,7 +3188,7 @@ function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const guard = (action: () => void) => {
@@ -3331,10 +3325,8 @@ function SaludContent() {
               canImportCsv={canImport && canImportCsv}
               canExportCsv={canExportCsv}
               canExport={canExport}
-              isBlocked={isBlocked}
-              isReadOnly={isReadOnly}
+              isExportBlocked={isExportBlocked}
               onBlocked={() => setBlockModal(true)}
-              onPastDue={() => setPastDueModal(true)}
               onToast={showToast}
             />
           )}

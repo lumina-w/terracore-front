@@ -100,6 +100,44 @@ pantalla con el modal "Plan requerido" en vez de encolarlas), `TrialBanner` y `A
 Al admin le muestran un aviso con "Agregar tarjeta" hacia `/suscripcion` y los datos siguen a
 la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se puede leer.
 
+### Cuenta en mora o cancelada
+
+Una suscripción cuyo último cobro falló (`billing_status: "past_due"`) o que ya se canceló
+(`"cancelled"`) también queda en solo lectura: el backend contesta `403` con su
+`billing_status` a las escrituras. `useTrialGuard` (`src/hooks/useTrialGuard.ts`) da tres
+respuestas separadas y cada página las consulta antes de escribir:
+
+| Estado | `isBlocked` | `isReadOnly` | `isExportBlocked` | Qué ve quien intenta escribir |
+| --- | --- | --- | --- | --- |
+| Prueba vencida sin plan | sí | no | sí | `TrialBlockModal`, "Plan requerido" |
+| `past_due` | no | sí | no | `PastDueModal`, "Acceso de solo lectura", con "Actualizar pago" |
+| `cancelled` | sí | no | no | `TrialBlockModal`, "Plan requerido" |
+
+`isBlocked` y `isReadOnly` nunca son ciertos a la vez: las páginas preguntan primero por
+`isBlocked`, así que mientras `past_due` también lo encendía el modal de mora no se abría
+nunca.
+
+**Exportar sigue abierto en mora y en cancelada.** El backend deja pasar las cuatro escrituras
+del flujo de exportación (`exports/request/`, `exports/<id>/approve/`, `reject/` y
+`consume/`) de un tenant `past_due` o `cancelled`; la prueba vencida no las conserva. Por eso
+"Exportar CSV" consulta `isExportBlocked` y no el candado de escritura. El plan (Semilla no
+exporta), el rol y la aprobación de un administrador siguen valiendo igual. En la cola de
+acciones diferidas (`src/lib/pendingActions.ts`), cuando una escritura recibe el `403` de solo
+lectura las demás esperan, pero las del flujo de exportación se siguen enviando.
+
+Queda un límite: al administrador de una cuenta `cancelled` `AppLayout` le sigue mostrando
+`BlockedScreen` sobre todas las pantallas menos `/suscripcion`, así que en ese estado solo los
+demás roles llegan al botón de exportar. Si ese bloqueo debe hacerse a un lado es una decisión
+de producto pendiente.
+
+### Tarjeta e historial de pagos: solo el administrador
+
+`GET /api/v1/billing/payment-method/` y `GET /api/v1/billing/payments/` responden `403` a
+quien no es administrador, y `GET /api/v1/billing/status/` les llega con `last_four` y
+`card_brand` en `null` y `recent_payments` vacío (las claves no cambian). `BillingPage` no
+dibuja las secciones de método de pago ni de historial para esos roles, y `warmApiCache` solo
+pide el historial cuando el usuario es administrador (`useSync` le pasa `isAdmin`).
+
 ## Funciones principales en `src/services/auth.ts`
 
 | Función                                  | Qué hace                                                                                       |

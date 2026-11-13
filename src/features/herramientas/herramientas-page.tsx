@@ -866,7 +866,7 @@ function HerramientasContent() {
   const stampFacility = useStampImportFacility()
   const { canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -1060,12 +1060,9 @@ function HerramientasContent() {
               <ExportButton
                 disabled={filtered.length === 0 || exportBusy}
                 onClick={async () => {
-                  if (isBlocked) {
+                  // Not the write guard: an overdue or cancelled account still exports.
+                  if (isExportBlocked) {
                     setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
                     return
                   }
                   if (!canExport) {
