@@ -412,7 +412,8 @@ describe('Cultivos CSV import', () => {
     expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
     expect(screen.getByText('Regla / Restricción')).toBeInTheDocument()
-    expect(screen.getByText(/Número mayor a 0/)).toBeInTheDocument()
+    // Once in the table and once in the phone card.
+    expect(screen.getAllByText(/Número mayor a 0/)).toHaveLength(2)
     expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 

@@ -32,6 +32,87 @@ export function RequiredLegend({ className = 'mt-2' }: { className?: string }) {
   )
 }
 
+const typeTone = (type: ImportColumnSpec['type']) =>
+  type === 'text' || type === 'id' ? 'info' : 'warning'
+
+/**
+ * Phones get one collapsible card per column instead of the wide table: closed
+ * it shows the name, the asterisk and the data type; open, the description,
+ * the rule and the example at full width, with no sideways scroll.
+ */
+function SpecCards({ specs }: { specs: readonly ImportColumnSpec[] }) {
+  return (
+    <ul className="md:hidden m-0 mt-2 mb-4 flex list-none flex-col gap-2 p-0 text-sm">
+      {specs.map((spec) => (
+        <SpecCard key={spec.col} spec={spec} />
+      ))}
+    </ul>
+  )
+}
+
+/** One column card. It opens and closes by animating its height, never in a jump. */
+function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: ImportColumnSpec }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li className="rounded-xl border border-border bg-white">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left"
+      >
+        <span className="font-semibold text-foreground">
+          {col}
+          {required && <RequiredMark />}
+        </span>
+        <span className="flex items-center gap-2">
+          <Badge tone={typeTone(type)} dot={false}>
+            {DATA_TYPE_LABEL[type]}
+          </Badge>
+          <Icon
+            name="chevron-down"
+            size={16}
+            className={cn(
+              'text-muted-foreground transition-transform duration-300 ease-in-out',
+              open && 'rotate-180',
+            )}
+          />
+        </span>
+      </button>
+      <div
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-300 ease-in-out',
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        )}
+      >
+        <div className="overflow-hidden" inert={!open}>
+          <div className="flex flex-col gap-2.5 border-t border-muted px-3.5 py-3">
+            <p className="m-0 text-muted-foreground">{desc}</p>
+            <div className="flex flex-col gap-1">
+              <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                Regla
+              </span>
+              {note ? (
+                <span className="font-medium text-accent-700">{note}</span>
+              ) : (
+                <span className="italic text-muted-foreground/70">Sin restricciones</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                Ejemplo
+              </span>
+              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-foreground">
+                {ex}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </li>
+  )
+}
+
 /**
  * The "Ver especificaciones de columnas" block of every import modal: Columna
  * (with the red asterisk when required, its key is `RequiredLegend`), Tipo (the
@@ -68,7 +149,8 @@ export function ImportSpecTable({
         )}
       >
         <div className="overflow-hidden">
-          <div className="mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
+          <SpecCards specs={specs} />
+          <div className="max-md:hidden mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-background border-b border-border">
@@ -87,10 +169,7 @@ export function ImportSpecTable({
                       {required && <RequiredMark />}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge
-                        tone={type === 'text' || type === 'id' ? 'info' : 'warning'}
-                        dot={false}
-                      >
+                      <Badge tone={typeTone(type)} dot={false}>
                         {DATA_TYPE_LABEL[type]}
                       </Badge>
                     </td>

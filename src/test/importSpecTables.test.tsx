@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Every import modal shows the same spec table: Columna (red asterisk when
@@ -125,5 +125,28 @@ describe('the required set comes from the parser', () => {
     )
     expect(required).not.toContain('Proxima_aplicada')
     expect(VAC_SPECS.find((s) => s.col === 'Proxima_aplicada')?.type).toBe('bool')
+  })
+})
+
+describe('import spec on a phone', () => {
+  it('has one collapsible card per column with its type, rule and example', () => {
+    const specs = animalImportSpecs(['Bovino'], ['Saludable'], { Bovino: ['Holstein'] })
+    const { container } = render(<ImportSpecTable specs={specs} />)
+    const cards = container.querySelectorAll('ul.md\\:hidden > li')
+    expect(cards).toHaveLength(specs.length)
+    const id = cards[0] as HTMLElement
+    const toggle = id.querySelector('button') as HTMLElement
+    expect(toggle).toHaveTextContent('ID')
+    expect(toggle).toHaveTextContent('Identificador único')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle.nextElementSibling).toHaveClass(
+      'grid-rows-[1fr]',
+      'transition-[grid-template-rows,opacity]',
+    )
+    expect(id).toHaveTextContent('Regla')
+    expect(id).toHaveTextContent('BOV-001')
+    expect(container.querySelector('table')?.parentElement).toHaveClass('max-md:hidden')
   })
 })
