@@ -467,6 +467,34 @@ describe('registering a vaccination online', () => {
     expect(await shownStock('vac-1')).toBe(8)
   })
 
+  it('blocks the button while the record is saved: a second press registers nothing', async () => {
+    // The request stays in flight until the test lets it go.
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
+      if (String(url).includes('/health/vaccines/') && init?.method === 'POST') await gate
+      return server.fetch(String(url), init)
+    })
+
+    await fillVaccination()
+    const button = screen.getByRole('button', { name: 'Registrar' })
+    // Two presses in a row, before the first one has an answer.
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    await waitFor(() => expect(button).toBeDisabled())
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+
+    release()
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Registrar vacuna' })).toBeNull(),
+    )
+    expect(server.requests.filter((r) => r === 'POST /api/v1/health/vaccines/')).toHaveLength(1)
+    // One record, one dose discounted.
+    expect(server.supplies.copy('vac-1').quantity).toBe('8.00')
+  })
+
   it('keeps the record once and warns when the server did not discount the dose', async () => {
     // Another device used the vaccine: the server has 1 ml, this device shows 10.
     server.supplies.decreaseStock('vac-1', 9)

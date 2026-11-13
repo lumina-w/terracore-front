@@ -276,7 +276,7 @@ describe('manual signup', () => {
       position: 'Gerente de Producción',
       farm_name: 'Peñuela & Hijos S.A.S.',
       company_direction: 'Cra 45 # 12-30, Medellín',
-      // The checkbox "Acepto los Términos y la Política de privacidad" ticked above.
+      // The acceptance checkbox (Términos, privacidad and Habeas Data) ticked above.
       accept_terms: true,
     })
   })

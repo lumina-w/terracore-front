@@ -85,7 +85,8 @@ export async function registerUser(
   nombreLegal = '',
   referralCode = '',
   documentoTipo = '',
-  // The "Acepto los Términos y la Política de privacidad" checkbox of the form.
+  // The "Acepto los Términos, la Política de privacidad y la Política de Habeas Data" checkbox
+  // of the form.
   // The backend refuses the signup without it and stores when it was accepted.
   acceptTerms = false,
 ): Promise<{ detail: string }> {

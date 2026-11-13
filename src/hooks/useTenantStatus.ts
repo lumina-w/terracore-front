@@ -18,6 +18,13 @@ export type TenantStatus = {
   limits?: PlanLimits
   /** Whether the plan includes Herramientas; older cached statuses lack it. */
   tools_enabled?: boolean
+  /** Caps of an Excel import, published by the backend (`lib/importFile.ts` reads them). */
+  import_limits?: {
+    max_file_bytes: number
+    max_unpacked_bytes: number
+    max_rows: number
+    max_columns: number
+  }
   billing_status: 'trial' | 'active' | 'past_due' | 'cancelled' | string
   is_trial: boolean
   trial_ends_at: string | null

@@ -51,9 +51,10 @@ El backend cierra las sesiones del usuario cuando cambia la contraseña
 
 ### Aceptación de los Términos
 
-El backend guarda cuándo aceptó cada cuenta los Términos y la Política de privacidad, y qué
-versión (`terracore-back`, `docs/API.md § Aceptación de los Términos`). La casilla es siempre
-`TermsLabel` (`src/features/auth/terms-label.tsx`).
+El backend guarda cuándo aceptó cada cuenta los Términos, la Política de privacidad y la Política
+de Habeas Data, y qué versión de cada uno (`terracore-back`,
+`docs/API.md § Aceptación de los Términos`). La casilla es siempre `TermsLabel`
+(`src/features/auth/terms-label.tsx`), que nombra los tres con su enlace.
 
 | Dónde                             | Petición                                                     | Sin la aceptación                                                      |
 | --------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -307,6 +308,12 @@ cada módulo conserva su parser y sus reglas de fila. El tipo se decide por el c
 (solo `.xlsx`; `.xls` y `.xlsm` se rechazan) con topes de 5 MB, 50 MB descomprimido, 5000
 filas y 50 columnas; las fórmulas no se evalúan y las fechas salen como `YYYY-MM-DD`. Un
 modal que lee un archivo llama a `readImportFile`, no a `FileReader`.
+
+Los cuatro topes son del backend, que los publica en `GET /api/v1/billing/status/` como
+`import_limits` (`max_file_bytes`, `max_unpacked_bytes`, `max_rows`, `max_columns`).
+`importLimits()` los lee del estado guardado en cada importe, así que un tope se cambia en un
+solo sitio; las constantes de `src/lib/importFile.ts` quedan como respaldo para un estado
+guardado que todavía no trae el campo.
 
 El backend también acepta el libro directamente (`multipart/form-data`, campo `file`), pero
 **este cliente no lo usa**: siempre envía `records`. Los encabezados que entiende ese camino

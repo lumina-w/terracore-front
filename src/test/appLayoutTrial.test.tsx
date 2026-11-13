@@ -136,6 +136,23 @@ describe('AppLayout with a trial that is running and has no card', () => {
     expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
   })
 
+  it('does not ask for the card in the last days either when there is already one', async () => {
+    // The last-days banner said "Agrega tu método de pago" with a card on file.
+    renderLayout('admin', {
+      ...TRIAL_NO_CARD,
+      days_remaining: 5,
+      has_payment_method: true,
+      last_four: '4242',
+    })
+    await statusLoaded()
+
+    expect(screen.queryByText(/agrega tu método de pago/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /agregar tarjeta/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: /agregar tarjeta/i })).toBeNull()
+    // The trial banner still says when it ends.
+    expect(screen.getByText(/Tu prueba gratuita vence en 5 días/)).toBeInTheDocument()
+  })
+
   it('does not ask a non-admin, who cannot add the card', async () => {
     renderLayout('operator', TRIAL_NO_CARD)
     await statusLoaded()

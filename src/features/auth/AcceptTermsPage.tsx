@@ -54,7 +54,7 @@ export function AcceptTermsPage() {
 
   return (
     <AuthShell
-      title="Términos y Política de privacidad"
+      title="Términos, privacidad y Habeas Data"
       subtitle="Para seguir usando TerraCore necesitamos que los aceptes. Solo te lo pedimos una vez."
     >
       <div className="flex flex-col gap-4">

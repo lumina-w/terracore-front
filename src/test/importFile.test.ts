@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { strToU8 } from 'fflate'
 import { buildXlsx, type Cell } from './xlsxFixture'
 import {
@@ -6,12 +6,20 @@ import {
   MAX_XLSX_ROWS,
   detectImportFileKind,
   readImportFile,
+  importLimits,
 } from '@/lib/importFile'
+import { writeStatusCache } from '@/lib/statusCache'
 import { parseCsvText } from '@/lib/csv'
 import { parseCropsCsv } from '@/features/cultivos/cultivosCsv'
 
 const file = (data: Uint8Array | string, name: string) =>
   new File([data as BlobPart], name, { type: 'application/octet-stream' })
+
+// The caps come from the saved status of the signed-in user: no test inherits one.
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
 
 describe('detectImportFileKind', () => {
   it('tells formats apart by content, not by name', () => {
@@ -80,6 +88,71 @@ describe('readImportFile', () => {
     const tooLong = await readImportFile(file(buildXlsx(rows), 'long.xlsx'))
     expect(tooLong.ok).toBe(false)
     expect((tooLong as { error: string }).error).toContain(String(MAX_XLSX_ROWS))
+  })
+
+  it('takes its caps from the status the server published, not from its own constants', async () => {
+    // A signed-in user whose saved status carries the server's caps.
+    const payload = btoa(JSON.stringify({ user_id: 'u-1', tenant_id: 't-1' }))
+    localStorage.setItem('tc_access', `h.${payload}.s`)
+    writeStatusCache({
+      import_limits: {
+        max_file_bytes: 2 * 1024 * 1024,
+        max_unpacked_bytes: 50 * 1024 * 1024,
+        max_rows: 3,
+        max_columns: 2,
+      },
+    })
+    expect(importLimits()).toEqual({
+      maxFileBytes: 2 * 1024 * 1024,
+      maxUnpackedBytes: 50 * 1024 * 1024,
+      maxRows: 3,
+      maxColumns: 2,
+    })
+
+    // Four data rows are one over the server's cap of three.
+    const tooLong = await readImportFile(
+      file(buildXlsx([['a'], ['1'], ['2'], ['3'], ['4']]), 'long.xlsx'),
+    )
+    expect(tooLong).toMatchObject({ ok: false })
+    expect((tooLong as { error: string }).error).toContain('más de 3 filas')
+
+    // Three columns are cut to the server's two.
+    const wide = await readImportFile(
+      file(
+        buildXlsx([
+          ['a', 'b', 'c'],
+          ['1', '2', '3'],
+        ]),
+        'w.xlsx',
+      ),
+    )
+    expect(wide).toEqual({ ok: true, text: 'a,b\n1,2' })
+
+    // A workbook over the server's 2 MB is refused with that figure.
+    const big = new Uint8Array(2 * 1024 * 1024 + 1)
+    big.set([0x50, 0x4b, 0x03, 0x04])
+    const tooBig = await readImportFile(file(big, 'big.xlsx'))
+    expect((tooBig as { error: string }).error).toBe('El archivo de Excel supera 2 MB.')
+  })
+
+  it('falls back to its own caps when the status has none, or an unusable one', () => {
+    const fallback = {
+      maxFileBytes: MAX_XLSX_BYTES,
+      maxUnpackedBytes: 50 * 1024 * 1024,
+      maxRows: MAX_XLSX_ROWS,
+      maxColumns: 50,
+    }
+    // No session, so no saved status.
+    expect(importLimits()).toEqual(fallback)
+
+    const payload = btoa(JSON.stringify({ user_id: 'u-1', tenant_id: 't-1' }))
+    localStorage.setItem('tc_access', `h.${payload}.s`)
+    // A status saved before the field existed.
+    writeStatusCache({ plan: 'semilla' })
+    expect(importLimits()).toEqual(fallback)
+    // A cap that is not a whole number above zero is ignored, one by one.
+    writeStatusCache({ import_limits: { max_rows: 0, max_columns: '9', max_file_bytes: 1024 } })
+    expect(importLimits()).toEqual({ ...fallback, maxFileBytes: 1024 })
   })
 
   it('refuses a corrupt zip', async () => {

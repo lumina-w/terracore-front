@@ -163,6 +163,8 @@ with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling bo
 
 `AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
 cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+The last-days trial banner (`BillingTrialBanner`) asks for the card, so it only shows while
+`has_payment_method` is false: with a card on file the trial banner already says when the trial ends.
 
 `useTrialGuard()` (`hooks/useTrialGuard.ts`) is what the billing state lets the user do on a screen, and every
 page asks it before a write. Its three answers are separate on purpose:
@@ -346,7 +348,10 @@ A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
   of a workbook, so each module keeps its one parser and its one set of row rules, and offline the
   rows still become pending creations. The type comes from the bytes, never the name: only `.xlsx`
   passes; `.xls` and `.xlsm` (macros) are refused, with caps on size (5 MB), unzipped size (50 MB),
-  rows (5000) and columns (50). Formulas are not evaluated (the saved value is read), dates become
+  rows (5000) and columns (50). Those four caps are the backend's: it publishes them as `import_limits`
+  in `/billing/status/` and `importLimits()` reads them from the saved status, so a cap changes in one
+  place; the constants of `lib/importFile.ts` are only the fallback for a status that predates the
+  field. Formulas are not evaluated (the saved value is read), dates become
   `YYYY-MM-DD`. The parser is `read-excel-file` (maintained, no known vulnerabilities in
   `npm audit`; do not use `xlsx`/SheetJS from npm, unmaintained with open advisories), loaded on
   demand. A modal that reads a file calls `readImportFile`, not `FileReader`.
@@ -419,7 +424,9 @@ and this client does not do it in its place. The rows of a history imported offl
 `skip_dose_discount`, so the server leaves their dose alone like the online import does. An edit of a
 synced record moves no stock. The next dose cannot be earlier than the application date
 (`isNextDoseBeforeApplied`, same message as the backend), in the form and in the import; an edit only
-checks it when one of the two dates changed.
+checks it when one of the two dates changed. The form blocks its button while the record is being
+saved (`saving` in `VacunaForm`): a second press would register the vaccination, and discount the
+dose, twice.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
@@ -528,9 +535,10 @@ signup, code confirmation, resend, login and recovery agree with the backend's l
 account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
 which opens the code screen (with resend) for the typed email and returns to the login.
 
-**Acceptance of the Términos.** The backend stores when each account accepted the Términos and the Política de
-privacidad, and which version. The checkbox is always `TermsLabel` (`features/auth/terms-label.tsx`): do not change
-its wording or its two links without changing `TERMS_ACCEPTANCE_DOCUMENTS` in `terracore-back`. Three places ask:
+**Acceptance of the Términos.** The backend stores when each account accepted the Términos, the Política de
+privacidad and the Política de Habeas Data, and which version of each. The checkbox is always `TermsLabel`
+(`features/auth/terms-label.tsx`), which names the three with a link to each: do not change its wording or its links
+without changing `TERMS_ACCEPTANCE_DOCUMENTS` in `terracore-back`. Three places ask:
 
 - **Email signup**: `registerUser()` sends `accept_terms` with the state of the checkbox; the backend answers 400
   `errors.accept_terms` without it.

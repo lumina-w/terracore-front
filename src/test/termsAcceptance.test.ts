@@ -107,13 +107,21 @@ describe('email signup', () => {
     mockFetch(() =>
       json(400, {
         detail: 'Hay errores en los campos enviados.',
-        errors: { accept_terms: ['Debes aceptar los Términos y la Política de privacidad.'] },
+        errors: {
+          accept_terms: [
+            'Debes aceptar los Términos, la Política de privacidad y la Política de Habeas Data.',
+          ],
+        },
       }),
     )
 
     await expect(signup(false)).rejects.toMatchObject({
-      message: 'Debes aceptar los Términos y la Política de privacidad.',
-      fields: { accept_terms: 'Debes aceptar los Términos y la Política de privacidad.' },
+      message:
+        'Debes aceptar los Términos, la Política de privacidad y la Política de Habeas Data.',
+      fields: {
+        accept_terms:
+          'Debes aceptar los Términos, la Política de privacidad y la Política de Habeas Data.',
+      },
     })
   })
 })

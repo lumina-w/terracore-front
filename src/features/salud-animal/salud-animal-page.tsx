@@ -2163,11 +2163,16 @@ function VacunaForm({
   animals: AnimalSimple[]
   vets: Usuario[]
   onCancel: () => void
-  onSave: (r: VacunaRecord) => void
+  onSave: (r: VacunaRecord) => void | Promise<void>
   isAdmin: boolean
   currentUserId: string
   insumos: Insumo[]
 }) {
+  // While the record is being saved the button is blocked: a second press would
+  // register the same vaccination twice (two records, two doses discounted). The
+  // ref closes the gap before the state reaches the button.
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [d, setD] = useState<VacunaDraft>(() =>
     initial
       ? {
@@ -2596,31 +2601,39 @@ function VacunaForm({
         <Button
           variant="primary"
           iconLeft={<Icon name={initial ? 'save' : 'check'} size={16} />}
-          disabled={!valid || (!!initial && !isDirty)}
-          onClick={() =>
-            valid &&
-            onSave({
-              ...d,
-              aplicada: d.aplicada
-                ? d.aplicadaHora
-                  ? `${d.aplicada}T${d.aplicadaHora}:00`
-                  : `${d.aplicada}T00:00:00`
-                : d.aplicada,
-              dosis: doseNum ?? 0,
-              proxima: d.proxima || '—',
-              treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
-              supply_used: d.supply_used || null,
-              quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
-              is_expired: isNextDoseExpired({
-                proxima: d.proxima,
-                proximaAplicada: d.proximaAplicada,
-              }),
-              is_due_soon: isNextDoseDueWithin(
-                { proxima: d.proxima, proximaAplicada: d.proximaAplicada },
-                30,
-              ),
-            })
-          }
+          loading={saving}
+          disabled={!valid || (!!initial && !isDirty) || saving}
+          onClick={async () => {
+            if (!valid || savingRef.current) return
+            savingRef.current = true
+            setSaving(true)
+            try {
+              await onSave({
+                ...d,
+                aplicada: d.aplicada
+                  ? d.aplicadaHora
+                    ? `${d.aplicada}T${d.aplicadaHora}:00`
+                    : `${d.aplicada}T00:00:00`
+                  : d.aplicada,
+                dosis: doseNum ?? 0,
+                proxima: d.proxima || '—',
+                treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
+                supply_used: d.supply_used || null,
+                quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
+                is_expired: isNextDoseExpired({
+                  proxima: d.proxima,
+                  proximaAplicada: d.proximaAplicada,
+                }),
+                is_due_soon: isNextDoseDueWithin(
+                  { proxima: d.proxima, proximaAplicada: d.proximaAplicada },
+                  30,
+                ),
+              })
+            } finally {
+              savingRef.current = false
+              setSaving(false)
+            }
+          }}
         >
           {initial ? 'Guardar cambios' : 'Registrar'}
         </Button>

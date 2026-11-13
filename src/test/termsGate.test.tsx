@@ -139,6 +139,10 @@ describe('an account with no acceptance stored', () => {
       'href',
       'https://terracoreapp.co/privacidad/',
     )
+    expect(screen.getByRole('link', { name: 'Política de Habeas Data' })).toHaveAttribute(
+      'href',
+      'https://terracoreapp.co/habeas-data/',
+    )
     expect(continuar()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeEnabled()
   })
@@ -203,7 +207,7 @@ describe('an account with no acceptance stored', () => {
       method: 'POST',
       url: ACCEPT_TERMS_PATH,
       body: JSON.stringify({ accept_terms: true }),
-      label: 'Aceptar los Términos y la Política de privacidad',
+      label: 'Aceptar los Términos, la Política de privacidad y la Política de Habeas Data',
       module: 'Perfil',
       dedupe_key: ACCEPT_TERMS_DEDUPE,
       created_at: new Date().toISOString(),

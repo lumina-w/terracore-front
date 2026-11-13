@@ -1,7 +1,7 @@
 import { db } from './db'
 
 /**
- * Acceptance of the Términos and the Política de privacidad.
+ * Acceptance of the Términos, the Política de privacidad and the Política de Habeas Data.
  *
  * The backend keeps the evidence on the user (when, and which version of each
  * document). An account that has none (older than the rule, or invited by an
@@ -18,7 +18,8 @@ export const ACCEPT_TERMS_DEDUPE = 'POST:/auth/users/me/accept-terms/'
 /** `code` of the 400 that `POST /auth/google/` answers when creating the account needs it. */
 export const TERMS_REQUIRED_CODE = 'terms_required'
 
-export const TERMS_REQUIRED_MESSAGE = 'Debes aceptar los Términos y la Política de privacidad.'
+export const TERMS_REQUIRED_MESSAGE =
+  'Debes aceptar los Términos, la Política de privacidad y la Política de Habeas Data.'
 
 /**
  * Whether a `/auth/users/me/` body says the acceptance is missing.

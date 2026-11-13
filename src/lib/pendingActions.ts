@@ -298,7 +298,7 @@ const RULES: Rule[] = [
     path: /^\/api\/v1\/auth\/users\/me\/accept-terms\/$/,
     plan: async () => ({
       module: 'Perfil',
-      label: 'Aceptar los Términos y la Política de privacidad',
+      label: 'Aceptar los Términos, la Política de privacidad y la Política de Habeas Data',
       dedupe_key: ACCEPT_TERMS_DEDUPE,
       response: {
         status: 202,

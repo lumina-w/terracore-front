@@ -222,10 +222,13 @@ export function AppLayout({
         </header>
 
         {isAdmin && tenantStatus && <TrialBanner status={tenantStatus} />}
+        {/* It asks for the card, so it only shows while there is none: with a card
+            on file the trial banner above already says when the trial ends. */}
         {isAdmin &&
           tenantStatus?.is_trial &&
           (tenantStatus.days_remaining ?? 0) <= 7 &&
-          !tenantStatus.trial_expired && (
+          !tenantStatus.trial_expired &&
+          !tenantStatus.has_payment_method && (
             <BillingTrialBanner daysRemaining={tenantStatus.days_remaining ?? 0} />
           )}
 

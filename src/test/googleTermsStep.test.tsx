@@ -37,7 +37,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 const TERMS_REQUIRED = json.bind(null, 400, {
-  detail: 'Debes aceptar los Términos y la Política de privacidad.',
+  detail: 'Debes aceptar los Términos, la Política de privacidad y la Política de Habeas Data.',
   code: 'terms_required',
 })
 const CREATED = json.bind(null, 200, {
@@ -100,6 +100,10 @@ describe('creating an account with Google', () => {
     expect(within(dialog).getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute(
       'href',
       'https://terracoreapp.co/privacidad/',
+    )
+    expect(within(dialog).getByRole('link', { name: 'Política de Habeas Data' })).toHaveAttribute(
+      'href',
+      'https://terracoreapp.co/habeas-data/',
     )
     expect(within(dialog).getByRole('button', { name: 'Continuar' })).toBeDisabled()
     // The first request carries no acceptance: the backend decides whether it is needed.

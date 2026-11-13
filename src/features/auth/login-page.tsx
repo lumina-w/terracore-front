@@ -51,7 +51,7 @@ import { apiErrorMessage } from '@/lib/apiError'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
-import { TERMS_REQUIRED_CODE } from '@/lib/terms'
+import { TERMS_REQUIRED_CODE, TERMS_REQUIRED_MESSAGE } from '@/lib/terms'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import type { DocumentType } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
@@ -428,8 +428,7 @@ export function LoginPage() {
     setSignupError(null)
     setFieldErrors({})
     if (!step3Valid || !signupAcceptTerms) {
-      if (!signupAcceptTerms)
-        setSignupError('Debes aceptar los Términos y la Política de privacidad.')
+      if (!signupAcceptTerms) setSignupError(TERMS_REQUIRED_MESSAGE)
       return
     }
     setSignupLoading(true)
@@ -788,7 +787,7 @@ export function LoginPage() {
           <DialogCard
             icon="shield-check"
             title="Antes de crear tu cuenta"
-            description="Tu correo de Google aún no tiene cuenta en TerraCore. Para crearla necesitamos que aceptes los Términos y la Política de privacidad."
+            description="Tu correo de Google aún no tiene cuenta en TerraCore. Para crearla necesitamos que aceptes los Términos, la Política de privacidad y la Política de Habeas Data."
             ariaLabel="Aceptar los Términos para crear la cuenta"
             footer={
               <>
