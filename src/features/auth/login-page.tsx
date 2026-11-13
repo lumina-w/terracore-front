@@ -23,6 +23,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
+import { LoginBackdrop } from '@/features/auth/login-backdrop'
 import { LoginMosaic } from '@/features/auth/login-mosaic'
 import { Notice } from '@/components/molecules/notice'
 import { Segment, Segmented } from '@/components/molecules/segmented'
@@ -715,8 +716,9 @@ export function LoginPage() {
         </h1>
       </section>
 
-      {/* ── Form panel: light sheet on mobile, half screen on desktop ── */}
-      <section className="flex flex-1 flex-col bg-background text-foreground max-lg:rounded-t-[28px] px-6 py-7 lg:px-8 lg:py-12">
+      {/* ── Form panel: floating glass card over the animated green backdrop ── */}
+      <section className="relative isolate flex flex-1 flex-col overflow-hidden px-4 py-7 sm:px-6 lg:px-8 lg:py-12">
+        <LoginBackdrop />
         {foreignPending && (
           <DialogCard
             icon="triangle-alert"
@@ -736,8 +738,8 @@ export function LoginPage() {
             }
           />
         )}
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-[400px]">
+        <div className="relative flex flex-1 items-center justify-center">
+          <div className="w-full max-w-[464px] rounded-3xl border border-white/40 bg-background/85 p-6 text-foreground shadow-[0_24px_60px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-8">
             {awaitingConfirmation ? (
               <div key="confirm" className="animate-tc-fade-up">
                 <div className="mb-6 text-center">
@@ -1611,13 +1613,13 @@ export function LoginPage() {
         </div>
 
         {/* Footer */}
-        <footer className="mt-8 flex flex-col items-center gap-3 text-xs text-muted-foreground sm:flex-row sm:justify-between">
+        <footer className="relative mt-8 flex flex-col items-center gap-3 text-xs text-white/70 sm:flex-row sm:justify-between">
           <span>© 2026 TerraCore</span>
           <div className="flex gap-[18px]">
             <a
               target="_blank"
               href="https://terracoreapp.co/privacidad/"
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1 hover:text-white transition-colors"
             >
               <ShieldCheck size={12} />
               Privacidad
@@ -1625,7 +1627,7 @@ export function LoginPage() {
             <a
               target="_blank"
               href="https://terracoreapp.co/terminos/"
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1 hover:text-white transition-colors"
             >
               <FileText size={12} />
               Términos
@@ -1634,7 +1636,7 @@ export function LoginPage() {
               target="_blank"
               rel="noopener noreferrer"
               href={SUPPORT_URL}
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1 hover:text-white transition-colors"
             >
               <LifeBuoy size={12} />
               Soporte
