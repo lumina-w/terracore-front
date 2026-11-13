@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ImportSpecTable, RequiredLegend } from './ImportSpecTable'
 import type { ImportColumnSpec } from './importSpec'
 import { ModalShell } from '@/components/molecules/modal-shell'
@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon'
 import { csvEscape, triggerDownload, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { readImportFile } from '@/lib/importFile'
 import { cn } from '@/lib/utils'
+import { TextAction } from '@/components/ui/text-action'
 
 /** One row of the "especificaciones de columnas" table. */
 export type CsvSpec = ImportColumnSpec
@@ -39,6 +40,10 @@ interface CsvImportModalProps<T> {
   /** Receives only the valid rows. Return `VALIDATION_FAILED` to show the server's per-row errors. */
   onImport: (rows: T[]) => Promise<CsvImportOutcome>
   onCancel: () => void
+  /** "Descargar plantilla": the columns in the order of the module's table plus example rows. */
+  template?: { filename: string; headers: readonly string[]; rows: readonly (readonly string[])[] }
+  /** Runs once when the modal opens (e.g. a sync so the Sede column sees fresh facilities). */
+  onOpen?: () => void
 }
 
 const IMPORT_PAGE_SIZE = 25
@@ -70,7 +75,13 @@ export function CsvImportModal<T>({
   parse,
   onImport,
   onCancel,
+  template,
+  onOpen,
 }: CsvImportModalProps<T>) {
+  useEffect(() => {
+    onOpen?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [stage, setStage] = useState<'drop' | 'preview'>('drop')
   const [parsed, setParsed] = useState<(CsvParseResult<T> & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
@@ -191,6 +202,22 @@ export function CsvImportModal<T>({
         <>
           {subtitle}
           <RequiredLegend />
+          {template && (
+            <TextAction
+              className="mt-1 text-xs"
+              icon={<Icon name="file-down" size={13} />}
+              onClick={() =>
+                triggerDownload(
+                  template.filename,
+                  [template.headers, ...template.rows]
+                    .map((r) => r.map(csvEscape).join(','))
+                    .join('\n'),
+                )
+              }
+            >
+              Descargar plantilla
+            </TextAction>
+          )}
         </>
       }
       footer={

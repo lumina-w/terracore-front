@@ -95,7 +95,7 @@ function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: Imp
               {note ? (
                 <span className="font-medium text-accent-700">{note}</span>
               ) : (
-                <span className="italic text-muted-foreground/70">Sin restricciones</span>
+                <span className="italic text-muted-foreground/70">Sin regla</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +116,7 @@ function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: Imp
 /**
  * The "Ver especificaciones de columnas" block of every import modal: Columna
  * (with the red asterisk when required, its key is `RequiredLegend`), Tipo (the
- * data type), Descripción, Regla / Restricción and Ejemplo. One component for every module, so they all
+ * data type), Descripción, Regla and Ejemplo. One component for every module, so they all
  * read the same; each module keeps its own list of `specs`.
  */
 export function ImportSpecTable({
@@ -157,7 +157,7 @@ export function ImportSpecTable({
                   <th className={TH}>Columna</th>
                   <th className={TH}>Tipo</th>
                   <th className={TH}>Descripción</th>
-                  <th className={TH}>Regla / Restricción</th>
+                  <th className={TH}>Regla</th>
                   <th className={TH}>Ejemplo</th>
                 </tr>
               </thead>
@@ -178,7 +178,7 @@ export function ImportSpecTable({
                       {note ? (
                         <span className="text-accent-700 font-medium">{note}</span>
                       ) : (
-                        <span className="text-muted-foreground/50 italic">Sin restricciones</span>
+                        <span className="text-muted-foreground/50 italic">Sin regla</span>
                       )}
                     </td>
                     <td className="px-3 py-2 font-mono text-foreground whitespace-nowrap">{ex}</td>

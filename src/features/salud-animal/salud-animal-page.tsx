@@ -25,6 +25,7 @@ import { colMinWidth } from '@/lib/tableWidths'
 import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { HealthSummaryCards } from '@/components/SaludAnimal/HealthSummaryCards'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { NumberInput } from '@/components/ui/number-input'
@@ -1025,15 +1026,7 @@ function PorAnimalTab({
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Button
-            variant="outline"
-            size="md"
-            iconLeft={<Icon name="x" size={15} />}
-            disabled={!hasFilter}
-            onClick={clearFilters}
-          >
-            <span className="hidden sm:inline">Limpiar filtros</span>
-          </Button>
+          <ClearFiltersButton disabled={!hasFilter} onClick={clearFilters} />
         </div>
       </div>
       {/* Mobile cards */}
@@ -1044,11 +1037,7 @@ function PorAnimalTab({
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
             <p>Ajusta los filtros para ver animales.</p>
-            {hasFilter && (
-              <Button variant="ghost" size="sm" className="mt-3" onClick={clearFilters}>
-                Limpiar filtros
-              </Button>
-            )}
+            {hasFilter && <ClearFiltersButton size="sm" className="mt-3" onClick={clearFilters} />}
           </div>
         ) : (
           paginated.map((a) => {
@@ -1246,9 +1235,7 @@ function PorAnimalTab({
                         <p className="text-base font-semibold mb-1">Sin resultados</p>
                         <p>Ajusta los filtros para ver animales.</p>
                         {hasFilter && (
-                          <Button variant="ghost" size="sm" className="mt-3" onClick={clearFilters}>
-                            Limpiar filtros
-                          </Button>
+                          <ClearFiltersButton size="sm" className="mt-3" onClick={clearFilters} />
                         )}
                       </div>
                     </td>
@@ -2970,7 +2957,7 @@ function SaludContent() {
             <ScopeBadge className="self-center" />
             {canWrite && (
               <Button
-                variant="secondary"
+                variant="primary"
                 iconLeft={<Icon name="syringe" size={16} />}
                 className="max-md:hidden"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
@@ -3266,7 +3253,7 @@ function SaludContent() {
 
       {canWrite && (
         <Button
-          variant="secondary"
+          variant="primary"
           size="fab"
           iconLeft={<Icon name="syringe" size={20} />}
           className="fixed bottom-[102px] right-4 z-20 md:hidden"

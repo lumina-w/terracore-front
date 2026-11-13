@@ -50,7 +50,7 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
       'Columna',
       'Tipo',
       'Descripción',
-      'Regla / Restricción',
+      'Regla',
       'Ejemplo',
     ])
 
