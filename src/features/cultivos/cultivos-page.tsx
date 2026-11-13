@@ -239,12 +239,6 @@ function CropForm({
       subtitle={sub}
       onClose={onCancel}
       fullScreen
-      footerNote={
-        <>
-          <Icon name="cloud" size={14} />
-          Se guarda aunque no tengas conexión.
-        </>
-      }
       footer={
         <>
           <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
@@ -261,6 +255,16 @@ function CropForm({
         </>
       }
     >
+      <div className="mb-4 flex flex-col gap-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
+          obligatorios.
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Icon name="cloud" size={14} />
+          Se guarda aunque no tengas conexión.
+        </span>
+      </div>
       <FormGrid>
         {field(
           'crop-code',
@@ -406,10 +410,6 @@ function CropForm({
           </span>
         </div>
       </FormGrid>
-      <p className="mt-4 text-xs text-muted-foreground flex items-center gap-1">
-        <span className="text-accent font-semibold">*</span> Los campos marcados con asterisco son
-        obligatorios.
-      </p>
     </ModalShell>
   )
 }
