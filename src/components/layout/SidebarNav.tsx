@@ -126,15 +126,15 @@ export function SidebarNav({
                   <p className="text-sm font-semibold text-white leading-tight truncate">
                     {displayName || '-'}
                   </p>
-                  <p className="text-[11px] text-white/60 leading-tight truncate">{displayRole}</p>
                   {me?.position && (
-                    <p className="text-[10px] text-accent-500 leading-tight truncate">
+                    <p className="text-[11px] text-accent-500 leading-tight truncate">
                       {me.position
                         .trim()
                         .toLowerCase()
                         .replace(/\b\w/g, (c) => c.toUpperCase())}
                     </p>
                   )}
+                  <p className="text-[11px] text-white/60 leading-tight truncate">{displayRole}</p>
                 </div>
               </button>
               <LogoutButton onClick={requestLogout} />

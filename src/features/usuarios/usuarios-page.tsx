@@ -2402,10 +2402,31 @@ function UsuariosContent() {
           }
         >
           <UserHeader u={modal.row} />
-          <p className="m-0 text-md leading-normal text-foreground">
-            ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo})
-            del sistema? Perderá acceso inmediatamente.
-          </p>
+          <div className="space-y-3.5">
+            <p className="m-0 text-md leading-normal text-foreground">
+              ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo}
+              ) del sistema? Perderá acceso inmediatamente.
+            </p>
+            <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
+              <p className="m-0 font-semibold text-foreground">Qué se elimina y qué se conserva</p>
+              <ul className="m-0 list-none space-y-2.5 p-0">
+                <li className="flex items-start gap-2">
+                  <Icon name="trash-2" size={14} className="mt-0.5 shrink-0 text-destructive" />
+                  Se eliminan su cuenta y sus relaciones con los módulos: accesos a sedes,
+                  notificaciones y solicitudes de exportación.
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="unlink" size={14} className="mt-0.5 shrink-0" />
+                  Los registros donde figura (vacunas, lotes, compras, pérdidas y movimientos de
+                  insumos) se conservan, pero quedan sin responsable.
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="power" size={14} className="mt-0.5 shrink-0 text-success" />
+                  Si solo quieres quitarle el acceso, desactívalo: así no pierdes nada.
+                </li>
+              </ul>
+            </div>
+          </div>
         </ModalFrame>
       )}
 
