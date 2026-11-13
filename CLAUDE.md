@@ -553,6 +553,12 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
   `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a
   record loaded by mistake (it also removes the sale from the P&L).
+- **Crops end by "Cerrar ciclo", not by delete** (`features/cultivos/cycleModals.tsx`, `useCultivos.closeCycle` /
+  `reopenCycle` / `savePartialLosses`, offline through the outbox). Reason (`cosecha_final`/`perdida_total`/
+  `renovacion`/`otro`), date, loss cause (total loss only) and note travel together; `status` is derived by the
+  server. The list defaults to open cycles ("Ciclos cerrados" chip); summary cards count open cycles and
+  `activeArea` (area minus `partial_losses`). The import has no Estado column; the export adds the cycle.
+  A batch cannot be dated after its crop's `closed_at` (`cropsForBatch`, `batchAfterClosureError`).
 - **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py`): income =
   production sales + animal sales by exit month; expenses = animales (purchase price by `acquired_at` month),
   insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
