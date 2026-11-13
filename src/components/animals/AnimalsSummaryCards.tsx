@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { SummaryCard } from '@/components/molecules/summary-card'
+import { ANIMAL_TYPE_TONE } from '@/components/ui/animal-icons'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
@@ -226,10 +227,13 @@ export function AnimalsSummaryCards({
                   {TIPOS.filter((t) => (stats?.by_type[t] ?? 0) > 0).map((t) => (
                     <span
                       key={t}
-                      className="rounded-pill bg-muted px-[9px] py-[3px] text-muted-foreground"
+                      className={cn(
+                        'rounded-pill px-[9px] py-[3px]',
+                        ANIMAL_TYPE_TONE[TIPOS_LABEL[t] as Animal['tipo']],
+                      )}
                     >
                       {TIPOS_LABEL[t]}{' '}
-                      <strong className="font-semibold text-foreground">{stats!.by_type[t]}</strong>
+                      <strong className="font-semibold">{stats!.by_type[t]}</strong>
                     </span>
                   ))}
                 </div>

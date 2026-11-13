@@ -30,3 +30,13 @@ describe('AnimalsSummaryCards health card', () => {
     expect(screen.getByText('Enfermo').closest('[inert]')).not.toBeNull()
   })
 })
+
+describe('AnimalsSummaryCards type chips', () => {
+  it('colors each type chip like its icon in the table', () => {
+    render(<AnimalsSummaryCards animalsLoading={false} animals={animals} />)
+    expect(screen.getByText('Bovino', { exact: false }).closest('span.rounded-pill')).toHaveClass(
+      'bg-animal-bovino',
+      'text-animal-bovino-foreground',
+    )
+  })
+})
