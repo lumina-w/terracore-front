@@ -103,6 +103,8 @@ export const PRIORITY_MAP: Record<string, NotificationPriority> = {
   payment_method_updated: 'info',
   payment_approved: 'info',
   payment_declined: 'critical',
+  verification_approved: 'info',
+  verification_rejected: 'critical',
 }
 
 export function getNotificationPriority(type: string): NotificationPriority {
@@ -177,6 +179,8 @@ export const TYPE_TITLE: Record<string, string> = {
   payment_method_updated: 'Método de pago actualizado',
   payment_approved: 'Pago aprobado',
   payment_declined: 'Pago rechazado',
+  verification_approved: 'Verificación aprobada',
+  verification_rejected: 'Verificación rechazada',
 }
 
 // ── Module, icon and color ────────────────────────────────────────────────────
@@ -284,6 +288,8 @@ export const TYPE_META: Record<string, NotificationTypeMeta> = {
   payment_method_updated: { module: 'suscripcion', icon: 'credit-card', tone: 'info' },
   payment_approved: { module: 'suscripcion', icon: 'check', tone: 'success' },
   payment_declined: { module: 'suscripcion', icon: 'x-circle', tone: 'destructive' },
+  verification_approved: { module: 'empresa', icon: 'shield-check', tone: 'success' },
+  verification_rejected: { module: 'empresa', icon: 'shield-alert', tone: 'destructive' },
   // Trial / plan
   trial_10_days: { module: 'suscripcion', icon: 'clock', tone: 'warning' },
   trial_5_days: { module: 'suscripcion', icon: 'clock', tone: 'orange' },

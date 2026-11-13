@@ -192,7 +192,7 @@ export function VerificationSection({ hasNit }: { hasNit: boolean }) {
 
       {status?.status === 'pending' && (
         <Notice tone="info" icon={<Icon name="clock" size={14} className="shrink-0" />}>
-          Recibimos tus documentos. Te avisamos aquí cuando terminemos la revisión.
+          Recibimos tus documentos. Te avisamos en las notificaciones cuando terminemos la revisión.
         </Notice>
       )}
       {status?.status === 'rejected' && status.rejection_reason && (

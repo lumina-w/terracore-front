@@ -89,6 +89,8 @@ const BACKEND_TYPES = [
   'payment_method_updated',
   'payment_approved',
   'payment_declined',
+  'verification_approved',
+  'verification_rejected',
 ]
 
 describe('notification priority map', () => {
