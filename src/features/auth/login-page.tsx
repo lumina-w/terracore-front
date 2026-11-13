@@ -188,7 +188,7 @@ type GoogleProfile = {
 // The support channel the landing already has: the WhatsApp in its footer, the
 // number behind `WHATSAPP_NUMBER` in terracore-page (`src/utils/constants.ts`).
 // The landing has no /soporte/ page to point at.
-const SUPPORT_URL = 'https://wa.me/573108283088'
+const SUPPORT_URL = 'https://www.terracoreapp.co/soporte/'
 
 const AUTH_SUBMIT = 'mt-1 rounded-[10px] max-md:min-h-[52px] max-md:rounded-[14px] max-md:text-md'
 
