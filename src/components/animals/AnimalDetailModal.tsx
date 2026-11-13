@@ -210,6 +210,9 @@ export function AnimalDetailModal({
                   <> · Vendido por {fmtCOP(animal.sale_value)}</>
                 )}
               </span>
+              {animal.exit_reason === 'otro' && animal.exit_note && (
+                <span className="whitespace-pre-wrap text-foreground">{animal.exit_note}</span>
+              )}
             </div>
           )}
 

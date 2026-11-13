@@ -14,6 +14,7 @@ export type BackendAnimal = {
   exit_reason?: ExitReason | null
   sale_value?: string | null
   exited_at?: string | null
+  exit_note?: string
   created_at?: string
   note?: string | null
 }
@@ -46,6 +47,8 @@ export type Animal = {
   exit_reason?: ExitReason | null
   sale_value?: number | null
   exited_at?: string | null
+  /** Why it left, only for the reason "otro" (required then). */
+  exit_note?: string
   created_at?: string
   note?: string | null
 }

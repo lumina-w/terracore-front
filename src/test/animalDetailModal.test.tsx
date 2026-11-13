@@ -45,4 +45,21 @@ describe('animal detail', () => {
     expect(screen.getByText(/Dado de baja: Venta/)).toBeInTheDocument()
     expect(screen.getByText(/Vendido por \$3\.200\.000/)).toBeInTheDocument()
   })
+
+  it('shows the detail written for the reason Otro', () => {
+    render(
+      <AnimalDetailModal
+        animal={{
+          ...base,
+          exit_reason: 'otro',
+          exited_at: '2026-10-02',
+          sale_value: 0,
+          exit_note: 'Se donó a la vereda',
+        }}
+        isOpen
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByText('Se donó a la vereda')).toBeInTheDocument()
+  })
 })

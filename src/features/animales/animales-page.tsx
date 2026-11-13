@@ -2190,6 +2190,7 @@ function ExitAnimalModal({
   const [reason, setReason] = useState<ExitReason>('venta')
   const [saleValue, setSaleValue] = useState('')
   const [exitedAt, setExitedAt] = useState(TODAY)
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   // Not before the animal joined the herd (or was born, for an old record).
   const minDate = animal.acquired_at || animal.nacimiento || undefined
@@ -2201,7 +2202,8 @@ function ExitAnimalModal({
         ? 'No puede ser anterior a la adquisición del animal.'
         : null
   const valueMissing = reason === 'venta' && saleValue === ''
-  const valid = !dateError && !valueMissing && !busy
+  const noteMissing = reason === 'otro' && note.trim() === ''
+  const valid = !dateError && !valueMissing && !noteMissing && !busy
 
   return (
     <ModalShell
@@ -2227,6 +2229,7 @@ function ExitAnimalModal({
                   reason,
                   saleValue: reason === 'venta' ? Number(saleValue) || 0 : 0,
                   exitedAt,
+                  note,
                 })
               } finally {
                 setBusy(false)
@@ -2271,12 +2274,11 @@ function ExitAnimalModal({
               Entra como ingreso del mes de la baja. Escribe 0 si no hubo pago.
             </span>
           </div>
-        ) : (
+        ) : reason === 'muerte' ? (
           <p className="m-0 text-xs text-muted-foreground">
-            Sin venta: el valor registrado es 0.
-            {reason === 'muerte' && ' Se marcará como fallecido.'}
+            Sin venta: el valor registrado es 0. Se marcará como fallecido.
           </p>
-        )}
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="exit-date" required className="mb-0">
             Fecha de la baja
@@ -2290,6 +2292,25 @@ function ExitAnimalModal({
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
         </div>
+        {reason === 'otro' && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="exit-note" required className="mb-0">
+              Detalle del motivo
+            </Label>
+            <textarea
+              id="exit-note"
+              className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
+              rows={2}
+              maxLength={500}
+              placeholder="Ej. Se donó a la vereda, se perdió en el monte…"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <span className="text-xs text-muted-foreground">
+              Sin venta: el valor registrado es 0. {note.length}/500
+            </span>
+          </div>
+        )}
       </FormGrid>
     </ModalShell>
   )

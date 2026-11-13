@@ -512,7 +512,7 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
   hours 2. Animal counts are integers and are not quantities.
 - **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
-  sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
+  sale can have one), date and, for `otro` only, a required `exit_note` travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
   offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
   the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
   `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a

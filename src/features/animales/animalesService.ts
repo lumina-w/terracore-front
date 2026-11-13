@@ -68,6 +68,7 @@ export function fromBackend(b: BackendAnimal): Animal {
     exit_reason: b.exit_reason ?? null,
     sale_value: b.sale_value != null ? Number(b.sale_value) : null,
     exited_at: b.exited_at ?? null,
+    exit_note: b.exit_note ?? '',
     created_at: b.created_at ?? '',
     note: b.note ?? null,
     _dirty: (b as Record<string, unknown>)._dirty as boolean | undefined,
@@ -102,6 +103,8 @@ export interface ExitInput {
   /** Only a sale can have a value; anything else is sent as 0. */
   saleValue: number
   exitedAt: string
+  /** Required with the reason "otro", ignored otherwise. */
+  note?: string
 }
 
 /**
@@ -114,13 +117,14 @@ export function exitPayload(e: ExitInput): Record<string, unknown> {
     exit_reason: e.reason,
     sale_value: e.reason === 'venta' ? e.saleValue : 0,
     exited_at: e.exitedAt,
+    exit_note: e.reason === 'otro' ? (e.note ?? '').trim() : '',
     ...(e.reason === 'muerte' ? { health_status: 'fallecido' } : {}),
   }
 }
 
 /** `exit_reason: null` reverts the exit and clears the three fields. */
 export function revertExitPayload(): Record<string, unknown> {
-  return { exit_reason: null, sale_value: null, exited_at: null }
+  return { exit_reason: null, sale_value: null, exited_at: null, exit_note: '' }
 }
 
 export async function getAnimales(): Promise<{ animals: Animal[]; count: number }> {

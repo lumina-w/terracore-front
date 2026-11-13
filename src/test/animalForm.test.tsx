@@ -187,6 +187,24 @@ describe('Edit animal form', () => {
     expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
   })
 
+  it('asks for the detail when the reason is Otro, and only then', async () => {
+    withAnimals([lola])
+    const { user, form } = await openEdit('Lola')
+    await user.click(form.getByRole('button', { name: 'Dar de baja' }))
+    await screen.findByText('Dar de baja a Lola')
+    expect(document.getElementById('exit-note')).toBeNull()
+    await user.click(document.getElementById('exit-reason') as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Otro' }))
+    const note = document.getElementById('exit-note') as HTMLElement
+    expect(note).toBeInTheDocument()
+    const submit = within(note.closest('.bg-card') as HTMLElement).getByRole('button', {
+      name: 'Dar de baja',
+    })
+    expect(submit).toBeDisabled()
+    await user.type(note, 'Se donó a la vereda')
+    expect(submit).toBeEnabled()
+  })
+
   it('offers Revertir baja for an animal that already left', async () => {
     withAnimals([{ ...lola, exit_reason: 'venta', sale_value: 1, exited_at: '2026-01-02' }])
     const { form } = await openEdit('Lola')

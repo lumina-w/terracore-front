@@ -64,14 +64,18 @@ describe('exit payloads', () => {
       exit_reason: 'venta',
       sale_value: 3000000,
       exited_at: '2026-09-05',
+      exit_note: '',
     })
   })
 
   it('anything but a sale has value 0, and a death also sets fallecido', () => {
-    expect(exitPayload({ reason: 'otro', saleValue: 999, exitedAt: '2026-09-05' })).toEqual({
+    expect(
+      exitPayload({ reason: 'otro', saleValue: 999, exitedAt: '2026-09-05', note: ' Se donó ' }),
+    ).toEqual({
       exit_reason: 'otro',
       sale_value: 0,
       exited_at: '2026-09-05',
+      exit_note: 'Se donó',
     })
     expect(exitPayload({ reason: 'muerte', saleValue: 0, exitedAt: '2026-09-05' })).toMatchObject({
       exit_reason: 'muerte',
@@ -79,8 +83,19 @@ describe('exit payloads', () => {
     })
   })
 
-  it('revert clears the three fields with an explicit null', () => {
-    expect(revertExitPayload()).toEqual({ exit_reason: null, sale_value: null, exited_at: null })
+  it('only "otro" keeps the note', () => {
+    expect(
+      exitPayload({ reason: 'muerte', saleValue: 0, exitedAt: '2026-09-05', note: 'x' }).exit_note,
+    ).toBe('')
+  })
+
+  it('revert clears the exit fields and the note', () => {
+    expect(revertExitPayload()).toEqual({
+      exit_reason: null,
+      sale_value: null,
+      exited_at: null,
+      exit_note: '',
+    })
   })
 
   it('reads and sends the acquisition date, and leaves it out when empty', () => {
