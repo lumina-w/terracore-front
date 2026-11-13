@@ -26,7 +26,6 @@ import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
 import { LoginBackdrop } from '@/features/auth/login-backdrop'
 import { LoginMosaic } from '@/features/auth/login-mosaic'
 import { Notice } from '@/components/molecules/notice'
-import { Segment, Segmented } from '@/components/molecules/segmented'
 import { Button } from '@/components/ui/button'
 import { CancelButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -739,733 +738,216 @@ export function LoginPage() {
           />
         )}
         <div className="relative flex flex-1 items-center justify-center">
-          <div className="w-full max-w-[464px] rounded-3xl border border-white/40 bg-background/85 p-6 text-foreground shadow-[0_24px_60px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-8">
-            {awaitingConfirmation ? (
-              <div key="confirm" className="animate-tc-fade-up">
-                <div className="mb-6 text-center">
-                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
-                    <MailCheck size={22} />
-                  </div>
-                  <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
-                    Confirma tu correo
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Ingresa el código que enviamos a{' '}
-                    <span className="font-semibold text-foreground">{confirmationEmail}</span>
-                  </p>
-                </div>
-                <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
-                  {confirmError && <ErrorBanner message={confirmError} />}
-                  <AuthField label="Código de confirmación">
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="000000"
-                      maxLength={6}
-                      value={confirmCode}
-                      onChange={(e) =>
-                        setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                      }
-                      autoComplete="one-time-code"
-                      className={AUTH_INPUT_CLASS}
-                    />
-                  </AuthField>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    fullWidth
-                    loading={confirmLoading}
-                    disabled={confirmCode.length !== 6}
-                    iconLeft={<Check size={16} />}
-                    className={AUTH_SUBMIT}
-                  >
-                    Confirmar
-                  </Button>
-                </form>
-
-                {resendSuccess && <SuccessBanner message={resendSuccess} />}
-                {resendError && <ErrorBanner message={resendError} />}
-
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-sm">
-                  {countdown > 0 ? (
-                    <span className="text-muted-foreground">Reenviar en {countdown}s</span>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={resending}
-                      onClick={handleResend}
-                      iconLeft={<RotateCw size={14} />}
-                    >
-                      {resending ? 'Enviando…' : '¿No recibiste el código? Reenviar'}
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconLeft={<ArrowLeft size={14} />}
-                    onClick={() => {
-                      if (confirmFromLogin) setTab('login')
-                      setConfirmFromLogin(false)
-                      setAwaitingConfirmation(false)
-                      setConfirmCode('')
-                      setConfirmError(null)
-                      setResendError(null)
-                      setResendSuccess(null)
-                      setCountdown(0)
-                    }}
-                  >
-                    {confirmFromLogin ? 'Volver al inicio de sesión' : 'Volver al registro'}
-                  </Button>
-                </div>
-              </div>
-            ) : forgotPassword ? (
-              <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
-            ) : googleOnboarding ? (
-              <div className="animate-tc-fade-up">
-                <div className="mb-5">
-                  <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-foreground mb-1 max-md:text-[22px]">
-                    Completa tu perfil
-                  </h2>
-                  <p className="text-md text-muted-foreground">
-                    {onboardingStep === 1
-                      ? 'Paso 1 de 2: Datos personales'
-                      : 'Paso 2 de 2: Datos de empresa / finca'}
-                  </p>
-                </div>
-
-                {onboardingError && <ErrorBanner message={onboardingError} />}
-
+          <div className="relative w-full max-w-[468px]">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-8 rounded-[48px] bg-[radial-gradient(closest-side,rgba(217,119,6,0.35),transparent)] blur-2xl"
+            />
+            <div className="relative rounded-[28px] bg-[linear-gradient(140deg,rgba(255,255,255,0.75),rgba(217,119,6,0.6)_40%,rgba(255,255,255,0.12)_70%,rgba(255,255,255,0.5))] p-px shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]">
+              <div className="relative overflow-hidden rounded-[27px] bg-background/90 p-6 text-foreground backdrop-blur-2xl sm:p-9">
                 <div
-                  key={onboardingStep}
-                  className={
-                    onboardingStepDir === 'forward'
-                      ? 'animate-tc-slide-in-right'
-                      : 'animate-tc-slide-in-left'
-                  }
-                >
-                  {onboardingStep === 1 ? (
-                    <div className="space-y-3.5">
-                      <AuthField label="Nombre completo">
-                        <Input
-                          placeholder="Nombre completo"
-                          value={onboardingName}
-                          {...filteredInput(filterPersonName, setOnboardingName)}
-                          onBlur={() => touch('onboardingName')}
-                          autoComplete="name"
-                          invalid={touched.onboardingName && onboardingName.trim().length < 2}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        <RequiredHint
-                          value={onboardingName}
-                          touched={touched.onboardingName}
-                          emptyMessage="Escribe tu nombre completo."
-                          rule={{
-                            ok: onboardingName.trim().length >= 2,
-                            label: 'Al menos 2 caracteres',
-                          }}
-                        />
-                      </AuthField>
-
-                      <AuthField label="Teléfono">
-                        <PhoneInput
-                          value={onboardingPhone}
-                          onChange={setOnboardingPhone}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        <PhoneHint value={onboardingPhone} />
-                      </AuthField>
-
-                      <AuthField label="Documento de identidad">
-                        <DocumentField
-                          type={onboardingDocTipo}
-                          number={onboardingDoc}
-                          onType={setOnboardingDocTipo}
-                          onNumber={setOnboardingDoc}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        <DocumentHint type={onboardingDocTipo} number={onboardingDoc} />
-                      </AuthField>
-
-                      <AuthField label="Cargo">
-                        <Input
-                          placeholder="Ej. Capataz, Veterinario"
-                          value={onboardingCargo}
-                          {...filteredInput(filterJobTitle, setOnboardingCargo)}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        {onboardingCargo.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingCargo.trim().length >= 2}
-                              label="Al menos 2 caracteres"
-                            />
-                          </div>
-                        )}
-                      </AuthField>
-
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="lg"
-                        fullWidth
-                        iconLeft={<ArrowRight size={16} />}
-                        disabled={!onboardingStep1Valid}
-                        onClick={() => {
-                          setOnboardingStepDir('forward')
-                          setOnboardingStep(2)
-                        }}
-                        className={AUTH_SUBMIT}
-                      >
-                        Continuar
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3.5">
-                      <AuthField label="Nombre legal de la empresa / finca">
-                        <Input
-                          placeholder="Hacienda La Esperanza S.A.S."
-                          value={onboardingNombreLegal}
-                          {...filteredInput(filterCompanyText, setOnboardingNombreLegal)}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        {onboardingNombreLegal.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingNombreLegal.trim().length >= 2}
-                              label="Al menos 2 caracteres"
-                            />
-                          </div>
-                        )}
-                      </AuthField>
-
-                      <AuthField label="NIT">
-                        <Input
-                          placeholder="900123456-7"
-                          value={onboardingNit}
-                          onChange={(e) => setOnboardingNit(filterNitStr(e.target.value))}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        {onboardingNit.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingNit.replace('-', '').length >= 8}
-                              label="Al menos 8 dígitos"
-                            />
-                            <PwRule
-                              ok={onboardingNit.replace('-', '').length <= 12}
-                              label="Máximo 12 dígitos"
-                            />
-                          </div>
-                        )}
-                      </AuthField>
-
-                      <AuthField label="Dirección">
-                        <Input
-                          placeholder="Calle, ciudad"
-                          value={onboardingCompanyDir}
-                          {...filteredInput(filterAddressText, setOnboardingCompanyDir)}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                        {onboardingCompanyDir.length > 0 && (
-                          <div className="mt-1.5 flex flex-col gap-1">
-                            <PwRule
-                              ok={onboardingCompanyDir.trim().length >= 5}
-                              label="Al menos 5 caracteres"
-                            />
-                          </div>
-                        )}
-                      </AuthField>
-
-                      <AuthField label="Código de licencia" required={false} tip={LICENSE_TIP}>
-                        <Input
-                          placeholder="Opcional"
-                          value={onboardingLicense}
-                          onChange={(e) => setOnboardingLicense(e.target.value.toUpperCase())}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                      </AuthField>
-
-                      <AuthField
-                        label="Código de referido (opcional)"
-                        required={false}
-                        tip={REFERRAL_TIP}
-                      >
-                        <Input
-                          type="text"
-                          placeholder="Ej: DANI"
-                          value={onboardingReferral}
-                          onChange={(e) => setOnboardingReferral(e.target.value.toUpperCase())}
-                          className={AUTH_INPUT_CLASS}
-                        />
-                      </AuthField>
-
-                      <div className="flex gap-3 mt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="lg"
-                          fullWidth
-                          iconLeft={<ArrowLeft size={16} />}
-                          className={AUTH_ROW_BUTTON}
-                          onClick={() => {
-                            setOnboardingStepDir('back')
-                            setOnboardingStep(1)
-                          }}
-                        >
-                          Volver
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="lg"
-                          fullWidth
-                          iconLeft={<Sprout size={16} />}
-                          loading={onboardingLoading}
-                          disabled={!onboardingStep2Valid || onboardingLoading}
-                          className={AUTH_ROW_BUTTON}
-                          onClick={handleOnboardingSubmit}
-                        >
-                          Empezar
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : duplicateAccount ? (
-              <div key="duplicate" className="animate-tc-fade-up">
-                <div className="mb-6 text-center">
-                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
-                    <UserCheck size={22} />
-                  </div>
-                  <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
-                    Ya tienes una cuenta
-                  </h2>
-                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                    El número de identificación{' '}
-                    <span className="font-semibold text-foreground">{duplicateDoc}</span> ya está
-                    asociado a{' '}
-                    <span className="font-semibold text-foreground">{duplicateEmpresa}</span>.
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-3 leading-relaxed max-w-[360px] mx-auto">
-                    Si quieres crear otra cuenta para otra empresa, contáctanos en{' '}
-                    <a
-                      href="mailto:contact@luminaw.co"
-                      className="font-semibold text-accent hover:text-accent-hover transition-colors"
-                    >
-                      contact@luminaw.co
-                    </a>{' '}
-                    para evaluar tu caso.
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-2.5 mt-6">
-                  <a href="mailto:contact@luminaw.co" className={AUTH_LINK_BUTTON}>
-                    <Mail size={16} />
-                    Contáctanos
-                  </a>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    fullWidth
-                    iconLeft={<LogIn size={16} />}
-                    className="rounded-[10px]"
-                    onClick={() => {
-                      setDuplicateAccount(false)
-                      setDuplicateDoc('')
-                      setDuplicateEmpresa('')
-                      setTab('login')
-                    }}
-                  >
-                    Volver al inicio de sesión
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="mb-5 flex flex-col gap-1.5">
-                  <h1 className="text-[28px] font-bold tracking-[-0.02em] text-foreground max-md:text-[22px]">
-                    {tab === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta'}
-                  </h1>
-                  <p className="text-md text-muted-foreground">
-                    {tab === 'login'
-                      ? 'Ingresa tus credenciales para continuar.'
-                      : 'Completa tus datos para comenzar con TerraCore.'}
-                  </p>
-                </div>
-
-                <Segmented
-                  value={tab}
-                  onValueChange={(v) => setTab(v as 'login' | 'signup')}
-                  fullWidth
-                  ariaLabel="Acceso"
-                  className="mb-5"
-                >
-                  <Segment value="login">
-                    <LogIn size={14} />
-                    Iniciar sesión
-                  </Segment>
-                  <Segment value="signup">
-                    <UserPlus size={14} />
-                    Crear cuenta
-                  </Segment>
-                </Segmented>
-
-                {/* Tab content */}
-                <div key={tab} className="animate-tc-fade-up">
-                  {tab === 'login' ? (
-                    <>
-                      {loginSuccess && <SuccessBanner message={loginSuccess} />}
-                      {loginError === 'ACCOUNT_INACTIVE' ? (
-                        <InactiveAccountBanner />
-                      ) : (
-                        loginError && <ErrorBanner message={loginError} />
-                      )}
-
-                      <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
-                        <AuthField label="Correo electrónico">
-                          <Input
-                            type="email"
-                            placeholder="tu@finca.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
-                            autoComplete="email"
-                            iconLeft={<Mail size={16} />}
-                            className={AUTH_INPUT_CLASS}
-                          />
-                          <FieldError msg={loginTouched.email ? loginErrors.email : undefined} />
-                        </AuthField>
-
-                        <AuthField label="Contraseña">
-                          <Input
-                            type={showPassword ? 'text' : 'password'}
-                            placeholder="Mínimo 10 caracteres"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
-                            autoComplete="current-password"
-                            iconLeft={<Lock size={16} />}
-                            className={AUTH_INPUT_CLASS}
-                            iconRight={
-                              <PasswordToggle
-                                shown={showPassword}
-                                onToggle={() => setShowPassword((v) => !v)}
-                              />
-                            }
-                          />
-                          <FieldError
-                            msg={loginTouched.password ? loginErrors.password : undefined}
-                          />
-                        </AuthField>
-
-                        <div className="flex items-center justify-end gap-4 mt-1.5 mb-5">
-                          <TextAction
-                            onClick={() => setForgotPassword(true)}
-                            icon={<KeyRound size={14} />}
-                            className="shrink-0"
-                          >
-                            ¿Olvidaste tu contraseña?
-                          </TextAction>
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--color-primary),var(--color-accent),var(--color-primary))]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-28 left-1/2 size-64 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
+                />
+                <div className="relative">
+                  {awaitingConfirmation ? (
+                    <div key="confirm" className="animate-tc-fade-up">
+                      <div className="mb-6 text-center">
+                        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+                          <MailCheck size={22} />
                         </div>
-                        {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
-                          <div className="-mt-3 mb-4 flex justify-end">
-                            <TextAction
-                              onClick={openConfirmFromLogin}
-                              icon={<MailCheck size={14} />}
-                              className="shrink-0"
-                            >
-                              ¿No confirmaste tu correo? Ingresa tu código
-                            </TextAction>
-                          </div>
-                        )}
-                        <p className="text-xs text-muted-foreground -mt-1">
-                          <span className="text-accent">*</span> Campos obligatorios
+                        <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
+                          Confirma tu correo
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                          Ingresa el código que enviamos a{' '}
+                          <span className="font-semibold text-foreground">{confirmationEmail}</span>
                         </p>
-
+                      </div>
+                      <form onSubmit={handleConfirmEmail} className="space-y-4" noValidate>
+                        {confirmError && <ErrorBanner message={confirmError} />}
+                        <AuthField label="Código de confirmación">
+                          <Input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="000000"
+                            maxLength={6}
+                            value={confirmCode}
+                            onChange={(e) =>
+                              setConfirmCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                            }
+                            autoComplete="one-time-code"
+                            className={AUTH_INPUT_CLASS}
+                          />
+                        </AuthField>
                         <Button
                           type="submit"
                           variant="primary"
                           size="lg"
                           fullWidth
-                          loading={loginLoading}
-                          disabled={loginLoading}
-                          iconLeft={<LogIn size={16} />}
+                          loading={confirmLoading}
+                          disabled={confirmCode.length !== 6}
+                          iconLeft={<Check size={16} />}
                           className={AUTH_SUBMIT}
                         >
-                          Entrar a TerraCore
+                          Confirmar
                         </Button>
-
-                        <SsoDivider />
-                        <SsoButtons
-                          onGoogleClick={() => handleGoogleLogin()}
-                          disabled={googleLoading}
-                        />
                       </form>
 
-                      <Notice
-                        tone="brand"
-                        icon={<Cloud size={16} className="shrink-0" />}
-                        className="mt-5 max-md:hidden"
-                      >
-                        Tus datos quedan disponibles sin conexión en este dispositivo.
-                      </Notice>
+                      {resendSuccess && <SuccessBanner message={resendSuccess} />}
+                      {resendError && <ErrorBanner message={resendError} />}
 
-                      <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
-                        ¿Primera vez en TerraCore?
-                        <TextAction onClick={() => setTab('signup')} icon={<UserPlus size={14} />}>
-                          Crea tu cuenta
-                        </TextAction>
-                      </p>
-                    </>
-                  ) : (
-                    <>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 text-sm">
+                        {countdown > 0 ? (
+                          <span className="text-muted-foreground">Reenviar en {countdown}s</span>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={resending}
+                            onClick={handleResend}
+                            iconLeft={<RotateCw size={14} />}
+                          >
+                            {resending ? 'Enviando…' : '¿No recibiste el código? Reenviar'}
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          iconLeft={<ArrowLeft size={14} />}
+                          onClick={() => {
+                            if (confirmFromLogin) setTab('login')
+                            setConfirmFromLogin(false)
+                            setAwaitingConfirmation(false)
+                            setConfirmCode('')
+                            setConfirmError(null)
+                            setResendError(null)
+                            setResendSuccess(null)
+                            setCountdown(0)
+                          }}
+                        >
+                          {confirmFromLogin ? 'Volver al inicio de sesión' : 'Volver al registro'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : forgotPassword ? (
+                    <ForgotPasswordForm onBack={() => setForgotPassword(false)} />
+                  ) : googleOnboarding ? (
+                    <div className="animate-tc-fade-up">
+                      <div className="mb-5">
+                        <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-foreground mb-1 max-md:text-[22px]">
+                          Completa tu perfil
+                        </h2>
+                        <p className="text-md text-muted-foreground">
+                          {onboardingStep === 1
+                            ? 'Paso 1 de 2: Datos personales'
+                            : 'Paso 2 de 2: Datos de empresa / finca'}
+                        </p>
+                      </div>
+
+                      {onboardingError && <ErrorBanner message={onboardingError} />}
+
                       <div
-                        key={signupStep}
+                        key={onboardingStep}
                         className={
-                          stepDir === 'forward'
+                          onboardingStepDir === 'forward'
                             ? 'animate-tc-slide-in-right'
                             : 'animate-tc-slide-in-left'
                         }
                       >
-                        {signupStep === 1 ? (
+                        {onboardingStep === 1 ? (
                           <div className="space-y-3.5">
                             <AuthField label="Nombre completo">
                               <Input
-                                type="text"
-                                placeholder="María González"
-                                value={fullName}
-                                {...filteredInput(filterPersonName, setFullName)}
-                                onBlur={() => touch('fullName')}
+                                placeholder="Nombre completo"
+                                value={onboardingName}
+                                {...filteredInput(filterPersonName, setOnboardingName)}
+                                onBlur={() => touch('onboardingName')}
                                 autoComplete="name"
-                                invalid={touched.fullName && fullName.trim().length < 2}
+                                invalid={touched.onboardingName && onboardingName.trim().length < 2}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.full_name && <FieldError msg={fieldErrors.full_name} />}
-                              {!fieldErrors.full_name && (
-                                <RequiredHint
-                                  value={fullName}
-                                  touched={touched.fullName}
-                                  emptyMessage="Escribe tu nombre completo."
-                                  rule={{
-                                    ok: fullName.trim().length >= 2,
-                                    label: 'Al menos 2 caracteres',
-                                  }}
-                                />
-                              )}
-                            </AuthField>
-
-                            <AuthField label="Correo electrónico">
-                              <Input
-                                type="email"
-                                placeholder="tu@finca.com"
-                                value={signupEmail}
-                                onChange={(e) => setSignupEmail(e.target.value)}
-                                autoComplete="email"
-                                className={AUTH_INPUT_CLASS}
+                              <RequiredHint
+                                value={onboardingName}
+                                touched={touched.onboardingName}
+                                emptyMessage="Escribe tu nombre completo."
+                                rule={{
+                                  ok: onboardingName.trim().length >= 2,
+                                  label: 'Al menos 2 caracteres',
+                                }}
                               />
-                              {fieldErrors.email && <FieldError msg={fieldErrors.email} />}
-                              {!fieldErrors.email && signupEmail.length > 0 && (
-                                <div className="mt-1.5 flex flex-col gap-1">
-                                  <PwRule
-                                    ok={isValidEmail(signupEmail)}
-                                    label="Correo electrónico válido"
-                                  />
-                                </div>
-                              )}
                             </AuthField>
-
-                            <AuthField label="Contraseña">
-                              <Input
-                                type={signupShowPassword ? 'text' : 'password'}
-                                placeholder={PASSWORD_PLACEHOLDER}
-                                value={signupPassword}
-                                onChange={(e) => setSignupPassword(e.target.value)}
-                                autoComplete="new-password"
-                                className={AUTH_INPUT_CLASS}
-                                iconRight={
-                                  <PasswordToggle
-                                    shown={signupShowPassword}
-                                    onToggle={() => setSignupShowPassword((v) => !v)}
-                                  />
-                                }
-                              />
-                              {fieldErrors.password && <FieldError msg={fieldErrors.password} />}
-                            </AuthField>
-
-                            <AuthField label="Confirmar contraseña">
-                              <Input
-                                type={signupShowPassword ? 'text' : 'password'}
-                                placeholder="Repite la contraseña"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                autoComplete="new-password"
-                                className={AUTH_INPUT_CLASS}
-                                iconRight={
-                                  <PasswordToggle
-                                    shown={signupShowPassword}
-                                    onToggle={() => setSignupShowPassword((v) => !v)}
-                                  />
-                                }
-                              />
-                              {confirmPassword.length > 0 && (
-                                <div className="mt-1.5 flex flex-col gap-1">
-                                  <PwRule ok={passwordsMatch} label="Las contraseñas coinciden" />
-                                </div>
-                              )}
-                            </AuthField>
-
-                            {signupPassword.length > 0 && (
-                              <div className="flex flex-col gap-1 px-0.5">
-                                {passwordChecks(signupPassword).map(({ rule, ok }) => (
-                                  <PwRule key={rule.key} ok={ok} label={rule.label} />
-                                ))}
-                              </div>
-                            )}
-
-                            <p className="text-xs text-muted-foreground">
-                              <span className="text-accent">*</span> Campos obligatorios
-                            </p>
-
-                            <Button
-                              type="button"
-                              variant="primary"
-                              size="lg"
-                              fullWidth
-                              iconLeft={<ArrowRight size={16} />}
-                              disabled={!step1Valid}
-                              onClick={() => {
-                                if (step1Valid) {
-                                  setStepDir('forward')
-                                  setSignupStep(2)
-                                }
-                              }}
-                              className={AUTH_SUBMIT}
-                            >
-                              Continuar
-                            </Button>
-
-                            <SsoDivider />
-                            <SsoButtons
-                              onGoogleClick={() => handleGoogleLogin()}
-                              disabled={googleLoading}
-                            />
-                          </div>
-                        ) : signupStep === 2 ? (
-                          <div className="space-y-3.5">
-                            <p className="text-xs font-semibold text-muted-foreground">
-                              Paso 2 de 3: Datos de perfil
-                            </p>
 
                             <AuthField label="Teléfono">
                               <PhoneInput
-                                value={phone}
-                                onChange={setPhone}
-                                invalid={Boolean(fieldErrors.phone)}
+                                value={onboardingPhone}
+                                onChange={setOnboardingPhone}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.phone && <FieldError msg={fieldErrors.phone} />}
-                              {!fieldErrors.phone && <PhoneHint value={phone} />}
+                              <PhoneHint value={onboardingPhone} />
                             </AuthField>
 
                             <AuthField label="Documento de identidad">
                               <DocumentField
-                                type={documentoTipo}
-                                number={documento}
-                                onType={setDocumentoTipo}
-                                onNumber={setDocumento}
-                                invalid={Boolean(
-                                  fieldErrors.documento || fieldErrors.documento_tipo,
-                                )}
+                                type={onboardingDocTipo}
+                                number={onboardingDoc}
+                                onType={setOnboardingDocTipo}
+                                onNumber={setOnboardingDoc}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.documento_tipo && (
-                                <FieldError msg={fieldErrors.documento_tipo} />
-                              )}
-                              {fieldErrors.documento && <FieldError msg={fieldErrors.documento} />}
-                              {!fieldErrors.documento && !fieldErrors.documento_tipo && (
-                                <DocumentHint type={documentoTipo} number={documento} />
-                              )}
+                              <DocumentHint type={onboardingDocTipo} number={onboardingDoc} />
                             </AuthField>
 
                             <AuthField label="Cargo">
                               <Input
-                                type="text"
-                                placeholder="Administrador, Capataz…"
-                                value={position}
-                                {...filteredInput(filterJobTitle, setPosition)}
+                                placeholder="Ej. Capataz, Veterinario"
+                                value={onboardingCargo}
+                                {...filteredInput(filterJobTitle, setOnboardingCargo)}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.position && <FieldError msg={fieldErrors.position} />}
-                              {!fieldErrors.position && position.length > 0 && (
+                              {onboardingCargo.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={position.trim().length >= 2}
+                                    ok={onboardingCargo.trim().length >= 2}
                                     label="Al menos 2 caracteres"
                                   />
                                 </div>
                               )}
                             </AuthField>
 
-                            <p className="text-xs text-muted-foreground">
-                              <span className="text-accent">*</span> Campos obligatorios
-                            </p>
-
                             <Button
                               type="button"
                               variant="primary"
                               size="lg"
                               fullWidth
                               iconLeft={<ArrowRight size={16} />}
-                              disabled={!step2Valid}
+                              disabled={!onboardingStep1Valid}
                               onClick={() => {
-                                if (step2Valid) {
-                                  setStepDir('forward')
-                                  setSignupStep(3)
-                                }
+                                setOnboardingStepDir('forward')
+                                setOnboardingStep(2)
                               }}
                               className={AUTH_SUBMIT}
                             >
                               Continuar
                             </Button>
-
-                            <div className="flex justify-center">
-                              <TextAction
-                                onClick={() => {
-                                  setStepDir('back')
-                                  setSignupStep(1)
-                                }}
-                                icon={<ArrowLeft size={14} />}
-                              >
-                                Volver al paso anterior
-                              </TextAction>
-                            </div>
                           </div>
-                        ) : signupStep === 3 ? (
-                          <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
-                            <p className="text-xs font-semibold text-muted-foreground">
-                              Paso 3 de 3: Datos de empresa / finca
-                            </p>
-
-                            {signupError && <ErrorBanner message={signupError} />}
-
-                            <AuthField label="Nombre legal de la empresa">
+                        ) : (
+                          <div className="space-y-3.5">
+                            <AuthField label="Nombre legal de la empresa / finca">
                               <Input
-                                type="text"
-                                placeholder="Agropecuaria La Esperanza S.A.S."
-                                value={nombreLegal}
-                                {...filteredInput(filterCompanyText, setNombreLegal)}
+                                placeholder="Hacienda La Esperanza S.A.S."
+                                value={onboardingNombreLegal}
+                                {...filteredInput(filterCompanyText, setOnboardingNombreLegal)}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.nombre_legal && (
-                                <FieldError msg={fieldErrors.nombre_legal} />
-                              )}
-                              {!fieldErrors.nombre_legal && nombreLegal.length > 0 && (
+                              {onboardingNombreLegal.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={nombreLegal.trim().length >= 2}
+                                    ok={onboardingNombreLegal.trim().length >= 2}
                                     label="Al menos 2 caracteres"
                                   />
                                 </div>
@@ -1474,30 +956,19 @@ export function LoginPage() {
 
                             <AuthField label="NIT">
                               <Input
-                                type="text"
                                 placeholder="900123456-7"
-                                value={nit}
-                                onChange={(e) => {
-                                  setNit(filterNitStr(e.target.value))
-                                  setNitError(null)
-                                  setFieldErrors((prev) => {
-                                    const updated = { ...prev }
-                                    delete updated.nit
-                                    return updated
-                                  })
-                                }}
+                                value={onboardingNit}
+                                onChange={(e) => setOnboardingNit(filterNitStr(e.target.value))}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.nit && <FieldError msg={fieldErrors.nit} />}
-                              {!fieldErrors.nit && nitError && <FieldError msg={nitError} />}
-                              {!fieldErrors.nit && !nitError && nit.length > 0 && (
+                              {onboardingNit.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={nit.replace('-', '').length >= 8}
+                                    ok={onboardingNit.replace('-', '').length >= 8}
                                     label="Al menos 8 dígitos"
                                   />
                                   <PwRule
-                                    ok={nit.replace('-', '').length <= 12}
+                                    ok={onboardingNit.replace('-', '').length <= 12}
                                     label="Máximo 12 dígitos"
                                   />
                                 </div>
@@ -1506,19 +977,15 @@ export function LoginPage() {
 
                             <AuthField label="Dirección">
                               <Input
-                                type="text"
-                                placeholder="Vereda El Progreso, km 3"
-                                value={company_direction}
-                                {...filteredInput(filterAddressText, setCompanyDirection)}
+                                placeholder="Calle, ciudad"
+                                value={onboardingCompanyDir}
+                                {...filteredInput(filterAddressText, setOnboardingCompanyDir)}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.company_direction && (
-                                <FieldError msg={fieldErrors.company_direction} />
-                              )}
-                              {!fieldErrors.company_direction && company_direction.length > 0 && (
+                              {onboardingCompanyDir.length > 0 && (
                                 <div className="mt-1.5 flex flex-col gap-1">
                                   <PwRule
-                                    ok={company_direction.trim().length >= 5}
+                                    ok={onboardingCompanyDir.trim().length >= 5}
                                     label="Al menos 5 caracteres"
                                   />
                                 </div>
@@ -1531,16 +998,11 @@ export function LoginPage() {
                               tip={LICENSE_TIP}
                             >
                               <Input
-                                type="text"
-                                placeholder="Opcional: si ya compraste un plan"
-                                value={licenseCode}
-                                onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                                placeholder="Opcional"
+                                value={onboardingLicense}
+                                onChange={(e) => setOnboardingLicense(e.target.value.toUpperCase())}
                                 className={AUTH_INPUT_CLASS}
                               />
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Sin código comienzas con 14 días de prueba gratis en el plan
-                                Semilla.
-                              </p>
                             </AuthField>
 
                             <AuthField
@@ -1551,64 +1013,630 @@ export function LoginPage() {
                               <Input
                                 type="text"
                                 placeholder="Ej: DANI"
-                                value={referralCode}
-                                onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                                value={onboardingReferral}
+                                onChange={(e) =>
+                                  setOnboardingReferral(e.target.value.toUpperCase())
+                                }
                                 className={AUTH_INPUT_CLASS}
                               />
-                              {fieldErrors.referral_code && (
-                                <FieldError msg={fieldErrors.referral_code} />
-                              )}
                             </AuthField>
 
-                            <Checkbox
-                              checked={signupAcceptTerms}
-                              onCheckedChange={setSignupAcceptTerms}
-                              label={<TermsLabel />}
-                            />
-
-                            <p className="text-xs text-muted-foreground">
-                              <span className="text-accent">*</span> Campos obligatorios
-                            </p>
-
-                            <Button
-                              type="submit"
-                              variant="primary"
-                              size="lg"
-                              fullWidth
-                              iconLeft={<UserPlus size={16} />}
-                              loading={signupLoading}
-                              disabled={!step3Valid || !signupAcceptTerms || signupLoading}
-                              className={AUTH_SUBMIT}
-                            >
-                              Crear mi cuenta
-                            </Button>
-
-                            <div className="flex justify-center">
-                              <TextAction
+                            <div className="flex gap-3 mt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="lg"
+                                fullWidth
+                                iconLeft={<ArrowLeft size={16} />}
+                                className={AUTH_ROW_BUTTON}
                                 onClick={() => {
-                                  setStepDir('back')
-                                  setSignupStep(2)
+                                  setOnboardingStepDir('back')
+                                  setOnboardingStep(1)
                                 }}
-                                icon={<ArrowLeft size={14} />}
                               >
-                                Volver al paso anterior
-                              </TextAction>
+                                Volver
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="lg"
+                                fullWidth
+                                iconLeft={<Sprout size={16} />}
+                                loading={onboardingLoading}
+                                disabled={!onboardingStep2Valid || onboardingLoading}
+                                className={AUTH_ROW_BUTTON}
+                                onClick={handleOnboardingSubmit}
+                              >
+                                Empezar
+                              </Button>
                             </div>
-                          </form>
-                        ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : duplicateAccount ? (
+                    <div key="duplicate" className="animate-tc-fade-up">
+                      <div className="mb-6 text-center">
+                        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary">
+                          <UserCheck size={22} />
+                        </div>
+                        <h2 className="text-2xl font-bold text-foreground leading-snug mb-1">
+                          Ya tienes una cuenta
+                        </h2>
+                        <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                          El número de identificación{' '}
+                          <span className="font-semibold text-foreground">{duplicateDoc}</span> ya
+                          está asociado a{' '}
+                          <span className="font-semibold text-foreground">{duplicateEmpresa}</span>.
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-3 leading-relaxed max-w-[360px] mx-auto">
+                          Si quieres crear otra cuenta para otra empresa, contáctanos en{' '}
+                          <a
+                            href="mailto:contact@luminaw.co"
+                            className="font-semibold text-accent hover:text-accent-hover transition-colors"
+                          >
+                            contact@luminaw.co
+                          </a>{' '}
+                          para evaluar tu caso.
+                        </p>
                       </div>
 
-                      <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
-                        ¿Ya tienes cuenta?
-                        <TextAction onClick={() => setTab('login')} icon={<LogIn size={14} />}>
-                          Inicia sesión
-                        </TextAction>
-                      </p>
+                      <div className="flex flex-col gap-2.5 mt-6">
+                        <a href="mailto:contact@luminaw.co" className={AUTH_LINK_BUTTON}>
+                          <Mail size={16} />
+                          Contáctanos
+                        </a>
+                        <Button
+                          variant="outline"
+                          size="lg"
+                          fullWidth
+                          iconLeft={<LogIn size={16} />}
+                          className="rounded-[10px]"
+                          onClick={() => {
+                            setDuplicateAccount(false)
+                            setDuplicateDoc('')
+                            setDuplicateEmpresa('')
+                            setTab('login')
+                          }}
+                        >
+                          Volver al inicio de sesión
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mb-5 flex flex-col gap-1.5">
+                        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-foreground max-md:text-[22px]">
+                          {tab === 'login' ? 'Bienvenido de vuelta' : 'Crea tu cuenta'}
+                        </h1>
+                        <p className="text-md text-muted-foreground">
+                          {tab === 'login'
+                            ? 'Ingresa tus credenciales para continuar.'
+                            : 'Completa tus datos para comenzar con TerraCore.'}
+                        </p>
+                      </div>
+
+                      {/* Tab content */}
+                      <div key={tab} className="animate-tc-fade-up">
+                        {tab === 'login' ? (
+                          <>
+                            {loginSuccess && <SuccessBanner message={loginSuccess} />}
+                            {loginError === 'ACCOUNT_INACTIVE' ? (
+                              <InactiveAccountBanner />
+                            ) : (
+                              loginError && <ErrorBanner message={loginError} />
+                            )}
+
+                            <form onSubmit={handleLogin} className="space-y-3.5" noValidate>
+                              <AuthField label="Correo electrónico">
+                                <Input
+                                  type="email"
+                                  placeholder="tu@finca.com"
+                                  value={email}
+                                  onChange={(e) => setEmail(e.target.value)}
+                                  onBlur={() => setLoginTouched((t) => ({ ...t, email: true }))}
+                                  autoComplete="email"
+                                  iconLeft={<Mail size={16} />}
+                                  className={AUTH_INPUT_CLASS}
+                                />
+                                <FieldError
+                                  msg={loginTouched.email ? loginErrors.email : undefined}
+                                />
+                              </AuthField>
+
+                              <AuthField label="Contraseña">
+                                <Input
+                                  type={showPassword ? 'text' : 'password'}
+                                  placeholder="Mínimo 10 caracteres"
+                                  value={password}
+                                  onChange={(e) => setPassword(e.target.value)}
+                                  onBlur={() => setLoginTouched((t) => ({ ...t, password: true }))}
+                                  autoComplete="current-password"
+                                  iconLeft={<Lock size={16} />}
+                                  className={AUTH_INPUT_CLASS}
+                                  iconRight={
+                                    <PasswordToggle
+                                      shown={showPassword}
+                                      onToggle={() => setShowPassword((v) => !v)}
+                                    />
+                                  }
+                                />
+                                <FieldError
+                                  msg={loginTouched.password ? loginErrors.password : undefined}
+                                />
+                              </AuthField>
+
+                              <div className="flex items-center justify-end gap-4 mt-1.5 mb-5">
+                                <TextAction
+                                  onClick={() => setForgotPassword(true)}
+                                  icon={<KeyRound size={14} />}
+                                  className="shrink-0"
+                                >
+                                  ¿Olvidaste tu contraseña?
+                                </TextAction>
+                              </div>
+                              {loginError && loginError !== 'ACCOUNT_INACTIVE' && (
+                                <div className="-mt-3 mb-4 flex justify-end">
+                                  <TextAction
+                                    onClick={openConfirmFromLogin}
+                                    icon={<MailCheck size={14} />}
+                                    className="shrink-0"
+                                  >
+                                    ¿No confirmaste tu correo? Ingresa tu código
+                                  </TextAction>
+                                </div>
+                              )}
+                              <p className="text-xs text-muted-foreground -mt-1">
+                                <span className="text-accent">*</span> Campos obligatorios
+                              </p>
+
+                              <Button
+                                type="submit"
+                                variant="primary"
+                                size="lg"
+                                fullWidth
+                                loading={loginLoading}
+                                disabled={loginLoading}
+                                iconLeft={<LogIn size={16} />}
+                                className={AUTH_SUBMIT}
+                              >
+                                Entrar a TerraCore
+                              </Button>
+
+                              <SsoDivider />
+                              <SsoButtons
+                                onGoogleClick={() => handleGoogleLogin()}
+                                disabled={googleLoading}
+                              />
+                            </form>
+
+                            <Notice
+                              tone="brand"
+                              icon={<Cloud size={16} className="shrink-0" />}
+                              className="mt-5 max-md:hidden"
+                            >
+                              Tus datos quedan disponibles sin conexión en este dispositivo.
+                            </Notice>
+
+                            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
+                              ¿Primera vez en TerraCore?
+                              <TextAction
+                                onClick={() => setTab('signup')}
+                                icon={<UserPlus size={14} />}
+                              >
+                                Crea tu cuenta
+                              </TextAction>
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <div
+                              key={signupStep}
+                              className={
+                                stepDir === 'forward'
+                                  ? 'animate-tc-slide-in-right'
+                                  : 'animate-tc-slide-in-left'
+                              }
+                            >
+                              {signupStep === 1 ? (
+                                <div className="space-y-3.5">
+                                  <AuthField label="Nombre completo">
+                                    <Input
+                                      type="text"
+                                      placeholder="María González"
+                                      value={fullName}
+                                      {...filteredInput(filterPersonName, setFullName)}
+                                      onBlur={() => touch('fullName')}
+                                      autoComplete="name"
+                                      invalid={touched.fullName && fullName.trim().length < 2}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.full_name && (
+                                      <FieldError msg={fieldErrors.full_name} />
+                                    )}
+                                    {!fieldErrors.full_name && (
+                                      <RequiredHint
+                                        value={fullName}
+                                        touched={touched.fullName}
+                                        emptyMessage="Escribe tu nombre completo."
+                                        rule={{
+                                          ok: fullName.trim().length >= 2,
+                                          label: 'Al menos 2 caracteres',
+                                        }}
+                                      />
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="Correo electrónico">
+                                    <Input
+                                      type="email"
+                                      placeholder="tu@finca.com"
+                                      value={signupEmail}
+                                      onChange={(e) => setSignupEmail(e.target.value)}
+                                      autoComplete="email"
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.email && <FieldError msg={fieldErrors.email} />}
+                                    {!fieldErrors.email && signupEmail.length > 0 && (
+                                      <div className="mt-1.5 flex flex-col gap-1">
+                                        <PwRule
+                                          ok={isValidEmail(signupEmail)}
+                                          label="Correo electrónico válido"
+                                        />
+                                      </div>
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="Contraseña">
+                                    <Input
+                                      type={signupShowPassword ? 'text' : 'password'}
+                                      placeholder={PASSWORD_PLACEHOLDER}
+                                      value={signupPassword}
+                                      onChange={(e) => setSignupPassword(e.target.value)}
+                                      autoComplete="new-password"
+                                      className={AUTH_INPUT_CLASS}
+                                      iconRight={
+                                        <PasswordToggle
+                                          shown={signupShowPassword}
+                                          onToggle={() => setSignupShowPassword((v) => !v)}
+                                        />
+                                      }
+                                    />
+                                    {fieldErrors.password && (
+                                      <FieldError msg={fieldErrors.password} />
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="Confirmar contraseña">
+                                    <Input
+                                      type={signupShowPassword ? 'text' : 'password'}
+                                      placeholder="Repite la contraseña"
+                                      value={confirmPassword}
+                                      onChange={(e) => setConfirmPassword(e.target.value)}
+                                      autoComplete="new-password"
+                                      className={AUTH_INPUT_CLASS}
+                                      iconRight={
+                                        <PasswordToggle
+                                          shown={signupShowPassword}
+                                          onToggle={() => setSignupShowPassword((v) => !v)}
+                                        />
+                                      }
+                                    />
+                                    {confirmPassword.length > 0 && (
+                                      <div className="mt-1.5 flex flex-col gap-1">
+                                        <PwRule
+                                          ok={passwordsMatch}
+                                          label="Las contraseñas coinciden"
+                                        />
+                                      </div>
+                                    )}
+                                  </AuthField>
+
+                                  {signupPassword.length > 0 && (
+                                    <div className="flex flex-col gap-1 px-0.5">
+                                      {passwordChecks(signupPassword).map(({ rule, ok }) => (
+                                        <PwRule key={rule.key} ok={ok} label={rule.label} />
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  <p className="text-xs text-muted-foreground">
+                                    <span className="text-accent">*</span> Campos obligatorios
+                                  </p>
+
+                                  <Button
+                                    type="button"
+                                    variant="primary"
+                                    size="lg"
+                                    fullWidth
+                                    iconLeft={<ArrowRight size={16} />}
+                                    disabled={!step1Valid}
+                                    onClick={() => {
+                                      if (step1Valid) {
+                                        setStepDir('forward')
+                                        setSignupStep(2)
+                                      }
+                                    }}
+                                    className={AUTH_SUBMIT}
+                                  >
+                                    Continuar
+                                  </Button>
+
+                                  <SsoDivider />
+                                  <SsoButtons
+                                    onGoogleClick={() => handleGoogleLogin()}
+                                    disabled={googleLoading}
+                                  />
+                                </div>
+                              ) : signupStep === 2 ? (
+                                <div className="space-y-3.5">
+                                  <p className="text-xs font-semibold text-muted-foreground">
+                                    Paso 2 de 3: Datos de perfil
+                                  </p>
+
+                                  <AuthField label="Teléfono">
+                                    <PhoneInput
+                                      value={phone}
+                                      onChange={setPhone}
+                                      invalid={Boolean(fieldErrors.phone)}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.phone && <FieldError msg={fieldErrors.phone} />}
+                                    {!fieldErrors.phone && <PhoneHint value={phone} />}
+                                  </AuthField>
+
+                                  <AuthField label="Documento de identidad">
+                                    <DocumentField
+                                      type={documentoTipo}
+                                      number={documento}
+                                      onType={setDocumentoTipo}
+                                      onNumber={setDocumento}
+                                      invalid={Boolean(
+                                        fieldErrors.documento || fieldErrors.documento_tipo,
+                                      )}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.documento_tipo && (
+                                      <FieldError msg={fieldErrors.documento_tipo} />
+                                    )}
+                                    {fieldErrors.documento && (
+                                      <FieldError msg={fieldErrors.documento} />
+                                    )}
+                                    {!fieldErrors.documento && !fieldErrors.documento_tipo && (
+                                      <DocumentHint type={documentoTipo} number={documento} />
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="Cargo">
+                                    <Input
+                                      type="text"
+                                      placeholder="Administrador, Capataz…"
+                                      value={position}
+                                      {...filteredInput(filterJobTitle, setPosition)}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.position && (
+                                      <FieldError msg={fieldErrors.position} />
+                                    )}
+                                    {!fieldErrors.position && position.length > 0 && (
+                                      <div className="mt-1.5 flex flex-col gap-1">
+                                        <PwRule
+                                          ok={position.trim().length >= 2}
+                                          label="Al menos 2 caracteres"
+                                        />
+                                      </div>
+                                    )}
+                                  </AuthField>
+
+                                  <p className="text-xs text-muted-foreground">
+                                    <span className="text-accent">*</span> Campos obligatorios
+                                  </p>
+
+                                  <Button
+                                    type="button"
+                                    variant="primary"
+                                    size="lg"
+                                    fullWidth
+                                    iconLeft={<ArrowRight size={16} />}
+                                    disabled={!step2Valid}
+                                    onClick={() => {
+                                      if (step2Valid) {
+                                        setStepDir('forward')
+                                        setSignupStep(3)
+                                      }
+                                    }}
+                                    className={AUTH_SUBMIT}
+                                  >
+                                    Continuar
+                                  </Button>
+
+                                  <div className="flex justify-center">
+                                    <TextAction
+                                      onClick={() => {
+                                        setStepDir('back')
+                                        setSignupStep(1)
+                                      }}
+                                      icon={<ArrowLeft size={14} />}
+                                    >
+                                      Volver al paso anterior
+                                    </TextAction>
+                                  </div>
+                                </div>
+                              ) : signupStep === 3 ? (
+                                <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
+                                  <p className="text-xs font-semibold text-muted-foreground">
+                                    Paso 3 de 3: Datos de empresa / finca
+                                  </p>
+
+                                  {signupError && <ErrorBanner message={signupError} />}
+
+                                  <AuthField label="Nombre legal de la empresa">
+                                    <Input
+                                      type="text"
+                                      placeholder="Agropecuaria La Esperanza S.A.S."
+                                      value={nombreLegal}
+                                      {...filteredInput(filterCompanyText, setNombreLegal)}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.nombre_legal && (
+                                      <FieldError msg={fieldErrors.nombre_legal} />
+                                    )}
+                                    {!fieldErrors.nombre_legal && nombreLegal.length > 0 && (
+                                      <div className="mt-1.5 flex flex-col gap-1">
+                                        <PwRule
+                                          ok={nombreLegal.trim().length >= 2}
+                                          label="Al menos 2 caracteres"
+                                        />
+                                      </div>
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="NIT">
+                                    <Input
+                                      type="text"
+                                      placeholder="900123456-7"
+                                      value={nit}
+                                      onChange={(e) => {
+                                        setNit(filterNitStr(e.target.value))
+                                        setNitError(null)
+                                        setFieldErrors((prev) => {
+                                          const updated = { ...prev }
+                                          delete updated.nit
+                                          return updated
+                                        })
+                                      }}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.nit && <FieldError msg={fieldErrors.nit} />}
+                                    {!fieldErrors.nit && nitError && <FieldError msg={nitError} />}
+                                    {!fieldErrors.nit && !nitError && nit.length > 0 && (
+                                      <div className="mt-1.5 flex flex-col gap-1">
+                                        <PwRule
+                                          ok={nit.replace('-', '').length >= 8}
+                                          label="Al menos 8 dígitos"
+                                        />
+                                        <PwRule
+                                          ok={nit.replace('-', '').length <= 12}
+                                          label="Máximo 12 dígitos"
+                                        />
+                                      </div>
+                                    )}
+                                  </AuthField>
+
+                                  <AuthField label="Dirección">
+                                    <Input
+                                      type="text"
+                                      placeholder="Vereda El Progreso, km 3"
+                                      value={company_direction}
+                                      {...filteredInput(filterAddressText, setCompanyDirection)}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.company_direction && (
+                                      <FieldError msg={fieldErrors.company_direction} />
+                                    )}
+                                    {!fieldErrors.company_direction &&
+                                      company_direction.length > 0 && (
+                                        <div className="mt-1.5 flex flex-col gap-1">
+                                          <PwRule
+                                            ok={company_direction.trim().length >= 5}
+                                            label="Al menos 5 caracteres"
+                                          />
+                                        </div>
+                                      )}
+                                  </AuthField>
+
+                                  <AuthField
+                                    label="Código de licencia"
+                                    required={false}
+                                    tip={LICENSE_TIP}
+                                  >
+                                    <Input
+                                      type="text"
+                                      placeholder="Opcional: si ya compraste un plan"
+                                      value={licenseCode}
+                                      onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      Sin código comienzas con 14 días de prueba gratis en el plan
+                                      Semilla.
+                                    </p>
+                                  </AuthField>
+
+                                  <AuthField
+                                    label="Código de referido (opcional)"
+                                    required={false}
+                                    tip={REFERRAL_TIP}
+                                  >
+                                    <Input
+                                      type="text"
+                                      placeholder="Ej: DANI"
+                                      value={referralCode}
+                                      onChange={(e) =>
+                                        setReferralCode(e.target.value.toUpperCase())
+                                      }
+                                      className={AUTH_INPUT_CLASS}
+                                    />
+                                    {fieldErrors.referral_code && (
+                                      <FieldError msg={fieldErrors.referral_code} />
+                                    )}
+                                  </AuthField>
+
+                                  <Checkbox
+                                    checked={signupAcceptTerms}
+                                    onCheckedChange={setSignupAcceptTerms}
+                                    label={<TermsLabel />}
+                                  />
+
+                                  <p className="text-xs text-muted-foreground">
+                                    <span className="text-accent">*</span> Campos obligatorios
+                                  </p>
+
+                                  <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="lg"
+                                    fullWidth
+                                    iconLeft={<UserPlus size={16} />}
+                                    loading={signupLoading}
+                                    disabled={!step3Valid || !signupAcceptTerms || signupLoading}
+                                    className={AUTH_SUBMIT}
+                                  >
+                                    Crear mi cuenta
+                                  </Button>
+
+                                  <div className="flex justify-center">
+                                    <TextAction
+                                      onClick={() => {
+                                        setStepDir('back')
+                                        setSignupStep(2)
+                                      }}
+                                      icon={<ArrowLeft size={14} />}
+                                    >
+                                      Volver al paso anterior
+                                    </TextAction>
+                                  </div>
+                                </form>
+                              ) : null}
+                            </div>
+
+                            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-muted-foreground">
+                              ¿Ya tienes cuenta?
+                              <TextAction
+                                onClick={() => setTab('login')}
+                                icon={<LogIn size={14} />}
+                              >
+                                Inicia sesión
+                              </TextAction>
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
-              </>
-            )}
+              </div>
+            </div>
           </div>
         </div>
 

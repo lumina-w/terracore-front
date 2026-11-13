@@ -185,7 +185,7 @@ describe('Volver al paso anterior', () => {
 
   it('manual signup: step 3 -> 2 -> 1 keeps the values and the buttons keep their classes', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'José Ángel Muñoz')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'jose@finca.co')
     const [pw, confirm] = Array.from(
@@ -225,7 +225,7 @@ describe('Volver al paso anterior', () => {
 describe('manual signup', () => {
   it('requires the name with an asterisk and a message', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     const label = screen.getByText('Nombre completo', { selector: 'label' })
     expect(label).toHaveTextContent('*')
     await userEvent.click(screen.getByPlaceholderText('María González'))
@@ -235,7 +235,7 @@ describe('manual signup', () => {
 
   it('accepts accents in the free-text fields and sends dial code and document type', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'José Ángel Muñoz')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'jose@finca.co')
     const [pw, confirm] = Array.from(
@@ -281,7 +281,7 @@ describe('manual signup', () => {
 
   it('does not let a phone of the wrong length through step 2', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'Ana Gómez')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'ana@finca.co')
     const [pw, confirm] = Array.from(
@@ -308,7 +308,7 @@ describe('manual signup', () => {
 describe('license and referral code fields', () => {
   it('shows both in the last manual step, with a help tip each, also after going back', async () => {
     renderPage()
-    await userEvent.click(screen.getByRole('tab', { name: /crear cuenta/i }))
+    await userEvent.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
     await userEvent.type(screen.getByPlaceholderText('María González'), 'Ana Gómez')
     await userEvent.type(screen.getByPlaceholderText('tu@finca.com'), 'ana@finca.co')
     const [pw, confirm] = Array.from(

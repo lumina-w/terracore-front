@@ -60,7 +60,7 @@ describe('LoginPage sign-up copy', () => {
     const user = userEvent.setup()
     renderLogin()
 
-    await user.click(screen.getByRole('tab', { name: 'Crear cuenta' }))
+    await user.click(screen.getByRole('button', { name: /crea tu cuenta/i }))
 
     expect(screen.getByPlaceholderText('Repite la contraseña')).toBeInTheDocument()
   })
