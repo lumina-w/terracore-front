@@ -6,7 +6,6 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { PLAN_HIGHLIGHTS } from '@/lib/plan'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
@@ -25,6 +24,7 @@ import {
 } from '@/lib/textRules'
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
+import { VerificationSection } from '@/components/shared/VerificationSection'
 import {
   AVATAR_ACCEPT,
   avatarFileError,
@@ -302,9 +302,6 @@ export function ProfileModal({
                 Actualiza tu información personal y credenciales.
               </p>
             </div>
-            <IconButton aria-label="Cerrar" variant="ghost" onClick={onClose} className="size-10">
-              <Icon name="x" size={18} />
-            </IconButton>
           </div>
           <div className="mt-3.5 flex">
             <button
@@ -663,6 +660,7 @@ export function ProfileModal({
                 <Icon name="file-text" size={14} />
                 Estos datos aparecen en exportaciones y estados financieros.
               </p>
+              {isAdmin && <VerificationSection hasNit={Boolean(initialProfile?.nit)} />}
             </div>
             <FooterBar>
               <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>

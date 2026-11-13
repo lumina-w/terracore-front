@@ -492,6 +492,13 @@ renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
   (`components/ui/user-photo.tsx`) draws it, or the initials when there is none, it fails to load
   (offline: `/media/` is not cached) or the url is not a same-origin `/media/` path. Vite proxies
   `/media` to the backend in dev.
+- **Identity and NIT verification** (optional, admins, Empresarial tab of `ProfileModal`):
+  `VerificationSection` sends both sides of the document and, optionally, the RUT to
+  `POST /auth/verification/` (`submitVerification`, `usuariosService.ts`) with the Ley 1581
+  consent; `verificationFileError` refuses more than 5 MB or a file that is not a JPEG, PNG or
+  WEBP photo (the RUT may also be a PDF) by its first bytes. Staff review it by hand; the section
+  shows Sin verificar, En revisión, the verified badge or the refusal reason. Not queued offline,
+  like the photo.
 - **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
 set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or

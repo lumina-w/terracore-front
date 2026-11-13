@@ -191,15 +191,21 @@ const startsWith = (bytes: Uint8Array, sig: number[], offset = 0) =>
  * bytes (JPEG, PNG or WEBP), never from the name or the type the browser guesses. The
  * backend checks the same and re-encodes the image, so this only saves a useless upload.
  */
-export async function avatarFileError(file: File): Promise<string | null> {
-  if (file.size > AVATAR_MAX_BYTES) return 'La foto pesa más de 2 MB.'
-  if (file.size === 0) return 'Sube una foto JPG, PNG o WEBP.'
+async function fileKind(file: File): Promise<'image' | 'pdf' | null> {
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
   const jpeg = startsWith(head, [0xff, 0xd8, 0xff])
   const png = startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   const webp =
     startsWith(head, [0x52, 0x49, 0x46, 0x46]) && startsWith(head, [0x57, 0x45, 0x42, 0x50], 8)
-  return jpeg || png || webp ? null : 'Sube una foto JPG, PNG o WEBP.'
+  if (jpeg || png || webp) return 'image'
+  if (startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'pdf'
+  return null
+}
+
+export async function avatarFileError(file: File): Promise<string | null> {
+  if (file.size > AVATAR_MAX_BYTES) return 'La foto pesa más de 2 MB.'
+  if (file.size === 0) return 'Sube una foto JPG, PNG o WEBP.'
+  return (await fileKind(file)) === 'image' ? null : 'Sube una foto JPG, PNG o WEBP.'
 }
 
 const AVATAR_NEEDS_CONNECTION = 'Necesitas conexión para cambiar la foto.'
@@ -230,4 +236,64 @@ export function uploadAvatar(file: File): Promise<string | null> {
 
 export function deleteAvatar(): Promise<string | null> {
   return sendAvatar({ method: 'DELETE' })
+}
+
+/** The backend refuses a verification document above this size. */
+export const VERIFICATION_MAX_BYTES = 5 * 1024 * 1024
+export const VERIFICATION_IMAGE_ACCEPT = AVATAR_ACCEPT
+export const VERIFICATION_RUT_ACCEPT = `${AVATAR_ACCEPT},application/pdf`
+
+/**
+ * Checks a document before sending it: at most 5 MB and, by its first bytes, a JPEG, PNG or
+ * WEBP photo (the RUT may also be a PDF).
+ */
+export async function verificationFileError(file: File, allowPdf: boolean): Promise<string | null> {
+  const typeMsg = allowPdf
+    ? 'Sube el RUT en PDF o como foto JPG, PNG o WEBP.'
+    : 'Sube una foto JPG, PNG o WEBP del documento.'
+  if (file.size > VERIFICATION_MAX_BYTES) return 'El archivo pesa más de 5 MB.'
+  if (file.size === 0) return typeMsg
+  const kind = await fileKind(file)
+  return kind === 'image' || (allowPdf && kind === 'pdf') ? null : typeMsg
+}
+
+export type VerificationStatus = {
+  status: 'none' | 'pending' | 'approved' | 'rejected'
+  submitted_at: string | null
+  reviewed_at: string | null
+  rejection_reason: string
+  identity_verified: boolean
+  company_verified: boolean
+}
+
+const VERIFICATION_URL = '/api/v1/auth/verification/'
+
+export async function getVerification(): Promise<VerificationStatus> {
+  const res = await fetchWithAuth(VERIFICATION_URL)
+  if (!res.ok) await throwApiError(res)
+  return res.json()
+}
+
+/** Sends the documents for manual review. Not queued offline: the files would sit in IndexedDB. */
+export async function submitVerification(files: {
+  idFront: File
+  idBack: File
+  rut: File | null
+}): Promise<VerificationStatus> {
+  const form = new FormData()
+  form.append('id_front', files.idFront)
+  form.append('id_back', files.idBack)
+  if (files.rut) form.append('rut', files.rut)
+  form.append('consent', 'true')
+  let res: Response
+  try {
+    res = await fetchWithAuth(VERIFICATION_URL, { method: 'POST', body: form })
+  } catch (e) {
+    if (e instanceof TypeError) {
+      throw new Error('Necesitas conexión para enviar los documentos.', { cause: e })
+    }
+    throw e
+  }
+  if (!res.ok) await throwApiError(res)
+  return res.json()
 }
