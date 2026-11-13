@@ -107,7 +107,7 @@ describe('AppLayout with a trial that is running and has no card', () => {
 
     expect(
       await screen.findByText(
-        'Tu prueba gratuita termina el 14 de octubre de 2026. Agrega tu tarjeta para poder continuar cuando termine.',
+        'Tu prueba gratuita termina el 14 de octubre de 2026 (quedan 12 días). Agrega tu tarjeta para poder continuar cuando termine.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /agregar tarjeta/i })).toHaveAttribute(

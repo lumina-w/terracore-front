@@ -264,7 +264,7 @@ export function AppLayout({
               />
               <span className="flex-1">
                 {tenantStatus?.trial_ends_at
-                  ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}. Agrega tu tarjeta para poder continuar cuando termine.`
+                  ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}${tenantStatus.days_remaining !== null ? ` (quedan ${tenantStatus.days_remaining} día${tenantStatus.days_remaining === 1 ? '' : 's'})` : ''}. Agrega tu tarjeta para poder continuar cuando termine.`
                   : 'Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'}
               </span>
               <a
