@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
 import { X, ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -637,9 +638,6 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                 <Trash2 size={16} />
               </IconButton>
             )}
-            <IconButton aria-label="Cerrar" onClick={onClose}>
-              <X size={16} />
-            </IconButton>
           </div>
         </div>
 
@@ -782,8 +780,9 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
         </div>
 
         {/* Footer */}
-        {(showApproval || route) && (
+        {
           <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-background px-[22px] py-3.5">
+            <ModalCloseButton onClick={onClose} />
             {showApproval ? (
               <>
                 <Button
@@ -818,7 +817,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
               )
             )}
           </div>
-        )}
+        }
       </div>
     </div>
   )

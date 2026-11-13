@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { IconButton } from '@/components/ui/icon-button'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 import { getStockLevel } from '@/features/insumos/stock'
@@ -220,9 +220,6 @@ export function SupplyDetailModal({
               </h2>
             </div>
           </div>
-          <IconButton variant="ghost" onClick={onClose} aria-label="Cerrar">
-            <Icon name="x" size={16} />
-          </IconButton>
         </div>
 
         {/* Body: scroll container, inner div toma alto natural */}
@@ -396,6 +393,7 @@ export function SupplyDetailModal({
               Eliminar
             </Button>
           )}
+          <ModalCloseButton onClick={onClose} className="max-md:w-full" />
         </div>
       </div>
     </div>,

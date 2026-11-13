@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { IconButton } from '@/components/ui/icon-button'
 import { toneChip } from '@/components/molecules/tones'
 import { HealthBadge } from '@/components/animals/HealthBadge'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
@@ -188,13 +188,6 @@ export function AnimalDetailModal({
               <HealthBadge value={animal.salud} />
             </span>
           </div>
-          <IconButton
-            aria-label="Cerrar"
-            onClick={onClose}
-            className="max-md:size-11 max-md:rounded-xl"
-          >
-            <Icon name="x" size={16} />
-          </IconButton>
         </div>
 
         {/* Body */}
@@ -296,8 +289,9 @@ export function AnimalDetailModal({
         </div>
 
         {/* Footer */}
-        {(actions || onEdit || onDelete) && (
+        {
           <div className="flex shrink-0 gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
+            <ModalCloseButton onClick={onClose} />
             {actions}
             {onDelete && (
               <Button
@@ -318,7 +312,7 @@ export function AnimalDetailModal({
               </Button>
             )}
           </div>
-        )}
+        }
       </aside>
     </div>,
     document.body,

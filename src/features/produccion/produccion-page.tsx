@@ -89,6 +89,7 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { Notice } from '@/components/molecules/notice'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
@@ -1478,14 +1479,13 @@ function ThSortable({
 }
 
 // ── ModalShell ─────────────────────────────────────────────────────────────────
-/** Shared look of every modal of this page: icon chip, title, subtitle, close, footer. */
+/** Shared look of every modal of this page: icon chip, title, subtitle, footer. No X: Cancelar, the backdrop or Escape close it. */
 function ModalShell({
   icon,
   tone = 'primary',
   title,
   sub,
   onClose,
-  hideClose = false,
   footer,
   className,
   children,
@@ -1495,12 +1495,11 @@ function ModalShell({
   title: React.ReactNode
   sub?: React.ReactNode
   onClose: () => void
-  /** Hides the top-right X when the footer already has a Cancelar. */
-  hideClose?: boolean
   footer: React.ReactNode
   className?: string
   children: React.ReactNode
 }) {
+  useEscapeToClose(onClose)
   return (
     <div
       className={cn(
@@ -1522,11 +1521,6 @@ function ModalShell({
           <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
           {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
         </div>
-        {!hideClose && (
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={16} />
-          </IconButton>
-        )}
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0 max-md:flex-col-reverse max-md:[&>button]:w-full">
@@ -2163,7 +2157,6 @@ function ImportProdModal({
       icon="arrow-down"
       tone="info"
       title="Importar lotes desde CSV o Excel"
-      hideClose
       onClose={onCancel}
       className="md:max-w-3xl"
       sub={

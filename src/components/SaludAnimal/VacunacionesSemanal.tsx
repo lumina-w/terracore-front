@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -234,9 +235,6 @@ export function VacunacionesSemanal({
                     {(byDate.get(expandedDay) ?? []).length !== 1 ? 's' : ''}
                   </p>
                 </div>
-                <IconButton aria-label="Cerrar" onClick={() => setExpandedDay(null)}>
-                  <Icon name="x" size={18} />
-                </IconButton>
               </div>
               <div className="p-4 flex flex-col gap-2.5 overflow-y-auto flex-1">
                 {(byDate.get(expandedDay) ?? []).map((r) => {
@@ -254,6 +252,9 @@ export function VacunacionesSemanal({
                     />
                   )
                 })}
+              </div>
+              <div className="flex justify-end border-t border-border px-5 py-3.5 shrink-0 max-md:[&>button]:flex-1">
+                <ModalCloseButton onClick={() => setExpandedDay(null)} />
               </div>
             </div>
           </div>,

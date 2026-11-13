@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Check, X, FileDown, CheckCircle2, Send } from 'lucide-react'
 import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 
 // One entry per module `backend/exports/views.py` accepts in `_VALID_MODULES`.
 const MODULE_LABEL: Record<string, string> = {
@@ -61,11 +60,6 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
               {MODULE_LABEL[module] ?? module} · {rowCount} registros
             </p>
           </div>
-          {!busy && (
-            <IconButton variant="ghost" size="sm" aria-label="Cerrar" onClick={onClose}>
-              <X size={16} />
-            </IconButton>
-          )}
         </div>
 
         {done ? (

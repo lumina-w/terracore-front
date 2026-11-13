@@ -30,6 +30,7 @@ import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
@@ -731,16 +732,15 @@ function ModalHeader({
   title,
   subtitle,
   onClose,
-  hideClose = false,
 }: {
   icon: string
   tone?: Tone
   title: React.ReactNode
   subtitle?: React.ReactNode
+  /** Escape closes the modal; there is no X, the footer's Cancelar does. */
   onClose: () => void
-  /** Hides the top-right X when the footer already has a Cancelar. */
-  hideClose?: boolean
 }) {
+  useEscapeToClose(onClose)
   return (
     <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-6 py-5">
       <span
@@ -755,11 +755,6 @@ function ModalHeader({
         <h2 className="text-xl font-bold leading-tight tracking-tight text-foreground">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      {!hideClose && (
-        <IconButton variant="ghost" aria-label="Cerrar ventana" onClick={onClose}>
-          <Icon name="x" size={16} />
-        </IconButton>
-      )}
     </div>
   )
 }
@@ -1544,7 +1539,6 @@ function ImportCSVModal({
       onClick={(e) => e.stopPropagation()}
     >
       <ModalHeader
-        hideClose
         icon="arrow-down"
         tone="primary"
         title="Importar insumos desde CSV o Excel"

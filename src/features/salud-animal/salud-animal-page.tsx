@@ -2295,9 +2295,6 @@ function VacunaForm({
             )}
           </div>
         </div>
-        <IconButton aria-label="Cerrar" onClick={onCancel}>
-          <Icon name="x" size={18} />
-        </IconButton>
       </div>
       <div className="px-4 py-3 md:px-6 overflow-y-auto flex-1">
         {(() => {
@@ -3494,9 +3491,6 @@ function SaludContent() {
                         </p>
                       </div>
                     </div>
-                    <IconButton aria-label="Cerrar" onClick={() => setModal(null)}>
-                      <Icon name="x" size={18} />
-                    </IconButton>
                   </div>
                   <div className="px-4 py-3 md:px-6 flex-1">
                     <div className="p-4 bg-background rounded-xl border border-border">

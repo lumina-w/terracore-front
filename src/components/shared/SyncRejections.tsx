@@ -137,12 +137,12 @@ export function SyncRejectionsButton() {
                   dispositivo. Si todavía los necesitas, hazlos de nuevo.
                 </p>
               </div>
-              <IconButton aria-label="Cerrar" onClick={() => setOpen(false)}>
-                <X size={16} />
-              </IconButton>
             </div>
             <SyncRejectionsList rejections={rejections} onDismiss={dismiss} />
-            <div className="flex justify-end border-t border-border bg-background px-4 py-2.5">
+            <div className="flex justify-between border-t border-border bg-background px-4 py-2.5">
+              <TextAction icon={<X size={14} />} onClick={() => setOpen(false)}>
+                Cerrar
+              </TextAction>
               <TextAction
                 icon={<CheckCheck size={14} />}
                 onClick={() => {

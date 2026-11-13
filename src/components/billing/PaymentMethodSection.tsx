@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { SectionCard } from '@/components/molecules/section-card'
 import { Notice } from '@/components/molecules/notice'
 import { CardForm } from './CardForm'
@@ -37,9 +36,6 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
               </span>
             </div>
           </div>
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={18} />
-          </IconButton>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <CardForm

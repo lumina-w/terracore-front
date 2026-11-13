@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import type { LoteProd } from './types'
 import { fmtCOP } from './numbers'
 
@@ -113,9 +113,6 @@ export function BatchDetailModal({
               </h2>
             </div>
           </div>
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={16} />
-          </IconButton>
         </div>
 
         {/* Body */}
@@ -222,6 +219,7 @@ export function BatchDetailModal({
 
         {/* Footer */}
         <div className="px-5 py-4 border-t border-border shrink-0 flex items-center gap-2 max-md:pb-6">
+          <ModalCloseButton onClick={onClose} className={onEdit ? undefined : 'flex-1'} />
           {onDelete && (
             <Button
               variant="danger"

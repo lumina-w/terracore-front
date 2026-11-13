@@ -1,9 +1,9 @@
-import { X } from 'lucide-react'
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/utils'
 import { toneChip, type Tone } from './tones'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
+import { ModalCloseButton } from './modal-close'
 
 type ModalFrameProps = {
   /** Icon shown in the 36 px chip next to the title. */
@@ -11,12 +11,10 @@ type ModalFrameProps = {
   iconTone?: Tone
   title: React.ReactNode
   subtitle?: React.ReactNode
-  /** Backdrop click and the close button. Omit both by passing `dismissible={false}`. */
+  /** Backdrop click, Escape and the default Cerrar. Omit them by passing `dismissible={false}`. */
   onClose: () => void
   dismissible?: boolean
-  /** Hides the top-right X when the footer already has a Cancelar. */
-  hideClose?: boolean
-  /** Buttons row: secondary Cancel + primary action. */
+  /** Buttons row: secondary Cancel + primary action. Without it, a dismissible modal gets Cerrar. */
   footer?: React.ReactNode
   /** `form` is a full-screen sheet on mobile, `dialog` stays a centered card. */
   mobile?: 'form' | 'dialog'
@@ -27,7 +25,7 @@ type ModalFrameProps = {
 
 /**
  * Shared modal look: 18 px radius, shadow-xl, header with icon chip, title,
- * subtitle and a close button, footer for the actions.
+ * subtitle, footer for the actions. No X: modals close with a text button.
  */
 export function ModalFrame({
   icon,
@@ -36,7 +34,6 @@ export function ModalFrame({
   subtitle,
   onClose,
   dismissible = true,
-  hideClose = false,
   footer,
   mobile = 'form',
   size = 'md',
@@ -45,6 +42,8 @@ export function ModalFrame({
 }: ModalFrameProps) {
   const titleId = React.useId()
   const isForm = mobile === 'form'
+  useEscapeToClose(onClose, dismissible)
+  const actions = footer ?? (dismissible ? <ModalCloseButton onClick={onClose} /> : null)
 
   return createPortal(
     <div
@@ -85,20 +84,15 @@ export function ModalFrame({
             </h2>
             {subtitle && <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>}
           </div>
-          {dismissible && !hideClose && (
-            <IconButton variant="ghost" size="sm" aria-label="Cerrar ventana" onClick={onClose}>
-              <X size={16} strokeWidth={1.75} aria-hidden />
-            </IconButton>
-          )}
         </div>
         <div
           className={cn('flex-1 overflow-y-auto px-6 py-[18px]', isForm && 'max-md:bg-background')}
         >
           {children}
         </div>
-        {footer && (
+        {actions && (
           <div className="flex shrink-0 justify-end gap-2.5 border-t border-border bg-white px-6 py-4 max-md:[&>button]:flex-1">
-            {footer}
+            {actions}
           </div>
         )}
       </div>

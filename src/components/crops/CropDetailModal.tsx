@@ -1,10 +1,10 @@
 import React, { useEffect } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { IconButton } from '@/components/ui/icon-button'
 import {
   CROP_STATUS_LABEL,
   CROP_STATUS_TONE,
@@ -112,13 +112,6 @@ export function CropDetailModal({
             </h2>
             <span className="truncate font-mono text-xs text-muted-foreground">{crop.code}</span>
           </div>
-          <IconButton
-            aria-label="Cerrar"
-            onClick={onClose}
-            className="max-md:size-11 max-md:rounded-xl"
-          >
-            <Icon name="x" size={16} />
-          </IconButton>
         </div>
 
         {/* Body */}
@@ -153,8 +146,9 @@ export function CropDetailModal({
         </div>
 
         {/* Footer */}
-        {(onEdit || onDelete) && (
+        {
           <div className="flex shrink-0 gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
+            <ModalCloseButton onClick={onClose} />
             {onDelete && (
               <Button
                 variant="danger"
@@ -174,7 +168,7 @@ export function CropDetailModal({
               </Button>
             )}
           </div>
-        )}
+        }
       </aside>
     </div>,
     document.body,

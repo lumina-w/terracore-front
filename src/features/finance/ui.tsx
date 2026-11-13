@@ -231,9 +231,6 @@ export function ModalShell({
             </span>
             <h2 className="text-lg font-bold text-foreground tracking-tight truncate">{title}</h2>
           </div>
-          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-            <Icon name="x" size={16} />
-          </IconButton>
         </div>
 
         <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-4">

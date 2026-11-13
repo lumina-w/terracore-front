@@ -534,6 +534,11 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count. The one
   exception is a field that holds two controls side by side (the identity document): wrap it in
   `FormGridWide`, which takes a whole row and widens a field left alone right before it.
+- **Modals have no top-right X.** They close with a text button in the footer (Cancelar on forms and
+  confirmations, Cerrar on detail views: `ModalCloseButton`, `components/molecules/modal-close.tsx`), the
+  backdrop or Escape (`useEscapeToClose`, which closes only the modal on top). `ModalShell` and `ModalFrame`
+  do it on their own, and `ModalFrame` without a `footer` renders Cerrar; a hand-made modal must do the same.
+  `test/modalsNoCloseX.test.tsx` fails on any `IconButton` labelled "Cerrar".
 - **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
   (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
