@@ -255,7 +255,7 @@ export function CsvImportModal<T>({
 
   return (
     <ModalShell
-      icon="arrow-down"
+      icon="file-up"
       size="xl"
       fullScreen
       title={title}
@@ -299,7 +299,7 @@ export function CsvImportModal<T>({
           {stage === 'preview' && parsed && valid.length > 0 && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="arrow-down" size={16} />}
+              iconLeft={<Icon name="file-up" size={16} />}
               disabled={!!backendErrors || importing}
               title={backendErrors ? 'Corrige los errores para continuar' : undefined}
               onClick={handleImport}
@@ -344,7 +344,7 @@ export function CsvImportModal<T>({
               toneChip.primary,
             )}
           >
-            <Icon name="arrow-down" size={22} />
+            <Icon name="file-up" size={22} />
           </span>
           <p className="font-semibold text-md mb-0.5">Arrastra tu CSV o Excel aquí</p>
           <p className="text-sm text-muted-foreground">

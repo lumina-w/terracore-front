@@ -917,13 +917,9 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
         ))}
       </div>
       {(overflows || expanded) && (
-        <button
-          type="button"
-          onClick={() => setExpanded((e) => !e)}
-          className="text-xs text-primary hover:underline mt-0.5 cursor-pointer"
-        >
+        <TextAction onClick={() => setExpanded((e) => !e)} className="mt-0.5 text-xs">
           {expanded ? 'Ver menos' : 'Ver más'}
-        </button>
+        </TextAction>
       )}
     </div>
   )
@@ -1201,23 +1197,15 @@ function DatePickerInput({
             className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
                 <Icon name="chevron-left" size={16} />
-              </button>
+              </IconButton>
               <span className="text-sm font-semibold text-foreground select-none">
                 {MONTH_NAMES_ES[viewMonth]} {viewYear}
               </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
                 <Icon name="chevron-right" size={16} />
-              </button>
+              </IconButton>
             </div>
             <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
               {DAY_NAMES_ES.map((d) => (

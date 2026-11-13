@@ -3,7 +3,7 @@ import { Icon } from '@/components/ui/icon'
 
 /**
  * Shared "Importar CSV o Excel" button. The label is always visible (mobile
- * included) and the arrow points down: data comes into the app.
+ * included) and the icon is a document with an up arrow: a file goes into the app.
  */
 export function ImportButton({
   children = 'Importar CSV o Excel',
@@ -11,7 +11,7 @@ export function ImportButton({
   ...rest
 }: Omit<ButtonProps, 'iconLeft'>) {
   return (
-    <Button variant={variant} iconLeft={<Icon name="arrow-down" size={15} />} {...rest}>
+    <Button variant={variant} iconLeft={<Icon name="file-up" size={15} />} {...rest}>
       {children}
     </Button>
   )

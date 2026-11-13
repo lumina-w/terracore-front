@@ -92,7 +92,7 @@ describe('mappers', () => {
       next_dose_applied: true,
     })
     const csv = vacunasToCSV([record], [], [])
-    expect(csv.split('\n')[0]).toContain('Proxima_aplicada')
+    expect(csv.split('\n')[0]).toContain('Próxima dosis aplicada')
     expect(csv.split('\n')[1]).toContain('Sí')
   })
 })

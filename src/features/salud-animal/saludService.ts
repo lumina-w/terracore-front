@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { VAC_COLUMNS } from './importSpecs'
 import { toQtyString } from '@/lib/quantity'
 import { isNextDoseDueWithin, isNextDoseExpired } from './doseStatus'
 import { importWithFallback, offlineImportMessage, queueImportedRows } from '@/lib/offlineImport'
@@ -294,24 +295,11 @@ async function importVacunasOnline(records: VacunaImportRow[]): Promise<ImportRe
 }
 
 /**
- * Columns of the exported CSV, in the same order the Historial table shows
- * them. `Animal` carries the animal's code (not its UUID), the same value
- * `health/vaccines/import/` reads back for its own `Animal` column, so an
- * exported file stays re-importable; `Nombre_animal` is added only for
- * legibility and is ignored on import.
+ * Columns of the exported CSV: the import template (`VAC_COLUMNS`) in its order, so an
+ * exported file imports back as it is, then two columns only for reading (the animal's
+ * name and the veterinarian), which the import ignores.
  */
-export const VAC_EXPORT_HEADERS = [
-  'Animal',
-  'Nombre_animal',
-  'Vacuna',
-  'Fecha_aplicacion',
-  'Fecha_vencimiento',
-  'Proxima_aplicada',
-  'Dosis',
-  'Unidad',
-  'Resultado',
-  'Veterinario',
-]
+export const VAC_EXPORT_HEADERS = [...VAC_COLUMNS, 'Nombre animal', 'Veterinario']
 
 function csvEscape(v: unknown): string {
   const s = v == null ? '' : String(v)
@@ -321,8 +309,7 @@ function csvEscape(v: unknown): string {
 /**
  * `iso` may carry a time and the backend's UTC offset (`aplicada`, from
  * `applied_at`); only the calendar date it names travels into the CSV, the
- * plain `YYYY-MM-DD` shape `health/vaccines/import/` accepts for
- * `Fecha_aplicacion`/`Fecha_vencimiento`.
+ * plain `YYYY-MM-DD` shape the import reads for Aplicada and Próxima dosis.
  */
 function dateOnly(iso: string): string {
   return iso ? iso.split('T')[0] : ''
@@ -348,14 +335,16 @@ export function vacunasToCSV(
       const a = animalMap.get(r.animalId)
       return [
         a?.id ?? r.animalId,
-        a?.nombre ?? '',
         r.vacuna,
         dateOnly(r.aplicada),
         dateOnly(r.proxima),
-        r.proximaAplicada ? 'Sí' : 'No',
         r.dosis,
         r.unidad,
         r.resultado,
+        r.treatment_cost ?? 0,
+        r.proximaAplicada ? 'Sí' : 'No',
+        r.notas ?? '',
+        a?.nombre ?? '',
         r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
       ]
         .map(csvEscape)

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { CancelButton } from '@/components/ui/action-buttons'
+import { Button } from '@/components/ui/button'
 import { ChevronRight, LogOut, Menu, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -182,32 +184,27 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
             >
               <p className="text-sm text-foreground">{logoutWarning()}</p>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={cancelLogout}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-white text-sm font-semibold text-foreground cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
+                <CancelButton className="flex-1" onClick={cancelLogout} />
+                <Button
+                  variant="danger-solid"
+                  className="flex-1"
+                  iconLeft={<Icon name="log-out" size={16} />}
                   onClick={signOut}
-                  className="flex h-10 flex-1 items-center justify-center rounded-lg bg-destructive-900 text-sm font-semibold text-white cursor-pointer"
                 >
                   Cerrar sesión
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
               data-tour="logout"
+              iconLeft={<LogOut size={18} strokeWidth={1.75} aria-hidden />}
               onClick={requestLogout}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold text-foreground cursor-pointer"
             >
-              <LogOut size={18} strokeWidth={1.75} aria-hidden />
               Cerrar sesión
-            </button>
+            </Button>
           )}
         </div>
       </div>

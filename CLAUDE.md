@@ -647,6 +647,27 @@ offer "Sin sede" only to a record that already had none. A new creation hook mus
 
 **Motion, loading and action buttons are shared.** `lib/motion.ts` (installed in `main.tsx`) fades every floating layer in and out: a `fixed inset-0` overlay with its dialog card, or a positioned popover (`fixed`/`absolute` with a shadow or an `animate-tc-*` class). On removal it re-inserts the detached node as an inert ghost until the fade ends, so modals need no exit state of their own; `data-tc-static` opts a node out. In-flow content (tab panels) enters with `animate-tc-fade-up` keyed by the tab, and `Segmented` slides its active pill. While data loads, show `components/ui/skeleton` (`PageSkeleton`, `TableSkeleton`, `ListSkeleton`, `Skeleton`, gray `tc-skeleton` blocks), not a "Cargando" text or a spinner. Save, delete and cancel always use `SaveButton` ("Guardar cambios", or a create label as children), `DeleteButton` and `CancelButton` from `components/ui/action-buttons`. "Limpiar filtros" is always `ClearFiltersButton` (`components/molecules/module-actions`, filter-x icon). A filter outside a table header is `FilterButton` (`components/shared/SortableTh`), whose date range takes `maxDate` (today for past events).
 
+**Every button is `Button` (or a component built on it), picked by role** (`components/ui/button.tsx`):
+`primary` (green) is the main action of a screen or form; `secondary` (orange) only goes next to a primary;
+`outline` is a neutral action (cancel, clear, export); `tertiary` and `ghost` are low-weight actions;
+`danger` and `danger-solid` delete or sign out. A text link that acts is `TextAction` (`components/ui/text-action`),
+an icon alone is `IconButton` with an `aria-label`. A raw `<button>` is only for things that are not a button
+on screen: nav items, tabs, table rows and sort headers, menu items, pagination and calendar cells.
+"Importar CSV o Excel" is `ImportButton` (file-up icon) and "Agregar tarjeta" carries the credit-card icon.
+
+**Every CSV/Excel import uses `CsvImportModal`** (`components/shared/CsvImportModal.tsx`): the spec table
+(`ImportSpecTable`, columns Regla / "Sin regla"), "Descargar plantilla", a paged preview of valid and invalid rows
+and the server's per-row errors. Each module keeps its parser and its spec list (`features/<module>/importSpecs`),
+with the columns in the order of its table. Rules shared by every module live in
+`components/shared/importCommon.tsx`: headers compared without case, accents, dots, spaces, underscores or
+hyphens, and "Código" read as "ID" (`headerIndex`); money (`parseMoneyCell`, `moneySpec`: up to 2 decimals, no
+thousands separators); Sede (`facilitySpec`); Notas (`notesSpec`, capped at what each backend accepts); and the ID
+(`idSpec`, `matchesIdFormat`: `PREFIJO-NNN`, prefix per type where the module has one, unique). The modal shows
+live progress: the share of the file read, the rows being checked and, offline, the rows saved on the device
+(`withImportProgress`, `lib/offlineImport.ts`); online the file goes in one request validated as a unit, so that
+step has no figure. Salud animal's CSV export (`VAC_EXPORT_HEADERS`) is its import template plus two
+reading-only columns, so the exported file imports back.
+
 **A deactivated or deleted facility locks its records** (`lib/facilityLock.ts`). Deactivated: its records
 cannot be edited (they can still be deleted) until it is active again. Deleted: they are paused, no edit and no
 delete, and show no facility (the backend soft-deletes it and the pull drops it from Dexie, so a facility id

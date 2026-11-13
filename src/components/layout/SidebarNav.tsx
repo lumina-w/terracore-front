@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils'
+import { CancelButton } from '@/components/ui/action-buttons'
+import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
@@ -166,20 +168,15 @@ export function SidebarNav({
           >
             <p className="text-sm text-foreground">{logoutWarning()}</p>
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={cancelLogout}
-                className="flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-white text-sm font-semibold text-foreground cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
+              <CancelButton className="flex-1" onClick={cancelLogout} />
+              <Button
+                variant="danger-solid"
+                className="flex-1"
+                iconLeft={<Icon name="log-out" size={16} />}
                 onClick={signOut}
-                className="flex h-10 flex-1 items-center justify-center rounded-lg bg-destructive-900 text-sm font-semibold text-white cursor-pointer"
               >
                 Cerrar sesión
-              </button>
+              </Button>
             </div>
           </div>
         </div>

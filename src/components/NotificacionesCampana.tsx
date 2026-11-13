@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Icon } from '@/components/ui/icon'
+import { TextAction } from '@/components/ui/text-action'
 import { ArrowRight, Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -191,16 +193,16 @@ function NotifItem({
       {!n.read && (
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <span className={cn('mt-1 size-2 rounded-full', style.dot)} />
-          <button
-            type="button"
+          <TextAction
             onClick={(e) => {
               e.stopPropagation()
               onMarkRead()
             }}
-            className="cursor-pointer whitespace-nowrap text-xs text-muted-foreground transition-colors hover:text-primary hover:underline"
+            icon={<Icon name="check" size={13} />}
+            className="whitespace-nowrap text-xs"
           >
             Marcar leída
-          </button>
+          </TextAction>
         </div>
       )}
     </div>

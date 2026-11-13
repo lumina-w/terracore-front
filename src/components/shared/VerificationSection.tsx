@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -201,13 +202,13 @@ export function VerificationSection({ hasNit }: { hasNit: boolean }) {
         </Notice>
       )}
       {status?.status === 'approved' && !resend && (
-        <button
-          type="button"
+        <TextAction
           onClick={() => setResend(true)}
-          className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+          icon={<Icon name="file-up" size={13} />}
+          className="text-xs"
         >
           Enviar documentos de nuevo
-        </button>
+        </TextAction>
       )}
 
       {showForm && (

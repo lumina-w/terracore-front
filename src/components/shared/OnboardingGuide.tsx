@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -72,16 +73,16 @@ export function OnboardingGuide() {
       title="Deja lista tu cuenta"
       subtitle={`${done} de ${ONBOARDING_STEPS.length} pasos completados`}
       action={
-        <button
-          type="button"
+        <TextAction
           onClick={() => {
             hideGuide(currentUserId)
             setHidden(true)
           }}
-          className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground"
+          icon={<Icon name="eye-off" size={13} />}
+          className="text-xs"
         >
           Ocultar guía
-        </button>
+        </TextAction>
       }
     >
       <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" data-tour="onboarding">

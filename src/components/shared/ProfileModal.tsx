@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
+import { TextAction } from '@/components/ui/text-action'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -442,23 +443,23 @@ export function ProfileModal({
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-3 text-xs">
-                    <button
-                      type="button"
+                    <TextAction
                       disabled={photoBusy}
                       onClick={() => fileRef.current?.click()}
-                      className="cursor-pointer font-semibold text-primary hover:underline disabled:cursor-wait"
+                      icon={<Icon name="image-up" size={13} />}
+                      className="text-xs"
                     >
                       {avatarUrl ? 'Cambiar foto' : 'Subir foto'}
-                    </button>
+                    </TextAction>
                     {avatarUrl && (
-                      <button
-                        type="button"
+                      <TextAction
                         disabled={photoBusy}
                         onClick={() => void onPhotoRemoved()}
-                        className="cursor-pointer font-semibold text-destructive-900 hover:underline disabled:cursor-wait"
+                        icon={<Icon name="trash-2" size={13} />}
+                        className="text-xs text-destructive-900 hover:text-destructive-900"
                       >
                         Quitar foto
-                      </button>
+                      </TextAction>
                     )}
                     <span className="text-muted-foreground">JPG, PNG o WEBP, hasta 2 MB.</span>
                   </div>

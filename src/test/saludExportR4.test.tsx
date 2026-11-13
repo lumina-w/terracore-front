@@ -225,10 +225,10 @@ describe('vacunasToCSV', () => {
   ]
   const vets: Usuario[] = [VET]
 
-  it('has the expected Spanish headers, in the order the Historial table shows them', () => {
+  it('has the import template columns, then the two reading-only ones', () => {
     const csv = vacunasToCSV([], animals, vets)
     expect(csv.split('\n')[0]).toBe(
-      'Animal,Nombre_animal,Vacuna,Fecha_aplicacion,Fecha_vencimiento,Proxima_aplicada,Dosis,Unidad,Resultado,Veterinario',
+      'Animal,Vacuna,Aplicada,Próxima dosis,Dosis,Unidad,Resultado,Costo,Próxima dosis aplicada,Notas,Nombre animal,Veterinario',
     )
   })
 
@@ -236,7 +236,8 @@ describe('vacunasToCSV', () => {
     const csv = vacunasToCSV([RECORD], animals, vets)
     const row = csv.split('\n')[1]
     expect(row).not.toContain('ani-1')
-    expect(row.startsWith('BOV-001,Lucera,')).toBe(true)
+    expect(row.startsWith('BOV-001,')).toBe(true)
+    expect(row).toContain(',Lucera,')
   })
 
   it('resolves the veterinarian UUID to their legible name', () => {
@@ -257,7 +258,47 @@ describe('vacunasToCSV', () => {
   it('falls back to the raw id when the animal or vet is unknown', () => {
     const csv = vacunasToCSV([RECORD], [], [])
     const row = csv.split('\n')[1]
-    expect(row.startsWith('ani-1,,')).toBe(true)
+    expect(row.startsWith('ani-1,')).toBe(true)
     expect(row).toContain('vet-1')
+  })
+})
+
+describe('the exported vaccine CSV imports back', () => {
+  it('parses with the import parser, row for row', async () => {
+    const { parseVacunasCsv } = await import('@/features/salud-animal/saludImport')
+    const csv = vacunasToCSV(
+      [{ ...RECORD, treatment_cost: 15000, notas: 'Tras el ordeño', proximaAplicada: false }],
+      [
+        {
+          _uuid: 'ani-1',
+          id: 'BOV-001',
+          nombre: 'Lucera',
+          especie: 'Bovino',
+          raza: 'Holstein',
+          estado: 'Saludable',
+        },
+      ],
+      [VET],
+    )
+    const res = parseVacunasCsv(csv, {
+      animals: [{ code: 'BOV-001', facility: 'f1' }],
+      insumos: [
+        {
+          _uuid: 's1',
+          id: 'INS-001',
+          nombre: RECORD.vacuna,
+          categoria: 'Vacuna',
+          cantidad: 100,
+          minimo: 0,
+          unidad: 'ml',
+          proveedor: '',
+          ultimaCompra: '',
+        },
+      ],
+      today: '2026-01-25',
+    })
+    expect(res.errors).toEqual([])
+    expect(res.rows.map((r) => r.error)).toEqual([''])
+    expect(res.rows[0].ok).toBe(true)
   })
 })

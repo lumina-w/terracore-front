@@ -165,7 +165,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                 variant="primary"
                 size="md"
                 onClick={requireConnection(() => setShowCardModal(true))}
-                iconLeft={<Icon name="plus" size={16} />}
+                iconLeft={<Icon name="credit-card" size={16} />}
               >
                 Agregar tarjeta
               </Button>

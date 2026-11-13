@@ -1428,23 +1428,15 @@ function DatePickerInput({
             className="bg-white border border-border rounded-xl shadow-xl overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
                 <Icon name="chevron-left" size={16} />
-              </button>
+              </IconButton>
               <span className="text-sm font-semibold text-foreground select-none">
                 {MONTH_NAMES_ES[viewMonth]} {viewYear}
               </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
                 <Icon name="chevron-right" size={16} />
-              </button>
+              </IconButton>
             </div>
             <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
               {DAY_NAMES_ES.map((d) => (

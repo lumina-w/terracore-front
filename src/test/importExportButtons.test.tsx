@@ -20,7 +20,7 @@ describe('ImportButton / ExportButton', () => {
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeVisible()
     const exp = screen.getByRole('button', { name: /Exportar CSV/ })
     expect(exp).toBeDisabled()
-    expect(container.querySelector('.lucide-arrow-down')).not.toBeNull()
+    expect(container.querySelector('.lucide-file-up')).not.toBeNull()
     expect(container.querySelector('.lucide-arrow-up')).not.toBeNull()
   })
 

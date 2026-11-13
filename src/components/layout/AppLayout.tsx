@@ -8,7 +8,7 @@ import {
   CloudCheck,
   Cloud,
 } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
@@ -267,12 +267,13 @@ export function AppLayout({
                   ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}${tenantStatus.days_remaining !== null ? ` (quedan ${tenantStatus.days_remaining} día${tenantStatus.days_remaining === 1 ? '' : 's'})` : ''}. Agrega tu tarjeta para poder continuar cuando termine.`
                   : 'Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'}
               </span>
-              <a
-                href="/suscripcion"
-                className="font-semibold underline underline-offset-2 shrink-0"
+              <Link
+                to="/suscripcion"
+                className="inline-flex shrink-0 items-center gap-1 font-semibold underline underline-offset-2"
               >
-                Agregar tarjeta →
-              </a>
+                <Icon name="credit-card" size={14} />
+                Agregar tarjeta
+              </Link>
             </div>
           )}
 
