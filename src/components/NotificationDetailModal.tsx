@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
-import { ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
+import { ArrowRight, Clock, FileDown, Loader2, Check, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
@@ -11,7 +11,6 @@ import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton } from '@/components/ui/action-buttons'
-import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/molecules/notice'
 import {
@@ -627,18 +626,6 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {loading && <Loader2 size={14} className="animate-spin text-muted-foreground" />}
-            {onDelete && (
-              <IconButton
-                aria-label="Eliminar notificación"
-                onClick={() => {
-                  setDeleteError(null)
-                  setConfirmingDelete(true)
-                }}
-                className="hover:bg-destructive-100! hover:text-destructive-900!"
-              >
-                <Trash2 size={16} />
-              </IconButton>
-            )}
           </div>
         </div>
 
@@ -775,6 +762,17 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
         {/* Footer */}
         {
           <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-background px-[22px] py-3.5">
+            {onDelete && (
+              <DeleteButton
+                aria-label="Eliminar notificación"
+                className="sm:mr-auto"
+                disabled={confirmingDelete}
+                onClick={() => {
+                  setDeleteError(null)
+                  setConfirmingDelete(true)
+                }}
+              />
+            )}
             <ModalCloseButton onClick={onClose} />
             {showApproval ? (
               <>

@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { Button, type ButtonProps } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportButton } from '@/components/shared/ExportButton'
@@ -35,15 +35,11 @@ export function ModuleActions({
   return (
     <div className="flex flex-wrap items-center gap-2 max-md:w-full">
       {showScope && <ScopeBadge className="max-md:mr-auto" />}
-      <Button
-        variant="outline"
-        iconLeft={<Icon name="x" size={16} />}
+      <ClearFiltersButton
         className="max-md:flex-1"
         disabled={!hasActiveFilter}
         onClick={onClearFilters}
-      >
-        Limpiar filtros
-      </Button>
+      />
       {onImport && <ImportButton className="max-md:flex-1" onClick={onImport} />}
       {onExport && (
         <ExportButton className="max-md:flex-1" disabled={exportDisabled} onClick={onExport} />
@@ -59,5 +55,17 @@ export function ModuleActions({
         </Button>
       )}
     </div>
+  )
+}
+
+/** The one "Limpiar filtros" button of the app: outline, filter-x icon. */
+export function ClearFiltersButton({
+  children = 'Limpiar filtros',
+  ...props
+}: Omit<ButtonProps, 'variant' | 'iconLeft' | 'iconRight'>) {
+  return (
+    <Button variant="outline" iconLeft={<Icon name="filter-x" size={16} />} {...props}>
+      {children}
+    </Button>
   )
 }

@@ -1,13 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ListSkeleton } from '@/components/ui/skeleton'
 import { COL_MIN_W } from '@/lib/tableWidths'
-import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
-import { TextAction } from '@/components/ui/text-action'
+import { useSearchParams } from 'react-router-dom'
 import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
   Beef,
   Sprout,
   Building2,
@@ -22,12 +17,8 @@ import {
   FileDown,
   Bell,
   BellOff,
-  Search,
-  Check,
   CheckCheck,
-  Calendar,
   Clock,
-  FilterX,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -37,8 +28,11 @@ import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
+import { Label } from '@/components/ui/label'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
 import { Segment, Segmented } from '@/components/molecules/segmented'
@@ -47,6 +41,8 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useActivityRefresh } from '@/hooks/useActivityRefresh'
+import { todayInBogota } from '@/lib/dates'
+import { NotificationPreferencesModal } from '@/features/notifications/NotificationPreferencesModal'
 import {
   getNotificationModule,
   getActivitySummary,
@@ -118,6 +114,26 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
 
 const MODULE_ORDER = Object.keys(MODULE_STYLE) as NotificationModule[]
 
+const MODULE_ICON_NAME: Record<NotificationModule, string> = {
+  animales: 'beef',
+  cultivos: 'sprout',
+  insumos: 'package',
+  herramientas: 'wrench',
+  produccion: 'layers',
+  salud: 'syringe',
+  sedes: 'building-2',
+  usuarios: 'users',
+  finanzas: 'receipt',
+  empresa: 'building',
+  importacion: 'file-up',
+  exportacion: 'file-down',
+  suscripcion: 'clock',
+}
+
+const moduleIcons: Record<string, string> = Object.fromEntries(
+  MODULE_ORDER.map((m) => [MODULE_STYLE[m].label, MODULE_ICON_NAME[m]]),
+)
+
 const DEFAULT_MODULE_STYLE: Omit<ModuleStyle, 'label'> = {
   icon: Bell,
   bg: 'bg-muted',
@@ -174,8 +190,23 @@ const PRIORITY_CARDS: { key: Priority; label: string; border: string }[] = [
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
+const ALL_MODULES = 'Todos los módulos'
+const ALL_ACTORS = 'Todos los usuarios'
+const NO_RANGE: RangeFilter = { min: '', max: '' }
+
 export function NotificationsPage() {
-  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const showPrefs = params.get('preferencias') === '1'
+  const setShowPrefs = (on: boolean) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p)
+        if (on) next.set('preferencias', '1')
+        else next.delete('preferencias')
+        return next
+      },
+      { replace: true },
+    )
   const { tools: canAccessTools } = useModuleAccess()
   const hideHerramientas = !canAccessTools
   const [notifications, setNotifications] = useState<AppNotification[]>([])
@@ -185,7 +216,7 @@ export function NotificationsPage() {
   const [priorityFilter, setPriority] = useState<PriorityFilter>('all')
   const [search, setSearch] = useState('')
   const [moduleFilter, setModule] = useState('all')
-  const [dateFilter, setDate] = useState<{ from: string; to: string }>({ from: '', to: '' })
+  const [dateFilter, setDate] = useState<RangeFilter>(NO_RANGE)
   const [actorFilter, setActor] = useState('all')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -272,15 +303,11 @@ export function NotificationsPage() {
     }
     if (moduleFilter !== 'all') r = r.filter((n) => getNotificationModule(n.type) === moduleFilter)
     if (actorFilter !== 'all') r = r.filter((n) => n.actor === actorFilter)
-    if (dateFilter.from || dateFilter.to) {
+    if (dateFilter.min || dateFilter.max) {
       r = r.filter((n) => {
-        const d = new Date(n.created_at)
-        if (dateFilter.from && d < new Date(dateFilter.from)) return false
-        if (dateFilter.to) {
-          const to = new Date(dateFilter.to)
-          to.setHours(23, 59, 59, 999)
-          if (d > to) return false
-        }
+        const day = todayInBogota(new Date(n.created_at))
+        if (dateFilter.min && day < dateFilter.min) return false
+        if (dateFilter.max && day > dateFilter.max) return false
         return true
       })
     }
@@ -295,18 +322,37 @@ export function NotificationsPage() {
     search,
     moduleFilter,
     actorFilter,
-    dateFilter.from,
-    dateFilter.to,
+    dateFilter.min,
+    dateFilter.max,
   ])
+
+  const moduleOptions = MODULE_ORDER.filter((m) => !(hideHerramientas && m === 'herramientas'))
+
+  const clearFilters = () => {
+    setReadFilter('all')
+    setPriority('all')
+    setModule('all')
+    setDate(NO_RANGE)
+    setActor('all')
+    setSearch('')
+  }
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
+  const unreadTotal = notifications.filter((n) => !n.read).length
+  const hasOtherFilters =
+    priorityFilter !== 'all' ||
+    moduleFilter !== 'all' ||
+    Boolean(dateFilter.min) ||
+    Boolean(dateFilter.max) ||
+    actorFilter !== 'all' ||
+    Boolean(search.trim())
   const hasActiveFilters =
     readFilter !== 'all' ||
     priorityFilter !== 'all' ||
     moduleFilter !== 'all' ||
-    Boolean(dateFilter.from) ||
-    Boolean(dateFilter.to) ||
+    Boolean(dateFilter.min) ||
+    Boolean(dateFilter.max) ||
     actorFilter !== 'all' ||
     Boolean(search.trim())
 
@@ -319,10 +365,11 @@ export function NotificationsPage() {
           subtitle="Alertas, solicitudes y actividad de tu equipo."
           actions={
             <>
+              <ClearFiltersButton disabled={!hasActiveFilters} onClick={clearFilters} />
               <Button
                 variant="outline"
                 iconLeft={<Settings size={16} />}
-                onClick={() => navigate('/actividad/preferencias')}
+                onClick={() => setShowPrefs(true)}
               >
                 Preferencias
               </Button>
@@ -366,36 +413,10 @@ export function NotificationsPage() {
           })}
         </div>
 
-        {/* Módulo */}
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-          <Chip
-            active={moduleFilter === 'all'}
-            aria-label="Todos los módulos"
-            onClick={() => setModule('all')}
-            className="h-[34px] shrink-0"
-          >
-            Todos
-          </Chip>
-          {MODULE_ORDER.filter((m) => !(hideHerramientas && m === 'herramientas')).map((m) => {
-            const ModIcon = MODULE_STYLE[m].icon
-            return (
-              <Chip
-                key={m}
-                active={moduleFilter === m}
-                onClick={() => setModule(m)}
-                className="h-[34px] shrink-0 gap-1.5"
-              >
-                <ModIcon size={14} strokeWidth={1.75} aria-hidden="true" />
-                {MODULE_STYLE[m].label}
-              </Chip>
-            )
-          })}
-        </div>
-
-        {/* Búsqueda y otros filtros */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Búsqueda y filtros */}
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
           <SearchField
-            className="w-full md:w-72 max-md:h-12 max-md:rounded-xl"
+            className="w-full lg:w-72 max-md:h-12 max-md:rounded-xl"
             placeholder="Buscar en notificaciones…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -404,39 +425,49 @@ export function NotificationsPage() {
             ariaLabel="Estado"
             value={readFilter}
             onValueChange={(v) => setReadFilter(v as 'all' | 'unread')}
-            className="w-full md:w-52"
+            className="w-full lg:w-52"
           >
             <Segment value="all">Todas</Segment>
-            <Segment value="unread">No leídas</Segment>
+            <Segment value="unread">No leídas ({unreadTotal})</Segment>
           </Segmented>
-          <DateRangeSelect value={dateFilter} onChange={setDate} />
-          {actors.length > 0 && (
-            <FilterSelect
-              value={actorFilter}
-              onChange={setActor}
-              active={actorFilter !== 'all'}
-              options={[
-                { value: 'all', label: 'Todos los usuarios' },
-                ...actors.map((a) => ({ value: a, label: a })),
-              ]}
+          <div className="flex min-w-0 flex-col gap-1 lg:w-56">
+            <Label htmlFor="notif-filtro-modulo" className="mb-0 text-xs">
+              Módulo
+            </Label>
+            <CustomSelect
+              id="notif-filtro-modulo"
+              value={
+                moduleFilter === 'all'
+                  ? ALL_MODULES
+                  : MODULE_STYLE[moduleFilter as NotificationModule].label
+              }
+              options={[ALL_MODULES, ...moduleOptions.map((m) => MODULE_STYLE[m].label)]}
+              icons={moduleIcons}
+              onChange={(v) =>
+                setModule(moduleOptions.find((m) => MODULE_STYLE[m].label === v) ?? 'all')
+              }
             />
+          </div>
+          {actors.length > 0 && (
+            <div className="flex min-w-0 flex-col gap-1 lg:w-56">
+              <Label htmlFor="notif-filtro-usuario" className="mb-0 text-xs">
+                Usuario
+              </Label>
+              <CustomSelect
+                id="notif-filtro-usuario"
+                value={actorFilter === 'all' ? ALL_ACTORS : actorFilter}
+                options={[ALL_ACTORS, ...actors]}
+                onChange={(v) => setActor(v === ALL_ACTORS ? 'all' : v)}
+              />
+            </div>
           )}
-          {hasActiveFilters && (
-            <TextAction
-              className="md:ml-auto"
-              icon={<FilterX size={14} />}
-              onClick={() => {
-                setReadFilter('all')
-                setPriority('all')
-                setModule('all')
-                setDate({ from: '', to: '' })
-                setActor('all')
-                setSearch('')
-              }}
-            >
-              Limpiar filtros
-            </TextAction>
-          )}
+          <FilterButton
+            label="Fecha"
+            kind="daterange"
+            value={dateFilter}
+            maxDate={todayInBogota()}
+            onChange={(v: ColFilterVal) => setDate((v as RangeFilter | null) ?? NO_RANGE)}
+          />
         </div>
 
         {/* Lista */}
@@ -461,8 +492,20 @@ export function NotificationsPage() {
             icon={<BellOff size={22} strokeWidth={1.75} />}
             className="rounded-xl border border-border bg-white py-14 text-center"
           >
-            <p className="text-base font-semibold text-foreground">Sin notificaciones</p>
-            <p>Cuando haya actividad en TerraCore, aparecerá aquí.</p>
+            <p className="text-base font-semibold text-foreground">
+              {readFilter === 'unread' && !hasOtherFilters
+                ? 'No tienes notificaciones sin leer'
+                : hasActiveFilters
+                  ? 'Sin resultados'
+                  : 'Sin notificaciones'}
+            </p>
+            <p>
+              {readFilter === 'unread' && !hasOtherFilters
+                ? 'Ya leíste todas tus notificaciones.'
+                : hasActiveFilters
+                  ? 'Ninguna notificación coincide con los filtros.'
+                  : 'Cuando haya actividad en TerraCore, aparecerá aquí.'}
+            </p>
           </EmptyState>
         ) : (
           <>
@@ -559,6 +602,8 @@ export function NotificationsPage() {
         />
       )}
 
+      {showPrefs && <NotificationPreferencesModal onClose={() => setShowPrefs(false)} />}
+
       {toast && (
         <div className="pointer-events-none fixed top-4 right-4 z-[500] sm:top-6 sm:right-6">
           <div
@@ -573,471 +618,5 @@ export function NotificationsPage() {
         </div>
       )}
     </AppLayout>
-  )
-}
-
-// ── DatePickerInput ───────────────────────────────────────────────────────────
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
-
-function DatePickerInput({
-  value,
-  onChange,
-  min,
-  max,
-}: {
-  value: string
-  onChange: (v: string) => void
-  min?: string
-  max?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const minDate = min ? new Date(min + 'T12:00:00') : null
-  const maxDate = max ? new Date(max + 'T12:00:00') : null
-  const [viewYear, setVY] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setVM] = useState(parsed?.getMonth() ?? today.getMonth())
-
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setVY(parsed.getFullYear())
-      setVM(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      const t = e.target as Element
-      if (!t?.closest('[data-dp-drop]') && !t?.closest('[data-dp-trigger]')) setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const canGoPrev = !minDate || new Date(viewYear, viewMonth - 1 + 1, 0) >= minDate
-  const canGoNext = !maxDate || new Date(viewYear, viewMonth + 1, 1) <= maxDate
-  const prevMonth = () => {
-    if (!canGoPrev) return
-    if (viewMonth === 0) {
-      setVY((y) => y - 1)
-      setVM(11)
-    } else setVM((m) => m - 1)
-  }
-  const nextMonth = () => {
-    if (!canGoNext) return
-    if (viewMonth === 11) {
-      setVY((y) => y + 1)
-      setVM(0)
-    } else setVM((m) => m + 1)
-  }
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isTodayDay = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => {
-    const d = new Date(viewYear, viewMonth, day)
-    return (!!minDate && d < minDate) || (!!maxDate && d > maxDate)
-  }
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'w-full h-[30px] px-2.5 border border-border rounded-md text-xs bg-card text-left flex items-center justify-between gap-2',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-        )}
-      >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-        <Calendar size={12} className="text-muted-foreground shrink-0" />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: 264,
-              zIndex: 9999,
-            }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className={cn(
-                  'p-1 rounded transition-colors',
-                  canGoPrev
-                    ? 'hover:bg-muted text-muted-foreground hover:text-foreground'
-                    : 'text-muted-foreground/20 cursor-not-allowed',
-                )}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className={cn(
-                  'p-1 rounded transition-colors',
-                  canGoNext
-                    ? 'hover:bg-muted text-muted-foreground hover:text-foreground'
-                    : 'text-muted-foreground/20 cursor-not-allowed',
-                )}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
-                      !isSelected(day) &&
-                        isTodayDay(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isTodayDay(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-function DateRangeSelect({
-  value,
-  onChange,
-}: {
-  value: { from: string; to: string }
-  onChange: (v: { from: string; to: string }) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const dropRef = useRef<HTMLDivElement>(null)
-  const active = !!(value.from || value.to)
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: MouseEvent) => {
-      const t = e.target as Element
-      if (dropRef.current && !dropRef.current.contains(t) && !t?.closest('[data-dp-drop]'))
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
-
-  const fmt = (iso: string) =>
-    new Date(iso + 'T00:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })
-
-  const label =
-    !value.from && !value.to
-      ? 'Cualquier fecha'
-      : value.from && value.to
-        ? `${fmt(value.from)} – ${fmt(value.to)}`
-        : value.from
-          ? `Desde ${fmt(value.from)}`
-          : `Hasta ${fmt(value.to)}`
-
-  const setPreset = (preset: 'today' | 'week' | 'month') => {
-    const now = new Date()
-    const toISO = (d: Date) => d.toISOString().slice(0, 10)
-    const today = toISO(now)
-    if (preset === 'today') {
-      onChange({ from: today, to: today })
-      setOpen(false)
-      return
-    }
-    const from = new Date(now)
-    if (preset === 'week') from.setDate(now.getDate() - 7)
-    if (preset === 'month') from.setDate(now.getDate() - 30)
-    onChange({ from: toISO(from), to: today })
-    setOpen(false)
-  }
-
-  const todayISO = new Date().toISOString().slice(0, 10)
-  const weekISO = (() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 7)
-    return d.toISOString().slice(0, 10)
-  })()
-  const monthISO = (() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 30)
-    return d.toISOString().slice(0, 10)
-  })()
-  const activePreset =
-    value.from === todayISO && value.to === todayISO
-      ? 'today'
-      : value.from === weekISO && value.to === todayISO
-        ? 'week'
-        : value.from === monthISO && value.to === todayISO
-          ? 'month'
-          : null
-
-  return (
-    <div className="relative" ref={dropRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          'h-8 pl-3 pr-7 rounded-pill border text-sm font-medium cursor-pointer whitespace-nowrap',
-          'focus:outline-none transition-[border-color,box-shadow] duration-[120ms]',
-          active || open
-            ? 'bg-primary-50 border-primary text-primary'
-            : 'bg-white border-border text-foreground hover:bg-muted',
-        )}
-      >
-        {label}
-      </button>
-      <ChevronDown
-        size={11}
-        className={cn(
-          'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]',
-          active || open ? 'rotate-180 text-primary' : 'text-muted-foreground',
-        )}
-      />
-
-      {open && (
-        <div className="absolute top-full left-0 mt-1.5 z-40 w-60 bg-white border border-border rounded-xl shadow-lg overflow-hidden">
-          <div className="p-3 flex flex-col gap-2.5">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Desde
-              </label>
-              <DatePickerInput
-                value={value.from}
-                max={value.to || undefined}
-                onChange={(v) => onChange({ ...value, from: v })}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Hasta
-              </label>
-              <DatePickerInput
-                value={value.to}
-                min={value.from || undefined}
-                onChange={(v) => onChange({ ...value, to: v })}
-              />
-            </div>
-          </div>
-          <div className="border-t border-border p-2 flex gap-1.5 flex-wrap items-center">
-            {(['today', 'week', 'month'] as const).map((p, i) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPreset(p)}
-                className={cn(
-                  'text-xs px-2.5 py-1 rounded-md cursor-pointer transition-colors duration-[100ms]',
-                  activePreset === p
-                    ? 'bg-primary-100 text-primary-800 font-semibold'
-                    : 'bg-muted text-foreground hover:bg-muted/70',
-                )}
-              >
-                {['Hoy', '7 días', '30 días'][i]}
-              </button>
-            ))}
-            {active && (
-              <button
-                type="button"
-                onClick={() => {
-                  onChange({ from: '', to: '' })
-                  setOpen(false)
-                }}
-                className="text-xs px-2 py-1 ml-auto text-muted-foreground hover:text-foreground cursor-pointer transition-colors duration-[100ms]"
-              >
-                Limpiar
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function FilterSelect({
-  value,
-  onChange,
-  active,
-  options,
-}: {
-  value: string
-  onChange: (v: string) => void
-  active: boolean
-  options: { value: string; label: string }[]
-}) {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const dropRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: MouseEvent) => {
-      if (dropRef.current && !dropRef.current.contains(e.target as Node)) {
-        setOpen(false)
-        setSearch('')
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
-
-  const currentLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label
-  const filtered = options.filter(
-    (o) => !search || o.label.toLowerCase().includes(search.toLowerCase()),
-  )
-
-  return (
-    <div className="relative" ref={dropRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          'h-8 pl-3 pr-7 rounded-pill border text-sm font-medium cursor-pointer',
-          'focus:outline-none transition-[border-color,box-shadow] duration-[120ms]',
-          active || open
-            ? 'bg-primary-50 border-primary text-primary'
-            : 'bg-white border-border text-foreground hover:bg-muted',
-        )}
-      >
-        {currentLabel}
-      </button>
-      <ChevronDown
-        size={11}
-        className={cn(
-          'pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 transition-transform duration-[120ms]',
-          active || open ? 'rotate-180 text-primary' : 'text-muted-foreground',
-        )}
-      />
-
-      {open && (
-        <div className="absolute top-full left-0 mt-1.5 z-40 w-52 bg-white border border-border rounded-xl shadow-lg overflow-hidden">
-          <div className="p-2 border-b border-border">
-            <div className="relative">
-              <Search
-                size={12}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                autoFocus
-                type="text"
-                placeholder="Buscar…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-[28px] pl-7 pr-2.5 rounded-md border border-border bg-muted/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]"
-              />
-            </div>
-          </div>
-          <div className="max-h-52 overflow-y-auto p-1.5 flex flex-col gap-0.5">
-            {filtered.length === 0 ? (
-              <p className="text-xs text-muted-foreground px-2.5 py-3 text-center">
-                Sin resultados
-              </p>
-            ) : (
-              filtered.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => {
-                    onChange(o.value)
-                    setOpen(false)
-                    setSearch('')
-                  }}
-                  className={cn(
-                    'flex items-center justify-between gap-2 w-full text-left px-2.5 py-1.5 rounded-md text-xs cursor-pointer transition-colors duration-[100ms]',
-                    value === o.value
-                      ? 'bg-primary-100 text-primary-800 font-semibold'
-                      : 'text-foreground hover:bg-muted',
-                  )}
-                >
-                  <span className="truncate">{o.label}</span>
-                  {value === o.value && <Check size={12} className="shrink-0 text-primary-700" />}
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-    </div>
   )
 }

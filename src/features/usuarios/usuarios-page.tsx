@@ -12,6 +12,7 @@ import { InputGroup } from '@/components/molecules/input-group'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip } from '@/components/molecules/tones'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -2062,16 +2063,7 @@ function UsuariosContent() {
             <p className="m-0 text-center">
               No hay usuarios que coincidan con los filtros actuales.
             </p>
-            {hasFilter && (
-              <Button
-                variant="outline"
-                size="sm"
-                iconLeft={<Icon name="x" size={14} />}
-                onClick={clearAll}
-              >
-                Limpiar filtros
-              </Button>
-            )}
+            {hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
           </EmptyState>
         </div>
       ) : (
@@ -2173,16 +2165,7 @@ function UsuariosContent() {
             ? `${data.length} usuarios en total`
             : `Mostrando ${filtered.length} de ${data.length} usuarios`}
         </span>
-        {hasFilter && (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconLeft={<Icon name="x" size={13} />}
-            onClick={clearAll}
-          >
-            Limpiar todos los filtros
-          </Button>
-        )}
+        {hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
       </div>
 
       {/* Modals */}

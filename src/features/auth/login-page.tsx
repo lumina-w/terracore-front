@@ -745,7 +745,7 @@ export function LoginPage() {
         <dl className="relative hidden grid-cols-3 gap-6 border-t border-white/10 pt-6 lg:grid">
           {[
             { value: '100 %', label: 'tu información, privada' },
-            { value: 'Offline', label: 'trabaja desde el potrero' },
+            { value: 'Sin conexión', label: 'trabaja desde el potrero' },
             { value: '24/7', label: 'siempre accesible' },
           ].map(({ value, label }) => (
             <div key={label} className="flex flex-col gap-1">
@@ -1118,7 +1118,7 @@ export function LoginPage() {
                       setTab('login')
                     }}
                   >
-                    Volver al login
+                    Volver a ingresar
                   </Button>
                 </div>
               </div>

@@ -53,11 +53,6 @@ const AcceptInvitationPage = React.lazy(() =>
 const ChangePasswordPage = React.lazy(() =>
   import('./features/auth/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })),
 )
-const NotificationPreferencesPage = React.lazy(() =>
-  import('@/features/notifications/NotificationPreferencesPage').then((m) => ({
-    default: m.NotificationPreferencesPage,
-  })),
-)
 const NotificationsPage = React.lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
@@ -108,7 +103,7 @@ function DBInitGate({ children }: { children: React.ReactNode }) {
           <Loader2 size={40} strokeWidth={1.5} className="animate-spin text-primary" />
           <div className="space-y-1 text-center">
             <p className="text-base font-semibold text-foreground">
-              Preparando TerraCore para uso offline...
+              Preparando TerraCore para usarlo sin conexión...
             </p>
             <p className="text-sm text-muted-foreground">Esto solo ocurre la primera vez.</p>
           </div>
@@ -231,11 +226,7 @@ export default function App() {
                   />
                   <Route
                     path="/actividad/preferencias"
-                    element={
-                      <ProtectedRoute>
-                        <NotificationPreferencesPage />
-                      </ProtectedRoute>
-                    }
+                    element={<Navigate to="/actividad?preferencias=1" replace />}
                   />
                   <Route
                     path="/finanzas"

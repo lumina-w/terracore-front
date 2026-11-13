@@ -171,7 +171,7 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
   const [open, setOpen] = useState(false)
 
   const rows = insumos.map((r) => ({ ...r, _stock: getStockLevel(r.cantidad, r.minimo) }))
-  const okItems = rows.filter((r) => r._stock === 'OK')
+  const okItems = rows.filter((r) => r._stock === 'Suficiente')
   const bajoItems = rows.filter((r) => r._stock === 'Bajo')
   const critItems = rows.filter((r) => r._stock === 'Crítico')
 
@@ -221,7 +221,7 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
                 {topCats.map(([cat, cnt]) => (
                   <Pill key={cat} tone="info" name={cat} detail={cnt} />
                 ))}
-                <Pill tone="success" name="Stock OK" detail={okItems.length} />
+                <Pill tone="success" name="Stock suficiente" detail={okItems.length} />
               </>
             )}
           </StatCard>

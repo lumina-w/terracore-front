@@ -83,7 +83,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 const STOCK_BOX = {
-  OK: {
+  Suficiente: {
     shell: 'bg-success-100 border-success-300',
     text: 'text-success-foreground',
     bar: 'bg-success',
@@ -138,7 +138,7 @@ function StockBadge({ cantidad, minimo }: { cantidad: number; minimo: number }) 
   const level = getStockLevel(cantidad, minimo)
 
   return (
-    <Badge tone={level === 'OK' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
+    <Badge tone={level === 'Suficiente' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
       {level}
     </Badge>
   )

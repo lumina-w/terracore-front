@@ -1,18 +1,15 @@
 import { useState } from 'react'
 import { ListSkeleton } from '@/components/ui/skeleton'
-import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, MessageCircle, Smartphone } from 'lucide-react'
-import { AppLayout } from '@/components/layout/AppLayout'
-import { PageHeader } from '@/components/molecules/page-header'
+import { BellRing, MessageCircle, Smartphone } from 'lucide-react'
+import { ModalFrame } from '@/components/molecules/modal-frame'
 import { SectionCard } from '@/components/molecules/section-card'
 import { Notice } from '@/components/molecules/notice'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { useNotificationPreferences } from '@/hooks/useNotificationPreferences'
 
-export function NotificationPreferencesPage() {
-  const navigate = useNavigate()
+/** WhatsApp opt-in and its categories, opened from Notificaciones. Each change saves on its own. */
+export function NotificationPreferencesModal({ onClose }: { onClose: () => void }) {
   const { data, loading, saving, error, queued, save } = useNotificationPreferences()
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -41,22 +38,13 @@ export function NotificationPreferencesPage() {
     !!data && data.whatsapp_enabled && !data.whatsapp_active && data.phone_valid
 
   return (
-    <AppLayout>
-      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
-        <PageHeader
-          title="Preferencias de avisos"
-          subtitle="Elige cómo quieres enterarte de las alertas de tu finca."
-          actions={
-            <Button
-              variant="outline"
-              iconLeft={<ChevronLeft size={16} />}
-              onClick={() => navigate('/actividad')}
-            >
-              Notificaciones
-            </Button>
-          }
-        />
-
+    <ModalFrame
+      icon={<BellRing size={20} />}
+      title="Preferencias de notificaciones"
+      subtitle="Elige cómo quieres enterarte de las alertas de tu finca."
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-3.5">
         {loading && <ListSkeleton rows={4} label="Cargando tus preferencias…" />}
         {error && !data && <Notice tone="error">{error}</Notice>}
         {saveError && <Notice tone="error">{saveError}</Notice>}
@@ -140,6 +128,6 @@ export function NotificationPreferencesPage() {
           </>
         )}
       </div>
-    </AppLayout>
+    </ModalFrame>
   )
 }

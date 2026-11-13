@@ -384,7 +384,8 @@ a synced model's REST route (its outbox handles it) nor a payment.
 `DATA_SYNCED` fires when the server accepted queued work: REST-reading hooks call
 `useDataSynced(refetch)` so screens reload without a page reload.
 
-**Notification preferences** (`/actividad/preferencias`, `NotificationPreferencesPage`,
+**Notification preferences** (`NotificationPreferencesModal`, opened from Notificaciones with
+`/actividad?preferencias=1`; the old `/actividad/preferencias` redirects there,
 `useNotificationPreferences`): the WhatsApp opt-in and its categories, served by
 `/notifications/preferences/` in `terracore-back` (off by default; the phone is shown masked, the
 backend refuses to enable it without a valid `+<dial> <number>` phone). Saving is a queued write
@@ -636,7 +637,7 @@ button to `/sedes?nueva=1`, or a list to choose from when there are several and 
 `assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
 offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
 
-**Motion, loading and action buttons are shared.** `lib/motion.ts` (installed in `main.tsx`) fades every floating layer in and out: a `fixed inset-0` overlay with its dialog card, or a positioned popover (`fixed`/`absolute` with a shadow or an `animate-tc-*` class). On removal it re-inserts the detached node as an inert ghost until the fade ends, so modals need no exit state of their own; `data-tc-static` opts a node out. In-flow content (tab panels) enters with `animate-tc-fade-up` keyed by the tab, and `Segmented` slides its active pill. While data loads, show `components/ui/skeleton` (`PageSkeleton`, `TableSkeleton`, `ListSkeleton`, `Skeleton`, gray `tc-skeleton` blocks), not a "Cargando" text or a spinner. Save, delete and cancel always use `SaveButton` ("Guardar cambios", or a create label as children), `DeleteButton` and `CancelButton` from `components/ui/action-buttons`.
+**Motion, loading and action buttons are shared.** `lib/motion.ts` (installed in `main.tsx`) fades every floating layer in and out: a `fixed inset-0` overlay with its dialog card, or a positioned popover (`fixed`/`absolute` with a shadow or an `animate-tc-*` class). On removal it re-inserts the detached node as an inert ghost until the fade ends, so modals need no exit state of their own; `data-tc-static` opts a node out. In-flow content (tab panels) enters with `animate-tc-fade-up` keyed by the tab, and `Segmented` slides its active pill. While data loads, show `components/ui/skeleton` (`PageSkeleton`, `TableSkeleton`, `ListSkeleton`, `Skeleton`, gray `tc-skeleton` blocks), not a "Cargando" text or a spinner. Save, delete and cancel always use `SaveButton` ("Guardar cambios", or a create label as children), `DeleteButton` and `CancelButton` from `components/ui/action-buttons`. "Limpiar filtros" is always `ClearFiltersButton` (`components/molecules/module-actions`, filter-x icon). A filter outside a table header is `FilterButton` (`components/shared/SortableTh`), whose date range takes `maxDate` (today for past events).
 
 **A deactivated or deleted facility locks its records** (`lib/facilityLock.ts`). Deactivated: its records
 cannot be edited (they can still be deleted) until it is active again. Deleted: they are paused, no edit and no

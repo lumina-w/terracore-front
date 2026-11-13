@@ -34,8 +34,8 @@ export function TrialBanner({ status }: Props) {
           <Icon name="clock" size={15} />
           <span>
             {readOnly
-              ? 'Tu trial ha expirado y tu cuenta está en solo lectura: puedes consultar tus datos, pero no registrar cambios hasta que actives un plan.'
-              : 'Tu trial ha expirado. Compra un plan para continuar usando TerraCore.'}{' '}
+              ? 'Tu periodo de prueba terminó y tu cuenta está en solo lectura: puedes consultar tus datos, pero no registrar cambios hasta que actives un plan.'
+              : 'Tu periodo de prueba terminó. Compra un plan para continuar usando TerraCore.'}{' '}
             Te recomendamos: <strong>PROFESIONAL</strong>
           </span>
         </div>

@@ -229,8 +229,8 @@ respuesta trae `whatsapp_available`, `whatsapp_enabled`, `whatsapp_categories`,
 `whatsapp_consent_at`, `whatsapp_active`, `phone_masked`, `phone_valid` y la lista
 `categories`; el `PATCH` acepta `whatsapp_enabled` y `whatsapp_categories`. Activar exige un
 teléfono válido `+<indicativo> <número>` en el perfil y es un opt-in explícito (apagado por
-defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesPage`
-(`/actividad/preferencias`) lo muestra. Guardar es una escritura encolada: la regla va en
+defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesModal`
+(abierto desde Notificaciones, `/actividad?preferencias=1`) lo muestra. Guardar es una escritura encolada: la regla va en
 `RULES` de `lib/pendingActions.ts`, declarada antes de la de `notifications/<id>/`. El envío
 lo hace el backend; las notificaciones push del dispositivo (PWA) todavía no existen.
 

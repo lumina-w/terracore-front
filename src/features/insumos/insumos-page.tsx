@@ -31,7 +31,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
-import { ModuleActions } from '@/components/molecules/module-actions'
+import { ClearFiltersButton, ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
@@ -112,7 +112,7 @@ const CATEGORIAS = [
   'Otro',
 ]
 const UNIDADES = ['L', 'kg', 'unidad', 'saco', 'caja', 'g', 'ml']
-const STOCK_LEVELS: StockLevel[] = ['OK', 'Bajo', 'Crítico']
+const STOCK_LEVELS: StockLevel[] = ['Suficiente', 'Bajo', 'Crítico']
 const ALL_CATEGORIAS = 'Todas las categorías'
 const ALL_STOCK = 'Todos los niveles'
 const CSV_HEADERS = [
@@ -229,14 +229,14 @@ function CategoryPill({ value }: { value: string }) {
 // ── StockPill ──────────────────────────────────────────────────────────────
 function StockPill({ level }: { level: StockLevel }) {
   return (
-    <Badge tone={level === 'OK' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
+    <Badge tone={level === 'Suficiente' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
       {level}
     </Badge>
   )
 }
 
 const STOCK_TONE: Record<StockLevel, { text: string; bar: string }> = {
-  OK: { text: 'text-success-foreground', bar: 'bg-success' },
+  Suficiente: { text: 'text-success-foreground', bar: 'bg-success' },
   Bajo: { text: 'text-warning-foreground', bar: 'bg-warning-dot' },
   Crítico: { text: 'text-destructive-900', bar: 'bg-destructive' },
 }
@@ -1967,16 +1967,12 @@ function MovimientosTab() {
               : `${movements.length} movimiento${movements.length !== 1 ? 's' : ''} en total`}
           </p>
         </div>
-        <Button
-          variant="outline"
+        <ClearFiltersButton
           size="sm"
-          iconLeft={<Icon name="x" size={14} />}
           disabled={!hasFilter}
           onClick={() => setCols({})}
           className="max-md:hidden"
-        >
-          Limpiar filtros
-        </Button>
+        />
       </div>
 
       {movements.length === 0 ? (

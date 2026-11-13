@@ -18,6 +18,7 @@ import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { ListRow } from '@/components/molecules/list-row'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SectionCard } from '@/components/molecules/section-card'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -837,9 +838,7 @@ export function DashboardPage() {
                             )
                           })}
                           {hoveredLine && (
-                            <TextAction onClick={() => setHoveredLine(null)}>
-                              Limpiar filtros
-                            </TextAction>
+                            <ClearFiltersButton size="sm" onClick={() => setHoveredLine(null)} />
                           )}
                         </div>
                       )}

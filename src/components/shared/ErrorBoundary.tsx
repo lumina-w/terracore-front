@@ -40,7 +40,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 text-md font-semibold whitespace-nowrap text-foreground transition-colors hover:bg-muted max-md:min-h-12"
             >
               <Home size={16} />
-              Ir al Dashboard
+              Ir al panel
             </a>
           </div>
         </div>

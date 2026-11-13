@@ -307,7 +307,7 @@ export function AppLayout({
                   </div>
                   <h2 className="text-xl font-bold text-foreground mb-2">⏰ TRIAL EXPIRADO</h2>
                   <p className="text-sm text-muted-foreground mb-2">
-                    Tu trial ha expirado. Compra un plan para continuar usando TerraCore.
+                    Tu periodo de prueba terminó. Compra un plan para continuar usando TerraCore.
                   </p>
                   <p className="text-sm text-muted-foreground mb-5">
                     Te recomendamos: <strong>PROFESIONAL</strong>

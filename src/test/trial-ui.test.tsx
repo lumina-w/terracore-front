@@ -84,7 +84,7 @@ describe('test_trial_banner_shows_X_days', () => {
 
   it('shows expired message when trial_expired=true', () => {
     render(<TrialBanner status={{ ...BASE_STATUS, trial_expired: true, days_remaining: 0 }} />)
-    expect(screen.getByText(/expirado/i)).toBeInTheDocument()
+    expect(screen.getByText(/periodo de prueba terminó/i)).toBeInTheDocument()
   })
 
   it('renders nothing when is_trial=false', () => {

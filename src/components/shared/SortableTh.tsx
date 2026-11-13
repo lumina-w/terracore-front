@@ -26,9 +26,11 @@ interface FilterPopoverProps {
   rect: DOMRect | null
   /** Decimals the `range` inputs accept (0 = whole numbers). */
   rangeDecimals?: number
+  /** Latest day a `daterange` accepts (YYYY-MM-DD), e.g. today for past events. */
+  maxDate?: string
 }
 
-function FilterPopover({
+export function FilterPopover({
   colLabel,
   kind,
   options = [],
@@ -37,6 +39,7 @@ function FilterPopover({
   onClose,
   rect,
   rangeDecimals = 0,
+  maxDate,
 }: FilterPopoverProps) {
   const emptyVal = (): ColFilterVal =>
     kind === 'text' ? '' : kind === 'multi' ? [] : { min: '', max: '' }
@@ -124,11 +127,19 @@ function FilterPopover({
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput value={v.min} onChange={(val) => setPending({ ...v, min: val })} />
+            <DatePickerInput
+              value={v.min}
+              max={v.max || maxDate}
+              onChange={(val) => setPending({ ...v, min: val })}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput value={v.max} onChange={(val) => setPending({ ...v, max: val })} />
+            <DatePickerInput
+              value={v.max}
+              max={maxDate}
+              onChange={(val) => setPending({ ...v, max: val })}
+            />
           </div>
         </div>
       </>
@@ -287,5 +298,82 @@ export function ThSortable({
         )}
       </div>
     </th>
+  )
+}
+
+function hasFilterValue(kind: FilterPopoverProps['kind'], v: ColFilterVal): boolean {
+  if (v == null) return false
+  if (kind === 'multi') return Array.isArray(v) && v.length > 0
+  if (kind === 'range' || kind === 'daterange')
+    return !!((v as RangeFilter).min || (v as RangeFilter).max)
+  return String(v) !== ''
+}
+
+/**
+ * A filter outside a table header: a pill with the filter icon and its label that
+ * opens the same popover as the table columns (text, range, checkboxes or the
+ * date range calendar).
+ */
+export function FilterButton({
+  label,
+  kind,
+  options,
+  value,
+  onChange,
+  maxDate,
+  rangeDecimals,
+  className,
+}: {
+  label: string
+  kind: FilterPopoverProps['kind']
+  options?: string[]
+  value: ColFilterVal
+  onChange: (v: ColFilterVal) => void
+  maxDate?: string
+  rangeDecimals?: number
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const active = hasFilterValue(kind, value)
+  return (
+    <div className={cn('relative shrink-0', className)}>
+      {open && <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />}
+      <button
+        type="button"
+        ref={btnRef}
+        aria-label={`Filtrar ${label}`}
+        aria-expanded={open}
+        onClick={() => {
+          if (!open) setRect(btnRef.current?.getBoundingClientRect() ?? null)
+          setOpen((o) => !o)
+        }}
+        className={cn(
+          'inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap cursor-pointer',
+          'transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+          'max-md:h-12 max-md:rounded-xl',
+          active
+            ? 'border-accent-200 bg-accent-100 text-accent-700'
+            : 'border-border bg-white text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        <Icon name="filter" size={14} strokeWidth={1.8} />
+        {label}
+      </button>
+      {open && (
+        <FilterPopover
+          colLabel={label}
+          kind={kind}
+          options={options}
+          value={value}
+          rect={rect}
+          maxDate={maxDate}
+          rangeDecimals={rangeDecimals}
+          onChange={onChange}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   )
 }

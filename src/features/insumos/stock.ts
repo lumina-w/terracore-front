@@ -1,4 +1,4 @@
-export type StockLevel = 'OK' | 'Bajo' | 'Crítico'
+export type StockLevel = 'Suficiente' | 'Bajo' | 'Crítico'
 
 /**
  * "Below minimum", with exactly the backend's rule: `Supply.is_low_stock` in
@@ -21,12 +21,12 @@ export function isLowStock(cantidad: number, minimo: number): boolean {
  *   alerts on. The dashboard links its low-stock count here.
  * - `Bajo`: not below minimum yet, but within 1.5 times it. A front-only early
  *   warning: it never marks as low something the backend does not.
- * - `OK`: everything else, including a supply with no minimum set.
+ * - `Suficiente`: everything else, including a supply with no minimum set.
  */
 export function getStockLevel(cantidad: number, minimo: number): StockLevel {
   const c = Number(cantidad) || 0
   const m = Number(minimo) || 0
   if (isLowStock(c, m)) return 'Crítico'
   if (m > 0 && c <= m * 1.5) return 'Bajo'
-  return 'OK'
+  return 'Suficiente'
 }

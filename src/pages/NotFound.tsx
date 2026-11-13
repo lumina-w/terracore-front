@@ -15,7 +15,7 @@ export function NotFound() {
           to="/panel"
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
         >
-          Volver al Dashboard
+          Volver al panel
         </Link>
       </div>
     </div>

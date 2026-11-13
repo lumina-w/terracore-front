@@ -2,14 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-vi.mock('@/components/layout/AppLayout', () => ({
-  AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}))
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/services/auth', () => ({ fetchWithAuth }))
 
-import { NotificationPreferencesPage } from '@/features/notifications/NotificationPreferencesPage'
+import { NotificationPreferencesModal } from '@/features/notifications/NotificationPreferencesModal'
 
 const prefs = (over = {}) => ({
   whatsapp_available: true,
@@ -29,14 +25,14 @@ const prefs = (over = {}) => ({
 const ok = (body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status: 200, headers })
 
-describe('NotificationPreferencesPage', () => {
+describe('NotificationPreferencesModal', () => {
   beforeEach(() => fetchWithAuth.mockReset())
 
   it('shows the masked phone and opts in with a PATCH', async () => {
     fetchWithAuth
       .mockResolvedValueOnce(ok(prefs()))
       .mockResolvedValueOnce(ok(prefs({ whatsapp_enabled: true, whatsapp_active: true })))
-    render(<NotificationPreferencesPage />)
+    render(<NotificationPreferencesModal onClose={() => {}} />)
     expect(await screen.findByText(/\+57 \*{6}4567/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('switch'))
@@ -51,7 +47,7 @@ describe('NotificationPreferencesPage', () => {
 
   it('warns and blocks the switch when there is no valid phone', async () => {
     fetchWithAuth.mockResolvedValueOnce(ok(prefs({ phone_valid: false, phone_masked: '' })))
-    render(<NotificationPreferencesPage />)
+    render(<NotificationPreferencesModal onClose={() => {}} />)
     expect(await screen.findByText(/Agrega en tu perfil un teléfono/)).toBeInTheDocument()
     expect(screen.getByRole('switch')).toBeDisabled()
   })
@@ -62,7 +58,7 @@ describe('NotificationPreferencesPage', () => {
         status: 400,
       }),
     )
-    render(<NotificationPreferencesPage />)
+    render(<NotificationPreferencesModal onClose={() => {}} />)
     await userEvent.click(await screen.findByRole('switch'))
     expect(await screen.findByText('Tu rol no recibe notificaciones.')).toBeInTheDocument()
   })
@@ -71,7 +67,7 @@ describe('NotificationPreferencesPage', () => {
     fetchWithAuth
       .mockResolvedValueOnce(ok(prefs()))
       .mockResolvedValueOnce(ok(prefs({ whatsapp_enabled: true }), { 'X-TC-Queued': '1' }))
-    render(<NotificationPreferencesPage />)
+    render(<NotificationPreferencesModal onClose={() => {}} />)
     await userEvent.click(await screen.findByRole('switch'))
     expect(await screen.findByText(/cuando vuelva la conexión/)).toBeInTheDocument()
   })

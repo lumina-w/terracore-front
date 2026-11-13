@@ -63,8 +63,8 @@ src/
 │   ├── finance/                   # page con tabs + service + types (detalle por plan)
 │   ├── herramientas/              # page + service + types (plan-gated)
 │   ├── insumos/                   # page + service + types
-│   ├── notifications/             # NotificationsPage (/actividad) y NotificationPreferencesPage
-│   │                              # (/actividad/preferencias, WhatsApp)
+│   ├── notifications/             # NotificationsPage (/actividad) y NotificationPreferencesModal
+│   │                              # (modal de WhatsApp abierto desde Notificaciones)
 │   ├── produccion/                # page + service + types
 │   ├── salud-animal/              # page + service + types
 │   └── usuarios/                  # page + service + types
@@ -343,7 +343,8 @@ falla si la ruta vuelve a `vite.config.ts`.
 
 ### Preferencias de notificación (WhatsApp)
 
-`/actividad/preferencias` (`NotificationPreferencesPage`, `useNotificationPreferences`) muestra el
+El modal `NotificationPreferencesModal` (botón Preferencias de `/actividad`, que abre
+`?preferencias=1`; la ruta vieja `/actividad/preferencias` redirige ahí) con `useNotificationPreferences` muestra el
 opt-in de WhatsApp y sus categorías, servidos por `/notifications/preferences/` en
 `terracore-back` (apagado por defecto, el teléfono llega enmascarado). Guardar es una escritura
 de la cola de acciones diferidas (`RULES` de `pendingActions.ts`, antes de la regla de

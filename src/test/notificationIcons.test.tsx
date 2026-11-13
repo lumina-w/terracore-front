@@ -16,6 +16,7 @@ vi.mock('@/hooks/useRole', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }))
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())
@@ -112,7 +113,7 @@ describe('NotificationsPage modules', () => {
     render(<NotificationsPage />)
     await screen.findByText('Animal creado')
 
-    await user.click(screen.getByRole('button', { name: /todos los módulos/i }))
+    await user.click(screen.getByLabelText('Módulo'))
     await user.click(await screen.findByText('Suscripción'))
 
     expect(screen.getByText('Tu trial vence en 5 días')).toBeInTheDocument()
@@ -125,7 +126,7 @@ describe('NotificationsPage modules', () => {
     render(<NotificationsPage />)
     await screen.findByText('Animal creado')
 
-    await user.click(screen.getByRole('button', { name: /todos los módulos/i }))
+    await user.click(screen.getByLabelText('Módulo'))
     await user.click(await screen.findByText('Producción'))
 
     expect(screen.getByText('Lote con sobrecosto')).toBeInTheDocument()
