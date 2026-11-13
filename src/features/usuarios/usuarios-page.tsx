@@ -2144,18 +2144,20 @@ function UsuariosContent() {
                   </div>
                 </div>
                 <dl className="m-0 mt-4 grid gap-2 border-t border-muted pt-3 text-xs">
-                  {r.correo && (
-                    <div className="flex items-center gap-2 text-foreground">
-                      <dt className="sr-only">Correo</dt>
-                      <Icon name="mail" size={14} className="shrink-0 text-muted-foreground" />
-                      <dd className="m-0 truncate">{r.correo}</dd>
-                    </div>
-                  )}
-                  {r.telefono && (
-                    <div className="flex items-center gap-2 text-foreground">
-                      <dt className="sr-only">Teléfono</dt>
-                      <Icon name="phone" size={14} className="shrink-0 text-muted-foreground" />
-                      <dd className="m-0 tabular-nums">{r.telefono}</dd>
+                  {(r.correo || r.telefono) && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex min-w-0 items-center gap-2 text-foreground">
+                        <dt className="sr-only">Correo</dt>
+                        <Icon name="mail" size={14} className="shrink-0 text-muted-foreground" />
+                        <dd className="m-0 truncate" title={r.correo}>
+                          {r.correo || '-'}
+                        </dd>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-2 text-foreground">
+                        <dt className="sr-only">Teléfono</dt>
+                        <Icon name="phone" size={14} className="shrink-0 text-muted-foreground" />
+                        <dd className="m-0 truncate tabular-nums">{r.telefono || '-'}</dd>
+                      </div>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -2304,7 +2306,6 @@ function UsuariosContent() {
           icon={<Icon name="power" size={20} />}
           iconTone="danger"
           title="Desactivar usuario"
-          subtitle={modal.row.nombre}
           mobile="dialog"
           size="sm"
           onClose={() => setModal(null)}
@@ -2341,11 +2342,11 @@ function UsuariosContent() {
             <p className="m-0 text-md leading-normal text-foreground">
               ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
             </p>
-            <div className="space-y-2 rounded-xl bg-background px-3.5 py-3 text-xs text-muted-foreground">
+            <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
               <p className="m-0 font-semibold text-foreground">
                 ¿Qué significa desactivar un usuario?
               </p>
-              <ul className="m-0 list-none space-y-1.5 p-0">
+              <ul className="m-0 list-none space-y-2.5 p-0">
                 <li className="flex items-start gap-2">
                   <Icon name="x-circle" size={14} className="mt-0.5 shrink-0 text-destructive" />
                   No podrá iniciar sesión ni acceder a TerraCore.
