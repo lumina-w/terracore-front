@@ -10,6 +10,7 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { HerramientasImportModal } from './herramientasImport'
+import { matchesIdFormat } from '@/components/shared/importCommon'
 import { colMinWidth } from '@/lib/tableWidths'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
@@ -203,8 +204,15 @@ function HerramientaForm({
   )
   const initialRef = useRef(d)
   const set = (k: keyof HerramientaDraft, v: string) => setD((p) => ({ ...p, [k]: v }))
+  // An old tool keeps a code from before the rule until its ID is edited.
+  const idChanged = !initial || d.id !== initial.id
+  const idError =
+    d.id.trim() && idChanged && !matchesIdFormat(d.id.trim(), 'HER')
+      ? 'Usa el formato HER-NNN (ej: HER-016)'
+      : null
   const valid =
     d.id.trim() &&
+    !idError &&
     d.nombre.trim() &&
     d.ultimoMantenimiento &&
     d.purchase_cost !== '' &&
@@ -237,7 +245,7 @@ function HerramientaForm({
       }
     >
       <FormGrid>
-        <InputGroup label="ID" required>
+        <InputGroup label="ID" required error={idError}>
           <Input
             className={cn('font-mono', MOBILE_FIELD)}
             placeholder="HER-016"
