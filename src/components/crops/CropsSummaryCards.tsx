@@ -5,19 +5,27 @@ import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { SummaryCard } from '@/components/molecules/summary-card'
 import {
-  CROP_STATUSES,
-  CROP_STATUS_LABEL,
+  CLOSE_REASONS,
+  CLOSE_REASON_LABEL,
   CROP_TYPES,
   CROP_TYPE_LABEL,
+  activeArea,
   fmtHa,
+  isCropClosed,
+  lostArea,
+  type CloseReason,
   type Crop,
-  type CropStatus,
 } from '@/features/cultivos/types'
 
-const STATUS_DOT: Record<CropStatus, string> = {
-  activo: 'bg-success',
-  cosechado: 'bg-info',
-  perdido: 'bg-destructive',
+/** The cycle of a crop: still open, or how it ended. */
+type CycleKey = 'abierto' | CloseReason
+const CYCLE_KEYS: CycleKey[] = ['abierto', ...CLOSE_REASONS]
+const CYCLE_LABEL: Record<CycleKey, string> = { abierto: 'En curso', ...CLOSE_REASON_LABEL }
+const CYCLE_DOT: Record<CycleKey, string> = {
+  abierto: 'bg-success',
+  cosecha_final: 'bg-info',
+  perdida_total: 'bg-destructive',
+  renovacion: 'bg-warning',
   otro: 'bg-muted-foreground',
 }
 
@@ -86,32 +94,41 @@ export interface CropsSummaryCardsProps {
 export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
   const [open, setOpen] = useState(true)
 
+  // Counts and hectares are of the open cycles: a closed crop keeps its row but
+  // is no longer planted, and a partial loss takes its hectares out.
   const stats = useMemo(() => {
     const byType: Record<string, number> = {}
     const haByType: Record<string, number> = {}
-    const byStatus: Record<string, number> = {}
+    const byCycle: Record<string, number> = {}
     let hectares = 0
+    let lost = 0
+    let open = 0
     for (const c of crops) {
-      const ha = Number(c.area_hectares) || 0
+      const key: CycleKey = c.close_reason ?? 'abierto'
+      byCycle[key] = (byCycle[key] ?? 0) + 1
+      if (isCropClosed(c)) continue
+      open += 1
+      const ha = activeArea(c)
       byType[c.type] = (byType[c.type] ?? 0) + 1
       haByType[c.type] = (haByType[c.type] ?? 0) + ha
-      byStatus[c.status] = (byStatus[c.status] ?? 0) + 1
       hectares += ha
+      lost += lostArea(c)
     }
-    return { byType, haByType, byStatus, hectares }
+    return { byType, haByType, byCycle, hectares, lost: Math.round(lost * 100) / 100, open }
   }, [crops])
 
-  const total = crops.length
-  const statusSegments = CROP_STATUSES.filter((s) => (stats.byStatus[s] ?? 0) > 0)
-  const lost = stats.byStatus.perdido ?? 0
+  const total = stats.open
+  const all = crops.length
+  const cycleSegments = CYCLE_KEYS.filter((k) => (stats.byCycle[k] ?? 0) > 0)
+  const closed = all - stats.open
 
   return (
     <div className="flex flex-col gap-2">
       {/* Mobile: three compact tiles */}
       <div className="grid grid-cols-3 gap-2 md:hidden">
-        <MobileTile value={loading ? '…' : total} label="Total" />
+        <MobileTile value={loading ? '…' : total} label="En curso" />
         <MobileTile value={loading ? '…' : fmtHa(stats.hectares)} label="Hectáreas" />
-        <MobileTile value={loading ? '…' : lost} label="Perdidos" tone="error" />
+        <MobileTile value={loading ? '…' : closed} label="Cerrados" />
       </div>
 
       {/* Desktop: full summary cards */}
@@ -136,13 +153,15 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
           <SummarySkeleton />
         ) : (
           <SummaryCard
-            label="Total de cultivos"
+            label="Cultivos en curso"
             icon={<Icon name="sprout" size={18} />}
             value={total}
           >
             <Collapse open={open}>
               {total === 0 ? (
-                <EmptyNote>No hay cultivos registrados</EmptyNote>
+                <EmptyNote>
+                  {all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}
+                </EmptyNote>
               ) : (
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   {CROP_TYPES.filter((t) => (stats.byType[t] ?? 0) > 0).map((t) => (
@@ -164,8 +183,8 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
         {loading ? (
           <SummarySkeleton />
         ) : (
-          <SummaryCard label="Estado de los cultivos" icon={<Icon name="activity" size={18} />}>
-            {total === 0 ? (
+          <SummaryCard label="Ciclos de los cultivos" icon={<Icon name="activity" size={18} />}>
+            {all === 0 ? (
               <EmptyNote>No hay cultivos registrados</EmptyNote>
             ) : (
               <Collapse open={open}>
@@ -173,19 +192,19 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                   <div
                     className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
                     role="img"
-                    aria-label="Distribución por estado"
+                    aria-label="Distribución por ciclo"
                   >
-                    {statusSegments.map((s) => (
-                      <span key={s} className={STATUS_DOT[s]} style={{ flex: stats.byStatus[s] }} />
+                    {cycleSegments.map((k) => (
+                      <span key={k} className={CYCLE_DOT[k]} style={{ flex: stats.byCycle[k] }} />
                     ))}
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                    {statusSegments.map((s) => (
-                      <span key={s} className="flex items-center gap-1.5">
-                        <span className={cn('size-2 rounded-pill', STATUS_DOT[s])} />
-                        {CROP_STATUS_LABEL[s]}
+                    {cycleSegments.map((k) => (
+                      <span key={k} className="flex items-center gap-1.5">
+                        <span className={cn('size-2 rounded-pill', CYCLE_DOT[k])} />
+                        {CYCLE_LABEL[k]}
                         <strong className="ml-auto font-semibold text-foreground">
-                          {stats.byStatus[s]}
+                          {stats.byCycle[k]}
                         </strong>
                       </span>
                     ))}
@@ -201,7 +220,7 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
           <SummarySkeleton />
         ) : (
           <SummaryCard
-            label="Área sembrada"
+            label="Área en producción"
             icon={<Icon name="map" size={18} />}
             value={
               <>
@@ -214,9 +233,17 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
           >
             <Collapse open={open}>
               {total === 0 ? (
-                <EmptyNote>No hay cultivos registrados</EmptyNote>
+                <EmptyNote>
+                  {all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}
+                </EmptyNote>
               ) : (
                 <div className="flex flex-wrap gap-1.5 text-xs">
+                  {stats.lost > 0 && (
+                    <span className="rounded-pill bg-destructive-50 px-[9px] py-[3px] text-destructive-700">
+                      Pérdidas parciales{' '}
+                      <strong className="font-semibold">{fmtHa(stats.lost)} ha</strong>
+                    </span>
+                  )}
                   {CROP_TYPES.filter((t) => (stats.haByType[t] ?? 0) > 0).map((t) => (
                     <span
                       key={t}

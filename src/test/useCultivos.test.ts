@@ -55,7 +55,6 @@ const DRAFT: CropDraft = {
   variety: 'CCN-51',
   area_hectares: '1.75',
   planting_date: '2026-02-01',
-  status: 'activo',
   facility: null,
   note: '',
 }

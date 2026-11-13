@@ -18,7 +18,6 @@ const RECORDS: CropDraft[] = [
     variety: 'Hartón',
     area_hectares: '2.50',
     planting_date: '2026-01-15',
-    status: 'activo',
     facility: 'f-1',
     note: '',
   },
@@ -126,7 +125,6 @@ describe('cropFromRow / cropToPayload', () => {
       variety: 'Hartón',
       area_hectares: '2.50',
       planting_date: '2026-01-15',
-      status: 'activo',
       facility: 'f-1',
       note: '',
     })

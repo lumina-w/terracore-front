@@ -5,14 +5,17 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
-import { Badge } from '@/components/ui/badge'
 import { CropTypeIcon } from '@/components/ui/crop-type-icon'
+import { CycleBadge } from '@/features/cultivos/cycleModals'
 import {
-  CROP_STATUS_LABEL,
-  CROP_STATUS_TONE,
+  CLOSE_REASON_LABEL,
   CROP_TYPE_LABEL,
+  LOSS_CAUSE_LABEL,
+  activeArea,
   cropDisplayName,
+  fmtDay,
   fmtHa,
+  lostArea,
   type Crop,
 } from '@/features/cultivos/types'
 
@@ -29,11 +32,11 @@ function fmtDateLong(iso: string): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-/** How long ago the crop was planted: "3 meses", "1 año y 2 meses". */
-function sownFor(iso: string): string {
+/** How long the crop was in the ground: until today, or until its cycle closed. */
+function sownFor(iso: string, until?: string | null): string {
   if (!iso) return ''
   const planted = parseDate(iso)
-  const now = new Date()
+  const now = until ? parseDate(until) : new Date()
   const totalMonths =
     (now.getFullYear() - planted.getFullYear()) * 12 + (now.getMonth() - planted.getMonth())
   if (totalMonths < 1) return 'menos de 1 mes'
@@ -73,6 +76,9 @@ export interface CropDetailModalProps {
   onClose: () => void
   onEdit?: (crop: Crop) => void
   onDelete?: (crop: Crop) => void
+  onCloseCycle?: (crop: Crop) => void
+  onReopenCycle?: (crop: Crop) => void
+  onPartialLoss?: (crop: Crop) => void
 }
 
 /** Side sheet with everything about one crop, the counterpart of `AnimalDetailModal`. */
@@ -82,6 +88,8 @@ export function CropDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onCloseCycle,
+  onReopenCycle,
 }: CropDetailModalProps) {
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -92,7 +100,9 @@ export function CropDetailModal({
   }, [onClose])
 
   const typeLabel = CROP_TYPE_LABEL[crop.type]
-  const sown = sownFor(crop.planting_date)
+  const sown = sownFor(crop.planting_date, crop.closed_at)
+  const closed = !!crop.close_reason
+  const lost = lostArea(crop)
 
   return createPortal(
     <div
@@ -120,17 +130,75 @@ export function CropDetailModal({
         {/* Body */}
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 md:gap-5 md:p-5">
           <div className="self-start">
-            <Badge tone={CROP_STATUS_TONE[crop.status]}>{CROP_STATUS_LABEL[crop.status]}</Badge>
+            <CycleBadge crop={crop} />
           </div>
 
           <div className="grid grid-cols-2 gap-2 md:gap-2.5">
-            <InfoTile icon="map" label="Área" value={`${fmtHa(Number(crop.area_hectares))} ha`} />
-            <InfoTile icon="hourglass" label="Tiempo sembrado" value={sown || '-'} />
+            <InfoTile
+              icon="map"
+              label="Área sembrada"
+              value={`${fmtHa(Number(crop.area_hectares))} ha`}
+            />
+            <InfoTile
+              icon="hourglass"
+              label={closed ? 'Duración del ciclo' : 'Tiempo sembrado'}
+              value={sown || '-'}
+            />
+            {!closed && lost > 0 && (
+              <InfoTile
+                icon="sprout"
+                label="En producción"
+                value={`${fmtHa(activeArea(crop))} ha`}
+              />
+            )}
+            {!closed && lost > 0 && (
+              <InfoTile icon="cloud-hail" label="Perdido" value={`${fmtHa(lost)} ha`} />
+            )}
             <InfoTile icon="sprout" label="Variedad" value={crop.variety || '-'} />
             <InfoTile icon="calendar" label="Siembra" value={fmtDateLong(crop.planting_date)} />
             <InfoTile icon="locate" label="Ubicación" value={crop.location || '-'} />
             <InfoTile icon="map-pin" label="Sede" value={facilityName || '-'} />
           </div>
+
+          {closed && crop.close_reason && (
+            <div className="flex flex-col gap-2">
+              <span className="tc-eyebrow">Cierre del ciclo</span>
+              <div className="flex flex-col gap-1 rounded-xl bg-background px-3.5 py-3 text-sm text-foreground">
+                <span>
+                  <strong>{CLOSE_REASON_LABEL[crop.close_reason]}</strong> el{' '}
+                  {fmtDay(crop.closed_at)}
+                  {crop.loss_cause && ` · Causa: ${LOSS_CAUSE_LABEL[crop.loss_cause]}`}
+                </span>
+                {crop.close_note && (
+                  <span className="whitespace-pre-wrap text-muted-foreground">
+                    {crop.close_note}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {crop.partial_losses.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="tc-eyebrow">Pérdidas parciales</span>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {crop.partial_losses.map((l, i) => (
+                  <li
+                    key={`${l.date}-${i}`}
+                    className="flex flex-col gap-0.5 rounded-xl bg-background px-3.5 py-2.5 text-sm"
+                  >
+                    <span className="flex justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        {fmtHa(Number(l.area_hectares))} ha · {LOSS_CAUSE_LABEL[l.cause]}
+                      </span>
+                      <span className="text-muted-foreground">{fmtDay(l.date)}</span>
+                    </span>
+                    {l.note && <span className="text-muted-foreground">{l.note}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <span className="tc-eyebrow">Nota</span>
@@ -146,8 +214,26 @@ export function CropDetailModal({
 
         {/* Footer */}
         {
-          <div className="flex shrink-0 gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
+          <div className="flex shrink-0 flex-wrap gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
             <ModalCloseButton onClick={onClose} />
+            {!closed && onCloseCycle && (
+              <Button
+                variant="outline"
+                iconLeft={<Icon name="flag-triangle-right" size={14} />}
+                onClick={() => onCloseCycle(crop)}
+              >
+                Cerrar ciclo
+              </Button>
+            )}
+            {closed && onReopenCycle && (
+              <Button
+                variant="outline"
+                iconLeft={<Icon name="rotate-ccw" size={14} />}
+                onClick={() => onReopenCycle(crop)}
+              >
+                Reabrir
+              </Button>
+            )}
             {onDelete && <DeleteButton onClick={() => onDelete(crop)} />}
             {onEdit && (
               <Button

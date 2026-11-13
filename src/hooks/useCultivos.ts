@@ -1,11 +1,14 @@
 import { useMemo, useCallback } from 'react'
 import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { Crop, CropDraft } from '@/features/cultivos/types'
+import type { Crop, CropClosure, CropDraft, PartialLoss } from '@/features/cultivos/types'
 import {
+  closurePayload,
   cropFromRow,
   cropToPayload,
   filterCropsLocally,
+  partialLossesPayload,
+  reopenPayload,
   type CropListFilters,
 } from '@/features/cultivos/cultivosService'
 import { fetchWithAuth } from '@/services/auth'
@@ -33,17 +36,17 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
   const resolveFacility = useWriteFacility()
-  const { search, type, status } = filters
+  const { search, type, status, closed } = filters
 
   const rows = useLiveQuery(() => db.crops.filter((r) => !r.deleted_at).toArray(), [])
 
   const crops = useMemo<Crop[]>(() => {
     if (!enabled || !rows) return []
     const scoped = scopedToFacility(rows as unknown as Record<string, unknown>[], facilityId)
-    return filterCropsLocally(scoped.map(cropFromRow), { search, type, status }).sort((a, b) =>
-      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+    return filterCropsLocally(scoped.map(cropFromRow), { search, type, status, closed }).sort(
+      (a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''),
     )
-  }, [rows, enabled, facilityId, search, type, status])
+  }, [rows, enabled, facilityId, search, type, status, closed])
 
   const loading = enabled && rows === undefined
 
@@ -78,9 +81,11 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
     return cropFromRow((row ?? { ...payload, id: record_id }) as Record<string, unknown>)
   }
 
-  const update = async (id: string, draft: CropDraft) => {
+  const update = (id: string, draft: CropDraft) => patch(id, cropToPayload(draft))
+
+  /** A PATCH of some fields, online or through the outbox; returns the row as it is now. */
+  const patch = async (id: string, payload: Record<string, unknown>) => {
     await assertFacilityAllows('crops', id, 'edit')
-    const payload = cropToPayload(draft)
     await offlineMutation({
       model: 'crops',
       operation: 'update',
@@ -97,6 +102,19 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
     const row = await db.crops.get(id)
     return cropFromRow((row ?? { ...payload, id }) as Record<string, unknown>)
   }
+
+  /**
+   * "Cerrar ciclo": the crop leaves the active area without being deleted, so its
+   * history and its production batches stay. Reason and date travel together.
+   */
+  const closeCycle = (id: string, closure: CropClosure) => patch(id, closurePayload(closure))
+
+  /** "Reabrir ciclo": clears the closure, the crop is active again. */
+  const reopenCycle = (id: string) => patch(id, reopenPayload())
+
+  /** Writes the whole list of partial losses (adding one is the old list plus it). */
+  const savePartialLosses = (id: string, losses: PartialLoss[]) =>
+    patch(id, partialLossesPayload(losses))
 
   const remove = async (id: string) => {
     await assertFacilityAllows('crops', id, 'delete')
@@ -133,6 +151,9 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
     refetch,
     create,
     update,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
     remove,
     bulkRemove,
   }
@@ -140,7 +161,9 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
 
 /**
  * The crops a record can point at (the batch form of Producción), from Dexie:
- * the ones of the facility on screen, offline included.
+ * the ones of the facility on screen, offline included. Closed crops are in the
+ * list too (a batch already linked to one must still show it); the form offers only
+ * the open ones and those that closed on or after the batch date.
  */
 export function useCropOptions(): Crop[] {
   const { facilityId } = useActiveFacility()

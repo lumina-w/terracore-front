@@ -1,21 +1,8 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { RuleList } from '@/components/shared/RuleList'
-import {
-  facilitySpec,
-  idSpec,
-  moneySpec,
-  notesSpec,
-  optionsNote,
-} from '@/components/shared/importCommon'
+import { facilitySpec, idSpec, moneySpec, notesSpec } from '@/components/shared/importCommon'
 import { CROP_NOTE_MAX, CROP_OPTIONAL_COLS } from './cultivosCsv'
-import {
-  CROP_STATUSES,
-  CROP_STATUS_LABEL,
-  CROP_TYPES,
-  CROP_TYPE_EXAMPLES,
-  CROP_TYPE_LABEL,
-  CROP_TYPE_PREFIX,
-} from './types'
+import { CROP_TYPES, CROP_TYPE_EXAMPLES, CROP_TYPE_LABEL, CROP_TYPE_PREFIX } from './types'
 
 /** The import guide: one row per column of `CSV_HEADERS`, same order. */
 export function cropImportSpecs(facilityNames: string[] = []): ImportColumnSpec[] {
@@ -72,16 +59,6 @@ export function cropImportSpecs(facilityNames: string[] = []): ImportColumnSpec[
     },
     moneySpec('CostoSiembra', 'Costo de la siembra en COP', '450000'),
     moneySpec('CostoMantenimiento', 'Costo del ciclo o mantenimiento en COP', '120000'),
-    {
-      col: 'Estado',
-      type: 'option',
-      desc: 'Estado del cultivo',
-      ex: CROP_STATUS_LABEL.activo,
-      note: optionsNote(
-        CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]),
-        'Uno de (vacío = Activo):',
-      ),
-    },
     {
       col: 'Ubicación',
       type: 'text',

@@ -7,7 +7,7 @@ import { Collapse } from '@/components/molecules/collapse'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ProduccionImportModal } from './produccionImport'
 import { PeriodBar } from '@/components/shared/PeriodBar'
-import { PRODUCTION_PERIODS } from '@/components/shared/periods'
+import { PRODUCTION_PERIODS, productionPeriodFromParam } from '@/components/shared/periods'
 import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import { isMissing } from '@/lib/requiredFields'
@@ -45,7 +45,7 @@ import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
 import type { Insumo } from '@/features/insumos/types'
 import type { Crop } from '@/features/cultivos/types'
-import { cropDisplayName } from '@/features/cultivos/types'
+import { batchAfterClosureError, cropDisplayName, cropsForBatch } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
@@ -1470,6 +1470,12 @@ function LoteForm({
   }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
+  // A closed cycle produces nothing after its closing day (the server refuses it too).
+  // Only checked when the link or the date changes, so an older batch still edits.
+  const pickedCrop = draft.crop ? crops.find((c) => c.id === draft.crop) : undefined
+  const cropOrDateChanged =
+    draft.crop !== initialRef.current.crop || draft.fecha !== initialRef.current.fecha
+  const cropClosedError = cropOrDateChanged ? batchAfterClosureError(pickedCrop, draft.fecha) : null
   const noOverStock = draft.supplies.every((s) => !overStockFor(s))
   const suppliesOk = draft.supplies.every((s) => !lineError(s))
   const hasValidInsumo = draft.supplies.some((s) => s.name.trim() && (lineQty(s) ?? 0) > 0)
@@ -1490,7 +1496,8 @@ function LoteForm({
     !isMissing(draft.salePrice, initialRef.current.salePrice, !!initial) &&
     hasValidInsumo &&
     suppliesOk &&
-    noOverStock
+    noOverStock &&
+    !cropClosedError
   const fldCls = 'max-md:h-12 max-md:rounded-xl'
   const lblCls = 'text-xs font-semibold text-foreground'
   const req = <span className="text-accent ml-0.5">*</span>
@@ -1515,8 +1522,8 @@ function LoteForm({
 
   const cropOptions = [
     { label: 'Sin cultivo', value: '' },
-    ...crops.map((c) => ({
-      label: `${c.code} · ${cropDisplayName(c)}${c.variety ? ` ${c.variety}` : ''}`,
+    ...cropsForBatch(crops, draft.fecha, draft.crop).map((c) => ({
+      label: `${c.code} · ${cropDisplayName(c)}${c.variety ? ` ${c.variety}` : ''}${c.closed_at ? ' (ciclo cerrado)' : ''}`,
       value: c.id,
     })),
     // The crop stored on the batch may be out of this view (another facility).
@@ -1702,6 +1709,11 @@ function LoteForm({
                 No hay cultivos registrados en esta vista.
               </span>
             )}
+            {cropClosedError && (
+              <span role="alert" className="text-xs font-semibold text-destructive-700">
+                {cropClosedError}
+              </span>
+            )}
           </div>
         )}
         {/* Insumos consumidos (full width) */}
@@ -1807,7 +1819,7 @@ function LoteForm({
             })}
             <TextAction
               className="self-start"
-              icon={<Icon name="plus" size={14} />}
+              icon={<Icon name="package" size={14} />}
               onClick={() =>
                 set('supplies', [
                   ...draft.supplies,
@@ -1953,16 +1965,10 @@ function ProduccionContent() {
   const [customFrom, setCustomFrom] = useState('2026-01-01')
   const [customTo, setCustomTo] = useState('2026-04-28')
   useEffect(() => {
-    const p = searchParams.get('period')
-    if (p === '6m') {
-      const sixMonthsAgo = new Date()
-      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
-      setCustomFrom(sixMonthsAgo.toISOString().slice(0, 10))
-      setCustomTo(new Date().toISOString().slice(0, 10))
-      setPeriod('custom')
-    } else if (p) {
-      setPeriod(p)
-    }
+    const link = productionPeriodFromParam(searchParams.get('period'), TODAY)
+    if (link?.from) setCustomFrom(link.from)
+    if (link?.to) setCustomTo(link.to)
+    if (link) setPeriod(link.period)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [query, setQuery] = useState('')

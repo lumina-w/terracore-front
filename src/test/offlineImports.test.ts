@@ -237,7 +237,6 @@ describe('CSV imports without a connection', () => {
         variety: '',
         area_hectares: '1',
         planting_date: '2026-01-01',
-        status: 'activo',
         facility: 'f-1',
         note: '',
       },

@@ -18,6 +18,11 @@ function crop(over: Partial<Crop>): Crop {
     area_hectares: '1',
     planting_date: '2026-01-01',
     status: 'activo',
+    close_reason: null,
+    closed_at: null,
+    loss_cause: '',
+    close_note: '',
+    partial_losses: [],
     facility: null,
     note: '',
     ...over,
@@ -50,6 +55,11 @@ const CROPS = [
     location: 'Lote 1',
     area_hectares: '0.5',
     status: 'perdido',
+    close_reason: 'perdida_total',
+    closed_at: '2026-04-30',
+    loss_cause: 'clima',
+    close_note: '',
+    partial_losses: [],
     planting_date: '2026-03-01',
   }),
 ]
@@ -90,8 +100,12 @@ describe('viewCrops', () => {
     expect(
       codes(viewCrops(CROPS, { ...EMPTY, filters: { type: ['Cultivos para bebidas'] } })),
     ).toEqual(['CAC-001', 'CAF-001'])
-    expect(codes(viewCrops(CROPS, { ...EMPTY, filters: { status: ['Perdido'] } }))).toEqual([
+    expect(codes(viewCrops(CROPS, { ...EMPTY, filters: { status: ['Pérdida total'] } }))).toEqual([
       'CAF-001',
+    ])
+    expect(codes(viewCrops(CROPS, { ...EMPTY, filters: { status: ['En curso'] } }))).toEqual([
+      'PLA-001',
+      'CAC-001',
     ])
   })
 
@@ -103,6 +117,8 @@ describe('viewCrops', () => {
     expect(run({ area: { min: '1', max: '' } })).toEqual(['PLA-001', 'CAC-001'])
     expect(run({ area: { min: '', max: '2.5' } })).toEqual(['PLA-001', 'CAF-001'])
     expect(run({ planting_date: { min: '2026-01-01', max: '2026-02-01' } })).toEqual(['PLA-001'])
+    // An open cycle has no closing date: a closing range leaves it out.
+    expect(run({ closed_at: { min: '2026-04-01', max: '2026-04-30' } })).toEqual(['CAF-001'])
   })
 
   it('sorts numbers as numbers, both ways, without touching the source list', () => {

@@ -4,23 +4,26 @@ import { csvEscape, parseCsvText, type CsvParseResult, type CsvPreviewRow } from
 import { todayInBogota } from '@/lib/dates'
 import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
 import {
-  CROP_STATUSES,
+  CLOSE_REASON_LABEL,
   CROP_STATUS_LABEL,
   CROP_TYPES,
   CROP_TYPE_LABEL,
   CROP_TYPE_PREFIX,
   LEGACY_CROP_TYPES,
-  isCropStatus,
+  LOSS_CAUSE_LABEL,
   isCropType,
+  lostArea,
   type Crop,
   type CropDraft,
 } from './types'
 
 /**
  * Columns of the file, in the order of the Cultivos table (ID, Nombre, Tipo, Variedad,
- * Siembra, Área, Estado, Ubicación, Sede, Notas). The two costs have no table column:
- * they sit next to the area, the way Animales puts its acquisition date next to the
- * price. The export, the template, the preview and the spec table all use this order.
+ * Siembra, Área, Ubicación, Sede, Notas). The two costs have no table column: they sit
+ * next to the area, the way Animales puts its acquisition date next to the price. The
+ * template, the preview and the spec table use this order; the export adds the cycle
+ * after it (`CSV_EXPORT_HEADERS`). There is no Estado column: an imported crop starts
+ * its cycle, and closing it is its own action.
  */
 export const CSV_HEADERS = [
   'ID',
@@ -31,14 +34,27 @@ export const CSV_HEADERS = [
   'Hectareas',
   'CostoSiembra',
   'CostoMantenimiento',
-  'Estado',
   'Ubicación',
   'Sede',
   'Notas',
 ] as const
 
-/** Columns that may be left empty: Estado (empty = Activo), Sede (empty = active one) and Notas. */
-export const CROP_OPTIONAL_COLS = ['Estado', 'Sede', 'Notas']
+/** Columns that may be left empty: Sede (empty = active one) and Notas. */
+export const CROP_OPTIONAL_COLS = ['Sede', 'Notas']
+
+/**
+ * The export: the import columns plus how the cycle stands, which only reads. The
+ * import ignores these, so an exported file imports back as open cycles.
+ */
+export const CSV_EXPORT_HEADERS = [
+  ...CSV_HEADERS,
+  'Estado',
+  'MotivoCierre',
+  'FechaCierre',
+  'CausaPerdida',
+  'NotasCierre',
+  'HectareasPerdidas',
+] as const
 
 export const CSV_REQUIRED_HEADERS = CSV_HEADERS.filter((h) => !CROP_OPTIONAL_COLS.includes(h))
 
@@ -64,7 +80,6 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
         '2.50',
         '450000',
         '120000',
-        'Activo',
         'Lote 3',
         sede,
         'Lote de la ladera norte',
@@ -78,7 +93,6 @@ export function cropCsvTemplate(facilityNames: string[] = []) {
         '1.75',
         '0',
         '0',
-        'Activo',
         'Ladera norte',
         sede,
         '',
@@ -104,7 +118,6 @@ const HEADER_ALIASES = {
   variety: ['Variedad', 'variety'],
   date: ['Siembra', 'Fecha siembra', 'planting_date'],
   area: ['Hectareas', 'Área', 'area_hectares'],
-  status: ['Estado', 'status'],
   location: ['Ubicación', 'Ubicacion', 'location'],
   facility: ['Sede', 'facility'],
   note: ['Notas', 'Nota', 'note'],
@@ -152,7 +165,6 @@ export function parseCropsCsv(
     variety: col('variety'),
     date: col('date'),
     area: col('area'),
-    status: col('status'),
     location: col('location'),
     facility: col('facility'),
     note: col('note'),
@@ -189,7 +201,6 @@ export function parseCropsCsv(
     const variety = cell(r, idx.variety)
     const date = cell(r, idx.date)
     const area = cell(r, idx.area)
-    const rawStatus = cell(r, idx.status)
     const location = cell(r, idx.location)
     const sede = cell(r, idx.facility)
     const note = cell(r, idx.note)
@@ -200,7 +211,6 @@ export function parseCropsCsv(
     const legacy = LEGACY_CROP_TYPES[norm(rawType)]
     const type = legacy ? legacy.type : (TYPE_BY_LABEL.get(norm(rawType)) ?? norm(rawType))
     const name = rawName || legacy?.name || ''
-    const status = norm(rawStatus) || 'activo'
     const facility = resolveFacilityIdCSV(sede, facilities)
 
     const problems: string[] = []
@@ -235,10 +245,6 @@ export function parseCropsCsv(
     else if (Number(area) >= 1e8) problems.push('Columna Hectareas: el valor es demasiado grande')
     if (!location) problems.push('Columna Ubicación: vacío (requerido)')
     else if (location.length > 100) problems.push('Columna Ubicación: máximo 100 caracteres')
-    if (rawStatus && !isCropStatus(status))
-      problems.push(
-        `Columna Estado: "${rawStatus}" no reconocido, esperado: ${CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s]).join(', ')}`,
-      )
     if (!sede && hasSeveralSedes)
       problems.push('Columna Sede: vacía. Con más de una sede debes indicar la del cultivo')
     if (sede && facility === null)
@@ -274,7 +280,6 @@ export function parseCropsCsv(
         area,
         rawPlantingCost,
         rawMaintenanceCost,
-        isCropStatus(status) ? CROP_STATUS_LABEL[status] : rawStatus,
         location,
         sede ? (facilities.find((f) => f.id === facility)?.name ?? sede) : '',
         note,
@@ -289,7 +294,6 @@ export function parseCropsCsv(
             planting_date: date,
             planting_cost: String(plantingCost),
             maintenance_cost: String(maintenanceCost),
-            status: status as CropDraft['status'],
             location,
             facility,
             note,
@@ -302,11 +306,12 @@ export function parseCropsCsv(
 }
 
 /**
- * The file the module exports: same columns the import reads, so it can be imported back.
+ * The file the module exports: the columns the import reads (so it imports back) plus the
+ * cycle, read-only.
  * Sede is written by name when `facilityNameById` is given, empty otherwise.
  */
 export function cropsToCsv(rows: Crop[], facilityNameById?: Map<string, string>): string {
-  const head = CSV_HEADERS.join(',')
+  const head = CSV_EXPORT_HEADERS.join(',')
   const body = rows
     .map((r) =>
       [
@@ -318,10 +323,15 @@ export function cropsToCsv(rows: Crop[], facilityNameById?: Map<string, string>)
         r.area_hectares,
         r.planting_cost ?? '',
         r.maintenance_cost ?? '',
-        CROP_STATUS_LABEL[r.status],
         r.location,
         (r.facility && facilityNameById?.get(r.facility)) || '',
         r.note,
+        CROP_STATUS_LABEL[r.status],
+        r.close_reason ? CLOSE_REASON_LABEL[r.close_reason] : '',
+        r.closed_at ?? '',
+        r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '',
+        r.close_note,
+        r.partial_losses.length > 0 ? lostArea(r).toFixed(2) : '',
       ]
         .map(csvEscape)
         .join(','),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isValidElement } from 'react'
 import {
+  CSV_EXPORT_HEADERS,
   CSV_HEADERS,
   cropCsvTemplate,
   cropsToCsv,
@@ -27,7 +28,9 @@ const row = (code = 'CER-001', over: Partial<Record<string, string>> = {}) =>
   ].join(',')
 
 describe('parseCropsCsv', () => {
-  it('reads the Spanish headers and normalizes type and status written as labels', () => {
+  it('reads the Spanish headers and normalizes the type written as a label', () => {
+    // An Estado column (files from before the cycle closure) is ignored: an imported
+    // crop starts its cycle.
     const { rows, errors } = parseCropsCsv(
       'ID,Nombre,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Ubicación,Notas\n' +
         'FRU-001,Plátano,Frutales,Hartón,2.50,2026-01-15,0,0,Cosechado,Lote 3,Lote norte',
@@ -44,7 +47,6 @@ describe('parseCropsCsv', () => {
       planting_date: '2026-01-15',
       planting_cost: '0',
       maintenance_cost: '0',
-      status: 'cosechado',
       location: 'Lote 3',
       facility: null,
       note: 'Lote norte',
@@ -59,7 +61,6 @@ describe('parseCropsCsv', () => {
       '2.50',
       '0',
       '0',
-      'Cosechado',
       'Lote 3',
       '',
       'Lote norte',
@@ -103,12 +104,12 @@ describe('parseCropsCsv', () => {
     expect(isValidElement<{ items: unknown[] }>(note) && note.props.items).toHaveLength(13)
   })
 
-  it('still accepts the API field names as headers and defaults the status to activo', () => {
+  it('still accepts the API field names as headers', () => {
     const { rows, errors } = parseCropsCsv(
       'code,name,type,variety,area_hectares,planting_date,planting_cost,maintenance_cost,location\nCER-001,Maíz,cereales,Hartón,2.5,2026-01-15,0,0,Lote 1',
     )
     expect(errors).toEqual([])
-    expect(rows[0].data).toMatchObject({ code: 'CER-001', status: 'activo', location: 'Lote 1' })
+    expect(rows[0].data).toMatchObject({ code: 'CER-001', location: 'Lote 1' })
   })
 
   it('keeps a quoted cell with a comma in it', () => {
@@ -130,7 +131,7 @@ describe('parseCropsCsv', () => {
     ])
   })
 
-  it('requires Nombre, Variedad and Ubicación; Estado stays optional', () => {
+  it('requires Nombre, Variedad and Ubicación', () => {
     const { rows, errors } = parseCropsCsv(
       `${H},Estado\n${row('CER-001', { variety: '' })},\n${row('CER-002', { name: '', location: '' })},\n${row('CER-003')},`,
     )
@@ -139,7 +140,6 @@ describe('parseCropsCsv', () => {
     expect(rows[1].error).toContain('Columna Nombre: vacío (requerido)')
     expect(rows[1].error).toContain('Columna Ubicación: vacío (requerido)')
     expect(rows[2].ok).toBe(true)
-    expect(rows[2].data?.status).toBe('activo')
   })
 
   it('reads the Ubicación header without its accent too', () => {
@@ -164,7 +164,7 @@ describe('parseCropsCsv', () => {
     expect(rows[1].error).toContain('Columna Tipo: "trigo" no reconocido')
     expect(rows[1].error).toContain('Columna Hectareas: "abc"')
     expect(rows[1].error).toContain('Columna Siembra: "15/01/2026" debe ser YYYY-MM-DD')
-    expect(rows[1].error).toContain('Columna Estado: "raro" no reconocido')
+    expect(rows[1].error).not.toContain('Estado')
   })
 
   it('rejects an area of zero, more than two decimals and a future or impossible date', () => {
@@ -208,7 +208,7 @@ describe('parseCropsCsv', () => {
     )
     expect(rows[0].data?.facility).toBe('f-1')
     // The preview shows the registered spelling.
-    expect(rows[0].cells[10]).toBe('Finca Norte')
+    expect(rows[0].cells[CSV_HEADERS.indexOf('Sede')]).toBe('Finca Norte')
     expect(rows[1].ok).toBe(true)
     expect(rows[1].data?.facility).toBeNull()
     expect(rows[2].ok).toBe(false)
@@ -313,7 +313,6 @@ describe('crop CSV documentation', () => {
       'Hectareas',
       'CostoSiembra',
       'CostoMantenimiento',
-      'Estado',
       'Ubicación',
       'Sede',
       'Notas',
@@ -356,6 +355,11 @@ describe('cropsToCsv', () => {
     planting_cost: '450000',
     maintenance_cost: '0',
     status: 'activo',
+    close_reason: null,
+    closed_at: null,
+    loss_cause: '',
+    close_note: '',
+    partial_losses: [],
     location: 'Lote 3',
     facility: null,
     note: 'Lote, norte',
@@ -363,7 +367,8 @@ describe('cropsToCsv', () => {
 
   it('writes the columns the import reads, so an export can be imported back', () => {
     const csv = cropsToCsv([{ ...crop, facility: 'f-1' }], new Map([['f-1', 'Finca Norte']]))
-    expect(csv.split('\n')[0]).toBe(CSV_HEADERS.join(','))
+    expect(csv.split('\n')[0]).toBe(CSV_EXPORT_HEADERS.join(','))
+    expect(CSV_EXPORT_HEADERS.slice(0, CSV_HEADERS.length)).toEqual([...CSV_HEADERS])
     const { rows } = parseCropsCsv(csv, {
       facilities: [
         { id: 'f-1', name: 'Finca Norte' },
@@ -378,10 +383,46 @@ describe('cropsToCsv', () => {
       area_hectares: '2.50',
       planting_cost: '450000',
       maintenance_cost: '0',
-      status: 'activo',
       location: 'Lote 3',
       facility: 'f-1',
       note: 'Lote, norte',
     })
+  })
+})
+
+describe('cropsToCsv and the cycle', () => {
+  it('adds how the cycle ended, and the file still imports back as an open cycle', () => {
+    const closed: Crop = {
+      id: 'c2',
+      code: 'CER-001',
+      type: 'cereales',
+      name: 'Maíz',
+      variety: 'ICA',
+      area_hectares: '3.00',
+      planting_date: '2026-01-10',
+      planting_cost: '0',
+      maintenance_cost: '0',
+      status: 'perdido',
+      close_reason: 'perdida_total',
+      closed_at: '2026-05-01',
+      loss_cause: 'clima',
+      close_note: 'Granizada',
+      partial_losses: [{ date: '2026-03-01', area_hectares: '0.50', cause: 'clima', note: '' }],
+      location: 'Lote 1',
+      facility: null,
+      note: '',
+    }
+    const csv = cropsToCsv([closed])
+    const cells = csv.split('\n')[1].split(',')
+    const at = (h: (typeof CSV_EXPORT_HEADERS)[number]) => cells[CSV_EXPORT_HEADERS.indexOf(h)]
+    expect(at('Estado')).toBe('Perdido')
+    expect(at('MotivoCierre')).toBe('Pérdida total')
+    expect(at('FechaCierre')).toBe('2026-05-01')
+    expect(at('CausaPerdida')).toBe('Clima')
+    expect(at('NotasCierre')).toBe('Granizada')
+    expect(at('HectareasPerdidas')).toBe('0.50')
+    const { rows } = parseCropsCsv(csv)
+    expect(rows[0].ok).toBe(true)
+    expect(rows[0].data).not.toHaveProperty('close_reason')
   })
 })

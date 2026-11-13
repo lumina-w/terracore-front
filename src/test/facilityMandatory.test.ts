@@ -100,7 +100,6 @@ const CROP: CropDraft = {
   variety: '',
   area_hectares: '1.00',
   planting_date: '2026-02-01',
-  status: 'activo',
   facility: null,
   note: '',
 }

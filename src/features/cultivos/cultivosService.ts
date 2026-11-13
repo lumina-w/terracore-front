@@ -1,11 +1,18 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import {
+  CLOSE_REASONS,
   LEGACY_CROP_TYPES,
+  LOSS_CAUSES,
+  STATUS_BY_REASON,
   isCropType,
+  type CloseReason,
   type Crop,
+  type CropClosure,
   type CropDraft,
   type CropStatus,
   type CropType,
+  type LossCause,
+  type PartialLoss,
 } from './types'
 import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
@@ -22,7 +29,7 @@ const BASE = '/api/v1/crops'
  * `GET /crops/` filters supported by `backend/crops/services.py`
  * (`get_filtered_crops`): `search` (matches `code`, `name`, `variety`,
  * `location` and `note`),
- * `type`, `status`, `planting_date_min/max`, `area_min/max` and `ordering`.
+ * `type`, `status`, `closed`, `planting_date_min/max`, `area_min/max` and `ordering`.
  * The page only exposes `search`/`type`/`status` today, so only those are
  * sent; add the rest here if the UI ever grows those controls.
  */
@@ -30,6 +37,8 @@ export interface CropListFilters {
   search?: string
   type?: CropType | 'all'
   status?: CropStatus | 'all'
+  /** `false`: open cycles only; `true`: closed ones only; absent: both (`?closed=`). */
+  closed?: boolean
 }
 
 /**
@@ -42,6 +51,7 @@ export function filterCropsLocally(crops: Crop[], filters: CropListFilters = {})
   return crops.filter((c) => {
     if (filters.type && filters.type !== 'all' && c.type !== filters.type) return false
     if (filters.status && filters.status !== 'all' && c.status !== filters.status) return false
+    if (filters.closed !== undefined && (c.close_reason != null) !== filters.closed) return false
     if (search) {
       const haystack = `${c.code} ${c.name} ${c.variety} ${c.location} ${c.note}`.toLowerCase()
       if (!haystack.includes(search)) return false
@@ -71,6 +81,15 @@ export function cropFromRow(row: Record<string, unknown>): Crop {
     planting_cost: row.planting_cost == null ? null : String(row.planting_cost),
     maintenance_cost: row.maintenance_cost == null ? null : String(row.maintenance_cost),
     status: (row.status ?? 'activo') as Crop['status'],
+    close_reason: (CLOSE_REASONS as readonly unknown[]).includes(row.close_reason)
+      ? (row.close_reason as CloseReason)
+      : null,
+    closed_at: typeof row.closed_at === 'string' && row.closed_at ? row.closed_at : null,
+    loss_cause: (LOSS_CAUSES as readonly unknown[]).includes(row.loss_cause)
+      ? (row.loss_cause as LossCause)
+      : '',
+    close_note: String(row.close_note ?? ''),
+    partial_losses: partialLossesFromRow(row.partial_losses),
     location: String(row.location ?? ''),
     facility: (row.facility as string | null | undefined) ?? null,
     note: String(row.note ?? ''),
@@ -102,10 +121,55 @@ export function cropToPayload(draft: CropDraft): Record<string, unknown> {
     variety: draft.variety,
     area_hectares: draft.area_hectares,
     planting_date: draft.planting_date,
-    status: draft.status,
     location: draft.location,
     facility: draft.facility,
     note: draft.note,
+  }
+}
+
+function partialLossesFromRow(value: unknown): PartialLoss[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({
+      date: String(x.date ?? ''),
+      area_hectares: String(x.area_hectares ?? '0'),
+      cause: (LOSS_CAUSES as readonly unknown[]).includes(x.cause)
+        ? (x.cause as LossCause)
+        : 'otra',
+      note: String(x.note ?? ''),
+    }))
+}
+
+/**
+ * The update that closes a cycle. `status` is read-only on the server (it derives it
+ * from the reason); it travels anyway so the row in Dexie shows the closed state
+ * while the update waits in the outbox.
+ */
+export function closurePayload(c: CropClosure): Record<string, unknown> {
+  return {
+    close_reason: c.reason,
+    closed_at: c.closedAt,
+    loss_cause: c.reason === 'perdida_total' ? c.lossCause : '',
+    close_note: c.note.trim(),
+    status: STATUS_BY_REASON[c.reason],
+  }
+}
+
+/** Reopening: `close_reason: null` makes the server clear the other three. */
+export function reopenPayload(): Record<string, unknown> {
+  return { close_reason: null, closed_at: null, loss_cause: '', close_note: '', status: 'activo' }
+}
+
+/** The whole list of partial losses, the way the server stores it. */
+export function partialLossesPayload(losses: PartialLoss[]): Record<string, unknown> {
+  return {
+    partial_losses: losses.map((l) => ({
+      date: l.date,
+      area_hectares: Number(l.area_hectares).toFixed(2),
+      cause: l.cause,
+      note: l.note.trim(),
+    })),
   }
 }
 

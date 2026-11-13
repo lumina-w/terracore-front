@@ -65,6 +65,11 @@ function crop(over: Partial<Crop> = {}): Crop {
     area_hectares: '2.50',
     planting_date: '2026-01-15',
     status: 'activo',
+    close_reason: null,
+    closed_at: null,
+    loss_cause: '',
+    close_note: '',
+    partial_losses: [],
     facility: null,
     note: '',
     ...over,
@@ -81,16 +86,38 @@ const CROPS = [
     location: 'Lote 1',
     variety: 'CCN-51',
     area_hectares: '10',
-    status: 'perdido',
+    status: 'activo',
+    close_reason: null,
+    closed_at: null,
+    loss_cause: '',
+    close_note: '',
+    partial_losses: [],
     facility: 'f-1',
     note: 'Plaga',
   }),
 ]
 
+/** A maize lost to a pest: a closed cycle, out of the default list. */
+const CLOSED = crop({
+  id: 'c3',
+  code: 'CER-001',
+  type: 'cereales',
+  name: 'Maíz',
+  variety: 'ICA',
+  area_hectares: '3',
+  status: 'perdido',
+  close_reason: 'perdida_total',
+  closed_at: '2026-04-01',
+  loss_cause: 'plaga_enfermedad',
+})
+
 const create = vi.fn()
 const update = vi.fn()
 const remove = vi.fn()
 const bulkRemove = vi.fn()
+const closeCycle = vi.fn()
+const reopenCycle = vi.fn()
+const savePartialLosses = vi.fn()
 const refetch = vi.fn()
 
 function mockRole(role: 'admin' | 'operator' | 'readonly') {
@@ -114,8 +141,34 @@ function renderPage() {
   )
 }
 
+function mockCrops(crops: Crop[]) {
+  vi.mocked(useCultivos).mockReturnValue({
+    crops,
+    loading: false,
+    error: null,
+    refetch,
+    create,
+    update,
+    remove,
+    bulkRemove,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
+  })
+}
+
 beforeEach(() => {
-  for (const fn of [create, update, remove, bulkRemove, refetch]) fn.mockReset()
+  for (const fn of [
+    create,
+    update,
+    remove,
+    bulkRemove,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
+    refetch,
+  ])
+    fn.mockReset()
   vi.mocked(importCrops).mockReset()
   vi.mocked(logCsvImport).mockReset()
   vi.mocked(useCultivos).mockReturnValue({
@@ -127,6 +180,9 @@ beforeEach(() => {
     update,
     remove,
     bulkRemove,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
   })
   mockRole('admin')
 })
@@ -136,7 +192,7 @@ describe('Cultivos layout matches Animales', () => {
     renderPage()
     expect(screen.getByRole('heading', { name: 'Cultivos' })).toBeInTheDocument()
     expect(
-      screen.getByText('Lotes sembrados, área, variedad y estado de cada cultivo.'),
+      screen.getByText('Lotes sembrados, área, variedad y ciclo de cada cultivo.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
@@ -156,6 +212,9 @@ describe('Cultivos layout matches Animales', () => {
       update,
       remove,
       bulkRemove,
+      closeCycle,
+      reopenCycle,
+      savePartialLosses,
     })
     renderPage()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
@@ -172,25 +231,34 @@ describe('Cultivos layout matches Animales', () => {
   it('shows the summary cards with the totals and a collapsible toggle', async () => {
     const user = userEvent.setup()
     renderPage()
-    expect(screen.getByText('Total de cultivos')).toBeInTheDocument()
-    expect(screen.getByText('Estado de los cultivos')).toBeInTheDocument()
-    expect(screen.getByText('Área sembrada')).toBeInTheDocument()
+    expect(screen.getByText('Cultivos en curso')).toBeInTheDocument()
+    expect(screen.getByText('Ciclos de los cultivos')).toBeInTheDocument()
+    expect(screen.getByText('Área en producción')).toBeInTheDocument()
     expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: 'Colapsar resumen' }))
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
   })
 
-  it('counts the crops of each state in the chips and filters by them', async () => {
+  it('lists the open cycles by default and the closed ones behind their chip', async () => {
     const user = userEvent.setup()
+    mockCrops([...CROPS, CLOSED])
     renderPage()
-    const todos = screen.getByRole('button', { name: /^Todos\s*2$/ })
-    expect(todos).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: /^Perdido\s*1$/ })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /^Perdido\s*1$/ }))
     const table = screen.getByRole('table')
-    expect(within(table).getByText('BEB-001')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^En curso\s*2$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(table).getByText('FRU-001')).toBeInTheDocument()
+    expect(within(table).queryByText('CER-001')).not.toBeInTheDocument()
+    // The lost maize keeps its row but not its hectares.
+    expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
+
+    await user.click(screen.getAllByRole('button', { name: /^Ciclos cerrados\s*1$/ })[0])
+    expect(within(table).getByText('CER-001')).toBeInTheDocument()
     expect(within(table).queryByText('FRU-001')).not.toBeInTheDocument()
+    expect(within(table).getByText('01/04/2026')).toBeInTheDocument()
+    // Among closed cycles the reasons become chips.
+    expect(screen.getByRole('button', { name: /^Pérdida total\s*1$/ })).toBeInTheDocument()
 
     await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0])
     expect(within(table).getByText('FRU-001')).toBeInTheDocument()
@@ -254,9 +322,66 @@ describe('Cultivos detail, edit and delete', () => {
     const heading = await screen.findByRole('heading', { name: 'Eliminar cultivo' })
     const dialog = within(heading.closest('.bg-card') as HTMLElement)
     expect(dialog.getByText(/¿Seguro que quieres eliminar/)).toBeInTheDocument()
+    // Like Animales: delete is for a record loaded by mistake, the end of a crop is a closure.
+    expect(dialog.getByText(/Úsalo solo si lo cargaste por error/)).toBeInTheDocument()
+    expect(dialog.getByText(/usa «Cerrar ciclo»/)).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('c2'))
     expect(await screen.findByText('BEB-001 eliminado')).toBeInTheDocument()
+  })
+
+  it('closes a cycle from the row and says how it ended', async () => {
+    const user = userEvent.setup()
+    closeCycle.mockResolvedValue(undefined)
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: 'Cerrar ciclo de FRU-001' })[0])
+    await screen.findByRole('heading', { name: 'Cerrar el ciclo de Plátano' })
+    // The modal's own confirm, not the row action.
+    const confirm = screen
+      .getAllByRole('button', { name: 'Cerrar ciclo' })
+      .find((b) => !b.getAttribute('aria-label'))!
+    await user.click(confirm)
+    await waitFor(() =>
+      expect(closeCycle).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ reason: 'cosecha_final', lossCause: '', note: '' }),
+      ),
+    )
+    expect(await screen.findByText('Ciclo de FRU-001 cerrado: Cosecha final')).toBeInTheDocument()
+  })
+
+  it('reopens a closed cycle after asking', async () => {
+    const user = userEvent.setup()
+    reopenCycle.mockResolvedValue(undefined)
+    mockCrops([...CROPS, CLOSED])
+    renderPage()
+    await user.click(screen.getAllByRole('button', { name: /^Ciclos cerrados\s*1$/ })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Reabrir ciclo de CER-001' })[0])
+    expect(await screen.findByText(/Pérdida total, 01\/04\/2026/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reabrir ciclo' }))
+    await waitFor(() => expect(reopenCycle).toHaveBeenCalledWith('c3'))
+  })
+
+  it('adds a partial loss to the ones the crop already has', async () => {
+    const user = userEvent.setup()
+    savePartialLosses.mockResolvedValue(undefined)
+    const earlier = { date: '2026-03-01', area_hectares: '0.50', cause: 'clima' as const, note: '' }
+    mockCrops([crop({ partial_losses: [earlier] })])
+    renderPage()
+    expect(screen.getAllByText('0,5 ha perdidas').length).toBeGreaterThan(0)
+    await user.click(
+      screen.getAllByRole('button', { name: 'Registrar pérdida parcial de FRU-001' })[0],
+    )
+    await user.type(screen.getByLabelText(/Hectáreas perdidas/), '1')
+    await user.click(document.getElementById('loss-cause') as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Plaga o enfermedad' }))
+    await user.click(screen.getByRole('button', { name: 'Registrar pérdida' }))
+    await waitFor(() =>
+      expect(savePartialLosses).toHaveBeenCalledWith('c1', [
+        earlier,
+        expect.objectContaining({ area_hectares: '1.00', cause: 'plaga_enfermedad' }),
+      ]),
+    )
   })
 
   it('edits a crop through the shared form and keeps Guardar off until something changed', async () => {
@@ -382,7 +507,6 @@ describe('Cultivos new crop form', () => {
         planting_date: expect.stringMatching(/^\d{4}-\d{2}-01$/),
         planting_cost: '0',
         maintenance_cost: '1500',
-        status: 'activo',
         // The one active facility, shown locked like in Animales.
         facility: 'f-1',
         note: '',
@@ -493,10 +617,10 @@ describe('Cultivos CSV import', () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Estado,Ubicación,Sede,Notas',
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Notas',
     )
     // The example rows carry the tenant's facility in the Sede column.
-    expect(lines[1].split(',')[10]).toBe('Finca Norte')
+    expect(lines[1].split(',')[9]).toBe('Finca Norte')
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {
@@ -527,7 +651,6 @@ describe('Cultivos CSV import', () => {
         name: 'Maíz',
         location: 'Lote 1',
         area_hectares: '4',
-        status: 'activo',
         // No "Sede" cell: the only facility the tenant has.
         facility: 'f-1',
       }),

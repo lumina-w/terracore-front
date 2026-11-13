@@ -8,10 +8,14 @@ import { TYPE_MAP as ANIMAL_TYPE_LABEL } from '@/features/animales/animalesServi
 import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
 import {
+  CLOSE_REASON_LABEL,
   CROP_STATUS_LABEL,
   CROP_TYPE_LABEL,
+  LOSS_CAUSE_LABEL,
+  type CloseReason,
   type CropStatus,
   type CropType,
+  type LossCause,
 } from '@/features/cultivos/types'
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { LoteCostsTab } from './LoteCostsTab'
@@ -57,7 +61,7 @@ function CropProfitabilitySection() {
               <thead>
                 <tr>
                   <th className={cn(thCls, colMinWidth('Cultivo'))}>Cultivo</th>
-                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
+                  <th className={cn(thCls, colMinWidth('Ciclo'))}>Ciclo</th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Ingresos'))}>Ingresos</th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Costo de siembra'))}>
                     Siembra
@@ -90,9 +94,7 @@ function CropProfitabilitySection() {
                         </span>
                       </td>
                       <td className={tdCls}>
-                        <Badge tone="neutral" dot={false}>
-                          {CROP_STATUS_LABEL[r.status as CropStatus] ?? r.status}
-                        </Badge>
+                        <CycleCell row={r} />
                       </td>
                       <td className={cn(tdCls, 'text-right tabular-nums')}>
                         {fmtMoney(n(r.ingresos))}
@@ -278,5 +280,35 @@ export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel })
       {animals && <AnimalProfitabilitySection />}
       {hasLevel(planLevel, 'profesional') && <LoteCostsTab />}
     </div>
+  )
+}
+
+/**
+ * How the cycle stands. A lost crop shows next to what it cost, so the table reads as
+ * the investment that never came back.
+ */
+function CycleCell({ row }: { row: CropProfitabilityRow }) {
+  const reason = row.close_reason as CloseReason | null | undefined
+  if (!reason) {
+    // An older backend sends only the status.
+    const legacy = row.status && row.status !== 'activo'
+    return (
+      <Badge tone={legacy ? 'neutral' : 'success'} dot={false}>
+        {legacy ? (CROP_STATUS_LABEL[row.status as CropStatus] ?? row.status) : 'En curso'}
+      </Badge>
+    )
+  }
+  return (
+    <span className="flex flex-col gap-0.5">
+      <Badge tone={reason === 'perdida_total' ? 'error' : 'neutral'} dot={false}>
+        {CLOSE_REASON_LABEL[reason] ?? reason}
+      </Badge>
+      <span className="text-2xs text-muted-foreground">
+        {row.closed_at ? fmtDate(row.closed_at) : ''}
+        {row.loss_cause
+          ? ` · ${LOSS_CAUSE_LABEL[row.loss_cause as LossCause] ?? row.loss_cause}`
+          : ''}
+      </span>
+    </span>
   )
 }

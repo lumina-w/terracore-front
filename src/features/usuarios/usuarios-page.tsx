@@ -1,4 +1,5 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
@@ -21,7 +22,7 @@ import { UserPhoto } from '@/components/ui/user-photo'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -1708,9 +1709,15 @@ function UsuariosContent() {
         ))}
       </div>
 
-      {/* ── Chips, search, filters and sort ───────────────────────────────── */}
+      {/* ── Search, chips, filters and sort ───────────────────────────────── */}
       <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <SearchField
+            className="w-full max-md:h-12 max-md:rounded-xl md:w-[280px]"
+            placeholder="Buscar por nombre, correo, rol…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5">
             {filterChips.map((chip) => (
               <Chip
@@ -1724,12 +1731,6 @@ function UsuariosContent() {
               </Chip>
             ))}
           </div>
-          <SearchField
-            className="w-full max-md:h-12 max-md:rounded-xl md:w-[280px]"
-            placeholder="Buscar por nombre, correo, rol…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
         </div>
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
@@ -2086,59 +2087,43 @@ function UsuariosContent() {
         </ModalFrame>
       )}
       {modal?.kind === 'delete' && (
-        <ModalFrame
-          icon={<Icon name="trash-2" size={20} />}
-          iconTone="danger"
+        <DeleteConfirmModal
           title="Eliminar usuario"
-          subtitle="Esta acción no se puede deshacer."
-          mobile="dialog"
-          size="sm"
-          onClose={() => setModal(null)}
-          footer={
+          question={
             <>
-              <CancelButton onClick={() => setModal(null)} />
-              <DeleteButton
-                solid
-                onClick={async () => {
-                  try {
-                    await remove(modal.row._uuid)
-                    setModal(null)
-                    showToast(`${modal.row.nombre} eliminado`)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : String(e), 'error')
-                  }
-                }}
-              />
-            </>
-          }
-        >
-          <UserHeader u={modal.row} />
-          <div className="space-y-3.5">
-            <p className="m-0 text-md leading-normal text-foreground">
               ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo}
               ) del sistema? Perderá acceso inmediatamente.
-            </p>
-            <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
-              <p className="m-0 font-semibold text-foreground">Qué se elimina y qué se conserva</p>
-              <ul className="m-0 list-none space-y-2.5 p-0">
-                <li className="flex items-start gap-2">
-                  <Icon name="trash-2" size={14} className="mt-0.5 shrink-0 text-destructive" />
-                  Se eliminan su cuenta y sus relaciones con los módulos: accesos a sedes,
-                  notificaciones y solicitudes de exportación.
-                </li>
-                <li className="flex items-start gap-2">
-                  <Icon name="unlink" size={14} className="mt-0.5 shrink-0" />
-                  Los registros donde figura (vacunas, lotes, compras, pérdidas y movimientos de
-                  insumos) se conservan, pero quedan sin responsable.
-                </li>
-                <li className="flex items-start gap-2">
-                  <Icon name="power" size={14} className="mt-0.5 shrink-0 text-success" />
-                  Si solo quieres quitarle el acceso, desactívalo: así no pierdes nada.
-                </li>
-              </ul>
-            </div>
+            </>
+          }
+          guidance="Úsalo solo si lo invitaste por error o ya no trabaja contigo. Si solo quieres quitarle el acceso, desactívalo: así no pierdes nada."
+          onCancel={() => setModal(null)}
+          onConfirm={async () => {
+            try {
+              await remove(modal.row._uuid)
+              setModal(null)
+              showToast(`${modal.row.nombre} eliminado`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        >
+          <UserHeader u={modal.row} />
+          <div className="space-y-3 rounded-xl bg-background px-4 py-3.5 text-sm text-muted-foreground">
+            <p className="m-0 font-semibold text-foreground">Qué se elimina y qué se conserva</p>
+            <ul className="m-0 list-none space-y-2.5 p-0">
+              <li className="flex items-start gap-2">
+                <Icon name="trash-2" size={14} className="mt-0.5 shrink-0 text-destructive" />
+                Se eliminan su cuenta y sus relaciones con los módulos: accesos a sedes,
+                notificaciones y solicitudes de exportación.
+              </li>
+              <li className="flex items-start gap-2">
+                <Icon name="unlink" size={14} className="mt-0.5 shrink-0" />
+                Los registros donde figura (vacunas, lotes, compras, pérdidas y movimientos de
+                insumos) se conservan, pero quedan sin responsable.
+              </li>
+            </ul>
           </div>
-        </ModalFrame>
+        </DeleteConfirmModal>
       )}
 
       {planLimit && planStatus && (

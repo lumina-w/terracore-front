@@ -1,7 +1,7 @@
 import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
 import {
-  CROP_STATUS_LABEL,
-  CROP_STATUSES,
+  CLOSE_REASON_LABEL,
+  CLOSE_REASONS,
   CROP_TYPE_LABEL,
   CROP_TYPES,
   cropDisplayName,
@@ -9,7 +9,11 @@ import {
 } from './types'
 
 export const TYPE_OPTIONS = CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])
-export const STATUS_OPTIONS = CROP_STATUSES.map((s) => CROP_STATUS_LABEL[s])
+/** How the cycle stands, as the Ciclo column and its filter name it. */
+export const OPEN_CYCLE_LABEL = 'En curso'
+export const cycleLabel = (c: Pick<Crop, 'close_reason'>) =>
+  c.close_reason ? CLOSE_REASON_LABEL[c.close_reason] : OPEN_CYCLE_LABEL
+export const CLOSED_CYCLE_OPTIONS = CLOSE_REASONS.map((r) => CLOSE_REASON_LABEL[r])
 
 export interface CropViewState {
   query: string
@@ -45,7 +49,8 @@ const SORTERS: Record<string, (a: Crop, b: Crop) => number> = {
   variety: (a, b) => a.variety.localeCompare(b.variety, 'es'),
   planting_date: (a, b) => a.planting_date.localeCompare(b.planting_date),
   area: (a, b) => Number(a.area_hectares) - Number(b.area_hectares),
-  status: (a, b) => CROP_STATUS_LABEL[a.status].localeCompare(CROP_STATUS_LABEL[b.status], 'es'),
+  status: (a, b) => cycleLabel(a).localeCompare(cycleLabel(b), 'es'),
+  closed_at: (a, b) => (a.closed_at ?? '').localeCompare(b.closed_at ?? ''),
   location: (a, b) => a.location.localeCompare(b.location, 'es'),
 }
 
@@ -69,6 +74,7 @@ export function viewCrops(crops: Crop[], state: CropViewState): Crop[] {
   const statuses = list('status')
   const area = range('area')
   const date = range('planting_date')
+  const closedAt = range('closed_at')
 
   const out = crops.filter((c) => {
     if (q) {
@@ -82,12 +88,14 @@ export function viewCrops(crops: Crop[], state: CropViewState): Crop[] {
     if (variety && !fold(c.variety).includes(variety)) return false
     if (locations.length > 0 && !locations.includes(c.location)) return false
     if (types.length > 0 && !types.includes(CROP_TYPE_LABEL[c.type])) return false
-    if (statuses.length > 0 && !statuses.includes(CROP_STATUS_LABEL[c.status])) return false
+    if (statuses.length > 0 && !statuses.includes(cycleLabel(c))) return false
     const ha = Number(c.area_hectares)
     if (area?.min && ha < Number(area.min)) return false
     if (area?.max && ha > Number(area.max)) return false
     if (date?.min && c.planting_date < date.min) return false
     if (date?.max && c.planting_date > date.max) return false
+    if (closedAt?.min && (!c.closed_at || c.closed_at < closedAt.min)) return false
+    if (closedAt?.max && (!c.closed_at || c.closed_at > closedAt.max)) return false
     return true
   })
 

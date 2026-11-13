@@ -288,6 +288,10 @@ export interface CropProfitabilityRow {
   name?: string
   variety: string
   status: string
+  /** How the cycle ended; null (or absent on an older backend) while it is open. */
+  close_reason?: string | null
+  closed_at?: string | null
+  loss_cause?: string
   planting_date: string
   area_hectares: number | string
   facility: string | null

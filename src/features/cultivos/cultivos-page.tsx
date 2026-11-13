@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -11,7 +12,6 @@ import {
 } from '@/components/molecules/form-modal'
 import { facilityFieldState } from '@/lib/facilityField'
 import { isMissing } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { CropDetailModal } from '@/components/crops/CropDetailModal'
@@ -29,7 +29,14 @@ import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Pagination } from '@/components/shared/Pagination'
-import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import type { RangeFilter } from '@/components/shared/SortableTh'
+import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
+import {
+  applyTableControls,
+  col,
+  plainCol,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import { ComboInput } from '@/components/molecules/combo-input'
@@ -56,30 +63,24 @@ import { cn } from '@/lib/utils'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import type { Facility } from '@/features/facilities/types'
-import {
-  STATUS_OPTIONS,
-  TYPE_OPTIONS,
-  hasActiveFilter as viewHasActiveFilter,
-  nextCropCode,
-  viewCrops,
-} from './cropView'
+import { CLOSED_CYCLE_OPTIONS, TYPE_OPTIONS, cycleLabel, nextCropCode, viewCrops } from './cropView'
 import { importCrops } from './cultivosService'
 import { CSV_HEADERS, cropCsvTemplate, cropsToCsv, parseCropsCsv } from './cultivosCsv'
 import { cropImportSpecs } from './importSpecs'
+import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from './cycleModals'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
-  CROP_STATUSES,
-  CROP_STATUS_LABEL,
-  CROP_STATUS_TONE,
+  CLOSE_REASON_LABEL,
   CROP_TYPES,
   CROP_TYPE_EXAMPLES,
   CROP_TYPE_LABEL,
   CROP_TYPE_PREFIX,
   cropDisplayName,
   fmtHa,
+  isCropClosed,
+  lostArea,
   type Crop,
   type CropDraft,
-  type CropStatus,
   type CropType,
 } from './types'
 
@@ -90,13 +91,14 @@ type ModalState =
   | { kind: 'import' }
   | { kind: 'detail'; row: Crop }
   | { kind: 'bulk-delete' }
+  | { kind: 'close'; row: Crop }
+  | { kind: 'reopen'; row: Crop }
+  | { kind: 'loss'; row: Crop }
 
 const ALL_TYPES = 'Todos los tipos'
-const ALL_STATUSES = 'Todos los estados'
+const ALL_STATUSES = 'Todos los motivos'
 const TODAY = todayInBogota()
 const NOTE_MAX = 2000
-const TH_STATIC =
-  'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 
 function fmtDate(iso: string) {
   if (!iso) return '-'
@@ -116,14 +118,10 @@ const toDraft = (c: Crop): CropDraft => ({
   planting_date: c.planting_date,
   planting_cost: c.planting_cost,
   maintenance_cost: c.maintenance_cost,
-  status: c.status,
   location: c.location,
   facility: c.facility,
   note: c.note,
 })
-
-const statusFromLabel = (label: string): CropStatus =>
-  CROP_STATUSES.find((s) => CROP_STATUS_LABEL[s] === label) ?? 'activo'
 
 // ── CropForm ───────────────────────────────────────────────────────────────
 type FormDraft = {
@@ -136,7 +134,6 @@ type FormDraft = {
   planting_date: string
   planting_cost: string
   maintenance_cost: string
-  status: CropStatus
   location: string
   note: string
   facility: string
@@ -168,7 +165,14 @@ function CropForm({
   const [d, setD] = useState<FormDraft>(() =>
     initial
       ? {
-          ...initial,
+          code: initial.code,
+          type: initial.type,
+          name: initial.name,
+          variety: initial.variety,
+          area_hectares: initial.area_hectares,
+          planting_date: initial.planting_date,
+          location: initial.location,
+          note: initial.note,
           planting_cost: initial.planting_cost ?? '',
           maintenance_cost: initial.maintenance_cost ?? '',
           facility: initial.facility ?? '',
@@ -182,7 +186,6 @@ function CropForm({
           planting_date: '',
           planting_cost: '',
           maintenance_cost: '',
-          status: 'activo',
           location: '',
           note: '',
           facility: facilityState.defaultId,
@@ -208,7 +211,6 @@ function CropForm({
     !isMissing(d.location, initialRef.current.location, !!initial) &&
     Number(d.area_hectares) > 0 &&
     d.planting_date &&
-    d.status &&
     !isMissing(d.variety, initialRef.current.variety, !!initial) &&
     // 0 is a valid cost: only an empty field is missing.
     !isMissing(d.planting_cost, initialRef.current.planting_cost, !!initial) &&
@@ -229,7 +231,6 @@ function CropForm({
         planting_date: d.planting_date,
         planting_cost: d.planting_cost.replace(/\.$/, ''),
         maintenance_cost: d.maintenance_cost.replace(/\.$/, ''),
-        status: d.status,
         location: d.location.trim(),
         facility: d.facility || null,
         note: d.note,
@@ -304,7 +305,7 @@ function CropForm({
           id="crop-date"
           value={d.planting_date}
           onChange={(v) => set('planting_date', v)}
-          max={TODAY}
+          max={initial?.closed_at ?? TODAY}
         />
       </FormField>
       <FormField id="crop-area" label="Hectáreas" required>
@@ -335,14 +336,6 @@ function CropForm({
           placeholder="0 si no tuvo costo"
           value={d.maintenance_cost}
           onValueChange={(v) => set('maintenance_cost', v)}
-        />
-      </FormField>
-      <FormField id="crop-status" label="Estado" required>
-        <CustomSelect
-          id="crop-status"
-          value={CROP_STATUS_LABEL[d.status]}
-          options={STATUS_OPTIONS}
-          onChange={(v) => set('status', statusFromLabel(v))}
         />
       </FormField>
       <FormField id="crop-location" label="Ubicación" required>
@@ -382,6 +375,8 @@ function CropCard({
   onEdit,
   onDelete,
   onDetail,
+  onClose,
+  onReopen,
   canWrite,
   canDelete,
 }: {
@@ -390,6 +385,8 @@ function CropCard({
   onEdit: () => void
   onDelete: () => void
   onDetail: () => void
+  onClose: () => void
+  onReopen: () => void
   canWrite?: boolean
   canDelete?: boolean
 }) {
@@ -410,13 +407,13 @@ function CropCard({
         <span className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{cropName(r)}</span>
-            <Badge tone={CROP_STATUS_TONE[r.status]} className="text-2xs">
-              {CROP_STATUS_LABEL[r.status]}
-            </Badge>
+            <CycleBadge crop={r} className="text-2xs" />
           </span>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{r.code}</span>
             <DirtyIndicator isDirty={r._dirty} /> · {fmtHa(Number(r.area_hectares))} ha
+            {r.partial_losses.length > 0 && ` (${fmtHa(lostArea(r))} perdidas)`}
+            {r.closed_at && ` · cerrado ${fmtDate(r.closed_at)}`}
           </span>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{CROP_TYPE_LABEL[r.type]}</span>
@@ -442,6 +439,19 @@ function CropCard({
               onClick={onEdit}
             >
               Editar
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              variant="outline"
+              iconLeft={
+                <Icon name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'} size={14} />
+              }
+              className="flex-1"
+              aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+              onClick={r.close_reason ? onReopen : onClose}
+            >
+              {r.close_reason ? 'Reabrir' : 'Cerrar ciclo'}
             </Button>
           )}
           {canDelete && (
@@ -483,17 +493,18 @@ function CultivosContent() {
     refetch,
     create,
     update,
+    closeCycle,
+    reopenCycle,
+    savePartialLosses,
     remove,
     bulkRemove,
   } = useCultivos()
   const takenCropCodes = useTakenCodes('crops')
   const [query, setQuery] = useState('')
+  // The list is the open cycles unless "Ciclos cerrados" is on, like "Dados de baja".
+  const [showClosed, setShowClosed] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<string | null>(null)
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{ crop: Crop } | null>(null)
@@ -517,16 +528,98 @@ function CultivosContent() {
     [crops],
   )
 
-  const data = useMemo(
-    () => viewCrops(crops, { query, filters: colFilters, sortKey, sortDir }),
-    [crops, query, colFilters, sortKey, sortDir],
+  const closedCount = useMemo(() => crops.filter(isCropClosed).length, [crops])
+  const searched = useMemo(
+    () => viewCrops(crops, { query, filters: {}, sortKey: null, sortDir: 'asc' }),
+    [crops, query],
+  )
+  const listed = useMemo(
+    () => searched.filter((c) => isCropClosed(c) === showClosed),
+    [searched, showClosed],
+  )
+  const columns = useMemo(
+    () => [
+      col<Crop>({ key: 'code', label: 'ID', filter: 'text', value: (c) => c.code }),
+      col<Crop>({ key: 'name', label: 'Nombre', filter: 'text', value: cropDisplayName }),
+      col<Crop>({
+        key: 'type',
+        label: 'Tipo',
+        filter: 'multi',
+        options: TYPE_OPTIONS,
+        value: (c) => CROP_TYPE_LABEL[c.type],
+      }),
+      col<Crop>({ key: 'variety', label: 'Variedad', filter: 'text', value: (c) => c.variety }),
+      col<Crop>({
+        key: 'planting_date',
+        label: 'Siembra',
+        filter: 'daterange',
+        maxDate: TODAY,
+        value: (c) => c.planting_date,
+      }),
+      col<Crop>({
+        key: 'area',
+        label: 'Área',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (c) => Number(c.area_hectares),
+      }),
+      col<Crop>({
+        key: 'status',
+        label: showClosed ? 'Motivo de cierre' : 'Ciclo',
+        filter: 'multi',
+        options: showClosed ? CLOSED_CYCLE_OPTIONS : undefined,
+        value: cycleLabel,
+      }),
+      ...(showClosed
+        ? [
+            col<Crop>({
+              key: 'closed_at',
+              label: 'Cierre',
+              filter: 'daterange',
+              maxDate: TODAY,
+              value: (c) => c.closed_at,
+            }),
+          ]
+        : []),
+      col<Crop>({
+        key: 'location',
+        label: 'Ubicación',
+        filter: 'multi',
+        options: locations,
+        value: (c) => c.location,
+      }),
+      col<Crop>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'multi',
+        value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
+      }),
+      plainCol<Crop>('note', 'Notas'),
+      plainCol<Crop>('acciones', 'Acciones', 'right'),
+    ],
+    [showClosed, locations, facilityNameById],
+  )
+  const table = useTableControls(listed, columns)
+  const {
+    filters: colFilters,
+    setFilter: setColFilter,
+    sortKey,
+    sortDir,
+    onSort,
+    rows: data,
+  } = table
+  // The cards summarise both open and closed cycles under the same search and filters.
+  const summarized = useMemo(
+    () => applyTableControls(searched, columns, colFilters, sortKey, sortDir),
+    [searched, columns, colFilters, sortKey, sortDir],
   )
   const total = data.length
-  const hasActiveFilter = viewHasActiveFilter({ query, filters: colFilters, sortKey, sortDir })
+  const hasActiveFilter = query.trim() !== '' || table.isDirty
 
   useEffect(() => {
     setPage(1)
-  }, [query, colFilters])
+    setSelectedIds(new Set())
+  }, [query, colFilters, showClosed])
 
   // A delete can leave the current page past the end.
   const lastPage = Math.max(1, Math.ceil(total / pageSize))
@@ -543,21 +636,10 @@ function CultivosContent() {
   const rowLock = (r: Crop) => lockOf(r.facility)
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
-  const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
-
   const clearAll = () => {
-    setCols({})
+    setShowClosed(false)
+    table.reset()
     setQuery('')
-    setSortKey(null)
-    setSortDir('asc')
-  }
-
-  const onSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSortKey(key)
-      setSortDir('asc')
-    }
   }
 
   const filterSummary = useMemo(() => {
@@ -572,10 +654,11 @@ function CultivosContent() {
     for (const [col, val] of Object.entries(colFilters)) {
       if (!val || (Array.isArray(val) && !val.length)) continue
       if (col === 'type') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
-      else if (col === 'status') parts.push(`Estado: ${(val as string[]).join(', ')}`)
+      else if (col === 'status') parts.push(`Motivo: ${(val as string[]).join(', ')}`)
       else if (col === 'code') parts.push(`ID: "${val as string}"`)
       else if (col === 'name') parts.push(`Nombre: "${val as string}"`)
       else if (col === 'location') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
+      else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
       else if (col === 'variety') parts.push(`Variedad: "${val as string}"`)
       else if (col === 'area') {
         const rf = val as RangeFilter
@@ -583,19 +666,13 @@ function CultivosContent() {
       } else if (col === 'planting_date') {
         const rf = val as RangeFilter
         if (rf.min || rf.max) parts.push(`Siembra: ${fmtRange(rf)}`)
+      } else if (col === 'closed_at') {
+        const rf = val as RangeFilter
+        if (rf.min || rf.max) parts.push(`Cierre: ${fmtRange(rf)}`)
       }
     }
     return parts
   }, [query, colFilters])
-
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter: setOpenFilt,
-  }
 
   const displayData = data.slice((page - 1) * pageSize, page * pageSize)
 
@@ -714,12 +791,12 @@ function CultivosContent() {
   const pageHeader = (
     <PageHeader
       title="Cultivos"
-      subtitle="Lotes sembrados, área, variedad y estado de cada cultivo."
+      subtitle="Lotes sembrados, área, variedad y ciclo de cada cultivo."
       actions={
         loading ? undefined : (
           <ModuleActions
             onClearFilters={clearAll}
-            hasActiveFilter={hasActiveFilter}
+            hasActiveFilter={hasActiveFilter || showClosed}
             onImport={
               canImport && canImportCsv
                 ? () => guard(() => setModal({ kind: 'import' }))
@@ -752,26 +829,34 @@ function CultivosContent() {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
   }
-  const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') {
-      setSortKey(null)
-      setSortDir('asc')
-    } else onSort(key)
+  // The motivo filter only means something among closed cycles.
+  const switchList = (closed: boolean) => {
+    setShowClosed(closed)
+    setColFilter('status', [])
   }
-  // ID, Nombre, Tipo, Variedad, Siembra, Área, Estado, Ubicación, Sede, Notas.
-  const tableCols = 10 + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)
+  const cycleSort = (key: string) => {
+    if (sortKey === key && sortDir === 'desc') table.clearSort()
+    else onSort(key)
+  }
+  // ID, Nombre, Tipo, Variedad, Siembra, Área, Ciclo, (Cierre), Ubicación, Sede, Notas.
+  const tableCols = 10 + (showClosed ? 1 : 0) + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)
   const emptyState = (
     <EmptyState
       icon={
         <Icon
-          name={crops.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
+          name={listed.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
           size={36}
           className="text-muted-foreground/40"
         />
       }
       className="text-center"
     >
-      {crops.length === 0 && !hasActiveFilter ? (
+      {showClosed && listed.length === 0 && !hasActiveFilter ? (
+        <>
+          <span className="text-base font-semibold text-foreground">Sin ciclos cerrados</span>
+          <span>Cuando un cultivo termine, ciérralo con «Cerrar ciclo» y aparecerá aquí.</span>
+        </>
+      ) : crops.length === 0 && !hasActiveFilter ? (
         <>
           <span className="text-base font-semibold text-foreground">Sin cultivos registrados</span>
           <span>Agrega tu primer cultivo o impórtalos desde una plantilla.</span>
@@ -791,13 +876,13 @@ function CultivosContent() {
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+      <FilterBackdrop controls={table} />
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       {pageHeader}
 
       {/* ── Summary cards ───────────────────────────────────────────────── */}
-      <CropsSummaryCards crops={data} loading={loading} />
+      <CropsSummaryCards crops={summarized} loading={loading} />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
@@ -823,24 +908,37 @@ function CultivosContent() {
 
           <div className="hidden lg:flex flex-wrap gap-1.5">
             <Chip
-              active={activeStatus.length === 0}
-              count={crops.length}
+              active={!showClosed}
+              count={crops.length - closedCount}
               className="shrink-0 max-md:h-9"
-              onClick={() => setColFilter('status', [])}
+              onClick={() => switchList(false)}
             >
-              Todos
+              En curso
             </Chip>
-            {CROP_STATUSES.map((s) => (
-              <Chip
-                key={s}
-                active={activeStatus.includes(CROP_STATUS_LABEL[s])}
-                count={crops.filter((c) => c.status === s).length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('status', CROP_STATUS_LABEL[s])}
-              >
-                {CROP_STATUS_LABEL[s]}
-              </Chip>
-            ))}
+            <Chip
+              active={showClosed && activeStatus.length === 0}
+              count={closedCount}
+              className="shrink-0 max-md:h-9"
+              onClick={() => switchList(true)}
+            >
+              Ciclos cerrados
+            </Chip>
+            {showClosed &&
+              CLOSED_CYCLE_OPTIONS.map((label) => (
+                <Chip
+                  key={label}
+                  active={activeStatus.includes(label)}
+                  count={
+                    crops.filter(
+                      (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
+                    ).length
+                  }
+                  className="shrink-0 max-md:h-9"
+                  onClick={() => toggleFilter('status', label)}
+                >
+                  {label}
+                </Chip>
+              ))}
           </div>
         </div>
 
@@ -855,15 +953,29 @@ function CultivosContent() {
               options: TYPE_OPTIONS,
               onChange: (v) => setColFilter('type', v ? [v] : []),
             },
-            {
-              id: 'cultivos-filtro-estado',
-              label: 'Estado',
-              value: activeStatus[0] ?? ALL_STATUSES,
-              allLabel: ALL_STATUSES,
-              options: CROP_STATUSES.map((st) => CROP_STATUS_LABEL[st]),
-              onChange: (v) => setColFilter('status', v ? [v] : []),
-            },
+            ...(showClosed
+              ? [
+                  {
+                    id: 'cultivos-filtro-motivo',
+                    label: 'Motivo de cierre',
+                    value: activeStatus[0] ?? ALL_STATUSES,
+                    allLabel: ALL_STATUSES,
+                    options: CLOSED_CYCLE_OPTIONS,
+                    onChange: (v: string | null) => setColFilter('status', v ? [v] : []),
+                  },
+                ]
+              : []),
           ]}
+          toggles={
+            <Chip
+              active={showClosed}
+              count={closedCount}
+              className="max-md:h-9"
+              onClick={() => switchList(!showClosed)}
+            >
+              Ciclos cerrados
+            </Chip>
+          }
           sorts={[
             { key: 'code', label: 'ID', asc: 'A → Z', desc: 'Z → A' },
             { key: 'area', label: 'Área', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
@@ -896,6 +1008,8 @@ function CultivosContent() {
                   onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
                   onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
                   onDetail={() => setModal({ kind: 'detail', row: r })}
+                  onClose={() => guard(() => setModal({ kind: 'close', row: r }))}
+                  onReopen={() => guard(() => setModal({ kind: 'reopen', row: r }))}
                   canWrite={canWrite}
                   canDelete={canDelete}
                 />
@@ -921,73 +1035,11 @@ function CultivosContent() {
                     />
                   </th>
                 )}
-                <ThSortable
-                  col="code"
-                  label="ID"
-                  {...thProps}
-                  filterKind="text"
-                  filterValue={colFilters['code'] ?? null}
+                <ColumnHeads
+                  columns={columns}
+                  controls={table}
+                  skip={hasActions ? [] : ['acciones']}
                 />
-                <ThSortable
-                  col="name"
-                  label="Nombre"
-                  {...thProps}
-                  filterKind="text"
-                  filterValue={colFilters['name'] ?? null}
-                />
-                <ThSortable
-                  col="type"
-                  label="Tipo"
-                  {...thProps}
-                  filterKind="multi"
-                  filterOpts={TYPE_OPTIONS}
-                  filterValue={colFilters['type'] ?? null}
-                />
-                <ThSortable
-                  col="variety"
-                  label="Variedad"
-                  {...thProps}
-                  filterKind="text"
-                  filterValue={colFilters['variety'] ?? null}
-                />
-                <ThSortable
-                  col="planting_date"
-                  label="Siembra"
-                  {...thProps}
-                  filterKind="daterange"
-                  maxDate={TODAY}
-                  filterValue={colFilters['planting_date'] ?? null}
-                />
-                <ThSortable
-                  col="area"
-                  label="Área"
-                  {...thProps}
-                  filterKind="range"
-                  rangeDecimals={2}
-                  filterValue={colFilters['area'] ?? null}
-                  numeric
-                />
-                <ThSortable
-                  col="status"
-                  label="Estado"
-                  {...thProps}
-                  filterKind="multi"
-                  filterOpts={STATUS_OPTIONS}
-                  filterValue={colFilters['status'] ?? null}
-                />
-                <ThSortable
-                  col="location"
-                  label="Ubicación"
-                  {...thProps}
-                  filterKind="multi"
-                  filterOpts={locations}
-                  filterValue={colFilters['location'] ?? null}
-                />
-                <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
-                <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
-                {hasActions && (
-                  <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>Acciones</th>
-                )}
               </tr>
             </thead>
             <tbody>
@@ -1040,10 +1092,20 @@ function CultivosContent() {
                   </td>
                   <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
                     {fmtHa(Number(r.area_hectares))} ha
+                    {r.partial_losses.length > 0 && (
+                      <span className="block text-2xs font-normal text-destructive-700">
+                        {fmtHa(lostArea(r))} ha perdidas
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
+                    <CycleBadge crop={r} />
                   </td>
+                  {showClosed && (
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                      {fmtDate(r.closed_at ?? '')}
+                    </td>
+                  )}
                   <td className="px-4 py-3 text-muted-foreground">{r.location || '-'}</td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {facilityName(r.facility) ?? '-'}
@@ -1066,6 +1128,35 @@ function CultivosContent() {
                           onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                         >
                           <Icon name="pencil" size={16} />
+                        </IconButton>
+                      )}
+                      {canWrite && !r.close_reason && (
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Registrar pérdida parcial de ${r.code}`}
+                          title="Registrar pérdida parcial"
+                          onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
+                        >
+                          <Icon name="cloud-hail" size={16} />
+                        </IconButton>
+                      )}
+                      {canWrite && (
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+                          title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
+                          onClick={() =>
+                            guard(() =>
+                              setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
+                            )
+                          }
+                        >
+                          <Icon
+                            name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
+                            size={16}
+                          />
                         </IconButton>
                       )}
                       {canDelete && (
@@ -1111,7 +1202,7 @@ function CultivosContent() {
           {modal.kind === 'import' && (
             <CsvImportModal
               title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: todas excepto Estado, Sede y Notas. Opcional: Estado (vacío = Activo), Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará la sede activa, pero si tienes más de una sede debes llenarlo) y Notas."
+              subtitle="Columnas requeridas: todas excepto Sede y Notas. Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará la sede activa, pero si tienes más de una sede debes llenarlo) y Notas. Los cultivos importados empiezan en curso."
               headers={CSV_HEADERS}
               specs={cropImportSpecs(facilities.map((f) => f.name))}
               template={cropCsvTemplate(facilities.map((f) => f.name))}
@@ -1175,61 +1266,94 @@ function CultivosContent() {
           )}
 
           {modal.kind === 'delete' && (
-            <ModalShell
-              icon="trash-2"
-              tone="danger"
-              size="sm"
+            <DeleteConfirmCard
               title="Eliminar cultivo"
-              subtitle="Esta acción no se puede deshacer."
-              onClose={() => setModal(null)}
-              footer={
+              question={
                 <>
-                  <CancelButton onClick={() => setModal(null)} />
-                  <DeleteButton
-                    onClick={async () => {
-                      try {
-                        await remove(modal.row.id)
-                        setModal(null)
-                        showToast(`${modal.row.code} eliminado`)
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : String(e), 'error')
-                      }
-                    }}
-                  />
+                  ¿Seguro que quieres eliminar <strong>{cropName(modal.row)}</strong> (
+                  {modal.row.code}) del registro?
                 </>
               }
-            >
-              <p className="m-0 text-md text-foreground">
-                ¿Seguro que quieres eliminar <strong>{cropName(modal.row)}</strong> (
-                {modal.row.code}) del registro?
-              </p>
-            </ModalShell>
+              guidance="Úsalo solo si lo cargaste por error: también quita sus costos de siembra y mantenimiento del estado de resultados, y sus lotes de producción dejan de contar en su rentabilidad. Si el cultivo terminó, usa «Cerrar ciclo»."
+              onCancel={() => setModal(null)}
+              onConfirm={async () => {
+                try {
+                  await remove(modal.row.id)
+                  setModal(null)
+                  showToast(`${modal.row.code} eliminado`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'close' && (
+            <CloseCycleModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async (closure) => {
+                try {
+                  await closeCycle(modal.row.id, closure)
+                  setModal(null)
+                  showToast(
+                    `Ciclo de ${modal.row.code} cerrado: ${CLOSE_REASON_LABEL[closure.reason]}`,
+                  )
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'reopen' && (
+            <ReopenCycleModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async () => {
+                try {
+                  await reopenCycle(modal.row.id)
+                  setModal(null)
+                  showToast(`${modal.row.code} vuelve a estar en curso`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'loss' && (
+            <PartialLossModal
+              crop={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async (loss) => {
+                try {
+                  await savePartialLosses(modal.row.id, [...modal.row.partial_losses, loss])
+                  setModal(null)
+                  showToast(
+                    `Pérdida de ${fmtHa(Number(loss.area_hectares))} ha registrada en ${modal.row.code}`,
+                  )
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
           )}
 
           {modal.kind === 'bulk-delete' && (
-            <ModalShell
-              icon="trash-2"
-              tone="danger"
-              size="sm"
+            <DeleteConfirmCard
               title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'cultivo' : 'cultivos'}`}
-              subtitle="Esta acción no se puede deshacer."
-              onClose={() => setModal(null)}
-              footer={
+              question={
                 <>
-                  <CancelButton onClick={() => setModal(null)} />
-                  <DeleteButton
-                    disabled={bulkDeleting}
-                    onClick={confirmBulkDelete}
-                    loading={bulkDeleting}
-                  />
+                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                  {selectedIds.size === 1 ? 'cultivo' : 'cultivos'} del registro?
                 </>
               }
-            >
-              <p className="m-0 text-md text-foreground">
-                ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                {selectedIds.size === 1 ? 'cultivo' : 'cultivos'} del registro?
-              </p>
-            </ModalShell>
+              guidance="Úsalo solo si los cargaste por error: también quita sus costos del estado de resultados. Si un cultivo terminó, usa «Cerrar ciclo»."
+              busy={bulkDeleting}
+              onCancel={() => setModal(null)}
+              onConfirm={confirmBulkDelete}
+            />
           )}
         </ModalOverlay>
       )}
@@ -1241,6 +1365,15 @@ function CultivosContent() {
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => guard(() => setModal({ kind: 'edit', row })) : undefined}
           onDelete={canDelete ? (row) => guard(() => setModal({ kind: 'delete', row })) : undefined}
+          onCloseCycle={
+            canWrite ? (row) => guard(() => setModal({ kind: 'close', row })) : undefined
+          }
+          onReopenCycle={
+            canWrite ? (row) => guard(() => setModal({ kind: 'reopen', row })) : undefined
+          }
+          onPartialLoss={
+            canWrite ? (row) => guard(() => setModal({ kind: 'loss', row })) : undefined
+          }
         />
       )}
 
