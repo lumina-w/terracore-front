@@ -425,16 +425,26 @@ describe('FacilityAccessModal', () => {
     expect(within(dialog()).getByText('Guardar cambios').closest('button')).toBeDisabled()
   })
 
-  it('filters by access and grants to every visible user at once', async () => {
+  it('filters by access and grants to every visible user from dropdowns', async () => {
     renderFacilities()
     await userEvent.click(screen.getByText('Accesos por sede'))
-    await userEvent.click(within(dialog()).getByRole('tab', { name: 'Sin acceso' }))
+    expect(within(dialog()).queryByRole('tab')).toBeNull()
+    await userEvent.click(within(dialog()).getByLabelText('Mostrar'))
+    await userEvent.click(screen.getByRole('button', { name: 'Sin acceso' }))
     expect(within(dialog()).queryByText('Ana Ruiz')).toBeNull()
-    await userEvent.click(within(dialog()).getByRole('tab', { name: 'Todos' }))
-    await userEvent.click(within(dialog()).getByText('Dar acceso a 2'))
+    await userEvent.click(within(dialog()).getByLabelText('Mostrar'))
+    await userEvent.click(screen.getByRole('button', { name: 'Todos' }))
+    await userEvent.click(within(dialog()).getByLabelText('Acciones de acceso'))
+    await userEvent.click(screen.getByRole('button', { name: 'Dar acceso a 2 usuarios' }))
     await userEvent.click(within(dialog()).getByText('Guardar cambios'))
     expect(grant).toHaveBeenCalledTimes(1)
     expect(grant).toHaveBeenCalledWith('u-2', 'f-1')
+  })
+
+  it('opens softly: the dialog carries the opening animation class', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    expect(dialog()).toHaveClass('tc-modal-soft')
   })
 
   it('opens from /sedes?accesos=1, where the old /sedes/permisos link lands', () => {

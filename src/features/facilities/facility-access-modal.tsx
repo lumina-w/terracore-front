@@ -3,13 +3,11 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { Notice } from '@/components/molecules/notice'
 import { SearchField } from '@/components/molecules/search-field'
-import { Segment, Segmented } from '@/components/molecules/segmented'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
-import { TextAction } from '@/components/ui/text-action'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
@@ -24,7 +22,18 @@ const TYPE_ICON: Record<FacilityType, string> = {
   other: 'shapes',
 }
 
-type Filter = 'all' | 'with' | 'without'
+const FILTERS = ['all', 'with', 'without'] as const
+type Filter = (typeof FILTERS)[number]
+const FILTER_LABEL: Record<Filter, string> = {
+  all: 'Todos',
+  with: 'Con acceso',
+  without: 'Sin acceso',
+}
+const FILTER_ICON: Record<string, string> = {
+  Todos: 'users',
+  'Con acceso': 'user-check',
+  'Sin acceso': 'user-x',
+}
 
 const keyOf = (facilityId: string, userId: string) => `${facilityId}:${userId}`
 
@@ -120,6 +129,8 @@ export function FacilityAccessModal({
     if (filter === 'all') return true
     return hasAccess(facilityId, u._uuid) === (filter === 'with')
   })
+  const grantAllLabel = `Dar acceso a ${visible.length === 1 ? '1 usuario' : `${visible.length} usuarios`}`
+  const revokeAllLabel = `Quitar acceso a ${visible.length === 1 ? '1 usuario' : `${visible.length} usuarios`}`
   const withAccess = members.filter((u) => hasAccess(facilityId, u._uuid)).length
   const pendingFacilities = new Set([...changes.keys()].map((k) => k.split(':')[0])).size
 
@@ -153,6 +164,7 @@ export function FacilityAccessModal({
       title="Accesos por sede"
       subtitle="Elige quién entra a cada sede. El rol se edita desde Usuarios."
       onClose={onClose}
+      className="tc-modal-soft"
       footer={
         <>
           <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
@@ -182,7 +194,7 @@ export function FacilityAccessModal({
           <p className="m-0">Necesitas al menos una sede registrada para asignar accesos.</p>
         </EmptyState>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="access-facility" className="text-sm font-medium text-foreground">
               Sede
@@ -240,51 +252,37 @@ export function FacilityAccessModal({
             </p>
           ) : (
             <>
-              <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
-                <SearchField
-                  className="w-full max-md:h-12 max-md:rounded-xl md:flex-1"
-                  placeholder="Buscar usuario…"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+              <SearchField
+                className="w-full max-md:h-12 max-md:rounded-xl"
+                placeholder="Buscar usuario…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
+                <CustomSelect
+                  ariaLabel="Mostrar"
+                  value={FILTER_LABEL[filter]}
+                  options={FILTERS.map((f) => FILTER_LABEL[f])}
+                  icons={FILTER_ICON}
+                  onChange={(label) =>
+                    setFilter(FILTERS.find((f) => FILTER_LABEL[f] === label) ?? 'all')
+                  }
                 />
-                <Segmented
-                  value={filter}
-                  onValueChange={(v) => setFilter(v as Filter)}
-                  ariaLabel="Filtrar por acceso"
-                  className="max-md:w-full"
-                >
-                  <Segment value="all">Todos</Segment>
-                  <Segment value="with">Con acceso</Segment>
-                  <Segment value="without">Sin acceso</Segment>
-                </Segmented>
+                <CustomSelect
+                  ariaLabel="Acciones de acceso"
+                  value=""
+                  placeholder="Acciones"
+                  disabled={visible.length === 0}
+                  options={[grantAllLabel, revokeAllLabel]}
+                  icons={{ [grantAllLabel]: 'user-plus', [revokeAllLabel]: 'user-minus' }}
+                  onChange={(label) =>
+                    setAccess(
+                      visible.map((u) => u._uuid),
+                      label === grantAllLabel,
+                    )
+                  }
+                />
               </div>
-
-              {visible.length > 1 && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  <TextAction
-                    icon={<Icon name="user-plus" size={14} />}
-                    onClick={() =>
-                      setAccess(
-                        visible.map((u) => u._uuid),
-                        true,
-                      )
-                    }
-                  >
-                    Dar acceso a {visible.length}
-                  </TextAction>
-                  <TextAction
-                    icon={<Icon name="user-minus" size={14} />}
-                    onClick={() =>
-                      setAccess(
-                        visible.map((u) => u._uuid),
-                        false,
-                      )
-                    }
-                  >
-                    Quitar a {visible.length}
-                  </TextAction>
-                </div>
-              )}
 
               {visible.length === 0 ? (
                 <EmptyState icon={<Icon name="search" size={22} />}>
@@ -292,12 +290,15 @@ export function FacilityAccessModal({
                   <p className="m-0">No hay usuarios que coincidan.</p>
                 </EmptyState>
               ) : (
-                <ul className="m-0 flex list-none flex-col divide-y divide-muted rounded-xl border border-border bg-white p-0">
+                <ul className="m-0 flex min-w-0 list-none flex-col divide-y divide-muted rounded-xl border border-border bg-white p-0">
                   {visible.map((u) => {
                     const on = hasAccess(facilityId, u._uuid)
                     const pending = changes.has(keyOf(facilityId, u._uuid))
                     return (
-                      <li key={u._uuid} className="flex min-h-14 items-center gap-3 px-3.5 py-2.5">
+                      <li
+                        key={u._uuid}
+                        className="flex min-h-14 min-w-0 items-center gap-3 px-3.5 py-2.5"
+                      >
                         <UserPhoto
                           src={u.avatar}
                           name={u.nombre}
@@ -305,8 +306,8 @@ export function FacilityAccessModal({
                           tone={on ? 'brand' : 'light'}
                         />
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-foreground">
-                            {u.nombre}
+                          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+                            <span className="truncate">{u.nombre}</span>
                             {pending && (
                               <span
                                 className="size-1.5 shrink-0 rounded-pill bg-accent"
