@@ -472,8 +472,7 @@ renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
 - **Phone** travels as `+<dial> <national number>` (`+57 3001234567`), the backend format.
   `PhoneInput` (`components/ui/phone-input.tsx`) is the one field to use everywhere there is a
   phone (signup, Google onboarding, `ProfileModal`, invite/edit user): a country dropdown with
-  search and bundled SVG flags (`country-flag-icons`, never emoji: Windows does not draw them
-  and the app is offline) plus the national number. Only Latin America is offered (Colombia
+  search, text only (country name and dial code, no flags), plus the national number. Only Latin America is offered (Colombia
   first); countries and length ranges live in `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
   code existed is shown as a Colombian number and is not rewritten (nor revalidated) until the
   user edits it.

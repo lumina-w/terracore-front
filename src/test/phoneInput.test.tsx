@@ -40,14 +40,17 @@ describe('PhoneInput', () => {
     expect(screen.getByRole('button', { name: /México \+52/ })).toBeInTheDocument()
   })
 
-  it('shows an SVG flag, not an emoji, in the trigger and the list', async () => {
+  it('shows the country as text only, with no flag', async () => {
     render(<Harness />)
     const trigger = screen.getByRole('button', { name: /Código de país/ })
-    expect(trigger.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(trigger).toHaveTextContent('+57')
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1)
     await userEvent.click(trigger)
-    const first = screen.getAllByRole('option')[0]
-    expect(first.querySelector('svg')).not.toBeNull()
-    expect(first.textContent).not.toMatch(/\p{Regional_Indicator}/u)
+    // The first option is the chosen country, whose only icon is the check mark.
+    const other = screen.getAllByRole('option')[1]
+    expect(other).toHaveTextContent('+')
+    expect(other.querySelector('svg')).toBeNull()
+    expect(other.textContent).not.toMatch(/\p{Regional_Indicator}/u)
   })
 
   it('keeps the chosen country while the number is still empty', async () => {

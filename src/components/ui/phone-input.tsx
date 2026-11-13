@@ -2,7 +2,6 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { Flag } from '@/components/ui/flag'
 import { countryByDial, searchCountries } from '@/lib/countries'
 import type { Country } from '@/lib/countries'
 import { joinPhone, splitPhone } from '@/lib/phone'
@@ -151,7 +150,6 @@ export function PhoneInput({
           className,
         )}
       >
-        <Flag iso={country.iso} />
         <span className="tabular-nums">+{country.dial}</span>
         <ChevronDown size={14} className="text-muted-foreground" aria-hidden />
       </button>
@@ -242,7 +240,6 @@ export function PhoneInput({
                       opt.iso === country.iso ? 'font-semibold text-primary' : 'text-foreground',
                     )}
                   >
-                    <Flag iso={opt.iso} />
                     <span className="min-w-0 flex-1 truncate">{opt.name}</span>
                     <span className="tabular-nums text-muted-foreground">+{opt.dial}</span>
                     {opt.iso === country.iso && (
