@@ -3,6 +3,8 @@ import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
+import { FacilityField, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import { facilityFieldState } from '@/lib/facilityField'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { ANIMAL_CSV_COLS, animalImportSpecs, normalizeAnimalHeader } from './importSpecs'
 import { isMissing } from '@/lib/requiredFields'
@@ -1082,12 +1084,7 @@ function AnimalForm({
   facilities = [],
   onExitToggle,
 }: AnimalFormProps) {
-  // A tenant with exactly one active facility (Semilla): a new animal is born
-  // there and the field cannot be changed. A record that already had none keeps
-  // the "Sin sede" rule.
-  const activeFacilities = facilities.filter((f) => f.is_active !== false)
-  const onlyFacility = activeFacilities.length === 1 ? activeFacilities[0] : null
-  const facilityLocked = !!onlyFacility && (!initial || initial.facility === onlyFacility.id)
+  const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<AnimalDraft>(() =>
     initial
       ? {
@@ -1110,7 +1107,7 @@ function AnimalForm({
           purchase_price: '',
           acquired_at: '',
           note: '',
-          facility: onlyFacility?.id ?? '',
+          facility: facilityState.defaultId,
         },
   )
   const initialRef = useRef(d)
@@ -1146,32 +1143,12 @@ function AnimalForm({
         : null
   const valid = requiredFilled && !acquiredError && (initial ? isDirty : true)
 
-  const field = (id: string, lbl: string, children: React.ReactNode, required = false) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} required={required} className="mb-0 max-md:text-sm">
-        {lbl}
-      </Label>
-      {children}
-    </div>
-  )
-
-  const NO_FACILITY = 'Sin sede'
-  const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
-  const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  // A record that has a facility cannot go back to none (the server refuses it);
-  // "Sin sede" stays only for a record from before the facility was mandatory.
-  const facilityOptions = [
-    ...(initial?.facility ? [] : [NO_FACILITY]),
-    ...facilities.map((f) => f.name),
-  ]
-
   return (
-    <ModalShell
+    <FormModal
       icon={initial ? 'pencil' : 'beef'}
       title={title}
       subtitle={sub}
       onClose={onCancel}
-      fullScreen
       footer={
         <>
           <CancelButton onClick={onCancel} />
@@ -1204,201 +1181,143 @@ function AnimalForm({
         </>
       }
     >
-      <FormGrid>
-        {field(
-          'animal-id',
-          'ID',
+      <FormField id="animal-id" label="ID" required>
+        <Input
+          id="animal-id"
+          className={cn('font-mono', INPUT_MOBILE)}
+          iconLeft={<Icon name="hash" size={16} />}
+          value={d.id}
+          readOnly
+        />
+      </FormField>
+      <FormField id="animal-nombre" label="Nombre" required>
+        <Input
+          id="animal-nombre"
+          className={INPUT_MOBILE}
+          placeholder="Ej. Gordo"
+          value={d.nombre}
+          onChange={(e) => set('nombre', e.target.value)}
+        />
+      </FormField>
+      <FormField id="animal-tipo" label="Tipo" required>
+        {/* The type sets the ID prefix, so an existing animal keeps its own:
+            on edit the dropdown shows it locked. */}
+        <CustomSelect
+          id="animal-tipo"
+          value={d.tipo}
+          options={TIPOS}
+          onChange={setTipo}
+          disabled={!!initial}
+          placeholder="Seleccionar tipo…"
+        />
+      </FormField>
+      <FormField id="animal-raza" label="Raza" required>
+        {(RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
+          // "Otro" has no list to pick from: the breed (or cross) is typed.
           <Input
-            id="animal-id"
-            className={cn('font-mono', INPUT_MOBILE)}
-            iconLeft={<Icon name="hash" size={16} />}
-            value={d.id}
-            readOnly
-          />,
-          true,
-        )}
-        {field(
-          'animal-nombre',
-          'Nombre',
-          <Input
-            id="animal-nombre"
+            id="animal-raza"
             className={INPUT_MOBILE}
-            placeholder="Ej. Gordo"
-            value={d.nombre}
-            onChange={(e) => set('nombre', e.target.value)}
-          />,
-          true,
-        )}
-        {field(
-          'animal-tipo',
-          'Tipo',
-          // The type sets the ID prefix, so an existing animal keeps its own:
-          // on edit the dropdown shows it locked.
-          <CustomSelect
-            id="animal-tipo"
-            value={d.tipo}
-            options={TIPOS}
-            onChange={setTipo}
-            disabled={!!initial}
-            placeholder="Seleccionar tipo…"
-          />,
-          true,
-        )}
-        {field(
-          'animal-raza',
-          'Raza',
-          (RAZAS_BY_TIPO[d.tipo] ?? []).length === 0 ? (
-            // "Otro" has no list to pick from: the breed (or cross) is typed.
-            <Input
-              id="animal-raza"
-              className={INPUT_MOBILE}
-              placeholder="Ej. Cruce criollo"
-              maxLength={100}
-              value={d.raza}
-              onChange={(e) => set('raza', e.target.value)}
-            />
-          ) : (
-            <CustomSelect
-              id="animal-raza"
-              value={d.raza}
-              options={RAZAS_BY_TIPO[d.tipo] ?? []}
-              onChange={(v) => set('raza', v)}
-              placeholder="Seleccionar raza…"
-            />
-          ),
-          true,
-        )}
-        {field(
-          'animal-peso',
-          'Peso',
-          <NumberInput
-            id="animal-peso"
-            className={INPUT_MOBILE}
-            placeholder="120"
-            suffix="kg"
-            value={d.peso}
-            onValueChange={(v) => set('peso', v)}
-          />,
-          true,
-        )}
-        {field(
-          'animal-nacimiento',
-          'Fecha de nacimiento',
-          <DatePickerInput
-            id="animal-nacimiento"
-            value={d.nacimiento}
-            onChange={(v) => set('nacimiento', v)}
-            max={TODAY}
-          />,
-          true,
-        )}
-        {field(
-          'animal-salud',
-          'Salud',
-          <>
-            <CustomSelect
-              id="animal-salud"
-              value={d.salud}
-              options={SALUDES_VIVO}
-              onChange={(v) => set('salud', v)}
-            />
-            {d.salud === 'Fallecido' && (
-              // A record from before the rule: it stays until someone gives it de baja.
-              <span className="text-xs text-muted-foreground">
-                Figura como fallecido. Si murió, usa Dar de baja → Muerte.
-              </span>
-            )}
-          </>,
-          true,
-        )}
-        {field(
-          'animal-ubicacion',
-          'Ubicación',
-          <ComboInput
-            id="animal-ubicacion"
-            value={d.ubicacion}
-            options={ubicaciones}
-            onChange={(v) => set('ubicacion', v)}
-            placeholder="Seleccionar o escribir ubicación…"
-          />,
-          true,
-        )}
-        {field(
-          'animal-precio',
-          'Precio de adquisición (COP)',
-          <NumberInput
-            id="animal-precio"
-            className={INPUT_MOBILE}
-            prefix="$"
-            placeholder="Ej. 2.500.000"
-            value={d.purchase_price}
-            onValueChange={(v) => set('purchase_price', v)}
-          />,
-          true,
-        )}
-        {field(
-          'animal-adquisicion',
-          'Fecha de adquisición',
-          <>
-            <DatePickerInput
-              id="animal-adquisicion"
-              value={d.acquired_at}
-              onChange={(v) => set('acquired_at', v)}
-              max={TODAY}
-              min={d.nacimiento || undefined}
-            />
-            {acquiredError && <span className="text-xs text-destructive">{acquiredError}</span>}
-          </>,
-          true,
-        )}
-        {facilityLocked &&
-          field(
-            'animal-sede',
-            'Sede',
-            <Input id="animal-sede" value={onlyFacility.name} disabled readOnly />,
-          )}
-        {!facilityLocked &&
-          initial &&
-          facilities.length > 0 &&
-          field(
-            'animal-sede',
-            'Sede',
-            <CustomSelect
-              id="animal-sede"
-              value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-              options={facilityOptions}
-              onChange={(v) =>
-                set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-              }
-            />,
-          )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="animal-nota" optional className="mb-0 max-md:text-sm">
-            Notas
-          </Label>
-          <textarea
-            id="animal-nota"
-            className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
-            rows={1}
-            maxLength={500}
-            placeholder="Observaciones sobre este animal…"
-            value={d.note}
-            onChange={(e) => set('note', e.target.value)}
+            placeholder="Ej. Cruce criollo"
+            maxLength={100}
+            value={d.raza}
+            onChange={(e) => set('raza', e.target.value)}
           />
-          <span className="text-xs text-muted-foreground text-right">{d.note.length}/500</span>
-        </div>
-      </FormGrid>
-      <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
-          obligatorios.
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Icon name="cloud" size={14} />
-          Se guarda aunque no tengas conexión.
-        </span>
-      </div>
-    </ModalShell>
+        ) : (
+          <CustomSelect
+            id="animal-raza"
+            value={d.raza}
+            options={RAZAS_BY_TIPO[d.tipo] ?? []}
+            onChange={(v) => set('raza', v)}
+            placeholder="Seleccionar raza…"
+          />
+        )}
+      </FormField>
+      <FormField id="animal-peso" label="Peso" required>
+        <NumberInput
+          id="animal-peso"
+          className={INPUT_MOBILE}
+          placeholder="120"
+          suffix="kg"
+          value={d.peso}
+          onValueChange={(v) => set('peso', v)}
+        />
+      </FormField>
+      <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
+        <DatePickerInput
+          id="animal-nacimiento"
+          value={d.nacimiento}
+          onChange={(v) => set('nacimiento', v)}
+          max={TODAY}
+        />
+      </FormField>
+      <FormField
+        id="animal-salud"
+        label="Salud"
+        required
+        // A record from before the rule: it stays until someone gives it de baja.
+        hint={
+          d.salud === 'Fallecido'
+            ? 'Figura como fallecido. Si murió, usa Dar de baja → Muerte.'
+            : undefined
+        }
+      >
+        <CustomSelect
+          id="animal-salud"
+          value={d.salud}
+          options={SALUDES_VIVO}
+          onChange={(v) => set('salud', v)}
+        />
+      </FormField>
+      <FormField id="animal-ubicacion" label="Ubicación" required>
+        <ComboInput
+          id="animal-ubicacion"
+          value={d.ubicacion}
+          options={ubicaciones}
+          onChange={(v) => set('ubicacion', v)}
+          placeholder="Seleccionar o escribir ubicación…"
+        />
+      </FormField>
+      <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
+        <NumberInput
+          id="animal-precio"
+          className={INPUT_MOBILE}
+          prefix="$"
+          placeholder="Ej. 2.500.000"
+          value={d.purchase_price}
+          onValueChange={(v) => set('purchase_price', v)}
+        />
+      </FormField>
+      <FormField
+        id="animal-adquisicion"
+        label="Fecha de adquisición"
+        required
+        error={acquiredError}
+      >
+        <DatePickerInput
+          id="animal-adquisicion"
+          value={d.acquired_at}
+          onChange={(v) => set('acquired_at', v)}
+          max={TODAY}
+          min={d.nacimiento || undefined}
+        />
+      </FormField>
+      {facilityState.shown && (
+        <FacilityField
+          id="animal-sede"
+          facilities={facilities}
+          state={facilityState}
+          hadFacility={!!initial?.facility}
+          value={d.facility}
+          onChange={(v) => set('facility', v)}
+        />
+      )}
+      <NotesField
+        id="animal-nota"
+        placeholder="Observaciones sobre este animal…"
+        value={d.note}
+        onChange={(v) => set('note', v)}
+      />
+    </FormModal>
   )
 }
 

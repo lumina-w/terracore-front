@@ -305,12 +305,15 @@ describe('Cultivos new crop form', () => {
     const code = screen.getByLabelText(/^ID/, { selector: 'input' })
     expect(code).toHaveValue('PLA-002')
     expect(code).toHaveAttribute('readonly')
-    // Changing the type regenerates the code from its prefix.
-    const form = within(
-      screen.getByRole('heading', { name: 'Nuevo cultivo' }).closest('.bg-card') as HTMLElement,
-    )
-    await user.click(form.getByRole('button', { name: 'Cacao' }))
+    // Changing the type (a dropdown, like Animales) regenerates the code from its prefix.
+    await user.click(document.getElementById('crop-type')!)
+    const typeMenu = within(document.querySelector('[data-cs-drop]') as HTMLElement)
+    await user.click(typeMenu.getByRole('button', { name: 'Cacao' }))
     expect(code).toHaveValue('CAC-002')
+
+    const sede = screen.getByLabelText(/^Sede/, { selector: 'input' })
+    expect(sede).toHaveValue('Finca Norte')
+    expect(sede).toBeDisabled()
 
     const save = screen.getByRole('button', { name: 'Guardar cambios' })
     expect(save).toBeDisabled()
@@ -340,7 +343,8 @@ describe('Cultivos new crop form', () => {
         planting_cost: '0',
         maintenance_cost: '1500',
         status: 'activo',
-        facility: null,
+        // The one active facility, shown locked like in Animales.
+        facility: 'f-1',
         note: '',
       }),
     )

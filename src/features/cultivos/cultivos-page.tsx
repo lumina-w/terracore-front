@@ -2,7 +2,14 @@ import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
-import { FormGrid } from '@/components/molecules/form-grid'
+import {
+  FacilityField,
+  FormField,
+  FormModal,
+  NotesField,
+  TEXTAREA_CLS,
+} from '@/components/molecules/form-modal'
+import { facilityFieldState } from '@/lib/facilityField'
 import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -32,7 +39,6 @@ import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
@@ -86,9 +92,6 @@ const TODAY = todayInBogota()
 const NOTE_MAX = 2000
 const TH_STATIC =
   'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
-
-const TEXTAREA_CLS =
-  'w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base'
 
 function fmtDate(iso: string) {
   if (!iso) return '-'
@@ -150,6 +153,7 @@ function CropForm({
   onCancel,
   onSave,
 }: CropFormProps) {
+  const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<FormDraft>(() =>
     initial
       ? {
@@ -168,7 +172,7 @@ function CropForm({
           maintenance_cost: '',
           status: 'activo',
           note: '',
-          facility: '',
+          facility: facilityState.defaultId,
         },
   )
   const initialRef = useRef(d)
@@ -197,25 +201,6 @@ function CropForm({
   )
   const valid = requiredFilled && (initial ? isDirty : true)
 
-  const field = (id: string, lbl: string, children: React.ReactNode, required = false) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} required={required} className="mb-0 max-md:text-sm">
-        {lbl}
-      </Label>
-      {children}
-    </div>
-  )
-
-  const NO_FACILITY = 'Sin sede'
-  const facilityIdToName = new Map(facilities.map((f) => [f.id, f.name]))
-  const facilityNameToId = new Map(facilities.map((f) => [f.name, f.id]))
-  // A record that has a facility cannot go back to none (the server refuses it);
-  // "Sin sede" stays only for a record from before the facility was mandatory.
-  const facilityOptions = [
-    ...(initial?.facility ? [] : [NO_FACILITY]),
-    ...facilities.map((f) => f.name),
-  ]
-
   const submit = async () => {
     if (!valid || busy) return
     setBusy(true)
@@ -238,12 +223,11 @@ function CropForm({
   }
 
   return (
-    <ModalShell
+    <FormModal
       icon={initial ? 'pencil' : 'sprout'}
       title={title}
       subtitle={sub}
       onClose={onCancel}
-      fullScreen
       footer={
         <>
           <CancelButton onClick={onCancel} />
@@ -251,162 +235,101 @@ function CropForm({
         </>
       }
     >
-      <FormGrid>
-        {field(
-          'crop-code',
-          'ID',
-          <Input
-            id="crop-code"
-            className={cn('font-mono', INPUT_MOBILE)}
-            iconLeft={<Icon name="hash" size={16} />}
-            value={d.code}
-            readOnly
-          />,
-          true,
-        )}
-        {field(
-          'crop-variety',
-          'Variedad',
-          <Input
-            id="crop-variety"
-            className={INPUT_MOBILE}
-            placeholder="Ej. Hartón"
-            maxLength={100}
-            value={d.variety}
-            onChange={(e) => set('variety', e.target.value)}
-          />,
-          true,
-        )}
-        <div className="md:col-span-2">
-          {field(
-            'crop-type',
-            'Tipo',
-            <div id="crop-type" className="flex flex-wrap gap-1.5" role="group">
-              {CROP_TYPES.map((t) => (
-                <Chip
-                  key={t}
-                  active={d.type === t}
-                  className="h-9 px-3.5 max-md:h-10"
-                  onClick={() => setType(t)}
-                >
-                  {d.type === t && <Icon name="check" size={14} />}
-                  {CROP_TYPE_LABEL[t]}
-                </Chip>
-              ))}
-            </div>,
-            true,
-          )}
-        </div>
-        {field(
-          'crop-area',
-          'Hectáreas',
-          <NumberInput
-            id="crop-area"
-            className={INPUT_MOBILE}
-            placeholder="2,5"
-            suffix="ha"
-            value={d.area_hectares}
-            onValueChange={(v) => set('area_hectares', v)}
-          />,
-          true,
-        )}
-        {field(
-          'crop-date',
-          'Fecha de siembra',
-          <DatePickerInput
-            id="crop-date"
-            value={d.planting_date}
-            onChange={(v) => set('planting_date', v)}
-            max={TODAY}
-          />,
-          true,
-        )}
-        {field(
-          'crop-planting-cost',
-          'Costo de siembra (COP)',
-          <>
-            <NumberInput
-              id="crop-planting-cost"
-              className={INPUT_MOBILE}
-              placeholder="0"
-              value={d.planting_cost}
-              onValueChange={(v) => set('planting_cost', v)}
-            />
-            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
-          </>,
-          true,
-        )}
-        {field(
-          'crop-maintenance-cost',
-          'Costo de ciclo o mantenimiento (COP)',
-          <>
-            <NumberInput
-              id="crop-maintenance-cost"
-              className={INPUT_MOBILE}
-              placeholder="0"
-              value={d.maintenance_cost}
-              onValueChange={(v) => set('maintenance_cost', v)}
-            />
-            <span className="text-xs text-muted-foreground">Escribe 0 si no tuvo costo.</span>
-          </>,
-          true,
-        )}
-        {initial && facilities.length > 0 && (
-          <div className="md:col-span-2">
-            {field(
-              'crop-sede',
-              'Sede',
-              <CustomSelect
-                id="crop-sede"
-                value={d.facility ? (facilityIdToName.get(d.facility) ?? NO_FACILITY) : NO_FACILITY}
-                options={facilityOptions}
-                onChange={(v) =>
-                  set('facility', v === NO_FACILITY ? '' : (facilityNameToId.get(v) ?? ''))
-                }
-              />,
-            )}
-          </div>
-        )}
-        {field(
-          'crop-status',
-          'Estado',
-          <CustomSelect
-            id="crop-status"
-            value={CROP_STATUS_LABEL[d.status]}
-            options={STATUS_OPTIONS}
-            onChange={(v) => set('status', statusFromLabel(v))}
-          />,
-          true,
-        )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="crop-nota" optional className="mb-0 max-md:text-sm">
-            Notas
-          </Label>
-          <textarea
-            id="crop-nota"
-            className={TEXTAREA_CLS}
-            rows={1}
-            maxLength={NOTE_MAX}
-            placeholder="Observaciones sobre este cultivo…"
-            value={d.note}
-            onChange={(e) => set('note', e.target.value)}
-          />
-          <span className="text-xs text-muted-foreground text-right">
-            {d.note.length}/{NOTE_MAX}
-          </span>
-        </div>
-      </FormGrid>
-      <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
-          obligatorios.
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Icon name="cloud" size={14} />
-          Se guarda aunque no tengas conexión.
-        </span>
-      </div>
-    </ModalShell>
+      <FormField id="crop-code" label="ID" required>
+        <Input
+          id="crop-code"
+          className={cn('font-mono', INPUT_MOBILE)}
+          iconLeft={<Icon name="hash" size={16} />}
+          value={d.code}
+          readOnly
+        />
+      </FormField>
+      <FormField id="crop-variety" label="Variedad" required>
+        <Input
+          id="crop-variety"
+          className={INPUT_MOBILE}
+          placeholder="Ej. Hartón"
+          maxLength={100}
+          value={d.variety}
+          onChange={(e) => set('variety', e.target.value)}
+        />
+      </FormField>
+      <FormField id="crop-type" label="Tipo" required>
+        <CustomSelect
+          id="crop-type"
+          value={CROP_TYPE_LABEL[d.type]}
+          options={CROP_TYPES.map((t) => CROP_TYPE_LABEL[t])}
+          onChange={(v) => {
+            const t = CROP_TYPES.find((x) => CROP_TYPE_LABEL[x] === v)
+            if (t) setType(t)
+          }}
+          placeholder="Seleccionar tipo…"
+        />
+      </FormField>
+      <FormField id="crop-area" label="Hectáreas" required>
+        <NumberInput
+          id="crop-area"
+          className={INPUT_MOBILE}
+          placeholder="2,5"
+          suffix="ha"
+          value={d.area_hectares}
+          onValueChange={(v) => set('area_hectares', v)}
+        />
+      </FormField>
+      <FormField id="crop-date" label="Fecha de siembra" required>
+        <DatePickerInput
+          id="crop-date"
+          value={d.planting_date}
+          onChange={(v) => set('planting_date', v)}
+          max={TODAY}
+        />
+      </FormField>
+      <FormField id="crop-planting-cost" label="Costo de siembra (COP)" required>
+        <NumberInput
+          id="crop-planting-cost"
+          className={INPUT_MOBILE}
+          prefix="$"
+          placeholder="0 si no tuvo costo"
+          value={d.planting_cost}
+          onValueChange={(v) => set('planting_cost', v)}
+        />
+      </FormField>
+      <FormField id="crop-maintenance-cost" label="Costo de ciclo o mantenimiento (COP)" required>
+        <NumberInput
+          id="crop-maintenance-cost"
+          className={INPUT_MOBILE}
+          prefix="$"
+          placeholder="0 si no tuvo costo"
+          value={d.maintenance_cost}
+          onValueChange={(v) => set('maintenance_cost', v)}
+        />
+      </FormField>
+      {facilityState.shown && (
+        <FacilityField
+          id="crop-sede"
+          facilities={facilities}
+          state={facilityState}
+          hadFacility={!!initial?.facility}
+          value={d.facility}
+          onChange={(v) => set('facility', v)}
+        />
+      )}
+      <FormField id="crop-status" label="Estado" required>
+        <CustomSelect
+          id="crop-status"
+          value={CROP_STATUS_LABEL[d.status]}
+          options={STATUS_OPTIONS}
+          onChange={(v) => set('status', statusFromLabel(v))}
+        />
+      </FormField>
+      <NotesField
+        id="crop-nota"
+        maxLength={NOTE_MAX}
+        placeholder="Observaciones sobre este cultivo…"
+        value={d.note}
+        onChange={(v) => set('note', v)}
+      />
+    </FormModal>
   )
 }
 
