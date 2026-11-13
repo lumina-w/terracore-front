@@ -544,9 +544,18 @@ export function LoginPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ access_token: tokenResponse.access_token }),
         })
-        const data = await res.json()
+        // A 5xx from the proxy has no JSON body: that is a server error, not a
+        // connection one, so it must not fall into the catch below.
+        const data = await res.json().catch(() => null)
         if (!res.ok) {
-          setLoginError(data.detail || 'Error al autenticar con Google.')
+          // Every Google failure comes back as a field error under access_token,
+          // whose detail is only the generic "check the fields" summary.
+          setLoginError(
+            apiErrorMessage(data) ??
+              (res.status >= 500
+                ? 'Error del servidor. Intenta más tarde.'
+                : 'Error al autenticar con Google.'),
+          )
           return
         }
         if (data.is_new_user) {
