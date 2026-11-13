@@ -474,6 +474,14 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     // (`lib/pendingActions.ts`); any other write fails with a message the user
     // can act on (see `lib/apiCache.ts`).
     if (!(err instanceof TypeError)) throw err
+    if (err instanceof RequestTimeoutError) {
+      // A write that timed out may have reached the server: queueing it could
+      // apply it twice, so the user decides. A read can still use its saved copy.
+      const cached = method === 'GET' && isCacheable(url, method) ? await readCached(url) : null
+      if (!cached) throw err
+      markStale()
+      return cached
+    }
     if (method !== 'GET' && isQueueable(url, method)) return queueOfflineWrite(url, options)
     return offlineFallback(url, method)
   }
@@ -530,6 +538,56 @@ export async function fetchLive(url: string, options: RequestInit = {}): Promise
   return res
 }
 
+export const REQUEST_TIMEOUT_MESSAGE =
+  'El servidor tardó demasiado en responder. Revisa tu conexión e intenta de nuevo.'
+
+/**
+ * A request that got no answer in time. A `TypeError`, like a dropped
+ * connection, because neither says whether the server got the request: the
+ * outbox and the queue replay treat it the same way, and their writes are
+ * idempotent.
+ */
+export class RequestTimeoutError extends TypeError {
+  constructor() {
+    super(REQUEST_TIMEOUT_MESSAGE)
+    this.name = 'RequestTimeoutError'
+  }
+}
+
+export const REQUEST_TIMEOUT_MS = 30_000
+/** Imports, exports and `/sync/` move whole files or tables in one request. */
+export const LONG_REQUEST_TIMEOUT_MS = 120_000
+
+function timeoutFor(url: string): number {
+  return /\/(import|export|sync)/.test(url) ? LONG_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+}
+
+/**
+ * `fetch` that gives up when the server does not answer in time, so no
+ * spinner waits forever. Only the wait for the response is bounded, not the
+ * read of its body.
+ */
+async function timedFetch(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  const outer = init.signal
+  if (outer?.aborted) controller.abort(outer.reason)
+  else outer?.addEventListener('abort', () => controller.abort(outer.reason), { once: true })
+
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutFor(url))
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (err) {
+    if (timedOut) throw new RequestTimeoutError()
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function fetchRenewingSession(url: string, options: RequestInit): Promise<Response> {
   const makeHeaders = () => ({
     ...getAuthHeader(),
@@ -537,18 +595,18 @@ async function fetchRenewingSession(url: string, options: RequestInit): Promise<
   })
 
   const sentToken = getToken('tc_access')
-  const res = await fetch(url, { ...options, headers: makeHeaders() })
+  const res = await timedFetch(url, { ...options, headers: makeHeaders() })
   if (res.status !== 401) return res
 
   // Another request renewed the session while this one was in flight: retry
   // with the new token instead of spending another refresh.
   const currentToken = getToken('tc_access')
   if (currentToken && currentToken !== sentToken) {
-    return fetch(url, { ...options, headers: makeHeaders() })
+    return timedFetch(url, { ...options, headers: makeHeaders() })
   }
 
   const outcome = await refreshSession()
-  if (outcome === 'refreshed') return fetch(url, { ...options, headers: makeHeaders() })
+  if (outcome === 'refreshed') return timedFetch(url, { ...options, headers: makeHeaders() })
   if (outcome === 'rejected') {
     clearTokens()
     window.location.href = '/ingresar'
