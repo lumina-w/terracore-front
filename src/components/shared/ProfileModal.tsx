@@ -92,9 +92,12 @@ type Tab = 'personal' | 'empresarial' | 'password'
 export function ProfileModal({
   onClose,
   onSave,
+  onNotify,
 }: {
   onClose: () => void
   onSave: (msg: string, kind?: 'ok' | 'error') => void
+  /** A message that leaves the modal open (the photo was changed). */
+  onNotify?: (msg: string, kind?: 'ok' | 'error') => void
 }) {
   const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
   const [tab, setTab] = useState<Tab>('personal')
@@ -139,7 +142,7 @@ export function ProfileModal({
     try {
       setAvatarUrl(await uploadAvatar(file))
       window.dispatchEvent(new CustomEvent('tc:profile-updated'))
-      onSave('Foto actualizada')
+      onNotify?.('Foto actualizada')
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -153,7 +156,7 @@ export function ProfileModal({
     try {
       setAvatarUrl(await deleteAvatar())
       window.dispatchEvent(new CustomEvent('tc:profile-updated'))
-      onSave('Foto eliminada')
+      onNotify?.('Foto eliminada')
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : String(e))
     } finally {

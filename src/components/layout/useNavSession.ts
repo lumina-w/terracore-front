@@ -9,6 +9,7 @@ export interface NavMe {
   role?: string
   farm_name?: string
   position?: string
+  avatar?: string | null
 }
 
 /**

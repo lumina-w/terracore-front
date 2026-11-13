@@ -358,11 +358,12 @@ export function AppLayout({
             setProfileOpen(false)
             showToast(msg, kind)
           }}
+          onNotify={showToast}
         />
       )}
 
       {toast && (
-        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[200] pointer-events-none">
+        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[400] pointer-events-none">
           <div
             className={cn(
               'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',

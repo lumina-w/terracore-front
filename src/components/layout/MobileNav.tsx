@@ -3,6 +3,7 @@ import { ChevronRight, LogOut, Menu, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
+import { UserPhoto } from '@/components/ui/user-photo'
 import { getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
 import { logoutWarning, useNavSession } from './useNavSession'
 
@@ -132,9 +133,13 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
             }}
             className="flex items-center gap-3 border-b border-border px-1 pb-3 text-left cursor-pointer"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-primary text-white">
-              <User size={20} strokeWidth={1.75} aria-hidden />
-            </span>
+            {me?.avatar ? (
+              <UserPhoto src={me.avatar} name={displayName || '?'} size={44} tone="brand" />
+            ) : (
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-primary text-white">
+                <User size={20} strokeWidth={1.75} aria-hidden />
+              </span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-base font-semibold text-foreground">
                 {displayName || 'Mi perfil'}

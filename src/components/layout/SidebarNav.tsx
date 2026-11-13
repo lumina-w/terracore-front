@@ -1,14 +1,8 @@
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
-import { Avatar } from '@/components/ui/avatar'
+import { UserPhoto } from '@/components/ui/user-photo'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
-import {
-  decodeRole,
-  getInitials,
-  getRoleFromToken,
-  getRoleLabel,
-  getVisibleNavGroups,
-} from './navigation'
+import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
 import { logoutWarning, useNavSession } from './useNavSession'
 
 /**
@@ -34,7 +28,6 @@ export function SidebarNav({
 
   const displayName = me?.full_name || ''
   const displayRole = getRoleLabel(me?.role ?? decodeRole())
-  const initials = displayName ? getInitials(displayName) : '?'
 
   const userRole = getRoleFromToken()
 
@@ -128,7 +121,7 @@ export function SidebarNav({
                 data-tour="perfil"
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer pl-2"
               >
-                <Avatar initials={initials} shape="round" tone="brand" />
+                <UserPhoto src={me?.avatar} name={displayName || '?'} size={36} tone="brand" />
                 <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                   <p className="text-sm font-semibold text-white leading-tight truncate">
                     {displayName || '-'}
@@ -155,7 +148,7 @@ export function SidebarNav({
                 aria-label="Mi perfil"
                 className="flex w-full justify-center py-1 rounded-lg hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer"
               >
-                <Avatar initials={initials} shape="round" tone="brand" />
+                <UserPhoto src={me?.avatar} name={displayName || '?'} size={36} tone="brand" />
               </button>
               <LogoutButton onClick={requestLogout} />
             </div>
