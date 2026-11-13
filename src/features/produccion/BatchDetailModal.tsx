@@ -83,14 +83,16 @@ export function BatchDetailModal({
   if (!isOpen) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end bg-primary-900/40 md:block" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-label={`Detalle del lote ${batch.id || batch.producto}`}
-        className="bg-card shadow-xl w-full max-h-[88vh] rounded-t-3xl md:rounded-2xl md:fixed md:top-3 md:right-3 md:bottom-3 md:w-[460px] md:max-h-none flex flex-col overflow-hidden animate-tc-fade-up"
+        className="flex max-h-[calc(100dvh-32px)] w-full animate-tc-fade-up flex-col overflow-hidden rounded-2xl bg-card shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border-strong md:hidden" />
         {/* Header */}
         <div className="px-5 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">

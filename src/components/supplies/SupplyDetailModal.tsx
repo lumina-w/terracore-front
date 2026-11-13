@@ -198,14 +198,13 @@ export function SupplyDetailModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-primary-900/40 max-md:flex max-md:items-end"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full animate-tc-fade-up flex-col overflow-hidden rounded-t-3xl bg-card shadow-xl md:fixed md:inset-y-3 md:right-3 md:max-h-none md:w-[440px] md:rounded-2xl"
+        className="flex max-h-[calc(100dvh-32px)] w-full animate-tc-fade-up flex-col overflow-hidden rounded-2xl bg-card shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border md:hidden" />
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">

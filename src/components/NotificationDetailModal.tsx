@@ -595,19 +595,14 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
 
   return (
     <div
-      className="fixed inset-0 z-[400] flex items-end justify-center bg-primary-900/[0.36] md:items-center md:p-4"
+      className="fixed inset-0 z-[400] flex items-center justify-center bg-primary-900/[0.36] p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="flex max-h-[90dvh] w-full max-w-[480px] animate-tc-fade-up flex-col rounded-t-3xl bg-white shadow-xl md:rounded-2xl">
-        <span
-          aria-hidden="true"
-          className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-pill bg-border md:hidden"
-        />
-
+      <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-[480px] animate-tc-fade-up flex-col rounded-2xl bg-white shadow-xl">
         {/* Header */}
-        <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5 max-md:pt-3">
+        <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5">
           <span
             className={cn(
               'flex size-11 shrink-0 items-center justify-center rounded-xl',

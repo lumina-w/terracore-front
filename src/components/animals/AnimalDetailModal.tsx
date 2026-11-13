@@ -157,13 +157,14 @@ export function AnimalDetailModal({
   const alertVaccines = vaccines.filter((v) => daysUntil(v.proxima) <= 30)
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-primary-900/40" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
+      onClick={onClose}
+    >
       <aside
-        className="fixed inset-x-0 top-[120px] bottom-0 flex animate-tc-fade-up flex-col overflow-hidden rounded-t-3xl bg-white shadow-xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:w-[440px] md:rounded-2xl"
+        className="flex max-h-[calc(100dvh-32px)] w-full animate-tc-fade-up flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="mt-2.5 h-1 w-10 shrink-0 self-center rounded-pill bg-border md:hidden" />
-
         {/* Header */}
         <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-base font-bold text-white md:size-13">
