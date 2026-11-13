@@ -81,6 +81,17 @@ describe('useSync', () => {
     window.removeEventListener(DATA_SYNCED, synced)
   })
 
+  it('tells the screens to reload when the facilities the user may see changed', async () => {
+    const synced = vi.fn()
+    window.addEventListener(DATA_SYNCED, synced)
+    syncAll.mockResolvedValue({ ...OK, scopeChanged: true })
+
+    renderHook(() => useSync())
+
+    await waitFor(() => expect(synced).toHaveBeenCalled())
+    window.removeEventListener(DATA_SYNCED, synced)
+  })
+
   it('stays quiet when nothing was accepted', async () => {
     const synced = vi.fn()
     window.addEventListener(DATA_SYNCED, synced)

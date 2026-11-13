@@ -28,6 +28,59 @@ JWT. Tokens siempre en `localStorage` (la sesión es persistente, sin "Recordarm
 3. Si el refresh tiene éxito → reintenta la llamada original
 4. Si el refresh falla → limpia tokens + redirige a `/ingresar`
 
+### Cambio de contraseña y sesiones
+
+El backend cierra las sesiones del usuario cuando cambia la contraseña
+(`terracore-back`, `docs/API.md § Cambio de contraseña y sesiones`):
+
+- **Restablecerla** con el enlace del correo (`resetPassword()`) cierra todas. La respuesta no
+  trae tokens: la persona entra de nuevo con la contraseña nueva.
+- **Cambiarla** con sesión iniciada (`changePassword()`) cierra todas, también la de la
+  petición, y la respuesta trae `access` y `refresh` para este dispositivo. `changePassword()`
+  los guarda con `saveTokens()` antes de devolver, así que `ProfileModal` y `/cambiar-clave` no
+  hacen nada más. Un backend anterior responde sin tokens y no cierra nada: se conserva el par
+  guardado.
+- El cambio no se encola nunca (necesita conexión), así que no existe una repetición posterior
+  que tenga que guardar tokens.
+- **En los demás dispositivos** la siguiente petición recibe `401` y el refresh se rechaza: es
+  el paso 4 de arriba. Ese camino no borra la base local (solo lo hacen `logoutUser()` y entrar
+  con otra cuenta): la bandeja de salida y la cola de acciones quedan como estaban y se
+  sincronizan cuando la misma cuenta vuelve a entrar.
+- Mientras el cambio de este dispositivo está en vuelo, un refresh rechazado no cierra la
+  sesión: el servidor ya cerró el par anterior y la respuesta con el nuevo aún no llega.
+
+### Aceptación de los Términos
+
+El backend guarda cuándo aceptó cada cuenta los Términos y la Política de privacidad, y qué
+versión (`terracore-back`, `docs/API.md § Aceptación de los Términos`). La casilla es siempre
+`TermsLabel` (`src/features/auth/terms-label.tsx`).
+
+| Dónde                             | Petición                                                     | Sin la aceptación                                                      |
+| --------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Registro con correo               | `POST /auth/register/` con `accept_terms: true`              | `400` con `errors.accept_terms`                                        |
+| Google, correo sin cuenta         | `POST /auth/google/` con `accept_terms: true`                | `400` con `code: "terms_required"`; no se crea nada                    |
+| Google, cuenta que ya existe      | `POST /auth/google/` (no necesita `accept_terms`)            | Entra igual                                                            |
+| Cuenta sin aceptación (al entrar) | `POST /auth/users/me/accept-terms/` con `accept_terms: true` | `GET /auth/users/me/` sigue diciendo `terms_acceptance_required: true` |
+
+- **Google en dos pasos.** La primera petición no manda `accept_terms`. Si responde
+  `terms_required`, `login-page.tsx` muestra la casilla en un `DialogCard` y repite la petición
+  con el mismo token de Google (se guarda solo en memoria; sirve hasta que vence, alrededor de
+  una hora) y `accept_terms: true`. "Cancelar" no manda nada más: no queda ninguna cuenta. Si
+  el token venció entre las dos peticiones, el paso se cierra con un mensaje y la persona
+  vuelve a pulsar Google.
+- **Cuentas sin aceptación** (anteriores al cambio o invitadas por un admin). `AuthProvider` lee
+  `terms_acceptance_required` de `/auth/users/me/` (`termsRequired`) y `ProtectedRoute` manda a
+  `/aceptar-terminos` (`AcceptTermsPage`). Va después del cambio de contraseña obligatorio
+  (`/cambiar-clave`), nunca antes.
+- **Sin conexión.** `acceptTerms()` es una escritura encolable (`src/lib/pendingActions.ts`):
+  la persona acepta, sigue trabajando y el servidor lo registra al repetir la cola. Mientras la
+  acción espera, la cuenta cuenta como aceptada (`acceptanceQueued()`), aunque un `/me` recién
+  leído diga lo contrario.
+- **Datos que faltan nunca bloquean.** Solo un `true` explícito pide la aceptación
+  (`meRequiresTerms()` en `src/lib/terms.ts`). Un `/me` sin el campo (backend anterior, o
+  guardado antes de este cambio) es "no hace falta".
+- **Un cambio de versión no vuelve a pedirla**: el backend solo mira si existe una aceptación.
+
 ### Cuenta inactiva (`403 tenant_inactive`)
 
 Si el backend responde `403` con `"code": "tenant_inactive"` (tenant con `active=False`),
@@ -47,6 +100,44 @@ pantalla con el modal "Plan requerido" en vez de encolarlas), `TrialBanner` y `A
 Al admin le muestran un aviso con "Agregar tarjeta" hacia `/suscripcion` y los datos siguen a
 la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se puede leer.
 
+### Cuenta en mora o cancelada
+
+Una suscripción cuyo último cobro falló (`billing_status: "past_due"`) o que ya se canceló
+(`"cancelled"`) también queda en solo lectura: el backend contesta `403` con su
+`billing_status` a las escrituras. `useTrialGuard` (`src/hooks/useTrialGuard.ts`) da tres
+respuestas separadas y cada página las consulta antes de escribir:
+
+| Estado | `isBlocked` | `isReadOnly` | `isExportBlocked` | Qué ve quien intenta escribir |
+| --- | --- | --- | --- | --- |
+| Prueba vencida sin plan | sí | no | sí | `TrialBlockModal`, "Plan requerido" |
+| `past_due` | no | sí | no | `PastDueModal`, "Acceso de solo lectura", con "Actualizar pago" |
+| `cancelled` | sí | no | no | `TrialBlockModal`, "Plan requerido" |
+
+`isBlocked` y `isReadOnly` nunca son ciertos a la vez: las páginas preguntan primero por
+`isBlocked`, así que mientras `past_due` también lo encendía el modal de mora no se abría
+nunca.
+
+**Exportar sigue abierto en mora y en cancelada.** El backend deja pasar las cuatro escrituras
+del flujo de exportación (`exports/request/`, `exports/<id>/approve/`, `reject/` y
+`consume/`) de un tenant `past_due` o `cancelled`; la prueba vencida no las conserva. Por eso
+"Exportar CSV" consulta `isExportBlocked` y no el candado de escritura. El plan (Semilla no
+exporta), el rol y la aprobación de un administrador siguen valiendo igual. En la cola de
+acciones diferidas (`src/lib/pendingActions.ts`), cuando una escritura recibe el `403` de solo
+lectura las demás esperan, pero las del flujo de exportación se siguen enviando.
+
+Queda un límite: al administrador de una cuenta `cancelled` `AppLayout` le sigue mostrando
+`BlockedScreen` sobre todas las pantallas menos `/suscripcion`, así que en ese estado solo los
+demás roles llegan al botón de exportar. Si ese bloqueo debe hacerse a un lado es una decisión
+de producto pendiente.
+
+### Tarjeta e historial de pagos: solo el administrador
+
+`GET /api/v1/billing/payment-method/` y `GET /api/v1/billing/payments/` responden `403` a
+quien no es administrador, y `GET /api/v1/billing/status/` les llega con `last_four` y
+`card_brand` en `null` y `recent_payments` vacío (las claves no cambian). `BillingPage` no
+dibuja las secciones de método de pago ni de historial para esos roles, y `warmApiCache` solo
+pide el historial cuando el usuario es administrador (`useSync` le pasa `isAdmin`).
+
 ## Funciones principales en `src/services/auth.ts`
 
 | Función                                  | Qué hace                                                                                       |
@@ -60,11 +151,12 @@ la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se pue
 | `clearTokens()`                          | Elimina tokens de ambos storages                                                               |
 | `getStoredToken()`                       | Lee `tc_access` de localStorage                                                                |
 | `loginUser(email, password)`             | POST `/auth/login/`                                                                            |
-| `registerUser(...)`                      | POST `/auth/register/`                                                                         |
+| `registerUser(...)`                      | POST `/auth/register/` (el último argumento, `acceptTerms`, es la casilla de los Términos)     |
 | `confirmEmail(email, code)`              | POST `/auth/confirm-email/`                                                                    |
 | `forgotPasswordUser(email)`              | POST `/auth/forgot-password/`                                                                  |
 | `resetPassword(token, newPassword)`      | POST `/auth/reset-password/`                                                                   |
-| `changePassword(oldPw, newPw)`           | POST `/auth/users/me/change-password/`                                                         |
+| `changePassword(oldPw, newPw)`           | POST `/auth/users/me/change-password/` y guarda el par nuevo de la respuesta                   |
+| `acceptTerms()`                          | POST `/auth/users/me/accept-terms/`; sin conexión se encola y se responde como aceptada        |
 | `activateLicenseWithToken(access, code)` | POST `/billing/activate/` con un access token que aún no está guardado (onboarding con Google) |
 | `logoutUser()`                           | POST `/auth/logout/` con el refresh token + limpia tokens y la base offline                    |
 
@@ -121,10 +213,17 @@ intacta cuando no hay sede activa, y eso es justamente lo que pide la vista cons
 fetchWithAuth(withFacility('/api/v1/dashboard/', facilityId))
 ```
 
-No todos los endpoints lo aceptan. `/finance/statements/` responde 400, porque el
-histórico se persiste a nivel de empresa. `/finance/suppliers/` lo ignora a propósito:
+No todos los endpoints lo aceptan. `/finance/suppliers/` lo ignora a propósito:
 un proveedor se contrata a nivel de empresa y se le compra desde cualquier sede, así que
-`Supplier` no tiene columna de sede. Antes de añadir el parámetro a una llamada nueva,
+`Supplier` no tiene columna de sede. `/finance/statements/` y `/finance/statements/range/`
+sí lo aceptan: el histórico se guarda también por sede, sin el parámetro responden el
+consolidado y con él el de esa sede, que son dos listas que no se mezclan (cada fila trae
+`facility`, el id o `null`). Un usuario limitado a sedes recibe 403 en el consolidado y en
+una sede que no es suya, y el histórico de las suyas; la pestaña muestra una explicación,
+no un error. Un backend anterior a este cambio responde 400 a `?facility=` ("El histórico
+de statements es consolidado..."): `loadStatements` y `loadRangeStatement`
+(`features/finance/localFinance.ts`) reconocen ese rechazo, cargan el consolidado y lo
+avisan con `consolidatedOnly`, y la página lo rotula como "Todas las sedes". Antes de añadir el parámetro a una llamada nueva,
 comprueba en el backend que su `get_queryset` filtra por `facility`: si lo ignora,
 devolverá todas las sedes y ese es el caso peligroso, porque parece haber funcionado.
 
@@ -173,6 +272,17 @@ aquí a mano: son dos copias, no una fuente compartida.
 `otro` pertenece a las dos mitades a propósito, igual que en el backend: es el cajón de
 sastre y esconderlo de un lado dejaría lotes fuera de todo listado filtrado.
 
+## Alcance por sede en el pull de `/sync/`
+
+`GET /api/v1/sync/` trae `facility_scope` en cada página: `null` si el usuario no está acotado
+(un admin nunca lo está) o la lista ordenada de los ids de sus sedes, que puede ser `[]` (acotado
+y sin ninguna sede). Es con lo que el servidor recortó las filas de esa respuesta. `lib/sync.ts`
+guarda el de su último pull (`sync_meta`, fila `facility_scope`) y, si el que llega es otro, pide
+todo de nuevo sin `last_sync` y quita lo que ese pull completo no trajo (`pullFromServer`,
+`dropOutOfScope`); el detalle está en "Alcance por sede" de `docs/ARCHITECTURE.md`. Tres valores
+que no se confunden: `null` es "sin restricción", `[]` es "ninguna sede" y la ausencia del campo
+(un backend anterior) es "no se sabe", y entonces no se compara ni se borra nada.
+
 ## Sede obligatoria al crear
 
 Crear animales, cultivos, lotes de producción, insumos, herramientas, compras y pérdidas
@@ -208,6 +318,12 @@ manual (`useStampImportFacility()`: la activa o la única del tenant); el backen
 (`{"facility": "<uuid>", "records": [...]}`), que este cliente no necesita. Sin conexión cada
 fila se vuelve una creación pendiente (`lib/offlineImport.ts`).
 
+Los números de una celda se leen con cuidado antes de salir: las cantidades con
+`parseQuantityText` (tres decimales) y el peso y el precio de Animales, como el dinero de los
+demás importes, con `parseDecimalInput` (dos decimales). `445,5` y `445.5` viajan como
+`weight_kg: "445.5"`; una celda ambigua (`1.500`) o que no es un número es un error de fila y esa
+fila no se envía ni se encola.
+
 ## Tipo de cultivo Hortalizas
 
 `/crops/` acepta `type: "hortalizas"` junto a `platano`, `cacao`, `maiz`, `cafe` y `otro`. En
@@ -233,6 +349,50 @@ defecto). `useNotificationPreferences` lo lee y `NotificationPreferencesPage`
 (`/actividad/preferencias`) lo muestra. Guardar es una escritura encolada: la regla va en
 `RULES` de `lib/pendingActions.ts`, declarada antes de la de `notifications/<id>/`. El envío
 lo hace el backend; las notificaciones push del dispositivo (PWA) todavía no existen.
+
+## Tarjeta y cobro con Wompi
+
+Hecho con la documentación de Wompi (docs.wompi.co, Colombia, leída el 2026-11-12) y probado
+solo con `fetch` mockeado: todavía no ha corrido contra el sandbox. El navegador usa solo la
+llave pública (`VITE_WOMPI_PUBLIC_KEY`) y habla con `VITE_WOMPI_BASE_URL`; la llave privada y
+los cobros son del backend.
+
+Guardar una tarjeta (`CardForm`, solo admin, siempre con conexión) son cuatro pasos:
+
+1. **Documentos de Wompi.** Al abrir, `fetchAcceptanceTokens()` (`src/lib/wompi.ts`) pide
+   `GET {base}/merchants/info` con el header `x-merchant-public-key` y lee
+   `data.presigned_acceptance` y `data.presigned_personal_data_auth` (cada uno con
+   `acceptance_token` y `permalink`). Un `permalink` que no sea `https` se rechaza: termina en
+   un `href`.
+2. **Aceptación explícita.** Dos casillas obligatorias, sin marcar por defecto, cada una con
+   el enlace a su PDF (pestaña nueva, `rel="noopener noreferrer"`): términos y condiciones de
+   Wompi, y autorización para el tratamiento de datos personales. "Guardar tarjeta" queda
+   deshabilitado hasta que los tokens carguen y las dos estén marcadas. Si los tokens no
+   cargan, el formulario lo dice y ofrece "Reintentar" (sin conexión abre
+   `NeedsConnectionModal`).
+3. **Tokenizar.** `tokenizeCard()` hace `POST {base}/tokens/cards` con la llave pública.
+4. **Enviar al backend.** `POST /api/v1/billing/payment-method/` con `wompi_token`,
+   `last_four`, `card_brand`, `acceptance_token` (términos) y `accept_personal_auth` (datos
+   personales). El backend crea la fuente de pago en Wompi y solo guarda si queda disponible;
+   si no, responde un `detail` que el formulario muestra tal cual (`400` tarjeta rechazada o
+   verificación 3-D Secure pendiente, `502` Wompi no responde, `503` pagos sin configurar,
+   `429` más de 10 intentos por hora).
+
+Los tokens de aceptación vencen (el del ejemplo de Wompi dura una hora). Si pasaron más de 30
+minutos desde que se cargaron (`ACCEPTANCE_MAX_AGE_MS`), o el intento anterior falló, el
+formulario pide unos nuevos justo antes de enviar; si los documentos cambiaron (otro
+`permalink`), desmarca las casillas y pide aceptarlos otra vez.
+
+`GET /billing/status/` trae `has_payment_method` (`true` solo si la tarjeta se puede cobrar)
+y `payment_method_needs_update`: `true` para una tarjeta guardada antes de este flujo, que ya
+no se puede cobrar. `PaymentMethodSection` muestra entonces "Vuelve a ingresar tu tarjeta" con
+la marca y los últimos cuatro dígitos, y el botón "Ingresar tarjeta de nuevo" (solo admin), que
+abre el mismo formulario y la reemplaza. Como `has_payment_method` llega en `false`, el resto
+de la app la trata como sin tarjeta (`trialNeedsCard`, `TrialBanner`).
+
+Las dos peticiones a Wompi van al host de `VITE_WOMPI_BASE_URL`; el CSP de nginx (repo
+`terracore-back`, `connect-src`) permite `sandbox.wompi.co` y `production.wompi.co`. El service
+worker no las guarda.
 
 ## Exportación CSV
 

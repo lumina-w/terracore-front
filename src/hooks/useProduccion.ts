@@ -10,13 +10,19 @@ import { db } from '@/lib/db'
 import { offlineMutation, isNetworkError } from '@/lib/offlineMutation'
 import { throwApiError } from '@/lib/apiError'
 import { addToOutbox } from '@/lib/outbox'
+import { pullFromServer } from '@/lib/sync'
 import {
+  addUpdateEffect,
   batchConsumption,
+  batchDelta,
+  isPendingCreation,
+  purgeEffects,
   readLiveSupplies,
   refreshCreationEffect,
   setEffect,
   settleSentEffects,
   shortfalls,
+  type EffectLine,
 } from '@/lib/localEffects'
 import { useActiveFacility } from '@/context/facility-context'
 import { useWriteFacility } from './useWriteFacility'
@@ -37,6 +43,33 @@ export type CreateLoteResult = {
   offline: boolean
   /** Offline only: supplies the batch takes more of than this device shows in stock. */
   shortages?: { name: string; available: number; requested: number }[]
+}
+
+/**
+ * What the server gives back to the supplies when it deletes this batch:
+ * everything its lines hold. Read before the row goes. Nothing when the batch
+ * never reached the server: deleting it cancels its creation, and its
+ * provisional discount stops counting with it.
+ */
+async function batchReturn(uuid: string): Promise<EffectLine[]> {
+  if (await isPendingCreation('production_batches', uuid)) return []
+  const row = (await db.production_batches.get(uuid)) as Record<string, unknown> | undefined
+  return batchDelta(row?.supplies_used, [])
+}
+
+/**
+ * The server moved the stock of the supplies in the same request that edited
+ * or deleted the batch, and its answer does not carry them: pull them now, or
+ * Insumos and the forms keep the old stock until the next sync. A write queued
+ * offline gets the same from the push and the pull that follows it.
+ */
+async function pullServerStock(): Promise<void> {
+  try {
+    await pullFromServer(fetchWithAuth)
+  } catch (e) {
+    // The batch is saved all the same; the periodic sync brings the stock.
+    console.warn('[TerraCore] pull after a batch write failed', e)
+  }
 }
 
 export function useProduccion() {
@@ -140,11 +173,22 @@ export function useProduccion() {
    * `responsible` is admin-only on PATCH: the backend answers 403 when anyone
    * else sends the key, even unchanged, so it is left out for them. Same rule
    * as `useSaludAnimal.update`.
+   *
+   * The stock follows the batch on the server: it takes or gives back the
+   * difference between the lines it has stored and the new ones, in the same
+   * write, online and through `/sync/`. Nothing here adjusts a supply.
    */
-  const update = async (l: LoteProd, isAdmin = true): Promise<{ stockHandled: boolean }> => {
+  const update = async (l: LoteProd, isAdmin = true): Promise<void> => {
     const payload = toBackend(l) as Record<string, unknown>
     if (!isAdmin) delete payload.responsible
-    await offlineMutation({
+    // Read before the write replaces the row: what this edit changes in the
+    // consumption of the batch as this device knows it.
+    const before = (await db.production_batches.get(l._uuid)) as Record<string, unknown> | undefined
+    const delta = await batchDelta(before?.supplies_used, payload.supplies_used)
+    // Before the edit is queued: an effect left by a change of this batch that
+    // is no longer waiting must not count again with the new entry.
+    await purgeEffects()
+    const result = await offlineMutation({
       model: 'production_batches',
       operation: 'update',
       record_id: l._uuid,
@@ -160,22 +204,26 @@ export function useProduccion() {
         }),
       isOnline,
     })
-    // A batch whose creation still waits in the outbox has not consumed anything
-    // on the server yet: the edit is part of that creation, so the provisional
-    // effect is recomputed from the new lines and the caller must not also
-    // adjust the stock supply by supply (the server would count it twice).
-    const stockHandled = await refreshCreationEffect(
-      'production_batches',
-      l._uuid,
-      await batchConsumption(payload.supplies_used),
-    )
-    return { stockHandled }
+    if (!result.offline) {
+      if (delta.length > 0) await pullServerStock()
+      return
+    }
+    // Queued. A batch whose creation still waits has consumed nothing on the
+    // server yet: the edit is part of that creation, so its provisional effect
+    // is recomputed from the new lines.
+    const consumption = await batchConsumption(payload.supplies_used)
+    if (await refreshCreationEffect('production_batches', l._uuid, consumption)) return
+    // The server has the batch: it applies the difference when the edit
+    // arrives. Show it now, on top of what earlier queued edits already moved.
+    await addUpdateEffect('production_batches', l._uuid, delta)
   }
 
   const remove = async (uuid: string) => {
+    const toReturn = await batchReturn(uuid)
+    await purgeEffects()
     // Deleting a batch that was never sent cancels its creation: the outbox
     // drops it and its provisional effect stops counting (`purgeEffects`).
-    await offlineMutation({
+    const result = await offlineMutation({
       model: 'production_batches',
       operation: 'delete',
       record_id: uuid,
@@ -183,9 +231,16 @@ export function useProduccion() {
       apiCall: () => fetchWithAuth(`/api/v1/production/batches/${uuid}/`, { method: 'DELETE' }),
       isOnline,
     })
+    // The server gives the supplies back when it applies the delete: queued,
+    // show it now; online it already did, and answered 204 with no stock.
+    if (result.offline) await setEffect('production_batches', uuid, 'delete', toReturn)
+    else if (toReturn.length > 0) await pullServerStock()
   }
 
   const bulkDelete = async (uuids: string[]) => {
+    // Read before the rows go, online or not (the connection can drop midway).
+    const returns = new Map<string, EffectLine[]>()
+    for (const uuid of uuids) returns.set(uuid, await batchReturn(uuid))
     if (isOnline) {
       try {
         const res = await fetchWithAuth('/api/v1/production/batches/bulk-delete/', {
@@ -196,6 +251,8 @@ export function useProduccion() {
         // The server answered: a rejection is shown, never queued for /sync/.
         if (!res.ok) await throwApiError(res)
         await db.production_batches.bulkDelete(uuids)
+        // It gave back the stock of every batch in the same request.
+        if ([...returns.values()].some((lines) => lines.length > 0)) await pullServerStock()
         return
       } catch (e) {
         // Only a connection that dropped falls through to the outbox.
@@ -203,9 +260,11 @@ export function useProduccion() {
       }
     }
     const now = new Date().toISOString()
+    await purgeEffects()
     for (const uuid of uuids) {
       await addToOutbox('production_batches', 'delete', uuid, { id: uuid, deleted_at: now })
       await db.production_batches.delete(uuid)
+      await setEffect('production_batches', uuid, 'delete', returns.get(uuid) ?? [])
     }
   }
 

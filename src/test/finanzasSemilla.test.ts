@@ -244,7 +244,7 @@ describe('Semilla summary', () => {
   })
 
   it('the statement of the month carries the new categories', () => {
-    const stmt = currentStatement(snapshot(), 'semilla', [], TODAY)
+    const stmt = currentStatement(snapshot(), 'semilla', null, [], TODAY)
     expect(stmt).toMatchObject({
       animal_expenses: '1200.00',
       crop_expenses: '550.00',

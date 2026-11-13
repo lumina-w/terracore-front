@@ -67,20 +67,12 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The service worker precaches the app shell and nothing else. Do not add a
+        // `runtimeCaching` route for /api/: Cache Storage is keyed by URL, not by user, so the
+        // next account on a shared device would get the previous one's answers as a normal 200.
+        // The offline copy of the API is per user and lives in Dexie (`src/lib/apiCache.ts`);
+        // `src/lib/swCache.ts` deletes the cache that older builds left behind.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/app\.terracoreapp\.co\/api\//,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              networkTimeoutSeconds: 10,
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
       },
     }),
   ],

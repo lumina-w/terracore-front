@@ -3,6 +3,7 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { SectionCard } from '@/components/molecules/section-card'
+import { Notice } from '@/components/molecules/notice'
 import { CardForm } from './CardForm'
 import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
@@ -66,11 +67,56 @@ export function PaymentMethodSection({ status, onChange }: Props) {
   const [showCardModal, setShowCardModal] = useState(false)
   const [showRemoveModal, setShowRemoveModal] = useState(false)
   const { requireConnection, modal: connectionModal } = useConnectionGuard()
+  // A card saved before Wompi payment sources: it is on file but cannot be
+  // charged, so the admin has to enter it again (the form replaces it).
+  const needsUpdate = status.payment_method_needs_update === true
+  const savedCard = [
+    status.card_brand,
+    status.last_four ? `terminada en ${status.last_four}` : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <SectionCard title="Método de pago">
       <div className="p-5">
-        {status.has_payment_method ? (
+        {needsUpdate ? (
+          <div className="flex flex-col items-start gap-3">
+            <Notice
+              tone="warning"
+              icon={<Icon name="triangle-alert" size={16} className="shrink-0" />}
+            >
+              <strong className="font-semibold">Vuelve a ingresar tu tarjeta.</strong> Cambiamos la
+              forma de guardar las tarjetas y la que tenías
+              {savedCard ? ` (${savedCard})` : ''} ya no se puede cobrar. Hasta que la ingreses de
+              nuevo no podemos cobrar tu plan.
+            </Notice>
+            {isAdmin ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="md"
+                  iconLeft={<Icon name="credit-card" size={16} />}
+                  onClick={requireConnection(() => setShowCardModal(true))}
+                >
+                  Ingresar tarjeta de nuevo
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  iconLeft={<Icon name="trash-2" size={14} />}
+                  onClick={requireConnection(() => setShowRemoveModal(true))}
+                >
+                  Quitar
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Solo un administrador puede ingresar la tarjeta de nuevo.
+              </p>
+            )}
+          </div>
+        ) : status.has_payment_method ? (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-3.5">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-[52px] shrink-0 items-center justify-center rounded-[7px] bg-primary-900 text-2xs font-bold uppercase tracking-[0.06em] text-white">

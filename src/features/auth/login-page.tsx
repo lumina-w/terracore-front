@@ -36,6 +36,7 @@ import { PhoneInput } from '@/components/ui/phone-input'
 import { TextAction } from '@/components/ui/text-action'
 import { DocumentField } from '@/components/shared/document-field'
 import { AUTH_INPUT_CLASS, PasswordToggle, PwRule } from '@/features/auth/password-parts'
+import { TermsLabel } from '@/features/auth/terms-label'
 import { useAuth } from '@/context/auth-context'
 import {
   AuthError,
@@ -50,6 +51,7 @@ import { apiErrorMessage } from '@/lib/apiError'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { documentError } from '@/lib/document'
 import { clearLocalData, foreignPendingCount, ownerFromToken } from '@/lib/localData'
+import { TERMS_REQUIRED_CODE } from '@/lib/terms'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import type { DocumentType } from '@/lib/document'
 import { phoneError } from '@/lib/phone'
@@ -86,31 +88,6 @@ function GoogleIcon() {
     </svg>
   )
 }
-
-const TERMS_LINK = 'font-semibold text-primary underline-offset-2 hover:underline'
-
-const TermsLabel = () => (
-  <>
-    Acepto los{' '}
-    <a
-      target="_blank"
-      href="https://terracoreapp.co/terminos/"
-      className={TERMS_LINK}
-      onClick={(e) => e.stopPropagation()}
-    >
-      Términos
-    </a>{' '}
-    y la{' '}
-    <a
-      target="_blank"
-      href="https://terracoreapp.co/privacidad/"
-      className={TERMS_LINK}
-      onClick={(e) => e.stopPropagation()}
-    >
-      Política de privacidad
-    </a>
-  </>
-)
 
 function ErrorBanner({ message }: { message: string }) {
   return (
@@ -381,6 +358,11 @@ export function LoginPage() {
 
   const [loginTouched, setLoginTouched] = useState({ email: false, password: false })
   const [googleLoading, setGoogleLoading] = useState(false)
+  // Creating an account with Google needs the acceptance of the Términos first: the backend
+  // answers `terms_required` and creates nothing. The Google token waits here, in memory only,
+  // while the checkbox is on screen, and the same request is repeated with the acceptance.
+  const [googleTerms, setGoogleTerms] = useState<{ accessToken: string } | null>(null)
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false)
 
   // Signing in as a different account than the one this device last synced for wipes the
   // local database, unsynced changes included: ask first. Cancelling leaves the tokens unsaved.
@@ -466,6 +448,7 @@ export function LoginPage() {
         nombreLegal,
         referralCode,
         documentoTipo,
+        signupAcceptTerms,
       )
       setConfirmationEmail(signupEmail)
       setConfirmFromLogin(false)
@@ -535,42 +518,65 @@ export function LoginPage() {
     }
   }
 
-  const handleGoogleLogin = useGoogleLogin({
-    scope: GOOGLE_SCOPE,
-    onSuccess: async (tokenResponse) => {
-      setGoogleLoading(true)
-      try {
-        const res = await fetch('/api/v1/auth/google/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ access_token: tokenResponse.access_token }),
-        })
-        const data = await res.json()
-        if (!res.ok) {
-          setLoginError(data.detail || 'Error al autenticar con Google.')
+  // `acceptTerms` is false on the first request and true on the one repeated from the
+  // acceptance step, with the same Google token (it is not single-use; it lasts about an hour).
+  const signInWithGoogle = async (accessToken: string, acceptTerms: boolean) => {
+    setGoogleLoading(true)
+    try {
+      const res = await fetch('/api/v1/auth/google/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          acceptTerms
+            ? { access_token: accessToken, accept_terms: true }
+            : { access_token: accessToken },
+        ),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        // The email has no account yet: nothing was created. Ask for the acceptance.
+        if (!acceptTerms && data.code === TERMS_REQUIRED_CODE) {
+          setGoogleTermsAccepted(false)
+          setGoogleTerms({ accessToken })
           return
         }
-        if (data.is_new_user) {
-          setPendingAccess(data.access)
-          setPendingRefresh(data.refresh)
-          // What Google knows about the person fills the form; all of it stays editable. The
-          // phone is null when Google has none or the person did not share it.
-          const profile: GoogleProfile = data.profile ?? {}
-          const fromGoogle =
-            profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
-          setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
-          setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
-          setOnboardingStep(1)
-          setGoogleOnboarding(true)
-        } else {
-          await signIn(data.access, data.refresh)
-        }
-      } catch {
-        setLoginError('Error de conexión con Google.')
-      } finally {
-        setGoogleLoading(false)
+        setGoogleTerms(null)
+        // A token Google accepted a moment ago and refuses now ran out while the step was open.
+        const expired = acceptTerms && Boolean(data.errors?.access_token)
+        setLoginError(
+          expired
+            ? 'Tu sesión de Google venció y no creamos la cuenta. Vuelve a entrar con Google.'
+            : data.detail || 'Error al autenticar con Google.',
+        )
+        return
       }
-    },
+      setGoogleTerms(null)
+      if (data.is_new_user) {
+        setPendingAccess(data.access)
+        setPendingRefresh(data.refresh)
+        // What Google knows about the person fills the form; all of it stays editable. The
+        // phone is null when Google has none or the person did not share it.
+        const profile: GoogleProfile = data.profile ?? {}
+        const fromGoogle =
+          profile.name || [profile.given_name, profile.family_name].filter(Boolean).join(' ')
+        setOnboardingName(filterPersonName(fromGoogle ?? '').trim())
+        setOnboardingPhone(typeof profile.phone === 'string' ? profile.phone : '')
+        setOnboardingStep(1)
+        setGoogleOnboarding(true)
+      } else {
+        await signIn(data.access, data.refresh)
+      }
+    } catch {
+      setGoogleTerms(null)
+      setLoginError('Error de conexión con Google.')
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
+
+  const handleGoogleLogin = useGoogleLogin({
+    scope: GOOGLE_SCOPE,
+    onSuccess: (tokenResponse) => signInWithGoogle(tokenResponse.access_token, false),
     // Closing the window or refusing everything. Refusing only the phone is not an error: Google
     // still hands over the token with the scopes that were granted, and the backend leaves the
     // phone empty.
@@ -777,6 +783,39 @@ export function LoginPage() {
               </>
             }
           />
+        )}
+        {googleTerms && (
+          <DialogCard
+            icon="shield-check"
+            title="Antes de crear tu cuenta"
+            description="Tu correo de Google aún no tiene cuenta en TerraCore. Para crearla necesitamos que aceptes los Términos y la Política de privacidad."
+            ariaLabel="Aceptar los Términos para crear la cuenta"
+            footer={
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={googleLoading}
+                  onClick={() => setGoogleTerms(null)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="primary"
+                  loading={googleLoading}
+                  disabled={!googleTermsAccepted || googleLoading}
+                  onClick={() => void signInWithGoogle(googleTerms.accessToken, true)}
+                >
+                  Continuar
+                </Button>
+              </>
+            }
+          >
+            <Checkbox
+              checked={googleTermsAccepted}
+              onCheckedChange={setGoogleTermsAccepted}
+              label={<TermsLabel />}
+            />
+          </DialogCard>
         )}
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-[400px]">

@@ -143,7 +143,8 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 - `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`): the session gate. No `token` from `useAuth()`
   redirects to `/ingresar`, `authReady=false` waits behind the loader, and `mustChangePassword` redirects to
   `/cambiar-clave`. `PlanRoute` and `OperationRoute` render it themselves, so they never decide before the
-  session is known and a temporary password cannot be skipped by typing the url
+  session is known and a temporary password cannot be skipped by typing the url. After the password it sends
+  an account with no acceptance of the Términos stored (`termsRequired`) to `/aceptar-terminos` (see "Auth requests")
 - `PublicRoute`: redirects to `/panel` if already authenticated
 - `PlanRoute`: the tenant's plan (`tools`, `finance`, `facilities`); sends to `/panel` with `PLAN_BLOCKED_MSG`
 - `OperationRoute`: what the tenant produces (`animals`, `crops`, `healthAnimals`); sends to `/panel` with
@@ -151,7 +152,10 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 - `AdminRoute`: the role, only `/usuarios` today. It checks the role and nothing else, so wrap it in
   `ProtectedRoute`. Add it to a route only after checking that the backend refuses the other roles: the menu
   hides Sedes, Finanzas and Suscripción from a non-admin, but the backend lets every role read them and their pages
-  hide the write actions themselves
+  hide the write actions themselves. The card and the payment history are the exception: the backend answers 403 to
+  a non-admin on `billing/payment-method/` and `billing/payments/` and sends them `/billing/status/` without the
+  card, so `BillingPage` does not draw those two sections for them and `warmApiCache` only asks for the payments
+  when the user is an admin
 
 Outside the router, `TenantInactiveScreen` (mounted once in `App.tsx`, after the routes) covers the whole app when a
 request is answered `403 tenant_inactive`; see "Cuenta inactiva" in `docs/API_INTEGRATION.md`. Components sign out
@@ -159,6 +163,21 @@ with `logout()` from `useAuth()`, which already calls `logoutUser()`; calling bo
 
 `AppLayout` also draws two full-screen blocks for an admin (the expired-trial one and `BlockedScreen` for a
 cancelled or inactive account). Both step aside on `/suscripcion`, the one place the card can be updated.
+
+`useTrialGuard()` (`hooks/useTrialGuard.ts`) is what the billing state lets the user do on a screen, and every
+page asks it before a write. Its three answers are separate on purpose:
+
+- `isBlocked`: no plan behind the account (a trial that ended, or a cancelled subscription). `TrialBlockModal`,
+  "Plan requerido".
+- `isReadOnly`: a plan whose last charge failed (`past_due`). `PastDueModal`, "Acceso de solo lectura", which sends
+  to the card. The two are never true together: every page asks `isBlocked` first, so while `past_due` was also
+  part of it this modal could never open.
+- `isExportBlocked`: only a trial that ended. An overdue or cancelled account keeps the export flow on the backend
+  (`TrialExpiredMiddleware` lets `exports/request|approve|reject|consume` through for `past_due` and `cancelled`),
+  so "Exportar CSV" asks this one and never the write guard. Whether the plan sells export and whether the role may
+  ask stay with `csvExport` of `useModuleAccess` and `canExport` of `useRole`. One limit stays: for an admin of a
+  cancelled account `BlockedScreen` still covers every screen but `/suscripcion`, so there the export button is only
+  reachable by the other roles. Whether that block steps aside is a product decision still open.
 
 All protected routes render inside `AppLayout` (header + menu). Each screen size has its own menu,
 split at Tailwind `lg` (1024px), and only one of them is rendered at a time:
@@ -341,24 +360,70 @@ device last synced for wipes the local database (`claimLocalData`); the login pa
 (`foreignPendingCount`, `localData.ts`) when that would discard unsynced changes: "Cancelar" saves no tokens and keeps
 them, "Descartar y entrar" wipes and signs in.
 
+**Facility scope.** An access granted or revoked changes no row, so the incremental pull cannot tell. Every page of
+`GET /sync/` states the scope it was cut by (`facility_scope`: `null` for no restriction, or the ids of the user's
+facilities, possibly none) and the device remembers the one of its last pull (`sync_meta` row `facility_scope`, written
+by the seed too, wiped by `clearLocalData`). When they differ, `pullFromServer` (`lib/sync.ts`) pulls everything again
+in the same sync and `dropOutOfScope` drops what did not come: the rows of a facility lost, the ones with no facility
+when the user becomes restricted, and what inherits its facility (vaccine records, purchase lines). It also drops the
+saved reads (`dropFacilityScopedReads` in `lib/apiCache.ts`, all but `/auth/users/me/` and `/billing/status/`) and
+resets the warm-up so they are saved again. `facilities` is never cut: the server lists them all to every role. Pending
+changes are never dropped: `syncAll` pushes first, so an entry that points at a facility lost is already in the
+"Cambios rechazados" tray, and `dropOutOfScope` skips any row that is dirty or has an outbox entry. The new scope is
+recorded only when that full pull read every page; a failure is retried on the next sync. `undefined` (an older
+backend does not send the field) is "not known" and changes nothing, never "no restriction": compare a scope with
+`=== null` and `=== undefined`, never with `!scope`, since `[]` is a restricted user with no facility. The daily full
+pull and `requestFullPull` stay as they were.
+
 **Cross-module effects** (`lib/localEffects.ts`, Dexie `local_effects`): what the server derives
 when it applies a record is mirrored on the device so Insumos, the Panel and the forms show it
-offline: a batch's `supplies_used` consume supplies (`_consume_batch_supplies`), a vaccine record
-discounts `supply_used` by `quantity_used` and deleting it gives it back. The effect is an overlay,
-never written into the supply row: shown stock = `row.quantity` + the effects that count
-(`readLiveSupplies`, used by `useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect
-counts only while its source record has its outbox entry, so a cancelled, rejected or overwritten
-record reverts by itself; a `sent` one (push accepted) counts until a pull brings the supply
-(`settleSentEffects`), so it is never applied twice and the server's figure rules. A new write that
-creates or deletes a record with a server-side stock effect must call `setEffect`; reading supplies
-for display goes through `readLiveSupplies`/`withProvisionalStock`, never `db.supplies` directly.
-Editing a batch whose creation is still queued recomputes the effect (`refreshCreationEffect`) and
-the page must not also adjust the stock by hand. Purchases, losses, animals and crops move no stock
-on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+offline. A batch owns the stock of its `supplies_used` on the server for its whole life: creating it
+consumes them (`_consume_batch_supplies`), editing it takes or gives back the difference per supply
+against what the server has stored (`_settle_batch_supplies`) and deleting it gives everything back
+(`_return_batch_supplies`), by REST and by `/sync/`. A vaccine record discounts `supply_used` by
+`quantity_used` and, for the applied dose, the `Vacuna` supply named like the vaccine; deleting it
+gives both back (see "The dose of a vaccination" below). The effect is an overlay, never written into the
+supply row: shown stock = `row.quantity` + the effects that count (`readLiveSupplies`, used by
+`useInsumos`, `useProduccion` and `readSnapshot`). A `pending` effect counts only while its source
+record has its outbox entry, so a cancelled, rejected or overwritten record reverts by itself; a
+`sent` one (push accepted) counts until a pull brings the supply (`settleSentEffects`), so it is
+never applied twice and the server's figure rules. A new write that creates, edits or deletes a
+record with a server-side stock effect must write its effect (`setEffect`, `addUpdateEffect`);
+reading supplies for display goes through `readLiveSupplies`/`withProvisionalStock`, never
+`db.supplies` directly. **No screen adjusts the stock of a batch by hand** (no `adjust-stock`, no
+queued adjustment): the server would count it twice. Offline, `useProduccion` writes the effect of
+each write: the edit of a batch whose creation is still queued recomputes its `create` effect
+(`refreshCreationEffect`); the edit of a synced batch adds its difference to the batch's `update`
+effect (`batchDelta`, `addUpdateEffect`, after `purgeEffects`); a delete writes the return as a
+`delete` effect. Online, the write is the batch alone and the hook pulls right after
+(`pullFromServer`), since the answer does not carry the supplies. A line with no `supply_id` moves
+no stock, and the edit form does not link it by name. Purchases, losses, animals and crops move no
+stock on the server. Detail in `docs/ARCHITECTURE.md § Efectos entre módulos`.
+
+**The dose of a vaccination is the server's to discount.** Creating a vaccine record makes
+`terracore-back` take the applied dose from the `Vacuna` supply named like the vaccine, in the same
+write (REST and `/sync/`), keep it on the record (`dose_supply`, `dose_quantity_used`) and give it
+back when the record is deleted. **No screen calls `adjustSupply` or queues a stock adjustment for a
+vaccination**: the server would count it twice. `useSaludAnimal` mirrors it: offline, the `create`
+effect is `supply_used` plus the dose (`vaccineDoseDiscount` in `lib/localEffects.ts`, the mirror of
+the server's match: live `vacuna` supply with exactly that name, the animal's facility first, then the
+lowest code, then the lowest id; never the record's own `supply_used`; nothing when the stock shown
+does not cover the dose), an edit of a record whose creation is still queued recomputes it, and a
+delete writes the return of both from what the record says it discounted (`vaccineReturn`). Online,
+the write is the record alone, followed by a pull. Not enough stock for the dose never blocks the
+vaccination: the record is saved, nothing is discounted and the user is told
+(`CreateVacunaResult.doseShortage`, from `dose_decreased` online and from the stock shown offline; a
+record synced later that the server could not discount comes back in `warnings` of the push and lands
+in the "Cambios rechazados" tray). A backend that answers no `dose_decreased` did nothing for the dose,
+and this client does not do it in its place. The rows of a history imported offline carry
+`skip_dose_discount`, so the server leaves their dose alone like the online import does. An edit of a
+synced record moves no stock. The next dose cannot be earlier than the application date
+(`isNextDoseBeforeApplied`, same message as the backend), in the form and in the import; an edit only
+checks it when one of the two dates changed.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
-access, operation type, profile and company, password, cancel the plan, referral
+access, operation type, profile and company, cancel the plan, referral
 code, notifications, export requests, movement history). `fetchWithAuth` queues a write
 that did not reach the server when a rule matches, patches the saved GET answers so the
 screen shows it (`_pending` rows get the `DirtyIndicator`), and answers `202` with
@@ -366,7 +431,8 @@ screen shows it (`_pending` rows get the `DirtyIndicator`), and answers `202` wi
 `syncAll(fetch, { sendAction: fetchLive })` pushes, replays the queue **in order** and
 pulls. Network failure stops the run; 5xx/429 back off (5 s doubling to 10 min, 6 tries);
 any other 4xx removes the action and keeps a readable refusal in `sync_rejections`
-(never lost silently); 401 and the read-only 403 leave everything queued. Actions are
+(never lost silently); 401 and the read-only 403 leave everything queued, except the export
+flow, which a read-only account still sends past the writes that wait. Actions are
 idempotent: one runner, `sending` mark, "already exists" on a retried creation counts as
 done, same-resource writes merge (`dedupe_key`), `tmp-` placeholder ids are replaced by
 the real one in later actions. To queue a new endpoint add a rule to `RULES`; never queue
@@ -394,6 +460,18 @@ screen so they open offline without a prior visit. Nothing is saved for `/sync/`
 `/export*` or the login endpoints. Everything is wiped on logout or when another user
 signs in (`localData.ts`, the queue and the new tables included).
 
+**The service worker caches no API answer.** It is the generated Workbox one and only
+precaches the app shell (`workbox.globPatterns` in `vite.config.ts`). Never add a
+`runtimeCaching` route for `/api/`: Cache Storage is keyed by URL, not by user or token, so
+the `NetworkFirst` route that used to be there answered the next account on a shared device,
+with no network or a slow one (10 s), with the previous account's body as a normal 200. It
+carried no `X-TC-Stale`, so `fetchWithAuth` took it for a fresh answer and saved it. Offline
+reads of the API come only from `lib/apiCache.ts`. Builds from before left an `api-cache` in
+Cache Storage that Workbox never deletes: `dropLegacyApiCache()` (`lib/swCache.ts`) deletes
+it at app start (`main.tsx`) and inside `clearLocalData()` (logout, account switch). It does
+nothing without the Cache API, never throws and the wipe does not wait for it.
+`test/swCache.test.ts` fails if the route comes back.
+
 A write that cannot reach the server and matches no rule (a synced model's REST route
 called outside `offlineMutation`, a payment) rejects with `OfflineError` (a `TypeError`
 subclass, so `isNetworkError` and the outbox code recognise it). **Paying is the only
@@ -418,6 +496,29 @@ expired, about to expire or a day old; no network, 5xx or 429 keep the session, 
 400/401 on the refresh ends it. Signing out wipes the offline data, so the menu asks
 first when there are unsynced changes or no connection.
 
+**Persistent storage.** IndexedDB is best-effort storage: a browser short of space may evict the
+whole origin, unsynced changes included. `requestPersistentStorage()` (`lib/persistStorage.ts`)
+asks the browser to keep it (`navigator.storage.persist()`): feature-detected, skipped when
+`persisted()` already says yes, in the background, never throwing, at most once per page load.
+`AuthProvider` calls it only when there is a session, never on the public screens, because some
+browsers show a permission prompt. The browser decides and a refusal changes nothing; there is no
+UI for it.
+
+**A password change closes the other sessions.** The backend ends every session of the user
+when the password changes: a reset (the emailed link) ends all of them, a change by the
+signed-in user ends all of them and answers with a new pair (`access`, `refresh`) for the device
+that asked. `changePassword()` (`services/auth.ts`) is the only caller of that endpoint
+(`ProfileModal`, `/cambiar-clave`) and stores the pair with `saveTokens`; an older backend sends
+none and the stored pair stays. The change is never queued (no rule in `pendingActions.ts`, both
+screens ask for a connection), so no replay needs the pair. While the change is in flight a
+refused refresh does not end the session (`passwordChangesInFlight`): the server closes the old
+pair before its answer brings the new one. On every other device the next request gets a 401
+and the refresh is refused, which is the usual end of a session: `clearTokens()` and
+`/ingresar`. That path never wipes Dexie (only `logoutUser()` and a different account do), a
+push that gets the 401 keeps its outbox and a replayed action goes back to `pending`, so after
+signing in again with the same account the unsynced changes are still there and sync
+(`test/passwordChangeSessions.test.ts`).
+
 ### Auth requests
 
 Every auth request sends its email through `normalizeEmail()` (`lib/email.ts`: trimmed, lowercase), so
@@ -426,6 +527,49 @@ signup, code confirmation, resend, login and recovery agree with the backend's l
 "Demasiados intentos"; a 500 stays "Error del servidor". Login answers every failure with the same 400, so an
 account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
 which opens the code screen (with resend) for the typed email and returns to the login.
+
+**Acceptance of the Términos.** The backend stores when each account accepted the Términos and the Política de
+privacidad, and which version. The checkbox is always `TermsLabel` (`features/auth/terms-label.tsx`): do not change
+its wording or its two links without changing `TERMS_ACCEPTANCE_DOCUMENTS` in `terracore-back`. Three places ask:
+
+- **Email signup**: `registerUser()` sends `accept_terms` with the state of the checkbox; the backend answers 400
+  `errors.accept_terms` without it.
+- **Google**: the first `POST /auth/google/` carries no acceptance. If the email has no account the backend creates
+  nothing and answers 400 `code: "terms_required"`; `login-page.tsx` then shows the checkbox in a `DialogCard` and
+  repeats the request with `accept_terms: true` and the same Google token, kept in memory only (it is reusable until
+  it expires, about an hour; if it expired the step closes with a message and the user presses Google again).
+  "Cancelar" sends nothing more, so no account is left behind. An existing account signs in with one request.
+- **Accounts with no acceptance stored** (older than the rule, or invited by an admin): `/auth/users/me/` says
+  `terms_acceptance_required: true`, `AuthProvider` exposes it as `termsRequired` and `ProtectedRoute` sends the user
+  to `/aceptar-terminos` (`AcceptTermsPage`: the checkbox, "Continuar" and "Cerrar sesión"). `acceptTerms()`
+  (`services/auth.ts`) posts to `/auth/users/me/accept-terms/` and the saved `/me` stops asking.
+
+The gate comes after the forced password change, never before: a temporary password is known to whoever handed it
+over, so an acceptance given with it would not prove who accepted. It must never lock anyone out of offline work:
+the acceptance is a queued write (`RULES` in `pendingActions.ts`, one action at most, `sent` patches the saved `/me`
+again once the server took it), an acceptance still waiting in the queue counts as given (`acceptanceQueued()`), and
+only an explicit `true` asks (`meRequiresTerms()` in `lib/terms.ts`): a `/me` without the field, from an older
+backend or saved before the field existed, is "not required". A new version of the documents does not ask again:
+the backend only looks at whether an acceptance exists.
+
+### Card and Wompi
+
+Built from the Wompi documentation (docs.wompi.co, Colombia, read on 2026-11-12) and tested
+with mocked `fetch` only. The browser holds the public key alone and makes two requests to
+`VITE_WOMPI_BASE_URL` (`src/lib/wompi.ts`): `fetchAcceptanceTokens()`
+(`GET /merchants/info`, header `x-merchant-public-key`) and `tokenizeCard()`
+(`POST /tokens/cards`). `CardForm` loads the tokens when it opens and shows two required
+checkboxes, unchecked by default, each linking its PDF in a new tab: Wompi's terms and
+conditions, and the personal data authorization. The save button stays disabled until the tokens
+are loaded and both are accepted; a failed load shows a retry. Both tokens go to
+`POST /billing/payment-method/` with the card token (`acceptance_token`,
+`accept_personal_auth`): the backend creates the Wompi payment source and charges with it.
+Tokens older than `ACCEPTANCE_MAX_AGE_MS` (30 min), or from a refused attempt, are fetched again
+before sending, and changed documents must be accepted again. `payment_method_needs_update` of
+`/billing/status/` marks a card saved before payment sources: `PaymentMethodSection` asks the
+admin to enter it again, and `has_payment_method` is already `false` for it. A test that
+renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
+`docs/API_INTEGRATION.md § Tarjeta y cobro con Wompi`.
 
 ### Phone, document and text fields
 
@@ -467,6 +611,11 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
   refused as ambiguous). Quantity `NumberInput`s pass `decimals={QTY_DECIMALS}`; money keeps 2 decimals and
   hours 2. Animal counts are integers and are not quantities.
+- **A number read from a CSV or Excel cell goes through a parser, never through a regex that strips characters.**
+  `parseQuantityText` for quantities (3 decimals) and `parseDecimalInput` (`features/produccion/numbers.ts`, 2 decimals)
+  for money, hours and the weight of an animal: the Animales import reads Peso and Precio_adq with it (`parsePesoCSV`,
+  `parsePrecioAdqCSV`), so `445,5` is 445.5 and not 4455, and a cell that is ambiguous (`1.500`) or not a number is a
+  row error. `Number(raw.replace(/[^\d.-]/g, ''))` drops the decimal comma: do not write it again.
 - **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
   sale can have one) and date travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
   offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
@@ -481,8 +630,10 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
 - **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
   6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
-  `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
-  the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
+  `GET /finance/statements/range/?start&end`. The list and the ranges follow the facility of the header
+  (`withFacility`, see "Finanzas is scoped per tab"); a 403 (the consolidated history for a facility-limited user, or
+  a facility that is not theirs) hides the control. Offline the range is `rangeStatement` over Dexie with the same
+  scope: flows exact, Semilla's insumos expense and the
   equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared
   `components/shared/PeriodBar.tsx` (Producción uses it with `PRODUCTION_PERIODS`, Histórico with `HISTORY_PERIODS`);
   date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
@@ -519,15 +670,15 @@ Two rules that keep the numbers honest:
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
 `/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
 `/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
-`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
-`/finance/purchases/` and `/finance/losses/`. Two do not:
-`/finance/statements/` answers 400, since the persisted history is written
-company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
+`/health/vaccines/`, `/finance/summary/`, `/finance/statements/` and
+`/finance/statements/range/` (the history is saved per facility too),
+`/finance/batch-costs/`, `/finance/purchases/` and `/finance/losses/`. One does not:
+`/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.
 
 Cultivos is offline-first like the rest (Dexie, `scopedToFacility`): `withFacility` only
-serves the screens that still read the API (`/finance/summary/`, `/finance/batch-costs/`
-online).
+serves the screens that still read the API (`/finance/summary/`, `/finance/statements/`,
+`/finance/batch-costs/` online).
 
 **The offline-first lists do not use `withFacility`.** Animales, Insumos,
 Herramientas, Producción, Cultivos and the records of Finanzas (compras, pérdidas) render from Dexie (`useLiveQuery`), not from a list
@@ -564,17 +715,42 @@ no `facility` column, so `useSaludAnimal` resolves the animals of the facility i
 Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
 the backend, where the animal is the single source of truth for the location.
 
-**Finanzas is scoped per tab, because the backend is.** `resumen`,
+**Finanzas is scoped per tab, because the backend is.** `resumen`, `historico`,
 `rentabilidad`, `compras` and `perdidas` reach endpoints that honour
 `?facility=`; `FINANCE_TABS` records which ones with `facilityScoped`, and
 `FinancePage` reads it to decide whether the `<ScopeBadge>` shows the facility or
 "Todas las sedes", printing a notice on the tabs that are always consolidated.
 
-`historico` and `proveedores` stay consolidated, and for different reasons. The
-statements endpoint rejects the param outright. The supplier one ignores it by
+`proveedores` stays consolidated: the supplier endpoint ignores the param by
 design: a supplier is contracted company-wide and bought from at any facility, so
 `Supplier` has no facility column at all. The facility of a purchase lives on the
 purchase.
+
+**Histórico has two histories, the consolidated one and one per facility**, and
+they are never mixed (`FinancialStatement.facility` on the backend, `facility` on
+each row). `useFinanceStatements` and `useRangeStatement` take the facility from
+the header, send it with `withFacility`, load again when it changes and tag what
+they loaded with its scope, so rows loaded for one scope are never shown under
+another. The records with no facility only count in the consolidated one, so the
+facilities do not have to add up to it. Rules that keep it honest:
+
+- **A user limited to some facilities** gets the history of each of their
+  facilities and never the consolidated one. On "all facilities" the backend
+  answers 403 and `StatementsTab` shows its explanation (no error, no retry, no
+  period control), pointing at the picker when there is one; the same for a
+  facility that is not theirs. With one of their facilities picked the list and
+  the ranges load.
+- **Offline** each scope reads its own saved list: the saved read is keyed by
+  the url, facility included, and `warmApiCache` saves the consolidated list plus
+  one per facility the header can pick (`facilityStatementsUrl`, the same url
+  `withFacility` builds). This month and the ranges are recomputed from Dexie
+  with the same scope (`currentStatement`, `rangeStatement`).
+- **A backend from before the per-facility history** answers 400 to
+  `?facility=`. `loadStatements` / `loadRangeStatement` recognise that refusal
+  (`isConsolidatedOnlyRefusal`, not any 400: "Sede no encontrada." and the
+  range's field errors stay errors), load the consolidated history instead and
+  report `consolidatedOnly`; `FinancePage` then labels the tab "Todas las sedes"
+  with the "always consolidated" notice. No flag.
 
 `usePurchases` and `useLosses` stamp `facility` on create when one is active,
 same as the offline hooks, and honour the value if the caller already set one.

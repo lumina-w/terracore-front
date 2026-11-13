@@ -499,7 +499,7 @@ function CultivosContent() {
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { facilities } = useActiveFacility()
   const stampFacility = useStampImportFacility()
-  const { isBlocked, isReadOnly } = useTrialGuard()
+  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)
@@ -703,12 +703,9 @@ function CultivosContent() {
   }
 
   const onExportClick = async () => {
-    if (isBlocked) {
+    // Not the write guard: an overdue or cancelled account still exports.
+    if (isExportBlocked) {
       setBlockModal(true)
-      return
-    }
-    if (isReadOnly) {
-      setPastDueModal(true)
       return
     }
     if (!canExport) {

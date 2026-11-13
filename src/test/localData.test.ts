@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
 import { db } from '@/lib/db'
 import { claimLocalData, clearLocalData, ownerFromToken, pendingCount } from '@/lib/localData'
+import { logoutUser } from '@/services/auth'
 import { resetFakeDb, type FakeDb } from './fakeDexie'
 
 const fake = db as unknown as FakeDb
@@ -175,5 +176,79 @@ describe('every module and the queue of deferred actions go with the rest', () =
 
     expect(await fake.pending_actions.count()).toBe(1)
     expect(await fake.animals.count()).toBe(1)
+  })
+})
+
+describe('the API answers an older service worker kept in Cache Storage', () => {
+  /** jsdom has no Cache API: each test puts its own in place. */
+  function stubCaches(deleteCache: (name: string) => Promise<boolean>) {
+    const del = vi.fn(deleteCache)
+    vi.stubGlobal('caches', { delete: del })
+    return del
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('go with the rest when the local data is wiped', async () => {
+    const del = stubCaches(async () => true)
+    await fill()
+
+    await clearLocalData()
+
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(del).toHaveBeenCalledWith('api-cache')
+    expect(await total()).toBe(0)
+  })
+
+  it('go when a different account takes over the device', async () => {
+    const del = stubCaches(async () => true)
+    await fill()
+    await fake.sync_meta.put({ id: 'owner', last_sync: null, owner: 't:u1' })
+
+    await claimLocalData('t:u2')
+
+    expect(del).toHaveBeenCalledWith('api-cache')
+    expect(await fake.api_cache.count()).toBe(0)
+  })
+
+  it('go on sign-out, which does not wait for Cache Storage to answer', async () => {
+    const del = stubCaches(() => new Promise<boolean>(() => {}))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    )
+    localStorage.setItem('tc_access', 'access')
+    localStorage.setItem('tc_refresh', 'refresh')
+    await fill()
+
+    await logoutUser()
+
+    expect(del).toHaveBeenCalledWith('api-cache')
+    expect(localStorage.getItem('tc_access')).toBeNull()
+    expect(await total()).toBe(0)
+  })
+
+  it('never make the wipe fail when Cache Storage refuses', async () => {
+    const del = stubCaches(async () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+    await fill()
+
+    await expect(clearLocalData()).resolves.toBeUndefined()
+
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(await total()).toBe(0)
+  })
+
+  it('leave the wipe as it was where there is no Cache API', async () => {
+    expect('caches' in window).toBe(false)
+    await fill()
+
+    await expect(clearLocalData()).resolves.toBeUndefined()
+
+    expect(await total()).toBe(0)
   })
 })

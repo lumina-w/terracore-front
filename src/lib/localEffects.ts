@@ -5,12 +5,18 @@ import { roundQty } from '@/lib/quantity'
  * Cross-module effects, mirrored on the device.
  *
  * Some records move the stock of another module when the server applies them
- * (`backend/sync/services.py`): a production batch consumes the supplies of its
- * lines (`_consume_batch_supplies`), a vaccine record discounts its
- * `supply_used` (`_discount_vaccine_stock`) and deleting one gives it back
+ * (`backend/sync/services.py`). A production batch owns the stock of its lines
+ * for its whole life: creating it consumes them (`_consume_batch_supplies`),
+ * editing it takes or gives back the difference per supply
+ * (`_settle_batch_supplies`) and deleting it gives everything back
+ * (`_return_batch_supplies`). A vaccine record discounts its `supply_used` by
+ * `quantity_used` and, for the applied dose, the `Vacuna` supply named like the
+ * vaccine (`_discount_vaccine_stock`); deleting one gives both back
  * (`_return_vaccine_stock`). Offline, the user must see that at once in
  * Insumos, the Panel and the forms, so each of those writes a provisional
- * effect here, tied to the id of the record that causes it.
+ * effect here, tied to the id of the record that causes it. The stock is the
+ * server's to move: nothing here, and no screen, adjusts a supply by hand for
+ * a batch or for a vaccination.
  *
  * The effect is an OVERLAY, never written into the supply row:
  *
@@ -44,7 +50,7 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
-/** One effect per record and operation: a record that was created and then deleted has two. */
+/** One pending effect per record and operation: a synced record edited and then deleted has two. */
 export function effectId(model: SyncModelKey, id: string, op: LocalEffect['source_op']): string {
   return `${model}:${id}:${op}`
 }
@@ -77,6 +83,20 @@ export async function batchConsumption(suppliesUsed: unknown): Promise<EffectLin
   return normalize(lines)
 }
 
+/**
+ * What the stock gets when the lines of a batch the server already has go from
+ * `before` to `after`: the server takes what a supply went up by and gives
+ * back what it went down by. `after` empty is the batch being deleted, which
+ * gives everything back. Supplies this device does not know, or holds as
+ * deleted, move nothing: the server gives nothing back to a deleted supply and
+ * refuses to take from one.
+ */
+export async function batchDelta(before: unknown, after: unknown): Promise<EffectLine[]> {
+  const was = await batchConsumption(before)
+  const is = await batchConsumption(after)
+  return normalize([...is, ...was.map((l) => ({ supply_id: l.supply_id, delta: -l.delta }))])
+}
+
 /** What a vaccine record discounts: `quantity_used` of `supply_used`, if both are set. */
 export async function vaccineDiscount(
   supplyUsed: unknown,
@@ -89,6 +109,106 @@ export async function vaccineDiscount(
   // discount one it does not have.
   if (!supply || supply.deleted_at) return []
   return normalize([{ supply_id: supplyUsed, delta: sign * num(quantityUsed) }])
+}
+
+/** Why a dose was left undiscounted: the supply that matched and what it lacked. */
+export type DoseShortage = {
+  supply_id: string
+  supply_name: string
+  available: number
+  requested: number
+  unit: string
+}
+
+type DoseRecord = {
+  vaccine_name?: unknown
+  dose?: unknown
+  animal?: unknown
+  supply_used?: unknown
+  /** Set on rows of an offline import: the server leaves their dose alone. */
+  skip_dose_discount?: unknown
+}
+
+/**
+ * The supply the server takes the applied dose from: the mirror of
+ * `match_dose_supply` (`backend/health/services.py`) over Dexie. A live supply
+ * of category `vacuna` whose name is exactly the vaccine's. With several, the
+ * one in the animal's facility wins, then the lowest `code`, then the lowest
+ * id. This device only holds the supplies the user may see, which is the
+ * server's own cut for a user restricted to some facilities.
+ */
+export async function matchDoseSupply(
+  vaccineName: unknown,
+  animalId: unknown,
+): Promise<Row | undefined> {
+  if (typeof vaccineName !== 'string' || !vaccineName) return undefined
+  const candidates = (await db.supplies
+    .filter((r) => !r.deleted_at && r.category === 'vacuna' && r.name === vaccineName)
+    .toArray()) as Row[]
+  if (candidates.length === 0) return undefined
+  const animal = typeof animalId === 'string' && animalId ? await db.animals.get(animalId) : null
+  const facility = (animal as Row | null | undefined)?.facility ?? null
+  const rank = (row: Row): [number, string, string] => [
+    (row.facility ?? null) === facility ? 0 : 1,
+    String(row.code ?? ''),
+    String(row.id),
+  ]
+  return [...candidates].sort((a, b) => {
+    const [fa, ca, ia] = rank(a)
+    const [fb, cb, ib] = rank(b)
+    if (fa !== fb) return fa - fb
+    if (ca !== cb) return ca < cb ? -1 : 1
+    return ia < ib ? -1 : ia > ib ? 1 : 0
+  })[0]
+}
+
+/**
+ * What the server discounts for the applied dose when it creates a vaccine
+ * record (`discount_vaccine_dose`), by the same rules: nothing without a dose
+ * or a matching supply, nothing when that supply is the record's own
+ * `supply_used` (never the same supply twice), and nothing when the stock this
+ * device shows does not cover the dose. That last case never blocks the
+ * record: `short` says what was missing so the screen can warn. Call it before
+ * the record's own effect is written, so it is not counted against itself.
+ */
+export async function vaccineDoseDiscount(
+  record: DoseRecord,
+): Promise<{ lines: EffectLine[]; short: DoseShortage | null }> {
+  const none = { lines: [], short: null }
+  const dose = num(record.dose)
+  if (!(dose > 0) || record.skip_dose_discount === true) return none
+  const supply = await matchDoseSupply(record.vaccine_name, record.animal)
+  if (!supply) return none
+  const supplyId = String(supply.id)
+  if (supplyId === record.supply_used) return none
+  const available = (await shownQuantity(supplyId)) ?? 0
+  if (available < dose) {
+    return {
+      lines: [],
+      short: {
+        supply_id: supplyId,
+        supply_name: String(supply.name ?? ''),
+        available,
+        requested: dose,
+        unit: String(supply.unit ?? ''),
+      },
+    }
+  }
+  return { lines: normalize([{ supply_id: supplyId, delta: -dose }]), short: null }
+}
+
+/**
+ * What the server gives back when it deletes a vaccine record: `quantity_used`
+ * to `supply_used` and `dose_quantity_used` to `dose_supply`, the two discounts
+ * the record itself says it made. A record from before the dose was the
+ * server's carries no `dose_supply` and gets nothing back for it.
+ */
+export async function vaccineReturn(row: Row | undefined): Promise<EffectLine[]> {
+  if (!row) return []
+  return normalize([
+    ...(await vaccineDiscount(row.supply_used, row.quantity_used, 1)),
+    ...(await vaccineDiscount(row.dose_supply, row.dose_quantity_used, 1)),
+  ])
 }
 
 /** Saves the effect of a record (replacing its previous one), or removes it when it moves nothing. */
@@ -154,6 +274,25 @@ export async function refreshCreationEffect(
 }
 
 /**
+ * An edit, made offline, of a record the server already has. The server
+ * applies the difference when the edit reaches it, against what it has
+ * stored, and every edit made before that travels as one outbox entry: so the
+ * difference of this edit is added to what the earlier ones already moved.
+ *
+ * Call `purgeEffects` before the edit is queued: what is left then in the
+ * record's `update` effect is of an edit still waiting, not of one the server
+ * rejected or the pull overwrote.
+ */
+export async function addUpdateEffect(
+  model: SyncModelKey,
+  sourceId: string,
+  lines: EffectLine[],
+): Promise<void> {
+  const current = await db.local_effects.get(effectId(model, sourceId, 'update'))
+  await setEffect(model, sourceId, 'update', [...(current?.lines ?? []), ...lines])
+}
+
+/**
  * True while the record still waits to be created or deleted on the server and
  * carries a provisional effect that the server will apply with it. An edit of
  * such a record is part of that same pending write: the effect follows it and
@@ -184,11 +323,29 @@ export async function markEffectSent(
   sourceId: string,
   op: string,
 ): Promise<void> {
-  if (op !== 'create' && op !== 'delete') return
-  const id = effectId(model, sourceId, op)
-  const effect = await db.local_effects.get(id)
-  if (!effect) return
-  await db.local_effects.put({ ...effect, state: 'sent', sent_at: new Date().toISOString() })
+  if (op !== 'create' && op !== 'update' && op !== 'delete') return
+  const sentAt = new Date().toISOString()
+  // A delete that follows offline edits travels as one entry: the server gives
+  // back what it has stored, which is what the delete and those edits add up to.
+  const ops: LocalEffect['source_op'][] = op === 'delete' ? ['delete', 'update'] : [op]
+  for (const sourceOp of ops) {
+    const id = effectId(model, sourceId, sourceOp)
+    const effect = await db.local_effects.get(id)
+    if (!effect) continue
+    if (sourceOp === 'update') {
+      // The record stays and can be edited again before the pull: the accepted
+      // edit keeps counting under a key of its own and leaves the slot free.
+      await db.local_effects.delete(id)
+      await db.local_effects.put({
+        ...effect,
+        id: `${id}:${crypto.randomUUID()}`,
+        state: 'sent',
+        sent_at: sentAt,
+      })
+    } else {
+      await db.local_effects.put({ ...effect, state: 'sent', sent_at: sentAt })
+    }
+  }
 }
 
 /** The effects that count right now: `sent` ones, and `pending` ones whose source is still queued. */

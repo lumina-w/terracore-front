@@ -26,6 +26,8 @@ function setSession(token: string | null, role: 'admin' | 'operator' | 'readonly
     authReady: true,
     mustChangePassword: false,
     clearMustChangePassword: vi.fn(),
+    termsRequired: false,
+    clearTermsRequired: vi.fn(),
   })
   vi.mocked(useRole).mockReturnValue({ role, isAdmin: role === 'admin' } as ReturnType<
     typeof useRole

@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useEffect, useState } from 'react'
+import { useActiveFacility, useFacilityChoice } from '@/context/facility-context'
 import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
 import { Notice } from '@/components/molecules/notice'
 import { PeriodBar } from '@/components/shared/PeriodBar'
@@ -238,8 +239,20 @@ function StatementDetail({
  * `planLevel` is the tenant's current level, from the summary. It is only used
  * to explain rows generated on a lower plan; which lines a row carries comes
  * from the row itself (see `statementFromBackend`).
+ *
+ * Both the monthly list and the ranges follow the facility picked in the header
+ * (the hooks send `?facility=`). `onConsolidatedOnly` tells the page when that
+ * could not be honoured, because the backend is one from before the history
+ * existed per facility: what is on screen is then the consolidated history, and
+ * the page has to label it as such.
  */
-export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = {}) {
+export function StatementsTab({
+  planLevel,
+  onConsolidatedOnly,
+}: {
+  planLevel?: FinancePlanLevel
+  onConsolidatedOnly?: (consolidatedOnly: boolean) => void
+} = {}) {
   const [period, setPeriod] = useState('month')
   const today = todayInBogota()
   const [customFrom, setCustomFrom] = useState(() => addDaysISO(todayInBogota(), -29))
@@ -250,8 +263,17 @@ export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = 
   const monthly = useFinanceStatements()
   const ranged = useRangeStatement(range?.start ?? null, range?.end ?? null)
 
-  // A user limited to some facilities is refused the history (403): there is no
-  // period to choose, so the control is not offered, like the monthly list.
+  const consolidatedOnly = monthly.consolidatedOnly || ranged.consolidatedOnly
+  useEffect(() => {
+    onConsolidatedOnly?.(consolidatedOnly)
+  }, [consolidatedOnly, onConsolidatedOnly])
+  // Leaving the tab forgets it: the next visit finds out again.
+  useEffect(() => () => onConsolidatedOnly?.(false), [onConsolidatedOnly])
+
+  // A user limited to some facilities is refused the consolidated history, and
+  // the history of a facility that is not theirs (403): there is no period to
+  // choose, so the control is not offered. With one of their facilities picked
+  // in the header neither request is refused and the control is back.
   const restricted = monthly.errorStatus === 403 || ranged.errorStatus === 403
   const serverError = rangeErrorText(ranged.fieldErrors ?? null)
 
@@ -272,11 +294,12 @@ export function StatementsTab({ planLevel }: { planLevel?: FinancePlanLevel } = 
   return (
     <div className="space-y-6">
       {bar}
-      {ranged.errorStatus === 403 ? (
+      {period === 'month' || monthly.errorStatus === 403 ? (
+        // Also for a range the account may not see: one explanation, the list's.
+        <MonthlyHistory planLevel={planLevel} history={monthly} />
+      ) : ranged.errorStatus === 403 ? (
         // The server's own words, no retry: the account is limited to some facilities.
         <StateMessage tone="error">{ranged.error}</StateMessage>
-      ) : period === 'month' || restricted ? (
-        <MonthlyHistory planLevel={planLevel} history={monthly} />
       ) : (
         <RangeView range={range} planLevel={planLevel} data={ranged} />
       )}
@@ -326,6 +349,8 @@ function MonthlyHistory({
 }) {
   const { statements, loading, error, errorStatus, refetch, source, hasPending } = history
   const [selectedId, setSelectedId] = useState('')
+  const { facilityId } = useActiveFacility()
+  const canChooseFacility = useFacilityChoice()
 
   useEffect(() => {
     if (statements.length && !statements.some((s) => s.id === selectedId)) {
@@ -345,6 +370,13 @@ function MonthlyHistory({
               ? 'No tienes acceso al histórico de resultados con tu plan o tu rol actual. Si crees que es un error, pide al administrador que revise tus permisos.'
               : `No se pudo cargar el histórico: ${error}`}
           </p>
+          {/* Refused on "all facilities" only: the history of each of their own is open. */}
+          {blocked && facilityId === null && canChooseFacility && (
+            <p className="m-0 text-sm text-muted-foreground">
+              Si tu usuario está limitado a algunas sedes, elige una de ellas en el selector de sede
+              para ver su histórico.
+            </p>
+          )}
           {!blocked && (
             <Button
               variant="secondary"

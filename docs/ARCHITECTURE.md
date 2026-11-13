@@ -107,6 +107,7 @@ src/
 │   ├── localEffects.ts            # Efectos entre módulos en Dexie (`local_effects`): stock provisional
 │   ├── onboarding.ts              # Pasos de la guía del primer ingreso, derivados de los datos
 │   ├── apiCache.ts                # Lecturas GET guardadas en Dexie (`api_cache`)
+│   ├── swCache.ts                 # Borra el `api-cache` que dejó el service worker de versiones anteriores
 │   ├── statusCache.ts             # Último estado del tenant y del usuario, para arrancar sin red
 │   ├── operation.ts               # showsAnimals() / showsCrops() según el tipo de operación
 │   ├── offlineMutation.ts         # Escrituras optimistas contra la base local
@@ -187,11 +188,20 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   Semilla) y llevan un aviso ("incluye cambios sin sincronizar"). Al sincronizar se vuelven a
   pedir al servidor. El histórico se persiste en el servidor cuando se lista (`GET /statements/`),
   así que no hay nada que encolar: se recalcula al sincronizar.
+  **Histórico por sede**: el histórico sigue la sede del encabezado, como el Resumen. Hay dos
+  historiales que no se mezclan, el consolidado (`GET /finance/statements/`) y el de cada sede
+  (`?facility=`), y cada uno tiene su propia lectura guardada: la clave es la url con su query, así
+  que una sede nunca abre sin conexión con la lista consolidada ni al revés. `warmApiCache` guarda
+  la consolidada y una por cada sede que el encabezado deja elegir. El mes en curso se recalcula en
+  el dispositivo con el mismo alcance (`currentStatement`), y un registro sin sede solo cuenta en
+  el consolidado: las sedes no tienen que sumarlo. Los hooks etiquetan lo cargado con su alcance y
+  no lo muestran bajo otro mientras llega la respuesta de la sede nueva.
   **Histórico por período**: "Mensual" (por defecto) lista las filas persistidas de
   `GET /finance/statements/`. "Semana" (últimos 7 días), "3 meses" (90), "6 meses" (180) y "Rango"
   (dos fechas, ambas obligatorias, fin >= inicio, fin <= hoy, máximo 366 días) piden
-  `GET /finance/statements/range/?start=&end=` (consolidado: nunca se manda `?facility=`; un
-  usuario limitado a sedes recibe 403 y no ve el control). Sin conexión se calcula desde Dexie con
+  `GET /finance/statements/range/?start=&end=` (con `?facility=` si hay sede activa; un
+  usuario limitado a sedes recibe 403 en el consolidado o en una sede que no es suya, y entonces
+  no ve el control sino la explicación). Sin conexión se calcula desde Dexie con el mismo alcance,
   `statementData` (`rangeStatement` en `lib/localMetrics.ts`): los flujos (ingresos y gastos por
   categoría) son exactos con los registros del dispositivo; el gasto en insumos de Semilla (sale
   de movimientos de stock) y el patrimonio (siempre el valor de hoy, `equity_as_of: "today"`) son
@@ -223,6 +233,53 @@ aplican a la fila local y quedan en el outbox con la `version` que tenía el reg
   el navegador (`readImportFile`) y siempre viaja como `records`; sin conexión cada fila es
   una creación del outbox; el ajuste guarda `quantity_base` y `adjustment_id` para que `/sync/`
   aplique la diferencia (ver `queueStockAdjustment`).
+- **Peso y precio en el importe de Animales**: se leen con `parseDecimalInput`
+  (`features/produccion/numbers.ts`), el mismo lector de dos decimales de los importes de
+  Herramientas, Producción y Cultivos y hermano de `parseQuantityText` (tres decimales, Insumos).
+  `445,5` y `445.5` son 445.5; `1.500`, `1,500`, `445 kg` o un texto son un error de fila
+  ("debe ser un número con máximo 2 decimales"), nunca un número distinto del escrito. Antes el
+  peso se limpiaba con una expresión que quitaba la coma y `445,5` se importaba como 4455. Las
+  filas de un CSV, de un `.xlsx` y de un importe sin conexión salen del mismo parser.
+
+### Alcance por sede: cuando cambia lo que el usuario puede ver
+
+Otorgar o retirar un acceso a una sede no cambia ninguna fila, así que el pull incremental no lo
+delata: las filas de la sede perdida solo dejan de venir (y seguían legibles sin conexión), y las
+filas anteriores de una sede ganada quedan detrás de `last_sync`. Hay dos mecanismos:
+
+- **El pull completo** (`pullFromServer(fetch, { full: true })`): pide todo, sin `last_sync`, y si
+  leyó todas las páginas `dropOutOfScope` quita las filas que no vinieron. Nunca quita una fila
+  con `_dirty`, con una entrada en el outbox o escrita después de empezar el pull. Corre una vez
+  al día (`fullPullDue`) y cuando se pide (`requestFullPull`: el admin cambia sus propios accesos
+  en este dispositivo, o un push vuelve rechazado sin la copia del servidor).
+- **El alcance que anuncia el servidor**: cada página de `GET /sync/` trae `facility_scope`
+  (`null` sin restricción, o la lista de sedes, que puede ser vacía). El dispositivo guarda el
+  de su último pull en `sync_meta` (fila `facility_scope`, que `clearLocalData` borra con el
+  resto; la siembra inicial la deja escrita). Cuando el que llega es distinto, o el dispositivo
+  nunca guardó uno, `pullFromServer` hace enseguida ese pull completo: trae lo ganado y quita lo
+  perdido, incluidos los registros sin sede (un usuario acotado no los recibe) y los que heredan
+  la sede (la vacuna por su animal, las líneas de una compra con ella). También borra las
+  lecturas guardadas de `lib/apiCache.ts` (`dropFacilityScopedReads`: todo menos
+  `/auth/users/me/` y `/billing/status/`, que no hablan de sedes y hacen falta para arrancar sin
+  red) y reinicia el calentamiento para que `warmApiCache` las guarde de nuevo. `useSync` avisa
+  con `DATA_SYNCED` para que las pantallas que leen el API se recarguen. La tabla `facilities`
+  no se recorta: el servidor le lista todas las sedes a cualquier rol.
+
+Lo pendiente nunca se pierde en silencio. `syncAll` empuja antes de traer: una entrada del
+outbox que apunta a una sede perdida ya fue rechazada por el servidor y está en la bandeja
+"Cambios rechazados" cuando se mira el alcance. Si el push no pudo resolverla (cuenta en solo
+lectura, un pull suelto), su fila se conserva hasta el push que la resuelva. `local_effects` no
+necesita nada propio: sus filas son ids y diferencias de stock, las `sent` se liquidan en
+cada pull que lee todas las páginas y las `pending` viven mientras su registro siga en el outbox. El alcance
+nuevo se guarda solo cuando el pull completo terminó; antes se olvida el anterior, para que un
+pull cortado por la red, o un alcance que volvió a moverse entre páginas, se reintente en la
+sincronización siguiente. Un cambio de rol entra por el mismo camino: un admin nunca está
+acotado (`null`), así que pasar a admin o dejar de serlo mueve el alcance.
+
+Compatibilidad sin banderas: un backend anterior no manda `facility_scope` y entonces no se
+compara, no se guarda y no se borra nada (el comportamiento de siempre, con el pull completo
+diario); un valor que no sea `null` ni una lista de ids se lee como ausente. Un front anterior
+ignora el campo.
 
 ### Efectos entre módulos (`lib/localEffects.ts`)
 
@@ -230,14 +287,19 @@ Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
 (`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
 Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 
-| Registro origen               | Efecto en el servidor                                                                | Espejo local                 |
-| ----------------------------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo | resta provisional por insumo |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                | resta provisional            |
-| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                      | suma provisional             |
+| Registro origen               | Efecto en el servidor                                                                                | Espejo local                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                 | resta provisional por insumo              |
+| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado | suma o resta provisional de la diferencia |
+| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                              | suma provisional                          |
+| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` y la dosis del insumo Vacuna   | resta provisional por insumo              |
+| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado a cada insumo                                        | suma provisional                          |
 
-Compras, pérdidas, animales, cultivos y la edición o el borrado de un lote ya sincronizado no
-mueven ni devuelven stock en el servidor (el costo de lote y las cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
+El servidor es el dueño del stock de un lote durante toda su vida, por REST y por `/sync/`, en la
+misma transacción que la escritura del lote. Por eso **ninguna pantalla ajusta el stock de un lote
+a mano** (ni `adjust-stock` ni un ajuste encolado): el servidor lo contaría dos veces. Compras,
+pérdidas, animales y cultivos no mueven ni devuelven stock en el servidor (el costo de lote y las
+cifras de Finanzas ya salen de Dexie, `lib/localMetrics.ts`).
 
 **El efecto es una capa encima de la fila, nunca se escribe en ella.** La tabla `local_effects`
 guarda el delta ligado al registro origen (`<modelo>:<id>:<operación>`) y lo que se muestra es
@@ -252,14 +314,68 @@ servidor, así que cuando el registro sincroniza y el pull la reemplaza no hay n
   contando hasta que un pull que empezó después trae el insumo (`settleSentEffects`), o una
   respuesta del servidor con su stock (ajuste online). Si el insumo tiene un cambio propio sin
   enviar, conserva el efecto hasta que su fila se reemplace.
-- Editar un lote cuya creación sigue en el outbox recalcula el efecto desde sus líneas nuevas
-  (`refreshCreationEffect`) y la pantalla no ajusta el stock a mano, que el servidor contaría dos
-  veces. Editar un lote ya sincronizado sigue ajustando por diferencia (el servidor no recalcula).
+- Editar un lote cuya creación sigue en el outbox recalcula su efecto `create` desde las líneas
+  nuevas (`refreshCreationEffect`): la edición viaja dentro de esa creación.
+- Editar sin conexión un lote que el servidor ya tiene suma la diferencia de esa edición
+  (`batchDelta`) al efecto `update` del lote (`addUpdateEffect`). Varias ediciones antes de
+  sincronizar viajan como una sola entrada del outbox y el servidor compara con lo que tiene
+  guardado, así que el efecto acumulado es justo lo que el servidor va a mover. Antes de encolar
+  se llama a `purgeEffects`, para que un efecto de una edición que ya no espera (rechazada o
+  pisada por el pull) no vuelva a contar con la entrada nueva. Un `update` aceptado pasa a `sent`
+  con una clave propia, y deja libre el hueco para otra edición hecha antes del pull.
+- Borrar sin conexión un lote que el servidor ya tiene escribe la devolución como efecto `delete`
+  (todo lo que el lote tiene en el dispositivo). Si antes hubo ediciones sin sincronizar, el
+  borrado viaja en la misma entrada y `markEffectSent` marca los dos efectos: juntos suman lo que
+  el servidor devuelve, que es lo que él tenía guardado.
+- Con conexión el lote se guarda por REST y el servidor mueve el stock en la misma petición. La
+  respuesta no trae los insumos, así que `useProduccion` hace un pull enseguida (`pullFromServer`)
+  cuando la escritura cambió el consumo, igual que al borrar una vacuna.
+- Una línea sin `supply_id` (texto libre, importada de CSV o anterior al vínculo con el
+  inventario) no mueve stock, ni aquí ni en el servidor. El formulario de edición no la vincula
+  por nombre: vincularla es agregar ese insumo al lote y el servidor la descontaría entera.
+- Límite conocido: una edición hecha sin conexión justo mientras el push de ese mismo lote está
+  en vuelo queda encolada sin su parte del efecto hasta la sincronización siguiente, que la
+  aplica y trae la cifra del servidor. Es un desfase de pantalla, no de datos.
 - El ajuste manual (`queueStockAdjustment`) parte de lo que se ve, pero se escribe sobre la fila y
   su `quantity_base` es el de la fila: los efectos nunca se cuelan en lo que se envía.
 - Un lote o una vacuna que no alcanza con el stock que muestra el dispositivo se guarda igual
   (el dispositivo puede estar desactualizado) con un aviso; la decisión es del servidor y, si lo
   rechaza, el descuento se revierte y el rechazo queda en la bandeja.
+
+**La dosis de una vacunación.** Además de `supply_used`, el servidor descuenta la dosis aplicada
+del insumo de categoría Vacuna que se llama como la vacuna, en la misma escritura que crea el
+registro (REST y `/sync/`), y la devuelve al borrarlo. Antes lo hacía esta app con un
+`decrease-stock` aparte después de guardar (o un ajuste encolado sin conexión): no era atómico con
+el registro, se aplicaba aunque `/sync/` lo rechazara y nunca se devolvía. **Ninguna pantalla ajusta
+un insumo por una vacunación.**
+
+- `vaccineDoseDiscount` (`lib/localEffects.ts`) es el espejo de la regla del servidor
+  (`match_dose_supply`): insumo vivo de categoría `vacuna` con exactamente ese nombre; si hay
+  varios, el de la sede del animal, luego el de menor código, luego el de menor id. Nunca el propio
+  `supply_used` del registro (un insumo no se descuenta dos veces) y nada si el stock que se
+  muestra no cubre la dosis. Dexie solo tiene los insumos que el usuario puede ver, que es el
+  recorte del servidor para un usuario acotado a unas sedes.
+- Sin conexión, `useSaludAnimal.create` escribe un solo efecto `create` con las dos líneas
+  (`supply_used` y la dosis). Editar un registro cuya creación sigue en el outbox lo recalcula
+  (la edición viaja dentro de esa creación); editar uno que el servidor ya tiene no mueve nada,
+  porque lo descontado se fija al crear.
+- Borrar escribe la devolución de lo que el registro dice que descontó (`vaccineReturn`:
+  `quantity_used` a `supply_used` y `dose_quantity_used` a `dose_supply`). Un registro anterior al
+  cambio no trae `dose_supply` y no devuelve nada por la dosis.
+- Con conexión la escritura es el registro solo. La respuesta trae `supply_decreased` y
+  `dose_decreased`; si movió stock, el hook hace un pull enseguida, igual que al borrar.
+- Sin stock para la dosis la vacunación no se bloquea: el registro se guarda, no se descuenta nada
+  y se avisa (`doseShortage` del resultado de `create`). Con conexión lo dice el servidor
+  (`dose_decreased.discounted = false`, `reason: "insufficient_stock"`); sin conexión, el stock
+  que muestra el dispositivo. Si el servidor no pudo descontarla al sincronizar, el push lo
+  devuelve en `warnings` (`dose_not_discounted`) y el aviso queda en la bandeja de cambios
+  rechazados, con el registro ya aceptado.
+- Un historial importado sin conexión entra a `/sync/` como altas: cada fila lleva
+  `skip_dose_discount` para que el servidor no descuente su dosis, como el importe con conexión.
+- Versiones distintas: una respuesta sin `dose_decreased` significa que el servidor no hizo nada
+  por la dosis (ningún insumo coincide, o es un backend anterior al cambio), y esta app no lo hace
+  en su lugar. Una app anterior al cambio contra el backend nuevo la descuenta dos veces. Por eso
+  los dos repos se promueven juntos, el backend primero.
 
 ### Cola de acciones diferidas
 
@@ -299,6 +415,36 @@ servidor acepta trabajo encolado se dispara `DATA_SYNCED` (`useDataSynced`,
 `warmApiCache` guarda las lecturas REST tras sincronizar, para que cada pantalla abra sin red
 aunque no se haya visitado antes.
 
+### Service worker
+
+El service worker es el que genera Workbox (`vite-plugin-pwa`, en `vite.config.ts`) y **solo
+precachea el shell de la app** (JS, CSS, HTML, íconos y fuentes): no guarda ninguna respuesta del
+API. No agregues una ruta `runtimeCaching` para `/api/`. Cache Storage se indexa por URL, sin
+usuario ni token, así que la ruta `NetworkFirst` que existía antes le respondía a la cuenta
+siguiente de un dispositivo compartido, sin red o con red lenta (10 s), con la respuesta de la
+cuenta anterior como un `200` normal. Esa respuesta no traía `X-TC-Stale`, y `fetchWithAuth` la
+tomaba por fresca y la guardaba. Las lecturas sin conexión del API salen solo de `lib/apiCache.ts`
+(Dexie, por usuario).
+
+Las versiones anteriores dejaron un caché `api-cache` en Cache Storage que Workbox no borra por sí
+solo. `dropLegacyApiCache()` (`lib/swCache.ts`) lo borra al arrancar la app (`main.tsx`) y dentro
+de `clearLocalData()`, es decir, al cerrar sesión y al cambiar de cuenta. No hace nada donde no
+hay Cache API, nunca lanza y el borrado de la base local no lo espera. `test/swCache.test.ts`
+falla si la ruta vuelve a `vite.config.ts`.
+
+### Almacenamiento persistente
+
+Todo lo que la app guarda en el dispositivo vive en IndexedDB: las tablas de Dexie, el outbox con
+los cambios sin sincronizar y la cola de acciones diferidas. Por defecto ese almacenamiento es
+"best effort": un navegador con poco espacio puede borrar el origen entero sin preguntar.
+`requestPersistentStorage()` (`lib/persistStorage.ts`) le pide al navegador conservarlo
+(`navigator.storage.persist()`). Detecta la API antes de usarla, no pide de nuevo si ya es
+persistente (`persisted()`), corre en segundo plano sin bloquear nada, nunca lanza y pide como
+mucho una vez por carga de la página. Lo llama `AuthProvider` cuando hay sesión, nunca en las
+pantallas públicas: algunos navegadores muestran un aviso de permiso. El navegador decide
+(Chromium según sus propias heurísticas, por ejemplo una PWA instalada; Firefox puede preguntar)
+y una negativa deja todo como estaba. No hay interfaz nueva.
+
 ### Preferencias de notificación (WhatsApp)
 
 `/actividad/preferencias` (`NotificationPreferencesPage`, `useNotificationPreferences`) muestra el
@@ -319,7 +465,8 @@ fingir éxito; los botones no se deshabilitan.
 
 Cerrar sesión borra todas las tablas (`clearLocalData`, incluidas las de los modelos nuevos y la
 cola); el menú pide confirmación si hay pendientes (outbox o acciones) o no hay conexión. Un
-usuario distinto nunca hereda la base del anterior (`claimLocalData`).
+usuario distinto nunca hereda la base del anterior (`claimLocalData`). `clearLocalData` también
+borra el `api-cache` de Cache Storage que dejaron las versiones anteriores (ver Service worker).
 
 ## Mapeo backend ↔ frontend
 
