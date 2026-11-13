@@ -747,11 +747,11 @@ export function LoginPage() {
               <div className="relative overflow-hidden rounded-[27px] bg-background/90 p-6 text-foreground backdrop-blur-2xl sm:p-9">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--color-primary),var(--color-accent),var(--color-primary))]"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-[linear-gradient(90deg,var(--color-primary),var(--color-accent),var(--color-primary))]"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-28 left-1/2 size-64 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
+                  className="pointer-events-none absolute -bottom-28 left-1/2 size-64 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
                 />
                 <div className="relative">
                   {awaitingConfirmation ? (
