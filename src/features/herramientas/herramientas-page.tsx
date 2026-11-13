@@ -547,6 +547,7 @@ function ImportCSVModal({
     <ModalFrame
       icon={<Icon name="arrow-down" size={18} />}
       title="Importar herramientas desde CSV o Excel"
+      hideClose
       subtitle={
         <>
           Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento, CostoCompra,

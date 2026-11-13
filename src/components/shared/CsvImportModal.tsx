@@ -187,6 +187,7 @@ export function CsvImportModal<T>({
       fullScreen
       title={title}
       onClose={onCancel}
+      hideClose
       subtitle={
         <>
           {subtitle}

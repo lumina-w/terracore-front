@@ -729,12 +729,15 @@ function ModalHeader({
   title,
   subtitle,
   onClose,
+  hideClose = false,
 }: {
   icon: string
   tone?: Tone
   title: React.ReactNode
   subtitle?: React.ReactNode
   onClose: () => void
+  /** Hides the top-right X when the footer already has a Cancelar. */
+  hideClose?: boolean
 }) {
   return (
     <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-6 py-5">
@@ -750,9 +753,11 @@ function ModalHeader({
         <h2 className="text-xl font-bold leading-tight tracking-tight text-foreground">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      <IconButton variant="ghost" aria-label="Cerrar ventana" onClick={onClose}>
-        <Icon name="x" size={16} />
-      </IconButton>
+      {!hideClose && (
+        <IconButton variant="ghost" aria-label="Cerrar ventana" onClick={onClose}>
+          <Icon name="x" size={16} />
+        </IconButton>
+      )}
     </div>
   )
 }
@@ -1537,6 +1542,7 @@ function ImportCSVModal({
       onClick={(e) => e.stopPropagation()}
     >
       <ModalHeader
+        hideClose
         icon="arrow-down"
         tone="primary"
         title="Importar insumos desde CSV o Excel"

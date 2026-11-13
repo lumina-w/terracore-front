@@ -1482,6 +1482,7 @@ function ModalShell({
   title,
   sub,
   onClose,
+  hideClose = false,
   footer,
   className,
   children,
@@ -1491,6 +1492,8 @@ function ModalShell({
   title: React.ReactNode
   sub?: React.ReactNode
   onClose: () => void
+  /** Hides the top-right X when the footer already has a Cancelar. */
+  hideClose?: boolean
   footer: React.ReactNode
   className?: string
   children: React.ReactNode
@@ -1516,9 +1519,11 @@ function ModalShell({
           <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
           {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
         </div>
-        <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
-          <Icon name="x" size={16} />
-        </IconButton>
+        {!hideClose && (
+          <IconButton variant="ghost" aria-label="Cerrar" onClick={onClose}>
+            <Icon name="x" size={16} />
+          </IconButton>
+        )}
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
       <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0 max-md:flex-col-reverse max-md:[&>button]:w-full">
@@ -2155,6 +2160,7 @@ function ImportProdModal({
       icon="arrow-down"
       tone="info"
       title="Importar lotes desde CSV o Excel"
+      hideClose
       onClose={onCancel}
       className="md:max-w-3xl"
       sub={

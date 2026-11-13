@@ -356,6 +356,7 @@ function ModalShell({
   title,
   subtitle,
   onClose,
+  hideClose = false,
   footer,
   footerNote,
   size = 'md',
@@ -367,6 +368,8 @@ function ModalShell({
   title: React.ReactNode
   subtitle?: React.ReactNode
   onClose: () => void
+  /** Hides the top-right X when the footer already has a Cancelar. */
+  hideClose?: boolean
   footer: React.ReactNode
   footerNote?: React.ReactNode
   size?: keyof typeof MODAL_MAX_W
@@ -395,13 +398,15 @@ function ModalShell({
           <h2 className="m-0 text-lg font-bold tracking-tight text-foreground">{title}</h2>
           {subtitle && <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-        <IconButton
-          aria-label="Cerrar"
-          onClick={onClose}
-          className="max-md:size-11 max-md:rounded-xl"
-        >
-          <Icon name="x" size={16} />
-        </IconButton>
+        {!hideClose && (
+          <IconButton
+            aria-label="Cerrar"
+            onClick={onClose}
+            className="max-md:size-11 max-md:rounded-xl"
+          >
+            <Icon name="x" size={16} />
+          </IconButton>
+        )}
       </div>
       <div className="px-6 py-5 overflow-y-auto flex-1 max-md:px-4">{children}</div>
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-border shrink-0 max-md:px-4 max-md:pb-6">
@@ -1841,6 +1846,7 @@ function ImportCSVModal({
       size="xl"
       fullScreen
       title="Importar animales desde CSV o Excel"
+      hideClose
       onClose={onCancel}
       subtitle={
         <>

@@ -284,9 +284,9 @@ describe('Cultivos new crop form', () => {
       '.min-w-0',
     ) as HTMLElement
     const grid = notes.parentElement as HTMLElement
-    expect(grid).toHaveClass('grid-cols-2')
+    expect(grid).toHaveClass('grid-cols-1', 'md:grid-cols-2')
     const items = Array.from(grid.children)
-    const wide = items.filter((c) => c.classList.contains('col-span-2'))
+    const wide = items.filter((c) => c.classList.contains('md:col-span-2'))
     expect(wide).toEqual(items.length % 2 === 1 ? [items[items.length - 1]] : [])
   })
 

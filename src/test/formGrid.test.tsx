@@ -4,11 +4,11 @@ import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 
 const cells = (container: HTMLElement) =>
   Array.from((container.firstElementChild as HTMLElement).children).map((c) =>
-    c.classList.contains('col-span-2') ? 'wide' : 'half',
+    c.classList.contains('md:col-span-2') ? 'wide' : 'half',
   )
 
 describe('FormGrid', () => {
-  it('always lays out two columns, every field one column when the count is even', () => {
+  it('lays out one column on a phone and two from md, every field one column when the count is even', () => {
     const { container } = render(
       <FormGrid>
         <input />
@@ -17,7 +17,7 @@ describe('FormGrid', () => {
         <textarea />
       </FormGrid>,
     )
-    expect(container.firstElementChild).toHaveClass('grid-cols-2')
+    expect(container.firstElementChild).toHaveClass('grid-cols-1', 'md:grid-cols-2')
     expect(cells(container)).toEqual(['half', 'half', 'half', 'half'])
   })
 

@@ -23,7 +23,7 @@ export function FormGridWide({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The field layout of every create, edit and exit modal: always two columns,
+ * The field layout of every create, edit and exit modal: two columns from md (one on a phone),
  * fields paired in order. Only parity decides the width: a field left alone on
  * its row (the last of an odd run, or the one right before a `FormGridWide`)
  * takes the whole row, otherwise every field is one column, notes and chip
@@ -54,9 +54,11 @@ export function FormGrid({
   closeRun()
 
   return (
-    <div className={cn('grid grid-cols-2 gap-x-3 gap-y-4 md:gap-x-4', className)}>
+    // One column on a phone (two squeeze placeholders, labels and chip groups at
+    // 375px); the pairing and the odd-run rule apply from md up.
+    <div className={cn('grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2', className)}>
       {items.map((el, i) => (
-        <div key={el.key ?? i} className={cn('min-w-0', spans[i] && 'col-span-2')}>
+        <div key={el.key ?? i} className={cn('min-w-0', spans[i] && 'md:col-span-2')}>
           {el}
         </div>
       ))}

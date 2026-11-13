@@ -14,6 +14,8 @@ type ModalFrameProps = {
   /** Backdrop click and the close button. Omit both by passing `dismissible={false}`. */
   onClose: () => void
   dismissible?: boolean
+  /** Hides the top-right X when the footer already has a Cancelar. */
+  hideClose?: boolean
   /** Buttons row: secondary Cancel + primary action. */
   footer?: React.ReactNode
   /** `form` is a full-screen sheet on mobile, `dialog` stays a centered card. */
@@ -34,6 +36,7 @@ export function ModalFrame({
   subtitle,
   onClose,
   dismissible = true,
+  hideClose = false,
   footer,
   mobile = 'form',
   size = 'md',
@@ -82,7 +85,7 @@ export function ModalFrame({
             </h2>
             {subtitle && <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>}
           </div>
-          {dismissible && (
+          {dismissible && !hideClose && (
             <IconButton variant="ghost" size="sm" aria-label="Cerrar ventana" onClick={onClose}>
               <X size={16} strokeWidth={1.75} aria-hidden />
             </IconButton>

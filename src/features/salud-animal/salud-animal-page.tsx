@@ -2943,7 +2943,7 @@ function ImportVacunasCSVModal({
           </span>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-bold text-foreground tracking-tight">
-              Importar historiales sanitarios desde CSV o Excel o Excel
+              Importar historiales sanitarios desde CSV o Excel
             </h2>
             <p className="text-sm text-muted-foreground">
               Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
@@ -2959,9 +2959,6 @@ function ImportVacunasCSVModal({
             </p>
           </div>
         </div>
-        <IconButton aria-label="Cerrar" onClick={onCancel}>
-          <Icon name="x" size={18} />
-        </IconButton>
       </div>
       <div className="px-4 md:px-6 pt-2 pb-0 shrink-0">
         <ImportSpecTable specs={VAC_SPECS} />

@@ -521,7 +521,7 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   record with legacy empties is still savable. 0 is a value (cost 0), only empty/null is blank. Label with the
   form's required mark, gate the save (`requiredFilled` / `valid`) or report with `requiredMessage()`.
   Auth, profile and company modals are outside this rule.
-- **Every modal form lays its fields in two columns, on every width** (`components/molecules/form-grid.tsx`,
+- **Every modal form lays its fields in two columns from md, one column on a phone** (`components/molecules/form-grid.tsx`,
   `FormGrid`). Only parity decides a field's width: with an odd number of rendered fields the last one takes
   both columns, otherwise every field (Notas and chip groups included) takes one. Do not span a field by
   hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count. The one
