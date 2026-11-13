@@ -228,7 +228,7 @@ describe('vacunasToCSV', () => {
   it('has the import template columns, then the two reading-only ones', () => {
     const csv = vacunasToCSV([], animals, vets)
     expect(csv.split('\n')[0]).toBe(
-      'Animal,Vacuna,Aplicada,Próxima dosis,Dosis,Unidad,Resultado,Costo,Próxima dosis aplicada,Notas,Nombre animal,Veterinario',
+      'Animal,Tipo de evento,Vacuna,Aplicada,Sede,Ubicación,Próxima dosis,Dosis,Unidad,Lote,Resultado,Costo,Próxima dosis aplicada,Hallazgos,Estado nuevo,Notas,Nombre animal,Veterinario',
     )
   })
 

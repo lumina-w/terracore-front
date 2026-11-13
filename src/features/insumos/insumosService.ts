@@ -61,6 +61,8 @@ export function fromBackend(b: BackendSupply): Insumo {
     unit_cost: b.unit_cost != null ? Number(b.unit_cost) : null,
     nota: b.nota ?? null,
     facility: b.facility ?? null,
+    contenidoPorUnidad: b.content_per_unit != null ? Number(b.content_per_unit) : null,
+    contenidoUnidad: b.content_unit ?? '',
     _dirty: (b as unknown as Record<string, unknown>)._dirty as boolean | undefined,
   }
 }
@@ -77,6 +79,12 @@ export function toBackend(i: Partial<Insumo>): Record<string, unknown> {
     last_purchase: i.ultimaCompra || null,
     unit_cost: i.unit_cost ?? null,
     nota: i.nota || '',
+    // Only when the caller carries them: a form that does not show the
+    // equivalence must not wipe it.
+    ...(i.contenidoPorUnidad !== undefined && {
+      content_per_unit: i.contenidoPorUnidad != null ? String(i.contenidoPorUnidad) : null,
+      content_unit: i.contenidoUnidad ?? '',
+    }),
   }
 }
 

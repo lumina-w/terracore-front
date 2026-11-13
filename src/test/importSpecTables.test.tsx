@@ -122,23 +122,28 @@ describe('the required set comes from the parser', () => {
     ])
   })
 
-  it('Salud Animal lists every column, with Costo, Dosis, Unidad and Resultado required', () => {
+  it('Salud Animal lists every column; only Animal, Aplicada and Costo always required', () => {
     expect(VAC_SPECS.map((s) => s.col)).toEqual([
       'Animal',
+      'Tipo de evento',
       'Vacuna',
       'Aplicada',
+      'Sede',
+      'Ubicación',
       'Próxima dosis',
       'Dosis',
       'Unidad',
+      'Lote',
       'Resultado',
       'Costo',
       'Próxima dosis aplicada',
+      'Hallazgos',
+      'Estado nuevo',
       'Notas',
     ])
+    // The rest depend on the event type (a review has no dose): the parser checks them.
     const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
-    expect(required).toEqual(
-      expect.arrayContaining(['Costo', 'Dosis', 'Unidad', 'Resultado', 'Aplicada']),
-    )
+    expect(required).toEqual(['Animal', 'Aplicada', 'Costo'])
     expect(required).not.toContain('Próxima dosis aplicada')
     expect(required).not.toContain('Notas')
     expect(VAC_SPECS.find((s) => s.col === 'Próxima dosis aplicada')?.type).toBe('bool')

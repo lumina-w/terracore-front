@@ -694,10 +694,15 @@ the create form once and clear the param.
 Those hooks also stamp `facility` on create while a facility is active. Without
 it a new record lands unassigned and vanishes from the list it was created in.
 
-Salud Animal is the exception to the shape, not to the rule: a vaccine record has
-no `facility` column, so `useSaludAnimal` resolves the animals of the facility in
-Dexie and keeps the records pointing at them. That mirrors `animal__facility` on
-the backend, where the animal is the single source of truth for the location.
+Salud Animal is the exception to the shape, not to the rule: a health event's
+`facility` is where the animal was on the event's date (filled by the backend from
+the animal's location history, never sent by the form), not a scope column, so
+`useSaludAnimal` resolves the animals of the facility in Dexie and keeps the
+records pointing at them. That mirrors `animal__facility` on the backend, the
+filter of the list. The product dose is discounted by the server (`dose_supply`,
+converted to the stock's unit with the same rule as `lib/doseToStock.ts`); the
+client never calls `decrease-stock` for it and only shows it as a local effect
+while offline.
 
 **Finanzas is scoped per tab, because the backend is.** `resumen`,
 `rentabilidad`, `compras` and `perdidas` reach endpoints that honour

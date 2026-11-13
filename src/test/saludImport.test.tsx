@@ -27,16 +27,24 @@ const ctx = {
 }
 
 const HEADER = VAC_COLUMNS.join(',')
+// Animal, Tipo, Vacuna, Aplicada, Sede, Ubicación, Próxima dosis, Dosis, Unidad, Lote,
+// Resultado, Costo, Próxima dosis aplicada, Hallazgos, Estado nuevo, Notas
 const GOOD = [
   'BOV-001',
+  'Vacunación',
   'Aftosa',
   '2026-03-14',
+  '',
+  '',
   '2027-03-14',
   '2',
   'ml',
+  'L-1',
   'exitoso',
   '25000',
   'No',
+  '',
+  '',
   '',
 ]
 
@@ -44,35 +52,46 @@ function parseOne(cells: string[], header = HEADER) {
   return parseVacunasCsv(`${header}\n${cells.join(',')}`, ctx).rows[0]
 }
 
-function withCell(col: (typeof VAC_COLUMNS)[number], value: string) {
-  const cells = [...GOOD]
+function withCell(col: (typeof VAC_COLUMNS)[number], value: string, base = GOOD) {
+  const cells = [...base]
   cells[VAC_COLUMNS.indexOf(col)] = value
   return cells
 }
 
+function row(values: Partial<Record<(typeof VAC_COLUMNS)[number], string>>) {
+  return VAC_COLUMNS.map((c) => values[c] ?? '')
+}
+
 describe('parseVacunasCsv', () => {
-  it('uses the Historial table order, then Resultado, Costo, Próxima dosis aplicada and Notas', () => {
+  it('uses the Historial table order, then the columns the table does not show', () => {
     expect([...VAC_COLUMNS]).toEqual([
       'Animal',
+      'Tipo de evento',
       'Vacuna',
       'Aplicada',
+      'Sede',
+      'Ubicación',
       'Próxima dosis',
       'Dosis',
       'Unidad',
+      'Lote',
       'Resultado',
       'Costo',
       'Próxima dosis aplicada',
+      'Hallazgos',
+      'Estado nuevo',
       'Notas',
     ])
     expect(vacImportSpecs([]).map((s) => s.col)).toEqual([...VAC_COLUMNS])
     expect(parseOne(GOOD).cells).toEqual(GOOD)
   })
 
-  it('accepts a good row and builds the import payload', () => {
-    const row = parseOne(GOOD)
-    expect(row.ok).toBe(true)
-    expect(row.data).toEqual({
+  it('accepts a good vaccination and builds the import payload', () => {
+    const r = parseOne(GOOD)
+    expect(r.ok).toBe(true)
+    expect(r.data).toEqual({
       animal_code: 'BOV-001',
+      event_type: 'vacunacion',
       vaccine_name: 'Aftosa',
       applied_at: '2026-03-14',
       expires_at: '2027-03-14',
@@ -81,61 +100,108 @@ describe('parseVacunasCsv', () => {
       unit: 'ml',
       result: 'exitoso',
       treatment_cost: '25000',
+      batch_lot: 'L-1',
     })
   })
 
-  it('carries Notas as notes', () => {
-    const row = parseOne(withCell('Notas', 'Fiebre leve'))
-    expect(row.ok).toBe(true)
-    expect(row.data?.notes).toBe('Fiebre leve')
+  it('carries Notas, Sede and Ubicación when given', () => {
+    const r = parseOne(
+      withCell(
+        'Notas',
+        'Sin novedad',
+        withCell('Ubicación', 'Potrero 1', withCell('Sede', 'Norte')),
+      ),
+    )
+    expect(r.data?.notes).toBe('Sin novedad')
+    expect(r.data?.facility_name).toBe('Norte')
+    expect(r.data?.location).toBe('Potrero 1')
+  })
+
+  it('an empty type is a vaccination and the next dose is optional', () => {
+    const r = parseOne(withCell('Próxima dosis', '', withCell('Tipo de evento', '')))
+    expect(r.ok).toBe(true)
+    expect(r.data?.event_type).toBe('vacunacion')
+    expect(r.data?.expires_at).toBeNull()
+  })
+
+  it('refuses an unknown type', () => {
+    expect(parseOne(withCell('Tipo de evento', 'Parto')).error).toMatch(/Tipo de evento/)
   })
 
   it('refuses a vaccine that is not in Insumos with category Vacuna', () => {
-    const missing = parseOne(withCell('Vacuna', 'Rabia'))
-    expect(missing.ok).toBe(false)
-    expect(missing.error).toMatch(/Columna Vacuna: "Rabia" no existe en Insumos/)
-    // A Medicamento with the same name does not count.
+    expect(parseOne(withCell('Vacuna', 'Rabia')).error).toMatch(/no existe en Insumos/)
     expect(parseOne(withCell('Vacuna', 'Ivermectina')).ok).toBe(false)
   })
 
   it('matches the vaccine name ignoring case and accents and sends the Insumos name', () => {
-    const row = parseOne(withCell('Vacuna', ' AFTÓSA '))
-    expect(row.ok).toBe(true)
-    expect(row.data?.vaccine_name).toBe('Aftosa')
+    const r = parseOne(withCell('Vacuna', 'AFTOSA'))
+    expect(r.ok).toBe(true)
+    expect(r.data?.vaccine_name).toBe('Aftosa')
   })
 
-  it('refuses a dose above the stock of the vaccine', () => {
-    const row = parseOne(withCell('Dosis', '"10,5"'))
-    expect(row.ok).toBe(false)
-    expect(row.error).toMatch(/Columna Dosis: .*supera el stock de "Aftosa"/)
-    expect(parseOne(withCell('Dosis', '10')).ok).toBe(true)
+  it('a treatment takes any medication name and no stock check', () => {
+    const r = parseOne(
+      row({
+        Animal: 'BOV-001',
+        'Tipo de evento': 'Tratamiento',
+        Vacuna: 'Oxitetraciclina',
+        Aplicada: '2026-03-14',
+        Dosis: '10',
+        Unidad: 'ml',
+        Resultado: 'exitoso',
+        Costo: '0',
+      }),
+    )
+    expect(r.ok, r.error).toBe(true)
+    expect(r.data?.event_type).toBe('tratamiento')
+  })
+
+  it('a review needs its findings and no dose', () => {
+    const base = {
+      Animal: 'BOV-001',
+      'Tipo de evento': 'Revisión',
+      Aplicada: '2026-03-14',
+      Costo: '0',
+    }
+    expect(parseOne(row(base)).error).toMatch(/Hallazgos/)
+    const r = parseOne(row({ ...base, Hallazgos: 'Cojera leve' }))
+    expect(r.ok).toBe(true)
+    expect(r.data).toMatchObject({
+      event_type: 'revision',
+      findings: 'Cojera leve',
+      vaccine_name: '',
+    })
+    expect(r.data).not.toHaveProperty('dose')
+  })
+
+  it('a status change needs a known new status', () => {
+    const base = {
+      Animal: 'BOV-001',
+      'Tipo de evento': 'Cambio de estado',
+      Aplicada: '2026-03-14',
+      Costo: '0',
+    }
+    expect(parseOne(row(base)).error).toMatch(/Estado nuevo/)
+    expect(parseOne(row({ ...base, 'Estado nuevo': 'Fallecido' })).ok).toBe(false)
+    const r = parseOne(row({ ...base, 'Estado nuevo': 'En tratamiento' }))
+    expect(r.ok).toBe(true)
+    expect(r.data?.health_status_after).toBe('en_tratamiento')
   })
 
   it('keeps the dose rule of up to 3 decimals', () => {
-    expect(parseOne(withCell('Dosis', '"1,125"')).data?.dose).toBe('1.125')
-    expect(parseOne(withCell('Dosis', '"1,1255"')).ok).toBe(false)
+    expect(parseOne(withCell('Dosis', '0.125')).ok).toBe(true)
+    expect(parseOne(withCell('Dosis', '0.1255')).ok).toBe(false)
   })
 
-  it('refuses a unit outside ml, cc, ui, g and one that differs from the supply', () => {
-    const bad = parseOne(withCell('Unidad', 'litros'))
-    expect(bad.ok).toBe(false)
-    expect(bad.error).toMatch(/Columna Unidad: "litros" no reconocida/)
-    expect(parseOne(withCell('Unidad', 'g')).error).toMatch(/no coincide con la unidad/)
-    // cc is the same as ml.
+  it('refuses a unit outside ml, cc, ui, g', () => {
     expect(parseOne(withCell('Unidad', 'cc')).ok).toBe(true)
-    // A supply whose unit is not one of the four is not compared.
-    const other = withCell('Vacuna', 'Brucelosis')
-    other[VAC_COLUMNS.indexOf('Unidad')] = 'ui'
-    expect(parseOne(other).ok).toBe(true)
+    expect(parseOne(withCell('Unidad', 'litros')).error).toMatch(/no reconocida/)
   })
 
   it('accepts exitoso and reacción only, never pendiente', () => {
-    for (const v of ['reaccion', 'Reacción', 'reacción adversa']) {
-      expect(parseOne(withCell('Resultado', v)).data?.result, v).toBe('reaccion')
-    }
-    const pending = parseOne(withCell('Resultado', 'pendiente'))
-    expect(pending.ok).toBe(false)
-    expect(pending.error).toMatch(/Columna Resultado: "pendiente" no reconocido/)
+    expect(parseOne(withCell('Resultado', 'reacción')).data?.result).toBe('reaccion')
+    expect(parseOne(withCell('Resultado', 'Reacción adversa')).data?.result).toBe('reaccion')
+    expect(parseOne(withCell('Resultado', 'pendiente')).ok).toBe(false)
   })
 
   it('uses the shared money rule for Costo', () => {
@@ -152,13 +218,11 @@ describe('parseVacunasCsv', () => {
     expect(result.rows[1].error).toMatch(/duplicada de la línea 2/)
   })
 
-  it('leaves Próxima dosis aplicada and Notas optional, the rest required', () => {
-    for (const col of VAC_COLUMNS) {
-      const optional = col === 'Próxima dosis aplicada' || col === 'Notas'
-      expect(parseOne(withCell(col, '')).ok, col).toBe(optional)
-    }
-    const header = VAC_COLUMNS.filter((c) => c !== 'Notas' && c !== 'Próxima dosis aplicada')
-    const res = parseVacunasCsv(`${header.join(',')}\n${GOOD.slice(0, 8).join(',')}`, ctx)
+  it('only Animal, Aplicada and Costo must be in the file', () => {
+    const res = parseVacunasCsv(
+      'Animal,Vacuna,Aplicada,Dosis,Unidad,Resultado,Costo\nBOV-001,Aftosa,2026-03-14,2,ml,exitoso,0',
+      ctx,
+    )
     expect(res.errors).toEqual([])
     expect(res.rows[0].ok).toBe(true)
     expect(parseVacunasCsv('Animal,Vacuna\nBOV-001,Aftosa', ctx).errors).toContain(

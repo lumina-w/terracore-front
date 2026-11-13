@@ -231,13 +231,13 @@ Algunos registros mueven el stock de otro módulo cuando el servidor los aplica
 (`backend/sync/services.py`). Sin conexión el efecto se ve de inmediato en el dispositivo, en
 Insumos, en el Panel y en los formularios, y nunca se aplica dos veces:
 
-| Registro origen               | Efecto en el servidor                                                                                | Espejo local                              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                 | resta provisional por insumo              |
-| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado | suma o resta provisional de la diferencia |
-| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                              | suma provisional                          |
-| Registro de vacuna (creación) | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used`                                | resta provisional                         |
-| Registro de vacuna (borrado)  | `_return_vaccine_stock`: devuelve lo descontado                                                      | suma provisional                          |
+| Registro origen               | Efecto en el servidor                                                                                        | Espejo local                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| Lote de producción (creación) | `_consume_batch_supplies`: descuenta cada línea con `supply_id`, agrupada por insumo                         | resta provisional por insumo                |
+| Lote de producción (edición)  | `_settle_batch_supplies`: descuenta o devuelve la diferencia por insumo contra lo que tiene guardado         | suma o resta provisional de la diferencia   |
+| Lote de producción (borrado)  | `_return_batch_supplies`: devuelve todo lo que el lote tenía descontado                                      | suma provisional                            |
+| Evento de salud (creación)    | `_discount_vaccine_stock`: descuenta `quantity_used` de `supply_used` y la dosis convertida de `dose_supply` | resta provisional (dosis con `doseToStock`) |
+| Evento de salud (borrado)     | `_return_vaccine_stock`: devuelve lo descontado (`quantity_used` y `dose_quantity`)                          | suma provisional                            |
 
 El servidor es el dueño del stock de un lote durante toda su vida, por REST y por `/sync/`, en la
 misma transacción que la escritura del lote. Por eso **ninguna pantalla ajusta el stock de un lote

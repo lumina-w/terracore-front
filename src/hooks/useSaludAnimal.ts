@@ -9,6 +9,7 @@ import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { pullFromServer } from '@/lib/sync'
 import { isPendingCreation, setEffect, vaccineDiscount } from '@/lib/localEffects'
+import { doseToStock } from '@/lib/doseToStock'
 import { useActiveFacility } from '@/context/facility-context'
 import { useOnlineStatus } from './useOnlineStatus'
 
@@ -49,6 +50,23 @@ function parseVetList(raw: unknown): Usuario[] {
     ultimoAcceso: String(u.last_login ?? ''),
     ingreso: String(u.date_joined ?? ''),
   }))
+}
+
+/** Provisional stock effect of a product dose, in the supply's own unit. */
+async function doseEffect(supplyId: unknown, dose: number, unit: string, sign: -1 | 1) {
+  if (typeof supplyId !== 'string' || !supplyId) return []
+  const supply = await db.supplies.get(supplyId)
+  if (!supply || supply.deleted_at) return []
+  const quantity = doseToStock(
+    {
+      unidad: String(supply.unit ?? ''),
+      contenidoPorUnidad: supply.content_per_unit != null ? Number(supply.content_per_unit) : null,
+      contenidoUnidad: String(supply.content_unit ?? ''),
+    },
+    dose,
+    unit,
+  )
+  return quantity ? vaccineDiscount(supplyId, quantity, sign) : []
 }
 
 export function useSaludAnimal() {
@@ -137,12 +155,12 @@ export function useSaludAnimal() {
     if (result.offline) {
       // `/sync/` discounts `supply_used` by `quantity_used` when it creates the
       // record: show it now as a provisional effect (`lib/localEffects.ts`).
-      await setEffect(
-        'vaccine_records',
-        record_id,
-        'create',
-        await vaccineDiscount(payload.supply_used, payload.quantity_used, -1),
-      )
+      // The product dose too (`dose_supply`), converted to its stock's unit
+      // the same way the push will.
+      await setEffect('vaccine_records', record_id, 'create', [
+        ...(await vaccineDiscount(payload.supply_used, payload.quantity_used, -1)),
+        ...(await doseEffect(payload.dose_supply, v.dosis, v.unidad, -1)),
+      ])
     }
     return result
   }
@@ -174,7 +192,10 @@ export function useSaludAnimal() {
     const row = (await db.vaccine_records.get(uuid)) as Record<string, unknown> | undefined
     const toReturn = (await isPendingCreation('vaccine_records', uuid))
       ? []
-      : await vaccineDiscount(row?.supply_used, row?.quantity_used, 1)
+      : [
+          ...(await vaccineDiscount(row?.supply_used, row?.quantity_used, 1)),
+          ...(await vaccineDiscount(row?.dose_supply, row?.dose_quantity, 1)),
+        ]
     const result = await offlineMutation({
       model: 'vaccine_records',
       operation: 'delete',

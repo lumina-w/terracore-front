@@ -3,30 +3,44 @@ import { moneySpec, notesSpec, optionsNote } from '@/components/shared/importCom
 import { DOSE_UNITS } from './types'
 
 /**
- * Columns of the vaccination import, in the order of the Historial table (Animal,
- * Vacuna, Aplicada, Próxima dosis, Dosis + Unidad, Dosis aplicada = Resultado), then
- * the ones the table does not show. Template, spec table and preview all use it.
+ * Columns of the health-history import, in the order of the Historial table, then the
+ * ones the table does not show. Template, spec table and preview all use it.
  */
 export const VAC_COLUMNS = [
   'Animal',
+  'Tipo de evento',
   'Vacuna',
   'Aplicada',
+  'Sede',
+  'Ubicación',
   'Próxima dosis',
   'Dosis',
   'Unidad',
+  'Lote',
   'Resultado',
   'Costo',
   'Próxima dosis aplicada',
+  'Hallazgos',
+  'Estado nuevo',
   'Notas',
 ] as const
 
-/** Columns that may be left empty (Próxima dosis aplicada: empty = No); every other one is required. */
-export const VAC_OPTIONAL_COLS: string[] = ['Próxima dosis aplicada', 'Notas']
+/** Always required; the rest depend on the event type (see vacImportSpecs) or are optional. */
+export const VAC_REQUIRED_COLS: string[] = ['Animal', 'Aplicada', 'Costo']
+
+/** Columns that may be missing from the file: every one but the always-required. */
+export const VAC_OPTIONAL_COLS: string[] = VAC_COLUMNS.filter((c) => !VAC_REQUIRED_COLS.includes(c))
+
+/** Accepted values of Tipo de evento. Empty is a vaccination. */
+export const VAC_TYPE_OPTIONS = ['Vacunación', 'Tratamiento', 'Revisión', 'Cambio de estado']
+
+/** Accepted values of Estado nuevo. Fallecido goes through the animal's exit. */
+export const VAC_STATUS_OPTIONS = ['Saludable', 'Enfermo', 'En tratamiento', 'Cuarentena']
 
 /** Accepted values of Resultado. A new record is never "pendiente". */
 export const VAC_RESULT_OPTIONS = ['exitoso', 'reacción (también reaccion o reacción adversa)']
 
-const required = (col: string) => !VAC_OPTIONAL_COLS.includes(col)
+const required = (col: string) => VAC_REQUIRED_COLS.includes(col)
 
 /** The spec table, with the vaccines registered in Insumos (category Vacuna) listed by name. */
 export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
@@ -39,38 +53,59 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       note: 'Debe existir en Animales',
     },
     {
+      col: 'Tipo de evento',
+      type: 'option',
+      desc: 'Qué se registró',
+      ex: 'Vacunación',
+      note: optionsNote(VAC_TYPE_OPTIONS, 'Uno de (vacío = Vacunación):'),
+    },
+    {
       col: 'Vacuna',
       type: 'option',
-      desc: 'Nombre de la vacuna aplicada',
+      desc: 'Vacuna aplicada, o medicamento de un tratamiento',
       ex: vaccineNames[0] ?? 'Aftosa',
       note:
         vaccineNames.length > 0
           ? optionsNote(
               vaccineNames,
-              'Debe existir en Insumos con categoría Vacuna (no importan mayúsculas ni tildes). Vacunas registradas:',
+              'Requerida en Vacunación y Tratamiento. En una vacunación debe existir en Insumos con categoría Vacuna (no importan mayúsculas ni tildes). Vacunas registradas:',
             )
-          : 'Debe existir en Insumos con categoría Vacuna. Aún no hay vacunas registradas en Insumos',
+          : 'Requerida en Vacunación y Tratamiento. En una vacunación debe existir en Insumos con categoría Vacuna. Aún no hay vacunas registradas en Insumos',
     },
     {
       col: 'Aplicada',
       type: 'date',
-      desc: 'Fecha en que se aplicó',
+      desc: 'Fecha del evento',
       ex: '2025-03-14',
       note: 'Solo YYYY-MM-DD. No puede ser futura',
     },
     {
+      col: 'Sede',
+      type: 'text',
+      desc: 'Sede donde estaba el animal ese día',
+      ex: '',
+      note: 'Vacía: TerraCore la toma del historial del animal. Informada, debe coincidir con él',
+    },
+    {
+      col: 'Ubicación',
+      type: 'text',
+      desc: 'Ubicación (potrero, corral) donde estaba el animal ese día',
+      ex: '',
+      note: 'Vacía: TerraCore la toma del historial del animal. Informada, debe pertenecer a la sede y coincidir con él',
+    },
+    {
       col: 'Próxima dosis',
       type: 'date',
-      desc: 'Fecha de la próxima dosis o del vencimiento',
+      desc: 'Fecha programada de la próxima dosis',
       ex: '2026-03-14',
-      note: 'Solo YYYY-MM-DD',
+      note: 'Opcional. Solo YYYY-MM-DD',
     },
     {
       col: 'Dosis',
       type: 'number',
       desc: 'Cantidad aplicada',
       ex: '2',
-      note: 'Solo números, máximo 3 decimales con coma o punto. No puede superar el stock de la vacuna en Insumos',
+      note: 'Requerida en Vacunación y Tratamiento. Solo números, máximo 3 decimales con coma o punto',
     },
     {
       col: 'Unidad',
@@ -79,17 +114,27 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       ex: 'ml',
       note: optionsNote(
         [...DOSE_UNITS],
-        'Exactamente uno de (si la vacuna en Insumos usa una de estas unidades, la misma; ml y cc son iguales):',
+        'Requerida en Vacunación y Tratamiento. Exactamente uno de (ml y cc son iguales):',
       ),
+    },
+    {
+      col: 'Lote',
+      type: 'text',
+      desc: 'Lote de la vacuna',
+      ex: 'L-2025-03',
+      note: 'Opcional. Máximo 100 caracteres',
     },
     {
       col: 'Resultado',
       type: 'option',
       desc: 'Resultado de la dosis aplicada',
       ex: 'exitoso',
-      note: optionsNote(VAC_RESULT_OPTIONS),
+      note: optionsNote(
+        VAC_RESULT_OPTIONS,
+        'Requerido en Vacunación y Tratamiento. Exactamente uno de:',
+      ),
     },
-    moneySpec('Costo', 'Costo del tratamiento en COP', '25000'),
+    moneySpec('Costo', 'Costo extra en COP (mano de obra u otros gastos)', '25000'),
     {
       col: 'Próxima dosis aplicada',
       type: 'bool',
@@ -97,7 +142,21 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       ex: 'No',
       note: 'Sí o No. Vacío = No',
     },
-    notesSpec('Observaciones de la aplicación', 'Sin novedad'),
+    {
+      col: 'Hallazgos',
+      type: 'text',
+      desc: 'Lo que encontró la revisión',
+      ex: '',
+      note: 'Requerido en Revisión',
+    },
+    {
+      col: 'Estado nuevo',
+      type: 'option',
+      desc: 'Estado de salud que queda en el animal',
+      ex: '',
+      note: optionsNote(VAC_STATUS_OPTIONS, 'Requerido en Cambio de estado. Exactamente uno de:'),
+    },
+    notesSpec('Observaciones del evento', 'Sin novedad'),
   ]
   return specs.map((s) => ({ ...s, required: required(s.col) }))
 }

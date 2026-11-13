@@ -23,6 +23,8 @@ export interface BackendSupply {
   unit_cost?: string | null
   nota?: string | null
   facility?: string | null
+  content_per_unit?: string | null
+  content_unit?: string
 }
 
 export interface BackendStockMovement {
@@ -90,4 +92,7 @@ export interface Insumo {
   unit_cost?: number | null
   nota?: string | null
   facility?: string | null
+  /** Presentation equivalence: one `unidad` holds this much of `contenidoUnidad` (1 caja = 200 ml). */
+  contenidoPorUnidad?: number | null
+  contenidoUnidad?: string
 }
