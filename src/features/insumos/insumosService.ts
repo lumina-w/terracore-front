@@ -444,16 +444,14 @@ export async function deleteMovimiento(movId: string): Promise<boolean> {
  * id before calling this). Without it, imported supplies land unassigned and
  * disappear from the very view the import ran from.
  */
+/**
+ * Each row travels with its stock, online and offline: the server's
+ * `create_supply` records that stock as the initial-inventory movement in the
+ * same transaction as the supply, so no follow-up adjustment can fail apart.
+ */
 export async function importInsumos(
   records: Insumo[],
   facilityId: string | null = null,
-  /**
-   * The stock each row came with, by code. The online import creates every
-   * supply empty and the page records the stock as a movement afterwards;
-   * offline there is no movement to make, so the row is saved with its stock
-   * and the server records the initial inventory when it creates the supply.
-   */
-  initialQuantities: Map<string, number> = new Map(),
 ): Promise<{
   created: number
   errors: { row: number; detail: string }[]
@@ -480,13 +478,7 @@ export async function importInsumos(
     async () => {
       // Offline each row is saved like a manual create (with its initial stock)
       // and `/sync/` validates it again when the connection returns.
-      await queueImportedRows(
-        'supplies',
-        payloads.map((p, i) => {
-          const qty = initialQuantities.get(records[i].id)
-          return qty !== undefined ? { ...p, quantity: String(qty) } : p
-        }),
-      )
+      await queueImportedRows('supplies', payloads)
       return { created: payloads.length, errors: [], total: payloads.length, offline: true }
     },
   )

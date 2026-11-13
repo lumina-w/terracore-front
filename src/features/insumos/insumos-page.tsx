@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import type { ColFilterVal } from '@/components/shared/SortableTh'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
@@ -56,7 +57,6 @@ import type { Insumo, StockMovement } from '@/features/insumos/types'
 import {
   importInsumos,
   adjustStock,
-  getInsumos,
   getStockMovements,
   getAllStockMovements,
   invertStockMovement,
@@ -1787,9 +1787,9 @@ function InsumosContent() {
 
       {activeTab === 'inventario' && <SuppliesSummaryCards insumos={data} loading={false} />}
 
-      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
+      <ListPanel>
         {/* Search on the left, the tabs centred between it and the stock chips on the right. */}
-        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:p-4 lg:border-b lg:border-border">
+        <ListPanelHeader centered>
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             {activeTab === 'inventario' && (
               <SearchField
@@ -1850,7 +1850,7 @@ function InsumosContent() {
               </>
             )}
           </div>
-        </div>
+        </ListPanelHeader>
 
         {activeTab === 'inventario' && (
           <MobileListFilters
@@ -2118,7 +2118,7 @@ function InsumosContent() {
             )}
           </div>
         )}
-      </section>
+      </ListPanel>
 
       {/* Detail modal */}
       {modal?.kind === 'detail' && (
@@ -2194,32 +2194,7 @@ function InsumosContent() {
                 onCancel={() => setModal(null)}
                 onImport={async (rows) => {
                   try {
-                    const originalQtys = new Map(rows.map((r) => [r.id, r.cantidad]))
-                    const result = await importInsumos(
-                      stampFacility(rows).map((r) => ({ ...r, cantidad: 0 })),
-                      facilityId,
-                      originalQtys,
-                    )
-                    // Offline the rows were saved with their stock: there is no
-                    // movement to record until the server creates them.
-                    if (result.created > 0 && !result.offline) {
-                      const importedIds = new Set(rows.map((r) => r.id))
-                      const fresh = await getInsumos()
-                      const created = fresh.filter((s) => importedIds.has(s.id))
-                      await Promise.allSettled(
-                        created
-                          .filter((s) => (originalQtys.get(s.id) ?? 0) > 0)
-                          .map((s) =>
-                            adjustStock(
-                              s._uuid,
-                              'entrada',
-                              originalQtys.get(s.id)!,
-                              StockReason.INVENTARIO_INICIAL,
-                              StockReason.INVENTARIO_INICIAL,
-                            ),
-                          ),
-                      )
-                    }
+                    const result = await importInsumos(stampFacility(rows), facilityId)
                     await finishImportAnimation()
                     setModal(null)
                     await syncAfterImport()

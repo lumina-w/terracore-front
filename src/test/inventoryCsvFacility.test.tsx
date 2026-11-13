@@ -158,6 +158,10 @@ describe('Insumos: CSV import resolves the "Sede" column', () => {
     expect([...byId.keys()]).toEqual(['SUP-010', 'FER-013'])
     expect(byId.get('SUP-010')?.facility).toBe('fac-1')
     expect(byId.get('FER-013')?.facility).toBe('fac-2')
+    // The stock travels with the row: the server records it as the initial
+    // inventory when it creates the supply, no follow-up adjustment.
+    expect(byId.get('SUP-010')?.cantidad).toBe(100)
+    expect(byId.get('FER-013')?.cantidad).toBe(10)
   })
 })
 

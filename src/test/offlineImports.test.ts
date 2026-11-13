@@ -109,7 +109,7 @@ describe('CSV imports without a connection', () => {
         id: 'INS-1',
         nombre: 'Sal',
         categoria: 'Alimento',
-        cantidad: 0,
+        cantidad: 25,
         minimo: 2,
         unidad: 'kg',
         proveedor: '',
@@ -117,7 +117,7 @@ describe('CSV imports without a connection', () => {
       },
     ] as unknown as Insumo[]
 
-    const result = await importInsumos(rows, 'f-9', new Map([['INS-1', 25]]))
+    const result = await importInsumos(rows, 'f-9')
 
     expect(result).toMatchObject({ created: 1, errors: [], total: 1, offline: true })
     const [entry] = await queued('supplies')
