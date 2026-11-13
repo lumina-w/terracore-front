@@ -96,6 +96,9 @@ import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { CustomSelect as SelectMenu } from '@/components/shared/form-fields'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { productOptionsFor, useAnimalTypes } from './productOptions'
 
 function getCurrentUserUuid(): string {
   try {
@@ -182,6 +185,13 @@ const MONTH_NAMES_ES = [
 const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
 const ALL_PRODUCTOS = 'Todos los productos'
 const ALL_RESPONSABLES = 'Todos los responsables'
+const ALL_GROUPS = 'Todo'
+const GROUP_OPTIONS = [ALL_GROUPS, ...CATEGORY_GROUPS.map((g) => CATEGORY_GROUP_LABEL[g])]
+const GROUP_ICONS: Record<string, string> = {
+  [ALL_GROUPS]: 'layers',
+  [CATEGORY_GROUP_LABEL.ganaderia]: 'beef',
+  [CATEGORY_GROUP_LABEL.cultivos]: 'sprout',
+}
 const PRODUCTOS_BASE = [
   'Leche',
   'Huevos',
@@ -627,6 +637,60 @@ function BarChart({
           })(),
           document.body,
         )}
+    </div>
+  )
+}
+
+// ── Empty charts ───────────────────────────────────────────────────────────────
+/** Same placeholder the Panel draws for a chart with no data, centred in its card. */
+function BarChartEmpty() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
+      <Icon name="trending-up" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+      <svg width="220" height="80" viewBox="0 0 220 80" aria-hidden="true">
+        <line x1="20" y1="8" x2="20" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
+        <line x1="20" y1="68" x2="215" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
+        <line
+          x1="20"
+          y1="28"
+          x2="215"
+          y2="28"
+          stroke="var(--color-border)"
+          strokeWidth="0.75"
+          strokeDasharray="4 3"
+        />
+        <line
+          x1="20"
+          y1="48"
+          x2="215"
+          y2="48"
+          stroke="var(--color-border)"
+          strokeWidth="0.75"
+          strokeDasharray="4 3"
+        />
+        <rect x="33" y="38" width="20" height="30" rx="2" fill="var(--color-border)" />
+        <rect x="66" y="20" width="20" height="48" rx="2" fill="var(--color-border)" />
+        <rect x="99" y="48" width="20" height="20" rx="2" fill="var(--color-border)" />
+        <rect x="132" y="30" width="20" height="38" rx="2" fill="var(--color-border)" />
+        <rect x="165" y="42" width="20" height="26" rx="2" fill="var(--color-border)" />
+      </svg>
+      <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-55">
+        No hay producción en el período seleccionado.
+      </p>
+    </div>
+  )
+}
+
+function DonutChartEmpty() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
+      <Icon name="pie-chart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
+      <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+        <circle cx="42" cy="42" r="30" fill="none" stroke="var(--color-border)" strokeWidth="12" />
+      </svg>
+      <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-50">
+        Distribución de la producción del período por producto
+      </p>
     </div>
   )
 }
@@ -2437,8 +2501,17 @@ function ProduccionContent() {
   // "Today" = most recent record date
   const todayISO = TODAY
 
-  // Products (base + custom from data)
-  const productosDisponibles = PRODUCTOS_BASE
+  // Products the tenant's animals and crops yield, plus any already recorded.
+  const animalTypes = useAnimalTypes()
+  const productosDisponibles = useMemo(
+    () =>
+      productOptionsFor(
+        animalTypes,
+        crops.map((c) => c.type),
+        data.map((r) => r.producto),
+      ),
+    [animalTypes, crops, data],
+  )
 
   // Period range
   const range = useMemo(() => {
@@ -2481,6 +2554,9 @@ function ProduccionContent() {
       return teamUsers.find((u) => u._uuid === r.responsable)?.nombre ?? r.responsable
     }
 
+    const sedeName = (r: LoteProd) =>
+      (r.facility ? facilities.find((f) => f.id === r.facility)?.name : null) ?? ''
+
     const q = query.trim().toLowerCase()
     if (q)
       rows = rows.filter((r) =>
@@ -2516,6 +2592,9 @@ function ProduccionContent() {
             .toLowerCase()
             .includes(v),
         )
+      } else if (col === 'sede') {
+        const v = String(val).toLowerCase()
+        rows = rows.filter((r) => sedeName(r).toLowerCase().includes(v))
       } else if (col === 'producto') {
         if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.producto))
       } else if (['cantidad', 'horas'].includes(col)) {
@@ -2546,6 +2625,13 @@ function ProduccionContent() {
           if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
           return 0
         }
+        if (sortKey === 'sede') {
+          const as_ = sedeName(a).toLowerCase()
+          const bs_ = sedeName(b).toLowerCase()
+          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
+          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
+          return 0
+        }
         if (sortKey === 'responsable') {
           const as_ = responsableName(a).toLowerCase()
           const bs_ = responsableName(b).toLowerCase()
@@ -2568,7 +2654,7 @@ function ProduccionContent() {
       })
     }
     return rows
-  }, [data, query, colFilters, sortKey, sortDir, categoryGroup, teamUsers])
+  }, [data, query, colFilters, sortKey, sortDir, categoryGroup, teamUsers, facilities])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
@@ -2949,9 +3035,7 @@ function ProduccionContent() {
             </div>
           </div>
           {productosEnRango.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              No hay producción en el período seleccionado.
-            </div>
+            <BarChartEmpty />
           ) : (
             <>
               <div key={`${chartMode}-${granularity}`} className="animate-tc-fade-up">
@@ -2984,10 +3068,14 @@ function ProduccionContent() {
               Período visible · {fmtQty(totalRange)} unidades
             </p>
           </div>
-          <div className="overflow-y-auto flex-1">
-            <DonutChart data={donutData} totalLabel="UNIDADES" stack />
-            <MesVsMes rows={mvmRows} />
-          </div>
+          {donutData.length === 0 ? (
+            <DonutChartEmpty />
+          ) : (
+            <div className="overflow-y-auto flex-1">
+              <DonutChart data={donutData} totalLabel="UNIDADES" stack />
+              <MesVsMes rows={mvmRows} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -3007,10 +3095,14 @@ function ProduccionContent() {
               Período visible · {fmtQty(totalRange)} unidades
             </p>
           </div>
-          <div className="md:overflow-y-auto md:flex-1">
-            <DonutChart data={donutData} totalLabel="UNIDADES" />
-            <MesVsMes rows={mvmRows} />
-          </div>
+          {donutData.length === 0 ? (
+            <DonutChartEmpty />
+          ) : (
+            <div className="md:overflow-y-auto md:flex-1">
+              <DonutChart data={donutData} totalLabel="UNIDADES" />
+              <MesVsMes rows={mvmRows} />
+            </div>
+          )}
         </div>
 
         {/* Table area */}
@@ -3025,33 +3117,20 @@ function ProduccionContent() {
                 onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
               />
             </div>
-            <div
-              role="group"
-              aria-label="Mitad de la operación"
-              className="flex gap-1.5 overflow-x-auto shrink-0 max-md:-mx-4 max-md:px-4"
-            >
-              {(
-                [
-                  ['all', 'Todo'],
-                  ...CATEGORY_GROUPS.map((g) => [g, CATEGORY_GROUP_LABEL[g]] as const),
-                ] as const
-              ).map(([value, label]) => (
-                <Chip
-                  key={value}
-                  className="max-md:h-9"
-                  active={categoryGroup === value}
-                  onClick={() => {
-                    setCategoryGroup(value as 'all' | CategoryGroup)
-                    setPage(1)
-                  }}
-                >
-                  <Icon
-                    name={value === 'all' ? 'layers' : value === 'ganaderia' ? 'beef' : 'sprout'}
-                    size={14}
-                  />
-                  {label}
-                </Chip>
-              ))}
+            <div className="w-full min-[900px]:w-48 shrink-0">
+              <SelectMenu
+                id="produccion-filtro-mitad"
+                ariaLabel="Mitad de la operación"
+                value={categoryGroup === 'all' ? ALL_GROUPS : CATEGORY_GROUP_LABEL[categoryGroup]}
+                options={GROUP_OPTIONS}
+                icons={GROUP_ICONS}
+                onChange={(v) => {
+                  setCategoryGroup(
+                    CATEGORY_GROUPS.find((g) => CATEGORY_GROUP_LABEL[g] === v) ?? 'all',
+                  )
+                  setPage(1)
+                }}
+              />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {selectedIds.size > 0 && canDelete && (
@@ -3078,7 +3157,7 @@ function ProduccionContent() {
                 label: 'Producto',
                 value: (colFilters.producto as string[] | undefined)?.[0] ?? ALL_PRODUCTOS,
                 allLabel: ALL_PRODUCTOS,
-                options: PRODUCTOS_BASE,
+                options: productosDisponibles,
                 onChange: (v) => setColFilter('producto', v ? [v] : []),
               },
               ...(teamUsers.length > 0
@@ -3114,14 +3193,40 @@ function ProduccionContent() {
             }}
           />
 
+          {filtered.length === 0 && (
+            <EmptyState
+              icon={
+                <Icon
+                  name={data.length === 0 ? 'trending-up' : 'search-x'}
+                  size={36}
+                  className="text-muted-foreground/40"
+                />
+              }
+              className="text-center"
+            >
+              {data.length === 0 ? (
+                <>
+                  <span className="text-base font-semibold text-foreground">
+                    Sin lotes registrados
+                  </span>
+                  <span>Registra tu primer lote de producción para comenzar.</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-base font-semibold text-foreground">Sin resultados</span>
+                  <span>No hay lotes que coincidan con los filtros actuales.</span>
+                </>
+              )}
+            </EmptyState>
+          )}
+
           {/* Mobile card list */}
-          <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
-            {filtered.length === 0 && (
-              <div className="col-span-full py-12 px-5 text-center text-sm text-muted-foreground">
-                <p className="text-base font-semibold text-muted-foreground mb-1">Sin resultados</p>
-                <p>No hay lotes que coincidan con los filtros actuales.</p>
-              </div>
+          <div
+            className={cn(
+              'lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start',
+              filtered.length === 0 && 'hidden',
             )}
+          >
             {paginated.map((r) => (
               <div
                 key={r._uuid}
@@ -3218,7 +3323,12 @@ function ProduccionContent() {
           </div>
 
           {/* Table: hidden on mobile/tablet */}
-          <div className="hidden lg:block bg-card border border-border rounded-xl overflow-hidden">
+          <div
+            className={cn(
+              'hidden bg-card border border-border rounded-xl overflow-hidden',
+              filtered.length > 0 && 'lg:block',
+            )}
+          >
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
@@ -3298,14 +3408,14 @@ function ProduccionContent() {
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />
-                        <th
-                          className={cn(
-                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden lg:table-cell',
-                            colMinWidth('Sede'),
-                          )}
-                        >
-                          Sede
-                        </th>
+                        <ThSortable
+                          col="sede"
+                          label="Sede"
+                          {...thProps}
+                          filterKind="text"
+                          filterValue={colFilters['sede'] ?? null}
+                          className="hidden lg:table-cell"
+                        />
                         <th
                           className={cn(
                             'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell',
@@ -3329,18 +3439,6 @@ function ProduccionContent() {
                   })()}
                 </thead>
                 <tbody>
-                  {filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={9 + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)}>
-                        <div className="py-16 px-5 text-center text-sm text-muted-foreground">
-                          <p className="text-base font-semibold text-muted-foreground mb-1">
-                            Sin resultados
-                          </p>
-                          <p>No hay lotes que coincidan con los filtros actuales.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
                   {paginated.map((r) => (
                     <tr
                       key={r._uuid}
