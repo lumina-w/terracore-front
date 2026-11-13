@@ -6,6 +6,7 @@ import {
   CloudUpload,
   CloudOff,
   CloudCheck,
+  CloudAlert,
   Cloud,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -33,12 +34,37 @@ import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
 
 function SyncIndicator() {
-  const { isSyncing, pendingCount, isOnline, lastSync } = useSyncContext()
+  const { isSyncing, pendingCount, isOnline, lastSync, lastError, readOnly, sync } =
+    useSyncContext()
 
   let icon: React.ReactNode
   let title: string
   let label: string
   let tone: string
+  const plural = pendingCount !== 1 ? 's' : ''
+
+  if (isOnline && !isSyncing && lastError) {
+    // The error text is internal ("push failed: 500"): the pill says what it
+    // means for the user and offers the retry, which a minute-long wait hides.
+    title =
+      pendingCount > 0
+        ? `No se pudo sincronizar. Tus ${pendingCount} cambio${plural} siguen guardados en este dispositivo. Toca para reintentar.`
+        : 'No se pudo sincronizar con el servidor. Toca para reintentar.'
+    return (
+      <Button
+        variant="danger"
+        size="sm"
+        data-tour="sync"
+        className="mx-1 rounded-pill px-2.5 text-xs"
+        iconLeft={<CloudAlert size={16} strokeWidth={1.75} />}
+        title={title}
+        aria-label={title}
+        onClick={() => void sync()}
+      >
+        <span className="hidden lg:inline">Error al sincronizar</span>
+      </Button>
+    )
+  }
 
   if (isSyncing) {
     icon = <Loader2 size={16} strokeWidth={1.75} className="animate-spin" />
@@ -54,6 +80,11 @@ function SyncIndicator() {
     label =
       pendingCount > 0 ? `Sin conexión · ${pendingCount > 9 ? '9+' : pendingCount}` : 'Sin conexión'
     tone = 'bg-destructive-100 border-destructive-300 text-destructive-900'
+  } else if (pendingCount > 0 && readOnly) {
+    icon = <CloudAlert size={16} strokeWidth={1.75} />
+    title = `Tu cuenta está en solo lectura: ${pendingCount} cambio${plural} en espera. Se envían cuando actualices tu método de pago.`
+    label = `${pendingCount > 9 ? '9+' : pendingCount} en espera`
+    tone = 'bg-warning-100 border-warning-300 text-warning-foreground'
   } else if (pendingCount > 0) {
     icon = <CloudUpload size={16} strokeWidth={1.75} />
     title = `${pendingCount} cambio${pendingCount !== 1 ? 's' : ''} pendiente${pendingCount !== 1 ? 's' : ''} de sincronizar`

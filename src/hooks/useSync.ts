@@ -11,6 +11,8 @@ interface SyncState {
   isSyncing: boolean
   lastSync: string | null
   lastError: string | null
+  /** The server refused the push because the account is read-only (failed charge, expired trial). */
+  readOnly: boolean
 }
 
 /**
@@ -28,6 +30,7 @@ export function useSync() {
     isSyncing: false,
     lastSync: null,
     lastError: null,
+    readOnly: false,
   })
 
   // Live counts: an action made offline shows as pending the moment it is queued.
@@ -50,6 +53,8 @@ export function useSync() {
       isSyncing: false,
       lastSync: meta?.last_sync ?? null,
       lastError: result.success ? null : result.error,
+      // A failed run says nothing about the account: keep what the last good one knew.
+      readOnly: result.success ? !!result.readOnly : prev.readOnly,
     }))
 
     // Every screen that reads the API gets its saved copy for offline use.
