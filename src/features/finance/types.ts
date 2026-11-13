@@ -300,6 +300,32 @@ export interface CropProfitabilityRow {
   margen_pct: number | string | null
 }
 
+/** One sold animal of `GET /finance/animal-profitability/`, in every plan. */
+export interface AnimalProfitabilityRow {
+  animal: string
+  code: string
+  name: string
+  type: string
+  breed: string
+  acquired_at: string | null
+  exited_at: string | null
+  facility: string | null
+  ingresos: number | string
+  costo_compra: number | string
+  costo_salud: number | string
+  costos_total: number | string
+  utilidad: number | string
+  margen_pct: number | string | null
+}
+
+export interface AnimalProfitabilityResponse {
+  facility: string | null
+  count: number
+  results: AnimalProfitabilityRow[]
+  /** Plain-Spanish explanation of the figures. */
+  calculo?: string
+}
+
 export interface CropProfitabilityResponse {
   facility: string | null
   count: number

@@ -18,10 +18,10 @@ export const FINANCE_RESOURCES: FinanceResource[] = [
     id: 'guia-semilla',
     title: 'Cómo se calculan tus finanzas en Semilla',
     description:
-      'De dónde sale cada cifra del resumen, en qué mes cuenta cada registro y por qué un insumo es gasto cuando entra, con el ejemplo de una finca.',
+      'De dónde sale cada cifra del resumen, en qué mes cuenta cada registro, por qué un insumo es gasto cuando entra y cómo se calcula la rentabilidad por cultivo y por animal, con el ejemplo de una finca.',
     href: '/recursos/finanzas-plan-semilla.pdf',
     fileName: 'TerraCore - Finanzas plan Semilla.pdf',
-    meta: 'PDF · 8 páginas',
+    meta: 'PDF · 9 páginas',
     plans: ['semilla'],
   },
 ]

@@ -5,6 +5,8 @@ import { provisionalDeltas, withProvisionalStock } from './localEffects'
 import { todayInBogota } from './dates'
 import { readMovementLedger, type LedgerEntry } from './localMovements'
 import type {
+  AnimalProfitabilityResponse,
+  AnimalProfitabilityRow,
   BackendLoteCost,
   CropProfitabilityResponse,
   CropProfitabilityRow,
@@ -849,5 +851,60 @@ export function cropProfitability(
       utilidad: 'Ingresos menos costos totales.',
       margen_pct: 'Utilidad dividida entre los ingresos. Sin ingresos no hay margen.',
     },
+  }
+}
+
+export const ANIMAL_PROFITABILITY_NOTE =
+  'Solo animales vendidos. Ingresos: el valor de venta. Costos: el precio de compra más el costo de tratamiento de sus registros de salud. Utilidad: ingresos menos costos. No incluye lo que el animal produjo (leche) ni lo que comió, porque esos registros no quedan ligados a un animal.'
+
+/**
+ * Profitability per sold animal (`GET /finance/animal-profitability/`), every
+ * plan, mirror of `finance/services.py::animal_profitability`: sale value
+ * against purchase price plus the treatment cost of its live health records.
+ * Only animals that left by sale; newest exit first, then by code.
+ */
+export function animalProfitability(
+  snap: LocalSnapshot,
+  facilityId: string | null,
+): AnimalProfitabilityResponse {
+  const results: AnimalProfitabilityRow[] = snap.animals
+    .filter((a) => a.exit_reason === 'venta' && inFacility(a, facilityId))
+    .map((a) => {
+      const ingresos = round2(num(a.sale_value))
+      const costo_compra = round2(num(a.purchase_price))
+      const costo_salud = round2(
+        sum(
+          snap.vaccines.filter((v) => String(v.animal) === String(a.id)),
+          (v) => num(v.treatment_cost),
+        ),
+      )
+      const costos_total = round2(costo_compra + costo_salud)
+      const utilidad = round2(ingresos - costos_total)
+      return {
+        animal: String(a.id),
+        code: String(a.code ?? ''),
+        name: String(a.name ?? ''),
+        type: String(a.type ?? ''),
+        breed: String(a.breed ?? ''),
+        acquired_at: a.acquired_at ? String(a.acquired_at) : null,
+        exited_at: a.exited_at ? String(a.exited_at) : null,
+        facility: (a.facility as string | null | undefined) ?? null,
+        ingresos,
+        costo_compra,
+        costo_salud,
+        costos_total,
+        utilidad,
+        margen_pct: ingresos > 0 ? round2((utilidad / ingresos) * 100) : null,
+      }
+    })
+    .sort(
+      (x, y) =>
+        (y.exited_at ?? '').localeCompare(x.exited_at ?? '') || x.code.localeCompare(y.code),
+    )
+  return {
+    facility: facilityId,
+    count: results.length,
+    results,
+    calculo: ANIMAL_PROFITABILITY_NOTE,
   }
 }

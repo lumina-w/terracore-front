@@ -558,7 +558,10 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
   purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
   Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
-  (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
+  (`/finance/crop-profitability/`, `cropProfitability`), a per-sold-animal one in every plan
+  (`/finance/animal-profitability/`, `animalProfitability`: sale - purchase - health treatment cost; no
+  production or feed, nothing links them to an animal), each shown only where the operation type has that
+  module, and the per-batch one from Profesional.
 - **Recursos tab** (Finanzas): the PDF guides of `features/finance/resources.ts`, each tied to the plans it
   describes; the tab only shows when the plan has one (today only Semilla, `public/recursos/finanzas-plan-semilla.pdf`).
   PDFs are in `workbox.globPatterns`, so a guide opens offline.

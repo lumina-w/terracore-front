@@ -6,6 +6,10 @@ vi.mock('@/context/facility-context', () => ({
   useActiveFacility: () => ({ facilityId: null, activeFacility: null, facilities: [] }),
 }))
 vi.mock('@/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }))
+// A crops-only farm: the animal section has its own test (financeAnimalProfitability).
+vi.mock('@/hooks/useModuleAccess', () => ({
+  useModuleAccess: () => ({ crops: true, animals: false }),
+}))
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 
 import { fetchWithAuth } from '@/services/auth'

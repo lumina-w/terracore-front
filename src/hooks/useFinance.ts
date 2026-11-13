@@ -20,6 +20,7 @@ import {
   supplierToBackend,
 } from '@/features/finance/financeService'
 import {
+  loadAnimalProfitability,
   loadCropProfitability,
   loadLoteCosts,
   loadRangeStatement,
@@ -28,6 +29,7 @@ import {
   type FinanceSource,
 } from '@/features/finance/localFinance'
 import type {
+  AnimalProfitabilityResponse,
   BackendLossRecord,
   BackendPurchase,
   BackendSupplier,
@@ -43,6 +45,7 @@ import type {
   SupplierDraft,
 } from '@/features/finance/types'
 import {
+  animalProfitability,
   cropProfitability,
   currentStatement,
   rangeStatement,
@@ -230,6 +233,26 @@ export function useLoteCosts() {
     }
   }
   return { loteCosts: data ?? [], source, ...rest }
+}
+
+export function useAnimalProfitability() {
+  const { facilityId } = useActiveFacility()
+  const offline = useOfflineSnapshot()
+  const load = useCallback(async () => {
+    const r = await loadAnimalProfitability(facilityId)
+    return { data: r.data, source: r.source }
+  }, [facilityId])
+  const { data, source, ...rest } = useComputed<AnimalProfitabilityResponse>(load)
+  if (offline) {
+    return {
+      profitability: animalProfitability(offline, facilityId),
+      source: 'local' as FinanceSource,
+      ...rest,
+      loading: false,
+      error: null,
+    }
+  }
+  return { profitability: data, source, ...rest }
 }
 
 export function useCropProfitability() {

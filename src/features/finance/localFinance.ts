@@ -3,6 +3,7 @@ import { withFacility } from '@/features/facilities/facilitiesService'
 import { STALE_HEADER, readCachedList } from '@/lib/apiCache'
 import { ApiError, throwApiError } from '@/lib/apiError'
 import {
+  animalProfitability,
   cropProfitability,
   currentStatement,
   financeSummary,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/localMetrics'
 import { readStatusCache } from '@/lib/statusCache'
 import type {
+  AnimalProfitabilityResponse,
   BackendLoteCost,
   BackendStatement,
   CropProfitabilityResponse,
@@ -98,6 +100,28 @@ export async function loadLoteCosts(
   if (!res.ok) await throwApiError(res)
   if (!isStale(res)) return { rows: await allPages<BackendLoteCost>(res), source: 'server' }
   return { rows: loteCosts(await readSnapshot(), facilityId), source: 'local' }
+}
+
+/**
+ * `GET /finance/animal-profitability/` (every plan, `?facility=`). Without a
+ * connection it is computed here from the animals and health records on this
+ * device (`animalProfitability` in `lib/localMetrics.ts`).
+ */
+export async function loadAnimalProfitability(
+  facilityId: string | null,
+): Promise<{ data: AnimalProfitabilityResponse; source: FinanceSource }> {
+  const url = withFacility('/api/v1/finance/animal-profitability/', facilityId)
+  let res: Response
+  try {
+    res = await fetchWithAuth(url)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e
+    return { data: animalProfitability(await readSnapshot(), facilityId), source: 'local' }
+  }
+  if (!res.ok) await throwApiError(res)
+  if (!isStale(res))
+    return { data: (await res.json()) as AnimalProfitabilityResponse, source: 'server' }
+  return { data: animalProfitability(await readSnapshot(), facilityId), source: 'local' }
 }
 
 /**

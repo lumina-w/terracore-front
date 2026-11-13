@@ -13,7 +13,7 @@ import { db } from '@/lib/db'
 
 const BASE = '/api/v1/animals'
 
-const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
+export const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   bovino: 'Bovino',
   porcino: 'Porcino',
   ovino: 'Ovino',
