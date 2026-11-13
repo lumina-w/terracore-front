@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
 import { toneChip } from '@/components/molecules/tones'
 import { HealthBadge } from '@/components/animals/HealthBadge'
-import type { Animal } from '@/features/animales/types'
+import { EXIT_REASON_LABEL, type Animal } from '@/features/animales/types'
+import { useActiveFacility } from '@/context/facility-context'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchAllPages } from '@/services/auth'
@@ -123,6 +124,10 @@ export function AnimalDetailModal({
   onDelete,
   actions,
 }: AnimalDetailModalProps) {
+  const { facilities } = useActiveFacility()
+  const sede = animal.facility
+    ? (facilities.find((f) => f.id === animal.facility)?.name ?? 'Sede eliminada')
+    : 'Sin sede'
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(false)
   const [vacError, setVacError] = useState<string | null>(null)
@@ -193,11 +198,37 @@ export function AnimalDetailModal({
             <HealthBadge value={animal.salud} />
           </div>
 
+          {animal.exit_reason && (
+            <div className="flex flex-col gap-1 rounded-xl border border-border px-3.5 py-3 text-sm">
+              <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Icon name="log-out" size={14} />
+                Dado de baja: {EXIT_REASON_LABEL[animal.exit_reason]}
+              </span>
+              <span className="text-muted-foreground">
+                {animal.exited_at && <>El {fmtDateLong(animal.exited_at)}</>}
+                {animal.exit_reason === 'venta' && animal.sale_value != null && (
+                  <> · Vendido por {fmtCOP(animal.sale_value)}</>
+                )}
+              </span>
+            </div>
+          )}
+
+          {/* What the table shows, plus where the animal lives and when it came in. */}
           <div className="grid grid-cols-2 gap-2 md:gap-2.5">
             <InfoTile icon="weight" label="Peso" value={animal.peso ? `${animal.peso} kg` : '—'} />
             <InfoTile icon="cake" label="Edad" value={age || '—'} />
-            <InfoTile icon="map-pin" label="Ubicación" value={animal.ubicacion || '—'} />
             <InfoTile icon="calendar" label="Nacimiento" value={fmtDateLong(animal.nacimiento)} />
+            <InfoTile
+              icon="calendar-plus"
+              label="Ingreso al hato"
+              value={fmtDateLong(animal.acquired_at ?? '')}
+            />
+            <InfoTile icon="warehouse" label="Sede" value={sede} />
+            <InfoTile
+              icon="map-pin"
+              label="Ubicación"
+              value={animal.ubicacion || 'Sin ubicación'}
+            />
             <InfoTile
               icon="wallet"
               label="Precio adq."

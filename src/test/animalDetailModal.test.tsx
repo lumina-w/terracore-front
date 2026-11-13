@@ -1,0 +1,48 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+vi.mock('@/services/auth', () => ({ fetchAllPages: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/context/facility-context', () => ({
+  useActiveFacility: () => ({ facilities: [{ id: 'f1', name: 'Finca El Rancho' }] }),
+}))
+
+import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
+import type { Animal } from '@/features/animales/types'
+
+const base: Animal = {
+  _uuid: 'u1',
+  id: 'BOV-001',
+  nombre: 'Lola',
+  tipo: 'Bovino',
+  raza: 'Holstein',
+  nacimiento: '2024-03-21',
+  peso: 445,
+  salud: 'Saludable',
+  ubicacion: 'Potrero 1',
+  facility: 'f1',
+  purchase_price: 2500000,
+  acquired_at: '2024-04-01',
+}
+
+describe('animal detail', () => {
+  it('shows the sede, the location and the date the animal came in', () => {
+    render(<AnimalDetailModal animal={base} isOpen onClose={() => {}} />)
+    expect(screen.getByText('Finca El Rancho')).toBeInTheDocument()
+    expect(screen.getByText('Potrero 1')).toBeInTheDocument()
+    expect(screen.getByText('Ingreso al hato')).toBeInTheDocument()
+    expect(screen.getByText('1 abr 2024')).toBeInTheDocument()
+    expect(screen.queryByText(/Dado de baja/)).not.toBeInTheDocument()
+  })
+
+  it('shows why and when an animal left the herd, with the sale value', () => {
+    render(
+      <AnimalDetailModal
+        animal={{ ...base, exit_reason: 'venta', exited_at: '2026-10-02', sale_value: 3200000 }}
+        isOpen
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByText(/Dado de baja: Venta/)).toBeInTheDocument()
+    expect(screen.getByText(/Vendido por \$3\.200\.000/)).toBeInTheDocument()
+  })
+})
