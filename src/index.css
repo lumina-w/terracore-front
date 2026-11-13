@@ -330,7 +330,7 @@ select {
   }
 }
 
-/* Sidebar — scrollbar en blanco suave sobre fondo oscuro */
+/* Sidebar scrollbar en blanco suave sobre fondo oscuro */
 aside ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);
 }
@@ -343,7 +343,7 @@ aside {
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
-/* Summary card badge area — thumb color driven by --sb-thumb CSS var */
+/* Summary card badge area thumb color driven by --sb-thumb CSS var */
 .badges-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--sb-thumb, var(--color-primary)) rgba(0, 0, 0, 0.08);
@@ -360,7 +360,7 @@ aside {
   border-radius: 9999px;
 }
 
-/* ── Intro.js tour — TerraCore theme ───────────────────── */
+/* ── Intro.js tour: TerraCore theme ───────────────────── */
 /* ── Tour tooltip ────────────────────────────────────────────── */
 .tc-tour-tooltip.introjs-tooltip {
   background-color: #1b4332;
@@ -421,7 +421,7 @@ aside {
   white-space: normal;
 }
 
-/* Base button — reset inline + float from introjs defaults */
+/* Base button: reset inline + float from introjs defaults */
 .tc-tour-tooltip .introjs-button {
   display: block;
   float: none;
@@ -466,7 +466,7 @@ aside {
   color: var(--color-foreground);
 }
 
-/* Disabled prev (first step) — keep grid slot but invisible */
+/* Disabled prev (first step): keep grid slot but invisible */
 .tc-tour-tooltip .introjs-disabled,
 .tc-tour-tooltip .introjs-disabled:hover {
   background-color: transparent;

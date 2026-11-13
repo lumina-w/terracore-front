@@ -184,7 +184,7 @@ describe('facility column', () => {
       loading: false,
     })
     renderPage()
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('-').length).toBeGreaterThan(0)
   })
 })
 
@@ -328,7 +328,7 @@ describe('creating a batch', () => {
     await waitFor(() => expect(getUsuarios).toHaveBeenCalled())
 
     fireEvent.click(screen.getByText('Nuevo lote'))
-    pick('— Sin asignar —', 'Ana Pérez')
+    pick('Sin asignar', 'Ana Pérez')
     await userEvent.type(
       screen.getByLabelText(/^Cantidad/, { selector: '#lote-cantidad' }),
       '180,5',

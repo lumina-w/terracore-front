@@ -77,9 +77,9 @@ const CSV_HEADERS = [
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function csvEscape(v: unknown) {
@@ -507,17 +507,17 @@ function ImportCSVModal({
           facility: sedeRaw ? (facilityId ?? undefined) : undefined,
         }
         const rowErrors: string[] = []
-        if (!id) rowErrors.push('Columna ID: vacío — requerido')
+        if (!id) rowErrors.push('Columna ID: vacío, requerido')
         else if (seen.has(id)) rowErrors.push('ID duplicado')
-        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
-        if (!rawCond) rowErrors.push('Columna Condicion: vacío — requerido')
+        if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
+        if (!rawCond) rowErrors.push('Columna Condicion: vacío, requerido')
         else if (!CONDICIONES.includes(rawCond as Condicion))
           rowErrors.push(
-            `Columna Condicion: "${rawCond}" no reconocido — esperado: ${CONDICIONES.join(', ')}`,
+            `Columna Condicion: "${rawCond}" no reconocido: esperado: ${CONDICIONES.join(', ')}`,
           )
-        if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío — requerido')
+        if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío, requerido')
         const costProblem = (col: string, raw: string, n: number | null) => {
-          if (!raw) rowErrors.push(`Columna ${col}: vacío — requerido. Escribe 0 si no tuvo costo`)
+          if (!raw) rowErrors.push(`Columna ${col}: vacío, requerido. Escribe 0 si no tuvo costo`)
           else if (n === null || n < 0 || n > DECIMAL_LIMITS.money)
             rowErrors.push(
               `Columna ${col}: "${raw}" debe ser un número mayor o igual a 0, con hasta 2 decimales`,
@@ -677,8 +677,8 @@ function ImportCSVModal({
                     <td className="px-2.5 py-1.5">{r.nombre}</td>
                     <td className="px-2.5 py-1.5">{r.condicion}</td>
                     <td className="px-2.5 py-1.5">{r.ultimoMantenimiento}</td>
-                    <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_cost ?? '—'}</td>
-                    <td className="px-2.5 py-1.5 tabular-nums">{r.maintenance_cost ?? '—'}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_cost ?? '-'}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums">{r.maintenance_cost ?? '-'}</td>
                     <td className="px-2.5 py-1.5">{r.notas}</td>
                   </tr>
                 ))}
@@ -860,7 +860,7 @@ function HerramientaForm({
   )
 }
 
-const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
 
 // ── HerramientasContent ────────────────────────────────────────────────────
 function HerramientasContent() {
@@ -1197,7 +1197,7 @@ function HerramientasContent() {
                   setPage(1)
                 }}
               />
-              <span className="text-xs text-muted-foreground">—</span>
+              <span className="text-xs text-muted-foreground">-</span>
               <NumberInput
                 className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
                 placeholder="Máx"
@@ -1287,7 +1287,7 @@ function HerramientasContent() {
           />
         </div>
 
-        {/* Table — hidden on mobile */}
+        {/* Table: hidden on mobile */}
         <div className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
@@ -1503,7 +1503,7 @@ function HerramientasContent() {
       )}
       {modal?.kind === 'edit' && (
         <HerramientaForm
-          title={`Editar — ${modal.row.nombre}`}
+          title={`Editar ${modal.row.nombre}`}
           sub="Modifica los campos y guarda los cambios."
           initial={modal.row}
           onCancel={() => setModal(null)}

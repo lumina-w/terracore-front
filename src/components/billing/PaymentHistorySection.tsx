@@ -7,7 +7,7 @@ import { PaymentRow } from '@/features/billing/billing-page'
 
 /**
  * `GET billing/payments/` returns the tenant's full history, paginated
- * (`PageNumberPagination`, 20/page, backend-fixed) — `billing/status/` only
+ * (`PageNumberPagination`, 20/page, backend-fixed): `billing/status/` only
  * ever carries the 3 most recent, so this fetches its own page instead of
  * reading `status.recent_payments`.
  */

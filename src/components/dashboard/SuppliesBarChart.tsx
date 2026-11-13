@@ -254,7 +254,7 @@ export function SuppliesBarChart() {
                     >
                       <span className="truncate">
                         {l.id}
-                        {l.producto ? ` — ${l.producto}` : ''}
+                        {l.producto ? `: ${l.producto}` : ''}
                       </span>
                       {selectedLote === l._uuid && (
                         <Check size={12} className="shrink-0 text-primary-700" />

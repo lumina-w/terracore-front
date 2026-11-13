@@ -46,7 +46,7 @@ export function RecentActivity() {
   const load = useCallback(() => {
     // `Notification` (back/notifications/models.py) has no `facility` column,
     // and `metadata` (enriched per type in back/notifications/views.py) never
-    // carries one either — an animal's entry has `ubicacion` (free text), not
+    // carries one either: an animal's entry has `ubicacion` (free text), not
     // its facility FK, and batch/supply/tool entries carry none at all. There
     // is nothing here to scope by, so this widget always shows tenant-wide
     // activity regardless of the active facility; `<ScopeBadge scoped={false}>`

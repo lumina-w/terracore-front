@@ -870,8 +870,8 @@ export function LoginPage() {
                   </h2>
                   <p className="text-md text-muted-foreground">
                     {onboardingStep === 1
-                      ? 'Paso 1 de 2 — Datos personales'
-                      : 'Paso 2 de 2 — Datos de empresa / finca'}
+                      ? 'Paso 1 de 2: Datos personales'
+                      : 'Paso 2 de 2: Datos de empresa / finca'}
                   </p>
                 </div>
 
@@ -1396,7 +1396,7 @@ export function LoginPage() {
                         ) : signupStep === 2 ? (
                           <div className="space-y-3.5">
                             <p className="text-xs font-semibold text-muted-foreground">
-                              Paso 2 de 3 — Datos de perfil
+                              Paso 2 de 3: Datos de perfil
                             </p>
 
                             <AuthField label="Teléfono">
@@ -1486,7 +1486,7 @@ export function LoginPage() {
                         ) : signupStep === 3 ? (
                           <form onSubmit={handleSignup} className="space-y-3.5" noValidate>
                             <p className="text-xs font-semibold text-muted-foreground">
-                              Paso 3 de 3 — Datos de empresa / finca
+                              Paso 3 de 3: Datos de empresa / finca
                             </p>
 
                             {signupError && <ErrorBanner message={signupError} />}
@@ -1572,7 +1572,7 @@ export function LoginPage() {
                             >
                               <Input
                                 type="text"
-                                placeholder="Opcional — si ya compraste un plan"
+                                placeholder="Opcional: si ya compraste un plan"
                                 value={licenseCode}
                                 onChange={(e) => setLicenseCode(e.target.value.toUpperCase())}
                                 className={AUTH_INPUT_CLASS}

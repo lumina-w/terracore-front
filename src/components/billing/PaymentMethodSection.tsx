@@ -58,7 +58,7 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
 /**
  * Wompi tokenizes the card straight from the browser, so nothing here stops a
  * non-admin from submitting `CardForm` before the backend ever sees the
- * request — `payment-method/` POST/DELETE is `IsAdminRole` only, and would
+ * request: `payment-method/` POST/DELETE is `IsAdminRole` only, and would
  * answer 403 after the card was already tokenized. Gating the trigger here
  * means a non-admin never reaches the form at all.
  */

@@ -221,7 +221,7 @@ const PROD_PREFIX: Record<string, string> = {
   Otro: 'OTR',
 }
 
-// Chart colors — product-specific, cannot be expressed as static Tailwind classes
+// Chart colors: product-specific, cannot be expressed as static Tailwind classes
 const PROD_COLORS: Record<string, string> = {
   Leche: '#2196F3',
   Huevos: '#FFC107',
@@ -286,9 +286,9 @@ function prodColorFor(producto: string): string {
 }
 
 function fmtFecha(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  if (!y || !m || !d) return '—'
+  if (!y || !m || !d) return '-'
   return `${d}/${m}/${y}`
 }
 
@@ -513,7 +513,7 @@ function BarChart({
         )}
       </svg>
 
-      {/* Hover tooltip — portal to body, follows mouse cursor directly */}
+      {/* Hover tooltip: portal to body, follows mouse cursor directly */}
       {hover &&
         createPortal(
           (() => {
@@ -819,7 +819,7 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
             <div className="text-right text-foreground">{fmt(r.actual)}</div>
             <div className={cn('text-right font-semibold text-xs', deltaClass)}>
               {r.anterior === 0 && r.actual === 0
-                ? '—'
+                ? '-'
                 : r.anterior === 0
                   ? 'Nuevo'
                   : sign + r.delta.toFixed(0) + '%'}
@@ -848,7 +848,7 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
   }, [supplies, expanded])
 
   if (!supplies || supplies.length === 0)
-    return <span className="text-xs text-muted-foreground">—</span>
+    return <span className="text-xs text-muted-foreground">-</span>
 
   return (
     <div>
@@ -964,7 +964,7 @@ function CustomSelect({
         )}
       >
         <span className={cn('truncate', selected ? 'text-foreground' : 'text-muted-foreground')}>
-          {selected?.label ?? placeholder ?? '—'}
+          {selected?.label ?? placeholder ?? '-'}
         </span>
         <Icon
           name="chevron-down"
@@ -1280,23 +1280,29 @@ function FilterPopover({
     return (
       <div className={box} style={pos}>
         <p className={ttl}>Rango</p>
-        <div className="flex flex-col gap-1.5">
-          <NumberInput
-            bare
-            decimals={0}
-            placeholder="Mín"
-            value={v.min}
-            onValueChange={(nv) => onChange({ ...v, min: nv })}
-            className={inputCls}
-          />
-          <NumberInput
-            bare
-            decimals={0}
-            placeholder="Máx"
-            value={v.max}
-            onValueChange={(nv) => onChange({ ...v, max: nv })}
-            className={inputCls}
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Mínimo</span>
+            <NumberInput
+              bare
+              decimals={0}
+              placeholder="Mín"
+              value={v.min}
+              onValueChange={(nv) => onChange({ ...v, min: nv })}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Máximo</span>
+            <NumberInput
+              bare
+              decimals={0}
+              placeholder="Máx"
+              value={v.max}
+              onValueChange={(nv) => onChange({ ...v, max: nv })}
+              className={inputCls}
+            />
+          </div>
         </div>
         {foot(() => onChange({ min: '', max: '' }))}
       </div>
@@ -1815,7 +1821,7 @@ function LoteForm({
               value={draft.responsable}
               onChange={(v) => set('responsable', v)}
               options={[
-                { label: '— Sin asignar —', value: '' },
+                { label: 'Sin asignar', value: '' },
                 ...teamUsers
                   .filter((u) => u.position.toLowerCase() !== 'veterinario')
                   .map((u) => ({
@@ -1823,7 +1829,7 @@ function LoteForm({
                     value: u._uuid,
                   })),
               ]}
-              placeholder="— Seleccionar responsable —"
+              placeholder="Seleccionar responsable"
             />
           ) : (
             <Input
@@ -1989,7 +1995,7 @@ function LoteForm({
                       />
                     </div>
                     <div className="h-10 max-md:h-12 w-20 px-2 border border-border rounded-lg max-md:rounded-xl text-sm text-muted-foreground bg-muted flex items-center shrink-0">
-                      {s.unit || '—'}
+                      {s.unit || '-'}
                     </div>
                     <IconButton
                       variant="ghost"
@@ -2786,7 +2792,7 @@ function ProduccionContent() {
             label="Variación vs. mes anterior"
             value={
               variationPct == null
-                ? '—'
+                ? '-'
                 : variationPct > 0
                   ? `+${variationPct.toFixed(0)}%`
                   : variationPct < 0
@@ -2900,7 +2906,7 @@ function ProduccionContent() {
             </>
           )}
         </div>
-        {/* Donut — only at 1350px+ (also shown in mid section below that breakpoint) */}
+        {/* Donut: only at 1350px+ (also shown in mid section below that breakpoint) */}
         <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-xl p-5 min-w-0 h-[380px]">
           <div className="mb-2 shrink-0">
             <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
@@ -2923,7 +2929,7 @@ function ProduccionContent() {
           1024–1350px → stacked again (lg:grid-cols-1)
           1350px+ → donut hidden here (shown in charts row) */}
       <div className="grid grid-cols-1 gap-4">
-        {/* Donut — hidden at 1350px+ */}
+        {/* Donut: hidden at 1350px+ */}
         <div className="min-[1350px]:hidden bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 md:h-[380px]">
           <div className="mb-2 shrink-0">
             <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
@@ -3258,7 +3264,7 @@ function ProduccionContent() {
             </div>
           </div>
 
-          {/* Table — hidden on mobile/tablet */}
+          {/* Table: hidden on mobile/tablet */}
           <div className="hidden lg:block bg-card border border-border rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
@@ -3433,16 +3439,16 @@ function ProduccionContent() {
                       <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
                         {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
                           r.responsable) ||
-                          '—'}
+                          '-'}
                       </td>
                       <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
                         <ExpandableSupplies supplies={r.suppliesUsed} />
                       </td>
                       <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
-                        {r.horas == null ? '—' : r.horas}
+                        {r.horas == null ? '-' : r.horas}
                       </td>
                       <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                        {facilityName(r.facility) ?? '—'}
+                        {facilityName(r.facility) ?? '-'}
                       </td>
                       <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
                         <ExpandableNote note={r.notas || null} />

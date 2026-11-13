@@ -443,7 +443,7 @@ function FacilitiesContent() {
       )}
       {modal?.kind === 'edit' && (
         <FacilityForm
-          title={`Editar — ${modal.row.name}`}
+          title={`Editar ${modal.row.name}`}
           sub="Modifica los datos de la sede y guarda los cambios."
           initial={modal.row}
           onCancel={() => setModal(null)}

@@ -86,9 +86,9 @@ const TEXTAREA_CLS =
   'w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base'
 
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 const cropName = (c: Pick<Crop, 'type' | 'variety'>) =>
@@ -414,7 +414,7 @@ function CropForm({
   )
 }
 
-// ── CropCard — mobile view ─────────────────────────────────────────────────
+// ── CropCard: mobile view ─────────────────────────────────────────────────
 function CropCard({
   r,
   facilityName,
@@ -1107,7 +1107,7 @@ function CultivosContent() {
                         </button>
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {fmtDate(r.planting_date)}
                     </td>
@@ -1118,7 +1118,7 @@ function CultivosContent() {
                       <Badge tone={CROP_STATUS_TONE[r.status]}>{CROP_STATUS_LABEL[r.status]}</Badge>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {facilityName(r.facility) ?? '—'}
+                      {facilityName(r.facility) ?? '-'}
                     </td>
                     <td className="px-4 py-3 max-w-[200px]">
                       <ExpandableNote

@@ -22,7 +22,7 @@ const QTY_FORMAT = new Intl.NumberFormat('es-CO', { maximumFractionDigits: QTY_D
 
 /** Up to 3 decimals, no trailing zeros, es-CO separators: 1,25 / 0,5 / 1.500. */
 export function fmtQty(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return '—'
+  if (n == null || !Number.isFinite(n)) return '-'
   return QTY_FORMAT.format(roundQty(n))
 }
 

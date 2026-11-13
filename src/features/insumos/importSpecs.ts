@@ -35,7 +35,7 @@ export function insumoImportSpecs(CATEGORIAS: readonly string[]): ImportColumnSp
       type: 'number' as const,
       desc: 'Cantidad disponible en inventario',
       ex: '1500',
-      note: 'Solo números — punto para decimales',
+      note: 'Solo números: punto para decimales',
     },
     {
       col: 'Minimo',
@@ -43,7 +43,7 @@ export function insumoImportSpecs(CATEGORIAS: readonly string[]): ImportColumnSp
       type: 'number' as const,
       desc: 'Cantidad mínima de alerta',
       ex: '500',
-      note: 'Solo números — punto para decimales',
+      note: 'Solo números: punto para decimales',
     },
     {
       col: 'Unidad',
@@ -67,7 +67,7 @@ export function insumoImportSpecs(CATEGORIAS: readonly string[]): ImportColumnSp
       type: 'date' as const,
       desc: 'Fecha de última compra',
       ex: '2025-01-15',
-      note: 'Solo YYYY-MM-DD — no DD/MM/YYYY ni otro formato. No fechas futuras.',
+      note: 'Solo YYYY-MM-DD: no DD/MM/YYYY ni otro formato. No fechas futuras.',
     },
     {
       col: 'CostoUnitario',
@@ -75,7 +75,7 @@ export function insumoImportSpecs(CATEGORIAS: readonly string[]): ImportColumnSp
       type: 'number' as const,
       desc: 'Costo unitario del insumo (COP)',
       ex: '15000',
-      note: 'Solo números — punto para decimales, sin símbolos',
+      note: 'Solo números: punto para decimales, sin símbolos',
     },
     {
       col: 'Nota',
@@ -91,7 +91,7 @@ export function insumoImportSpecs(CATEGORIAS: readonly string[]): ImportColumnSp
       type: 'text' as const,
       desc: 'Sede a la que pertenece el insumo',
       ex: 'Bodega principal',
-      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+      note: 'Opcional: nombre exacto de una sede existente; vacía usa la sede activa',
     },
   ]
 }

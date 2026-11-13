@@ -1,13 +1,13 @@
 /**
- * MovimientosTable — tbody rows + mobile cards for the stock-movements list.
+ * MovimientosTable tbody rows + mobile cards for the stock-movements list.
  *
  * Action column rules:
- *   Invertir  — always active for admin
- *             — active for operator only within the first 10 min AND if they created the movement
- *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
- *   Borrar    — always active for admin
- *             — active for operator only within the first 10 min AND if they created the movement
- *             — disabled (grayed, tooltip) for operator after 10 min or if not their movement
+ *   Invertir always active for admin
+ *             active for operator only within the first 10 min AND if they created the movement
+ * disabled (grayed, tooltip) for operator after 10 min or if not their movement
+ *   Borrar    always active for admin
+ * active for operator only within the first 10 min AND if they created the movement
+ *            : disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
 import type { ReactNode } from 'react'
 import { fmtQty } from '@/lib/quantity'
@@ -119,7 +119,7 @@ function ActionBtns({
 
   return (
     <>
-      {/* ── Invertir — conditional ──────────────────────────────────── */}
+      {/* ── Invertir: conditional ──────────────────────────────────── */}
       {canInvert ? (
         <IconButton
           variant="ghost"
@@ -138,7 +138,7 @@ function ActionBtns({
         </TooltipWrap>
       )}
 
-      {/* ── Borrar — conditional ────────────────────────────────────── */}
+      {/* ── Borrar: conditional ────────────────────────────────────── */}
       {canDelete ? (
         <IconButton
           variant="ghost"
@@ -236,11 +236,11 @@ export function MovimientosTable({
                 </td>
                 {/* Motivo */}
                 <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                  {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '—'}
+                  {(m.reason && STOCK_REASON_LABELS[m.reason.trim()]) || '-'}
                 </td>
                 {/* Usuario */}
                 <td className="px-4 py-3 text-muted-foreground">
-                  {m.userFullName ?? m.userName ?? '—'}
+                  {m.userFullName ?? m.userName ?? '-'}
                 </td>
                 {/* Fecha */}
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
@@ -251,7 +251,7 @@ export function MovimientosTable({
                   className="px-4 py-3 text-muted-foreground max-w-[160px] truncate"
                   title={m.nota ?? undefined}
                 >
-                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '—'}
+                  {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '-'}
                 </td>
                 {/* Acciones */}
                 <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -277,7 +277,7 @@ export function MovimientosTable({
   )
 }
 
-// ── MobileCards — separate export for mobile rendering ───────────────────────
+// ── MobileCards: separate export for mobile rendering ───────────────────────
 
 export function MovimientosMobileCards({
   paginated,
@@ -343,7 +343,7 @@ export function MovimientosMobileCards({
 
           {/* Action buttons */}
           <div className="flex gap-1.5 mt-1.5 border-t border-muted pt-2.5">
-            {/* Invertir — conditional */}
+            {/* Invertir: conditional */}
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
@@ -366,7 +366,7 @@ export function MovimientosMobileCards({
               </TooltipWrap>
             )}
 
-            {/* Borrar — conditional */}
+            {/* Borrar: conditional */}
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (

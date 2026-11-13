@@ -5,7 +5,7 @@ import { TENANT_STATUS_CHANGED, type OperationType } from '@/lib/operation'
 import type { PlanLimits } from '@/lib/plan'
 import { readStatusCache, writeStatusCache } from '@/lib/statusCache'
 
-// Shape of `back/billing/serializers.py::PaymentSerializer` — the backend
+// Shape of `back/billing/serializers.py::PaymentSerializer`: the backend
 // never sent `{amount, currency, reference}`; that was never a real response.
 export type Payment = {
   id: string
@@ -93,7 +93,7 @@ export function useBilling() {
   }, [load])
 
   /**
-   * PATCH /billing/status/ — admin only, the backend answers 403 otherwise and
+   * PATCH /billing/status/: admin only, the backend answers 403 otherwise and
    * 400 with a `detail` for a value outside the three choices. The row is
    * updated in place so the sidebar reacts without a second round trip.
    */

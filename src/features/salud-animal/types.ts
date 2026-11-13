@@ -45,7 +45,7 @@ export type VacunaRecord = {
   dosis: number
   unidad: string
   veterinario: string
-  proxima: string // obligatorio, nunca "—"
+  proxima: string // obligatorio, nunca "-"
   resultado: 'exitoso' | 'reacción' | 'pendiente'
   treatment_cost?: number | null
   supply_used?: string | null

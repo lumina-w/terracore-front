@@ -244,7 +244,7 @@ function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof 
     loss.supply && links.supplies.find((o) => o.value === loss.supply)?.label,
   ].filter(Boolean) as string[]
 
-  if (!parts.length) return <span className="text-muted-foreground">—</span>
+  if (!parts.length) return <span className="text-muted-foreground">-</span>
   return <span>{parts.join(' · ')}</span>
 }
 
@@ -340,12 +340,12 @@ export function LossesTab() {
                       {fmtMoney(l.estimatedValue)}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {l.quantity === null ? '—' : fmtNumber(l.quantity)}
+                      {l.quantity === null ? '-' : fmtNumber(l.quantity)}
                     </td>
                     <td className={tdCls}>
                       <LinkedTo loss={l} links={links} />
                     </td>
-                    <td className={tdCls}>{l.recordedByName || '—'}</td>
+                    <td className={tdCls}>{l.recordedByName || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={canWrite ? () => setEditing(l) : undefined}

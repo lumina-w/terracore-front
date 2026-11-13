@@ -22,9 +22,9 @@ function parseDate(iso: string): Date {
 }
 
 function fmtDateLong(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = parseDate(iso)
-  if (isNaN(d.getTime())) return '—'
+  if (isNaN(d.getTime())) return '-'
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
@@ -50,7 +50,7 @@ function daysUntil(iso: string): number {
 }
 
 function fmtCOP(v?: number | null): string {
-  return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
+  return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-'
 }
 
 function InfoTile({
@@ -180,8 +180,11 @@ export function AnimalDetailModal({
             <h2 className="m-0 truncate text-xl font-bold tracking-[-0.02em] text-foreground">
               {animal.nombre}
             </h2>
-            <span className="truncate font-mono text-xs text-muted-foreground">
-              {animal.id} · {animal.tipo} {animal.raza}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="truncate font-mono text-xs text-muted-foreground">
+                {animal.id} · {animal.tipo} {animal.raza}
+              </span>
+              <HealthBadge value={animal.salud} />
             </span>
           </div>
           <IconButton
@@ -195,10 +198,6 @@ export function AnimalDetailModal({
 
         {/* Body */}
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 md:gap-5 md:p-5">
-          <div className="self-start">
-            <HealthBadge value={animal.salud} />
-          </div>
-
           {animal.exit_reason && (
             <div className="flex flex-col gap-1 rounded-xl border border-border px-3.5 py-3 text-sm">
               <span className="flex items-center gap-1.5 font-semibold text-foreground">
@@ -230,8 +229,8 @@ export function AnimalDetailModal({
 
           {/* What the table shows, plus where the animal lives and when it came in. */}
           <div className="grid grid-cols-2 gap-2 md:gap-2.5">
-            <InfoTile icon="weight" label="Peso" value={animal.peso ? `${animal.peso} kg` : '—'} />
-            <InfoTile icon="cake" label="Edad" value={age || '—'} />
+            <InfoTile icon="weight" label="Peso" value={animal.peso ? `${animal.peso} kg` : '-'} />
+            <InfoTile icon="cake" label="Edad" value={age || '-'} />
             <InfoTile icon="calendar" label="Nacimiento" value={fmtDateLong(animal.nacimiento)} />
             <InfoTile
               icon="calendar-plus"

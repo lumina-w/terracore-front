@@ -24,12 +24,12 @@ export function fmtNumber(n: number): string {
 }
 
 export function fmtPct(n: number | null): string {
-  if (n === null) return '—'
+  if (n === null) return '-'
   return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(n)}%`
 }
 
 export function fmtDate(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`)
   if (Number.isNaN(d.getTime())) return iso
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`

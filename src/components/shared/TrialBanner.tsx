@@ -72,7 +72,7 @@ export function TrialBanner({ status }: Props) {
         <Icon name="clock" size={15} />
         <span>
           {isUrgent
-            ? `Tu prueba gratuita vence en ${status.days_remaining} día${status.days_remaining !== 1 ? 's' : ''} — no pierdas el acceso a TerraCore.`
+            ? `Tu prueba gratuita vence en ${status.days_remaining} día${status.days_remaining !== 1 ? 's' : ''}: no pierdas el acceso a TerraCore.`
             : `Estás en tu prueba gratuita · Te quedan ${status.days_remaining} días con acceso completo a los módulos de tu plan.`}
         </span>
       </div>

@@ -103,7 +103,7 @@ export interface CropImportValidationError {
  * Shape of `POST /crops/import/`, straight from `backend/crops/views.py`: a
  * 201 carries `{status: "SUCCESS", created, message}`, and a 400 carries
  * `{status: "VALIDATION_FAILED", total_rows, error_count, error_rows, errors,
- * message}` with per-row field errors — not the `{created, errors, total}`
+ * message}` with per-row field errors: not the `{created, errors, total}`
  * shape this used to declare, which the backend never actually sends.
  */
 export type CropImportResult =
@@ -118,7 +118,7 @@ export type CropImportResult =
     }
 
 /**
- * POST /crops/import/ — admin only, the backend answers 403 for anyone else.
+ * POST /crops/import/: admin only, the backend answers 403 for anyone else.
  * A 400 with `VALIDATION_FAILED` is a normal result (per-row errors to show),
  * not an exception: only a genuine failure (403, 500, ...) throws.
  */

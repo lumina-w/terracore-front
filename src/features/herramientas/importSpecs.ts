@@ -67,7 +67,7 @@ export function toolImportSpecs(CONDICIONES: readonly string[]): ImportColumnSpe
       type: 'text',
       desc: 'Sede a la que pertenece la herramienta',
       ex: 'Bodega principal',
-      note: 'Opcional — nombre exacto de una sede existente; vacía usa la sede activa',
+      note: 'Opcional: nombre exacto de una sede existente; vacía usa la sede activa',
     },
   ]
 }

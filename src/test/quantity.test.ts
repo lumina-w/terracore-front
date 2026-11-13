@@ -24,7 +24,7 @@ describe('quantities with up to three decimals', () => {
     expect(fmtQty(0.30000000000000004)).toBe('0,3')
     expect(fmtQty(1500)).toBe('1.500')
     expect(fmtQty(0.125)).toBe('0,125')
-    expect(fmtQty(null)).toBe('—')
+    expect(fmtQty(null)).toBe('-')
   })
 
   it('sends a plain point string', () => {

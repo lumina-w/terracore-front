@@ -219,8 +219,8 @@ async function registerVaccination(doseText = '2') {
   await userEvent.click(screen.getAllByRole('button', { name: /Registrar vacuna/ })[0])
   await screen.findByRole('heading', { name: 'Registrar vacuna' })
 
-  await pick('— Seleccionar —', 'Ana Ruiz')
-  await pick('— Seleccionar vacuna —', 'Aftosa')
+  await pick('Seleccionar', 'Ana Ruiz')
+  await pick('Seleccionar vacuna', 'Aftosa')
   const dose = screen.getByDisplayValue('5')
   await userEvent.clear(dose)
   await userEvent.type(dose, doseText)

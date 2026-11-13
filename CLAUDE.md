@@ -536,6 +536,10 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
 
 ### Styling
 
+**No em-dash (U+2014) anywhere in the app**: not in UI copy, titles, placeholders or comments. An empty
+cell shows `-`; a sentence uses a comma, colon, period or parentheses. `src/test/noEmDash.test.ts` fails on
+any source file that has one.
+
 Animals show the icon of their type, never initials: `components/ui/animal-type-icon.tsx` (`AnimalTypeIcon`),
 with the glyphs and colours in `components/ui/animal-icons.ts` and the `--color-animal-*` tokens in `index.css`.
 

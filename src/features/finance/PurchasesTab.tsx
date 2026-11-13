@@ -412,10 +412,10 @@ export function PurchasesTab() {
                   <tr key={p.id} className="hover:bg-background transition-colors duration-[120ms]">
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
-                      {p.supplierName || '—'}
+                      {p.supplierName || '-'}
                       <DirtyIndicator isDirty={p.pending} />
                     </td>
-                    <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '—'}</td>
+                    <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '-'}</td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtNumber(p.items.length)}
                     </td>

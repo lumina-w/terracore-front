@@ -43,8 +43,8 @@ export function CalendarioVacunaciones({
     () =>
       vaccineRecords.filter((r) => {
         const p =
-          !r.proximaAplicada && r.proxima && r.proxima !== '—' ? r.proxima.slice(0, 10) : null
-        const a = r.aplicada && r.aplicada !== '—' ? r.aplicada.slice(0, 10) : null
+          !r.proximaAplicada && r.proxima && r.proxima !== '-' ? r.proxima.slice(0, 10) : null
+        const a = r.aplicada && r.aplicada !== '-' ? r.aplicada.slice(0, 10) : null
         return (p && p >= fechaMin && p <= fechaMax) || (a && a >= fechaMin && a <= fechaMax)
       }),
     [vaccineRecords, fechaMin, fechaMax],

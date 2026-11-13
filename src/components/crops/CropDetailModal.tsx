@@ -20,9 +20,9 @@ function parseDate(iso: string): Date {
 }
 
 function fmtDateLong(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = parseDate(iso)
-  if (isNaN(d.getTime())) return '—'
+  if (isNaN(d.getTime())) return '-'
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
@@ -129,13 +129,13 @@ export function CropDetailModal({
 
           <div className="grid grid-cols-2 gap-2 md:gap-2.5">
             <InfoTile icon="map" label="Área" value={`${fmtHa(Number(crop.area_hectares))} ha`} />
-            <InfoTile icon="hourglass" label="Tiempo sembrado" value={sown || '—'} />
-            <InfoTile icon="sprout" label="Variedad" value={crop.variety || '—'} />
+            <InfoTile icon="hourglass" label="Tiempo sembrado" value={sown || '-'} />
+            <InfoTile icon="sprout" label="Variedad" value={crop.variety || '-'} />
             <InfoTile icon="calendar" label="Siembra" value={fmtDateLong(crop.planting_date)} />
             <InfoTile
               icon="map-pin"
               label="Sede"
-              value={facilityName || '—'}
+              value={facilityName || '-'}
               className="col-span-2"
             />
           </div>

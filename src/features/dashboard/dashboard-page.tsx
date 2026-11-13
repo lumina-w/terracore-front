@@ -539,7 +539,7 @@ export function DashboardPage() {
     {
       key: 'animales',
       label: 'Animales activos',
-      value: String(animalesActivos || (metrics?.animals_active ?? '—')),
+      value: String(animalesActivos || (metrics?.animals_active ?? '-')),
       sub:
         metrics?.animals_this_month && metrics.animals_this_month > 0
           ? `+${metrics.animals_this_month} este mes`
@@ -571,7 +571,7 @@ export function DashboardPage() {
     {
       key: 'alertas',
       label: 'Alertas stock crítico',
-      value: String(stockCritico || (metrics?.supplies_low_stock ?? '—')),
+      value: String(stockCritico || (metrics?.supplies_low_stock ?? '-')),
       sub: 'insumos requieren atención',
       icon: 'alert-triangle',
       tone: 'danger' as const,

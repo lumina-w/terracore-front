@@ -307,7 +307,7 @@ function cap(str: string): string {
 }
 
 function fmtField(v: unknown, fmt: Fmt = 'default', unit?: string): string {
-  if (v === null || v === undefined || v === '') return '—'
+  if (v === null || v === undefined || v === '') return '-'
   if (typeof v === 'boolean') return v ? 'Sí' : 'No'
   const str = String(v)
   if (fmt === 'currency') {

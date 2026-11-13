@@ -124,9 +124,9 @@ const CSV_HEADERS = [
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function csvEscape(v: unknown) {
@@ -522,21 +522,27 @@ function FilterPopover({
     content = (
       <>
         <p className={titleCls}>{colLabel}</p>
-        <div className="flex gap-2">
-          <NumberInput
-            bare
-            placeholder="Mín"
-            value={v.min}
-            onValueChange={(nv) => setPending({ ...v, min: nv })}
-            className={finputCls}
-          />
-          <NumberInput
-            bare
-            placeholder="Máx"
-            value={v.max}
-            onValueChange={(nv) => setPending({ ...v, max: nv })}
-            className={finputCls}
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Mínimo</span>
+            <NumberInput
+              bare
+              placeholder="Mín"
+              value={v.min}
+              onValueChange={(nv) => setPending({ ...v, min: nv })}
+              className={finputCls}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] text-muted-foreground px-0.5">Máximo</span>
+            <NumberInput
+              bare
+              placeholder="Máx"
+              value={v.max}
+              onValueChange={(nv) => setPending({ ...v, max: nv })}
+              className={finputCls}
+            />
+          </div>
         </div>
       </>
     )
@@ -1156,7 +1162,7 @@ function StockAdjustForm({
       <ModalHeader
         icon="arrow-left-right"
         tone="info"
-        title={`Ajustar stock — ${row.nombre}`}
+        title={`Ajustar stock: ${row.nombre}`}
         subtitle={
           <>
             Stock actual:{' '}
@@ -1197,7 +1203,7 @@ function StockAdjustForm({
             <Input
               className={MOBILE_FIELD}
               disabled
-              value={newCantidad < 0 ? '—' : `${fmtQty(newCantidad)} ${row.unidad}`}
+              value={newCantidad < 0 ? '-' : `${fmtQty(newCantidad)} ${row.unidad}`}
             />
           </InputGroup>
           <InputGroup label="Motivo">
@@ -1250,7 +1256,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
   }, [row._uuid])
 
   function fmtDateTime(iso: string) {
-    if (!iso) return '—'
+    if (!iso) return '-'
     const d = new Date(iso)
     return d.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
   }
@@ -1483,28 +1489,28 @@ function ImportCSVModal({
         const rawMin = cMin >= 0 ? String(r[cMin] || '').trim() : ''
         const rawUni = cUni >= 0 ? String(r[cUni] || '').trim() : ''
         const rowErrors: string[] = []
-        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
-        if (!categoria) rowErrors.push('Columna Categoria: vacío — requerido')
-        if (!rawCant) rowErrors.push('Columna Cantidad: vacío — requerido')
-        if (!rawMin) rowErrors.push('Columna Minimo: vacío — requerido')
+        if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
+        if (!categoria) rowErrors.push('Columna Categoria: vacío, requerido')
+        if (!rawCant) rowErrors.push('Columna Cantidad: vacío, requerido')
+        if (!rawMin) rowErrors.push('Columna Minimo: vacío, requerido')
         if (rawCant && parseQuantityText(rawCant) === null)
           rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
         if (rawMin && parseQuantityText(rawMin) === null)
           rowErrors.push(`Columna Minimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
-        if (!rawUni) rowErrors.push('Columna Unidad: vacío — requerido')
-        if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío — requerido')
-        if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío — requerido')
-        if (insumo.unit_cost === null) rowErrors.push('Columna CostoUnitario: vacío — requerido')
+        if (!rawUni) rowErrors.push('Columna Unidad: vacío, requerido')
+        if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío, requerido')
+        if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío, requerido')
+        if (insumo.unit_cost === null) rowErrors.push('Columna CostoUnitario: vacío, requerido')
         if (id && !/^INS-\d{3}$/.test(id))
-          rowErrors.push(`ID "${id}" inválido — debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
+          rowErrors.push(`ID "${id}" inválido: debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
         if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
         if (categoria && !CATEGORIAS.includes(categoria))
           rowErrors.push(
-            `Categoría "${categoria}" no reconocida — esperado: ${CATEGORIAS.join(', ')}`,
+            `Categoría "${categoria}" no reconocida: esperado: ${CATEGORIAS.join(', ')}`,
           )
         if (insumo.ultimaCompra && insumo.ultimaCompra > TODAY)
           rowErrors.push(
-            `UltimaCompra "${insumo.ultimaCompra}" es fecha futura — debe ser hoy o anterior`,
+            `UltimaCompra "${insumo.ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
           )
         if (sedeRaw && facilityId === null)
           rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
@@ -1665,8 +1671,8 @@ function ImportCSVModal({
                       <td className="px-2.5 py-1.5">{r.unidad}</td>
                       <td className="px-2.5 py-1.5">{r.proveedor}</td>
                       <td className="px-2.5 py-1.5">{r.ultimaCompra}</td>
-                      <td className="px-2.5 py-1.5">{r.unit_cost != null ? r.unit_cost : '—'}</td>
-                      <td className="px-2.5 py-1.5 break-words">{r.nota || '—'}</td>
+                      <td className="px-2.5 py-1.5">{r.unit_cost != null ? r.unit_cost : '-'}</td>
+                      <td className="px-2.5 py-1.5 break-words">{r.nota || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1939,7 +1945,7 @@ function MovimientosTab() {
   )
 
   function fmtDateTime(iso: string) {
-    if (!iso) return '—'
+    if (!iso) return '-'
     const d = new Date(iso)
     const pad = (n: number) => String(n).padStart(2, '0')
     const MO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -1966,7 +1972,7 @@ function MovimientosTab() {
         <Icon name="info" size={16} className="shrink-0" />
         <div className="flex-1">
           <p>
-            Registro de todas las entradas y salidas de stock — ajustes manuales, consumos por
+            Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por
             producción y aplicación de vacunas.
           </p>
           <p className="mt-0.5 text-xs opacity-80">
@@ -2167,7 +2173,7 @@ function MovimientosTab() {
                 {confirmInvert.tipo === 'entrada' &&
                   confirmInvert.supplyQty < confirmInvert.cantidad && (
                     <Notice tone="warning" icon={<Icon name="triangle-alert" size={14} />}>
-                      Stock insuficiente — {confirmInvert.supplyQty} {confirmInvert.supplyUnit}{' '}
+                      Stock insuficiente: {confirmInvert.supplyQty} {confirmInvert.supplyUnit}{' '}
                       disponibles.
                     </Notice>
                   )}
@@ -2219,7 +2225,7 @@ function MovimientosTab() {
 }
 
 // ── InsumosContent ─────────────────────────────────────────────────────────
-const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
 
 function InsumosContent() {
   const { facilities, facilityId } = useActiveFacility()
@@ -3009,7 +3015,7 @@ function InsumosContent() {
                               <StockBar row={r} />
                             </div>
                           </td>
-                          <td className="hidden px-4 py-3.5 xl:table-cell">{r.proveedor || '—'}</td>
+                          <td className="hidden px-4 py-3.5 xl:table-cell">{r.proveedor || '-'}</td>
                           <td className="hidden whitespace-nowrap px-4 py-3.5 xl:table-cell">
                             {fmtDate(r.ultimaCompra)}
                           </td>
@@ -3331,7 +3337,7 @@ function InsumosContent() {
                     <ModalHeader
                       icon="notebook-pen"
                       tone="info"
-                      title={`Notas — ${modal.row.nombre}`}
+                      title={`Notas: ${modal.row.nombre}`}
                       subtitle="Editar observaciones del insumo."
                       onClose={() => setModal(null)}
                     />

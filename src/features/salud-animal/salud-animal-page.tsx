@@ -134,9 +134,9 @@ const UNIDADES = ['ml', 'cc', 'ui', 'g']
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function fmtDate(iso: string): string {
-  if (!iso || iso === '—') return '—'
+  if (!iso || iso === '-') return '-'
   const d = parseISO(iso)
-  if (!d) return '—'
+  if (!d) return '-'
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
 
@@ -154,7 +154,7 @@ function vaccineCreatedMessage(
 
 function fmtShort(iso: string): string {
   const dt = parseISO(iso)
-  if (!dt) return '—'
+  if (!dt) return '-'
   const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
   return `${dt.getDate()} ${meses[dt.getMonth()]}`
 }
@@ -189,11 +189,11 @@ function animalById(id: string, animals: AnimalSimple[]): AnimalSimple {
   return (
     animals.find((a) => a._uuid === id) ?? {
       _uuid: id,
-      id: '—',
-      nombre: '—',
-      especie: '—',
-      raza: '—',
-      estado: '—',
+      id: '-',
+      nombre: '-',
+      especie: '-',
+      raza: '-',
+      estado: '-',
     }
   )
 }
@@ -458,7 +458,7 @@ function AlertasTab({
           <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-2.5 md:px-5">
             <Icon name="calendar" size={15} className="text-muted-foreground" />
             <h3 className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-              Próximas vacunaciones — 30 días ({upcoming.length})
+              Próximas vacunaciones: 30 días ({upcoming.length})
             </h3>
           </div>
           {upcoming.map((r) => (
@@ -517,7 +517,7 @@ function HistorialTab({
   onPastDue?: () => void
   onToast?: (text: string, kind?: 'ok' | 'error') => void
 }) {
-  const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+  const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
@@ -676,7 +676,7 @@ function HistorialTab({
                           <DirtyIndicator isDirty={r._dirty} />
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          {a?.nombre ?? '—'} · <span className="font-mono">{a?.id ?? '—'}</span>
+                          {a?.nombre ?? '-'} · <span className="font-mono">{a?.id ?? '-'}</span>
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1">
@@ -814,9 +814,9 @@ function HistorialTab({
                           className="border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]"
                         >
                           <td className="px-4 py-3.5">
-                            <p className="font-semibold text-foreground">{a?.nombre ?? '—'}</p>
+                            <p className="font-semibold text-foreground">{a?.nombre ?? '-'}</p>
                             <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                              {a?.id ?? '—'}
+                              {a?.id ?? '-'}
                             </p>
                           </td>
                           <td className="px-4 py-3.5 font-medium">
@@ -856,7 +856,7 @@ function HistorialTab({
                             <NextDoseBadge r={r} />
                           </td>
                           <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
-                            {vetMap.get(r.veterinario) ?? '—'}
+                            {vetMap.get(r.veterinario) ?? '-'}
                           </td>
                           {hasActions && (
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -1405,7 +1405,7 @@ function PorAnimalTab({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Próxima vacuna</span>
-                    <span>{s.proximaVacuna || '—'}</span>
+                    <span>{s.proximaVacuna || '-'}</span>
                   </div>
                   <div className="flex justify-between gap-2">
                     <span className="text-muted-foreground">Próxima</span>
@@ -1598,12 +1598,12 @@ function PorAnimalTab({
                       <p>{a.especie}</p>
                       <p className="text-xs text-muted-foreground font-mono mt-0.5">{a.id}</p>
                     </td>
-                    <td className="px-4 py-3.5 text-sm">{a.raza || '—'}</td>
+                    <td className="px-4 py-3.5 text-sm">{a.raza || '-'}</td>
                     <td className="px-4 py-3.5">
                       <AnimalStateBadge estado={a.estado} />
                     </td>
                     <td className="px-4 py-3.5 text-right font-semibold">{s.total}</td>
-                    <td className="px-4 py-3.5 text-sm">{s.proximaVacuna || '—'}</td>
+                    <td className="px-4 py-3.5 text-sm">{s.proximaVacuna || '-'}</td>
                     <td className="px-4 py-3.5 text-sm whitespace-nowrap">
                       <span
                         className={cn(
@@ -2064,7 +2064,7 @@ function CustomSelect({
         )}
       >
         <span className={cn('truncate', selected ? 'text-foreground' : 'text-muted-foreground')}>
-          {selected?.label ?? placeholder ?? '—'}
+          {selected?.label ?? placeholder ?? '-'}
         </span>
         <Icon
           name="chevron-down"
@@ -2308,7 +2308,7 @@ function VacunaForm({
                 <CustomSelect
                   value={d.animalId}
                   onChange={(v) => set('animalId', v)}
-                  placeholder="— Seleccionar animal —"
+                  placeholder="Seleccionar animal"
                   searchable
                   options={sort(
                     animals.map((a) => ({
@@ -2328,7 +2328,7 @@ function VacunaForm({
               <CustomSelect
                 value={d.veterinario}
                 onChange={(v) => set('veterinario', v)}
-                placeholder="— Seleccionar —"
+                placeholder="Seleccionar"
                 searchable
                 options={sort(vets.map((v) => ({ value: v._uuid, label: v.nombre })))}
               />
@@ -2353,7 +2353,7 @@ function VacunaForm({
               <CustomSelect
                 value={d.vacuna}
                 onChange={(v) => set('vacuna', v)}
-                placeholder="— Seleccionar vacuna —"
+                placeholder="Seleccionar vacuna"
                 searchable
                 options={vacunaOptions}
               />
@@ -2466,11 +2466,11 @@ function VacunaForm({
             <CustomSelect
               value={d.supply_used}
               onChange={(v) => set('supply_used', v)}
-              placeholder="— Sin descuento de insumo —"
+              placeholder="Sin descuento de insumo"
               disabled={!!initial}
               searchable
               options={[
-                { value: '', label: '— Sin descuento de insumo —' },
+                { value: '', label: 'Sin descuento de insumo' },
                 ...sort(
                   supplyInsumos.map((i) => ({
                     value: i._uuid,
@@ -2492,7 +2492,7 @@ function VacunaForm({
                 fldCls,
                 (!d.supply_used || !!initial) && 'opacity-50 cursor-not-allowed',
               )}
-              placeholder={initial ? '—' : 'Ej. 5'}
+              placeholder={initial ? '-' : 'Ej. 5'}
               decimals={QTY_DECIMALS}
               disabled={!d.supply_used || !!initial}
               value={d.quantity_used}
@@ -2598,7 +2598,7 @@ function VacunaForm({
                   : `${d.aplicada}T00:00:00`
                 : d.aplicada,
               dosis: doseNum ?? 0,
-              proxima: d.proxima || '—',
+              proxima: d.proxima || '-',
               treatment_cost: d.treatment_cost === '' ? null : Number(d.treatment_cost),
               supply_used: d.supply_used || null,
               quantity_used: d.quantity_used === '' ? null : quantityFromClean(d.quantity_used),
@@ -2823,38 +2823,38 @@ function ImportVacunasCSVModal({
           }
 
           const rowErrors: string[] = []
-          if (!animal_code) rowErrors.push('Columna Animal: vacío — requerido')
+          if (!animal_code) rowErrors.push('Columna Animal: vacío, requerido')
           else if (!knownCodes.has(animal_code))
             rowErrors.push(`Columna Animal: "${animal_code}" no existe en tu finca`)
-          if (!vaccine_name) rowErrors.push('Columna Vacuna: vacío — requerido')
-          if (!applied_at) rowErrors.push('Columna Fecha_aplicacion: vacío — requerido')
+          if (!vaccine_name) rowErrors.push('Columna Vacuna: vacío, requerido')
+          if (!applied_at) rowErrors.push('Columna Fecha_aplicacion: vacío, requerido')
           else if (!DATE_RE.test(applied_at))
             rowErrors.push(
               `Columna Fecha_aplicacion: "${applied_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
             )
           else if (applied_at > localToday())
             rowErrors.push(
-              `Columna Fecha_aplicacion: "${applied_at}" es una fecha futura — la dosis aplicada no puede ser posterior a hoy`,
+              `Columna Fecha_aplicacion: "${applied_at}" es una fecha futura: la dosis aplicada no puede ser posterior a hoy`,
             )
           if (!proxAplOk)
             rowErrors.push(
-              `Columna Proxima_aplicada: "${proxAplRaw}" no reconocido — esperado: Sí o No`,
+              `Columna Proxima_aplicada: "${proxAplRaw}" no reconocido: esperado: Sí o No`,
             )
-          if (!expires_at) rowErrors.push('Columna Fecha_vencimiento: vacío — requerido')
+          if (!expires_at) rowErrors.push('Columna Fecha_vencimiento: vacío, requerido')
           else if (!DATE_RE.test(expires_at))
             rowErrors.push(
               `Columna Fecha_vencimiento: "${expires_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
             )
-          if (!dose) rowErrors.push('Columna Dosis: vacío — requerido')
-          if (!unit) rowErrors.push('Columna Unidad: vacío — requerido')
-          if (!resultadoRaw) rowErrors.push('Columna Resultado: vacío — requerido')
+          if (!dose) rowErrors.push('Columna Dosis: vacío, requerido')
+          if (!unit) rowErrors.push('Columna Unidad: vacío, requerido')
+          if (!resultadoRaw) rowErrors.push('Columna Resultado: vacío, requerido')
           if (!treatment_cost)
-            rowErrors.push('Columna Costo: vacío — requerido (0 si no tuvo costo)')
+            rowErrors.push('Columna Costo: vacío, requerido (0 si no tuvo costo)')
           if (dose && parseQuantityText(dose) === null)
             rowErrors.push(`Columna Dosis: "${dose}" debe ser un número con máximo 3 decimales`)
           if (resultadoRaw && !Object.values(RESULTADO_TO_API).includes(result))
             rowErrors.push(
-              `Columna Resultado: "${resultadoRaw}" no reconocido — esperado: exitoso, reaccion, pendiente`,
+              `Columna Resultado: "${resultadoRaw}" no reconocido: esperado: exitoso, reaccion, pendiente`,
             )
           if (treatment_cost && Number.isNaN(Number(treatment_cost.replace(',', '.'))))
             rowErrors.push(`Columna Costo: "${treatment_cost}" no es un número`)

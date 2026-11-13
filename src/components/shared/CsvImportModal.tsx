@@ -413,7 +413,7 @@ export function CsvImportModal<T>({
                                       i === r.cells.length - 1 && 'break-words',
                                     )}
                                   >
-                                    {c || (i === r.cells.length - 1 ? '—' : '')}
+                                    {c || (i === r.cells.length - 1 ? '-' : '')}
                                   </td>
                                 ))}
                               </tr>

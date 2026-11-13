@@ -246,10 +246,10 @@ export function SuppliersTab() {
                       {s.name}
                       <DirtyIndicator isDirty={s.pending} />
                     </td>
-                    <td className={tdCls}>{s.nit || '—'}</td>
-                    <td className={tdCls}>{s.contactName || '—'}</td>
-                    <td className={tdCls}>{s.phone || '—'}</td>
-                    <td className={tdCls}>{s.email || '—'}</td>
+                    <td className={tdCls}>{s.nit || '-'}</td>
+                    <td className={tdCls}>{s.contactName || '-'}</td>
+                    <td className={tdCls}>{s.phone || '-'}</td>
+                    <td className={tdCls}>{s.email || '-'}</td>
                     <td className={tdCls}>
                       <Badge tone={s.isActive ? 'success' : 'neutral'}>
                         {s.isActive ? 'Activo' : 'Inactivo'}

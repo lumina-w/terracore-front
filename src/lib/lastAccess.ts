@@ -1,7 +1,7 @@
 /** What the Usuarios screens show for `last_login` of a user. */
 
 export const NO_ACCESS_TEXT = 'Sin accesos'
-export const NOT_SHARED_TEXT = '—'
+export const NOT_SHARED_TEXT = '-'
 
 export type LastAccess = { abs: string; rel: string }
 

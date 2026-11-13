@@ -13,7 +13,7 @@ import { getStockLevel } from '@/features/insumos/stock'
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 function fmtDateLong(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso + 'T12:00:00')
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
@@ -27,7 +27,7 @@ function daysSince(iso: string): number | null {
 }
 
 function fmtCOP(v?: number | null): string {
-  return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—'
+  return v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-'
 }
 
 function Accordion({
@@ -154,7 +154,7 @@ export interface SupplyDetailModalProps {
 }
 
 function fmtDateTime(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
@@ -225,7 +225,7 @@ export function SupplyDetailModal({
           </IconButton>
         </div>
 
-        {/* Body — scroll container, inner div toma alto natural */}
+        {/* Body: scroll container, inner div toma alto natural */}
         <div className="overflow-y-auto flex-1 min-h-0">
           <div className="flex flex-col gap-3 p-5">
             <StockBox cantidad={supply.cantidad} minimo={supply.minimo} unidad={supply.unidad} />
@@ -270,7 +270,7 @@ export function SupplyDetailModal({
                 label="Estado stock"
                 value={<StockBadge cantidad={supply.cantidad} minimo={supply.minimo} />}
               />
-              <InfoRow label="Proveedor" value={supply.proveedor || '—'} />
+              <InfoRow label="Proveedor" value={supply.proveedor || '-'} />
               <InfoRow
                 label="Notas"
                 value={
@@ -287,7 +287,7 @@ export function SupplyDetailModal({
               <InfoRow label="Costo unitario" value={fmtCOP(supply.unit_cost)} />
               <InfoRow
                 label="Valor total"
-                value={supply.unit_cost != null ? fmtCOP(supply.cantidad * supply.unit_cost) : '—'}
+                value={supply.unit_cost != null ? fmtCOP(supply.cantidad * supply.unit_cost) : '-'}
               />
               <InfoRow label="Última compra" value={fmtDateLong(supply.ultimaCompra)} />
               <InfoRow
@@ -298,7 +298,7 @@ export function SupplyDetailModal({
                       {dias} día{dias !== 1 ? 's' : ''}
                     </span>
                   ) : (
-                    '—'
+                    '-'
                   )
                 }
               />

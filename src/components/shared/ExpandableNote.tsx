@@ -36,7 +36,7 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
         </TextAction>
       )
     }
-    return <span className="text-xs text-muted-foreground">—</span>
+    return <span className="text-xs text-muted-foreground">-</span>
   }
 
   return (

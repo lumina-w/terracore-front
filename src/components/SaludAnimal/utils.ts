@@ -8,7 +8,7 @@ export const TODAY = new Date(TODAY_ISO + 'T00:00:00')
 export type CalBadge = 'overdue' | 'today' | 'soon' | 'future'
 
 export function parseISO(s: string): Date | null {
-  if (!s || s === '—') return null
+  if (!s || s === '-') return null
   if (s.includes('T')) {
     const d = new Date(s)
     return isNaN(d.getTime()) ? null : d
@@ -19,15 +19,15 @@ export function parseISO(s: string): Date | null {
 }
 
 export function fmtDate(iso: string): string {
-  if (!iso || iso === '—') return '—'
+  if (!iso || iso === '-') return '-'
   const d = parseISO(iso)
-  if (!d) return '—'
+  if (!d) return '-'
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
 
 export function fmtShort(iso: string): string {
   const dt = parseISO(iso)
-  if (!dt) return '—'
+  if (!dt) return '-'
   const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
   return `${dt.getDate()} ${meses[dt.getMonth()]}`
 }

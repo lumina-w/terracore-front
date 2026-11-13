@@ -259,9 +259,9 @@ function buildQueryString(
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function csvEscape(v: unknown) {
@@ -910,21 +910,27 @@ function FilterPopover({
     content = (
       <>
         <p className={titleCls}>{colLabel}</p>
-        <div className="flex gap-2">
-          <NumberInput
-            className="h-8 py-1 text-sm"
-            decimals={0}
-            placeholder="Mín"
-            value={v.min}
-            onValueChange={(min) => setPending({ ...v, min })}
-          />
-          <NumberInput
-            className="h-8 py-1 text-sm"
-            decimals={0}
-            placeholder="Máx"
-            value={v.max}
-            onValueChange={(max) => setPending({ ...v, max })}
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Mínimo</span>
+            <NumberInput
+              className="h-8 py-1 text-sm"
+              decimals={0}
+              placeholder="Mín"
+              value={v.min}
+              onValueChange={(min) => setPending({ ...v, min })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Máximo</span>
+            <NumberInput
+              className="h-8 py-1 text-sm"
+              decimals={0}
+              placeholder="Máx"
+              value={v.max}
+              onValueChange={(max) => setPending({ ...v, max })}
+            />
+          </div>
         </div>
       </>
     )
@@ -1705,19 +1711,19 @@ function ImportCSVModal({
         }
         const rowErrors: string[] = []
         if (!id) rowErrors.push('Columna ID: vacío, requerido')
-        if (!nombre) rowErrors.push('Columna Nombre: vacío — requerido')
-        if (!tipo) rowErrors.push('Columna Tipo: vacío — requerido')
+        if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
+        if (!tipo) rowErrors.push('Columna Tipo: vacío, requerido')
         if (tipo && !TIPOS.includes(tipo))
-          rowErrors.push(`Columna Tipo: "${tipo}" no reconocido — esperado: ${TIPOS.join(', ')}`)
-        if (!raza) rowErrors.push('Columna Raza: vacío — requerido')
+          rowErrors.push(`Columna Tipo: "${tipo}" no reconocido: esperado: ${TIPOS.join(', ')}`)
+        if (!raza) rowErrors.push('Columna Raza: vacío, requerido')
         else if (breedList.length > 0 && !breedList.includes(raza))
           // Only "Otro" takes a free breed: every other type picks from its list.
           rowErrors.push(
             `Columna Raza: "${raza}" no es una raza de ${tipo}. Esperado: ${breedList.join(', ')}`,
           )
-        if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío — requerido')
-        if (!rawPeso) rowErrors.push('Columna Peso: vacío — requerido')
-        if (!salud) rowErrors.push('Columna Salud: vacío — requerido')
+        if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío, requerido')
+        if (!rawPeso) rowErrors.push('Columna Peso: vacío, requerido')
+        if (!salud) rowErrors.push('Columna Salud: vacío, requerido')
         else if (salud === 'Fallecido')
           rowErrors.push(
             'Columna Salud: "Fallecido" no se importa. Registra la muerte con Dar de baja → Muerte',
@@ -1726,11 +1732,11 @@ function ImportCSVModal({
           rowErrors.push(
             `Columna Salud: "${salud}" no reconocido. Esperado: ${SALUDES_VIVO.join(', ')} (o con guiones: En_tratamiento)`,
           )
-        if (!ubicacion) rowErrors.push('Columna Ubicacion: vacío — requerido')
-        if (priceRaw === '') rowErrors.push('Columna Precio_adq: vacío — requerido')
+        if (!ubicacion) rowErrors.push('Columna Ubicacion: vacío, requerido')
+        if (priceRaw === '') rowErrors.push('Columna Precio_adq: vacío, requerido')
         else if (purchase_price === null)
           rowErrors.push(`Columna Precio_adq: "${priceRaw}" no es un número válido`)
-        if (!acquired_at) rowErrors.push('Columna Fecha_adq: vacío — requerido')
+        if (!acquired_at) rowErrors.push('Columna Fecha_adq: vacío, requerido')
         else if (!/^\d{4}-\d{2}-\d{2}$/.test(acquired_at))
           rowErrors.push(`Columna Fecha_adq: "${acquired_at}" debe ser YYYY-MM-DD`)
         else if (acquired_at > TODAY)
@@ -1744,18 +1750,18 @@ function ImportCSVModal({
         if (id) {
           if (!ID_RE.test(id)) {
             rowErrors.push(
-              `Columna ID: "${id}" formato inválido — debe ser PREFIJO-NNN (ej: BOV-001)`,
+              `Columna ID: "${id}" formato inválido: debe ser PREFIJO-NNN (ej: BOV-001)`,
             )
           } else {
             const prefix = id.split('-')[0]
             const expectedPrefix = TIPO_PREFIX[tipo]
             if (expectedPrefix && prefix !== expectedPrefix) {
               rowErrors.push(
-                `Columna ID: prefijo "${prefix}" no corresponde al tipo "${tipo}" — esperado "${expectedPrefix}"`,
+                `Columna ID: prefijo "${prefix}" no corresponde al tipo "${tipo}": esperado "${expectedPrefix}"`,
               )
             } else if (seen.has(id)) {
               rowErrors.push(
-                `Columna ID: "${id}" duplicado — ya existe en el sistema o se repite en el archivo`,
+                `Columna ID: "${id}" duplicado: ya existe en el sistema o se repite en el archivo`,
               )
             }
           }
@@ -2080,15 +2086,15 @@ function ImportCSVModal({
                               <td className="px-2.5 py-1.5">{r.nacimiento}</td>
                               <td className="px-2.5 py-1.5">{r.peso}</td>
                               <td className="px-2.5 py-1.5 tabular-nums">
-                                {r.purchase_price ?? '—'}
+                                {r.purchase_price ?? '-'}
                               </td>
-                              <td className="px-2.5 py-1.5 tabular-nums">{r.acquired_at || '—'}</td>
+                              <td className="px-2.5 py-1.5 tabular-nums">{r.acquired_at || '-'}</td>
                               <td className="px-2.5 py-1.5">{r.salud}</td>
                               <td className="px-2.5 py-1.5">{r.ubicacion}</td>
                               <td className="px-2.5 py-1.5">
                                 {(r.facility && sedeNameById.get(r.facility)) || 'Sede activa'}
                               </td>
-                              <td className="px-2.5 py-1.5 break-words">{r.note || '—'}</td>
+                              <td className="px-2.5 py-1.5 break-words">{r.note || '-'}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -2186,7 +2192,7 @@ function ImportCSVModal({
   )
 }
 
-// ── AnimalCard — mobile view ───────────────────────────────────────────────
+// ── AnimalCard: mobile view ───────────────────────────────────────────────
 // ── ExitAnimalModal ────────────────────────────────────────────────────────
 const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
 
@@ -2447,7 +2453,7 @@ function AnimalCard({
   )
 }
 
-const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '—')
+const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
 
 const TH_STATIC =
   'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
@@ -3212,7 +3218,7 @@ function AnimalesContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-foreground">{r.tipo}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.raza || '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.raza || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {fmtDate(r.nacimiento)}
                     </td>
@@ -3232,7 +3238,7 @@ function AnimalesContent() {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{r.ubicacion}</td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {r.facility ? (facilityNameById.get(r.facility) ?? '—') : '—'}
+                      {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
                     </td>
                     <td className="px-4 py-3 max-w-[200px]">
                       <ExpandableNote

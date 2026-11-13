@@ -173,7 +173,7 @@ export function useAnimales() {
   }, [])
 
   const refetch = useCallback(() => {
-    // useLiveQuery auto-refreshes — just re-apply filters
+    // useLiveQuery auto-refreshes: just re-apply filters
     setActiveParams(new URLSearchParams(lastQuery.current))
   }, [])
 

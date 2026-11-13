@@ -42,7 +42,7 @@ describe('last access', () => {
 
   it('says "Sin accesos" when the user never signed in and a dash when the API does not share it', () => {
     expect(noAccessText(true)).toBe('Sin accesos')
-    expect(noAccessText(false)).toBe('—')
+    expect(noAccessText(false)).toBe('-')
     const base = {
       id: 'u',
       code: 'USR-001',

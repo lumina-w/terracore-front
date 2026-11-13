@@ -40,7 +40,7 @@ describe('next dose rules, independent of the first dose result', () => {
     expect(nextDoseState(rec('2026-09-01'), TODAY)).toBe('vencida')
     expect(nextDoseState(rec('2026-09-20'), TODAY)).toBe('por-vencer')
     expect(nextDoseState(rec('2027-01-01'), TODAY)).toBe('pendiente')
-    expect(nextDoseState(rec('—'), TODAY)).toBe('sin-fecha')
+    expect(nextDoseState(rec('-'), TODAY)).toBe('sin-fecha')
   })
 
   it('an applied next dose is never due soon either', () => {

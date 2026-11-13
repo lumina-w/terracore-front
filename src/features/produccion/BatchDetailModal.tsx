@@ -10,7 +10,7 @@ import { fmtCOP } from './numbers'
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
 function fmtDateLong(iso: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso + 'T12:00:00')
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
@@ -126,10 +126,10 @@ export function BatchDetailModal({
               <span className="text-sm font-normal text-muted-foreground">{batch.unidad}</span>
             </DataTile>
             <DataTile label="Horas de trabajo" icon="clock">
-              {batch.horas != null ? `${batch.horas} h` : '—'}
+              {batch.horas != null ? `${batch.horas} h` : '-'}
             </DataTile>
             <DataTile label="Responsable" icon="user">
-              {resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '—'}
+              {resolveUser ? resolveUser(batch.responsable ?? '') : batch.responsable || '-'}
             </DataTile>
             {batch.crop && (
               <DataTile label="Cultivo de origen" icon="sprout">

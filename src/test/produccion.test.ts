@@ -350,7 +350,7 @@ describe('CSV import', () => {
   })
 
   it('parses the supplies cell and rejects a line without quantity', () => {
-    expect(parseSuppliesCell('—')).toEqual({ items: [], error: null })
+    expect(parseSuppliesCell('-')).toEqual({ items: [], error: null })
     expect(parseSuppliesCell('Concentrado 44kg').items).toEqual([
       { name: 'Concentrado', quantity: 44, unit: 'kg' },
     ])

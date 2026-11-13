@@ -325,7 +325,7 @@ describe('license and referral code fields', () => {
 
     const check = async () => {
       expect(screen.getByPlaceholderText('Ej: DANI')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText(/Opcional — si ya compraste/)).toBeInTheDocument()
+      expect(screen.getByPlaceholderText(/Opcional: si ya compraste/)).toBeInTheDocument()
       const licenseTip = screen.getByRole('button', { name: /Más información: Código de licencia/ })
       fireEvent.click(licenseTip)
       expect(screen.getByRole('tooltip')).toHaveTextContent(/reemplaza la prueba gratuita/)

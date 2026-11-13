@@ -92,21 +92,27 @@ function FilterPopover({
     content = (
       <>
         <p className={titleCls}>{colLabel}</p>
-        <div className="flex gap-2">
-          <NumberInput
-            className="h-8 py-1 text-sm"
-            decimals={rangeDecimals}
-            placeholder="Mín"
-            value={v.min}
-            onValueChange={(min) => setPending({ ...v, min })}
-          />
-          <NumberInput
-            className="h-8 py-1 text-sm"
-            decimals={rangeDecimals}
-            placeholder="Máx"
-            value={v.max}
-            onValueChange={(max) => setPending({ ...v, max })}
-          />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Mínimo</span>
+            <NumberInput
+              className="h-8 py-1 text-sm"
+              decimals={rangeDecimals}
+              placeholder="Mín"
+              value={v.min}
+              onValueChange={(min) => setPending({ ...v, min })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Máximo</span>
+            <NumberInput
+              className="h-8 py-1 text-sm"
+              decimals={rangeDecimals}
+              placeholder="Máx"
+              value={v.max}
+              onValueChange={(max) => setPending({ ...v, max })}
+            />
+          </div>
         </div>
       </>
     )

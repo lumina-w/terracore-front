@@ -40,7 +40,7 @@ function Probe() {
   const { facilityId, activeFacility } = useActiveFacility()
   return (
     <div data-testid="probe">
-      {facilityId ?? 'consolidado'}|{activeFacility?.name ?? '—'}
+      {facilityId ?? 'consolidado'}|{activeFacility?.name ?? '-'}
     </div>
   )
 }
@@ -109,7 +109,7 @@ describe('FacilityProvider', () => {
 
   it('starts consolidated when nothing was stored', () => {
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
   })
 
   it('restores the stored facility', () => {
@@ -121,7 +121,7 @@ describe('FacilityProvider', () => {
   it('drops a stored id that no longer exists, instead of sending it and getting a 400', () => {
     localStorage.setItem('tc_active_facility', 'f-deleted')
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
@@ -129,7 +129,7 @@ describe('FacilityProvider', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([NORTH])
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
@@ -137,7 +137,7 @@ describe('FacilityProvider', () => {
     localStorage.setItem('tc_active_facility', 'f-south')
     mockFacilities([NORTH, { ...SOUTH, is_active: false }])
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
@@ -145,7 +145,7 @@ describe('FacilityProvider', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([NORTH, INACTIVE])
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 
@@ -153,7 +153,7 @@ describe('FacilityProvider', () => {
     localStorage.setItem('tc_active_facility', 'f-north')
     mockFacilities([], true)
     renderWithProvider(<Probe />)
-    expect(screen.getByTestId('probe').textContent).toBe('f-north|—')
+    expect(screen.getByTestId('probe').textContent).toBe('f-north|-')
     expect(localStorage.getItem('tc_active_facility')).toBe('f-north')
   })
 
@@ -201,7 +201,7 @@ describe('FacilitySelector', () => {
       </>,
     )
     expect(screen.queryByLabelText('Sede activa')).toBeNull()
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
   })
 
   it('lists the consolidated option first', () => {
@@ -250,7 +250,7 @@ describe('FacilitySelector', () => {
     await act(async () => {
       await userEvent.selectOptions(screen.getByLabelText('Sede activa'), '')
     })
-    expect(screen.getByTestId('probe').textContent).toBe('consolidado|—')
+    expect(screen.getByTestId('probe').textContent).toBe('consolidado|-')
     expect(localStorage.getItem('tc_active_facility')).toBeNull()
   })
 })

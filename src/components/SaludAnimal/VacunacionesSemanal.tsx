@@ -23,11 +23,11 @@ function animalById(id: string, animals: AnimalSimple[]): AnimalSimple {
   return (
     animals.find((a) => a._uuid === id) ?? {
       _uuid: id,
-      id: '—',
-      nombre: '—',
-      especie: '—',
-      raza: '—',
-      estado: '—',
+      id: '-',
+      nombre: '-',
+      especie: '-',
+      raza: '-',
+      estado: '-',
     }
   )
 }
@@ -52,7 +52,7 @@ export function VacunacionesSemanal({
   const byDate = useMemo(() => {
     const map = new Map<string, VacunaRecord[]>()
     records.forEach((r) => {
-      if (!r.proxima || r.proxima === '—') return
+      if (!r.proxima || r.proxima === '-') return
       // A next dose already applied is not pending: it is not on the calendar. An
       // unapplied one sits on its day, today or later, or is overdue if it passed.
       if (r.proximaAplicada) return
@@ -192,7 +192,7 @@ export function VacunacionesSemanal({
 
               {/* Cards */}
               {recs.length === 0 ? (
-                <p className="text-[10px] text-muted-foreground/40 text-center pt-1">—</p>
+                <p className="text-[10px] text-muted-foreground/40 text-center pt-1">-</p>
               ) : (
                 <div className="flex flex-col gap-2 overflow-y-auto max-h-[280px]">
                   {recs.map((r) => {

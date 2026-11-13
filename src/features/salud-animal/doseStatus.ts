@@ -69,5 +69,5 @@ export const NEXT_DOSE_LABEL: Record<NextDoseState, string> = {
   vencida: 'Vencida',
   'por-vencer': 'Por vencer',
   pendiente: 'Pendiente',
-  'sin-fecha': '—',
+  'sin-fecha': '-',
 }

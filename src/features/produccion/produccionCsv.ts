@@ -124,7 +124,7 @@ export function templateForOperation(operationType: OperationType | null | undef
 }
 
 export function formatSupplies(supplies: SupplyItem[]): string {
-  if (!supplies || supplies.length === 0) return '—'
+  if (!supplies || supplies.length === 0) return '-'
   return supplies.map((s) => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
 }
 
@@ -229,14 +229,14 @@ export function resolveUserRef(value: string, users: Usuario[]): Usuario | null 
 /**
  * The `Insumos` cell: items separated by `;` (or by `, ` as the export writes
  * them), each one `Nombre cantidad unidad`, e.g. `Concentrado 44 kg; Sal 1,5 kg`.
- * A comma with no space after it stays a decimal comma. Empty, `—` or `-` is no
+ * A comma with no space after it stays a decimal comma. Empty, `-` or `-` is no
  * supplies. The lines are descriptive history: an import never discounts stock.
  */
 export function parseSuppliesCell(
   cell: string,
 ): { items: SupplyItem[]; error: null } | { items: null; error: string } {
   const text = cell.trim()
-  if (!text || text === '—' || text === '-') return { items: [], error: null }
+  if (!text || text === '-' || text === '-') return { items: [], error: null }
   const items: SupplyItem[] = []
   for (const part of text.split(/\s*;\s*|,\s+/)) {
     if (!part.trim()) continue
