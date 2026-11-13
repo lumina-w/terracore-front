@@ -2696,6 +2696,15 @@ function AnimalesContent() {
         loading ? undefined : (
           <div className="flex flex-wrap items-center gap-2 max-md:w-full">
             <ScopeBadge className="max-md:mr-auto" />
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name="x" size={16} />}
+              className="max-md:flex-1"
+              disabled={!hasActiveFilter}
+              onClick={clearAll}
+            >
+              Limpiar filtros
+            </Button>
             {canImport && canImportCsv && (
               <ImportButton
                 className="max-md:flex-1"
@@ -2788,14 +2797,6 @@ function AnimalesContent() {
                 Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
               </Button>
             )}
-            <Button
-              variant="secondary"
-              iconLeft={<Icon name="x" size={16} />}
-              disabled={!hasActiveFilter}
-              onClick={clearAll}
-            >
-              Limpiar filtros
-            </Button>
           </div>
 
           <div className="hidden lg:flex flex-wrap gap-1.5">
@@ -2923,20 +2924,6 @@ function AnimalesContent() {
               />
             }
             className="text-center"
-            action={
-              // With no animals at all the header already offers "Nuevo animal".
-              total === 0 && !hasActiveFilter ? undefined : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconLeft={<Icon name="x" size={14} />}
-                  className="mt-1"
-                  onClick={clearAll}
-                >
-                  Limpiar filtros
-                </Button>
-              )
-            }
           >
             {total === 0 && !hasActiveFilter ? (
               <>
