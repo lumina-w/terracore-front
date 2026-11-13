@@ -1792,18 +1792,22 @@ function ImportCSVModal({
       onClose={onCancel}
       subtitle={
         <>
-          <span className="block">Columnas requeridas: todas excepto Sede y Notas.</span>
-          <span className="block">
-            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
-            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.{' '}
-            <TextAction
-              icon={<Icon name="download" size={14} />}
-              onClick={() => triggerDownload('plantilla_animales.csv', template)}
-            >
-              Descargar plantilla
-            </TextAction>
+          <span className="flex flex-col gap-2 pt-1">
+            <span>Columnas requeridas: todas excepto Sede y Notas.</span>
+            <span>
+              Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se
+              usará la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.
+            </span>
+            <span>
+              <TextAction
+                icon={<Icon name="download" size={14} />}
+                onClick={() => triggerDownload('plantilla_animales.csv', template)}
+              >
+                Descargar plantilla
+              </TextAction>
+            </span>
+            <RequiredLegend className="" />
           </span>
-          <RequiredLegend />
         </>
       }
       footer={

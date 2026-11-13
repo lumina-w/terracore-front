@@ -21,9 +21,9 @@ export function RequiredMark() {
 }
 
 /** The key of the asterisk, shown under the title of the import modal. */
-export function RequiredLegend() {
+export function RequiredLegend({ className = 'mt-2' }: { className?: string }) {
   return (
-    <span className="block">
+    <span className={cn('block', className)}>
       <span aria-hidden="true" className="font-bold text-accent">
         *
       </span>{' '}
