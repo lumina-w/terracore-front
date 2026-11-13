@@ -32,7 +32,7 @@ const BASE = {
   pendingCount: 0,
   isOnline: true,
   lastSync: '2026-11-13T10:00:00Z',
-  lastError: null,
+  lastError: null as string | null,
   readOnly: false,
   sync,
 }
