@@ -21,7 +21,7 @@ const CASES: [file: string, label: string, icon: string][] = [
   ['finance/LossesTab.tsx', 'Nueva pérdida', 'trending-down'],
 ]
 
-/** Icon names of every `<Button>` whose text is exactly `label`. */
+/** Icon names of every `<Button>` whose text is exactly `label`, and of `ModuleActions` creating it. */
 function buttonIcons(src: string, label: string): string[] {
   const out: string[] = []
   for (const chunk of src.split(/<Button\b/).slice(1)) {
@@ -31,6 +31,8 @@ function buttonIcons(src: string, label: string): string[] {
     const icon = /iconLeft=\{<Icon name="([^"]+)"/.exec(body)
     if (icon) out.push(icon[1])
   }
+  const shared = new RegExp(`createLabel="${label}"\\s*createIcon="([^"]+)"`, 'g')
+  for (const m of src.matchAll(shared)) out.push(m[1])
   return out
 }
 

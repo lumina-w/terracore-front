@@ -114,7 +114,7 @@ const ALWAYS_EXCLUDE = new Set([
 
 const MODEL_FIELDS: Record<string, FieldDef[]> = {
   animal: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'raza', label: 'Raza' },
     { key: 'peso_kg', label: 'Peso', fmt: 'qty' },
@@ -124,7 +124,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'precio_compra', label: 'Precio de compra', fmt: 'currency' },
   ],
   supply: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'categoria', label: 'Categoría' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
     { key: 'cantidad_minima', label: 'Stock mínimo', fmt: 'qty' },
@@ -133,14 +133,14 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'ultima_compra', label: 'Última compra', fmt: 'date' },
   ],
   tool: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'condicion', label: 'Condición' },
     { key: 'ultimo_mantenimiento', label: 'Último mantenimiento', fmt: 'date' },
     { key: 'costo_adquisicion', label: 'Costo de adquisición', fmt: 'currency' },
     { key: 'costo_mantenimiento', label: 'Costo de mantenimiento', fmt: 'currency' },
   ],
   batch: [
-    { key: 'codigo_lote', label: 'Código de lote' },
+    { key: 'codigo_lote', label: 'ID de lote' },
     { key: 'fecha', label: 'Fecha', fmt: 'date' },
     { key: 'tipo_producto', label: 'Tipo de producto' },
     { key: 'cantidad', label: 'Cantidad', fmt: 'qty' },
@@ -165,7 +165,7 @@ const MODEL_FIELDS: Record<string, FieldDef[]> = {
     { key: 'estado', label: 'Estado' },
   ],
   crop: [
-    { key: 'codigo', label: 'Código' },
+    { key: 'codigo', label: 'ID' },
     { key: 'tipo', label: 'Tipo' },
     { key: 'variedad', label: 'Variedad' },
     { key: 'area_hectareas', label: 'Área (ha)', fmt: 'qty' },

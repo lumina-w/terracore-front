@@ -13,16 +13,15 @@ import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalOverlay, ModalShell } from '@/components/molecules/modal-shell'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ModuleActions } from '@/components/molecules/module-actions'
+import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
 import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
-import { ExportButton } from '@/components/shared/ExportButton'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
-import { ImportButton } from '@/components/shared/ImportButton'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Pagination } from '@/components/shared/Pagination'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { Avatar } from '@/components/ui/avatar'
@@ -81,6 +80,8 @@ type ModalState =
   | { kind: 'detail'; row: Crop }
   | { kind: 'bulk-delete' }
 
+const ALL_TYPES = 'Todos los tipos'
+const ALL_STATUSES = 'Todos los estados'
 const TODAY = todayInBogota()
 const NOTE_MAX = 2000
 const TH_STATIC =
@@ -253,7 +254,7 @@ function CropForm({
       <FormGrid>
         {field(
           'crop-code',
-          'Código',
+          'ID',
           <Input
             id="crop-code"
             className={cn('font-mono', INPUT_MOBILE)}
@@ -594,7 +595,7 @@ function CultivosContent() {
       if (!val || (Array.isArray(val) && !val.length)) continue
       if (col === 'type') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
       else if (col === 'status') parts.push(`Estado: ${(val as string[]).join(', ')}`)
-      else if (col === 'code') parts.push(`Código: "${val as string}"`)
+      else if (col === 'code') parts.push(`ID: "${val as string}"`)
       else if (col === 'variety') parts.push(`Variedad: "${val as string}"`)
       else if (col === 'area') {
         const rf = val as RangeFilter
@@ -736,32 +737,20 @@ function CultivosContent() {
       subtitle="Lotes sembrados, área, variedad y estado de cada cultivo."
       actions={
         loading ? undefined : (
-          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
-            <ScopeBadge className="max-md:mr-auto" />
-            {canImport && canImportCsv && (
-              <ImportButton
-                className="max-md:flex-1"
-                onClick={() => guard(() => setModal({ kind: 'import' }))}
-              />
-            )}
-            {canExportCsv && (
-              <ExportButton
-                className="max-md:flex-1"
-                disabled={total === 0 || exportBusy}
-                onClick={onExportClick}
-              />
-            )}
-            {canWrite && (
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="sprout" size={16} />}
-                className="max-md:flex-1"
-                onClick={() => guard(() => setModal({ kind: 'new' }))}
-              >
-                Nuevo cultivo
-              </Button>
-            )}
-          </div>
+          <ModuleActions
+            onClearFilters={clearAll}
+            hasActiveFilter={hasActiveFilter}
+            onImport={
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
+            }
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={total === 0 || exportBusy}
+            createLabel="Nuevo cultivo"
+            createIcon="sprout"
+            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
+          />
         )
       }
     />
@@ -790,8 +779,6 @@ function CultivosContent() {
     } else onSort(key)
   }
   const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
-  const sortLabel = (key: string, asc: string, desc: string) =>
-    sortKey === key ? (sortDir === 'asc' ? asc : desc) : 'Sin orden'
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
@@ -809,7 +796,7 @@ function CultivosContent() {
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:p-4 lg:border-b lg:border-border">
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             <SearchField
-              placeholder="Buscar código, variedad o tipo…"
+              placeholder="Buscar ID, variedad o tipo…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
@@ -824,17 +811,9 @@ function CultivosContent() {
                 Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'cultivo' : 'cultivos'}
               </DeleteButton>
             )}
-            <Button
-              variant="outline"
-              iconLeft={<Icon name="x" size={16} />}
-              disabled={!hasActiveFilter}
-              onClick={clearAll}
-            >
-              Limpiar filtros
-            </Button>
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto max-lg:-mx-4 max-lg:px-4 lg:flex-wrap [scrollbar-width:none]">
+          <div className="hidden lg:flex flex-wrap gap-1.5">
             <Chip
               active={activeStatus.length === 0}
               count={crops.length}
@@ -857,61 +836,41 @@ function CultivosContent() {
           </div>
         </div>
 
-        {/* ── Mobile filters (< lg): tipo + sorting ───────────────────────── */}
-        <div className="lg:hidden flex flex-col gap-2">
-          <div className="flex gap-1.5 items-center overflow-x-auto max-lg:-mx-4 max-lg:px-4 [scrollbar-width:none]">
-            <span className="shrink-0 text-xs font-semibold text-muted-foreground mr-0.5">
-              Tipo:
-            </span>
-            {TYPE_OPTIONS.map((t) => (
-              <Chip
-                key={t}
-                active={activeType.includes(t)}
-                className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('type', t)}
-              >
-                {t}
-              </Chip>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Ordenar por código:
-              </span>
-              <Chip
-                active={sortKey === 'code'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('code')}
-              >
-                <Icon name="arrow-up-down" size={12} />
-                {sortLabel('code', 'A → Z', 'Z → A')}
-              </Chip>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Área:</span>
-              <Chip
-                active={sortKey === 'area'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('area')}
-              >
-                <Icon name="arrow-up-down" size={12} />
-                {sortLabel('area', 'Menor → Mayor', 'Mayor → Menor')}
-              </Chip>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">Fecha:</span>
-              <Chip
-                active={sortKey === 'planting_date'}
-                className="max-md:h-9"
-                onClick={() => cycleSort('planting_date')}
-              >
-                <Icon name="calendar" size={12} />
-                {sortLabel('planting_date', 'Ant. → Rec.', 'Rec. → Ant.')}
-              </Chip>
-            </div>
-          </div>
-        </div>
+        {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
+        <MobileListFilters
+          selects={[
+            {
+              id: 'cultivos-filtro-tipo',
+              label: 'Tipo',
+              value: activeType[0] ?? ALL_TYPES,
+              allLabel: ALL_TYPES,
+              options: TYPE_OPTIONS,
+              onChange: (v) => setColFilter('type', v ? [v] : []),
+            },
+            {
+              id: 'cultivos-filtro-estado',
+              label: 'Estado',
+              value: activeStatus[0] ?? ALL_STATUSES,
+              allLabel: ALL_STATUSES,
+              options: CROP_STATUSES.map((st) => CROP_STATUS_LABEL[st]),
+              onChange: (v) => setColFilter('status', v ? [v] : []),
+            },
+          ]}
+          sorts={[
+            { key: 'code', label: 'ID', asc: 'A → Z', desc: 'Z → A' },
+            { key: 'area', label: 'Área', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
+            {
+              key: 'planting_date',
+              label: 'Fecha',
+              icon: 'calendar',
+              asc: 'Ant. → Rec.',
+              desc: 'Rec. → Ant.',
+            },
+          ]}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={cycleSort}
+        />
 
         {data.length === 0 && (
           <EmptyState
@@ -923,30 +882,6 @@ function CultivosContent() {
               />
             }
             className="text-center"
-            action={
-              crops.length === 0 && !hasActiveFilter ? (
-                canWrite && (
-                  <Button
-                    variant="primary"
-                    iconLeft={<Icon name="sprout" size={16} />}
-                    className="mt-2"
-                    onClick={() => guard(() => setModal({ kind: 'new' }))}
-                  >
-                    Nuevo cultivo
-                  </Button>
-                )
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  iconLeft={<Icon name="x" size={14} />}
-                  className="mt-1"
-                  onClick={clearAll}
-                >
-                  Limpiar filtros
-                </Button>
-              )
-            }
           >
             {crops.length === 0 && !hasActiveFilter ? (
               <>
@@ -1011,7 +946,7 @@ function CultivosContent() {
                   )}
                   <ThSortable
                     col="code"
-                    label="Código"
+                    label="ID"
                     {...thProps}
                     filterKind="text"
                     filterValue={colFilters['code'] ?? null}

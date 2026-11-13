@@ -146,14 +146,17 @@ beforeEach(() => {
 // `paginated` rows, and jsdom applies no media query, so every batch code
 // shows up twice: assertions count occurrences instead of assuming one.
 describe('Responsable filter compares by name, not UUID (ronda 3)', () => {
-  it('the chip narrows the table to that responsible only', async () => {
+  it('the mobile dropdown narrows the table to that responsible only', async () => {
     renderPage()
     await waitFor(() => expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0))
     expect(screen.getAllByText('HUE-2026-05-04-001').length).toBeGreaterThan(0)
 
-    // Chips only render once teamUsers has loaded.
-    const chip = await screen.findByRole('button', { name: 'Ana Pérez' })
-    await userEvent.click(chip)
+    // The dropdown only renders once teamUsers has loaded.
+    await waitFor(() =>
+      expect(document.getElementById('produccion-filtro-responsable')).not.toBeNull(),
+    )
+    await userEvent.click(document.getElementById('produccion-filtro-responsable')!)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ana Pérez' }))
 
     await waitFor(() => expect(screen.queryAllByText('HUE-2026-05-04-001')).toHaveLength(0))
     expect(screen.getAllByText('LCH-2026-05-03-001').length).toBeGreaterThan(0)

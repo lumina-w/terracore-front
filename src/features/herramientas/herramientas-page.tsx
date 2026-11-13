@@ -15,14 +15,11 @@ import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
-import { ExportButton } from '@/components/shared/ExportButton'
-import { ImportButton } from '@/components/shared/ImportButton'
 import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
-import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -34,7 +31,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -46,6 +42,8 @@ import { ModalFrame } from '@/components/molecules/modal-frame'
 import { NativeSelect } from '@/components/molecules/native-select'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ModuleActions } from '@/components/molecules/module-actions'
+import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -67,6 +65,7 @@ type ModalState =
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
+const ALL_CONDICIONES = 'Todas las condiciones'
 const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
 const CSV_HEADERS = [
@@ -981,6 +980,14 @@ function HerramientasContent() {
     }
   }
 
+  // Mobile sort chips cycle asc, desc, then back to the default order by name.
+  const cycleSort = (key: string) => {
+    if (sortKey === key && sortDir === 'desc') {
+      setSortKey('nombre')
+      setSortDir('asc')
+    } else onSort(key)
+  }
+
   const hasFilter = !!(
     query ||
     condFilter !== 'all' ||
@@ -1022,45 +1029,7 @@ function HerramientasContent() {
   const facilityName = (id?: string | null) =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
 
-  const emptyState = (
-    <EmptyState
-      icon={<Icon name="wrench" size={22} />}
-      action={
-        hasFilter && (
-          <Button
-            variant="ghost"
-            size="sm"
-            iconLeft={<Icon name="x" size={14} />}
-            className="mt-1"
-            onClick={clearAll}
-          >
-            Limpiar filtros
-          </Button>
-        )
-      }
-    >
-      <p className="text-base font-semibold text-foreground">Sin resultados</p>
-      <p>No hay herramientas que coincidan con los filtros actuales.</p>
-    </EmptyState>
-  )
-
-  return (
-    <div className="space-y-4 p-4 md:space-y-6 md:p-6 lg:p-8">
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
-
-      <PageHeader
-        title="Herramientas"
-        subtitle="Gestiona el estado y mantenimiento del equipo agrícola."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ScopeBadge />
-            {canImport && canImportCsv && (
-              <ImportButton onClick={() => guard(() => setModal({ kind: 'import' }))} />
-            )}
-            {canExportCsv && (
-              <ExportButton
-                disabled={filtered.length === 0 || exportBusy}
-                onClick={async () => {
+  const onExportClick = async () => {
                   if (isBlocked) {
                     setBlockModal(true)
                     return
@@ -1099,20 +1068,37 @@ function HerramientasContent() {
                   }
                   await doExport()
                   if (id) consumeExportApproval(id)
-                }}
-              />
-            )}
-            {canWrite && (
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="wrench" size={15} />}
-                className="max-md:hidden"
-                onClick={newTool}
-              >
-                Nueva herramienta
-              </Button>
-            )}
-          </div>
+                }
+
+  const emptyState = (
+    <EmptyState
+      icon={<Icon name="wrench" size={22} />}
+    >
+      <p className="text-base font-semibold text-foreground">Sin resultados</p>
+      <p>No hay herramientas que coincidan con los filtros actuales.</p>
+    </EmptyState>
+  )
+
+  return (
+    <div className="space-y-4 p-4 md:space-y-6 md:p-6 lg:p-8">
+      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+
+      <PageHeader
+        title="Herramientas"
+        subtitle="Gestiona el estado y mantenimiento del equipo agrícola."
+        actions={
+          <ModuleActions
+            onClearFilters={clearAll}
+            hasActiveFilter={hasFilter}
+            onImport={
+              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+            }
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={filtered.length === 0 || exportBusy}
+            createLabel="Nueva herramienta"
+            createIcon="wrench"
+            onCreate={canWrite ? newTool : undefined}
+          />
         }
       />
 
@@ -1144,16 +1130,33 @@ function HerramientasContent() {
         ))}
       </div>
 
-      {/* Condition chips (mobile) */}
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden">
-        <Chip active={condFilter === 'all'} count={data.length} onClick={() => setCond('all')}>
-          Todas
-        </Chip>
-        {CONDICIONES.map((c) => (
-          <Chip key={c} active={condFilter === c} count={countOf(c)} onClick={() => toggleCond(c)}>
-            {c}
-          </Chip>
-        ))}
+      {/* Condition and sorting (mobile) */}
+      <div className="md:hidden">
+        <MobileListFilters
+          selects={[
+            {
+              id: 'herramientas-filtro-condicion',
+              label: 'Condición',
+              value: condFilter === 'all' ? ALL_CONDICIONES : condFilter,
+              allLabel: ALL_CONDICIONES,
+              options: CONDICIONES,
+              onChange: (v) => setCond(v ?? 'all'),
+            },
+          ]}
+          sorts={[
+            { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
+            {
+              key: 'ultimoMantenimiento',
+              label: 'Mantenimiento',
+              icon: 'calendar',
+              asc: 'Ant. → Rec.',
+              desc: 'Rec. → Ant.',
+            },
+          ]}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={cycleSort}
+        />
       </div>
 
       {staleTools.length > 0 && (
@@ -1207,14 +1210,6 @@ function HerramientasContent() {
                 }}
               />
             </div>
-            <Button
-              variant="outline"
-              iconLeft={<Icon name="x" size={15} />}
-              disabled={!hasFilter}
-              onClick={clearAll}
-            >
-              Limpiar filtros
-            </Button>
           </div>
         </div>
 
@@ -1441,19 +1436,6 @@ function HerramientasContent() {
           />
         </div>
       </section>
-
-      {/* Mobile FAB */}
-      {canWrite && (
-        <Button
-          variant="primary"
-          size="fab"
-          iconLeft={<Icon name="wrench" size={20} />}
-          className="fixed bottom-[102px] right-4 z-20 md:hidden"
-          onClick={newTool}
-        >
-          Nueva herramienta
-        </Button>
-      )}
 
       {/* Modals */}
       {modal?.kind === 'import' && (
