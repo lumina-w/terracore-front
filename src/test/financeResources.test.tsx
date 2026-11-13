@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { ResourcesTab } from '@/features/finance/ResourcesTab'
 import { FINANCE_RESOURCES, financeResources } from '@/features/finance/resources'
@@ -20,8 +18,9 @@ describe('finance resources', () => {
   })
 
   it('points every resource at a file that ships in public/', () => {
+    const shipped = Object.keys(import.meta.glob('/public/recursos/*', { query: '?url' }))
     for (const resource of FINANCE_RESOURCES) {
-      expect(existsSync(resolve(__dirname, '../../public', `.${resource.href}`))).toBe(true)
+      expect(shipped).toContain(`/public${resource.href}`)
     }
   })
 
