@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const PUBLIC_KEY = 'pub_test_FakeKeyForTests'
 const BASE_URL = 'https://sandbox.wompi.co/v1'
 
-// The example answer of `GET /merchants/info`, trimmed to what the page shows.
+// The example answer of `GET /merchants/{public_key}` (and `/merchants/info`), trimmed to what the page shows.
 const MERCHANT_INFO = {
   data: {
     presigned_acceptance: {
@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('fetchAcceptanceTokens', () => {
-  it('asks GET /merchants/info with the public key in the x-merchant-public-key header', async () => {
+  it('asks GET /merchants/{public_key} with no custom header, so no CORS preflight', async () => {
     fetchMock.mockResolvedValue(json(MERCHANT_INFO))
     const { fetchAcceptanceTokens } = await loadLib()
 
@@ -62,11 +62,26 @@ describe('fetchAcceptanceTokens', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe(`${BASE_URL}/merchants/info`)
+    expect(url).toBe(`${BASE_URL}/merchants/${PUBLIC_KEY}`)
     expect(init.method).toBe('GET')
+    // Wompi's preflight does not allow x-merchant-public-key: a custom header
+    // here would make the browser block the request.
+    expect(init.headers).toBeUndefined()
+  })
+
+  it('falls back to GET /merchants/info with the header when the path endpoint is retired', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ error: { type: 'NOT_FOUND_ERROR' } }, 404))
+      .mockResolvedValueOnce(json(MERCHANT_INFO))
+    const { fetchAcceptanceTokens } = await loadLib()
+
+    const tokens = await fetchAcceptanceTokens()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(url).toBe(`${BASE_URL}/merchants/info`)
     expect(init.headers).toEqual({ 'x-merchant-public-key': PUBLIC_KEY })
-    // The key goes in the header, not in the path (that endpoint was retired).
-    expect(url).not.toContain(PUBLIC_KEY)
+    expect(tokens.terms.token).toBe(MERCHANT_INFO.data.presigned_acceptance.acceptance_token)
   })
 
   it('returns both tokens and the link of each document', async () => {

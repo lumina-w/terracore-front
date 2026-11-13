@@ -454,7 +454,8 @@ which opens the code screen (with resend) for the typed email and returns to the
 Built from the Wompi documentation (docs.wompi.co, Colombia, read on 2026-11-12) and tested
 with mocked `fetch` only. The browser holds the public key alone and makes two requests to
 `VITE_WOMPI_BASE_URL` (`src/lib/wompi.ts`): `fetchAcceptanceTokens()`
-(`GET /merchants/info`, header `x-merchant-public-key`) and `tokenizeCard()`
+(`GET /merchants/{public_key}`, no custom header: Wompi's CORS preflight refuses
+`x-merchant-public-key`, so `GET /merchants/info` is only the fallback on a 404/410) and `tokenizeCard()`
 (`POST /tokens/cards`). `CardForm` loads the tokens when it opens and shows two required
 checkboxes, unchecked by default, each linking its PDF in a new tab: Wompi's terms and
 conditions, and the personal data authorization. The save button stays disabled until the tokens

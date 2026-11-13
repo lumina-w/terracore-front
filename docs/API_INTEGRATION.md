@@ -244,7 +244,9 @@ los cobros son del backend.
 Guardar una tarjeta (`CardForm`, solo admin, siempre con conexión) son cuatro pasos:
 
 1. **Documentos de Wompi.** Al abrir, `fetchAcceptanceTokens()` (`src/lib/wompi.ts`) pide
-   `GET {base}/merchants/info` con el header `x-merchant-public-key` y lee
+   `GET {base}/merchants/{llave pública}`, sin headers propios (el preflight CORS de Wompi no
+   admite `x-merchant-public-key`, así que `GET {base}/merchants/info` con ese header solo se usa
+   si la primera responde 404 o 410), y lee
    `data.presigned_acceptance` y `data.presigned_personal_data_auth` (cada uno con
    `acceptance_token` y `permalink`). Un `permalink` que no sea `https` se rechaza: termina en
    un `href`.
