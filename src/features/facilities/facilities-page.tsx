@@ -1,9 +1,9 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { isMissing } from '@/lib/requiredFields'
+import { CustomSelect } from '@/components/shared/form-fields'
 import { Building2, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -28,6 +28,7 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { resolvePlanLimit } from '@/lib/plan'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { cn } from '@/lib/utils'
+import { FacilityAccessModal } from './facility-access-modal'
 import { FacilityLimitError } from './facilitiesService'
 import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
 import type { Facility, FacilityDraft, FacilityType } from './types'
@@ -51,6 +52,19 @@ const TYPE_TONE: Record<FacilityType, Tone> = {
   other: 'neutral',
 }
 
+const STATUS_ACTIVE = 'Activa'
+const STATUS_INACTIVE = 'Inactiva'
+const STATUS_ICON: Record<string, string> = {
+  [STATUS_ACTIVE]: 'circle-check',
+  [STATUS_INACTIVE]: 'circle-pause',
+}
+const TYPE_BY_LABEL = Object.fromEntries(
+  FACILITY_TYPES.map((t) => [FACILITY_TYPE_LABEL[t], t]),
+) as Record<string, FacilityType>
+const TYPE_ICON_BY_LABEL = Object.fromEntries(
+  FACILITY_TYPES.map((t) => [FACILITY_TYPE_LABEL[t], TYPE_ICON[t]]),
+)
+
 function FacilityForm({
   title,
   sub,
@@ -64,21 +78,26 @@ function FacilityForm({
   onCancel: () => void
   onSave: (draft: FacilityDraft) => Promise<void>
 }) {
-  const [draft, setDraft] = useState<FacilityDraft>(
-    initial
-      ? {
-          name: initial.name,
-          type: initial.type,
-          address: initial.address,
-          is_active: initial.is_active,
-        }
-      : EMPTY_DRAFT,
-  )
+  const start: FacilityDraft = initial
+    ? {
+        name: initial.name,
+        type: initial.type,
+        address: initial.address,
+        is_active: initial.is_active,
+      }
+    : EMPTY_DRAFT
+  const [draft, setDraft] = useState<FacilityDraft>(start)
   const [saving, setSaving] = useState(false)
-  // Name and address are required (the type always has a value). An old facility
-  // saved without an address stays editable (lib/requiredFields.ts).
-  const valid =
-    draft.name.trim().length > 0 && !isMissing(draft.address, initial?.address, !!initial)
+  // Every field is required, on edit too: a facility saved without an address
+  // has to get one before it can be saved again. Type and state always hold a value.
+  const complete = draft.name.trim().length > 0 && draft.address.trim().length > 0
+  const changed =
+    !initial ||
+    draft.name.trim() !== start.name ||
+    draft.address.trim() !== start.address.trim() ||
+    draft.type !== start.type ||
+    draft.is_active !== start.is_active
+  const valid = complete && changed
 
   const set = <K extends keyof FacilityDraft>(key: K, value: FacilityDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
@@ -123,40 +142,14 @@ function FacilityForm({
             onChange={(e) => set('name', (e.target as HTMLInputElement).value)}
           />
         </InputGroup>
-        <div className="flex flex-col gap-1.5">
-          <span id="facility-type-label" className="text-sm font-medium text-foreground">
-            Tipo
-          </span>
-          <div
-            role="radiogroup"
-            aria-labelledby="facility-type-label"
-            className="grid grid-cols-4 gap-1.5"
-          >
-            {FACILITY_TYPES.map((t) => {
-              const selected = draft.type === t
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => set('type', t)}
-                  className={cn(
-                    'flex cursor-pointer flex-col items-center gap-1.5 rounded-[10px] border px-1 py-2.5 text-xs font-semibold max-md:min-h-12',
-                    'transition-colors duration-[120ms] ease-standard',
-                    'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                    selected
-                      ? 'border-primary bg-primary-50 text-primary'
-                      : 'border-border bg-white text-foreground hover:bg-muted',
-                  )}
-                >
-                  <Icon name={TYPE_ICON[t]} size={18} />
-                  {FACILITY_TYPE_LABEL[t]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <InputGroup id="facility-type" label="Tipo" required size="lg">
+          <CustomSelect
+            value={FACILITY_TYPE_LABEL[draft.type]}
+            options={FACILITY_TYPES.map((t) => FACILITY_TYPE_LABEL[t])}
+            icons={TYPE_ICON_BY_LABEL}
+            onChange={(label) => set('type', TYPE_BY_LABEL[label])}
+          />
+        </InputGroup>
         <InputGroup id="facility-address" label="Dirección" required size="lg">
           <Input
             iconLeft={<Icon name="map-pin" size={15} />}
@@ -165,18 +158,20 @@ function FacilityForm({
             onChange={(e) => set('address', (e.target as HTMLInputElement).value)}
           />
         </InputGroup>
-        <Switch
-          checked={draft.is_active}
-          onCheckedChange={(v) => set('is_active', v)}
-          label="Sede activa"
-        />
+        <InputGroup id="facility-status" label="Estado de la sede" required size="lg">
+          <CustomSelect
+            value={draft.is_active ? STATUS_ACTIVE : STATUS_INACTIVE}
+            options={[STATUS_ACTIVE, STATUS_INACTIVE]}
+            icons={STATUS_ICON}
+            onChange={(v) => set('is_active', v === STATUS_ACTIVE)}
+          />
+        </InputGroup>
       </FormGrid>
     </ModalFrame>
   )
 }
 
 function FacilitiesContent() {
-  const navigate = useNavigate()
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const tenantStatus = useTenantStatus()
@@ -207,6 +202,8 @@ function FacilitiesContent() {
 
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState<ModalState | null>(null)
+  // `undefined`: closed; otherwise the facility to open it on (`''` picks the first).
+  const [accessFor, setAccessFor] = useState<string | undefined>(undefined)
   const [blockModal, setBlockModal] = useState(false)
   // `undefined`: closed. Otherwise the plan to upgrade to, `null` when there is none.
   const [planLimit, setPlanLimit] = useState<{ nextPlan: string | null } | undefined>(undefined)
@@ -246,6 +243,15 @@ function FacilitiesContent() {
   // dialog and the onboarding: it opens the creation form once, then clears itself.
   const [searchParams, setSearchParams] = useSearchParams()
   const wantsNew = searchParams.get('nueva') === '1'
+  // `/sedes?accesos=<facility id | 1>` opens the access modal (old links to
+  // /sedes/permisos and the access notifications land here).
+  const wantsAccess = searchParams.get('accesos')
+  useEffect(() => {
+    if (wantsAccess === null || loading) return
+    setSearchParams({}, { replace: true })
+    if (isAdmin) setAccessFor(wantsAccess === '1' ? '' : wantsAccess)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsAccess, loading, isAdmin])
   useEffect(() => {
     if (!wantsNew || loading) return
     setSearchParams({}, { replace: true })
@@ -291,7 +297,7 @@ function FacilitiesContent() {
                 variant="secondary"
                 size="md"
                 iconLeft={<Icon name="users" size={15} />}
-                onClick={() => navigate('/sedes/permisos')}
+                onClick={() => setAccessFor('')}
               >
                 Accesos por sede
               </Button>
@@ -395,7 +401,7 @@ function FacilitiesContent() {
                       variant="secondary"
                       size="sm"
                       iconLeft={<Icon name="users" size={14} />}
-                      onClick={() => navigate('/sedes/permisos')}
+                      onClick={() => setAccessFor(f.id)}
                     >
                       Accesos
                     </Button>
@@ -500,6 +506,13 @@ function FacilitiesContent() {
         </ModalFrame>
       )}
 
+      {accessFor !== undefined && (
+        <FacilityAccessModal
+          initialFacilityId={accessFor || undefined}
+          onClose={() => setAccessFor(undefined)}
+          onDone={showToast}
+        />
+      )}
       {planLimit && tenantStatus && (
         <PlanLimitModal
           kind="facilities"

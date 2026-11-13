@@ -180,7 +180,7 @@ Route guards (full table in `docs/ARCHITECTURE.md`):
 | `/salud-animal` | SaludAnimalPage | OperationRoute (`healthAnimals`) |
 | `/usuarios` | UsuariosPage | AdminRoute (`?invitar=1` opens the invite form) |
 | `/sedes` | FacilitiesPage | Protected, writes admin-only (`?nueva=1` opens the create form) |
-| `/sedes/permisos` | FacilityPermissionsPage | Protected, admin-only (the page sends others to `/sedes`) |
+| `/sedes/permisos` | redirect to `/sedes?accesos=1` | Old link: facility access is now an admin-only modal of `/sedes` |
 | `/finanzas` | FinancePage | PlanRoute (`finance`) |
 | `/suscripcion` | BillingPage | Protected |
 | `/actividad` | NotificationsPage | Protected |

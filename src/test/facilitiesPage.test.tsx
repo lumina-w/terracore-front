@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import React from 'react'
@@ -22,7 +22,6 @@ import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { FacilitiesPage } from '@/features/facilities/facilities-page'
-import { FacilityPermissionsPage } from '@/features/facilities/facility-permissions-page'
 import type { Facility } from '@/features/facilities/types'
 import type { TenantStatus } from '@/hooks/useTenantStatus'
 
@@ -241,17 +240,108 @@ describe('FacilitiesPage facility limit', () => {
   })
 })
 
-describe('FacilityPermissionsPage', () => {
+function usuario(id: string, nombre: string, rol: 'Operario' | 'Colaborador' | 'Administrador') {
+  return {
+    _uuid: id,
+    id: id.toUpperCase(),
+    nombre,
+    rol,
+    correo: `${id}@terracore.co`,
+    telefono: '',
+    position: '',
+    documento: '',
+    company_direction: '',
+    farm_name: '',
+    nit: '',
+    avatar: null,
+    activo: true,
+    ultimoAcceso: '',
+    ingreso: '',
+  }
+}
+
+const SECOND: Facility = { ...FACILITY, id: 'f-2', name: 'Corral Norte', type: 'pen' }
+
+describe('FacilityForm on edit', () => {
   beforeEach(() => {
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockRole(true)
+  })
+
+  it('keeps Guardar disabled until something changes, and again once it is undone', async () => {
+    mockFacilitiesList([FACILITY])
+    renderFacilities()
+    await userEvent.click(screen.getByTitle('Editar'))
+    const save = screen.getByText('Guardar sede').closest('button')!
+    expect(save).toBeDisabled()
+    const name = screen.getByPlaceholderText('Ej. Finca Santa Rosa')
+    await userEvent.type(name, 'X')
+    expect(save).toBeEnabled()
+    await userEvent.type(name, '{Backspace}')
+    expect(save).toBeDisabled()
+  })
+
+  it('picks the type and the state from dropdowns and saves only those changes', async () => {
+    const update = vi.fn().mockResolvedValue(undefined)
     vi.mocked(useFacilities).mockReturnValue({
       facilities: [FACILITY],
       loading: false,
       error: null,
       refetch: vi.fn(),
       create: vi.fn(),
-      update: vi.fn(),
+      update,
       remove: vi.fn(),
     })
+    renderFacilities()
+    await userEvent.click(screen.getByTitle('Editar'))
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    await userEvent.click(screen.getByLabelText(/^Tipo/))
+    await userEvent.click(screen.getByRole('button', { name: 'Corral' }))
+    await userEvent.click(screen.getByLabelText(/^Estado de la sede/))
+    await userEvent.click(screen.getByRole('button', { name: 'Inactiva' }))
+    await userEvent.click(screen.getByText('Guardar sede'))
+    expect(update).toHaveBeenCalledWith('f-1', {
+      name: 'Finca La Esperanza',
+      type: 'pen',
+      address: 'Km 4',
+      is_active: false,
+    })
+  })
+
+  it('does not save a facility with an empty field, even an old one saved without address', async () => {
+    mockFacilitiesList([{ ...FACILITY, address: '' }])
+    renderFacilities()
+    await userEvent.click(screen.getByTitle('Editar'))
+    const save = screen.getByText('Guardar sede').closest('button')!
+    await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), ' 2')
+    expect(save).toBeDisabled()
+    await userEvent.type(screen.getByPlaceholderText('Vereda, municipio, departamento'), 'Km 9')
+    expect(save).toBeEnabled()
+  })
+})
+
+describe('FacilityAccessModal', () => {
+  const grant = vi.fn()
+  const revoke = vi.fn()
+
+  beforeEach(() => {
+    grant.mockReset().mockResolvedValue(undefined)
+    revoke.mockReset().mockResolvedValue(undefined)
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockRole(true)
+    mockFacilitiesList([FACILITY, SECOND])
     vi.mocked(useFacilityPermissions).mockReturnValue({
       permissions: [
         { id: 'p-1', user: 'u-1', facility: 'f-1', created_at: '2026-07-24T10:00:00Z' },
@@ -259,45 +349,14 @@ describe('FacilityPermissionsPage', () => {
       loading: false,
       error: null,
       refetch: vi.fn(),
-      grant: vi.fn(),
-      revoke: vi.fn(),
+      grant,
+      revoke,
     })
     vi.mocked(useUsuarios).mockReturnValue({
       usuarios: [
-        {
-          _uuid: 'u-1',
-          id: 'U1',
-          nombre: 'Ana Ruiz',
-          rol: 'Operario',
-          correo: 'ana@terracore.co',
-          telefono: '',
-          position: '',
-          documento: '',
-          company_direction: '',
-          farm_name: '',
-          nit: '',
-          avatar: null,
-          activo: true,
-          ultimoAcceso: '',
-          ingreso: '',
-        },
-        {
-          _uuid: 'u-2',
-          id: 'U2',
-          nombre: 'Beto Díaz',
-          rol: 'Colaborador',
-          correo: 'beto@terracore.co',
-          telefono: '',
-          position: '',
-          documento: '',
-          company_direction: '',
-          farm_name: '',
-          nit: '',
-          avatar: null,
-          activo: true,
-          ultimoAcceso: '',
-          ingreso: '',
-        },
+        usuario('u-1', 'Ana Ruiz', 'Operario'),
+        usuario('u-2', 'Beto Díaz', 'Colaborador'),
+        usuario('u-3', 'Carla Gómez', 'Administrador'),
       ],
       loading: false,
       error: null,
@@ -308,62 +367,90 @@ describe('FacilityPermissionsPage', () => {
     })
   })
 
-  function renderPermissions() {
-    return render(
-      <MemoryRouter initialEntries={['/sedes/permisos']}>
+  const dialog = () => screen.getByRole('dialog', { name: 'Accesos por sede' })
+
+  it('opens as a modal on /sedes, not as another page', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    expect(dialog()).toBeInTheDocument()
+    expect(within(dialog()).getByLabelText('Acceso de Ana Ruiz')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(within(dialog()).getByLabelText('Acceso de Beto Díaz')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
+  it('lists admins apart, with no switch: they reach every facility by role', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    expect(within(dialog()).getByText('Carla Gómez')).toBeInTheDocument()
+    expect(within(dialog()).queryByLabelText('Acceso de Carla Gómez')).toBeNull()
+  })
+
+  it('opens on the facility of the card whose Accesos was clicked', async () => {
+    renderFacilities()
+    const card = screen.getByText('Corral Norte').closest('article')!
+    await userEvent.click(within(card).getByText('Accesos'))
+    expect(within(dialog()).getByLabelText('Sede')).toHaveTextContent('Corral Norte (Corral)')
+    expect(within(dialog()).getByLabelText('Acceso de Ana Ruiz')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
+  it('keeps changes of several facilities and saves them together', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    const save = within(dialog()).getByText('Guardar cambios').closest('button')!
+    expect(save).toBeDisabled()
+    await userEvent.click(within(dialog()).getByLabelText('Acceso de Ana Ruiz'))
+    await userEvent.click(within(dialog()).getByLabelText('Sede'))
+    await userEvent.click(screen.getByRole('button', { name: 'Corral Norte (Corral)' }))
+    await userEvent.click(within(dialog()).getByLabelText('Acceso de Beto Díaz'))
+    expect(within(dialog()).getByText(/2 cambios sin guardar en 2 sedes/)).toBeInTheDocument()
+    await userEvent.click(save)
+    expect(revoke).toHaveBeenCalledWith('p-1')
+    expect(grant).toHaveBeenCalledWith('u-2', 'f-2')
+  })
+
+  it('switching a user back drops the change and disables Guardar again', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    const sw = within(dialog()).getByLabelText('Acceso de Beto Díaz')
+    await userEvent.click(sw)
+    await userEvent.click(sw)
+    expect(within(dialog()).getByText('Guardar cambios').closest('button')).toBeDisabled()
+  })
+
+  it('filters by access and grants to every visible user at once', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    await userEvent.click(within(dialog()).getByRole('tab', { name: 'Sin acceso' }))
+    expect(within(dialog()).queryByText('Ana Ruiz')).toBeNull()
+    await userEvent.click(within(dialog()).getByRole('tab', { name: 'Todos' }))
+    await userEvent.click(within(dialog()).getByText('Dar acceso a 2'))
+    await userEvent.click(within(dialog()).getByText('Guardar cambios'))
+    expect(grant).toHaveBeenCalledTimes(1)
+    expect(grant).toHaveBeenCalledWith('u-2', 'f-1')
+  })
+
+  it('opens from /sedes?accesos=1, where the old /sedes/permisos link lands', () => {
+    render(
+      <MemoryRouter initialEntries={['/sedes?accesos=1']}>
         <Routes>
-          <Route path="/sedes/permisos" element={<FacilityPermissionsPage />} />
-          <Route path="/sedes" element={<div>facilities list</div>} />
+          <Route path="/sedes" element={<FacilitiesPage />} />
         </Routes>
       </MemoryRouter>,
     )
-  }
-
-  it('redirects non-admins away, the endpoint is admin only', () => {
-    mockRole(false)
-    renderPermissions()
-    expect(screen.getByText('facilities list')).toBeInTheDocument()
-    expect(screen.queryByText('Accesos por sede')).toBeNull()
+    expect(dialog()).toBeInTheDocument()
   })
 
-  it('shows granted and missing access per user', () => {
-    mockRole(true)
-    renderPermissions()
-    expect(screen.getByText('Quitar acceso')).toBeInTheDocument()
-    expect(screen.getByText('Dar acceso')).toBeInTheDocument()
-  })
-
-  it('paints an admin as Todas las sedes from has_all_access and never offers to grant', () => {
-    mockRole(true)
-    vi.mocked(useFacilityPermissions).mockReturnValue({
-      permissions: [
-        {
-          id: 'p-2',
-          user: 'u-2',
-          facility: 'f-1',
-          user_role: 'admin',
-          has_all_access: true,
-          created_at: '2026-07-24T10:00:00Z',
-        },
-      ],
-      loading: false,
-      error: null,
-      refetch: vi.fn(),
-      grant: vi.fn(),
-      revoke: vi.fn(),
-    })
-    renderPermissions()
-    expect(screen.getByText('Todas las sedes')).toBeInTheDocument()
-    // Ana (u-1) has no row and is not an admin: she still gets "Dar acceso";
-    // Beto (u-2) is the admin, so there is no button for him at all.
-    expect(screen.getAllByText('Dar acceso')).toHaveLength(1)
-    expect(screen.queryByText('Quitar acceso')).toBeNull()
-  })
-
-  it('never offers a per-facility role, the backend does not enforce one', () => {
-    mockRole(true)
-    renderPermissions()
-    expect(screen.queryByLabelText(/rol/i)).toBeNull()
-    expect(screen.queryByRole('combobox', { name: /rol/i })).toBeNull()
+  it('never offers a per-facility role, the backend does not enforce one', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByText('Accesos por sede'))
+    expect(within(dialog()).queryByLabelText(/rol/i)).toBeNull()
   })
 })

@@ -19,6 +19,7 @@ export function CustomSelect({
   disabled,
   ariaLabel,
   invalid,
+  icons,
 }: {
   value: string
   options: readonly string[]
@@ -30,6 +31,8 @@ export function CustomSelect({
   disabled?: boolean
   ariaLabel?: string
   invalid?: boolean
+  /** Lucide icon name drawn before each option (keyed by option), in the menu and the trigger. */
+  icons?: Readonly<Record<string, string>>
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -76,8 +79,16 @@ export function CustomSelect({
           className,
         )}
       >
-        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>
-          {value || placeholder || ''}
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-2',
+            !value && placeholder && 'text-muted-foreground',
+          )}
+        >
+          {value && icons?.[value] && (
+            <Icon name={icons[value]} size={16} className="shrink-0 text-muted-foreground" />
+          )}
+          <span className="truncate">{value || placeholder || ''}</span>
         </span>
         <Icon
           name={open ? 'chevron-up' : 'chevron-down'}
@@ -123,6 +134,7 @@ export function CustomSelect({
                     <span className="w-[14px] shrink-0">
                       {opt === value && <Icon name="check" size={13} className="text-primary" />}
                     </span>
+                    {icons?.[opt] && <Icon name={icons[opt]} size={16} className="shrink-0" />}
                     {opt}
                   </button>
                 ))

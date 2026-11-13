@@ -72,11 +72,6 @@ const BillingPage = React.lazy(() =>
 const FacilitiesPage = React.lazy(() =>
   import('@/features/facilities/facilities-page').then((m) => ({ default: m.FacilitiesPage })),
 )
-const FacilityPermissionsPage = React.lazy(() =>
-  import('@/features/facilities/facility-permissions-page').then((m) => ({
-    default: m.FacilityPermissionsPage,
-  })),
-)
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth()
@@ -261,9 +256,9 @@ export default function App() {
                       payment list are `IsAuthenticated`, finance reads are open to
                       every role) and the three pages already hide their write
                       actions behind `isAdmin`. Closing the route would take away a
-                      read the backend allows. /sedes/permisos is the admin-only one
-                      (`IsAdminRole` on every method) and its page sends a non-admin
-                      back to /sedes itself. */}
+                      read the backend allows. Facility access is admin-only (`IsAdminRole`
+                      on every method): it is a modal of /sedes that only an admin can
+                      open, and the old /sedes/permisos link now lands there. */}
                   <Route
                     path="/sedes"
                     element={
@@ -276,7 +271,7 @@ export default function App() {
                     path="/sedes/permisos"
                     element={
                       <ProtectedRoute>
-                        <FacilityPermissionsPage />
+                        <Navigate to="/sedes?accesos=1" replace />
                       </ProtectedRoute>
                     }
                   />

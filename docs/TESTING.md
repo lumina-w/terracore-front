@@ -48,7 +48,7 @@ Los tests viven en `src/test/`:
 
 | Archivo                                         | Qué prueba                                                                                                                                                     |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `facilitiesPage.test.tsx`                       | Páginas de sedes y de permisos por sede                                                                                                                        |
+| `facilitiesPage.test.tsx`                       | Página de sedes, su formulario y el modal de accesos por sede                                                                                                  |
 | `facilitiesService.test.ts`                     | Servicio de sedes y límite de sedes por plan                                                                                                                   |
 | `facilityScope.test.tsx`                        | `withFacility`, `scopedToFacility`, selector y badge de sede                                                                                                   |
 | `finance.test.tsx`                              | Tabs de finanzas por plan y mapeo del backend                                                                                                                  |
