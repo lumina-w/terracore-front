@@ -37,7 +37,8 @@ beforeEach(() => {
   })
 })
 
-const file = (bytes: Uint8Array, name: string, type: string) => new File([bytes], name, { type })
+const file = (bytes: Uint8Array, name: string, type: string) =>
+  new File([bytes as BlobPart], name, { type })
 
 describe('VerificationSection', () => {
   it('sends both sides and the RUT only with consent, then shows it under review', async () => {
