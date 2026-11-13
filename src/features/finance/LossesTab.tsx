@@ -1,11 +1,19 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  FilterBackdrop,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
-import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { blocks } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
@@ -22,7 +30,6 @@ import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
-  ConfirmDialog,
   EmptyState,
   Field,
   ModalShell,
@@ -31,7 +38,6 @@ import {
   StateMessage,
   inputCls,
   tdCls,
-  thCls,
 } from './ui'
 import type { LossCause, LossDraft, LossRecord } from './types'
 
@@ -239,15 +245,21 @@ function LossForm({
   )
 }
 
-function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof useLinkOptions> }) {
-  const parts = [
+/** What a loss is tied to (animal, batch, supply), as the Vinculado a column shows it. */
+function linkedLabel(loss: LossRecord, links: ReturnType<typeof useLinkOptions>): string {
+  return [
     loss.animal && links.animals.find((o) => o.value === loss.animal)?.label,
     loss.batch && links.batches.find((o) => o.value === loss.batch)?.label,
     loss.supply && links.supplies.find((o) => o.value === loss.supply)?.label,
-  ].filter(Boolean) as string[]
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
-  if (!parts.length) return <span className="text-muted-foreground">-</span>
-  return <span>{parts.join(' · ')}</span>
+function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof useLinkOptions> }) {
+  const label = linkedLabel(loss, links)
+  if (!label) return <span className="text-muted-foreground">-</span>
+  return <span>{label}</span>
 }
 
 export function LossesTab() {
@@ -261,6 +273,53 @@ export function LossesTab() {
   const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<LossRecord>({
+        key: 'date',
+        label: 'Fecha',
+        filter: 'daterange',
+        value: (l) => l.occurredAt,
+      }),
+      col<LossRecord>({
+        key: 'cause',
+        label: 'Causa',
+        filter: 'multi',
+        options: Object.keys(CAUSE_LABELS),
+        optionLabels: CAUSE_LABELS,
+        value: (l) => l.cause,
+      }),
+      col<LossRecord>({
+        key: 'value',
+        label: 'Valor estimado',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (l) => l.estimatedValue,
+      }),
+      col<LossRecord>({
+        key: 'quantity',
+        label: 'Cantidad',
+        filter: 'range',
+        rangeDecimals: QTY_DECIMALS,
+        value: (l) => l.quantity,
+      }),
+      col<LossRecord>({
+        key: 'linked',
+        label: 'Vinculado a',
+        filter: 'text',
+        value: (l) => linkedLabel(l, links),
+      }),
+      col<LossRecord>({
+        key: 'recordedBy',
+        label: 'Registró',
+        filter: 'multi',
+        value: (l) => l.recordedByName,
+      }),
+      plainCol<LossRecord>('acciones', 'Acciones', 'right'),
+    ],
+    [links],
+  )
+  const table = useTableControls(losses, columns, {}, { key: 'date', dir: 'desc' })
 
   const total = losses.reduce((sum, l) => sum + l.estimatedValue, 0)
 
@@ -311,31 +370,22 @@ export function LossesTab() {
         {losses.length === 0 ? (
           <EmptyState icon="trending-down" message="Todavía no hay pérdidas registradas." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
-                  <th className={cn(thCls, colMinWidth('Causa'))}>Causa</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Valor estimado'))}>
-                    Valor estimado
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Cantidad'))}>Cantidad</th>
-                  <th className={cn(thCls, colMinWidth('Vinculado a'))}>Vinculado a</th>
-                  <th className={cn(thCls, colMinWidth('Registró'))}>Registró</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {losses.map((l) => (
-                  <tr
-                    key={l.id}
-                    {...lockedRowProps(lockOf(l.facility))}
-                    className={cn(
-                      'hover:bg-background transition-colors duration-[120ms]',
-                      lockOf(l.facility) && LOCKED_ROW_CLASS,
-                    )}
-                  >
+          <>
+            <FilterBackdrop controls={table} />
+            <DataTable>
+              <DataHead>
+                <ColumnHeads columns={columns} controls={table} />
+              </DataHead>
+              <tbody>
+                {table.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                      Sin resultados con estos filtros.
+                    </td>
+                  </tr>
+                )}
+                {table.rows.map((l) => (
+                  <DataRow key={l.id} lock={lockOf(l.facility)}>
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
                       {CAUSE_LABELS[l.cause] ?? l.cause}
@@ -370,11 +420,11 @@ export function LossesTab() {
                         }
                       />
                     </td>
-                  </tr>
+                  </DataRow>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
+          </>
         )}
       </SectionCard>
 
@@ -398,14 +448,17 @@ export function LossesTab() {
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar pérdida"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará la pérdida por ${CAUSE_LABELS[deleting.cause]} de ${fmtMoney(deleting.estimatedValue)}.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar la pérdida por{' '}
+              <strong>{CAUSE_LABELS[deleting.cause]}</strong> de{' '}
+              <strong>{fmtMoney(deleting.estimatedValue)}</strong>?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si la registraste por error: también quita su valor del estado de resultados."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)

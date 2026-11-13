@@ -1,17 +1,12 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import {
-  FilterButton,
-  ThSortable,
-  type ColFilterVal,
-  type RangeFilter,
-} from '@/components/shared/SortableTh'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { FilterButton, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { HerramientasImportModal } from './herramientasImport'
 import { matchesIdFormat } from '@/components/shared/importCommon'
-import { colMinWidth } from '@/lib/tableWidths'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -34,7 +29,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Label } from '@/components/ui/label'
@@ -49,6 +43,21 @@ import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import {
+  ActionsCell,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  FilterBackdrop,
+  IdCell,
+  NameCell,
+  RowAction,
+  TD,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { TypeIconChip } from '@/components/ui/type-icon-chip'
+import { Wrench } from 'lucide-react'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -60,6 +69,8 @@ type ModalState =
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const ALL_CONDICIONES = 'Todas las condiciones'
+/** The tool chip next to the name; tools have no type, so one neutral tone. */
+const TOOL_TONE = 'bg-muted text-muted-foreground'
 const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
 const CSV_HEADERS = [
@@ -159,7 +170,6 @@ function MaintenanceDate({ iso, inline }: { iso: string; inline?: boolean }) {
 
 // Mobile: inputs are 48px high with a 12px radius.
 const MOBILE_FIELD = 'max-md:h-12 max-md:rounded-xl max-md:text-base'
-const TH_TEXT = 'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground'
 
 // ── HerramientaForm ────────────────────────────────────────────────────────
 type HerramientaDraft = {
@@ -371,10 +381,6 @@ function HerramientasContent() {
   const [costoMax, setCostoMax] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilt] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<string | null>('nombre')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
@@ -391,16 +397,15 @@ function HerramientasContent() {
     setPage(1)
   }, [query, condFilter, costoMin, costoMax])
 
-  const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
   const clearAll = () => {
-    setCols({})
+    table.reset()
     setQuery('')
     setCond('all')
     setCostoMin('')
     setCostoMax('')
   }
 
-  const filtered = useMemo(() => {
+  const searched = useMemo(() => {
     let rows = [...data]
     const q = query.trim().toLowerCase()
     if (q)
@@ -410,58 +415,72 @@ function HerramientasContent() {
         ),
       )
     if (condFilter !== 'all') rows = rows.filter((r) => r.condicion === condFilter)
-
-    Object.entries(colFilters).forEach(([col, val]) => {
-      if (val === null || val === '' || (Array.isArray(val) && !val.length)) return
-      if (col === 'nombre') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) => r.nombre.toLowerCase().includes(v))
-      } else if (col === 'condicion') {
-        if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.condicion))
-      } else if (col === 'ultimoMantenimiento') {
-        const df = val as RangeFilter
-        rows = rows.filter((r) => {
-          const d = r.ultimoMantenimiento || ''
-          if (df.min && d < df.min) return false
-          if (df.max && d > df.max) return false
-          return true
-        })
-      }
-    })
-
-    if (sortKey) {
-      rows = [...rows].sort((a, b) => {
-        const r = a as unknown as Record<string, unknown>
-        const s = b as unknown as Record<string, unknown>
-        const isNum = ['purchase_cost', 'maintenance_cost'].includes(sortKey)
-        const av = isNum ? Number(r[sortKey] ?? 0) : String(r[sortKey] || '').toLowerCase()
-        const bv = isNum ? Number(s[sortKey] ?? 0) : String(s[sortKey] || '').toLowerCase()
-        if (av < bv) return sortDir === 'asc' ? -1 : 1
-        if (av > bv) return sortDir === 'asc' ? 1 : -1
-        return 0
-      })
-    }
     if (costoMin !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) >= Number(costoMin))
     if (costoMax !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) <= Number(costoMax))
     return rows
-  }, [data, query, condFilter, colFilters, sortKey, sortDir, costoMin, costoMax])
+  }, [data, query, condFilter, costoMin, costoMax])
+
+  const columns = useMemo(
+    () => [
+      col<Herramienta>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+      col<Herramienta>({
+        key: 'nombre',
+        label: 'Herramienta',
+        filter: 'text',
+        value: (r) => r.nombre,
+      }),
+      col<Herramienta>({
+        key: 'condicion',
+        label: 'Condición',
+        filter: 'multi',
+        options: CONDICIONES,
+        value: (r) => r.condicion,
+      }),
+      col<Herramienta>({
+        key: 'ultimoMantenimiento',
+        label: 'Último mant.',
+        filter: 'daterange',
+        maxDate: TODAY,
+        value: (r) => r.ultimoMantenimiento,
+      }),
+      col<Herramienta>({
+        key: 'purchase_cost',
+        label: 'Costo compra',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (r) => r.purchase_cost ?? null,
+      }),
+      col<Herramienta>({
+        key: 'maintenance_cost',
+        label: 'Costo mant.',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (r) => r.maintenance_cost ?? null,
+      }),
+      col<Herramienta>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'multi',
+        value: (r) => (r.facility ? (facilities.find((f) => f.id === r.facility)?.name ?? '') : ''),
+      }),
+      plainCol<Herramienta>('notas', 'Notas'),
+      plainCol<Herramienta>('acciones', 'Acciones', 'right'),
+    ],
+    [facilities],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
+  const { sortKey, sortDir, onSort, rows: filtered } = table
+
+  useEffect(() => {
+    setPage(1)
+  }, [table.filters, sortKey, sortDir])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
-  const onSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSortKey(key)
-      setSortDir('asc')
-    }
-  }
-
   // Mobile sort chips cycle asc, desc, then back to the default order by name.
   const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') {
-      setSortKey('nombre')
-      setSortDir('asc')
-    } else onSort(key)
+    if (sortKey === key && sortDir === 'desc') table.clearSort()
+    else onSort(key)
   }
 
   const hasFilter = !!(
@@ -469,25 +488,8 @@ function HerramientasContent() {
     condFilter !== 'all' ||
     costoMin !== '' ||
     costoMax !== '' ||
-    Object.values(colFilters).some(
-      (v) =>
-        v &&
-        (Array.isArray(v)
-          ? v.length
-          : typeof v === 'object'
-            ? (v as RangeFilter).min || (v as RangeFilter).max
-            : v),
-    )
+    table.hasFilter
   )
-
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter: setOpenFilt,
-  }
 
   if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -555,7 +557,7 @@ function HerramientasContent() {
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6 lg:p-8">
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+      <FilterBackdrop controls={table} />
 
       <PageHeader
         title="Herramientas"
@@ -747,150 +749,83 @@ function HerramientasContent() {
 
         {/* Table: hidden on mobile */}
         <div className="hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
+          <DataTable>
+            <DataHead>
+              <ColumnHeads
+                columns={columns}
+                controls={table}
+                skip={hasActions ? [] : ['acciones']}
+              />
+            </DataHead>
+            <tbody>
+              {filtered.length === 0 && (
                 <tr>
-                  <ThSortable
-                    col="nombre"
-                    label="Herramienta"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['nombre'] ?? null}
-                  />
-                  <ThSortable
-                    col="condicion"
-                    label="Condición"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={CONDICIONES}
-                    filterValue={colFilters['condicion'] ?? null}
-                  />
-                  <ThSortable
-                    col="ultimoMantenimiento"
-                    label="Último mant."
-                    {...thProps}
-                    filterKind="daterange"
-                    maxDate={TODAY}
-                    filterValue={colFilters['ultimoMantenimiento'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <ThSortable
-                    col="purchase_cost"
-                    label="Costo compra"
-                    {...thProps}
-                    className="hidden lg:table-cell"
-                    filterValue={null}
-                  />
-                  <ThSortable
-                    col="maintenance_cost"
-                    label="Costo mant."
-                    {...thProps}
-                    className="hidden xl:table-cell"
-                    filterValue={null}
-                  />
-                  <th
-                    className={cn(
-                      colMinWidth('Notas'),
-                      'hidden border-b border-border bg-background px-5 py-2.5 text-left lg:table-cell',
-                      TH_TEXT,
-                    )}
-                  >
-                    Notas
-                  </th>
-                  {hasActions && (
-                    <th
-                      className={cn(
-                        'whitespace-nowrap border-b border-border bg-background px-5 py-2.5 text-right',
-                        TH_TEXT,
-                      )}
-                    >
-                      Acciones
-                    </th>
-                  )}
+                  <td colSpan={hasActions ? 9 : 8}>{emptyState}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={7}>{emptyState}</td>
-                  </tr>
-                )}
-                {paginated.map((r) => (
-                  <tr
-                    key={r._uuid}
-                    {...lockedRowProps(rowLock(r))}
+              )}
+              {paginated.map((r) => (
+                <DataRow
+                  key={r._uuid}
+                  lock={rowLock(r)}
+                  className={cn(
+                    r.condicion === 'Fuera de servicio' &&
+                      'bg-destructive-100/30 hover:bg-destructive-100/60',
+                  )}
+                >
+                  <IdCell>{r.id}</IdCell>
+                  <NameCell
+                    icon={<TypeIconChip glyph={Wrench} tone={TOOL_TONE} label="Herramienta" />}
+                    name={r.nombre}
+                    dirty={r._dirty}
+                  />
+                  <td className={TD}>
+                    <CondicionBadge value={r.condicion} />
+                  </td>
+                  <td className={cn(TD, 'whitespace-nowrap')}>
+                    <MaintenanceDate iso={r.ultimoMantenimiento} />
+                  </td>
+                  <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
+                    {fmtCOP(r.purchase_cost)}
+                  </td>
+                  <td
                     className={cn(
-                      'border-b border-muted transition-colors duration-[120ms] last:border-0',
-                      r.condicion === 'Fuera de servicio'
-                        ? 'bg-destructive-100/30 hover:bg-destructive-100/60'
-                        : 'hover:bg-background',
-                      rowLock(r) && LOCKED_ROW_CLASS,
+                      TD,
+                      'whitespace-nowrap text-right tabular-nums text-muted-foreground',
                     )}
                   >
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
-                          <Icon name="wrench" size={16} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="inline-flex items-center gap-0 text-sm font-semibold text-foreground">
-                            {r.nombre}
-                            <DirtyIndicator isDirty={r._dirty} />
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                            {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <CondicionBadge value={r.condicion} />
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 lg:table-cell">
-                      <MaintenanceDate iso={r.ultimoMantenimiento} />
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 text-sm font-medium tabular-nums lg:table-cell">
-                      {fmtCOP(r.purchase_cost)}
-                    </td>
-                    <td className="hidden whitespace-nowrap px-5 py-3 text-sm tabular-nums text-muted-foreground xl:table-cell">
-                      {fmtCOP(r.maintenance_cost)}
-                    </td>
-                    <td className="hidden max-w-[320px] px-5 py-3 lg:table-cell">
-                      <ExpandableNote note={r.notas || null} />
-                    </td>
-                    {hasActions && (
-                      <td className="whitespace-nowrap px-5 py-3 text-right">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            title="Editar"
-                            aria-label="Editar"
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={15} />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            title="Eliminar"
-                            aria-label="Eliminar"
-                            className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={15} />
-                          </IconButton>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    {fmtCOP(r.maintenance_cost)}
+                  </td>
+                  <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                    {facilityName(r.facility) ?? '-'}
+                  </td>
+                  <td className={cn(TD, 'max-w-[320px]')}>
+                    <ExpandableNote note={r.notas || null} />
+                  </td>
+                  {hasActions && (
+                    <ActionsCell>
+                      {canWrite && (
+                        <RowAction
+                          icon="pencil"
+                          label={`Editar ${r.nombre}`}
+                          title="Editar"
+                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                        />
+                      )}
+                      {canDelete && (
+                        <RowAction
+                          icon="trash-2"
+                          label={`Eliminar ${r.nombre}`}
+                          title="Eliminar"
+                          danger
+                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                        />
+                      )}
+                    </ActionsCell>
+                  )}
+                </DataRow>
+              ))}
+            </tbody>
+          </DataTable>
           <Pagination
             total={filtered.length}
             pageSize={pageSize}
@@ -967,36 +902,26 @@ function HerramientasContent() {
         />
       )}
       {modal?.kind === 'delete' && (
-        <ModalFrame
-          mobile="dialog"
-          size="sm"
-          icon={<Icon name="trash-2" size={18} />}
-          iconTone="danger"
+        <DeleteConfirmModal
           title="Eliminar herramienta"
-          subtitle="Esta acción no se puede deshacer."
-          onClose={() => setModal(null)}
-          footer={
+          question={
             <>
-              <CancelButton onClick={() => setModal(null)} />
-              <DeleteButton
-                onClick={async () => {
-                  try {
-                    await remove(modal.row._uuid)
-                    setModal(null)
-                    showToast(`${modal.row.nombre} eliminada`)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : String(e), 'error')
-                  }
-                }}
-              />
+              ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del
+              registro?
             </>
           }
-        >
-          <p className="text-md">
-            ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}) del
-            registro?
-          </p>
-        </ModalFrame>
+          guidance="Úsala solo si la cargaste por error: también quita su valor y su mantenimiento del estado de resultados. Si la herramienta se dañó o ya no la usas, cambia su condición a «Fuera de servicio» en «Editar»."
+          onCancel={() => setModal(null)}
+          onConfirm={async () => {
+            try {
+              await remove(modal.row._uuid)
+              setModal(null)
+              showToast(`${modal.row.nombre} eliminada`)
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : String(e), 'error')
+            }
+          }}
+        />
       )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}

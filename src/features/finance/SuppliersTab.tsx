@@ -1,10 +1,18 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  FilterBackdrop,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,17 +22,7 @@ import { useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
-import {
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  StateMessage,
-  inputCls,
-  tdCls,
-  thCls,
-} from './ui'
+import { EmptyState, Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
 import type { Supplier, SupplierDraft } from './types'
 
 const EMPTY: SupplierDraft = {
@@ -182,6 +180,30 @@ export function SuppliersTab() {
   const [deleting, setDeleting] = useState<Supplier | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<Supplier>({ key: 'name', label: 'Nombre', filter: 'text', value: (s) => s.name }),
+      col<Supplier>({ key: 'nit', label: 'NIT', filter: 'text', value: (s) => s.nit }),
+      col<Supplier>({
+        key: 'contact',
+        label: 'Contacto',
+        filter: 'text',
+        value: (s) => s.contactName,
+      }),
+      col<Supplier>({ key: 'phone', label: 'Teléfono', filter: 'digits', value: (s) => s.phone }),
+      col<Supplier>({ key: 'email', label: 'Correo', filter: 'text', value: (s) => s.email }),
+      col<Supplier>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'multi',
+        options: ['Activo', 'Inactivo'],
+        value: (s) => (s.isActive ? 'Activo' : 'Inactivo'),
+      }),
+      plainCol<Supplier>('acciones', 'Acciones', 'right'),
+    ],
+    [],
+  )
+  const table = useTableControls(suppliers, columns, {}, { key: 'name', dir: 'asc' })
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -226,22 +248,22 @@ export function SuppliersTab() {
         {suppliers.length === 0 ? (
           <EmptyState icon="truck" message="Todavía no hay proveedores registrados." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Nombre'))}>Nombre</th>
-                  <th className={cn(thCls, colMinWidth('NIT'))}>NIT</th>
-                  <th className={cn(thCls, colMinWidth('Contacto'))}>Contacto</th>
-                  <th className={cn(thCls, colMinWidth('Teléfono'))}>Teléfono</th>
-                  <th className={cn(thCls, colMinWidth('Correo'))}>Correo</th>
-                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {suppliers.map((s) => (
-                  <tr key={s.id} className="hover:bg-background transition-colors duration-[120ms]">
+          <>
+            <FilterBackdrop controls={table} />
+            <DataTable>
+              <DataHead>
+                <ColumnHeads columns={columns} controls={table} />
+              </DataHead>
+              <tbody>
+                {table.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                      Sin resultados con estos filtros.
+                    </td>
+                  </tr>
+                )}
+                {table.rows.map((s) => (
+                  <DataRow key={s.id}>
                     <td className={cn(tdCls, 'font-medium')}>
                       {s.name}
                       <DirtyIndicator isDirty={s.pending} />
@@ -261,11 +283,11 @@ export function SuppliersTab() {
                         onDelete={canDelete ? () => setDeleting(s) : undefined}
                       />
                     </td>
-                  </tr>
+                  </DataRow>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
+          </>
         )}
       </SectionCard>
 
@@ -289,14 +311,15 @@ export function SuppliersTab() {
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar proveedor"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará "${deleting.name}". Las compras registradas con este proveedor se conservan.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar a <strong>{deleting.name}</strong> de tus proveedores?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si lo creaste por error o ya no trabajas con él: las compras registradas con este proveedor se conservan."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)
