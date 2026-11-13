@@ -31,7 +31,7 @@ export function PastDueModal({ onClose }: Props) {
             Actualizar pago
           </Button>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="x" size={16} />}
             onClick={onClose}
             className="cursor-pointer"

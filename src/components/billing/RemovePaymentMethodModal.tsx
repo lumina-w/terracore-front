@@ -40,7 +40,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
       footer={
         <>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="arrow-left" size={16} />}
             onClick={() => onClose(false)}
             disabled={loading}

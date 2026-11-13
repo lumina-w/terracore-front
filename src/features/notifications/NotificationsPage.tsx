@@ -320,18 +320,14 @@ export function NotificationsPage() {
           actions={
             <>
               <Button
-                variant="secondary"
+                variant="outline"
                 iconLeft={<Settings size={16} />}
                 onClick={() => navigate('/actividad/preferencias')}
               >
                 Preferencias
               </Button>
               {notifications.some((n) => !n.read) && (
-                <Button
-                  variant="secondary"
-                  iconLeft={<CheckCheck size={16} />}
-                  onClick={markAllRead}
-                >
+                <Button variant="outline" iconLeft={<CheckCheck size={16} />} onClick={markAllRead}>
                   Marcar todas como leídas
                 </Button>
               )}

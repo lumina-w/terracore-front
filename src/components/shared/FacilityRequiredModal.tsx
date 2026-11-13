@@ -34,7 +34,7 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
           {options.map((f) => (
             <Button
               key={f.id}
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="map-pin" size={15} />}
               className="justify-start"
               onClick={() => {
@@ -76,7 +76,7 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
               Crear sede
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             {isAdmin ? 'Ahora no' : 'Entendido'}
           </Button>
         </>

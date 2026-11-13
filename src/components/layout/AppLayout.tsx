@@ -323,7 +323,7 @@ export function AppLayout({
                       </Button>
                     </a>
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       onClick={() => setActivateOpen(true)}
                       className="cursor-pointer"
                     >

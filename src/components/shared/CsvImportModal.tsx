@@ -197,14 +197,14 @@ export function CsvImportModal<T>({
         <>
           {backendErrors && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadServerErrors}
             >
               Descargar CSV de errores
             </Button>
           )}
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+          <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
             {backendErrors ? 'Cerrar' : 'Cancelar'}
           </Button>
           {stage === 'preview' && parsed && valid.length > 0 && (

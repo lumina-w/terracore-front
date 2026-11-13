@@ -79,9 +79,6 @@ const TODAY = todayInBogota()
 const SIN_CARGO = 'Sin cargo'
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
 
-// The design's danger action is a solid red button; Button's danger variant is the outlined one.
-const DANGER_SOLID = 'border-transparent bg-[#b91c1c] text-white enabled:hover:bg-destructive-900'
-
 const ROLE_DESCRIPTIONS: Record<Rol, string> = {
   Administrador: 'Acceso total a inventarios, operaciones y administración.',
   Operario: 'Registra animales, producción, salud e insumos en campo.',
@@ -1587,7 +1584,7 @@ export function InvitationSent({
             </Notice>
             {retryError && <p className="m-0 text-sm text-destructive-900">{retryError}</p>}
             {onRetry && (
-              <Button variant="secondary" disabled={retrying} onClick={retry}>
+              <Button variant="outline" disabled={retrying} onClick={retry}>
                 {retrying ? 'Enviando…' : 'Reintentar envío'}
               </Button>
             )}
@@ -1873,7 +1870,7 @@ function UsuariosContent() {
               </span>
             )}
             <Button
-              variant="secondary"
+              variant="outline"
               size="md"
               iconLeft={<Icon name="user" size={15} />}
               onClick={() => window.dispatchEvent(new CustomEvent('tc:open-profile'))}
@@ -2067,7 +2064,7 @@ function UsuariosContent() {
             </p>
             {hasFilter && (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 iconLeft={<Icon name="x" size={14} />}
                 onClick={clearAll}
@@ -2295,8 +2292,7 @@ function UsuariosContent() {
             <>
               <CancelButton onClick={() => setModal(null)} />
               <Button
-                variant="danger"
-                className={DANGER_SOLID}
+                variant="danger-solid"
                 iconLeft={<Icon name="power" size={15} />}
                 onClick={async () => {
                   try {
@@ -2353,7 +2349,7 @@ function UsuariosContent() {
             <>
               <CancelButton onClick={() => setModal(null)} />
               <DeleteButton
-                className={DANGER_SOLID}
+                solid
                 onClick={async () => {
                   try {
                     await remove(modal.row._uuid)

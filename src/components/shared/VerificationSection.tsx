@@ -239,7 +239,7 @@ export function VerificationSection({ hasNit }: { hasNit: boolean }) {
           )}
           <div className="flex justify-end">
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="shield-check" size={16} />}
               disabled={!ready}
               loading={busy}

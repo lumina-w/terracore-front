@@ -11,7 +11,7 @@ export function ModalCloseButton({
 }) {
   return (
     <Button
-      variant="secondary"
+      variant="outline"
       iconLeft={<Icon name="x" size={16} />}
       onClick={onClick}
       className={className}

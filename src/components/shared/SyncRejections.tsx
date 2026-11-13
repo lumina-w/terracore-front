@@ -76,7 +76,7 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
               <p className="text-xs text-muted-foreground">{when(r.rejected_at)}</p>
             </div>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               iconLeft={<Check size={14} />}
               onClick={() => onDismiss(r.id)}

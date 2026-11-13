@@ -59,7 +59,7 @@ export function PaymentHistorySection() {
             {(data.previous !== null || data.next !== null) && (
               <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   iconLeft={<Icon name="chevron-left" size={14} />}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -69,7 +69,7 @@ export function PaymentHistorySection() {
                 </Button>
                 <span className="text-xs text-muted-foreground">Página {page}</span>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   iconRight={<Icon name="chevron-right" size={14} />}
                   onClick={() => setPage((p) => p + 1)}

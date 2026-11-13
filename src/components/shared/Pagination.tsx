@@ -146,7 +146,7 @@ export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props)
           <Icon name="chevrons-left" size={14} />
         </IconButton>
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           iconLeft={<Icon name="chevron-left" size={14} />}
           disabled={page === 1}
@@ -173,7 +173,7 @@ export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props)
         ))}
         {page < totalPages - 1 && <span className="px-1 text-muted-foreground/50">…</span>}
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           iconRight={<Icon name="chevron-right" size={14} />}
           disabled={page === totalPages}

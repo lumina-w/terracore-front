@@ -46,7 +46,7 @@ export function FinancePage() {
             No se pudo cargar la información financiera{error ? `: ${error}` : '.'}
           </p>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="refresh-cw" size={14} />}
             onClick={refetch}
           >

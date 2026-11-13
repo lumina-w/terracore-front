@@ -132,7 +132,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
             {isAdmin ? (
               <div className="flex items-center gap-2 shrink-0">
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="md"
                   iconLeft={<Icon name="refresh-cw" size={14} />}
                   onClick={requireConnection(() => setShowCardModal(true))}

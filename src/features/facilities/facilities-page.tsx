@@ -333,7 +333,7 @@ function FacilitiesContent() {
           <>
             {isAdmin && (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 iconLeft={<Icon name="users" size={15} />}
                 onClick={() => setAccessFor('')}
@@ -428,7 +428,7 @@ function FacilitiesContent() {
                 {isAdmin && (
                   <div className="flex items-center gap-1.5">
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       title="Editar"
                       iconLeft={<Icon name="pencil" size={14} />}
@@ -437,7 +437,7 @@ function FacilitiesContent() {
                       Editar
                     </Button>
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       iconLeft={<Icon name="users" size={14} />}
                       onClick={() => setAccessFor(f.id)}

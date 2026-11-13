@@ -349,7 +349,7 @@ export function MovimientosMobileCards({
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 className="flex-1 max-md:min-h-10"
                 iconLeft={<Icon name="arrow-left-right" size={12} />}

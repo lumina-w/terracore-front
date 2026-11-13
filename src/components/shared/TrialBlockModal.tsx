@@ -33,7 +33,7 @@ export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
             </Button>
           </a>
           <Button
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="x" size={16} />}
             onClick={onClose}
             className="cursor-pointer"

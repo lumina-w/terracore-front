@@ -1179,7 +1179,7 @@ function AnimalForm({
           {initial && onExitToggle && (
             // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name={isExited(initial) ? 'undo-2' : 'log-out'} size={16} />}
               onClick={onExitToggle}
             >
@@ -1789,7 +1789,7 @@ function ImportCSVModal({
         <>
           {stage === 'done' && importedRows && importedRows.some((r) => !r.ok) && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadImportedErrorCSV}
             >
@@ -1798,7 +1798,7 @@ function ImportCSVModal({
           )}
           {backendErrors && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadErrorCSV}
             >
@@ -1807,14 +1807,14 @@ function ImportCSVModal({
           )}
           {stage === 'done' && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="arrow-down" size={16} />}
               onClick={handleImportMore}
             >
               Importar más
             </Button>
           )}
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+          <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
             {backendErrors || stage === 'done' ? 'Cerrar' : 'Cancelar'}
           </Button>
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
@@ -2362,7 +2362,7 @@ function AnimalCard({
         <div className="flex gap-2 p-3 pt-0">
           {canWrite && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="pencil" size={14} />}
               className="flex-1"
               onClick={onEdit}
@@ -2372,7 +2372,7 @@ function AnimalCard({
           )}
           {canWrite && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={14} />}
               className="flex-1"
               onClick={isExited(r) ? onRevert : onExit}
@@ -2753,7 +2753,7 @@ function AnimalesContent() {
           <div className="flex flex-wrap items-center gap-2 max-md:w-full">
             <ScopeBadge className="max-md:mr-auto" />
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="x" size={16} />}
               className="max-md:flex-1"
               disabled={!hasActiveFilter}
@@ -3496,7 +3496,7 @@ function AnimalesContent() {
           actions={
             canWrite ? (
               <Button
-                variant="secondary"
+                variant="outline"
                 iconLeft={<Icon name={isExited(modal.row) ? 'undo-2' : 'log-out'} size={14} />}
                 onClick={() =>
                   guard(() =>

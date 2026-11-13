@@ -270,7 +270,7 @@ function SsoButtons({
 }) {
   return (
     <Button
-      variant="secondary"
+      variant="outline"
       size="lg"
       fullWidth
       className="rounded-[10px]"
@@ -1043,7 +1043,7 @@ export function LoginPage() {
                       <div className="flex gap-3 mt-1">
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="outline"
                           size="lg"
                           fullWidth
                           iconLeft={<ArrowLeft size={16} />}
@@ -1106,7 +1106,7 @@ export function LoginPage() {
                     Contáctanos
                   </a>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     size="lg"
                     fullWidth
                     iconLeft={<LogIn size={16} />}

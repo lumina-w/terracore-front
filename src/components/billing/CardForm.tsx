@@ -283,7 +283,7 @@ export function CardForm({ onSuccess, onCancel }: Props) {
             </Notice>
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               className="self-start"
               iconLeft={<Icon name="refresh-cw" size={14} />}
               onClick={retryAcceptance}

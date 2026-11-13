@@ -241,7 +241,7 @@ function PurchaseForm({
           <p className="text-xs font-semibold text-foreground">Ítems de la compra</p>
           <Button
             size="sm"
-            variant="secondary"
+            variant="outline"
             iconLeft={<Icon name="plus" size={13} />}
             onClick={addItem}
           >

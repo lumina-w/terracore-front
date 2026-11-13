@@ -1358,7 +1358,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
         )}
       </div>
       <ModalFooter>
-        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
+        <Button variant="outline" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
           Cerrar
         </Button>
       </ModalFooter>
@@ -1969,7 +1969,7 @@ function MovimientosTab() {
           </p>
         </div>
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           iconLeft={<Icon name="x" size={14} />}
           disabled={!hasFilter}
@@ -2601,7 +2601,7 @@ function InsumosContent() {
                   </Button>
                 )}
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   iconLeft={<Icon name="x" size={14} />}
                   disabled={!hasActiveFilter}
@@ -2778,7 +2778,7 @@ function InsumosContent() {
                         <div className="mt-3 flex gap-2 border-t border-muted pt-3">
                           {canWrite && (
                             <Button
-                              variant="secondary"
+                              variant="outline"
                               size="sm"
                               className="max-md:min-h-10 flex-1"
                               iconLeft={<Icon name="arrow-up-down" size={13} />}
@@ -2788,7 +2788,7 @@ function InsumosContent() {
                             </Button>
                           )}
                           <Button
-                            variant="secondary"
+                            variant="outline"
                             size="sm"
                             className="max-md:min-h-10 flex-1"
                             iconLeft={<Icon name="history" size={13} />}
@@ -2798,7 +2798,7 @@ function InsumosContent() {
                           </Button>
                           {canWrite && (
                             <Button
-                              variant="secondary"
+                              variant="outline"
                               size="sm"
                               className="max-md:min-h-10 flex-1"
                               iconLeft={<Icon name="pencil" size={13} />}
@@ -3028,7 +3028,7 @@ function InsumosContent() {
                               <span className="inline-flex items-center gap-1">
                                 {canWrite && (
                                   <Button
-                                    variant="secondary"
+                                    variant="outline"
                                     size="sm"
                                     title="Ajustar stock"
                                     iconLeft={<Icon name="arrow-up-down" size={14} />}

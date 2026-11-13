@@ -48,7 +48,7 @@ export function NotificationPreferencesPage() {
           subtitle="Elige cómo quieres enterarte de las alertas de tu finca."
           actions={
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<ChevronLeft size={16} />}
               onClick={() => navigate('/actividad')}
             >

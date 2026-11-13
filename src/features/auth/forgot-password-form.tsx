@@ -47,7 +47,7 @@ export function ForgotPasswordForm({ onBack }: Props) {
           </p>
         </div>
         <Button
-          variant="secondary"
+          variant="outline"
           size="lg"
           fullWidth
           iconLeft={<ArrowLeft size={16} />}

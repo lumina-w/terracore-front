@@ -465,7 +465,7 @@ function CropCard({
         <div className="flex gap-2 p-3 pt-0">
           {canWrite && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="pencil" size={14} />}
               className="flex-1"
               aria-label={`Editar ${r.code}`}
@@ -827,7 +827,7 @@ function CultivosContent() {
               </DeleteButton>
             )}
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="x" size={16} />}
               disabled={!hasActiveFilter}
               onClick={clearAll}

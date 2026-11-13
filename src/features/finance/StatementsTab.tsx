@@ -348,7 +348,7 @@ function MonthlyHistory({
           </p>
           {!blocked && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="refresh-cw" size={14} />}
               onClick={refetch}
             >

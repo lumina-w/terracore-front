@@ -45,7 +45,7 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
       onBackdropClick={onClose}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
+          <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
             Cerrar
           </Button>
           {nextName && (

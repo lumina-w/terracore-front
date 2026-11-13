@@ -15,19 +15,30 @@ export function SaveButton({ children = 'Guardar cambios', ...props }: ActionBut
   )
 }
 
-/** The one delete button of the app: danger, trash icon, "Eliminar" unless it names what goes. */
-export function DeleteButton({ children = 'Eliminar', ...props }: ActionButtonProps) {
+/**
+ * The one delete button of the app: danger, trash icon, "Eliminar" unless it names what goes.
+ * `solid` is the confirm button of a destructive dialog (red fill).
+ */
+export function DeleteButton({
+  children = 'Eliminar',
+  solid = false,
+  ...props
+}: ActionButtonProps & { solid?: boolean }) {
   return (
-    <Button variant="danger" iconLeft={<Icon name="trash-2" size={16} />} {...props}>
+    <Button
+      variant={solid ? 'danger-solid' : 'danger'}
+      iconLeft={<Icon name="trash-2" size={16} />}
+      {...props}
+    >
       {children}
     </Button>
   )
 }
 
-/** The one cancel button of the app: secondary, x icon, "Cancelar". */
+/** The one cancel button of the app: outline, x icon, "Cancelar". */
 export function CancelButton({ children = 'Cancelar', ...props }: ActionButtonProps) {
   return (
-    <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} {...props}>
+    <Button variant="outline" iconLeft={<Icon name="x" size={16} />} {...props}>
       {children}
     </Button>
   )

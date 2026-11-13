@@ -379,7 +379,7 @@ export function SupplyDetailModal({
           )}
           {onEdit && (
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="pencil" size={14} />}
               onClick={() => onEdit(supply)}
             >

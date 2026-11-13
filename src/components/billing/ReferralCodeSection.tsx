@@ -83,7 +83,7 @@ export function ReferralCodeSection({ status, onChange }: Props) {
               </div>
               <Button
                 type="submit"
-                variant="secondary"
+                variant="outline"
                 loading={saving}
                 disabled={saving || !code.trim()}
               >

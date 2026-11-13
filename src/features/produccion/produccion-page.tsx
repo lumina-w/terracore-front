@@ -3065,7 +3065,7 @@ function ProduccionContent() {
                 />
               )}
               <Button
-                variant="secondary"
+                variant="outline"
                 size="md"
                 iconLeft={<Icon name="x" size={15} />}
                 className="flex-1 sm:flex-none justify-center"
@@ -3241,7 +3241,7 @@ function ProduccionContent() {
                   <div className="flex gap-2 border-t border-muted pt-3">
                     {canWrite && (
                       <Button
-                        variant="secondary"
+                        variant="outline"
                         size="md"
                         fullWidth
                         iconLeft={<Icon name="pencil" size={14} />}

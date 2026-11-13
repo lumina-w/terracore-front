@@ -353,7 +353,7 @@ function VacunaAlertRow({
       </Badge>
       <div className="flex gap-2 max-md:w-full">
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           iconLeft={<Icon name="eye" size={14} />}
           className="max-md:min-h-12 max-md:flex-1"
@@ -579,7 +579,7 @@ function HistorialTab({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             iconLeft={<Icon name="x" size={15} />}
             disabled={!q}
@@ -738,7 +738,7 @@ function HistorialTab({
                       <div className="flex gap-2 pt-2 border-t border-border">
                         {canWrite && (
                           <Button
-                            variant="secondary"
+                            variant="outline"
                             size="sm"
                             iconLeft={<Icon name="pencil" size={14} />}
                             className="flex-1 max-md:min-h-12"
@@ -1361,7 +1361,7 @@ function PorAnimalTab({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <Button
-            variant="secondary"
+            variant="outline"
             size="md"
             iconLeft={<Icon name="x" size={15} />}
             disabled={!hasFilter}
@@ -1430,7 +1430,7 @@ function PorAnimalTab({
                 {canWrite && (
                   <div className="flex gap-2 pt-2 border-t border-border">
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
                       iconLeft={<Icon name="syringe" size={14} />}
                       className="flex-1 max-md:min-h-12"
@@ -3245,7 +3245,7 @@ function SaludContent() {
             <ScopeBadge className="self-center" />
             {canWrite && (
               <Button
-                variant="accent"
+                variant="secondary"
                 iconLeft={<Icon name="syringe" size={16} />}
                 className="max-md:hidden"
                 onClick={() => guard(() => setModal({ kind: 'new' }))}
@@ -3541,7 +3541,7 @@ function SaludContent() {
 
       {canWrite && (
         <Button
-          variant="accent"
+          variant="secondary"
           size="fab"
           iconLeft={<Icon name="syringe" size={20} />}
           className="fixed bottom-[102px] right-4 z-20 md:hidden"

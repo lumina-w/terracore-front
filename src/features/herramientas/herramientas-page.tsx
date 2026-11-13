@@ -1210,7 +1210,7 @@ function HerramientasContent() {
               />
             </div>
             <Button
-              variant="secondary"
+              variant="outline"
               iconLeft={<Icon name="x" size={15} />}
               disabled={!hasFilter}
               onClick={clearAll}
@@ -1256,7 +1256,7 @@ function HerramientasContent() {
                 <div className="mt-3 flex gap-2 border-t border-muted pt-3">
                   {canWrite && (
                     <Button
-                      variant="secondary"
+                      variant="outline"
                       iconLeft={<Icon name="pencil" size={14} />}
                       className="flex-1"
                       onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
