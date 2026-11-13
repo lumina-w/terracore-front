@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { Collapse } from '@/components/molecules/collapse'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
@@ -199,7 +200,7 @@ export function AnimalsSummaryCards({
             <Icon
               name="chevron-down"
               size={13}
-              className={cn('transition-transform duration-200', open && 'rotate-180')}
+              className={cn('transition-transform duration-300', open && 'rotate-180')}
             />
           }
           className="text-xs"
@@ -217,8 +218,8 @@ export function AnimalsSummaryCards({
             icon={<Icon name="beef" size={18} />}
             value={total}
           >
-            {open &&
-              (total === 0 ? (
+            <Collapse open={open}>
+              {total === 0 ? (
                 <EmptyNote>No hay animales registrados</EmptyNote>
               ) : (
                 <div className="flex flex-wrap gap-1.5 text-xs">
@@ -232,7 +233,8 @@ export function AnimalsSummaryCards({
                     </span>
                   ))}
                 </div>
-              ))}
+              )}
+            </Collapse>
           </SummaryCard>
         )}
 
@@ -244,7 +246,7 @@ export function AnimalsSummaryCards({
             {total === 0 ? (
               <EmptyNote>No hay animales registrados</EmptyNote>
             ) : (
-              open && (
+              <Collapse open={open}>
                 <>
                   <div
                     className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
@@ -271,7 +273,7 @@ export function AnimalsSummaryCards({
                     ))}
                   </div>
                 </>
-              )
+              </Collapse>
             )}
           </SummaryCard>
         )}
@@ -286,8 +288,8 @@ export function AnimalsSummaryCards({
             icon={<Icon name="syringe" size={18} />}
             value={upcoming.length}
           >
-            {open &&
-              (vaccines.length === 0 ? (
+            <Collapse open={open}>
+              {vaccines.length === 0 ? (
                 <EmptyNote>No hay vacunas registradas</EmptyNote>
               ) : upcoming.length === 0 ? (
                 <EmptyNote>Sin refuerzos próximos</EmptyNote>
@@ -302,7 +304,8 @@ export function AnimalsSummaryCards({
                   {critical.length} {critical.length === 1 ? 'crítico' : 'críticos'} en menos de 5
                   días
                 </span>
-              ))}
+              )}
+            </Collapse>
           </SummaryCard>
         )}
       </div>

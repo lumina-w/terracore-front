@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Collapse } from '@/components/molecules/collapse'
 import { fmtQty } from '@/lib/quantity'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -129,23 +130,13 @@ function StatCard({
         </div>
       </div>
       {children && (
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows] duration-200 ease-in-out',
-            open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-          )}
-        >
-          <div className="overflow-hidden">
-            <div
-              className={cn(
-                'mt-3.5 flex flex-col items-start gap-1.5 border-t pt-3',
-                styles.divider,
-              )}
-            >
-              {children}
-            </div>
+        <Collapse open={open}>
+          <div
+            className={cn('mt-3.5 flex flex-col items-start gap-1.5 border-t pt-3', styles.divider)}
+          >
+            {children}
           </div>
-        </div>
+        </Collapse>
       )}
     </div>
   )
@@ -210,7 +201,7 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
             <Icon
               name="chevron-down"
               size={13}
-              className={cn('transition-transform duration-200', open && 'rotate-180')}
+              className={cn('transition-transform duration-300', open && 'rotate-180')}
             />
           }
         >

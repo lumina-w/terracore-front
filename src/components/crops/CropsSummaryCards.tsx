@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Collapse } from '@/components/molecules/collapse'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
@@ -121,7 +122,7 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
             <Icon
               name="chevron-down"
               size={13}
-              className={cn('transition-transform duration-200', open && 'rotate-180')}
+              className={cn('transition-transform duration-300', open && 'rotate-180')}
             />
           }
           className="text-xs"
@@ -139,8 +140,8 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
             icon={<Icon name="sprout" size={18} />}
             value={total}
           >
-            {open &&
-              (total === 0 ? (
+            <Collapse open={open}>
+              {total === 0 ? (
                 <EmptyNote>No hay cultivos registrados</EmptyNote>
               ) : (
                 <div className="flex flex-wrap gap-1.5 text-xs">
@@ -154,7 +155,8 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                     </span>
                   ))}
                 </div>
-              ))}
+              )}
+            </Collapse>
           </SummaryCard>
         )}
 
@@ -166,7 +168,7 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
             {total === 0 ? (
               <EmptyNote>No hay cultivos registrados</EmptyNote>
             ) : (
-              open && (
+              <Collapse open={open}>
                 <>
                   <div
                     className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
@@ -189,7 +191,7 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                     ))}
                   </div>
                 </>
-              )
+              </Collapse>
             )}
           </SummaryCard>
         )}
@@ -210,8 +212,8 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
               </>
             }
           >
-            {open &&
-              (total === 0 ? (
+            <Collapse open={open}>
+              {total === 0 ? (
                 <EmptyNote>No hay cultivos registrados</EmptyNote>
               ) : (
                 <div className="flex flex-wrap gap-1.5 text-xs">
@@ -227,7 +229,8 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
                     </span>
                   ))}
                 </div>
-              ))}
+              )}
+            </Collapse>
           </SummaryCard>
         )}
       </div>

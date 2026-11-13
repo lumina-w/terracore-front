@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { Collapse } from '@/components/molecules/collapse'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
 import { prodImportSpecs } from './importSpecs'
@@ -2332,8 +2333,11 @@ function KpiChip({ label, value }: { label: string; value: React.ReactNode }) {
 
 /** Chips under a KPI, only while the summary is expanded. */
 function KpiChips({ open, children }: { open: boolean; children: React.ReactNode }) {
-  if (!open) return undefined
-  return <span className="mt-2 flex flex-wrap gap-1.5">{children}</span>
+  return (
+    <Collapse open={open}>
+      <span className="mt-2 flex flex-wrap gap-1.5">{children}</span>
+    </Collapse>
+  )
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
@@ -2751,7 +2755,13 @@ function ProduccionContent() {
         <div className="flex justify-end">
           <TextAction
             onClick={() => setCardsOpen((o) => !o)}
-            icon={<Icon name={cardsOpen ? 'chevron-up' : 'chevron-down'} size={14} />}
+            icon={
+              <Icon
+                name="chevron-down"
+                size={14}
+                className={cn('transition-transform duration-300', cardsOpen && 'rotate-180')}
+              />
+            }
           >
             {cardsOpen ? 'Colapsar resumen' : 'Ver resumen'}
           </TextAction>
