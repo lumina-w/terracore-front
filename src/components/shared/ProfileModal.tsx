@@ -1,13 +1,18 @@
-import React, { useEffect, useId, useState } from 'react'
-import { FormGrid } from '@/components/molecules/form-grid'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
+import { InfoTip } from '@/components/ui/info-tip'
+import { PLAN_HIGHLIGHTS } from '@/lib/plan'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DocumentField } from '@/components/shared/document-field'
-import { documentError } from '@/lib/document'
+import { documentError, toDocumentType } from '@/lib/document'
+import { filterNit, nitError } from '@/lib/nit'
+import { UserPhoto } from '@/components/ui/user-photo'
 import { phoneError } from '@/lib/phone'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { REQUIRED_MSG, isBlank } from '@/lib/requiredFields'
@@ -20,7 +25,13 @@ import {
 } from '@/lib/textRules'
 import { Label } from '@/components/ui/label'
 import { Notice } from '@/components/molecules/notice'
-import { updateMe } from '@/features/usuarios/usuariosService'
+import {
+  AVATAR_ACCEPT,
+  avatarFileError,
+  deleteAvatar,
+  updateMe,
+  uploadAvatar,
+} from '@/features/usuarios/usuariosService'
 import { cacheMerge } from '@/lib/pendingActions'
 import { changePassword, fetchWithAuth } from '@/services/auth'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
@@ -32,14 +43,6 @@ const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrador',
   operator: 'Operario',
   readonly: 'Colaborador',
-}
-
-function initialsFrom(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '??'
-  const a = parts[0][0] ?? ''
-  const b = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : ''
-  return (a + b).toUpperCase()
 }
 
 const fldCls = 'h-[42px] rounded-[10px] max-md:h-12 max-md:rounded-xl'
@@ -74,22 +77,13 @@ function FooterBar({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** Same chip and tone per role as the Usuarios module. */
 function RoleBadge({ role }: { role: string }) {
-  const cls =
-    role === 'Administrador'
-      ? 'bg-primary-50 text-primary border-primary-200'
-      : role === 'Operario'
-        ? 'bg-accent-100 text-accent-700 border-accent-200'
-        : 'bg-muted text-muted-foreground border-border'
+  const tone = role === 'Administrador' ? 'success' : role === 'Operario' ? 'warning' : 'neutral'
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2.5 py-[3px] rounded-pill text-xs font-semibold border whitespace-nowrap',
-        cls,
-      )}
-    >
+    <Badge tone={tone} dot={false}>
       {role}
-    </span>
+    </Badge>
   )
 }
 
@@ -128,6 +122,44 @@ export function ProfileModal({
   const [profile, setP] = useState<ProfileDraft>(emptyDraft)
   const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const onPhotoPicked = async (file: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = ''
+    if (!file) return
+    setPhotoError(null)
+    const problem = await avatarFileError(file)
+    if (problem) {
+      setPhotoError(problem)
+      return
+    }
+    setPhotoBusy(true)
+    try {
+      setAvatarUrl(await uploadAvatar(file))
+      window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+      onSave('Foto actualizada')
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const onPhotoRemoved = async () => {
+    setPhotoError(null)
+    setPhotoBusy(true)
+    try {
+      setAvatarUrl(await deleteAvatar())
+      window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+      onSave('Foto eliminada')
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   const setF = (k: keyof Omit<ProfileDraft, 'rol'>, v: string) => setP((p) => ({ ...p, [k]: v }))
 
@@ -168,8 +200,7 @@ export function ProfileModal({
           rol: ROLE_LABEL[u.role] ?? u.role ?? '',
           phone: u.phone ?? '',
           position: u.position ?? '',
-          documento_tipo:
-            u.documento_tipo === 'CC' || u.documento_tipo === 'CE' ? u.documento_tipo : '',
+          documento_tipo: toDocumentType(u.documento_tipo),
           documento: u.documento ?? '',
           company_direction: u.company_direction ?? '',
           nit: u.nit ?? '',
@@ -218,6 +249,8 @@ export function ProfileModal({
         ? 'Escribe un correo válido.'
         : null
   const personalValid = !phoneMsg && !docMsg && !nameMsg && !emailMsg
+  // A NIT saved before the check digit was verified is only checked once it is edited.
+  const nitMsg = initialProfile && profile.nit !== initialProfile.nit ? nitError(profile.nit) : null
 
   const pwMatch = pw.next === pw.confirm && pw.confirm.length > 0
   const pwValid = (!hasPassword || pw.current.length > 0) && isStrongPassword(pw.next) && pwMatch
@@ -252,7 +285,7 @@ export function ProfileModal({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl max-md:pt-12 md:h-auto md:max-h-full md:max-w-[560px] md:rounded-2xl"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl max-md:pt-12 md:h-auto md:max-h-full md:max-w-[620px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -270,7 +303,7 @@ export function ProfileModal({
               <Icon name="x" size={18} />
             </IconButton>
           </div>
-          <div className="mt-3.5 flex overflow-x-auto">
+          <div className="mt-3.5 flex">
             <button
               type="button"
               className={tabCls(tab === 'personal')}
@@ -302,28 +335,49 @@ export function ProfileModal({
         {tab === 'personal' && (
           <div key="personal" className="flex flex-1 animate-tc-fade-up flex-col overflow-hidden">
             <div className="flex-1 overflow-y-auto px-6 py-[22px]">
-              {/* Avatar card */}
-              <div className="mb-[22px] flex items-center gap-4">
-                <div className="shrink-0">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl.startsWith('data:') ? avatarUrl : `/media/${avatarUrl}`}
-                      alt="Avatar"
-                      className="size-16 rounded-pill border-2 border-border object-cover"
+              {/* Photo, name, role and plan */}
+              <div className="mb-[22px] flex items-center gap-4 max-[420px]:flex-col max-[420px]:items-start">
+                <div className="relative shrink-0">
+                  <UserPhoto
+                    src={avatarUrl}
+                    name={profile.nombre}
+                    size={88}
+                    tone="brand"
+                    className="border-2 border-border"
+                  />
+                  <button
+                    type="button"
+                    aria-label={avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+                    title={avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+                    disabled={photoBusy}
+                    onClick={() => fileRef.current?.click()}
+                    className="absolute -right-0.5 -bottom-0.5 flex size-8 cursor-pointer items-center justify-center rounded-pill border-2 border-white bg-primary text-white shadow-md transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-wait disabled:opacity-70"
+                  >
+                    <Icon
+                      name={photoBusy ? 'loader-circle' : 'camera'}
+                      size={15}
+                      className={photoBusy ? 'animate-spin' : undefined}
                     />
-                  ) : (
-                    <div className="flex size-16 items-center justify-center rounded-pill bg-primary-600 text-2xl font-bold text-white select-none">
-                      {initialsFrom(profile.nombre)}
-                    </div>
-                  )}
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept={AVATAR_ACCEPT}
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(e) => void onPhotoPicked(e.target.files?.[0])}
+                  />
                 </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-lg font-semibold text-foreground">
-                    {profile.nombre || '—'}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{profile.rol}</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-lg leading-tight font-semibold text-foreground">
+                      {profile.nombre || '-'}
+                    </span>
+                    {profile.rol && <RoleBadge role={profile.rol} />}
+                  </div>
                   {planStatus && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <span
                         className={cn(
                           'inline-flex items-center rounded-pill border px-2 py-0.5 font-semibold',
@@ -339,10 +393,22 @@ export function ProfileModal({
                             'border-orange-300 bg-orange-100 text-orange-700',
                         )}
                       >
-                        {planLabel}
+                        Plan {planLabel}
                       </span>
+                      {isAdmin && PLAN_HIGHLIGHTS[planStatus.plan] && (
+                        <InfoTip label={`Qué trae el plan ${planLabel}`}>
+                          <span className="mb-1 block font-semibold">
+                            Plan {planLabel} incluye:
+                          </span>
+                          <ul className="m-0 list-disc space-y-0.5 pl-4">
+                            {PLAN_HIGHLIGHTS[planStatus.plan].map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </InfoTip>
+                      )}
                       {planStatus.is_trial && (
-                        <span className="text-muted-foreground">· Prueba gratuita</span>
+                        <span className="text-muted-foreground">Prueba gratuita</span>
                       )}
                       {planStatus.is_trial && planStatus.trial_ends_at && (
                         <span
@@ -359,7 +425,7 @@ export function ProfileModal({
                             year: 'numeric',
                           })}
                           {planStatus.days_remaining !== null &&
-                            ` · ${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''}`}
+                            ` (${planStatus.days_remaining} día${planStatus.days_remaining !== 1 ? 's' : ''})`}
                         </span>
                       )}
                       {isAdmin && (planStatus.is_trial || planStatus.plan === 'semilla') && (
@@ -370,10 +436,36 @@ export function ProfileModal({
                           className="inline-flex items-center gap-1 font-semibold text-accent underline underline-offset-2 hover:no-underline"
                         >
                           <Icon name="sparkles" size={12} />
-                          Probar profesional
+                          Probar Profesional
                         </a>
                       )}
                     </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <button
+                      type="button"
+                      disabled={photoBusy}
+                      onClick={() => fileRef.current?.click()}
+                      className="cursor-pointer font-semibold text-primary hover:underline disabled:cursor-wait"
+                    >
+                      {avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+                    </button>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        disabled={photoBusy}
+                        onClick={() => void onPhotoRemoved()}
+                        className="cursor-pointer font-semibold text-destructive-900 hover:underline disabled:cursor-wait"
+                      >
+                        Quitar foto
+                      </button>
+                    )}
+                    <span className="text-muted-foreground">JPG, PNG o WEBP, hasta 2 MB.</span>
+                  </div>
+                  {photoError && (
+                    <span role="alert" className="text-xs font-medium text-destructive-900">
+                      {photoError}
+                    </span>
                   )}
                 </div>
               </div>
@@ -448,32 +540,27 @@ export function ProfileModal({
                     </>
                   )}
                 </Field>
-                <Field label="Documento de identidad" className="md:col-span-2">
-                  {(id) => (
-                    <>
-                      <DocumentField
-                        sideBySide
-                        numberId={id}
-                        className={fldCls}
-                        type={profile.documento_tipo}
-                        number={profile.documento}
-                        onType={(t) => setF('documento_tipo', t)}
-                        onNumber={(n) => setF('documento', n)}
-                        invalid={Boolean(docMsg)}
-                      />
-                      {docMsg && (
-                        <span className="text-xs font-medium text-destructive-900">{docMsg}</span>
-                      )}
-                    </>
-                  )}
-                </Field>
-                <Field label="Rol">
-                  {() => (
-                    <div className="flex h-[42px] items-center">
-                      <RoleBadge role={profile.rol || '—'} />
-                    </div>
-                  )}
-                </Field>
+                <FormGridWide>
+                  <Field label="Documento de identidad">
+                    {(id) => (
+                      <>
+                        <DocumentField
+                          sideBySide
+                          numberId={id}
+                          className={fldCls}
+                          type={profile.documento_tipo}
+                          number={profile.documento}
+                          onType={(t) => setF('documento_tipo', t)}
+                          onNumber={(n) => setF('documento', n)}
+                          invalid={Boolean(docMsg)}
+                        />
+                        {docMsg && (
+                          <span className="text-xs font-medium text-destructive-900">{docMsg}</span>
+                        )}
+                      </>
+                    )}
+                  </Field>
+                </FormGridWide>
               </FormGrid>
               <p className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon name="info" size={14} />
@@ -532,16 +619,28 @@ export function ProfileModal({
                     />
                   )}
                 </Field>
-                <Field label="NIT">
+                <Field label="NIT (opcional)">
                   {(id) => (
-                    <Input
-                      id={id}
-                      className={fldCls}
-                      placeholder="900.000.000-0"
-                      value={profile.nit}
-                      onChange={(e) => setF('nit', e.target.value)}
-                      disabled={!isAdmin}
-                    />
+                    <>
+                      <Input
+                        id={id}
+                        className={fldCls}
+                        placeholder="900123456-7"
+                        inputMode="numeric"
+                        value={profile.nit}
+                        invalid={Boolean(nitMsg)}
+                        onChange={(e) => setF('nit', filterNit(e.target.value))}
+                        disabled={!isAdmin}
+                      />
+                      <span
+                        className={cn(
+                          'text-xs',
+                          nitMsg ? 'font-medium text-destructive-900' : 'text-muted-foreground',
+                        )}
+                      >
+                        {nitMsg ?? 'Con el dígito de verificación después del guion.'}
+                      </span>
+                    </>
                   )}
                 </Field>
                 <Field label="Dirección empresa" className="md:col-span-2">
@@ -569,7 +668,7 @@ export function ProfileModal({
               <Button
                 variant="primary"
                 iconLeft={<Icon name="save" size={16} />}
-                disabled={!isDirty}
+                disabled={!isDirty || Boolean(nitMsg)}
                 onClick={async () => {
                   try {
                     await updateMe({

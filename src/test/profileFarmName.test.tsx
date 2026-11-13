@@ -56,10 +56,10 @@ describe('ProfileModal company name', () => {
     expect(farm).not.toHaveValue('Ana Gómez')
     expect(farm).not.toHaveValue('Hacienda El Encanto')
 
-    await userEvent.type(screen.getByPlaceholderText('900.000.000-0'), '9001234561')
+    await userEvent.type(screen.getByPlaceholderText('900123456-7'), '900123456-8')
     await userEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
 
     await waitFor(() => expect(patches).toHaveLength(1))
-    expect(patches[0]).toMatchObject({ nit: '9001234561', farm_name: '' })
+    expect(patches[0]).toMatchObject({ nit: '900123456-8', farm_name: '' })
   })
 })

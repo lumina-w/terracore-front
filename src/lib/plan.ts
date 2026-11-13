@@ -191,3 +191,30 @@ export function planLimitReached(error: unknown): PlanLimitReached | null {
     upgradeUrl: str(body.upgrade_url),
   }
 }
+
+/**
+ * What each plan brings, in short, for the help tip next to the plan in the profile. Mirrors the
+ * caps of `core/plan_limits.py` and the gates of the backend (Herramientas, export, Finanzas tabs).
+ */
+export const PLAN_HIGHLIGHTS: Record<string, readonly string[]> = {
+  semilla: [
+    'Hasta 5 usuarios (Administrador y Operario)',
+    '1 sede',
+    'Animales, Cultivos, Insumos, Producción y Salud animal',
+    'Finanzas: ingresos, gastos y utilidad',
+    'Funciona sin conexión',
+  ],
+  profesional: [
+    'Todo lo de Semilla',
+    'Hasta 10 usuarios y el rol Colaborador',
+    'Hasta 5 sedes',
+    'Herramientas',
+    'Exportar a CSV con aprobación del administrador',
+    'Compras, proveedores y rentabilidad por lote',
+  ],
+  enterprise: [
+    'Todo lo de Profesional',
+    'Usuarios y sedes sin tope',
+    'Registro de pérdidas en Finanzas',
+  ],
+}

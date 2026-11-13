@@ -15,11 +15,20 @@ function flatten(children: React.ReactNode): React.ReactElement[] {
 }
 
 /**
+ * Marks a field that holds two controls side by side (the identity document: type and
+ * number), so it always takes a whole row of the `FormGrid`.
+ */
+export function FormGridWide({ children }: { children: React.ReactNode }) {
+  return <>{children}</>
+}
+
+/**
  * The field layout of every create, edit and exit modal: always two columns,
- * fields paired in order. Only parity decides the width: with an odd number of
- * fields the last one takes the whole row, otherwise every field is one
- * column, notes and chip groups included. Fields that render nothing
- * (conditional ones) are not counted, so the rule follows what is on screen.
+ * fields paired in order. Only parity decides the width: a field left alone on
+ * its row (the last of an odd run, or the one right before a `FormGridWide`)
+ * takes the whole row, otherwise every field is one column, notes and chip
+ * groups included. Fields that render nothing (conditional ones) are not
+ * counted, so the rule follows what is on screen.
  */
 export function FormGrid({
   children,
@@ -29,15 +38,25 @@ export function FormGrid({
   className?: string
 }) {
   const items = flatten(children)
-  const lastWide = items.length % 2 === 1
+  const isWide = (el: React.ReactElement) => el.type === FormGridWide
+  const spans = items.map(() => false)
+  let run: number[] = []
+  const closeRun = () => {
+    if (run.length % 2 === 1) spans[run[run.length - 1]] = true
+    run = []
+  }
+  items.forEach((el, i) => {
+    if (isWide(el)) {
+      closeRun()
+      spans[i] = true
+    } else run.push(i)
+  })
+  closeRun()
 
   return (
     <div className={cn('grid grid-cols-2 gap-x-3 gap-y-4 md:gap-x-4', className)}>
       {items.map((el, i) => (
-        <div
-          key={el.key ?? i}
-          className={cn('min-w-0', lastWide && i === items.length - 1 && 'col-span-2')}
-        >
+        <div key={el.key ?? i} className={cn('min-w-0', spans[i] && 'col-span-2')}>
           {el}
         </div>
       ))}

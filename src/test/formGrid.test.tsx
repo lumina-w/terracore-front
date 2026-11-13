@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
-import { FormGrid } from '@/components/molecules/form-grid'
+import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 
 const cells = (container: HTMLElement) =>
   Array.from((container.firstElementChild as HTMLElement).children).map((c) =>
@@ -45,5 +45,21 @@ describe('FormGrid', () => {
       </FormGrid>,
     )
     expect(cells(container)).toEqual(['half', 'half', 'wide'])
+  })
+
+  it('gives a FormGridWide its own row and widens a field left alone before it', () => {
+    const { container } = render(
+      <FormGrid>
+        <input />
+        <input />
+        <input />
+        <FormGridWide>
+          <input />
+        </FormGridWide>
+        <input />
+        <input />
+      </FormGrid>,
+    )
+    expect(cells(container)).toEqual(['half', 'half', 'wide', 'wide', 'half', 'half'])
   })
 })

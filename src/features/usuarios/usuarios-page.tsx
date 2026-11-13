@@ -1,11 +1,10 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
-import { FormGrid } from '@/components/molecules/form-grid'
+import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -15,7 +14,8 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip } from '@/components/molecules/tones'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
-import { Avatar } from '@/components/ui/avatar'
+import { UserPhoto } from '@/components/ui/user-photo'
+import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -32,6 +32,9 @@ import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import type { Usuario } from '@/features/usuarios/types'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import { useFacilities } from '@/hooks/useFacilities'
+import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
+import { FACILITY_TYPE_LABEL } from '@/features/facilities/types'
 import { sendResetPassword } from '@/features/usuarios/usuariosService'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
@@ -50,12 +53,14 @@ interface DateRangeFilter {
   to: string
 }
 type ColFilterVal = string | string[] | DateRangeFilter | null
-type FilterKind = 'text' | 'daterange' | 'multi'
+/** `digits`: a text filter that only takes numbers (the phone). */
+type FilterKind = 'text' | 'digits' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
   | { kind: 'edit'; row: Usuario }
   | { kind: 'rol'; row: Usuario }
+  | { kind: 'access'; row: Usuario }
   | { kind: 'delete'; row: Usuario }
   | { kind: 'deactivate'; row: Usuario }
   | {
@@ -69,6 +74,7 @@ type ModalState =
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const TODAY = todayInBogota()
+const SIN_CARGO = 'Sin cargo'
 const ROLES: Rol[] = ['Administrador', 'Operario', 'Colaborador']
 
 // The design's danger action is a solid red button; Button's danger variant is the outlined one.
@@ -87,18 +93,10 @@ const INVITE_ROLE_DESCRIPTIONS: Record<Rol, string> = {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-function initialsFrom(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '??'
-  const a = parts[0][0] ?? ''
-  const b = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : ''
-  return (a + b).toUpperCase()
-}
-
 function fmtDate(iso: string) {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = iso.split('-')
-  return y && m && d ? `${d}/${m}/${y}` : '—'
+  return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
 function nextUsrId(existingIds: string[]) {
@@ -136,12 +134,6 @@ const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
   Colaborador: 'Consulta la información sin modificarla. Útil para contadores y asesores.',
 }
 
-const ROLE_SHORT: Record<Rol, string> = {
-  Administrador: 'Todo, incluida facturación',
-  Operario: 'Registra y edita',
-  Colaborador: 'Solo lectura',
-}
-
 function RolePill({ value }: { value: Rol }) {
   return (
     <Badge tone={ROLE_TONE[value]} dot={false}>
@@ -156,12 +148,13 @@ function StateBadge({ active }: { active: boolean }) {
 }
 
 // ── UserAvatar ─────────────────────────────────────────────────────────────
-function UserAvatar({ nombre, rol }: { nombre: string; rol: Rol }) {
+function UserAvatar({ u, size = 40 }: { u: Usuario; size?: number }) {
   return (
-    <Avatar
-      initials={initialsFrom(nombre)}
-      shape="round"
-      tone={rol === 'Administrador' ? 'brand' : 'light'}
+    <UserPhoto
+      src={u.avatar}
+      name={u.nombre}
+      size={size}
+      tone={u.rol === 'Administrador' ? 'brand' : 'light'}
     />
   )
 }
@@ -287,12 +280,7 @@ function RowMenu({
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border md:hidden" />
             <div className="mb-2 flex items-center gap-3 px-1 md:hidden">
-              <Avatar
-                initials={initialsFrom(row.nombre)}
-                shape="round"
-                size={40}
-                tone={row.rol === 'Administrador' ? 'brand' : 'light'}
-              />
+              <UserAvatar u={row} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
                 <span className="truncate text-xs text-muted-foreground">{row.correo}</span>
@@ -362,8 +350,8 @@ const REQUIRED_NOTE = (
   </p>
 )
 
-// ── RolePicker ─────────────────────────────────────────────────────────────
-function RolePicker({
+// ── RoleSelect ─────────────────────────────────────────────────────────────
+function RoleSelect({
   value,
   roles,
   descriptions,
@@ -376,33 +364,31 @@ function RolePicker({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div
-        role="radiogroup"
-        aria-label="Rol"
-        className={cn('grid gap-2', roles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}
-      >
-        {roles.map((r) => (
-          <button
-            key={r}
-            type="button"
-            role="radio"
-            aria-checked={value === r}
-            onClick={() => onChange(r)}
-            className={cn(
-              'flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2.5 text-left max-md:min-h-12',
-              'transition-[border-color,background-color] duration-[120ms]',
-              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-              value === r
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-white hover:bg-background',
-            )}
-          >
-            <span className="text-sm font-semibold text-foreground">{r}</span>
-            <span className="text-2xs text-muted-foreground">{ROLE_SHORT[r]}</span>
-          </button>
-        ))}
-      </div>
+      <DropSelect
+        ariaLabel="Rol"
+        value={value}
+        onChange={(v) => onChange(v as Rol)}
+        options={roles.map((r) => ({ value: r, label: r }))}
+      />
       <span className="text-xs text-muted-foreground">{descriptions[value]}</span>
+    </div>
+  )
+}
+
+/** Photo, name and role of the user a modal is about. */
+function UserHeader({ u }: { u: Usuario }) {
+  return (
+    <div className="mb-5 flex items-center gap-4 rounded-xl border border-border bg-background px-4 py-3.5">
+      <UserAvatar u={u} size={64} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-base font-semibold text-foreground">{u.nombre}</span>
+          <RolePill value={u.rol} />
+        </div>
+        <span className="truncate text-xs text-muted-foreground">
+          {[u.position, u.correo].filter(Boolean).join(' · ') || u.id}
+        </span>
+      </div>
     </div>
   )
 }
@@ -517,13 +503,22 @@ function UsuarioForm({
         </>
       }
     >
+      {initial && <UserHeader u={initial} />}
       <FormGrid>
-        <InputGroup label="Nombre completo" required className="md:col-span-2">
+        <InputGroup label="Nombre completo" required>
           <Input
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
             {...filteredInput(filterPersonName, (v) => set('nombre', v))}
+          />
+        </InputGroup>
+        <InputGroup label="Cargo en la finca" required>
+          <Input
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente General"
+            value={d.position}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
 
@@ -534,7 +529,6 @@ function UsuarioForm({
         >
           <Input
             className={mobileField}
-            iconLeft={<Icon name="mail" size={15} />}
             type="email"
             placeholder="usuario@terracore.co"
             value={d.correo}
@@ -557,51 +551,44 @@ function UsuarioForm({
           {phoneMsg && <p className="text-xs font-medium text-destructive-900">{phoneMsg}</p>}
         </div>
 
-        <InputGroup label="Cargo en la finca" required>
-          <Input
-            className={mobileField}
-            placeholder="Ej. Veterinario, Gerente General"
-            value={d.position}
-            {...filteredInput(filterJobTitle, (v) => set('position', v))}
-          />
-        </InputGroup>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-foreground">
-            Documento de identidad
-            <span aria-hidden="true" className="ml-0.5 text-accent">
-              *
+        <FormGridWide>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-foreground">
+              Documento de identidad
+              <span aria-hidden="true" className="ml-0.5 text-accent">
+                *
+              </span>
             </span>
-          </span>
-          <DocumentField
-            type={d.documentoTipo ?? ''}
-            number={d.documento}
-            onType={(t) => set('documentoTipo', t)}
-            onNumber={(n) => set('documento', n)}
-            invalid={Boolean(docMsg)}
-            className={cn('h-10', mobileField)}
-          />
-          {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
-        </div>
+            <DocumentField
+              sideBySide
+              type={d.documentoTipo ?? ''}
+              number={d.documento}
+              onType={(t) => set('documentoTipo', t)}
+              onNumber={(n) => set('documento', n)}
+              invalid={Boolean(docMsg)}
+              className={cn('h-10', mobileField)}
+            />
+            {docMsg && <p className="text-xs font-medium text-destructive-900">{docMsg}</p>}
+          </div>
+        </FormGridWide>
 
-        <div className="md:col-span-2">
-          <Field label="Rol" required>
-            {isSelf ? (
-              <div className="flex flex-col gap-1.5">
-                <Input className={mobileField} value={d.rol} disabled readOnly />
-                <span className="text-xs text-muted-foreground">
-                  No puedes cambiar tu propio rol.
-                </span>
-              </div>
-            ) : (
-              <RolePicker
-                value={d.rol as Rol}
-                roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-                descriptions={ROLE_DESCRIPTIONS}
-                onChange={(r) => set('rol', r)}
-              />
-            )}
-          </Field>
-        </div>
+        <Field label="Rol" required>
+          {isSelf ? (
+            <div className="flex flex-col gap-1.5">
+              <Input className={mobileField} value={d.rol} disabled readOnly />
+              <span className="text-xs text-muted-foreground">
+                No puedes cambiar tu propio rol.
+              </span>
+            </div>
+          ) : (
+            <RoleSelect
+              value={d.rol as Rol}
+              roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+              descriptions={ROLE_DESCRIPTIONS}
+              onChange={(r) => set('rol', r)}
+            />
+          )}
+        </Field>
 
         <Field label="Estado" required>
           {isSelf ? (
@@ -632,7 +619,7 @@ function UsuarioForm({
           <Input
             className={mobileField}
             disabled
-            value={d.ingreso ? fmtDate(d.ingreso) : '—'}
+            value={d.ingreso ? fmtDate(d.ingreso) : '-'}
             readOnly
           />
         </InputGroup>
@@ -735,12 +722,20 @@ function InviteForm({
       }
     >
       <FormGrid>
-        <InputGroup label="Nombre completo" required className="md:col-span-2">
+        <InputGroup label="Nombre completo" required>
           <Input
             className={mobileField}
             placeholder="Ej. Carlos Mejía"
             value={d.nombre}
             {...filteredInput(filterPersonName, (v) => set('nombre', v))}
+          />
+        </InputGroup>
+        <InputGroup label="Cargo en la finca" required>
+          <Input
+            className={mobileField}
+            placeholder="Ej. Veterinario, Gerente"
+            value={d.position}
+            {...filteredInput(filterJobTitle, (v) => set('position', v))}
           />
         </InputGroup>
 
@@ -751,7 +746,6 @@ function InviteForm({
         >
           <Input
             className={mobileField}
-            iconLeft={<Icon name="mail" size={15} />}
             type="email"
             placeholder="usuario@terracore.co"
             value={d.correo}
@@ -776,34 +770,24 @@ function InviteForm({
 
         {/* No Estado: the backend always creates the invited user active, it can
             be deactivated later. */}
-        <InputGroup label="Cargo en la finca" required>
-          <Input
-            className={mobileField}
-            placeholder="Ej. Veterinario, Gerente"
-            value={d.position}
-            {...filteredInput(filterJobTitle, (v) => set('position', v))}
-          />
-        </InputGroup>
         <Field label="Fecha de ingreso">
           <DatePickerInput value={d.ingreso} onChange={(v) => set('ingreso', v)} max={TODAY} />
         </Field>
 
-        <div className="md:col-span-2">
-          <Field label="Rol" required>
-            <RolePicker
-              value={d.rol}
-              roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-              descriptions={INVITE_ROLE_DESCRIPTIONS}
-              onChange={(r) => set('rol', r)}
-            />
-          </Field>
-        </div>
+        <Field label="Rol" required>
+          <RoleSelect
+            value={d.rol}
+            roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+            descriptions={INVITE_ROLE_DESCRIPTIONS}
+            onChange={(r) => set('rol', r)}
+          />
+        </Field>
 
         <InputGroup label="ID" required>
           <Input className={cn(mobileField, 'font-mono')} value={autoId} disabled readOnly />
         </InputGroup>
         <InputGroup label="Último acceso">
-          <Input className={mobileField} disabled value="—" readOnly />
+          <Input className={mobileField} disabled value="-" readOnly />
         </InputGroup>
       </FormGrid>
       {submitError && (
@@ -834,7 +818,7 @@ function ChangeRoleForm({
   return (
     <ModalFrame
       icon={<Icon name="shield" size={20} />}
-      title={`Cambiar rol — ${row.nombre}`}
+      title={`Cambiar rol de ${row.nombre}`}
       subtitle={
         <>
           Rol actual: <strong>{row.rol}</strong>
@@ -857,17 +841,21 @@ function ChangeRoleForm({
         </>
       }
     >
-      <RolePicker
-        value={rol}
-        roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
-        descriptions={ROLE_DESCRIPTIONS}
-        onChange={setRol}
-      />
+      <UserHeader u={row} />
+      <Field label="Nuevo rol" required>
+        <RoleSelect
+          value={rol}
+          roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+          descriptions={ROLE_DESCRIPTIONS}
+          onChange={setRol}
+        />
+      </Field>
     </ModalFrame>
   )
 }
 
 // ── DatePickerInput ────────────────────────────────────────────────────────
+// Same calendar as the date filters of Animales: one look for every date picker.
 const MONTH_NAMES_ES = [
   'Enero',
   'Febrero',
@@ -888,10 +876,14 @@ function DatePickerInput({
   value,
   onChange,
   max,
+  min,
+  ariaLabel,
 }: {
   value: string
   onChange: (v: string) => void
   max?: string
+  min?: string
+  ariaLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -899,6 +891,7 @@ function DatePickerInput({
   const parsed = value ? new Date(value + 'T12:00:00') : null
   const today = new Date()
   const maxDate = max ? new Date(max + 'T12:00:00') : null
+  const minDate = min ? new Date(min + 'T12:00:00') : null
   const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
 
@@ -949,7 +942,9 @@ function DatePickerInput({
     parsed?.getDate() === day
   const isToday = (day: number) =>
     today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
+  const isDisabled = (day: number) =>
+    (!!maxDate && new Date(viewYear, viewMonth, day) > maxDate) ||
+    (!!minDate && new Date(viewYear, viewMonth, day + 1) <= minDate)
 
   const display = parsed
     ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
@@ -960,19 +955,20 @@ function DatePickerInput({
       <button
         type="button"
         ref={triggerRef}
+        aria-label={ariaLabel}
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between',
-          mobileField,
+          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
           'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
           open && 'border-primary ring-[3px] ring-ring',
+          mobileField,
         )}
       >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
+        <Icon name="calendar" size={16} className="text-muted-foreground shrink-0" />
+        <span className={display ? 'text-foreground' : 'text-placeholder'}>
           {display || 'DD/MM/AAAA'}
         </span>
-        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
       </button>
       {open &&
         rect &&
@@ -982,30 +978,22 @@ function DatePickerInput({
             style={{
               position: 'fixed',
               top: rect.bottom + 4,
-              left: rect.left,
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - 288)),
               width: 280,
-              zIndex: 9999,
+              zIndex: 10000,
             }}
             className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
                 <Icon name="chevron-left" size={16} />
-              </button>
+              </IconButton>
               <span className="text-sm font-semibold text-foreground select-none">
                 {MONTH_NAMES_ES[viewMonth]} {viewYear}
               </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              >
+              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
                 <Icon name="chevron-right" size={16} />
-              </button>
+              </IconButton>
             </div>
             <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
               {DAY_NAMES_ES.map((d) => (
@@ -1028,8 +1016,8 @@ function DatePickerInput({
                     disabled={isDisabled(day)}
                     onMouseDown={() => !isDisabled(day) && selectDay(day)}
                     className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
+                      'size-8 mx-auto rounded-pill text-sm font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
+                      isSelected(day) && 'bg-primary text-white',
                       !isSelected(day) &&
                         isToday(day) &&
                         'border border-primary text-primary font-semibold',
@@ -1057,10 +1045,14 @@ function DropSelect({
   value,
   onChange,
   options,
+  ariaLabel,
+  className,
 }: {
   value: string
   onChange: (v: string) => void
-  options: Array<{ value: string; label: string }>
+  options: Array<{ value: string; label: string; hint?: string }>
+  ariaLabel?: string
+  className?: string
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -1081,11 +1073,14 @@ function DropSelect({
   }, [open])
 
   return (
-    <div className="relative">
+    <div className={cn('relative', className)}>
       <button
         type="button"
         ref={triggerRef}
         data-ds-trigger=""
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => {
           setRect(triggerRef.current?.getBoundingClientRect() ?? null)
           setOpen((v) => !v)
@@ -1097,20 +1092,32 @@ function DropSelect({
           open && 'border-primary ring-[3px] ring-ring',
         )}
       >
-        <span className="text-foreground">{selected?.label ?? '—'}</span>
-        <Icon name="chevron-down" size={14} className="text-muted-foreground shrink-0" />
+        <span className="truncate text-foreground">{selected?.label ?? '-'}</span>
+        <Icon
+          name="chevron-down"
+          size={14}
+          className={cn(
+            'text-muted-foreground shrink-0 transition-transform duration-[120ms]',
+            open && 'rotate-180',
+          )}
+        />
       </button>
       {open &&
         rect &&
         createPortal(
           <div
             data-ds-drop=""
+            role="listbox"
+            aria-label={ariaLabel}
             style={{
               position: 'fixed',
               top: rect.bottom + 4,
-              left: Math.min(rect.left, window.innerWidth - rect.width - 8),
-              width: rect.width,
-              zIndex: 9999,
+              left: Math.max(
+                8,
+                Math.min(rect.left, window.innerWidth - Math.max(rect.width, 200) - 8),
+              ),
+              width: Math.max(rect.width, 200),
+              zIndex: 10000,
             }}
             className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up p-1"
           >
@@ -1118,18 +1125,30 @@ function DropSelect({
               <button
                 key={o.value}
                 type="button"
+                role="option"
+                aria-selected={o.value === value}
                 onMouseDown={() => {
                   onChange(o.value)
                   setOpen(false)
                 }}
                 className={cn(
-                  'w-full text-left px-3 py-2 text-md rounded-lg transition-colors duration-[80ms] cursor-pointer',
+                  'flex w-full flex-col items-start gap-0.5 text-left px-3 py-2 text-md rounded-lg transition-colors duration-[80ms] cursor-pointer',
                   o.value === value
                     ? 'bg-primary text-primary-foreground font-semibold'
                     : 'text-foreground hover:bg-muted',
                 )}
               >
-                {o.label}
+                <span>{o.label}</span>
+                {o.hint && (
+                  <span
+                    className={cn(
+                      'text-2xs font-normal',
+                      o.value === value ? 'text-white/80' : 'text-muted-foreground',
+                    )}
+                  >
+                    {o.hint}
+                  </span>
+                )}
               </button>
             ))}
           </div>,
@@ -1140,9 +1159,7 @@ function DropSelect({
 }
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
-const inputPopCls =
-  'w-full h-8 px-2.5 text-xs border border-border rounded-md bg-white focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-
+// Same behaviour as the column filters of Animales: changes apply on "Listo".
 function FilterPopover({
   colLabel,
   kind,
@@ -1150,6 +1167,7 @@ function FilterPopover({
   value,
   onChange,
   onClose,
+  rect,
 }: {
   colLabel: string
   kind: FilterKind
@@ -1157,177 +1175,346 @@ function FilterPopover({
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   onClose: () => void
+  rect: DOMRect | null
 }) {
-  const foot = (onClear: () => void) => (
-    <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={onClear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={onClose}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Listo
-      </button>
-    </div>
-  )
-  const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5'
-  const ttl =
-    'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
+  const emptyVal = (): ColFilterVal =>
+    kind === 'multi' ? [] : kind === 'daterange' ? { from: '', to: '' } : ''
+  const [pending, setPending] = useState<ColFilterVal>(() => value ?? emptyVal())
 
-  if (kind === 'text')
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Contiene</p>
-        <input
+  const commit = () => {
+    onChange(pending)
+    onClose()
+  }
+  const clear = () => {
+    const e = emptyVal()
+    setPending(e)
+    onChange(e)
+    onClose()
+  }
+
+  const titleCls = 'tc-eyebrow px-1.5 pt-1 pb-0.5'
+  let content: React.ReactNode
+  if (kind === 'text' || kind === 'digits') {
+    content = (
+      <>
+        <p className={titleCls}>{kind === 'digits' ? `${colLabel} contiene` : 'Contiene'}</p>
+        <Input
+          className="h-8 py-1 text-sm"
           autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputPopCls}
+          aria-label={`Filtrar ${colLabel}`}
+          inputMode={kind === 'digits' ? 'numeric' : undefined}
+          placeholder={kind === 'digits' ? 'Solo números' : 'Filtrar…'}
+          value={(pending as string) || ''}
+          onChange={(e) =>
+            setPending(kind === 'digits' ? e.target.value.replace(/\D/g, '') : e.target.value)
+          }
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
-        {foot(() => onChange(''))}
-      </div>
+      </>
     )
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <input
-            type="date"
-            value={v.from}
-            onChange={(e) => onChange({ ...v, from: e.target.value })}
-            className={inputPopCls}
-          />
-          <input
-            type="date"
-            value={v.to}
-            onChange={(e) => onChange({ ...v, to: e.target.value })}
-            className={inputPopCls}
-          />
+  } else if (kind === 'daterange') {
+    const v = (pending as DateRangeFilter) || { from: '', to: '' }
+    content = (
+      <>
+        <p className={titleCls}>Rango de fechas</p>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Desde</span>
+            <DatePickerInput
+              ariaLabel={`${colLabel} desde`}
+              value={v.from}
+              max={v.to || TODAY}
+              onChange={(val) => setPending({ ...v, from: val })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
+            <DatePickerInput
+              ariaLabel={`${colLabel} hasta`}
+              value={v.to}
+              min={v.from || undefined}
+              max={TODAY}
+              onChange={(val) => setPending({ ...v, to: val })}
+            />
+          </div>
         </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
+      </>
+    )
+  } else {
+    const sel = Array.isArray(pending) ? pending : []
+    const toggle = (opt: string) =>
+      setPending(sel.includes(opt) ? sel.filter((x) => x !== opt) : [...sel, opt])
+    content = (
+      <>
+        <p className={titleCls}>{colLabel}</p>
+        <div className="max-h-52 overflow-y-auto flex flex-col">
+          {options.length === 0 && (
+            <span className="px-2 py-1.5 text-xs text-muted-foreground">Sin opciones</span>
+          )}
+          {options.map((opt) => (
+            <Checkbox
+              key={opt}
+              checked={sel.includes(opt)}
+              onCheckedChange={() => toggle(opt)}
+              label={opt}
+              className="px-2 py-1.5 rounded-md hover:bg-muted"
+            />
+          ))}
+        </div>
+      </>
     )
   }
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={baseBox}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="px-2 py-1.5 rounded-md hover:bg-muted"
-          />
-        ))}
+
+  const box = (
+    <div className="min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
+      {content}
+      <div className="flex justify-between border-t border-border pt-2 mt-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          iconLeft={<Icon name="eraser" size={14} />}
+          onClick={clear}
+        >
+          Limpiar
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          iconLeft={<Icon name="check" size={14} />}
+          onClick={commit}
+        >
+          Listo
+        </Button>
       </div>
-      {foot(() => onChange([]))}
+    </div>
+  )
+
+  if (!rect) return <div className="absolute top-full left-0 z-40 mt-1.5">{box}</div>
+  return createPortal(
+    <div
+      style={{
+        position: 'fixed',
+        top: rect.bottom + 4,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - 248)),
+        zIndex: 9999,
+      }}
+    >
+      {box}
+    </div>,
+    document.body,
+  )
+}
+
+// ── FilterButton ───────────────────────────────────────────────────────────
+// The cards have no column headers, so every column filter of the old table is a button.
+function hasValue(kind: FilterKind, v: ColFilterVal): boolean {
+  if (v == null) return false
+  if (kind === 'multi') return Array.isArray(v) && v.length > 0
+  if (kind === 'daterange') return !!((v as DateRangeFilter).from || (v as DateRangeFilter).to)
+  return String(v) !== ''
+}
+
+function FilterButton({
+  col,
+  label,
+  kind,
+  options,
+  value,
+  onChange,
+  openFilter,
+  setOpenFilter,
+}: {
+  col: string
+  label: string
+  kind: FilterKind
+  options?: string[]
+  value: ColFilterVal
+  onChange: (col: string, v: ColFilterVal) => void
+  openFilter: string | null
+  setOpenFilter: (k: string | null) => void
+}) {
+  const open = openFilter === col
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  const active = hasValue(kind, value)
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        ref={btnRef}
+        aria-label={`Filtrar ${label}`}
+        aria-expanded={open}
+        onClick={() => {
+          if (!open) setRect(btnRef.current?.getBoundingClientRect() ?? null)
+          setOpenFilter(open ? null : col)
+        }}
+        className={cn(
+          'inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-xs font-semibold whitespace-nowrap cursor-pointer',
+          'transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+          active
+            ? 'border-accent-200 bg-accent-100 text-accent-700'
+            : 'border-border bg-white text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        <Icon name="filter" size={13} strokeWidth={1.8} />
+        {label}
+      </button>
+      {open && (
+        <FilterPopover
+          colLabel={label}
+          kind={kind}
+          options={options}
+          value={value}
+          rect={rect}
+          onChange={(v) => onChange(col, v)}
+          onClose={() => setOpenFilter(null)}
+        />
+      )}
     </div>
   )
 }
 
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  className?: string
-}
+const SORT_OPTIONS = [
+  { value: '', label: 'Sin orden' },
+  { value: 'nombre', label: 'Nombre' },
+  { value: 'id', label: 'ID' },
+  { value: 'position', label: 'Cargo' },
+  { value: 'correo', label: 'Correo' },
+  { value: 'telefono', label: 'Teléfono' },
+  { value: 'rol', label: 'Rol' },
+  { value: 'activo', label: 'Estado' },
+  { value: 'ingreso', label: 'Fecha de ingreso' },
+  { value: 'ultimoAcceso', label: 'Último acceso' },
+]
 
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
+// ── AccessForm ─────────────────────────────────────────────────────────────
+// Facility access and role of one user, without leaving Usuarios.
+function AccessForm({
+  row,
+  noColaborador,
+  onCancel,
+  onSaveRole,
+  onDone,
+}: {
+  row: Usuario
+  noColaborador: boolean
+  onCancel: () => void
+  onSaveRole: (u: Usuario) => Promise<void>
+  onDone: (msg: string, kind?: 'ok' | 'error') => void
+}) {
+  const { facilities } = useFacilities()
+  const { permissions, loading, error, grant, revoke } = useFacilityPermissions()
+  const [rol, setRol] = useState<Rol>(row.rol)
+  const [selected, setSelected] = useState<Set<string> | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const own = useMemo(() => permissions.filter((p) => p.user === row._uuid), [permissions, row])
+  useEffect(() => {
+    if (!loading && selected === null) setSelected(new Set(own.map((p) => p.facility)))
+  }, [loading, own, selected])
+
+  const isAdminRole = rol === 'Administrador'
+  const initialIds = new Set(own.map((p) => p.facility))
+  const chosen = selected ?? initialIds
+  const toGrant = isAdminRole ? [] : [...chosen].filter((id) => !initialIds.has(id))
+  const toRevoke = isAdminRole ? [] : own.filter((p) => !chosen.has(p.facility))
+  const roleChanged = rol !== row.rol
+  const dirty = roleChanged || toGrant.length > 0 || toRevoke.length > 0
+
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev ?? initialIds)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      if (roleChanged) await onSaveRole({ ...row, rol })
+      for (const id of toGrant) await grant(row._uuid, id)
+      for (const p of toRevoke) await revoke(p.id)
+      onDone(`Accesos de ${row.nombre} actualizados`)
+    } catch (e) {
+      onDone(e instanceof Error ? e.message : String(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <th
-      className={cn(
-        'bg-background border-b border-border text-left',
-        colMinWidth(label, { kind: filterKind }),
-        className,
-      )}
-    >
-      <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-        {filterKind && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn(
-              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-              hasFilter
-                ? 'text-accent bg-accent-100'
-                : 'text-muted-foreground hover:bg-border hover:text-foreground',
-            )}
+    <ModalFrame
+      icon={<Icon name="map-pin" size={20} />}
+      title={`Accesos de ${row.nombre}`}
+      subtitle="Elige su rol y a qué sedes entra."
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            iconLeft={<Icon name="save" size={15} />}
+            disabled={!dirty || busy || loading}
+            loading={busy}
+            onClick={save}
           >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </button>
-        )}
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
+            Guardar cambios
+          </Button>
+        </>
+      }
+    >
+      <UserHeader u={row} />
+      <div className="flex flex-col gap-5">
+        <Field label="Rol" required>
+          <RoleSelect
+            value={rol}
+            roles={ROLES.filter((r) => !noColaborador || r !== 'Colaborador')}
+            descriptions={ROLE_DESCRIPTIONS}
+            onChange={setRol}
           />
-        )}
+        </Field>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold text-foreground">Sedes</span>
+          {isAdminRole ? (
+            <Notice tone="info" icon={<Icon name="info" size={14} className="shrink-0" />}>
+              Un administrador entra a todas las sedes, también a las nuevas.
+            </Notice>
+          ) : loading ? (
+            <p className="m-0 text-sm text-muted-foreground">Cargando accesos…</p>
+          ) : error ? (
+            <Notice tone="error" icon={<Icon name="circle-alert" size={14} className="shrink-0" />}>
+              {error}
+            </Notice>
+          ) : facilities.length === 0 ? (
+            <p className="m-0 text-sm text-muted-foreground">
+              Aún no hay sedes. Créalas en el módulo Sedes.
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col divide-y divide-muted rounded-xl border border-border p-0">
+              {facilities.map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-sm font-semibold text-foreground">{f.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {FACILITY_TYPE_LABEL[f.type]}
+                      {f.is_active ? '' : ' · Inactiva'}
+                    </span>
+                  </span>
+                  <Switch
+                    checked={chosen.has(f.id)}
+                    onCheckedChange={(on) => toggle(f.id, on)}
+                    label={<span className="sr-only">Acceso a {f.name}</span>}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </th>
+    </ModalFrame>
   )
 }
 
@@ -1418,12 +1605,7 @@ export function InvitationSent({
             </Notice>
             {retryError && <p className="m-0 text-sm text-destructive-900">{retryError}</p>}
             {onRetry && (
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="mail" size={15} />}
-                disabled={retrying}
-                onClick={retry}
-              >
+              <Button variant="secondary" disabled={retrying} onClick={retry}>
                 {retrying ? 'Enviando…' : 'Reintentar envío'}
               </Button>
             )}
@@ -1436,7 +1618,6 @@ export function InvitationSent({
 
 // ── UsuariosContent ────────────────────────────────────────────────────────
 function UsuariosContent() {
-  const navigate = useNavigate()
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const planStatus = useTenantStatus()
@@ -1515,13 +1696,18 @@ function UsuariosContent() {
     if (estadoFilter !== 'all') rows = rows.filter((r) => r.activo === (estadoFilter === 'activo'))
     Object.entries(colFilters).forEach(([col, val]) => {
       if (!val || (Array.isArray(val) && !val.length)) return
-      if (col === 'id' || col === 'nombre' || col === 'correo' || col === 'position') {
+      if (col === 'id' || col === 'nombre' || col === 'correo') {
         const v = String(val).toLowerCase()
         rows = rows.filter((r) =>
           String(r[col as keyof Usuario] ?? '')
             .toLowerCase()
             .includes(v),
         )
+      } else if (col === 'telefono') {
+        const v = String(val).replace(/\D/g, '')
+        if (v) rows = rows.filter((r) => r.telefono.replace(/\D/g, '').includes(v))
+      } else if (col === 'position') {
+        if (Array.isArray(val)) rows = rows.filter((r) => val.includes(r.position || SIN_CARGO))
       } else if (col === 'rol') {
         if (Array.isArray(val)) rows = rows.filter((r) => val.includes(r.rol))
       } else if (col === 'activo') {
@@ -1569,6 +1755,14 @@ function UsuariosContent() {
 
   const setColFilter = (col: string, val: ColFilterVal) =>
     setColFilters((f) => ({ ...f, [col]: val }))
+
+  // The Cargo filter lists the job titles the team actually has, like Ubicación in Animales.
+  const positions = useMemo(() => {
+    const set = new Set(data.map((r) => r.position || SIN_CARGO))
+    return [...set].sort((a, b) =>
+      a === SIN_CARGO ? 1 : b === SIN_CARGO ? -1 : a.localeCompare(b, 'es'),
+    )
+  }, [data])
 
   const kpis = useMemo(
     () => ({
@@ -1625,7 +1819,7 @@ function UsuariosContent() {
       return guard(() => setModal({ kind: 'edit', row }))
     }
     if (kind === 'rol') return guard(() => setModal({ kind: 'rol', row }))
-    if (kind === 'access') return navigate('/sedes/permisos')
+    if (kind === 'access') return guard(() => setModal({ kind: 'access', row }))
     if (kind === 'delete') return guard(() => setModal({ kind: 'delete', row }))
     if (kind === 'toggle') {
       if (row.activo) {
@@ -1648,14 +1842,7 @@ function UsuariosContent() {
     }
   }
 
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter,
-  }
+  const filterProps = { onChange: setColFilter, openFilter, setOpenFilter }
 
   const roleCards = ROLES.filter((r) => !noColaborador || r !== 'Colaborador')
   const roleCount: Record<Rol, number> = {
@@ -1768,9 +1955,9 @@ function UsuariosContent() {
         ))}
       </div>
 
-      {/* ── Chips + search + list ─────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 md:gap-0 md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:border-b md:border-border md:px-4 md:py-3.5">
+      {/* ── Chips, search, filters and sort ───────────────────────────────── */}
+      <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5">
             {filterChips.map((chip) => (
               <Chip
@@ -1791,276 +1978,230 @@ function UsuariosContent() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
+          <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
+            <FilterButton
+              col="id"
+              label="ID"
+              kind="text"
+              value={colFilters['id'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="nombre"
+              label="Nombre"
+              kind="text"
+              value={colFilters['nombre'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="position"
+              label="Cargo"
+              kind="multi"
+              options={positions}
+              value={colFilters['position'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="correo"
+              label="Correo"
+              kind="text"
+              value={colFilters['correo'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="telefono"
+              label="Teléfono"
+              kind="digits"
+              value={colFilters['telefono'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="rol"
+              label="Rol"
+              kind="multi"
+              options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
+              value={colFilters['rol'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="activo"
+              label="Estado"
+              kind="multi"
+              options={['Activo', 'Inactivo']}
+              value={colFilters['activo'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="ingreso"
+              label="Fecha de ingreso"
+              kind="daterange"
+              value={colFilters['ingreso'] ?? null}
+              {...filterProps}
+            />
+            <FilterButton
+              col="ultimoAcceso"
+              label="Último acceso"
+              kind="daterange"
+              value={colFilters['ultimoAcceso'] ?? null}
+              {...filterProps}
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Ordenar</span>
+            <DropSelect
+              ariaLabel="Ordenar por"
+              className="w-[170px] [&>button]:h-8 [&>button]:text-sm"
+              value={sortKey ?? ''}
+              onChange={(v) => {
+                setSortKey(v || null)
+                setSortDir('asc')
+              }}
+              options={SORT_OPTIONS}
+            />
+            <IconButton
+              variant="ghost"
+              disabled={!sortKey}
+              aria-label={sortDir === 'asc' ? 'Orden ascendente' : 'Orden descendente'}
+              title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
+              onClick={() => sortKey && onSort(sortKey)}
+            >
+              <Icon
+                name={sortDir === 'asc' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow'}
+                size={16}
+              />
+            </IconButton>
+          </div>
+        </div>
+      </div>
 
-        {/* Mobile card list */}
-        <div className="space-y-3 md:hidden">
-          {filtered.length === 0 && (
-            <div className="rounded-xl border border-border bg-white">
-              <EmptyState icon={<Icon name="search" size={22} />}>
-                <p className="m-0 text-base font-semibold">Sin resultados</p>
-                <p className="m-0 text-center">
-                  No hay usuarios que coincidan con los filtros actuales.
-                </p>
-                {hasFilter && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    iconLeft={<Icon name="x" size={14} />}
-                    onClick={clearAll}
-                  >
-                    Limpiar filtros
-                  </Button>
-                )}
-              </EmptyState>
-            </div>
-          )}
+      {/* ── User cards ────────────────────────────────────────────────────── */}
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-border bg-white">
+          <EmptyState icon={<Icon name="search" size={22} />} className="py-12">
+            <p className="m-0 text-base font-semibold">Sin resultados</p>
+            <p className="m-0 text-center">
+              No hay usuarios que coincidan con los filtros actuales.
+            </p>
+            {hasFilter && (
+              <Button
+                variant="secondary"
+                size="sm"
+                iconLeft={<Icon name="x" size={14} />}
+                onClick={clearAll}
+              >
+                Limpiar filtros
+              </Button>
+            )}
+          </EmptyState>
+        </div>
+      ) : (
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((r) => {
             const ua = formatLastAccess(r.ultimoAcceso, now)
             return (
-              <div
+              <li
                 key={r._uuid}
                 className={cn(
-                  'rounded-xl border border-border bg-white p-4',
+                  'flex flex-col rounded-xl border border-border bg-white p-4 transition-shadow duration-[120ms] hover:shadow-md',
                   !r.activo && 'opacity-60',
                 )}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <UserAvatar nombre={r.nombre} rol={r.rol} />
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="m-0 text-base font-semibold text-foreground">
-                          {r.nombre}
+                <div className="flex items-start gap-3.5">
+                  <UserAvatar u={r} size={64} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-col">
+                        <p className="m-0 flex items-center gap-1.5 text-base leading-tight font-semibold text-foreground">
+                          <span className="truncate">{r.nombre}</span>
                           <DirtyIndicator isDirty={r.pending} />
-                        </p>
-                        <RolePill value={r.rol} />
-                      </div>
-                      <p className="m-0 text-xs text-muted-foreground">
-                        <span className="font-mono">{r.id}</span>
-                        {r.position ? ` · ${r.position}` : ''} · {r.activo ? 'Activo' : 'Inactivo'}
-                      </p>
-                    </div>
-                  </div>
-                  {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
-                </div>
-                <div className="mt-3 text-xs">
-                  <span className="font-medium text-foreground">{r.correo}</span>
-                  {r.telefono && <span className="ml-2 text-muted-foreground">{r.telefono}</span>}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  Último acceso:{' '}
-                  {ua ? (
-                    <>
-                      {ua.abs} <span className="opacity-60">({ua.rel})</span>
-                    </>
-                  ) : (
-                    noAccessText(r.ultimoAccesoVisible !== false)
-                  )}
-                </div>
-              </div>
-            )
-          })}
-          <div className="flex items-center justify-between px-1 py-2 text-xs text-muted-foreground">
-            <span>
-              {filtered.length === data.length
-                ? `${data.length} usuarios en total`
-                : `Mostrando ${filtered.length} de ${data.length}`}
-            </span>
-            {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconLeft={<Icon name="x" size={13} />}
-                onClick={clearAll}
-              >
-                Limpiar
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Desktop table */}
-        <div className="hidden md:block">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
-                  <ThSortable
-                    col="id"
-                    label="ID"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['id'] ?? null}
-                  />
-                  <ThSortable
-                    col="nombre"
-                    label="Nombre completo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['nombre'] ?? null}
-                  />
-                  <ThSortable
-                    col="position"
-                    label="Cargo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['position'] ?? null}
-                  />
-                  <ThSortable
-                    col="correo"
-                    label="Correo"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['correo'] ?? null}
-                  />
-                  <ThSortable col="telefono" label="Teléfono" {...thProps} filterValue={null} />
-                  <ThSortable
-                    col="rol"
-                    label="Rol"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
-                    filterValue={colFilters['rol'] ?? null}
-                  />
-                  <ThSortable
-                    col="activo"
-                    label="Estado"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={['Activo', 'Inactivo']}
-                    filterValue={colFilters['activo'] ?? null}
-                  />
-                  <ThSortable
-                    col="ingreso"
-                    label="Fecha de ingreso"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['ingreso'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <ThSortable
-                    col="ultimoAcceso"
-                    label="Último acceso"
-                    {...thProps}
-                    filterKind="daterange"
-                    filterValue={colFilters['ultimoAcceso'] ?? null}
-                    className="hidden lg:table-cell"
-                  />
-                  <th
-                    className={cn(
-                      'border-b border-border bg-background px-5 py-2.5 text-right text-2xs font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase',
-                      colMinWidth('Acciones'),
-                    )}
-                  >
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={10}>
-                      <EmptyState icon={<Icon name="search" size={22} />} className="py-12">
-                        <p className="m-0 text-base font-semibold">Sin resultados</p>
-                        <p className="m-0">
-                          No hay usuarios que coincidan con los filtros actuales.
-                        </p>
-                        {hasFilter && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            iconLeft={<Icon name="x" size={14} />}
-                            onClick={clearAll}
-                          >
-                            Limpiar filtros
-                          </Button>
-                        )}
-                      </EmptyState>
-                    </td>
-                  </tr>
-                )}
-                {filtered.map((r) => {
-                  const ua = formatLastAccess(r.ultimoAcceso, now)
-                  return (
-                    <tr
-                      key={r._uuid}
-                      className={cn(
-                        'border-b border-muted transition-colors duration-[120ms] last:border-0 hover:bg-background',
-                        !r.activo && 'opacity-60',
-                      )}
-                    >
-                      <td className="px-5 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                        {r.id}
-                      </td>
-                      <td className="px-5 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar nombre={r.nombre} rol={r.rol} />
-                          <span className="text-sm font-semibold text-foreground">
-                            {r.nombre}
-                            <DirtyIndicator isDirty={r.pending} />
-                          </span>
                           {r._uuid === currentUuid && (
-                            <span className="rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
+                            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
                               Tú
                             </span>
                           )}
+                        </p>
+                        <p
+                          className={cn(
+                            'm-0 mt-0.5 flex items-center gap-1.5 truncate text-sm font-semibold',
+                            r.position ? 'text-primary' : 'text-muted-foreground italic',
+                          )}
+                        >
+                          <Icon name="briefcase" size={14} className="shrink-0" />
+                          <span className="truncate">{r.position || SIN_CARGO}</span>
+                        </p>
+                      </div>
+                      {isAdmin && (
+                        <div className="-mt-1 -mr-1.5 shrink-0">
+                          <RowMenu row={r} onAction={handleRowAction} />
                         </div>
-                      </td>
-                      <td className="px-5 py-3 text-sm whitespace-nowrap text-muted-foreground">
-                        {r.position || '—'}
-                      </td>
-                      <td className="px-5 py-3 text-sm text-foreground">{r.correo}</td>
-                      <td className="px-5 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                        {r.telefono || '—'}
-                      </td>
-                      <td className="px-5 py-3">
-                        <RolePill value={r.rol} />
-                      </td>
-                      <td className="px-5 py-3">
-                        <StateBadge active={r.activo} />
-                      </td>
-                      <td className="hidden px-5 py-3 text-sm text-muted-foreground tabular-nums lg:table-cell">
-                        {fmtDate(r.ingreso)}
-                      </td>
-                      <td className="hidden px-5 py-3 lg:table-cell">
-                        {ua ? (
-                          <>
-                            <p className="m-0 text-xs text-foreground tabular-nums">{ua.abs}</p>
-                            <p className="m-0 text-xs text-muted-foreground">{ua.rel}</p>
-                          </>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {noAccessText(r.ultimoAccesoVisible !== false)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        {isAdmin && <RowMenu row={r} onAction={handleRowAction} />}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-border px-5 py-3 text-sm text-muted-foreground">
-            <span>
-              {filtered.length === data.length
-                ? `${data.length} usuarios en total`
-                : `Mostrando ${filtered.length} de ${data.length} usuarios`}
-            </span>
-            {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconLeft={<Icon name="x" size={13} />}
-                onClick={clearAll}
-              >
-                Limpiar todos los filtros
-              </Button>
-            )}
-          </div>
-        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <RolePill value={r.rol} />
+                      <StateBadge active={r.activo} />
+                    </div>
+                  </div>
+                </div>
+                <dl className="m-0 mt-4 grid gap-2 border-t border-muted pt-3 text-xs">
+                  {r.correo && (
+                    <div className="flex items-center gap-2 text-foreground">
+                      <dt className="sr-only">Correo</dt>
+                      <Icon name="mail" size={14} className="shrink-0 text-muted-foreground" />
+                      <dd className="m-0 truncate">{r.correo}</dd>
+                    </div>
+                  )}
+                  {r.telefono && (
+                    <div className="flex items-center gap-2 text-foreground">
+                      <dt className="sr-only">Teléfono</dt>
+                      <Icon name="phone" size={14} className="shrink-0 text-muted-foreground" />
+                      <dd className="m-0 tabular-nums">{r.telefono}</dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <dt>ID</dt>
+                    <dd className="m-0 font-mono">{r.id}</dd>
+                  </div>
+                  {r.ingreso && (
+                    <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                      <dt>Ingreso</dt>
+                      <dd className="m-0 tabular-nums">{fmtDate(r.ingreso)}</dd>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                    <dt>Último acceso</dt>
+                    <dd className="m-0 text-right tabular-nums">
+                      {ua ? (
+                        <>
+                          {ua.abs} <span className="opacity-70">({ua.rel})</span>
+                        </>
+                      ) : (
+                        noAccessText(r.ultimoAccesoVisible !== false)
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="flex items-center justify-between px-1 text-sm text-muted-foreground">
+        <span>
+          {filtered.length === data.length
+            ? `${data.length} usuarios en total`
+            : `Mostrando ${filtered.length} de ${data.length} usuarios`}
+        </span>
+        {hasFilter && (
+          <Button
+            variant="ghost"
+            size="sm"
+            iconLeft={<Icon name="x" size={13} />}
+            onClick={clearAll}
+          >
+            Limpiar todos los filtros
+          </Button>
+        )}
       </div>
 
       {/* Modals */}
@@ -2136,6 +2277,18 @@ function UsuariosContent() {
           }}
         />
       )}
+      {modal?.kind === 'access' && (
+        <AccessForm
+          row={modal.row}
+          noColaborador={noColaborador}
+          onCancel={() => setModal(null)}
+          onSaveRole={update}
+          onDone={(msg, kind) => {
+            if (kind !== 'error') setModal(null)
+            showToast(msg, kind)
+          }}
+        />
+      )}
       {modal?.kind === 'invited' && (
         <InvitationSent
           email={modal.email}
@@ -2184,6 +2337,7 @@ function UsuariosContent() {
           }
         >
           <div className="space-y-3.5">
+            <UserHeader u={modal.row} />
             <p className="m-0 text-md leading-normal text-foreground">
               ¿Seguro que quieres desactivar a <strong>{modal.row.nombre}</strong>?
             </p>
@@ -2246,6 +2400,7 @@ function UsuariosContent() {
             </>
           }
         >
+          <UserHeader u={modal.row} />
           <p className="m-0 text-md leading-normal text-foreground">
             ¿Seguro que quieres eliminar a <strong>{modal.row.nombre}</strong> ({modal.row.correo})
             del sistema? Perderá acceso inmediatamente.

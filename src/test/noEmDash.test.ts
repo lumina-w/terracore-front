@@ -9,17 +9,10 @@ const SOURCES = import.meta.glob(['/src/**/*.{ts,tsx,css}', '!/src/test/**'], {
   eager: true,
 }) as Record<string, string>
 
-// Being rewritten in another session at the time of this rule; drop each entry
-// once that work lands without the dash.
-const PENDING = new Set([
-  '/src/components/shared/ProfileModal.tsx',
-  '/src/features/usuarios/usuarios-page.tsx',
-])
-
 describe('no em-dash', () => {
   it('is in no source file', () => {
     const offenders = Object.entries(SOURCES)
-      .filter(([file, src]) => !PENDING.has(file) && src.includes('—'))
+      .filter(([, src]) => src.includes('\u2014'))
       .map(([file]) => file)
     expect(offenders).toEqual([])
   })

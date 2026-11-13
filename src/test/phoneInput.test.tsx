@@ -53,9 +53,9 @@ describe('PhoneInput', () => {
   it('keeps the chosen country while the number is still empty', async () => {
     render(<Harness />)
     await userEvent.click(screen.getByRole('button', { name: /Código de país/ }))
-    await userEvent.type(screen.getByLabelText('Buscar país o código'), '+34')
-    await userEvent.click(screen.getByRole('option', { name: /España/ }))
-    expect(screen.getByRole('button', { name: /España \+34/ })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Buscar país o código'), '+51')
+    await userEvent.click(screen.getByRole('option', { name: /Perú/ }))
+    expect(screen.getByRole('button', { name: /Perú \+51/ })).toBeInTheDocument()
   })
 
   it('limits the digits to what the country takes and drops letters', async () => {
@@ -79,8 +79,8 @@ describe('PhoneInput', () => {
     render(<Harness onValue={(v) => (last = v)} />)
     const input = screen.getByRole('textbox')
     await userEvent.click(input)
-    await userEvent.paste('+34 612345678')
-    expect(last).toBe('+34 612345678')
+    await userEvent.paste('+51 912345678')
+    expect(last).toBe('+51 912345678')
   })
 })
 

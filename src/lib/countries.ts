@@ -1,7 +1,8 @@
 /**
  * Countries offered by the phone selector: ISO code, Spanish name, dial code and the
- * length of the national number (digits after the dial code). Colombia comes first,
- * then the rest of LATAM, North America, Spain and the rest of the world.
+ * length of the national number (digits after the dial code). Only Latin America is
+ * offered, Colombia first. A phone saved earlier with another dial code is kept as is
+ * (see `splitPhone`) until the user edits it.
  *
  * The lengths are a sanity check, not a numbering plan: a mobile and a landline
  * differ, so each range is the widest the country realistically uses. The backend
@@ -46,31 +47,6 @@ export const COUNTRIES: readonly Country[] = [
   c('DO', 'República Dominicana', '1', 10),
   c('UY', 'Uruguay', '598', 8, 9),
   c('VE', 'Venezuela', '58', 10),
-  // North America and Spain
-  c('US', 'Estados Unidos', '1', 10),
-  c('CA', 'Canadá', '1', 10),
-  c('PR', 'Puerto Rico', '1', 10),
-  c('ES', 'España', '34', 9),
-  // Rest of the world
-  c('DE', 'Alemania', '49', 10, 11),
-  c('AU', 'Australia', '61', 9),
-  c('BE', 'Bélgica', '32', 8, 9),
-  c('CN', 'China', '86', 11),
-  c('KR', 'Corea del Sur', '82', 9, 10),
-  c('AE', 'Emiratos Árabes Unidos', '971', 9),
-  c('FR', 'Francia', '33', 9),
-  c('IN', 'India', '91', 10),
-  c('IL', 'Israel', '972', 9),
-  c('IT', 'Italia', '39', 9, 10),
-  c('JP', 'Japón', '81', 10),
-  c('NZ', 'Nueva Zelanda', '64', 8, 10),
-  c('NL', 'Países Bajos', '31', 9),
-  c('PT', 'Portugal', '351', 9),
-  c('GB', 'Reino Unido', '44', 10),
-  c('RU', 'Rusia', '7', 10),
-  c('ZA', 'Sudáfrica', '27', 9),
-  c('CH', 'Suiza', '41', 9),
-  c('TR', 'Turquía', '90', 10),
 ]
 
 export function findCountry(iso: string): Country {

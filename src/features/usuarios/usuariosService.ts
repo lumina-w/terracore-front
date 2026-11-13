@@ -1,7 +1,8 @@
 import type { BackendUser, Usuario, UpdateMePayload } from './types'
+import { toDocumentType } from '@/lib/document'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
-import { wasQueued } from '@/lib/pendingActions'
+import { cacheMerge, wasQueued } from '@/lib/pendingActions'
 import { normalizeEmail } from '@/lib/email'
 
 const BASE = '/api/v1/auth/users'
@@ -36,7 +37,7 @@ export function fromBackend(b: BackendUser): Usuario {
     correo: b.email ?? '',
     telefono: b.phone ?? '',
     position: normalizePosition(b.position),
-    documentoTipo: b.documento_tipo === 'CC' || b.documento_tipo === 'CE' ? b.documento_tipo : '',
+    documentoTipo: toDocumentType(b.documento_tipo),
     documento: b.documento ?? '',
     company_direction: b.company_direction ?? '',
     farm_name: b.farm_name ?? '',
@@ -176,4 +177,57 @@ export async function sendResetPassword(uuid: string): Promise<void> {
     method: 'POST',
   })
   if (!res.ok) await throwApiError(res)
+}
+
+/** The backend refuses a photo above this size (`POST auth/users/me/avatar/`). */
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp'
+
+const startsWith = (bytes: Uint8Array, sig: number[], offset = 0) =>
+  sig.every((b, i) => bytes[offset + i] === b)
+
+/**
+ * Checks a photo before sending it: the size and the real type, read from the first
+ * bytes (JPEG, PNG or WEBP), never from the name or the type the browser guesses. The
+ * backend checks the same and re-encodes the image, so this only saves a useless upload.
+ */
+export async function avatarFileError(file: File): Promise<string | null> {
+  if (file.size > AVATAR_MAX_BYTES) return 'La foto pesa más de 2 MB.'
+  if (file.size === 0) return 'Sube una foto JPG, PNG o WEBP.'
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const jpeg = startsWith(head, [0xff, 0xd8, 0xff])
+  const png = startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const webp =
+    startsWith(head, [0x52, 0x49, 0x46, 0x46]) && startsWith(head, [0x57, 0x45, 0x42, 0x50], 8)
+  return jpeg || png || webp ? null : 'Sube una foto JPG, PNG o WEBP.'
+}
+
+const AVATAR_NEEDS_CONNECTION = 'Necesitas conexión para cambiar la foto.'
+
+async function sendAvatar(init: RequestInit): Promise<string | null> {
+  let res: Response
+  try {
+    res = await fetchWithAuth(`${BASE}/me/avatar/`, init)
+  } catch (e) {
+    // A photo is not queued offline: the file would have to wait in IndexedDB.
+    if (e instanceof TypeError) throw new Error(AVATAR_NEEDS_CONNECTION, { cause: e })
+    throw e
+  }
+  if (!res.ok) await throwApiError(res)
+  const me = (await res.json()) as BackendUser
+  const avatar = me.avatar ?? null
+  // The saved profile and team list must show the new photo on the next offline open.
+  await cacheMerge(`${BASE}/me/`, { avatar }).catch(() => {})
+  return avatar
+}
+
+/** Uploads the signed-in user's own photo and answers its new url. */
+export function uploadAvatar(file: File): Promise<string | null> {
+  const form = new FormData()
+  form.append('avatar', file)
+  return sendAvatar({ method: 'POST', body: form })
+}
+
+export function deleteAvatar(): Promise<string | null> {
+  return sendAvatar({ method: 'DELETE' })
 }

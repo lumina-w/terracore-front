@@ -135,7 +135,7 @@ describe('Google onboarding prefill', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Google' }))
     await waitFor(() => expect(nameField()).toHaveValue('José Ángel Muñoz'))
     await chooseDocType('Cédula de extranjería')
-    await userEvent.type(screen.getByPlaceholderText(/extranjería/), 'AB12345')
+    await userEvent.type(screen.getByPlaceholderText(/AB123456/), 'AB12345')
     await userEvent.type(
       screen.getByPlaceholderText('Ej. Capataz, Veterinario'),
       'Gerente de Producción',

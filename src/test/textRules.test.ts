@@ -47,7 +47,19 @@ describe('document validation by type', () => {
   it('maps the labels to the two types', () => {
     expect(documentTypeFromLabel('Cédula de ciudadanía')).toBe('CC')
     expect(documentTypeFromLabel('Cédula de extranjería')).toBe('CE')
-    expect(documentTypeFromLabel('Pasaporte')).toBe('')
+    expect(documentTypeFromLabel('Pasaporte')).toBe('PA')
+    expect(documentTypeFromLabel('Licencia')).toBe('')
+  })
+
+  it('checks a passport and the migration permits by their own rule', () => {
+    expect(documentError('PA', 'AB123456')).toBeNull()
+    expect(documentError('PA', 'AB1')).toMatch(/pasaporte/)
+    expect(documentError('PPT', '1234567')).toBeNull()
+    expect(documentError('PPT', '12A4567')).toMatch(/PPT/)
+    expect(documentError('PEP', '123456789012345')).toBeNull()
+    expect(documentError('DIE', 'X1234567')).toBeNull()
+    expect(filterDocumentNumber('PA', 'ab-12 3')).toBe('ab123')
+    expect(filterDocumentNumber('PPT', 'ab-12 3')).toBe('123')
   })
 
   it('checks a CC as 5 to 12 digits and a CE as 4 to 15 letters or digits', () => {
