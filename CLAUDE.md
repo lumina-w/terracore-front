@@ -513,7 +513,8 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   hours 2. Animal counts are integers and are not quantities.
 - **Animals leave by "Dar de baja", not by delete.** Reason (`venta`/`muerte`/`otro`), sale value (only a
   sale can have one), date and, for `otro` only, a required `exit_note` travel together in one update (`exitPayload`, `useAnimales.registerExit`, works
-  offline through the outbox; a death also sets `fallecido`); `revertExit` sends `exit_reason: null` and clears
+  offline through the outbox; a death also sets `fallecido`, and that is the only way to set it: the form,
+  the import and the server refuse `fallecido` as a plain health status); `revertExit` sends `exit_reason: null` and clears
   the three. The list defaults to the active herd (`?exited=false`, "Dados de baja" chip, filtered locally by
   `applyAnimalFilters`); exited animals are out of the active counts and the herd value. Deleting is only for a
   record loaded by mistake (it also removes the sale from the P&L).
@@ -534,6 +535,9 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
 
 ### Styling
+
+Animals show the icon of their type, never initials: `components/ui/animal-type-icon.tsx` (`AnimalTypeIcon`),
+with the glyphs and colours in `components/ui/animal-icons.ts` and the `--color-animal-*` tokens in `index.css`.
 
 Tailwind v4 via `@tailwindcss/vite` plugin — no separate `tailwind.config.js`. Use `clsx`/`cn` (from `src/lib/`) for conditional classes. Icons via `lucide-react`.
 

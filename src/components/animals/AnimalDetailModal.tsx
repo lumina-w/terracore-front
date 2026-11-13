@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
 import { toneChip } from '@/components/molecules/tones'
 import { HealthBadge } from '@/components/animals/HealthBadge'
+import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { EXIT_REASON_LABEL, type Animal } from '@/features/animales/types'
 import { useActiveFacility } from '@/context/facility-context'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
@@ -172,9 +173,7 @@ export function AnimalDetailModal({
       >
         {/* Header */}
         <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-base font-bold text-white md:size-13">
-            {animal.nombre.slice(0, 2).toUpperCase()}
-          </span>
+          <AnimalTypeIcon tipo={animal.tipo} size={48} className="rounded-[14px]" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="m-0 truncate text-xl font-bold tracking-[-0.02em] text-foreground">
               {animal.nombre}

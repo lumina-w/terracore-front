@@ -15,8 +15,8 @@ import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
+import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { Badge } from '@/components/ui/badge'
-import { Avatar } from '@/components/ui/avatar'
 import { Label } from '@/components/ui/label'
 import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
@@ -157,6 +157,9 @@ const SALUDES: Animal['salud'][] = [
   'Cuarentena',
   'Fallecido',
 ]
+// What a living animal can be: a death is registered with Dar de baja → Muerte
+// (which sets Fallecido), so the form and the import never offer it.
+const SALUDES_VIVO = SALUDES.filter((x) => x !== 'Fallecido')
 const ALL_TIPOS = 'Todos los tipos'
 const ALL_SALUDES = 'Todos los estados'
 
@@ -1365,12 +1368,20 @@ function AnimalForm({
         {field(
           'animal-salud',
           'Salud',
-          <CustomSelect
-            id="animal-salud"
-            value={d.salud}
-            options={SALUDES}
-            onChange={(v) => set('salud', v)}
-          />,
+          <>
+            <CustomSelect
+              id="animal-salud"
+              value={d.salud}
+              options={SALUDES_VIVO}
+              onChange={(v) => set('salud', v)}
+            />
+            {d.salud === 'Fallecido' && (
+              // A record from before the rule: it stays until someone gives it de baja.
+              <span className="text-xs text-muted-foreground">
+                Figura como fallecido. Si murió, usa Dar de baja → Muerte.
+              </span>
+            )}
+          </>,
           true,
         )}
         {field(
@@ -1509,7 +1520,7 @@ function ImportCSVModal({
     () =>
       animalImportSpecs(
         TIPOS,
-        SALUDES,
+        SALUDES_VIVO,
         RAZAS_BY_TIPO,
         facilities.map((f) => f.name),
       ),
@@ -1706,9 +1717,13 @@ function ImportCSVModal({
         if (!nacimiento) rowErrors.push('Columna Nacimiento: vacío — requerido')
         if (!rawPeso) rowErrors.push('Columna Peso: vacío — requerido')
         if (!salud) rowErrors.push('Columna Salud: vacío — requerido')
-        else if (!SALUDES.includes(salud))
+        else if (salud === 'Fallecido')
           rowErrors.push(
-            `Columna Salud: "${salud}" no reconocido — esperado: ${SALUDES.join(', ')} (o con guiones: En_tratamiento)`,
+            'Columna Salud: "Fallecido" no se importa. Registra la muerte con Dar de baja → Muerte',
+          )
+        else if (!SALUDES_VIVO.includes(salud))
+          rowErrors.push(
+            `Columna Salud: "${salud}" no reconocido. Esperado: ${SALUDES_VIVO.join(', ')} (o con guiones: En_tratamiento)`,
           )
         if (!ubicacion) rowErrors.push('Columna Ubicacion: vacío — requerido')
         if (priceRaw === '') rowErrors.push('Columna Precio_adq: vacío — requerido')
@@ -2343,11 +2358,7 @@ function AnimalCard({
         onClick={onDetail}
         className="w-full flex items-center gap-3 p-3 text-left cursor-pointer hover:bg-background transition-colors duration-[120ms]"
       >
-        <Avatar
-          initials={r.nombre.slice(0, 2).toUpperCase()}
-          size={40}
-          className="size-11 rounded-xl"
-        />
+        <AnimalTypeIcon tipo={r.tipo} size={40} className="size-11 rounded-xl" />
         <span className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
             <span className="text-base font-semibold text-foreground truncate">{r.nombre}</span>
@@ -2366,10 +2377,7 @@ function AnimalCard({
           </span>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{r.tipo}</span>
-            <span className="inline-flex items-center gap-1">
-              <Icon name="map-pin" size={12} />
-              {r.ubicacion}
-            </span>
+            <span>{r.ubicacion}</span>
             {r.nacimiento && <span>{fmtDate(r.nacimiento)}</span>}
             {r.purchase_price != null && <span>Adq: {fmtCOP(r.purchase_price)}</span>}
           </span>
@@ -2405,7 +2413,7 @@ function AnimalCard({
               onClick={onDelete}
               title="Solo para un registro cargado por error: quita también su venta del estado de resultados"
             >
-              Eliminar (error)
+              Eliminar
             </Button>
           )}
         </div>
@@ -3165,7 +3173,7 @@ function AnimalesContent() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="flex items-center gap-3">
-                        <Avatar initials={r.nombre.slice(0, 2).toUpperCase()} />
+                        <AnimalTypeIcon tipo={r.tipo} />
                         <span className="flex items-center">
                           <button
                             type="button"
@@ -3197,12 +3205,7 @@ function AnimalesContent() {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <Icon name="map-pin" size={14} className="shrink-0" />
-                        {r.ubicacion}
-                      </span>
-                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.ubicacion}</td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {r.facility ? (facilityNameById.get(r.facility) ?? '—') : '—'}
                     </td>

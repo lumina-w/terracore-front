@@ -99,6 +99,13 @@ async function pickTipo(user: ReturnType<typeof userEvent.setup>, tipo: string) 
 }
 
 describe('New animal form', () => {
+  it('never offers Fallecido as a health status: a death is a Dar de baja', async () => {
+    const { user } = await openForm()
+    await user.click(document.getElementById('animal-salud') as HTMLElement)
+    expect(screen.getByRole('button', { name: 'Enfermo' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fallecido' })).not.toBeInTheDocument()
+  })
+
   it('shows Tipo as a dropdown, not a row of chips', async () => {
     await openForm()
     const tipo = document.getElementById('animal-tipo') as HTMLElement

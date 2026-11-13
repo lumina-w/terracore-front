@@ -77,6 +77,22 @@
   --color-info-300: #90caf9;
   --color-info-foreground: #0d47a1;
 
+  /* ── Animal types: the chip next to an animal's name (soft fill, deep icon) ── */
+  --color-animal-bovino: #f3ebe4;
+  --color-animal-bovino-foreground: #7a4a2a;
+  --color-animal-porcino: #fdecef;
+  --color-animal-porcino-foreground: #a83f63;
+  --color-animal-ovino: #eaf0f7;
+  --color-animal-ovino-foreground: #3f5f86;
+  --color-animal-caprino: #eff3e3;
+  --color-animal-caprino-foreground: #5a6a1f;
+  --color-animal-equino: #fdf0e3;
+  --color-animal-equino-foreground: #9a4f16;
+  --color-animal-avicola: #fdf6d8;
+  --color-animal-avicola-foreground: #7d6000;
+  --color-animal-otro: #e9f4f3;
+  --color-animal-otro-foreground: #2f6a63;
+
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
