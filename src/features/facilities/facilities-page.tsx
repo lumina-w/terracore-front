@@ -5,7 +5,7 @@ import { Notice } from '@/components/molecules/notice'
 import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { CustomSelect } from '@/components/shared/form-fields'
-import { Building2, Search, Trash2 } from 'lucide-react'
+import { Building2, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -370,14 +370,16 @@ function FacilitiesContent() {
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-border bg-white">
-          <EmptyState icon={<Search size={22} strokeWidth={1.75} aria-hidden />}>
-            <p className="m-0 text-base font-semibold">Sin sedes</p>
-            <p className="m-0">
-              {facilities.length === 0
-                ? 'Todavía no registraste ninguna sede.'
-                : 'No hay sedes que coincidan con la búsqueda.'}
-            </p>
-          </EmptyState>
+          <EmptyState
+            icon="building-2"
+            title="Sin sedes registradas"
+            description={
+              facilities.length === 0
+                ? 'Agrega tu primera sede para comenzar.'
+                : 'No hay sedes que coincidan con la búsqueda.'
+            }
+            filtered={facilities.length > 0}
+          />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">

@@ -154,7 +154,7 @@ describe('Rentabilidad por animal', () => {
   it('explains the empty state when nothing was sold', async () => {
     serve([])
     render(<ProfitabilityTab />)
-    expect(await screen.findByText(/Todavía no has vendido animales/)).toBeInTheDocument()
+    expect(await screen.findByText(/Sin animales vendidos/)).toBeInTheDocument()
   })
 
   it('stays out of a farm without animals', async () => {

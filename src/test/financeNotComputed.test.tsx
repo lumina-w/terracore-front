@@ -125,7 +125,7 @@ describe('LoteCostsTab', () => {
 
   it('keeps the clarification when there is nothing to list yet', async () => {
     render(<LoteCostsTab />)
-    expect(await screen.findByText(/Todavía no hay lotes/)).toBeInTheDocument()
+    expect(await screen.findByText(/Sin lotes con costo calculado/)).toBeInTheDocument()
     expect(screen.getByText(/suma los insumos que consumió el lote/)).toBeInTheDocument()
   })
 })

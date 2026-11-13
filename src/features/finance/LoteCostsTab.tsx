@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
@@ -9,7 +10,7 @@ import { CalcExplainer } from './CalcExplainer'
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { explainAll } from './calculationGuide'
 import { fmtMoney, fmtPct, productLabel } from './format'
-import { CardNote, EmptyState, StateMessage, tdCls, thCls } from './ui'
+import { CardNote, StateMessage, tdCls, thCls } from './ui'
 
 export function LoteCostsTab() {
   const { loteCosts, loading, error, source, hasPending } = useLoteCosts()
@@ -39,7 +40,11 @@ export function LoteCostsTab() {
           className="border-b border-border px-5 py-2"
         />
         {loteCosts.length === 0 ? (
-          <EmptyState icon="percent" message="Todavía no hay lotes con costo calculado." />
+          <EmptyState
+            icon="percent"
+            title="Sin lotes con costo calculado"
+            description="Cuando registres lotes de producción, su costo aparecerá aquí."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">

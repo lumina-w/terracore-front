@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
 import { COL_MIN_W } from '@/lib/tableWidths'
-import { AlertTriangle, BellOff, Check, CheckCheck, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCheck, X } from 'lucide-react'
 import type { SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
 import { Button } from '@/components/ui/button'
@@ -61,9 +61,11 @@ interface SyncRejectionsListProps {
 export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsListProps) {
   if (rejections.length === 0) {
     return (
-      <EmptyState icon={<BellOff size={22} strokeWidth={1.75} />} className="py-10 text-center">
-        No hay cambios rechazados.
-      </EmptyState>
+      <EmptyState
+        icon="bell-off"
+        title="Sin cambios rechazados"
+        description="Todo lo que guardaste sin conexión llegó al servidor."
+      />
     )
   }
 

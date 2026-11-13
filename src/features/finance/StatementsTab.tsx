@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -15,7 +16,7 @@ import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
 import { hasLevel } from './tabs'
-import { AmountRow, CardNote, EmptyState, Field, NotComputedRow, StateMessage } from './ui'
+import { AmountRow, CardNote, Field, NotComputedRow, StateMessage } from './ui'
 import type { FinancePlanLevel, Statement } from './types'
 
 const PLAN_NAMES: Record<FinancePlanLevel, string> = {
@@ -353,7 +354,11 @@ function MonthlyHistory({
   if (!statements.length) {
     return (
       <SectionCard title="Histórico de resultados">
-        <EmptyState icon="history" message="Todavía no hay períodos con datos registrados." />
+        <EmptyState
+          icon="history"
+          title="Sin períodos registrados"
+          description="Cuando registres movimientos, cada mes aparecerá aquí."
+        />
       </SectionCard>
     )
   }

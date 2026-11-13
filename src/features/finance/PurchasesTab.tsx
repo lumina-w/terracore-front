@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
 import {
   ColumnHeads,
   DataHead,
@@ -34,16 +35,7 @@ import { purchaseItemsTotal } from './financeService'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import {
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  SelectNative,
-  StateMessage,
-  inputCls,
-  tdCls,
-} from './ui'
+import { Field, ModalShell, RowActions, SelectNative, StateMessage, inputCls, tdCls } from './ui'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
 
 const STATUS_LABELS: Record<PurchaseStatus, string> = {
@@ -470,9 +462,10 @@ export function PurchasesTab({
         {purchases.length === 0 ? (
           <EmptyState
             icon="shopping-cart"
-            message={
+            title="Sin compras registradas"
+            description={
               canCreate
-                ? 'Todavía no hay compras registradas.'
+                ? 'Agrega tu primera compra para comenzar.'
                 : 'Registra primero un proveedor activo para poder cargar compras.'
             }
           />
@@ -486,8 +479,8 @@ export function PurchasesTab({
               <tbody>
                 {table.rows.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-sm text-muted-foreground">
-                      Sin resultados con estos filtros.
+                    <td colSpan={8}>
+                      <EmptyState icon="search-x" title="Sin resultados" filtered />
                     </td>
                   </tr>
                 )}

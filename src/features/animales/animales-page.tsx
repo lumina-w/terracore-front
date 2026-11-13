@@ -1860,33 +1860,17 @@ function AnimalesContent() {
 
         {data.length === 0 && (
           <EmptyState
-            icon={
-              <Icon
-                name={total === 0 && !hasActiveFilter ? 'rabbit' : 'search-x'}
-                size={36}
-                className="text-muted-foreground/40"
-              />
+            icon="rabbit"
+            title="Sin animales registrados"
+            description={
+              total === 0 && !hasActiveFilter
+                ? 'Agrega tu primer animal o impórtalos desde una plantilla.'
+                : filterSummary.length > 0
+                  ? filterSummary.join(' · ')
+                  : undefined
             }
-            className="text-center"
-          >
-            {total === 0 && !hasActiveFilter ? (
-              <>
-                <span className="text-base font-semibold text-foreground">
-                  Sin animales registrados
-                </span>
-                <span>Agrega tu primer animal para comenzar.</span>
-              </>
-            ) : (
-              <>
-                <span className="text-base font-semibold text-foreground">Sin resultados</span>
-                {filterSummary.length > 0 && (
-                  <span className="text-xs max-w-sm leading-relaxed">
-                    {filterSummary.join(' · ')}
-                  </span>
-                )}
-              </>
-            )}
-          </EmptyState>
+            filtered={total > 0 || hasActiveFilter}
+          />
         )}
 
         {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}

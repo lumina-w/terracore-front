@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import {
@@ -35,7 +36,7 @@ import {
   type Worker,
 } from './moneyTypes'
 import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { EmptyState, Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
 
 type Option = { value: string; label: string }
 
@@ -383,7 +384,11 @@ export function ExpensesTab({
         }
       >
         {expenses.length === 0 ? (
-          <EmptyState icon="receipt" message="Todavía no hay gastos registrados." />
+          <EmptyState
+            icon="receipt"
+            title="Sin gastos registrados"
+            description="Agrega tu primer gasto para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={table} />
@@ -394,11 +399,8 @@ export function ExpensesTab({
               <tbody>
                 {table.rows.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={columns.length}
-                      className="px-4 py-6 text-center text-sm text-muted-foreground"
-                    >
-                      Sin resultados con estos filtros.
+                    <td colSpan={columns.length}>
+                      <EmptyState icon="search-x" title="Sin resultados" filtered />
                     </td>
                   </tr>
                 )}

@@ -836,38 +836,20 @@ function CultivosContent() {
     if (sortKey === key && sortDir === 'desc') table.clearSort()
     else onSort(key)
   }
-  // ID, Nombre, Tipo, Variedad, Siembra, Área, Ciclo, (Cierre), Ubicación, Sede, Notas.
-  const tableCols = 10 + (showClosed ? 1 : 0) + (canDelete ? 1 : 0) + (hasActions ? 1 : 0)
+  const noneYet = !hasActiveFilter && listed.length === 0
   const emptyState = (
     <EmptyState
-      icon={
-        <Icon
-          name={listed.length === 0 && !hasActiveFilter ? 'sprout' : 'search-x'}
-          size={36}
-          className="text-muted-foreground/40"
-        />
+      icon="sprout"
+      title="Sin cultivos registrados"
+      description={
+        noneYet
+          ? 'Agrega tu primer cultivo o impórtalos desde una plantilla.'
+          : filterSummary.length > 0
+            ? filterSummary.join(' · ')
+            : undefined
       }
-      className="text-center"
-    >
-      {showClosed && listed.length === 0 && !hasActiveFilter ? (
-        <>
-          <span className="text-base font-semibold text-foreground">Sin ciclos cerrados</span>
-          <span>Cuando un cultivo termine, ciérralo con «Cerrar ciclo» y aparecerá aquí.</span>
-        </>
-      ) : crops.length === 0 && !hasActiveFilter ? (
-        <>
-          <span className="text-base font-semibold text-foreground">Sin cultivos registrados</span>
-          <span>Agrega tu primer cultivo o impórtalos desde una plantilla.</span>
-        </>
-      ) : (
-        <>
-          <span className="text-base font-semibold text-foreground">Sin resultados</span>
-          {filterSummary.length > 0 && (
-            <span className="text-xs max-w-sm leading-relaxed">{filterSummary.join(' · ')}</span>
-          )}
-        </>
-      )}
-    </EmptyState>
+      filtered={!noneYet}
+    />
   )
   const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
 
@@ -991,7 +973,7 @@ function CultivosContent() {
         />
 
         {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
-        {data.length === 0 && <div className="lg:hidden">{emptyState}</div>}
+        {data.length === 0 && emptyState}
         {data.length > 0 && (
           <div className="lg:hidden flex flex-col gap-2">
             {displayData.map((r) => (
@@ -1016,166 +998,163 @@ function CultivosContent() {
           </div>
         )}
 
-        {/* ── Desktop table (lg+): the headers and their filters stay with no rows ── */}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead className="sticky top-0 z-[35]">
-              <tr>
-                {canDelete && (
-                  <th className="bg-background border-b border-border px-4 py-2.5 w-11">
-                    <input
-                      ref={headerCheckRef}
-                      type="checkbox"
-                      aria-label="Seleccionar todos"
-                      className="size-[18px] cursor-pointer accent-primary align-middle"
-                      checked={allSelectedOnPage}
-                      onChange={toggleSelectAll}
-                    />
-                  </th>
-                )}
-                <ColumnHeads
-                  columns={columns}
-                  controls={table}
-                  skip={hasActions ? [] : ['acciones']}
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {data.length === 0 && (
+        {/* ── Desktop table (lg+) ── */}
+        {data.length > 0 && (
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 z-[35]">
                 <tr>
-                  <td colSpan={tableCols}>{emptyState}</td>
-                </tr>
-              )}
-              {displayData.map((r) => (
-                <tr
-                  key={r.id}
-                  {...lockedRowProps(rowLock(r))}
-                  className={cn(
-                    'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                    selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
-                    rowLock(r) && LOCKED_ROW_CLASS,
-                  )}
-                >
                   {canDelete && (
-                    <td className="px-4 py-3">
+                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
                       <input
+                        ref={headerCheckRef}
                         type="checkbox"
-                        aria-label={`Seleccionar ${r.code}`}
+                        aria-label="Seleccionar todos"
                         className="size-[18px] cursor-pointer accent-primary align-middle"
-                        checked={selectedIds.has(r.id)}
-                        onChange={() => toggleSelect(r.id)}
+                        checked={allSelectedOnPage}
+                        onChange={toggleSelectAll}
+                      />
+                    </th>
+                  )}
+                  <ColumnHeads
+                    columns={columns}
+                    controls={table}
+                    skip={hasActions ? [] : ['acciones']}
+                  />
+                </tr>
+              </thead>
+              <tbody>
+                {displayData.map((r) => (
+                  <tr
+                    key={r.id}
+                    {...lockedRowProps(rowLock(r))}
+                    className={cn(
+                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                      selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
+                      rowLock(r) && LOCKED_ROW_CLASS,
+                    )}
+                  >
+                    {canDelete && (
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar ${r.code}`}
+                          className="size-[18px] cursor-pointer accent-primary align-middle"
+                          checked={selectedIds.has(r.id)}
+                          onChange={() => toggleSelect(r.id)}
+                        />
+                      </td>
+                    )}
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      {r.code}
+                      <DirtyIndicator isDirty={r._dirty} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="flex items-center gap-3">
+                        <CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />
+                        <button
+                          type="button"
+                          onClick={() => setModal({ kind: 'detail', row: r })}
+                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                        >
+                          {cropDisplayName(r)}
+                        </button>
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{CROP_TYPE_LABEL[r.type]}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                      {fmtDate(r.planting_date)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
+                      {fmtHa(Number(r.area_hectares))} ha
+                      {r.partial_losses.length > 0 && (
+                        <span className="block text-2xs font-normal text-destructive-700">
+                          {fmtHa(lostArea(r))} ha perdidas
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <CycleBadge crop={r} />
+                    </td>
+                    {showClosed && (
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                        {fmtDate(r.closed_at ?? '')}
+                      </td>
+                    )}
+                    <td className="px-4 py-3 text-muted-foreground">{r.location || '-'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {facilityName(r.facility) ?? '-'}
+                    </td>
+                    <td className="px-4 py-3 max-w-[200px]">
+                      <ExpandableNote
+                        note={r.note || null}
+                        onEdit={() => guard(() => openNoteEditor(r))}
+                        canWrite={canWrite}
                       />
                     </td>
-                  )}
-                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                    {r.code}
-                    <DirtyIndicator isDirty={r._dirty} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="flex items-center gap-3">
-                      <CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />
-                      <button
-                        type="button"
-                        onClick={() => setModal({ kind: 'detail', row: r })}
-                        className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                      >
-                        {cropDisplayName(r)}
-                      </button>
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{CROP_TYPE_LABEL[r.type]}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                    {fmtDate(r.planting_date)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
-                    {fmtHa(Number(r.area_hectares))} ha
-                    {r.partial_losses.length > 0 && (
-                      <span className="block text-2xs font-normal text-destructive-700">
-                        {fmtHa(lostArea(r))} ha perdidas
-                      </span>
+                    {hasActions && (
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        {canWrite && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Editar ${r.code}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          >
+                            <Icon name="pencil" size={16} />
+                          </IconButton>
+                        )}
+                        {canWrite && !r.close_reason && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Registrar pérdida parcial de ${r.code}`}
+                            title="Registrar pérdida parcial"
+                            onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
+                          >
+                            <Icon name="cloud-hail" size={16} />
+                          </IconButton>
+                        )}
+                        {canWrite && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+                            title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
+                            onClick={() =>
+                              guard(() =>
+                                setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
+                              )
+                            }
+                          >
+                            <Icon
+                              name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
+                              size={16}
+                            />
+                          </IconButton>
+                        )}
+                        {canDelete && (
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Eliminar ${r.code}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          >
+                            <Icon name="trash-2" size={16} />
+                          </IconButton>
+                        )}
+                      </td>
                     )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <CycleBadge crop={r} />
-                  </td>
-                  {showClosed && (
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.closed_at ?? '')}
-                    </td>
-                  )}
-                  <td className="px-4 py-3 text-muted-foreground">{r.location || '-'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {facilityName(r.facility) ?? '-'}
-                  </td>
-                  <td className="px-4 py-3 max-w-[200px]">
-                    <ExpandableNote
-                      note={r.note || null}
-                      onEdit={() => guard(() => openNoteEditor(r))}
-                      canWrite={canWrite}
-                    />
-                  </td>
-                  {hasActions && (
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {canWrite && (
-                        <IconButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Editar ${r.code}`}
-                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                        >
-                          <Icon name="pencil" size={16} />
-                        </IconButton>
-                      )}
-                      {canWrite && !r.close_reason && (
-                        <IconButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Registrar pérdida parcial de ${r.code}`}
-                          title="Registrar pérdida parcial"
-                          onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
-                        >
-                          <Icon name="cloud-hail" size={16} />
-                        </IconButton>
-                      )}
-                      {canWrite && (
-                        <IconButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
-                          title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
-                          onClick={() =>
-                            guard(() =>
-                              setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
-                            )
-                          }
-                        >
-                          <Icon
-                            name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
-                            size={16}
-                          />
-                        </IconButton>
-                      )}
-                      {canDelete && (
-                        <IconButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Eliminar ${r.code}`}
-                          title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                          className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                        >
-                          <Icon name="trash-2" size={16} />
-                        </IconButton>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* Footer */}
         {total > 0 && (

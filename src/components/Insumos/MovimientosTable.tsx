@@ -9,6 +9,7 @@
  * active for operator only within the first 10 min AND if they created the movement
  *            : disabled (grayed, tooltip) for operator after 10 min or if not their movement
  */
+import { EmptyState } from '@/components/molecules/empty-state'
 import type { ReactNode } from 'react'
 import { fmtQty } from '@/lib/quantity'
 import { Icon } from '@/components/ui/icon'
@@ -199,8 +200,8 @@ export function MovimientosTable({
 }: MovimientosTableProps) {
   const emptyRow = (
     <tr>
-      <td colSpan={10} className="px-4 py-8 text-center text-sm text-muted-foreground italic">
-        Sin resultados para los filtros aplicados.
+      <td colSpan={10}>
+        <EmptyState icon="history" title="Sin movimientos registrados" filtered />
       </td>
     </tr>
   )
@@ -294,11 +295,7 @@ export function MovimientosMobileCards({
   onDelete,
 }: MovimientosTableProps) {
   if (filteredCount === 0) {
-    return (
-      <p className="text-sm text-muted-foreground italic text-center py-4">
-        Sin resultados para los filtros aplicados.
-      </p>
-    )
+    return <EmptyState icon="history" title="Sin movimientos registrados" filtered />
   }
 
   return (

@@ -16,7 +16,6 @@ import {
   FileUp,
   FileDown,
   Bell,
-  BellOff,
   CheckCheck,
   Clock,
   Settings,
@@ -505,39 +504,36 @@ export function NotificationsPage() {
         {loading ? (
           <ListSkeleton rows={5} label="Cargando notificaciones…" className="w-full" />
         ) : fetchError ? (
-          <EmptyState
-            icon={<BellOff size={22} strokeWidth={1.75} />}
-            className="rounded-xl border border-border bg-white py-14 text-center"
-          >
-            <p className="text-base font-semibold text-foreground">
-              {fetchError === 'sin_permiso' ? 'Sin acceso' : 'Error al cargar'}
-            </p>
-            <p>
-              {fetchError === 'sin_permiso'
-                ? 'Tu rol no tiene permisos para ver el historial global.'
-                : 'No se pudo cargar el historial. Intenta de nuevo.'}
-            </p>
-          </EmptyState>
+          <div className="rounded-xl border border-border bg-white">
+            <EmptyState
+              icon="bell-off"
+              title={fetchError === 'sin_permiso' ? 'Sin acceso' : 'Error al cargar'}
+              description={
+                fetchError === 'sin_permiso'
+                  ? 'Tu rol no tiene permisos para ver el historial global.'
+                  : 'No se pudo cargar el historial. Intenta de nuevo.'
+              }
+            />
+          </div>
         ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={<BellOff size={22} strokeWidth={1.75} />}
-            className="rounded-xl border border-border bg-white py-14 text-center"
-          >
-            <p className="text-base font-semibold text-foreground">
-              {readFilter === 'unread' && !hasOtherFilters
-                ? 'No tienes notificaciones sin leer'
-                : hasActiveFilters
-                  ? 'Sin resultados'
-                  : 'Sin notificaciones'}
-            </p>
-            <p>
-              {readFilter === 'unread' && !hasOtherFilters
-                ? 'Ya leíste todas tus notificaciones.'
-                : hasActiveFilters
-                  ? 'Ninguna notificación coincide con los filtros.'
-                  : 'Cuando haya actividad en TerraCore, aparecerá aquí.'}
-            </p>
-          </EmptyState>
+          <div className="rounded-xl border border-border bg-white">
+            <EmptyState
+              icon="bell"
+              title={
+                readFilter === 'unread' && !hasOtherFilters
+                  ? 'No tienes notificaciones sin leer'
+                  : 'Sin notificaciones'
+              }
+              description={
+                readFilter === 'unread' && !hasOtherFilters
+                  ? 'Ya leíste todas tus notificaciones.'
+                  : hasActiveFilters
+                    ? 'Ninguna notificación coincide con los filtros.'
+                    : 'Cuando haya actividad en TerraCore, aparecerá aquí.'
+              }
+              filtered={hasActiveFilters && !(readFilter === 'unread' && !hasOtherFilters)}
+            />
+          </div>
         ) : (
           <>
             <section className="overflow-hidden rounded-xl border border-border bg-white">

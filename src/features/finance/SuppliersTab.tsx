@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
 import {
   ColumnHeads,
   DataHead,
@@ -22,7 +23,7 @@ import { useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
-import { EmptyState, Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
 import type { Supplier, SupplierDraft } from './types'
 
 const EMPTY: SupplierDraft = {
@@ -246,7 +247,11 @@ export function SuppliersTab() {
           className="border-b border-border px-5 py-2"
         />
         {suppliers.length === 0 ? (
-          <EmptyState icon="truck" message="Todavía no hay proveedores registrados." />
+          <EmptyState
+            icon="truck"
+            title="Sin proveedores registrados"
+            description="Agrega tu primer proveedor para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={table} />
@@ -257,8 +262,8 @@ export function SuppliersTab() {
               <tbody>
                 {table.rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
-                      Sin resultados con estos filtros.
+                    <td colSpan={7}>
+                      <EmptyState icon="search-x" title="Sin resultados" filtered />
                     </td>
                   </tr>
                 )}

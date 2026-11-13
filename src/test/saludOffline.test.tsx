@@ -324,7 +324,7 @@ describe('empty states speak to the user with tú', () => {
     await userEvent.click(await screen.findByText('Historial'))
 
     expect(
-      await screen.findByText('Registra el primero desde la pestaña Por animal.'),
+      await screen.findByText('Agrega tu primer evento o impórtalos desde una plantilla.'),
     ).toBeVisible()
     expect(screen.queryByText(/Registrá/)).toBeNull()
   })
@@ -338,7 +338,9 @@ describe('empty states speak to the user with tú', () => {
     )
 
     // Once in the mobile cards and once in the desktop table.
-    expect(await screen.findAllByText('Ajusta los filtros para ver animales.')).toHaveLength(2)
+    expect(
+      await screen.findAllByText('No hay registros que coincidan con los filtros.'),
+    ).toHaveLength(2)
     expect(screen.queryByText(/Ajustá/)).toBeNull()
   })
 })

@@ -549,10 +549,16 @@ function HerramientasContent() {
   }
 
   const emptyState = (
-    <EmptyState icon={<Icon name="wrench" size={22} />}>
-      <p className="text-base font-semibold text-foreground">Sin resultados</p>
-      <p>No hay herramientas que coincidan con los filtros actuales.</p>
-    </EmptyState>
+    <EmptyState
+      icon="wrench"
+      title="Sin herramientas registradas"
+      description={
+        hasFilter
+          ? 'No hay herramientas que coincidan con los filtros actuales.'
+          : 'Agrega tu primera herramienta o impórtalas desde una plantilla.'
+      }
+      filtered={hasFilter}
+    />
   )
 
   return (
@@ -681,162 +687,162 @@ function HerramientasContent() {
           </div>
         </div>
 
+        {filtered.length === 0 && emptyState}
+
         {/* Mobile card list */}
-        <div className="space-y-3 md:hidden">
-          {filtered.length === 0 && emptyState}
-          {paginated.map((r) => (
-            <div
-              key={r._uuid}
-              {...lockedRowProps(rowLock(r))}
-              className={cn(
-                'rounded-[14px] border border-border bg-white p-4',
-                r.condicion === 'Fuera de servicio' &&
-                  'border-destructive-300 bg-destructive-100/30',
-                rowLock(r) && LOCKED_ROW_CLASS,
-              )}
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex size-[42px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <Icon name="wrench" size={18} />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="inline-flex items-center gap-0 text-md font-semibold leading-snug text-foreground">
-                    {r.nombre}
-                    <DirtyIndicator isDirty={r._dirty} />
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <CondicionBadge value={r.condicion} />
-                    <MaintenanceDate iso={r.ultimoMantenimiento} inline />
+        {filtered.length > 0 && (
+          <div className="space-y-3 md:hidden">
+            {paginated.map((r) => (
+              <div
+                key={r._uuid}
+                {...lockedRowProps(rowLock(r))}
+                className={cn(
+                  'rounded-[14px] border border-border bg-white p-4',
+                  r.condicion === 'Fuera de servicio' &&
+                    'border-destructive-300 bg-destructive-100/30',
+                  rowLock(r) && LOCKED_ROW_CLASS,
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex size-[42px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                    <Icon name="wrench" size={18} />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="inline-flex items-center gap-0 text-md font-semibold leading-snug text-foreground">
+                      {r.nombre}
+                      <DirtyIndicator isDirty={r._dirty} />
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {[r.id, facilityName(r.facility)].filter(Boolean).join(' · ')}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <CondicionBadge value={r.condicion} />
+                      <MaintenanceDate iso={r.ultimoMantenimiento} inline />
+                    </div>
                   </div>
                 </div>
+                {hasActions && (
+                  <div className="mt-3 flex gap-2 border-t border-muted pt-3">
+                    {canWrite && (
+                      <Button
+                        variant="outline"
+                        iconLeft={<Icon name="pencil" size={14} />}
+                        className="flex-1"
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      >
+                        Editar
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <DeleteButton
+                        className="flex-1"
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
-              {hasActions && (
-                <div className="mt-3 flex gap-2 border-t border-muted pt-3">
-                  {canWrite && (
-                    <Button
-                      variant="outline"
-                      iconLeft={<Icon name="pencil" size={14} />}
-                      className="flex-1"
-                      onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                    >
-                      Editar
-                    </Button>
-                  )}
-                  {canDelete && (
-                    <DeleteButton
-                      className="flex-1"
-                      onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          <Pagination
-            total={filtered.length}
-            pageSize={pageSize}
-            page={page}
-            onPage={setPage}
-            onPageSize={(s) => {
-              setPageSize(s)
-              setPage(1)
-            }}
-          />
-        </div>
+            ))}
+            <Pagination
+              total={filtered.length}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
+                setPage(1)
+              }}
+            />
+          </div>
+        )}
 
         {/* Table: hidden on mobile */}
-        <div className="hidden md:block">
-          <DataTable>
-            <DataHead>
-              <ColumnHeads
-                columns={columns}
-                controls={table}
-                skip={hasActions ? [] : ['acciones']}
-              />
-            </DataHead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={hasActions ? 9 : 8}>{emptyState}</td>
-                </tr>
-              )}
-              {paginated.map((r) => (
-                <DataRow
-                  key={r._uuid}
-                  lock={rowLock(r)}
-                  className={cn(
-                    r.condicion === 'Fuera de servicio' &&
-                      'bg-destructive-100/30 hover:bg-destructive-100/60',
-                  )}
-                >
-                  <IdCell>{r.id}</IdCell>
-                  <NameCell
-                    icon={<TypeIconChip glyph={Wrench} tone={TOOL_TONE} label="Herramienta" />}
-                    name={r.nombre}
-                    dirty={r._dirty}
-                  />
-                  <td className={TD}>
-                    <CondicionBadge value={r.condicion} />
-                  </td>
-                  <td className={cn(TD, 'whitespace-nowrap')}>
-                    <MaintenanceDate iso={r.ultimoMantenimiento} />
-                  </td>
-                  <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
-                    {fmtCOP(r.purchase_cost)}
-                  </td>
-                  <td
+        {filtered.length > 0 && (
+          <div className="hidden md:block">
+            <DataTable>
+              <DataHead>
+                <ColumnHeads
+                  columns={columns}
+                  controls={table}
+                  skip={hasActions ? [] : ['acciones']}
+                />
+              </DataHead>
+              <tbody>
+                {paginated.map((r) => (
+                  <DataRow
+                    key={r._uuid}
+                    lock={rowLock(r)}
                     className={cn(
-                      TD,
-                      'whitespace-nowrap text-right tabular-nums text-muted-foreground',
+                      r.condicion === 'Fuera de servicio' &&
+                        'bg-destructive-100/30 hover:bg-destructive-100/60',
                     )}
                   >
-                    {fmtCOP(r.maintenance_cost)}
-                  </td>
-                  <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
-                    {facilityName(r.facility) ?? '-'}
-                  </td>
-                  <td className={cn(TD, 'max-w-[320px]')}>
-                    <ExpandableNote note={r.notas || null} />
-                  </td>
-                  {hasActions && (
-                    <ActionsCell>
-                      {canWrite && (
-                        <RowAction
-                          icon="pencil"
-                          label={`Editar ${r.nombre}`}
-                          title="Editar"
-                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                        />
+                    <IdCell>{r.id}</IdCell>
+                    <NameCell
+                      icon={<TypeIconChip glyph={Wrench} tone={TOOL_TONE} label="Herramienta" />}
+                      name={r.nombre}
+                      dirty={r._dirty}
+                    />
+                    <td className={TD}>
+                      <CondicionBadge value={r.condicion} />
+                    </td>
+                    <td className={cn(TD, 'whitespace-nowrap')}>
+                      <MaintenanceDate iso={r.ultimoMantenimiento} />
+                    </td>
+                    <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
+                      {fmtCOP(r.purchase_cost)}
+                    </td>
+                    <td
+                      className={cn(
+                        TD,
+                        'whitespace-nowrap text-right tabular-nums text-muted-foreground',
                       )}
-                      {canDelete && (
-                        <RowAction
-                          icon="trash-2"
-                          label={`Eliminar ${r.nombre}`}
-                          title="Eliminar"
-                          danger
-                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                        />
-                      )}
-                    </ActionsCell>
-                  )}
-                </DataRow>
-              ))}
-            </tbody>
-          </DataTable>
-          <Pagination
-            total={filtered.length}
-            pageSize={pageSize}
-            page={page}
-            onPage={setPage}
-            onPageSize={(s) => {
-              setPageSize(s)
-              setPage(1)
-            }}
-          />
-        </div>
+                    >
+                      {fmtCOP(r.maintenance_cost)}
+                    </td>
+                    <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                      {facilityName(r.facility) ?? '-'}
+                    </td>
+                    <td className={cn(TD, 'max-w-[320px]')}>
+                      <ExpandableNote note={r.notas || null} />
+                    </td>
+                    {hasActions && (
+                      <ActionsCell>
+                        {canWrite && (
+                          <RowAction
+                            icon="pencil"
+                            label={`Editar ${r.nombre}`}
+                            title="Editar"
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          />
+                        )}
+                        {canDelete && (
+                          <RowAction
+                            icon="trash-2"
+                            label={`Eliminar ${r.nombre}`}
+                            title="Eliminar"
+                            danger
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          />
+                        )}
+                      </ActionsCell>
+                    )}
+                  </DataRow>
+                ))}
+              </tbody>
+            </DataTable>
+            <Pagination
+              total={filtered.length}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
+                setPage(1)
+              }}
+            />
+          </div>
+        )}
       </section>
 
       {/* Modals */}

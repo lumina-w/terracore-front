@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
-import { EmptyState as SharedEmptyState } from '@/components/molecules/empty-state'
 import { CalcExplainer } from './CalcExplainer'
 import type { Explanation } from './calculationGuide'
 
@@ -97,21 +96,6 @@ export function CardNote({ children }: { children: React.ReactNode }) {
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>
-  )
-}
-
-export function EmptyState({ icon, message }: { icon: string; message: string }) {
-  return (
-    <SharedEmptyState
-      icon={
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Icon name={icon} size={18} />
-        </span>
-      }
-      className="text-center"
-    >
-      {message}
-    </SharedEmptyState>
   )
 }
 

@@ -1825,13 +1825,13 @@ function UsuariosContent() {
       {/* ── User cards ────────────────────────────────────────────────────── */}
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-border bg-white">
-          <EmptyState icon={<Icon name="search" size={22} />} className="py-12">
-            <p className="m-0 text-base font-semibold">Sin resultados</p>
-            <p className="m-0 text-center">
-              No hay usuarios que coincidan con los filtros actuales.
-            </p>
-            {hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
-          </EmptyState>
+          <EmptyState
+            icon="users"
+            title="Sin usuarios"
+            description="No hay usuarios que coincidan con los filtros actuales."
+            filtered
+            action={hasFilter && <ClearFiltersButton size="sm" onClick={clearAll} />}
+          />
         </div>
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">

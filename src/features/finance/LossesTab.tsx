@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { EmptyState } from '@/components/molecules/empty-state'
 import {
   ColumnHeads,
   DataHead,
@@ -29,16 +30,7 @@ import { FacilityField } from './FacilityField'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import {
-  EmptyState,
-  Field,
-  ModalShell,
-  RowActions,
-  SelectNative,
-  StateMessage,
-  inputCls,
-  tdCls,
-} from './ui'
+import { Field, ModalShell, RowActions, SelectNative, StateMessage, inputCls, tdCls } from './ui'
 import type { LossCause, LossDraft, LossRecord } from './types'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
@@ -368,7 +360,11 @@ export function LossesTab() {
           className="border-b border-border px-5 py-2"
         />
         {losses.length === 0 ? (
-          <EmptyState icon="trending-down" message="Todavía no hay pérdidas registradas." />
+          <EmptyState
+            icon="trending-down"
+            title="Sin pérdidas registradas"
+            description="Agrega tu primera pérdida para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={table} />
@@ -379,8 +375,8 @@ export function LossesTab() {
               <tbody>
                 {table.rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-6 text-center text-sm text-muted-foreground">
-                      Sin resultados con estos filtros.
+                    <td colSpan={7}>
+                      <EmptyState icon="search-x" title="Sin resultados" filtered />
                     </td>
                   </tr>
                 )}

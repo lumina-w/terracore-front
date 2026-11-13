@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import {
   ColumnHeads,
@@ -34,7 +35,7 @@ import {
   type WorkerDraft,
   type WorkerPayType,
 } from './moneyTypes'
-import { EmptyState, Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
 
 function emptyWorker(facilityId: string | null): WorkerDraft {
   return {
@@ -454,7 +455,11 @@ export function PersonnelTab() {
         }
       >
         {workers.length === 0 ? (
-          <EmptyState icon="hard-hat" message="Todavía no hay trabajadores registrados." />
+          <EmptyState
+            icon="hard-hat"
+            title="Sin trabajadores registrados"
+            description="Agrega tu primer trabajador para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={workerTable} />
@@ -522,7 +527,11 @@ export function PersonnelTab() {
         }
       >
         {logsApi.workLogs.length === 0 ? (
-          <EmptyState icon="clock" message="Todavía no hay horas registradas." />
+          <EmptyState
+            icon="clock"
+            title="Sin horas registradas"
+            description="Agrega tus primeras horas trabajadas para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={logTable} />

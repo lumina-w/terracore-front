@@ -229,12 +229,12 @@ describe('Cultivos layout matches Animales', () => {
     })
     renderPage()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeDisabled()
-    // The empty state sits in the card list and inside the table, whose headers
-    // and filters stay on screen with no rows.
-    expect(screen.getAllByText('Sin cultivos registrados').length).toBeGreaterThan(0)
-    const table = screen.getByRole('table')
-    for (const col of ['ID', 'Nombre', 'Tipo', 'Ubicación', 'Sede'])
-      expect(within(table).getAllByText(col).length, col).toBeGreaterThan(0)
+    // With no records the shared empty state replaces the table: no column headers.
+    expect(screen.getByText('Sin cultivos registrados')).toBeInTheDocument()
+    expect(
+      screen.getByText('Agrega tu primer cultivo o impórtalos desde una plantilla.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
     // The empty table offers no second create button: it lives in the header only.
     expect(screen.getAllByRole('button', { name: 'Nuevo cultivo' })).toHaveLength(1)
   })

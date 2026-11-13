@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -31,7 +32,7 @@ import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import { availableToSell, outstandingFor, paidFor, saleTotal } from './moneyService'
 import type { Sale, SaleDraft } from './moneyTypes'
 import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { EmptyState, Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
 
 interface BatchOption {
   id: string
@@ -413,7 +414,11 @@ export function SalesTab({
         }
       >
         {sales.length === 0 ? (
-          <EmptyState icon="hand-coins" message="Todavía no hay ventas registradas." />
+          <EmptyState
+            icon="hand-coins"
+            title="Sin ventas registradas"
+            description="Agrega tu primera venta para comenzar."
+          />
         ) : (
           <>
             <FilterBackdrop controls={table} />
@@ -424,11 +429,8 @@ export function SalesTab({
               <tbody>
                 {table.rows.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={columns.length}
-                      className="px-4 py-6 text-center text-sm text-muted-foreground"
-                    >
-                      Sin resultados con estos filtros.
+                    <td colSpan={columns.length}>
+                      <EmptyState icon="search-x" title="Sin resultados" filtered />
                     </td>
                   </tr>
                 )}

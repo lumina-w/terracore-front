@@ -35,51 +35,6 @@ export function DataTable({
   )
 }
 
-/**
- * The row a table shows when it has none: the headers (and their filters) stay
- * in place and the message spans every column. `filtered` swaps the "nothing
- * registered yet" wording for "no results".
- */
-export function EmptyTableRow({
-  colSpan,
-  ...props
-}: { colSpan: number } & React.ComponentProps<typeof TableEmpty>) {
-  return (
-    <tr>
-      <td colSpan={colSpan}>
-        <TableEmpty {...props} />
-      </td>
-    </tr>
-  )
-}
-
-/** Body of `EmptyTableRow`, also shown alone above a mobile card list. */
-export function TableEmpty({
-  icon = 'inbox',
-  title,
-  hint,
-  filtered = false,
-  filteredHint,
-}: {
-  icon?: React.ComponentProps<typeof Icon>['name']
-  title: string
-  hint?: React.ReactNode
-  filtered?: boolean
-  /** What is filtering, shown under "Sin resultados". */
-  filteredHint?: React.ReactNode
-}) {
-  const sub = filtered ? (filteredHint ?? 'No hay registros que coincidan con los filtros.') : hint
-  return (
-    <div className="flex flex-col items-center gap-2 px-5 py-12 text-center text-sm text-muted-foreground">
-      <Icon name={filtered ? 'search-x' : icon} size={36} className="text-muted-foreground/40" />
-      <span className="text-base font-semibold text-foreground">
-        {filtered ? 'Sin resultados' : title}
-      </span>
-      {sub && <span className="max-w-sm text-xs leading-relaxed">{sub}</span>}
-    </div>
-  )
-}
-
 /** The sticky header row. */
 export function DataHead({ children }: { children: React.ReactNode }) {
   return (

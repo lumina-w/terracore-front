@@ -335,10 +335,11 @@ function AlertasBody({
     return (
       <div className="flex flex-col gap-6">
         <div className="rounded-xl border border-border bg-white">
-          <EmptyState icon={<Icon name="circle-check" size={36} className="text-success" />}>
-            <p className="text-base font-semibold text-foreground">Sin alertas activas</p>
-            <p>No hay vacunas vencidas ni próximas en los próximos 30 días.</p>
-          </EmptyState>
+          <EmptyState
+            icon="circle-check"
+            title="Sin alertas activas"
+            description="No hay vacunas vencidas ni próximas en los próximos 30 días."
+          />
         </div>
         {calendario}
       </div>
@@ -629,10 +630,12 @@ function HistorialTab({
   )
 
   const noResults = (
-    <>
-      <p className="text-base font-semibold mb-1">Sin resultados</p>
-      <ClearFiltersButton size="sm" className="mt-2" onClick={clearAll} />
-    </>
+    <EmptyState
+      icon="syringe"
+      title="Sin eventos registrados"
+      filtered
+      action={<ClearFiltersButton size="sm" onClick={clearAll} />}
+    />
   )
 
   return (
@@ -652,10 +655,11 @@ function HistorialTab({
       />
 
       {historial.length === 0 ? (
-        <EmptyState icon={<Icon name="syringe" size={36} className="text-muted-foreground/40" />}>
-          <p className="text-base font-semibold text-foreground">No hay eventos registrados</p>
-          <p>Registra el primero desde la pestaña Por animal.</p>
-        </EmptyState>
+        <EmptyState
+          icon="syringe"
+          title="Sin eventos registrados"
+          description="Agrega tu primer evento o impórtalos desde una plantilla."
+        />
       ) : (
         <>
           <p className="text-xs text-muted-foreground shrink-0 lg:px-4 lg:pt-3">
@@ -666,124 +670,123 @@ function HistorialTab({
 
           {/* Mobile cards */}
           <div className="lg:hidden space-y-3">
-            {filtered.length === 0 ? (
-              <div className="py-16 text-center text-sm text-muted-foreground">{noResults}</div>
-            ) : (
-              paginated.map((r) => {
-                const a = animalMap.get(r.animalId)
-                const proxRel = r.proximaAplicada ? null : relDays(r.proxima)
-                const sede = sedeOf(r)
-                return (
-                  <div
-                    key={r._uuid}
-                    {...lockedRowProps(rowLock(r))}
-                    className={cn(
-                      'bg-white border border-border rounded-xl p-4 space-y-2',
-                      rowLock(r) && LOCKED_ROW_CLASS,
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                          {tipoOf(r)}
-                        </p>
-                        <p className="font-semibold text-foreground text-sm inline-flex items-center gap-0 break-words">
-                          {detalleOf(r) || '-'}
-                          <DirtyIndicator isDirty={r._dirty} />
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {a?.nombre ?? '-'} · <span className="font-mono">{a?.id ?? '-'}</span>
-                        </p>
+            {filtered.length === 0
+              ? noResults
+              : paginated.map((r) => {
+                  const a = animalMap.get(r.animalId)
+                  const proxRel = r.proximaAplicada ? null : relDays(r.proxima)
+                  const sede = sedeOf(r)
+                  return (
+                    <div
+                      key={r._uuid}
+                      {...lockedRowProps(rowLock(r))}
+                      className={cn(
+                        'bg-white border border-border rounded-xl p-4 space-y-2',
+                        rowLock(r) && LOCKED_ROW_CLASS,
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                            {tipoOf(r)}
+                          </p>
+                          <p className="font-semibold text-foreground text-sm inline-flex items-center gap-0 break-words">
+                            {detalleOf(r) || '-'}
+                            <DirtyIndicator isDirty={r._dirty} />
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {a?.nombre ?? '-'} · <span className="font-mono">{a?.id ?? '-'}</span>
+                          </p>
+                        </div>
+                        {withDose(r) && (
+                          <div className="flex flex-col items-end gap-1">
+                            <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}>
+                              Dosis: {RESULT_LABEL[r.resultado] ?? r.resultado}
+                            </Badge>
+                            <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                              Próxima: <NextDoseBadge r={r} />
+                            </span>
+                          </div>
+                        )}
                       </div>
-                      {withDose(r) && (
-                        <div className="flex flex-col items-end gap-1">
-                          <Badge tone={RESULTADO_TONE[r.resultado] ?? 'neutral'}>
-                            Dosis: {RESULT_LABEL[r.resultado] ?? r.resultado}
-                          </Badge>
-                          <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                            Próxima: <NextDoseBadge r={r} />
+                      <div className="text-xs space-y-1 pt-2 border-t border-border">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Fecha</span>
+                          <span>{fmtDateTime(r.aplicada)}</span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">Sede y ubicación</span>
+                          <span className="text-right">
+                            {[sede, r.ubicacion].filter(Boolean).join(' · ') || '-'}
                           </span>
                         </div>
-                      )}
-                    </div>
-                    <div className="text-xs space-y-1 pt-2 border-t border-border">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Fecha</span>
-                        <span>{fmtDateTime(r.aplicada)}</span>
-                      </div>
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted-foreground">Sede y ubicación</span>
-                        <span className="text-right">
-                          {[sede, r.ubicacion].filter(Boolean).join(' · ') || '-'}
-                        </span>
-                      </div>
-                      {withDose(r) && (
-                        <>
+                        {withDose(r) && (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Próxima dosis</span>
+                              <span
+                                className={cn(
+                                  proxRel?.kind === 'overdue' &&
+                                    'text-destructive-700 font-semibold',
+                                  (proxRel?.kind === 'today' || proxRel?.kind === 'tomorrow') &&
+                                    'text-warning-700 font-semibold',
+                                )}
+                              >
+                                {fmtDate(r.proxima)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Dosis</span>
+                              <span>
+                                {fmtQty(r.dosis)} {r.unidad}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        {(r.total_cost ?? r.treatment_cost) != null && (
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground">Próxima dosis</span>
-                            <span
-                              className={cn(
-                                proxRel?.kind === 'overdue' && 'text-destructive-700 font-semibold',
-                                (proxRel?.kind === 'today' || proxRel?.kind === 'tomorrow') &&
-                                  'text-warning-700 font-semibold',
-                              )}
+                            <span className="text-muted-foreground">Costo total</span>
+                            <span>{fmtCOP(r.total_cost ?? r.treatment_cost)}</span>
+                          </div>
+                        )}
+                        {vetMap.get(r.veterinario) && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Veterinario</span>
+                            <span>{vetMap.get(r.veterinario)}</span>
+                          </div>
+                        )}
+                        {r.notas && (
+                          <div className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">Notas</span>
+                            <span className="text-right break-words">{r.notas}</span>
+                          </div>
+                        )}
+                      </div>
+                      {hasActions && (
+                        <div className="flex gap-2 pt-2 border-t border-border">
+                          {canWrite && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              iconLeft={<Icon name="pencil" size={14} />}
+                              className="flex-1 max-md:min-h-12"
+                              onClick={() => onEdit(r)}
                             >
-                              {fmtDate(r.proxima)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Dosis</span>
-                            <span>
-                              {fmtQty(r.dosis)} {r.unidad}
-                            </span>
-                          </div>
-                        </>
-                      )}
-                      {(r.total_cost ?? r.treatment_cost) != null && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Costo total</span>
-                          <span>{fmtCOP(r.total_cost ?? r.treatment_cost)}</span>
-                        </div>
-                      )}
-                      {vetMap.get(r.veterinario) && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Veterinario</span>
-                          <span>{vetMap.get(r.veterinario)}</span>
-                        </div>
-                      )}
-                      {r.notas && (
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">Notas</span>
-                          <span className="text-right break-words">{r.notas}</span>
+                              Editar
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <DeleteButton
+                              size="sm"
+                              className="flex-1 max-md:min-h-12"
+                              onClick={() => onDelete(r)}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
-                    {hasActions && (
-                      <div className="flex gap-2 pt-2 border-t border-border">
-                        {canWrite && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            iconLeft={<Icon name="pencil" size={14} />}
-                            className="flex-1 max-md:min-h-12"
-                            onClick={() => onEdit(r)}
-                          >
-                            Editar
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <DeleteButton
-                            size="sm"
-                            className="flex-1 max-md:min-h-12"
-                            onClick={() => onDelete(r)}
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })
-            )}
+                  )
+                })}
             <Pagination
               total={filtered.length}
               pageSize={pageSize}
@@ -807,12 +810,7 @@ function HistorialTab({
                 <tbody>
                   {filtered.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan={columns.length}
-                        className="px-4 py-16 text-center text-sm text-muted-foreground"
-                      >
-                        {noResults}
-                      </td>
+                      <td colSpan={columns.length}>{noResults}</td>
                     </tr>
                   ) : (
                     paginated.map((r) => {
@@ -1144,6 +1142,18 @@ function PorAnimalTab({
     setColFilters({})
   }
 
+  const animalsEmpty = (
+    <EmptyState
+      icon="rabbit"
+      title="Sin animales registrados"
+      description={
+        hasFilter ? undefined : 'Registra animales en el módulo Animales para llevar su salud.'
+      }
+      filtered={hasFilter}
+      action={hasFilter && <ClearFiltersButton size="sm" onClick={clearFilters} />}
+    />
+  )
+
   useEffect(() => {
     if (resetKey > 0) clearFilters()
   }, [resetKey])
@@ -1170,11 +1180,7 @@ function PorAnimalTab({
         {animalesLoading && animals.length === 0 ? (
           <ListSkeleton rows={4} label="Cargando animales…" />
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            <p className="text-base font-semibold mb-1">Sin resultados</p>
-            <p>Ajusta los filtros para ver animales.</p>
-            {hasFilter && <ClearFiltersButton size="sm" className="mt-3" onClick={clearFilters} />}
-          </div>
+          animalsEmpty
         ) : (
           paginated.map((a) => {
             const s = summaries.get(a._uuid)!
@@ -1404,15 +1410,7 @@ function PorAnimalTab({
               ) : (
                 filtered.length === 0 && (
                   <tr>
-                    <td colSpan={11}>
-                      <div className="py-16 text-center text-sm text-muted-foreground">
-                        <p className="text-base font-semibold mb-1">Sin resultados</p>
-                        <p>Ajusta los filtros para ver animales.</p>
-                        {hasFilter && (
-                          <ClearFiltersButton size="sm" className="mt-3" onClick={clearFilters} />
-                        )}
-                      </div>
-                    </td>
+                    <td colSpan={11}>{animalsEmpty}</td>
                   </tr>
                 )
               )}

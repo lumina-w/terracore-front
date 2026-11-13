@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { useAnimalProfitability, useCropProfitability } from '@/hooks/useFinance'
@@ -20,7 +21,7 @@ import {
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { LoteCostsTab } from './LoteCostsTab'
 import { fmtDate, fmtMoney, fmtPct } from './format'
-import { CardNote, EmptyState, StateMessage, tdCls, thCls } from './ui'
+import { CardNote, StateMessage, tdCls, thCls } from './ui'
 import type { AnimalProfitabilityRow, CropProfitabilityRow } from './types'
 
 const n = (v: number | string | null | undefined): number => Number(v ?? 0)
@@ -53,7 +54,11 @@ function CropProfitabilitySection() {
             'Los insumos de los lotes ligados al cultivo se reparten al cultivo al costo unitario actual: no son un gasto adicional.'}
         </CardNote>
         {rows.length === 0 ? (
-          <EmptyState icon="sprout" message="Todavía no hay cultivos para calcular." />
+          <EmptyState
+            icon="sprout"
+            title="Sin cultivos para calcular"
+            description="Registra cultivos para ver su rentabilidad."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
@@ -175,7 +180,8 @@ function AnimalProfitabilitySection() {
         {rows.length === 0 ? (
           <EmptyState
             icon="beef"
-            message="Todavía no has vendido animales. Cuando des de baja uno por venta, aparece aquí."
+            title="Sin animales vendidos"
+            description="Cuando des de baja un animal por venta, aparecerá aquí."
           />
         ) : (
           <div className="overflow-x-auto">

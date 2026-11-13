@@ -179,10 +179,11 @@ export function FacilityAccessModal({
           {error}
         </Notice>
       ) : facilities.length === 0 ? (
-        <EmptyState icon={<Icon name="building-2" size={22} />}>
-          <p className="m-0 text-base font-semibold">Sin sedes</p>
-          <p className="m-0">Necesitas al menos una sede registrada para asignar accesos.</p>
-        </EmptyState>
+        <EmptyState
+          icon="building-2"
+          title="Sin sedes registradas"
+          description="Necesitas al menos una sede registrada para asignar accesos."
+        />
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -275,10 +276,12 @@ export function FacilityAccessModal({
               </div>
 
               {visible.length === 0 ? (
-                <EmptyState icon={<Icon name="search" size={22} />}>
-                  <p className="m-0 text-base font-semibold">Sin usuarios</p>
-                  <p className="m-0">No hay usuarios que coincidan.</p>
-                </EmptyState>
+                <EmptyState
+                  icon="users"
+                  title="Sin usuarios"
+                  description="No hay usuarios que coincidan con la búsqueda."
+                  filtered
+                />
               ) : (
                 <ul className="m-0 flex min-w-0 list-none flex-col divide-y divide-muted rounded-xl border border-border bg-white p-0">
                   {visible.map((u) => {

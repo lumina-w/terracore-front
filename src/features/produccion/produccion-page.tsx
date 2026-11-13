@@ -1,11 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
-import {
-  ColumnHeads,
-  EmptyTableRow,
-  FilterBackdrop,
-  TableEmpty,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
@@ -1459,13 +1455,14 @@ function ProduccionContent() {
   }, [data, monthCurrent, prevMonthDate])
 
   const hasFilter = !!(query || table.hasFilter)
+  const emptyFiltered = data.some((r) => inHistory(r) === showHistory)
   const emptyProps = {
     icon: 'layers',
-    title: showHistory ? 'Sin lotes en el historial' : 'Sin lotes disponibles',
-    hint: showHistory
-      ? 'Aquí quedan los lotes agotados y los anulados.'
-      : 'Registra tu primer lote de producción o impórtalos desde una plantilla.',
-    filtered: data.some((r) => inHistory(r) === showHistory),
+    title: 'Sin lotes de producción registrados',
+    description: emptyFiltered
+      ? undefined
+      : 'Agrega tu primer lote de producción o impórtalos desde una plantilla.',
+    filtered: emptyFiltered,
   }
 
   if (loading) return <PageSkeleton label="Cargando producción…" />
@@ -1884,7 +1881,7 @@ function ProduccionContent() {
 
           {filtered.length === 0 && (
             <div className="lg:hidden">
-              <TableEmpty {...emptyProps} />
+              <EmptyState {...emptyProps} />
             </div>
           )}
 
@@ -1996,178 +1993,185 @@ function ProduccionContent() {
               'hidden lg:block bg-card border border-border rounded-xl overflow-hidden',
             )}
           >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  {(() => {
-                    const allPageUuids = paginated.map((r) => r._uuid)
-                    const allSelectedOnPage =
-                      allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
-                    return (
-                      <tr>
-                        {canDelete && (
-                          <th className="bg-background border-b border-border w-10 px-4">
-                            <Checkbox
-                              checked={allSelectedOnPage}
-                              onCheckedChange={(checked) => {
-                                if (checked) setSelectedIds((s) => new Set([...s, ...allPageUuids]))
-                                else
+            {filtered.length === 0 ? (
+              <EmptyState {...emptyProps} />
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      {(() => {
+                        const allPageUuids = paginated.map((r) => r._uuid)
+                        const allSelectedOnPage =
+                          allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
+                        return (
+                          <tr>
+                            {canDelete && (
+                              <th className="bg-background border-b border-border w-10 px-4">
+                                <Checkbox
+                                  checked={allSelectedOnPage}
+                                  onCheckedChange={(checked) => {
+                                    if (checked)
+                                      setSelectedIds((s) => new Set([...s, ...allPageUuids]))
+                                    else
+                                      setSelectedIds((s) => {
+                                        const n = new Set(s)
+                                        allPageUuids.forEach((id) => n.delete(id))
+                                        return n
+                                      })
+                                  }}
+                                />
+                              </th>
+                            )}
+                            <ColumnHeads
+                              columns={columns}
+                              controls={table}
+                              skip={hasActions ? [] : ['acciones']}
+                            />
+                          </tr>
+                        )
+                      })()}
+                    </thead>
+                    <tbody>
+                      {paginated.map((r) => (
+                        <tr
+                          key={r._uuid}
+                          {...lockedRowProps(rowLock(r))}
+                          className={cn(
+                            'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                            selectedIds.has(r._uuid) && 'bg-primary-50',
+                            rowLock(r) && LOCKED_ROW_CLASS,
+                          )}
+                        >
+                          {canDelete && (
+                            <td className="px-4 py-3.5 w-10">
+                              <Checkbox
+                                checked={selectedIds.has(r._uuid)}
+                                onCheckedChange={(checked) =>
                                   setSelectedIds((s) => {
                                     const n = new Set(s)
-                                    allPageUuids.forEach((id) => n.delete(id))
+                                    if (checked) n.add(r._uuid)
+                                    else n.delete(r._uuid)
                                     return n
                                   })
-                              }}
-                            />
-                          </th>
-                        )}
-                        <ColumnHeads
-                          columns={columns}
-                          controls={table}
-                          skip={hasActions ? [] : ['acciones']}
-                        />
-                      </tr>
-                    )
-                  })()}
-                </thead>
-                <tbody>
-                  {filtered.length === 0 && (
-                    <EmptyTableRow
-                      colSpan={columns.length - (hasActions ? 0 : 1) + (canDelete ? 1 : 0)}
-                      {...emptyProps}
-                    />
-                  )}
-                  {paginated.map((r) => (
-                    <tr
-                      key={r._uuid}
-                      {...lockedRowProps(rowLock(r))}
-                      className={cn(
-                        'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                        selectedIds.has(r._uuid) && 'bg-primary-50',
-                        rowLock(r) && LOCKED_ROW_CLASS,
-                      )}
-                    >
-                      {canDelete && (
-                        <td className="px-4 py-3.5 w-10">
-                          <Checkbox
-                            checked={selectedIds.has(r._uuid)}
-                            onCheckedChange={(checked) =>
-                              setSelectedIds((s) => {
-                                const n = new Set(s)
-                                if (checked) n.add(r._uuid)
-                                else n.delete(r._uuid)
-                                return n
-                              })
-                            }
-                          />
-                        </td>
-                      )}
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-0">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBatch(r)}
-                            className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                          >
-                            {r.id || 'Sin ID aún'}
-                          </button>
-                          <DirtyIndicator isDirty={r._dirty} />
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-foreground">
-                        {r.nombre || '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm hidden xl:table-cell">{batchBranch(r)}</td>
-                      <td className="px-4 py-3.5">
-                        <ProductoPill value={r.producto} />
-                      </td>
-                      <td className="px-4 py-3.5 text-sm">{r.productoNombre || '-'}</td>
-                      <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
-                      <td className="px-4 py-3.5 text-sm max-w-[220px] truncate hidden lg:table-cell">
-                        {originOf(r) || '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                        {r.ubicacion || '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                        {facilityName(r.facility) ?? '-'}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
-                        <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
-                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
-                        {availableOf(r).toLocaleString('es-CO')}{' '}
-                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <BatchStatusBadge status={r.estado ?? 'disponible'} />
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                        {fmtCOP(batchProductionCost(r, unitCostOf).total)}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                        {(() => {
-                          const u = batchProductionCost(r, unitCostOf).perUnit
-                          return u != null ? fmtCOP(u) : '-'
-                        })()}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
-                        {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
-                          r.responsable) ||
-                          '-'}
-                      </td>
-                      <td className="px-4 py-3.5 max-w-[260px] hidden xl:table-cell">
-                        <ExpandableSupplies supplies={r.suppliesUsed} />
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                        {r.horas == null ? '-' : r.horas}
-                      </td>
-                      <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
-                        <ExpandableNote note={r.notas || null} />
-                      </td>
-                      {hasActions && (
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          {canWrite && (
-                            <IconButton
-                              variant="ghost"
-                              size="sm"
-                              title="Editar"
-                              aria-label="Editar"
-                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                            >
-                              <Icon name="pencil" size={15} />
-                            </IconButton>
+                                }
+                              />
+                            </td>
                           )}
-                          {canDelete && (
-                            <IconButton
-                              variant="ghost"
-                              size="sm"
-                              title="Eliminar"
-                              aria-label="Eliminar"
-                              className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                            >
-                              <Icon name="trash-2" size={15} />
-                            </IconButton>
+                          <td className="px-4 py-3.5">
+                            <span className="inline-flex items-center gap-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedBatch(r)}
+                                className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                              >
+                                {r.id || 'Sin ID aún'}
+                              </button>
+                              <DirtyIndicator isDirty={r._dirty} />
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-sm font-medium text-foreground">
+                            {r.nombre || '-'}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
+                            {batchBranch(r)}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <ProductoPill value={r.producto} />
+                          </td>
+                          <td className="px-4 py-3.5 text-sm">{r.productoNombre || '-'}</td>
+                          <td className="px-4 py-3.5 text-sm whitespace-nowrap">
+                            {fmtFecha(r.fecha)}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm max-w-[220px] truncate hidden lg:table-cell">
+                            {originOf(r) || '-'}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                            {r.ubicacion || '-'}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                            {facilityName(r.facility) ?? '-'}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
+                            <span className="font-semibold">
+                              {r.cantidad.toLocaleString('es-CO')}
+                            </span>{' '}
+                            <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                          </td>
+                          <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
+                            {availableOf(r).toLocaleString('es-CO')}{' '}
+                            <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <BatchStatusBadge status={r.estado ?? 'disponible'} />
+                          </td>
+                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
+                            {fmtCOP(batchProductionCost(r, unitCostOf).total)}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
+                            {(() => {
+                              const u = batchProductionCost(r, unitCostOf).perUnit
+                              return u != null ? fmtCOP(u) : '-'
+                            })()}
+                          </td>
+                          <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
+                            {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
+                              r.responsable) ||
+                              '-'}
+                          </td>
+                          <td className="px-4 py-3.5 max-w-[260px] hidden xl:table-cell">
+                            <ExpandableSupplies supplies={r.suppliesUsed} />
+                          </td>
+                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
+                            {r.horas == null ? '-' : r.horas}
+                          </td>
+                          <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
+                            <ExpandableNote note={r.notas || null} />
+                          </td>
+                          {hasActions && (
+                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                              {canWrite && (
+                                <IconButton
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Editar"
+                                  aria-label="Editar"
+                                  onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                                >
+                                  <Icon name="pencil" size={15} />
+                                </IconButton>
+                              )}
+                              {canDelete && (
+                                <IconButton
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Eliminar"
+                                  aria-label="Eliminar"
+                                  className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
+                                  onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                                >
+                                  <Icon name="trash-2" size={15} />
+                                </IconButton>
+                              )}
+                            </td>
                           )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              total={filtered.length}
-              pageSize={pageSize}
-              page={page}
-              onPage={setPage}
-              onPageSize={(s) => {
-                setPageSize(s)
-                setPage(1)
-              }}
-            />
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  total={filtered.length}
+                  pageSize={pageSize}
+                  page={page}
+                  onPage={setPage}
+                  onPageSize={(s) => {
+                    setPageSize(s)
+                    setPage(1)
+                  }}
+                />
+              </>
+            )}
           </div>
         </div>
         {/* end table area */}
