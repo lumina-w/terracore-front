@@ -318,11 +318,16 @@ export function AppLayout({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <Button variant="primary" className="w-full cursor-pointer">
-                        Ver planes ($) →
+                      <Button
+                        iconLeft={<Icon name="sparkles" size={16} />}
+                        variant="primary"
+                        className="w-full cursor-pointer"
+                      >
+                        Ver planes
                       </Button>
                     </a>
                     <Button
+                      iconLeft={<Icon name="key-round" size={16} />}
                       variant="outline"
                       onClick={() => setActivateOpen(true)}
                       className="cursor-pointer"

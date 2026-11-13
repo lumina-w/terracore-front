@@ -28,7 +28,7 @@ export function BlockedScreen() {
           iconLeft={<Icon name="credit-card" size={16} />}
           onClick={() => navigate('/suscripcion')}
         >
-          Ir a Billing
+          Actualizar tarjeta
         </Button>
       </div>
     </div>

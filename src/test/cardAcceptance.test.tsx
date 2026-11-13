@@ -328,11 +328,11 @@ describe('a saved card that has no payment source', () => {
     expect(screen.getByText('Vuelve a ingresar tu tarjeta.')).toBeInTheDocument()
     expect(screen.getByText(/VISA terminada en 4242/)).toBeInTheDocument()
     expect(screen.getByText(/ya no se puede cobrar/)).toBeInTheDocument()
-    // It is not offered as a working card, nor as "no card at all".
-    expect(screen.queryByRole('button', { name: /Actualizar tarjeta/ })).toBeNull()
+    // It is not offered as a working card (one button, the re-entry one), nor as "no card at all".
+    expect(screen.getAllByRole('button', { name: /Actualizar tarjeta/ })).toHaveLength(1)
     expect(screen.queryByText(/No tienes un método de pago registrado/)).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: /Ingresar tarjeta de nuevo/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Actualizar tarjeta/ }))
 
     expect(await screen.findByLabelText('Número de tarjeta')).toBeInTheDocument()
     expect(await termsBox()).not.toBeChecked()
@@ -349,7 +349,7 @@ describe('a saved card that has no payment source', () => {
     render(<PaymentMethodSection status={LEGACY} onChange={() => {}} />)
 
     expect(screen.getByText('Vuelve a ingresar tu tarjeta.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Ingresar tarjeta de nuevo/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Actualizar tarjeta/ })).toBeNull()
     expect(
       screen.getByText('Solo un administrador puede ingresar la tarjeta de nuevo.'),
     ).toBeInTheDocument()

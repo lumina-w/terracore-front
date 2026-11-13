@@ -1118,7 +1118,7 @@ export function LoginPage() {
                       setTab('login')
                     }}
                   >
-                    Volver a ingresar
+                    Volver al inicio de sesión
                   </Button>
                 </div>
               </div>

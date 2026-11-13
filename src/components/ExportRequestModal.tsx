@@ -77,7 +77,7 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
               </p>
             </div>
             <Button variant="primary" iconLeft={<Check size={16} />} onClick={onClose}>
-              Listo
+              Entendido
             </Button>
           </>
         ) : (

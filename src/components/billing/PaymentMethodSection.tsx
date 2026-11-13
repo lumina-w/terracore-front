@@ -95,7 +95,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                   iconLeft={<Icon name="credit-card" size={16} />}
                   onClick={requireConnection(() => setShowCardModal(true))}
                 >
-                  Ingresar tarjeta de nuevo
+                  Actualizar tarjeta
                 </Button>
                 <Button
                   variant="danger"
@@ -134,7 +134,7 @@ export function PaymentMethodSection({ status, onChange }: Props) {
                 <Button
                   variant="outline"
                   size="md"
-                  iconLeft={<Icon name="refresh-cw" size={14} />}
+                  iconLeft={<Icon name="credit-card" size={16} />}
                   onClick={requireConnection(() => setShowCardModal(true))}
                 >
                   Actualizar tarjeta

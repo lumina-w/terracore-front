@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
@@ -45,9 +46,7 @@ export function PlanLimitModal({ kind, plan, nextPlan, onClose }: Props) {
       onBackdropClick={onClose}
       footer={
         <>
-          <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-            Cerrar
-          </Button>
+          <ModalCloseButton onClick={onClose} />
           {nextName && (
             <Button
               variant="primary"

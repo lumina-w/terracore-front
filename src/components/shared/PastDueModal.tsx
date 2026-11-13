@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
@@ -28,16 +29,9 @@ export function PastDueModal({ onClose }: Props) {
               navigate('/suscripcion')
             }}
           >
-            Actualizar pago
+            Actualizar tarjeta
           </Button>
-          <Button
-            variant="outline"
-            iconLeft={<Icon name="x" size={16} />}
-            onClick={onClose}
-            className="cursor-pointer"
-          >
-            Cerrar
-          </Button>
+          <ModalCloseButton onClick={onClose} />
         </>
       }
     />

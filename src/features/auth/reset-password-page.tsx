@@ -132,7 +132,7 @@ export function ResetPasswordPage() {
       )}
       <div className="flex justify-center">
         <TextAction onClick={() => navigate('/ingresar')} icon={<ArrowLeft size={14} />}>
-          Volver a ingresar
+          Volver al inicio de sesión
         </TextAction>
       </div>
     </AuthShell>

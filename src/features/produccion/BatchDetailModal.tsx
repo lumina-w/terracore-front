@@ -229,7 +229,7 @@ export function BatchDetailModal({
               iconLeft={<Icon name="pencil" size={16} />}
               onClick={() => onEdit(batch)}
             >
-              Editar lote
+              Editar
             </Button>
           )}
         </div>

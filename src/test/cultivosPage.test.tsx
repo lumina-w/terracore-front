@@ -520,7 +520,7 @@ describe('Cultivos CSV import', () => {
 
     expect(await screen.findByText('El archivo contiene 1 error')).toBeInTheDocument()
     expect(screen.getByText("Campo 'Código': 'MAI-001' ya existe")).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Descargar CSV de errores/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar errores en CSV/ })).toBeInTheDocument()
     expect(refetch).not.toHaveBeenCalled()
   })
 

@@ -1790,7 +1790,7 @@ function ImportCSVModal({
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadImportedErrorCSV}
             >
-              Descargar CSV de errores
+              Descargar errores en CSV
             </Button>
           )}
           {backendErrors && (
@@ -1799,7 +1799,7 @@ function ImportCSVModal({
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadErrorCSV}
             >
-              Descargar CSV de errores
+              Descargar errores en CSV
             </Button>
           )}
           {stage === 'done' && (
@@ -2201,7 +2201,7 @@ function ExitAnimalModal({
           <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
-            iconLeft={<Icon name="check" size={16} />}
+            iconLeft={<Icon name="log-out" size={16} />}
             disabled={!valid}
             onClick={async () => {
               setBusy(true)
@@ -3362,7 +3362,7 @@ function AnimalesContent() {
                     <CancelButton onClick={() => setModal(null)} />
                     <Button
                       variant="primary"
-                      iconLeft={<Icon name="check" size={16} />}
+                      iconLeft={<Icon name="undo-2" size={16} />}
                       onClick={async () => {
                         try {
                           await revertExit(modal.row._uuid)

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -1357,9 +1358,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
         )}
       </div>
       <ModalFooter>
-        <Button variant="outline" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
-          Cerrar
-        </Button>
+        <ModalCloseButton onClick={onClose} />
       </ModalFooter>
     </>
   )
@@ -2709,7 +2708,7 @@ function InsumosContent() {
                               iconLeft={<Icon name="arrow-up-down" size={13} />}
                               onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
                             >
-                              Stock
+                              Ajustar stock
                             </Button>
                           )}
                           <Button
@@ -2719,7 +2718,7 @@ function InsumosContent() {
                             iconLeft={<Icon name="history" size={13} />}
                             onClick={() => setModal({ kind: 'history', row: r })}
                           >
-                            Historial
+                            Ver historial
                           </Button>
                           {canWrite && (
                             <Button
@@ -2959,7 +2958,7 @@ function InsumosContent() {
                                     iconLeft={<Icon name="arrow-up-down" size={14} />}
                                     onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
                                   >
-                                    Ajustar
+                                    Ajustar stock
                                   </Button>
                                 )}
                                 <IconButton

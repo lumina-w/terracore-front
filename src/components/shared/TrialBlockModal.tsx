@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { getPlanDetails } from '@/lib/planRecommendation'
@@ -32,14 +33,7 @@ export function TrialBlockModal({ plan = 'PROFESIONAL', onClose }: Props) {
               Ver planes
             </Button>
           </a>
-          <Button
-            variant="outline"
-            iconLeft={<Icon name="x" size={16} />}
-            onClick={onClose}
-            className="cursor-pointer"
-          >
-            Cerrar
-          </Button>
+          <ModalCloseButton onClick={onClose} />
         </>
       }
     >

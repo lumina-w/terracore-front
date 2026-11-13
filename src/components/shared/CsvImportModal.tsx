@@ -228,7 +228,7 @@ export function CsvImportModal<T>({
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadServerErrors}
             >
-              Descargar CSV de errores
+              Descargar errores en CSV
             </Button>
           )}
           <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
