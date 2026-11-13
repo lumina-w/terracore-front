@@ -195,14 +195,14 @@ describe('Edit animal form', () => {
 })
 
 describe('form notes', () => {
-  it('shows the required legend and the offline note above the fields', async () => {
+  it('shows the required legend and the offline note below the fields', async () => {
     await openForm()
     const offline = screen.getByText('Se guarda aunque no tengas conexión.')
     const legend = screen.getByText(/Los campos marcados con asterisco/)
     const firstField = document.getElementById('animal-nombre') as HTMLElement
     const before = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(before(legend, firstField)).toBe(true)
-    expect(before(offline, firstField)).toBe(true)
+    expect(before(firstField, legend)).toBe(true)
+    expect(before(legend, offline)).toBe(true)
   })
 })

@@ -255,16 +255,6 @@ function CropForm({
         </>
       }
     >
-      <div className="mb-4 flex flex-col gap-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
-          obligatorios.
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Icon name="cloud" size={14} />
-          Se guarda aunque no tengas conexión.
-        </span>
-      </div>
       <FormGrid>
         {field(
           'crop-code',
@@ -410,6 +400,16 @@ function CropForm({
           </span>
         </div>
       </FormGrid>
+      <div className="mt-4 flex flex-col gap-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <span className="font-semibold text-accent">*</span> Los campos marcados con asterisco son
+          obligatorios.
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Icon name="cloud" size={14} />
+          Se guarda aunque no tengas conexión.
+        </span>
+      </div>
     </ModalShell>
   )
 }
