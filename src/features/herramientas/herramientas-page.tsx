@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FilterButton, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton } from '@/components/ui/skeleton'
@@ -615,7 +616,7 @@ function HerramientasContent() {
       </div>
 
       {/* Condition and sorting (mobile) */}
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <MobileListFilters
           selects={[
             {
@@ -653,17 +654,17 @@ function HerramientasContent() {
         </Notice>
       )}
 
-      <section className="md:overflow-hidden md:rounded-xl md:border md:border-border md:bg-white">
+      <ListPanel>
         {/* Totals + search + cost range */}
-        <div className="flex flex-col gap-3 pb-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:border-b md:border-border md:p-4">
-          <p className="text-sm text-muted-foreground max-md:hidden">
+        <ListPanelHeader>
+          <p className="text-sm text-muted-foreground max-lg:hidden">
             Valor total del equipo{' '}
             <strong className="font-semibold text-foreground">{fmtCOP(totalValue)}</strong> · costo
             de mantenimiento{' '}
             <strong className="font-semibold text-foreground">{fmtCOP(totalMaintenance)}</strong>
           </p>
-          <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
-            <div className="min-w-0 md:w-80">
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+            <div className="min-w-0 lg:w-80">
               <Input
                 className={MOBILE_FIELD}
                 iconLeft={<Icon name="search" size={16} />}
@@ -685,13 +686,13 @@ function HerramientasContent() {
               }}
             />
           </div>
-        </div>
+        </ListPanelHeader>
 
         {filtered.length === 0 && emptyState}
 
         {/* Mobile card list */}
         {filtered.length > 0 && (
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3 lg:hidden">
             {paginated.map((r) => (
               <div
                 key={r._uuid}
@@ -758,7 +759,7 @@ function HerramientasContent() {
 
         {/* Table: hidden on mobile */}
         {filtered.length > 0 && (
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <DataTable>
               <DataHead>
                 <ColumnHeads
@@ -843,7 +844,7 @@ function HerramientasContent() {
             />
           </div>
         )}
-      </section>
+      </ListPanel>
 
       {/* Modals */}
       {modal?.kind === 'import' && (

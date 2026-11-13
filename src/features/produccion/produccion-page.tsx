@@ -1,4 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { HistoryNotice } from '@/components/shared/HistoryNotice'
+import { SearchField } from '@/components/molecules/search-field'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
@@ -71,7 +74,6 @@ import { db } from '@/lib/db'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
-import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -1765,77 +1767,84 @@ function ProduccionContent() {
         </div>
 
         {/* Table area */}
-        <div className="flex flex-col gap-4">
-          {/* Search + actions bar */}
-          <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between w-full">
-            <div className="flex-1 min-w-0 min-[900px]:min-w-[240px] min-[900px]:max-w-[600px]">
-              <Input
-                iconLeft={<Icon name="search" size={16} />}
+        <ListPanel>
+          <ListPanelHeader centered>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              <SearchField
                 placeholder="Buscar lote, producto, responsable, insumo…"
                 value={query}
-                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+                onChange={(e) => setQuery(e.target.value)}
+                className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
               />
             </div>
-            <div role="group" aria-label="Existencias" className="flex flex-wrap gap-1.5">
-              <Chip
-                active={!showHistory}
-                count={data.filter((r) => !inHistory(r)).length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => {
-                  setShowHistory(false)
-                  setPage(1)
-                }}
+            <Segmented
+              ariaLabel="Existencias"
+              value={showHistory ? 'historial' : 'activos'}
+              onValueChange={(v) => {
+                setShowHistory(v === 'historial')
+                setPage(1)
+              }}
+              className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
+            >
+              <Segment value="activos">
+                <Icon name="package-check" size={15} /> Activos
+              </Segment>
+              <Segment value="historial">
+                <Icon name="history" size={15} /> Historial
+              </Segment>
+            </Segmented>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
+                {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
+                  <Chip
+                    key={g}
+                    active={categoryGroup === g}
+                    count={
+                      g === 'all'
+                        ? data.length
+                        : data.filter((r) => isInCategoryGroup(r.rama, g)).length
+                    }
+                    className="shrink-0 max-md:h-9"
+                    onClick={() => {
+                      setCategoryGroup(g)
+                      setPage(1)
+                    }}
+                  >
+                    {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
+                  </Chip>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {selectedIds.size > 0 && canDelete && (
+                  <Button
+                    variant="danger"
+                    size="md"
+                    iconLeft={<Icon name="trash-2" size={15} />}
+                    className="flex-1 sm:flex-none justify-center"
+                    onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
+                  >
+                    <span className="hidden sm:inline">
+                      Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
+                    </span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </ListPanelHeader>
+
+          {showHistory && (
+            <div className="lg:px-4 lg:pt-4">
+              <HistoryNotice
+                shown={filtered.length}
+                total={data.filter(inHistory).length}
+                noun={['lote', 'lotes']}
+                hasFilter={hasFilter}
+                onClearFilters={clearAll}
               >
-                Disponibles
-              </Chip>
-              <Chip
-                active={showHistory}
-                count={data.filter(inHistory).length}
-                className="shrink-0 max-md:h-9"
-                onClick={() => {
-                  setShowHistory(true)
-                  setPage(1)
-                }}
-              >
-                Historial
-              </Chip>
+                Lotes que ya no tienen existencias para vender: agotados y anulados.
+              </HistoryNotice>
             </div>
-            <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
-              {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
-                <Chip
-                  key={g}
-                  active={categoryGroup === g}
-                  count={
-                    g === 'all'
-                      ? data.length
-                      : data.filter((r) => isInCategoryGroup(r.rama, g)).length
-                  }
-                  className="shrink-0 max-md:h-9"
-                  onClick={() => {
-                    setCategoryGroup(g)
-                    setPage(1)
-                  }}
-                >
-                  {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
-                </Chip>
-              ))}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {selectedIds.size > 0 && canDelete && (
-                <Button
-                  variant="danger"
-                  size="md"
-                  iconLeft={<Icon name="trash-2" size={15} />}
-                  className="flex-1 sm:flex-none justify-center"
-                  onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
-                >
-                  <span className="hidden sm:inline">
-                    Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
-                  </span>
-                </Button>
-              )}
-            </div>
-          </div>
+          )}
 
           {/* Mobile filters (< lg) */}
           <MobileListFilters
@@ -1879,11 +1888,7 @@ function ProduccionContent() {
             }}
           />
 
-          {filtered.length === 0 && (
-            <div className="lg:hidden">
-              <EmptyState {...emptyProps} />
-            </div>
-          )}
+          {filtered.length === 0 && <EmptyState {...emptyProps} />}
 
           {/* Mobile card list */}
           <div
@@ -1988,14 +1993,8 @@ function ProduccionContent() {
           </div>
 
           {/* Table: hidden on mobile/tablet */}
-          <div
-            className={cn(
-              'hidden lg:block bg-card border border-border rounded-xl overflow-hidden',
-            )}
-          >
-            {filtered.length === 0 ? (
-              <EmptyState {...emptyProps} />
-            ) : (
+          {filtered.length > 0 && (
+            <div className="hidden lg:block">
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-sm">
@@ -2171,9 +2170,9 @@ function ProduccionContent() {
                   }}
                 />
               </>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </ListPanel>
         {/* end table area */}
       </div>
       {/* end mid section */}

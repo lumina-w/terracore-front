@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { HistoryNotice } from '@/components/shared/HistoryNotice'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import type { ColFilterVal } from '@/components/shared/SortableTh'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
@@ -45,7 +47,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
-import { ClearFiltersButton, ModuleActions } from '@/components/molecules/module-actions'
+import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
@@ -1271,26 +1273,16 @@ function MovimientosTab() {
   return (
     <div className="flex flex-col gap-3">
       <FilterBackdrop controls={table} />
-      <div className="flex items-center gap-3 rounded-xl border border-accent-100 bg-accent-50 px-4 py-3 text-sm text-accent-700">
-        <Icon name="info" size={16} className="shrink-0" />
-        <div className="flex-1">
-          <p>
-            Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por
-            producción y aplicación de vacunas.
-          </p>
-          <p className="mt-0.5 text-xs opacity-80">
-            {filtered.length !== movements.length
-              ? `${filtered.length} de ${movements.length} movimientos`
-              : `${movements.length} movimiento${movements.length !== 1 ? 's' : ''} en total`}
-          </p>
-        </div>
-        <ClearFiltersButton
-          size="sm"
-          disabled={!hasFilter}
-          onClick={() => table.setFilters({})}
-          className="max-md:hidden"
-        />
-      </div>
+      <HistoryNotice
+        shown={filtered.length}
+        total={movements.length}
+        noun={['movimiento', 'movimientos']}
+        hasFilter={hasFilter}
+        onClearFilters={() => table.setFilters({})}
+      >
+        Registro de todas las entradas y salidas de stock: ajustes manuales, consumos por producción
+        y aplicación de vacunas.
+      </HistoryNotice>
 
       {movements.length === 0 ? (
         <EmptyState
@@ -1786,9 +1778,9 @@ function InsumosContent() {
 
       {activeTab === 'inventario' && <SuppliesSummaryCards insumos={data} loading={false} />}
 
-      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
+      <ListPanel>
         {/* Search on the left, the tabs centred between it and the stock chips on the right. */}
-        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:p-4 lg:border-b lg:border-border">
+        <ListPanelHeader centered>
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             {activeTab === 'inventario' && (
               <SearchField
@@ -1849,7 +1841,7 @@ function InsumosContent() {
               </>
             )}
           </div>
-        </div>
+        </ListPanelHeader>
 
         {activeTab === 'inventario' && (
           <MobileListFilters
@@ -2117,7 +2109,7 @@ function InsumosContent() {
             )}
           </div>
         )}
-      </section>
+      </ListPanel>
 
       {/* Detail modal */}
       {modal?.kind === 'detail' && (

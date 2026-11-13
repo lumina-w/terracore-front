@@ -1,4 +1,5 @@
 import { isMissing } from '@/lib/requiredFields'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { ListSkeleton, PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS, type FacilityLock } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -279,12 +280,12 @@ function AlertasTab({
   ...props
 }: React.ComponentProps<typeof AlertasBody> & { tabs: React.ReactNode }) {
   return (
-    <section className={TAB_CARD}>
+    <ListPanel>
       <TabCardHeader tabs={tabs} />
       <div className="lg:p-4">
         <AlertasBody {...props} />
       </div>
-    </section>
+    </ListPanel>
   )
 }
 
@@ -407,16 +408,13 @@ function TabCardHeader({
   right?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:p-4 lg:border-b lg:border-border">
+    <ListPanelHeader centered>
       <div className="flex flex-wrap items-center gap-2 max-lg:order-first">{left}</div>
       <div className="lg:justify-self-center">{tabs}</div>
       <div className="flex flex-wrap items-center justify-end gap-2">{right}</div>
-    </div>
+    </ListPanelHeader>
   )
 }
-
-const TAB_CARD =
-  'flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden'
 
 // ── HistorialTab ──────────────────────────────────────────────────────────
 function HistorialTab({
@@ -639,7 +637,7 @@ function HistorialTab({
   )
 
   return (
-    <section className={TAB_CARD}>
+    <ListPanel>
       <FilterBackdrop controls={table} />
       <TabCardHeader
         tabs={tabs}
@@ -938,7 +936,7 @@ function HistorialTab({
           onClose={() => setShowExportReq(false)}
         />
       )}
-    </section>
+    </ListPanel>
   )
 }
 
@@ -1163,7 +1161,7 @@ function PorAnimalTab({
   }, [hasFilter, onHasFilter])
 
   return (
-    <section className={TAB_CARD}>
+    <ListPanel>
       <TabCardHeader
         tabs={tabs}
         left={
@@ -1493,7 +1491,7 @@ function PorAnimalTab({
           onPageSize={setPageSize}
         />
       </div>
-    </section>
+    </ListPanel>
   )
 }
 

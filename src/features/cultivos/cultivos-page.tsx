@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
@@ -865,8 +866,8 @@ function CultivosContent() {
       <CropsSummaryCards crops={summarized} loading={loading} />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
-      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:p-4 lg:border-b lg:border-border">
+      <ListPanel>
+        <ListPanelHeader>
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             <SearchField
               placeholder="Buscar ID, nombre, variedad o ubicación…"
@@ -920,7 +921,7 @@ function CultivosContent() {
                 </Chip>
               ))}
           </div>
-        </div>
+        </ListPanelHeader>
 
         {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
         <MobileListFilters
@@ -1171,7 +1172,7 @@ function CultivosContent() {
             />
           </div>
         )}
-      </section>
+      </ListPanel>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
       {modal && modal.kind !== 'detail' && (
