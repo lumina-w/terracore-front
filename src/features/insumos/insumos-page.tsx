@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
@@ -16,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Chip } from '@/components/ui/chip'
@@ -66,13 +66,6 @@ import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
 
 type InsumoRow = Insumo & { _stock: StockLevel }
-
-interface RangeFilter {
-  min: string
-  max: string
-}
-type ColFilterVal = string | string[] | RangeFilter | null
-type FilterKind = 'text' | 'range' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
@@ -403,283 +396,6 @@ function DatePickerInput({
           document.body,
         )}
     </div>
-  )
-}
-
-// ── FilterPopover ──────────────────────────────────────────────────────────
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  optionLabels,
-  value,
-  onChange,
-  onClose,
-  rect,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  optionLabels?: Record<string, string>
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-  rect: DOMRect | null
-}) {
-  const emptyVal = (): ColFilterVal =>
-    kind === 'text' ? '' : kind === 'multi' ? [] : { min: '', max: '' }
-  const [pending, setPending] = React.useState<ColFilterVal>(() => value ?? emptyVal())
-
-  const commit = () => {
-    onChange(pending)
-    onClose()
-  }
-  const clear = () => {
-    const e = emptyVal()
-    setPending(e)
-    onChange(e)
-    onClose()
-  }
-
-  const finputCls =
-    'w-full h-8 px-2.5 text-xs border border-border rounded-md bg-card text-foreground focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring'
-  const titleCls =
-    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
-
-  const foot = (
-    <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={clear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={commit}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-accent/10 cursor-pointer"
-      >
-        Listo
-      </button>
-    </div>
-  )
-
-  let content: React.ReactNode
-  if (kind === 'text') {
-    content = (
-      <>
-        <p className={titleCls}>Contiene</p>
-        <input
-          autoFocus
-          placeholder="Filtrar…"
-          value={(pending as string) || ''}
-          onChange={(e) => setPending(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-          className={finputCls}
-        />
-      </>
-    )
-  } else if (kind === 'range') {
-    const v = (pending as RangeFilter) || { min: '', max: '' }
-    content = (
-      <>
-        <p className={titleCls}>{colLabel}</p>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Mínimo</span>
-            <NumberInput
-              bare
-              placeholder="Mín"
-              value={v.min}
-              onValueChange={(nv) => setPending({ ...v, min: nv })}
-              className={finputCls}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Máximo</span>
-            <NumberInput
-              bare
-              placeholder="Máx"
-              value={v.max}
-              onValueChange={(nv) => setPending({ ...v, max: nv })}
-              className={finputCls}
-            />
-          </div>
-        </div>
-      </>
-    )
-  } else if (kind === 'daterange') {
-    const v = (pending as RangeFilter) || { min: '', max: '' }
-    content = (
-      <>
-        <p className={titleCls}>Rango de fechas</p>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput
-              value={v.min}
-              onChange={(val) => setPending({ ...v, min: val })}
-              max={TODAY}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput
-              value={v.max}
-              onChange={(val) => setPending({ ...v, max: val })}
-              max={TODAY}
-            />
-          </div>
-        </div>
-      </>
-    )
-  } else {
-    const sel = Array.isArray(pending) ? pending : []
-    const toggle = (opt: string) =>
-      setPending(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-    content = (
-      <>
-        <p className={titleCls}>{colLabel}</p>
-        <div className="max-h-52 overflow-y-auto flex flex-col">
-          {options.map((opt) => (
-            <Checkbox
-              key={opt}
-              checked={sel.includes(opt)}
-              onCheckedChange={() => toggle(opt)}
-              label={optionLabels?.[opt] ?? opt}
-              className="px-2 py-1.5 rounded-md hover:bg-muted"
-            />
-          ))}
-        </div>
-      </>
-    )
-  }
-
-  const box = (
-    <div className="min-w-[220px] bg-card border border-border rounded-lg shadow-xl p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
-      {content}
-      {foot}
-    </div>
-  )
-
-  if (!rect)
-    return (
-      <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 6, zIndex: 40 }}>
-        {box}
-      </div>
-    )
-  return createPortal(
-    <div style={{ position: 'fixed', top: rect.bottom + 4, left: rect.left, zIndex: 9999 }}>
-      {box}
-    </div>,
-    document.body,
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterOptionLabels?: Record<string, string>
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  numeric?: boolean
-  className?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterOptionLabels,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  numeric,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const btnRef = useRef<HTMLButtonElement>(null)
-  const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      ((filterKind === 'range' || filterKind === 'daterange') &&
-        filterValue != null &&
-        ((filterValue as RangeFilter).min || (filterValue as RangeFilter).max)))
-
-  return (
-    <th
-      className={cn(
-        colMinWidth(label, { numeric, kind: filterKind }),
-        'bg-background border-b border-border',
-        numeric ? 'text-right' : 'text-left',
-        className,
-      )}
-    >
-      <div className="relative inline-flex items-center gap-1 px-4 py-3.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-
-        {filterKind && (
-          <>
-            <button
-              ref={btnRef}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (!open) setFilterRect(btnRef.current?.getBoundingClientRect() ?? null)
-                setOpenFilter(open ? null : col)
-              }}
-              aria-label={`Filtrar ${label}`}
-              className={cn(
-                'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-                hasFilter
-                  ? 'text-accent bg-accent-100'
-                  : 'text-muted-foreground hover:bg-border hover:text-foreground',
-              )}
-            >
-              <Icon name="filter" size={13} strokeWidth={1.8} />
-            </button>
-            {open && (
-              <FilterPopover
-                colLabel={label}
-                kind={filterKind}
-                options={filterOpts}
-                optionLabels={filterOptionLabels}
-                value={filterValue}
-                rect={filterRect}
-                onChange={(v) => onFilterChange(col, v)}
-                onClose={() => setOpenFilter(null)}
-              />
-            )}
-          </>
-        )}
-      </div>
-    </th>
   )
 }
 
@@ -1633,6 +1349,7 @@ function MovimientosTab() {
                       label="Cantidad"
                       {...thProps}
                       filterKind="range"
+                      rangeDecimals={QTY_DECIMALS}
                       filterValue={colFilters['cantidad'] ?? null}
                       numeric
                     />
@@ -1673,6 +1390,7 @@ function MovimientosTab() {
                       label="Fecha"
                       {...thProps}
                       filterKind="daterange"
+                      maxDate={TODAY}
                       filterValue={colFilters['fecha'] ?? null}
                     />
                     <th
@@ -2429,6 +2147,7 @@ function InsumosContent() {
                           label="Cantidad"
                           {...thProps}
                           filterKind="range"
+                          rangeDecimals={QTY_DECIMALS}
                           filterValue={colFilters['cantidad'] ?? null}
                           numeric
                         />
@@ -2437,6 +2156,7 @@ function InsumosContent() {
                           label="Mínimo"
                           {...thProps}
                           filterKind="range"
+                          rangeDecimals={QTY_DECIMALS}
                           filterValue={colFilters['minimo'] ?? null}
                           numeric
                         />
@@ -2461,6 +2181,7 @@ function InsumosContent() {
                           label="Última compra"
                           {...thProps}
                           filterKind="daterange"
+                          maxDate={TODAY}
                           filterValue={colFilters['ultimaCompra'] ?? null}
                           className="hidden xl:table-cell"
                         />
@@ -2469,6 +2190,7 @@ function InsumosContent() {
                           label="Costo unit."
                           {...thProps}
                           filterKind="range"
+                          rangeDecimals={2}
                           filterValue={colFilters['unit_cost'] ?? null}
                           numeric
                           className="hidden xl:table-cell"

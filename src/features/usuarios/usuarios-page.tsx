@@ -1,4 +1,5 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -21,7 +22,6 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -50,14 +50,6 @@ import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
-
-interface DateRangeFilter {
-  from: string
-  to: string
-}
-type ColFilterVal = string | string[] | DateRangeFilter | null
-/** `digits`: a text filter that only takes numbers (the phone). */
-type FilterKind = 'text' | 'digits' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
@@ -1148,222 +1140,6 @@ function DropSelect({
   )
 }
 
-// ── FilterPopover ──────────────────────────────────────────────────────────
-// Same behaviour as the column filters of Animales: changes apply on "Listo".
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-  rect,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-  rect: DOMRect | null
-}) {
-  const emptyVal = (): ColFilterVal =>
-    kind === 'multi' ? [] : kind === 'daterange' ? { from: '', to: '' } : ''
-  const [pending, setPending] = useState<ColFilterVal>(() => value ?? emptyVal())
-
-  const commit = () => {
-    onChange(pending)
-    onClose()
-  }
-  const clear = () => {
-    const e = emptyVal()
-    setPending(e)
-    onChange(e)
-    onClose()
-  }
-
-  const titleCls = 'tc-eyebrow px-1.5 pt-1 pb-0.5'
-  let content: React.ReactNode
-  if (kind === 'text' || kind === 'digits') {
-    content = (
-      <>
-        <p className={titleCls}>{kind === 'digits' ? `${colLabel} contiene` : 'Contiene'}</p>
-        <Input
-          className="h-8 py-1 text-sm"
-          autoFocus
-          aria-label={`Filtrar ${colLabel}`}
-          inputMode={kind === 'digits' ? 'numeric' : undefined}
-          placeholder={kind === 'digits' ? 'Solo números' : 'Filtrar…'}
-          value={(pending as string) || ''}
-          onChange={(e) =>
-            setPending(kind === 'digits' ? e.target.value.replace(/\D/g, '') : e.target.value)
-          }
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
-      </>
-    )
-  } else if (kind === 'daterange') {
-    const v = (pending as DateRangeFilter) || { from: '', to: '' }
-    content = (
-      <>
-        <p className={titleCls}>Rango de fechas</p>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput
-              ariaLabel={`${colLabel} desde`}
-              value={v.from}
-              max={v.to || TODAY}
-              onChange={(val) => setPending({ ...v, from: val })}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput
-              ariaLabel={`${colLabel} hasta`}
-              value={v.to}
-              min={v.from || undefined}
-              max={TODAY}
-              onChange={(val) => setPending({ ...v, to: val })}
-            />
-          </div>
-        </div>
-      </>
-    )
-  } else {
-    const sel = Array.isArray(pending) ? pending : []
-    const toggle = (opt: string) =>
-      setPending(sel.includes(opt) ? sel.filter((x) => x !== opt) : [...sel, opt])
-    content = (
-      <>
-        <p className={titleCls}>{colLabel}</p>
-        <div className="max-h-52 overflow-y-auto flex flex-col">
-          {options.length === 0 && (
-            <span className="px-2 py-1.5 text-xs text-muted-foreground">Sin opciones</span>
-          )}
-          {options.map((opt) => (
-            <Checkbox
-              key={opt}
-              checked={sel.includes(opt)}
-              onCheckedChange={() => toggle(opt)}
-              label={opt}
-              className="px-2 py-1.5 rounded-md hover:bg-muted"
-            />
-          ))}
-        </div>
-      </>
-    )
-  }
-
-  const box = (
-    <div className="min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5 animate-tc-fade-up">
-      {content}
-      <div className="flex justify-between border-t border-border pt-2 mt-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          iconLeft={<Icon name="eraser" size={14} />}
-          onClick={clear}
-        >
-          Limpiar
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          iconLeft={<Icon name="check" size={14} />}
-          onClick={commit}
-        >
-          Listo
-        </Button>
-      </div>
-    </div>
-  )
-
-  if (!rect) return <div className="absolute top-full left-0 z-40 mt-1.5">{box}</div>
-  return createPortal(
-    <div
-      style={{
-        position: 'fixed',
-        top: rect.bottom + 4,
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - 248)),
-        zIndex: 9999,
-      }}
-    >
-      {box}
-    </div>,
-    document.body,
-  )
-}
-
-// ── FilterButton ───────────────────────────────────────────────────────────
-// The cards have no column headers, so every column filter of the old table is a button.
-function hasValue(kind: FilterKind, v: ColFilterVal): boolean {
-  if (v == null) return false
-  if (kind === 'multi') return Array.isArray(v) && v.length > 0
-  if (kind === 'daterange') return !!((v as DateRangeFilter).from || (v as DateRangeFilter).to)
-  return String(v) !== ''
-}
-
-function FilterButton({
-  col,
-  label,
-  kind,
-  options,
-  value,
-  onChange,
-  openFilter,
-  setOpenFilter,
-}: {
-  col: string
-  label: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-}) {
-  const open = openFilter === col
-  const btnRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const active = hasValue(kind, value)
-  return (
-    <div className="relative shrink-0">
-      <button
-        type="button"
-        ref={btnRef}
-        aria-label={`Filtrar ${label}`}
-        aria-expanded={open}
-        onClick={() => {
-          if (!open) setRect(btnRef.current?.getBoundingClientRect() ?? null)
-          setOpenFilter(open ? null : col)
-        }}
-        className={cn(
-          'inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-xs font-semibold whitespace-nowrap cursor-pointer',
-          'transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-          active
-            ? 'border-accent-200 bg-accent-100 text-accent-700'
-            : 'border-border bg-white text-muted-foreground hover:bg-muted hover:text-foreground',
-        )}
-      >
-        <Icon name="filter" size={13} strokeWidth={1.8} />
-        {label}
-      </button>
-      {open && (
-        <FilterPopover
-          colLabel={label}
-          kind={kind}
-          options={options}
-          value={value}
-          rect={rect}
-          onChange={(v) => onChange(col, v)}
-          onClose={() => setOpenFilter(null)}
-        />
-      )}
-    </div>
-  )
-}
-
 const SORT_OPTIONS = [
   { value: '', label: 'Sin orden' },
   { value: 'nombre', label: 'Nombre' },
@@ -1645,7 +1421,6 @@ function UsuariosContent() {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [modal, setModal] = useState<ModalState | null>(null)
   // `/usuarios?invitar=1` (from the first-login guide) opens the invite form once.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1694,15 +1469,16 @@ function UsuariosContent() {
         if (Array.isArray(val))
           rows = rows.filter((r) => val.includes(r.activo ? 'Activo' : 'Inactivo'))
       } else if (col === 'ingreso') {
-        const rf = val as DateRangeFilter
-        if (rf.from) rows = rows.filter((r) => !r.ingreso || r.ingreso >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.to)
+        const rf = val as RangeFilter
+        if (rf.min) rows = rows.filter((r) => !r.ingreso || r.ingreso >= rf.min)
+        if (rf.max) rows = rows.filter((r) => !r.ingreso || r.ingreso <= rf.max)
       } else if (col === 'ultimoAcceso') {
-        const rf = val as DateRangeFilter
+        const rf = val as RangeFilter
         // A user with no access has no date to compare, so a range leaves them out.
-        if (rf.from)
-          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) >= rf.from)
-        if (rf.to) rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) <= rf.to)
+        if (rf.min)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) >= rf.min)
+        if (rf.max)
+          rows = rows.filter((r) => !!r.ultimoAcceso && localDay(r.ultimoAcceso) <= rf.max)
       }
     })
     if (sortKey) {
@@ -1779,7 +1555,7 @@ function UsuariosContent() {
         (Array.isArray(v)
           ? v.length > 0
           : typeof v === 'object'
-            ? (v as DateRangeFilter).from || (v as DateRangeFilter).to
+            ? (v as RangeFilter).min || (v as RangeFilter).max
             : String(v) !== ''),
     )
   )
@@ -1822,8 +1598,6 @@ function UsuariosContent() {
     }
   }
 
-  const filterProps = { onChange: setColFilter, openFilter, setOpenFilter }
-
   const roleCards = ROLES.filter((r) => !noColaborador || r !== 'Colaborador')
   const roleCount: Record<Rol, number> = {
     Administrador: kpis.admin,
@@ -1856,7 +1630,6 @@ function UsuariosContent() {
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
 
       <PageHeader
         title="Usuarios"
@@ -1961,70 +1734,63 @@ function UsuariosContent() {
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:border-t md:border-border md:pt-3">
           <div className="flex gap-2 overflow-x-auto max-md:-mx-4 max-md:px-4 max-md:pb-0.5 md:flex-wrap">
             <FilterButton
-              col="id"
               label="ID"
               kind="text"
               value={colFilters['id'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('id', v)}
             />
             <FilterButton
-              col="nombre"
               label="Nombre"
               kind="text"
               value={colFilters['nombre'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('nombre', v)}
             />
             <FilterButton
-              col="position"
               label="Cargo"
               kind="multi"
               options={positions}
               value={colFilters['position'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('position', v)}
             />
             <FilterButton
-              col="correo"
               label="Correo"
               kind="text"
               value={colFilters['correo'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('correo', v)}
             />
             <FilterButton
-              col="telefono"
               label="Teléfono"
               kind="digits"
               value={colFilters['telefono'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('telefono', v)}
             />
             <FilterButton
-              col="rol"
               label="Rol"
               kind="multi"
               options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
               value={colFilters['rol'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('rol', v)}
             />
             <FilterButton
-              col="activo"
               label="Estado"
               kind="multi"
               options={['Activo', 'Inactivo']}
               value={colFilters['activo'] ?? null}
-              {...filterProps}
+              onChange={(v) => setColFilter('activo', v)}
             />
             <FilterButton
-              col="ingreso"
               label="Fecha de ingreso"
               kind="daterange"
               value={colFilters['ingreso'] ?? null}
-              {...filterProps}
+              maxDate={TODAY}
+              onChange={(v) => setColFilter('ingreso', v)}
             />
             <FilterButton
-              col="ultimoAcceso"
               label="Último acceso"
               kind="daterange"
               value={colFilters['ultimoAcceso'] ?? null}
-              {...filterProps}
+              maxDate={TODAY}
+              onChange={(v) => setColFilter('ultimoAcceso', v)}
             />
           </div>
           <div className="flex shrink-0 items-center gap-2">

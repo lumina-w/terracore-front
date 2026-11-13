@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -108,11 +109,6 @@ interface MvmRow {
   anterior: number
   delta: number
 }
-
-type RangeFilter = { min: string; max: string }
-type DateRangeFilter = { from: string; to: string }
-type ColFilterVal = string | string[] | DateRangeFilter | RangeFilter | null
-type FilterKind = 'text' | 'multi' | 'daterange' | 'range'
 
 type SupplyDraft = {
   /** Inventory supply picked; empty for a line that is not linked to one. */
@@ -1268,263 +1264,6 @@ function DatePickerInput({
   )
 }
 
-// ── FilterPopover ──────────────────────────────────────────────────────────────
-const inputCls =
-  'w-full h-8 px-2.5 text-xs border border-border rounded-md focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring transition-[border-color,box-shadow] duration-[120ms]'
-
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-  rect,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-  rect: DOMRect
-}) {
-  const pos = { top: rect.bottom + 6, left: rect.left }
-  const foot = (onClear: () => void) => (
-    <div className="flex justify-between border-t border-border pt-2 mt-1">
-      <button
-        onClick={onClear}
-        className="text-xs font-semibold text-muted-foreground px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Limpiar
-      </button>
-      <button
-        onClick={onClose}
-        className="text-xs font-semibold text-accent px-1.5 py-1 rounded hover:bg-muted cursor-pointer"
-      >
-        Listo
-      </button>
-    </div>
-  )
-  const box =
-    'fixed z-[200] min-w-[220px] bg-card border border-border rounded-md shadow-lg p-2.5 flex flex-col gap-1.5'
-  const ttl =
-    'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground px-1.5 pt-1 pb-0.5'
-
-  if (kind === 'text')
-    return (
-      <div className={box} style={pos}>
-        <p className={ttl}>Contiene</p>
-        <input
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
-        />
-        {foot(() => onChange(''))}
-      </div>
-    )
-
-  if (kind === 'range') {
-    const v = (value as RangeFilter) || { min: '', max: '' }
-    return (
-      <div className={box} style={pos}>
-        <p className={ttl}>Rango</p>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Mínimo</span>
-            <NumberInput
-              bare
-              decimals={0}
-              placeholder="Mín"
-              value={v.min}
-              onValueChange={(nv) => onChange({ ...v, min: nv })}
-              className={inputCls}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Máximo</span>
-            <NumberInput
-              bare
-              decimals={0}
-              placeholder="Máx"
-              value={v.max}
-              onValueChange={(nv) => onChange({ ...v, max: nv })}
-              className={inputCls}
-            />
-          </div>
-        </div>
-        {foot(() => onChange({ min: '', max: '' }))}
-      </div>
-    )
-  }
-
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={box} style={{ ...pos, minWidth: 200 }}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput
-              value={v.from}
-              onChange={(val) => onChange({ ...v, from: val })}
-              max={TODAY}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput
-              value={v.to}
-              onChange={(val) => onChange({ ...v, to: val })}
-              max={TODAY}
-            />
-          </div>
-        </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
-    )
-  }
-
-  // multi
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={box} style={pos}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="max-h-60 overflow-y-auto flex flex-col">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="px-2 py-1.5 rounded-md hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
-    </div>
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  numeric?: boolean
-  className?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  numeric,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const filterBtnRef = useRef<HTMLButtonElement>(null)
-  const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
-
-  useEffect(() => {
-    if (open && filterBtnRef.current) {
-      setFilterRect(filterBtnRef.current.getBoundingClientRect())
-    }
-  }, [open])
-
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)) ||
-      (filterKind === 'range' &&
-        filterValue != null &&
-        ((filterValue as RangeFilter).min || (filterValue as RangeFilter).max)))
-
-  return (
-    <th
-      className={cn(
-        colMinWidth(label, { numeric, kind: filterKind }),
-        'bg-background border-b border-border',
-        numeric ? 'text-right' : 'text-left',
-        className,
-      )}
-    >
-      <div className="inline-flex items-center gap-1 px-4 py-3">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.06em] cursor-pointer whitespace-nowrap transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[9px] leading-[1]">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-        {filterKind && (
-          <button
-            ref={filterBtnRef}
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn(
-              'w-5 h-5 rounded inline-flex items-center justify-center cursor-pointer transition-colors duration-[120ms]',
-              hasFilter
-                ? 'text-accent bg-accent-100'
-                : 'text-muted-foreground hover:bg-border hover:text-foreground',
-            )}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </button>
-        )}
-        {open &&
-          filterRect &&
-          createPortal(
-            <FilterPopover
-              colLabel={label}
-              kind={filterKind!}
-              options={filterOpts}
-              value={filterValue}
-              onChange={(v) => onFilterChange(col, v)}
-              onClose={() => setOpenFilter(null)}
-              rect={filterRect}
-            />,
-            document.body,
-          )}
-      </div>
-    </th>
-  )
-}
-
 // ── ModalShell ─────────────────────────────────────────────────────────────────
 /** Shared look of every modal of this page: icon chip, title, subtitle, footer. No X: Cancelar, the backdrop or Escape close it. */
 function ModalShell({
@@ -2389,10 +2128,10 @@ function ProduccionContent() {
           return n >= min && n <= max
         })
       } else if (col === 'fecha') {
-        const df = val as DateRangeFilter
+        const df = val as RangeFilter
         rows = rows.filter((r) => {
-          if (df.from && r.fecha < df.from) return false
-          if (df.to && r.fecha > df.to) return false
+          if (df.min && r.fecha < df.min) return false
+          if (df.max && r.fecha > df.max) return false
           return true
         })
       }
@@ -3148,6 +2887,7 @@ function ProduccionContent() {
                           label="Fecha"
                           {...thProps}
                           filterKind="daterange"
+                          maxDate={TODAY}
                           filterValue={colFilters['fecha'] ?? null}
                         />
                         <ThSortable
@@ -3163,6 +2903,7 @@ function ProduccionContent() {
                           label="Cantidad"
                           {...thProps}
                           filterKind="range"
+                          rangeDecimals={QTY_DECIMALS}
                           filterValue={colFilters['cantidad'] ?? null}
                         />
                         <ThSortable
@@ -3187,6 +2928,7 @@ function ProduccionContent() {
                           {...thProps}
                           numeric
                           filterKind="range"
+                          rangeDecimals={2}
                           filterValue={colFilters['horas'] ?? null}
                           className="hidden lg:table-cell"
                         />

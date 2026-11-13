@@ -1,4 +1,10 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import {
+  FilterButton,
+  ThSortable,
+  type ColFilterVal,
+  type RangeFilter,
+} from '@/components/shared/SortableTh'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
@@ -26,7 +32,6 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -45,12 +50,6 @@ import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 
 // ── Types ──────────────────────────────────────────────────────────────────
-interface DateRangeFilter {
-  from: string
-  to: string
-}
-type ColFilterVal = string | string[] | DateRangeFilter | null
-type FilterKind = 'text' | 'daterange' | 'multi'
 
 type ModalState =
   | { kind: 'new' }
@@ -160,204 +159,6 @@ function MaintenanceDate({ iso, inline }: { iso: string; inline?: boolean }) {
 // Mobile: inputs are 48px high with a 12px radius.
 const MOBILE_FIELD = 'max-md:h-12 max-md:rounded-xl max-md:text-base'
 const TH_TEXT = 'text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground'
-
-// ── FilterPopover ──────────────────────────────────────────────────────────
-function FilterPopover({
-  colLabel,
-  kind,
-  options = [],
-  value,
-  onChange,
-  onClose,
-}: {
-  colLabel: string
-  kind: FilterKind
-  options?: string[]
-  value: ColFilterVal
-  onChange: (v: ColFilterVal) => void
-  onClose: () => void
-}) {
-  const foot = (onClear: () => void) => (
-    <div className="mt-1 flex justify-between border-t border-border pt-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        iconLeft={<Icon name="eraser" size={14} />}
-        onClick={onClear}
-        className="text-muted-foreground"
-      >
-        Limpiar
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        iconLeft={<Icon name="check" size={14} />}
-        onClick={onClose}
-        className="text-accent"
-      >
-        Listo
-      </Button>
-    </div>
-  )
-  const baseBox =
-    'absolute top-full left-0 mt-1.5 z-40 min-w-[220px] bg-white border border-border rounded-xl shadow-lg p-2.5 flex flex-col gap-1.5 normal-case tracking-normal'
-  const ttl = cn(TH_TEXT, 'px-1.5 pt-1 pb-0.5')
-
-  if (kind === 'text')
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Contiene</p>
-        <Input
-          className="h-8 text-sm"
-          autoFocus
-          placeholder="Filtrar…"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {foot(() => onChange(''))}
-      </div>
-    )
-
-  if (kind === 'daterange') {
-    const v = (value as DateRangeFilter) || { from: '', to: '' }
-    return (
-      <div className={baseBox}>
-        <p className={ttl}>Rango de fechas</p>
-        <div className="flex flex-col gap-1.5">
-          <Input
-            className="h-8 text-sm"
-            type="date"
-            value={v.from}
-            onChange={(e) => onChange({ ...v, from: e.target.value })}
-          />
-          <Input
-            className="h-8 text-sm"
-            type="date"
-            value={v.to}
-            onChange={(e) => onChange({ ...v, to: e.target.value })}
-          />
-        </div>
-        {foot(() => onChange({ from: '', to: '' }))}
-      </div>
-    )
-  }
-
-  const sel = Array.isArray(value) ? value : []
-  const toggle = (opt: string) =>
-    onChange(sel.includes(opt) ? sel.filter((s) => s !== opt) : [...sel, opt])
-  return (
-    <div className={baseBox}>
-      <p className={ttl}>{colLabel}</p>
-      <div className="flex max-h-60 flex-col overflow-y-auto">
-        {options.map((opt) => (
-          <Checkbox
-            key={opt}
-            checked={sel.includes(opt)}
-            onCheckedChange={() => toggle(opt)}
-            label={opt}
-            className="rounded-md px-2 py-1.5 hover:bg-muted"
-          />
-        ))}
-      </div>
-      {foot(() => onChange([]))}
-    </div>
-  )
-}
-
-// ── ThSortable ─────────────────────────────────────────────────────────────
-interface ThSortableProps {
-  col: string
-  label: string
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (k: string) => void
-  filterKind?: FilterKind
-  filterOpts?: string[]
-  filterValue: ColFilterVal
-  onFilterChange: (col: string, v: ColFilterVal) => void
-  openFilter: string | null
-  setOpenFilter: (k: string | null) => void
-  className?: string
-}
-
-function ThSortable({
-  col,
-  label,
-  sortKey,
-  sortDir,
-  onSort,
-  filterKind,
-  filterOpts,
-  filterValue,
-  onFilterChange,
-  openFilter,
-  setOpenFilter,
-  className,
-}: ThSortableProps) {
-  const isActive = sortKey === col
-  const open = openFilter === col
-  const hasFilter =
-    filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
-      (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
-      (filterKind === 'daterange' &&
-        filterValue != null &&
-        ((filterValue as DateRangeFilter).from || (filterValue as DateRangeFilter).to)))
-
-  return (
-    <th
-      className={cn(
-        'border-b border-border bg-background text-left',
-        colMinWidth(label, { kind: filterKind }),
-        className,
-      )}
-    >
-      <div className="relative inline-flex items-center gap-1 px-5 py-2.5">
-        <button
-          onClick={() => onSort(col)}
-          className={cn(
-            'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap',
-            TH_TEXT,
-            'transition-colors duration-[120ms]',
-            isActive ? 'text-primary' : 'hover:text-foreground',
-          )}
-        >
-          {label}
-          <span className="inline-flex flex-col text-[8px] leading-none">
-            <span className={isActive && sortDir === 'asc' ? 'opacity-100' : 'opacity-40'}>▲</span>
-            <span className={isActive && sortDir === 'desc' ? 'opacity-100' : 'opacity-40'}>▼</span>
-          </span>
-        </button>
-
-        {filterKind && (
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenFilter(open ? null : col)
-            }}
-            aria-label={`Filtrar ${label}`}
-            className={cn('size-6 rounded-md', hasFilter && 'bg-accent-100 text-accent')}
-          >
-            <Icon name="filter" size={13} strokeWidth={1.8} />
-          </IconButton>
-        )}
-
-        {open && (
-          <FilterPopover
-            colLabel={label}
-            kind={filterKind!}
-            options={filterOpts}
-            value={filterValue}
-            onChange={(v) => onFilterChange(col, v)}
-            onClose={() => setOpenFilter(null)}
-          />
-        )}
-      </div>
-    </th>
-  )
-}
 
 // ── HerramientaForm ────────────────────────────────────────────────────────
 type HerramientaDraft = {
@@ -610,11 +411,11 @@ function HerramientasContent() {
       } else if (col === 'condicion') {
         if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.condicion))
       } else if (col === 'ultimoMantenimiento') {
-        const df = val as DateRangeFilter
+        const df = val as RangeFilter
         rows = rows.filter((r) => {
           const d = r.ultimoMantenimiento || ''
-          if (df.from && d < df.from) return false
-          if (df.to && d > df.to) return false
+          if (df.min && d < df.min) return false
+          if (df.max && d > df.max) return false
           return true
         })
       }
@@ -666,7 +467,7 @@ function HerramientasContent() {
         (Array.isArray(v)
           ? v.length
           : typeof v === 'object'
-            ? (v as DateRangeFilter).from || (v as DateRangeFilter).to
+            ? (v as RangeFilter).min || (v as RangeFilter).max
             : v),
     )
   )
@@ -855,28 +656,18 @@ function HerramientasContent() {
                 onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
               />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="whitespace-nowrap text-sm text-muted-foreground">Costo adq.:</span>
-              <NumberInput
-                className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                placeholder="Mín"
-                value={costoMin}
-                onValueChange={(nv) => {
-                  setCostoMin(nv)
-                  setPage(1)
-                }}
-              />
-              <span className="text-xs text-muted-foreground">-</span>
-              <NumberInput
-                className={cn('h-9 w-24 text-sm', MOBILE_FIELD)}
-                placeholder="Máx"
-                value={costoMax}
-                onValueChange={(nv) => {
-                  setCostoMax(nv)
-                  setPage(1)
-                }}
-              />
-            </div>
+            <FilterButton
+              label="Costo adq."
+              kind="range"
+              rangeDecimals={2}
+              value={{ min: costoMin, max: costoMax }}
+              onChange={(v) => {
+                const r = (v as RangeFilter | null) ?? { min: '', max: '' }
+                setCostoMin(r.min)
+                setCostoMax(r.max)
+                setPage(1)
+              }}
+            />
           </div>
         </div>
 
@@ -972,6 +763,7 @@ function HerramientasContent() {
                     label="Último mant."
                     {...thProps}
                     filterKind="daterange"
+                    maxDate={TODAY}
                     filterValue={colFilters['ultimoMantenimiento'] ?? null}
                     className="hidden lg:table-cell"
                   />

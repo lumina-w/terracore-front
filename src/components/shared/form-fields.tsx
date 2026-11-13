@@ -167,13 +167,17 @@ const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
 export function DatePickerInput({
   value,
   onChange,
+  min,
   max,
   id,
+  ariaLabel,
 }: {
   value: string
   onChange: (v: string) => void
+  min?: string
   max?: string
   id?: string
+  ariaLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -181,6 +185,7 @@ export function DatePickerInput({
   const parsed = value ? new Date(value + 'T12:00:00') : null
   const today = new Date()
   const maxDate = max ? new Date(max + 'T12:00:00') : null
+  const minDate = min ? new Date(min + 'T00:00:00') : null
   const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
 
@@ -231,7 +236,10 @@ export function DatePickerInput({
     parsed?.getDate() === day
   const isToday = (day: number) =>
     today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
+  const isDisabled = (day: number) => {
+    const d = new Date(viewYear, viewMonth, day, 12)
+    return (!!maxDate && d > maxDate) || (!!minDate && d < minDate)
+  }
 
   const display = parsed
     ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
@@ -243,6 +251,7 @@ export function DatePickerInput({
         type="button"
         ref={triggerRef}
         id={id}
+        aria-label={ariaLabel}
         data-dp-trigger=""
         onClick={open ? () => setOpen(false) : openPicker}
         className={cn(

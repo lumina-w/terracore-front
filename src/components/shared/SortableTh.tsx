@@ -14,12 +14,16 @@ export interface RangeFilter {
   max: string
 }
 export type ColFilterVal = string | string[] | RangeFilter | null
+/** `digits` is a text filter that only takes numbers (phones, documents). */
+export type FilterKind = 'text' | 'digits' | 'range' | 'multi' | 'daterange'
 
 // ── FilterPopover ──────────────────────────────────────────────────────────
 interface FilterPopoverProps {
   colLabel: string
-  kind: 'text' | 'range' | 'multi' | 'daterange'
+  kind: FilterKind
   options?: string[]
+  /** Text shown for each option of a `multi` filter, keyed by the value it filters on. */
+  optionLabels?: Record<string, string>
   value: ColFilterVal
   onChange: (v: ColFilterVal) => void
   onClose: () => void
@@ -34,6 +38,7 @@ export function FilterPopover({
   colLabel,
   kind,
   options = [],
+  optionLabels,
   value,
   onChange,
   onClose,
@@ -42,7 +47,7 @@ export function FilterPopover({
   maxDate,
 }: FilterPopoverProps) {
   const emptyVal = (): ColFilterVal =>
-    kind === 'text' ? '' : kind === 'multi' ? [] : { min: '', max: '' }
+    kind === 'text' || kind === 'digits' ? '' : kind === 'multi' ? [] : { min: '', max: '' }
 
   const [pending, setPending] = React.useState<ColFilterVal>(() => value ?? emptyVal())
 
@@ -76,16 +81,19 @@ export function FilterPopover({
   )
 
   let content: React.ReactNode
-  if (kind === 'text') {
+  if (kind === 'text' || kind === 'digits') {
+    const digits = kind === 'digits'
     content = (
       <>
         <p className={titleCls}>Contiene</p>
         <Input
           className="h-8 py-1 text-sm"
           autoFocus
-          placeholder="Filtrar…"
+          aria-label={`Filtrar ${colLabel}`}
+          inputMode={digits ? 'numeric' : undefined}
+          placeholder={digits ? 'Solo números' : 'Filtrar…'}
           value={(pending as string) || ''}
-          onChange={(e) => setPending(e.target.value)}
+          onChange={(e) => setPending(digits ? e.target.value.replace(/\D/g, '') : e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
       </>
@@ -128,6 +136,7 @@ export function FilterPopover({
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Desde</span>
             <DatePickerInput
+              ariaLabel={`${colLabel} desde`}
               value={v.min}
               max={v.max || maxDate}
               onChange={(val) => setPending({ ...v, min: val })}
@@ -136,7 +145,9 @@ export function FilterPopover({
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
             <DatePickerInput
+              ariaLabel={`${colLabel} hasta`}
               value={v.max}
+              min={v.min || undefined}
               max={maxDate}
               onChange={(val) => setPending({ ...v, max: val })}
             />
@@ -157,7 +168,7 @@ export function FilterPopover({
               key={opt}
               checked={sel.includes(opt)}
               onCheckedChange={() => toggle(opt)}
-              label={opt}
+              label={optionLabels?.[opt] ?? opt}
               className="px-2 py-1.5 rounded-md hover:bg-muted"
             />
           ))}
@@ -194,8 +205,9 @@ export interface ThSortableProps {
   sortKey: string | null
   sortDir: 'asc' | 'desc'
   onSort: (k: string) => void
-  filterKind?: 'text' | 'range' | 'multi' | 'daterange'
+  filterKind?: FilterKind
   filterOpts?: string[]
+  filterOptionLabels?: Record<string, string>
   filterValue: ColFilterVal
   onFilterChange: (col: string, v: ColFilterVal) => void
   openFilter: string | null
@@ -203,6 +215,8 @@ export interface ThSortableProps {
   numeric?: boolean
   /** Decimals the `range` filter inputs accept (0 = whole numbers). */
   rangeDecimals?: number
+  /** Latest day the `daterange` filter accepts (YYYY-MM-DD). */
+  maxDate?: string
   className?: string
 }
 
@@ -215,12 +229,14 @@ export function ThSortable({
   onSort,
   filterKind,
   filterOpts,
+  filterOptionLabels,
   filterValue,
   onFilterChange,
   openFilter,
   setOpenFilter,
   numeric,
   rangeDecimals,
+  maxDate,
   className,
 }: ThSortableProps) {
   const isActive = sortKey === col
@@ -229,7 +245,7 @@ export function ThSortable({
   const [filterRect, setFilterRect] = useState<DOMRect | null>(null)
   const hasFilter =
     filterKind &&
-    ((filterKind === 'text' && !!filterValue) ||
+    (((filterKind === 'text' || filterKind === 'digits') && !!filterValue) ||
       (filterKind === 'multi' && Array.isArray(filterValue) && filterValue.length > 0) ||
       ((filterKind === 'range' || filterKind === 'daterange') &&
         filterValue != null &&
@@ -287,9 +303,11 @@ export function ThSortable({
                 colLabel={label}
                 kind={filterKind}
                 options={filterOpts}
+                optionLabels={filterOptionLabels}
                 value={filterValue}
                 rect={filterRect}
                 rangeDecimals={rangeDecimals}
+                maxDate={maxDate}
                 onChange={(v) => onFilterChange(col, v)}
                 onClose={() => setOpenFilter(null)}
               />

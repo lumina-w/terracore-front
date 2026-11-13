@@ -170,9 +170,11 @@ describe('Herramientas: the "Costo adq." range filter keeps decimals', () => {
     await screen.findAllByText('Bajo el corte')
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)
 
+    await userEvent.click(screen.getByRole('button', { name: /Costo adq\./ }))
     const min = screen.getByPlaceholderText('Mín')
     await userEvent.type(min, '100,5')
     expect(min).toHaveValue('100,5')
+    await userEvent.click(screen.getByRole('button', { name: /Listo/ }))
 
     expect(screen.queryAllByText('Bajo el corte')).toHaveLength(0)
     expect(screen.getAllByText('Sobre el corte').length).toBeGreaterThan(0)
