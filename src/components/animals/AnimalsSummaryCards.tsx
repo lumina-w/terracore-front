@@ -246,22 +246,20 @@ export function AnimalsSummaryCards({
             {total === 0 ? (
               <EmptyNote>No hay animales registrados</EmptyNote>
             ) : (
-              <Collapse open={open}>
-                <>
-                  <div
-                    className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
-                    role="img"
-                    aria-label="Distribución por estado de salud"
-                  >
-                    {healthSegments.map((s) => (
-                      <span
-                        key={s}
-                        className={SALUD_DOT[s]}
-                        style={{ flex: stats!.by_health[s] }}
-                      />
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+              // The bar stays when collapsed: it is the summary at a glance; the
+              // legend with the counts folds away.
+              <div>
+                <div
+                  className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
+                  role="img"
+                  aria-label="Distribución por estado de salud"
+                >
+                  {healthSegments.map((s) => (
+                    <span key={s} className={SALUD_DOT[s]} style={{ flex: stats!.by_health[s] }} />
+                  ))}
+                </div>
+                <Collapse open={open}>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-3.5 text-xs text-muted-foreground">
                     {healthSegments.map((s) => (
                       <span key={s} className="flex items-center gap-1.5">
                         <span className={cn('size-2 rounded-pill', SALUD_DOT[s])} />
@@ -272,8 +270,8 @@ export function AnimalsSummaryCards({
                       </span>
                     ))}
                   </div>
-                </>
-              </Collapse>
+                </Collapse>
+              </div>
             )}
           </SummaryCard>
         )}
