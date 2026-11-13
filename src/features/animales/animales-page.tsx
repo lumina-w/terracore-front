@@ -1173,20 +1173,19 @@ function AnimalForm({
       fullScreen
       footer={
         <>
+          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
+            Cancelar
+          </Button>
           {initial && onExitToggle && (
             // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
             <Button
               variant="secondary"
               iconLeft={<Icon name={isExited(initial) ? 'undo-2' : 'log-out'} size={16} />}
-              className="md:mr-auto"
               onClick={onExitToggle}
             >
               {isExited(initial) ? 'Revertir baja' : 'Dar de baja'}
             </Button>
           )}
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
           <Button
             variant="primary"
             iconLeft={<Icon name="save" size={16} />}

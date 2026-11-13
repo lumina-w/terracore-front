@@ -194,6 +194,14 @@ describe('Edit animal form', () => {
     expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
   })
 
+  it('puts Cancelar before Dar de baja in the edit footer', async () => {
+    withAnimals([lola])
+    const { form } = await openEdit('Lola')
+    const cancel = form.getByRole('button', { name: 'Cancelar' })
+    const exit = form.getByRole('button', { name: 'Dar de baja' })
+    expect(cancel.compareDocumentPosition(exit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('offers notes for any reason and requires them only for Otro', async () => {
     withAnimals([lola])
     const { user, form } = await openEdit('Lola')
