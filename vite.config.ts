@@ -76,7 +76,8 @@ export default defineConfig({
         // next account on a shared device would get the previous one's answers as a normal 200.
         // The offline copy of the API is per user and lives in Dexie (`src/lib/apiCache.ts`);
         // `src/lib/swCache.ts` deletes the cache that older builds left behind.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // pdf: the module guides under public/recursos/ must open offline too.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,pdf}'],
       },
     }),
   ],

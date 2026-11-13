@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
 import { Notice } from '@/components/molecules/notice'
 import { PeriodBar } from '@/components/shared/PeriodBar'
+import { CustomSelect } from '@/components/shared/form-fields'
 import { HISTORY_PERIODS } from '@/components/shared/periods'
 import { todayInBogota } from '@/lib/dates'
 import { addDaysISO, rangeErrorText, resolveHistoryRange, validateRange } from '@/lib/periodRange'
@@ -14,23 +15,8 @@ import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
 import { hasLevel } from './tabs'
-import {
-  AmountRow,
-  CardNote,
-  EmptyState,
-  Field,
-  NotComputedRow,
-  SelectNative,
-  StateMessage,
-} from './ui'
+import { AmountRow, CardNote, EmptyState, Field, NotComputedRow, StateMessage } from './ui'
 import type { FinancePlanLevel, Statement } from './types'
-
-const PERIOD_TYPE_LABELS: Record<Statement['periodType'], string> = {
-  mensual: 'Mensual',
-  trimestral: 'Trimestral',
-  anual: 'Anual',
-  personalizado: 'Personalizado',
-}
 
 const PLAN_NAMES: Record<FinancePlanLevel, string> = {
   semilla: 'Semilla',
@@ -318,6 +304,10 @@ function RangeView({
   )
 }
 
+function periodLabel(statement: Statement): string {
+  return fmtPeriod(statement.periodStart, statement.periodEnd)
+}
+
 function MonthlyHistory({
   planLevel,
   history,
@@ -375,14 +365,15 @@ function MonthlyHistory({
       <LocalFigureNotice source={source} hasPending={hasPending} />
       <div className="max-w-sm">
         <Field id="finance-period" label="Período">
-          <SelectNative
+          {/* The list only holds monthly periods: the month alone names each one. */}
+          <CustomSelect
             id="finance-period"
-            value={selected.id}
-            onChange={setSelectedId}
-            options={statements.map((s) => ({
-              value: s.id,
-              label: `${fmtPeriod(s.periodStart, s.periodEnd)} · ${PERIOD_TYPE_LABELS[s.periodType]}`,
-            }))}
+            value={periodLabel(selected)}
+            onChange={(label) => {
+              const match = statements.find((s) => periodLabel(s) === label)
+              if (match) setSelectedId(match.id)
+            }}
+            options={statements.map(periodLabel)}
           />
         </Field>
       </div>

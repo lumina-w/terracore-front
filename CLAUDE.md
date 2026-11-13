@@ -559,8 +559,12 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
   Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
   (`/finance/crop-profitability/`, `cropProfitability`) and the per-batch one from Profesional.
-- **Histórico periods**: "Mensual" (default) is the persisted monthly list; Semana (7 days), 3 meses (90),
-  6 meses (180) and Rango (custom: both dates, end >= start, end <= today, max 366 days) call
+- **Recursos tab** (Finanzas): the PDF guides of `features/finance/resources.ts`, each tied to the plans it
+  describes; the tab only shows when the plan has one (today only Semilla, `public/recursos/finanzas-plan-semilla.pdf`).
+  PDFs are in `workbox.globPatterns`, so a guide opens offline.
+- **Histórico periods**: "Mensual" (default) is the persisted monthly list, picked month by month in a
+  `CustomSelect` labelled with the month alone; 7 días, 90 días, 180 días and Personalizado (both dates,
+  end >= start, end <= today, max 366 days; same labels as Producción's windows) call
   `GET /finance/statements/range/?start&end` (consolidated, never `?facility=`; 403 for a facility-limited user hides
   the control). Offline the range is `rangeStatement` over Dexie: flows exact, Semilla's insumos expense and the
   equity (always today's, `equity_as_of`) approximate and flagged. The control is the shared

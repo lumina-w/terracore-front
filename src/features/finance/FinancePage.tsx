@@ -14,6 +14,7 @@ import { LocalFigureNotice } from './LocalFigureNotice'
 import { LossesTab } from './LossesTab'
 import { ProfitabilityTab } from './ProfitabilityTab'
 import { PurchasesTab } from './PurchasesTab'
+import { ResourcesTab } from './ResourcesTab'
 import { StatementsTab } from './StatementsTab'
 import { SummaryTab } from './SummaryTab'
 import { SuppliersTab } from './SuppliersTab'
@@ -60,6 +61,8 @@ export function FinancePage() {
   const tabs = visibleFinanceTabs(summary.plan_level)
   const activeTab = resolveActiveTab(summary.plan_level, requestedTab)
   const tabIsScoped = isFacilityScoped(activeTab)
+  // A guide holds no figures, so neither the scope nor the facility notice applies to it.
+  const showsFigures = activeTab !== 'recursos'
 
   return (
     <AppLayout activeNav="finance">
@@ -74,7 +77,7 @@ export function FinancePage() {
             </span>
           }
           subtitle={`Resumen financiero estimado · ${summary.mes}`}
-          actions={<ScopeBadge scoped={tabIsScoped} />}
+          actions={showsFigures ? <ScopeBadge scoped={tabIsScoped} /> : undefined}
         />
 
         <LocalFigureNotice source={source} hasPending={hasPending} />
@@ -86,7 +89,7 @@ export function FinancePage() {
             ' Los registros sin sede asignada solo cuentan en el consolidado.'}
         </Notice>
 
-        {activeFacility && !tabIsScoped && (
+        {activeFacility && showsFigures && !tabIsScoped && (
           <Notice
             tone="info"
             className="bg-muted border-border text-muted-foreground"
@@ -131,6 +134,7 @@ export function FinancePage() {
           {activeTab === 'proveedores' && <SuppliersTab />}
           {activeTab === 'compras' && <PurchasesTab />}
           {activeTab === 'perdidas' && <LossesTab />}
+          {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
         </div>
       </div>
     </AppLayout>

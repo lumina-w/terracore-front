@@ -1,7 +1,8 @@
+import { financeResources } from './resources'
 import type { FinancePlanLevel } from './types'
 
 export type FinanceTabKey =
-  'resumen' | 'historico' | 'rentabilidad' | 'proveedores' | 'compras' | 'perdidas'
+  'resumen' | 'historico' | 'rentabilidad' | 'proveedores' | 'compras' | 'perdidas' | 'recursos'
 
 export interface FinanceTab {
   key: FinanceTabKey
@@ -69,6 +70,14 @@ export const FINANCE_TABS: FinanceTab[] = [
     minLevel: 'enterprise',
     facilityScoped: true,
   },
+  {
+    key: 'recursos',
+    label: 'Recursos',
+    icon: 'book-open',
+    // Shown only while the plan has a guide of its own (`resources.ts`).
+    minLevel: 'semilla',
+    facilityScoped: false,
+  },
 ]
 
 export function isFacilityScoped(key: FinanceTabKey): boolean {
@@ -80,7 +89,11 @@ export function hasLevel(level: FinancePlanLevel, required: FinancePlanLevel): b
 }
 
 export function visibleFinanceTabs(level: FinancePlanLevel): FinanceTab[] {
-  return FINANCE_TABS.filter((tab) => hasLevel(level, tab.minLevel))
+  return FINANCE_TABS.filter(
+    (tab) =>
+      hasLevel(level, tab.minLevel) &&
+      (tab.key !== 'recursos' || financeResources(level).length > 0),
+  )
 }
 
 /**

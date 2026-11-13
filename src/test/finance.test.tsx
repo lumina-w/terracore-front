@@ -22,8 +22,8 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  it('semilla gets the summary, the history and the profitability per crop', () => {
-    expect(keys('semilla')).toEqual(['resumen', 'historico', 'rentabilidad'])
+  it('semilla gets the summary, the history, the profitability per crop and its guide', () => {
+    expect(keys('semilla')).toEqual(['resumen', 'historico', 'rentabilidad', 'recursos'])
   })
 
   it('profesional adds suppliers and purchases (and lote profitability inside Rentabilidad)', () => {
@@ -55,8 +55,9 @@ describe('finance tabs by plan level', () => {
   })
 
   it('keeps every tab reachable from some plan', () => {
-    const reachable = new Set<FinanceTabKey>(keys('enterprise'))
-    expect(reachable.size).toBe(6)
+    const levels: FinancePlanLevel[] = ['semilla', 'profesional', 'enterprise']
+    const reachable = new Set<FinanceTabKey>(levels.flatMap(keys))
+    expect(reachable.size).toBe(7)
   })
 })
 
