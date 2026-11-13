@@ -14,7 +14,7 @@ import {
   Wheat,
   type LucideIcon,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { TypeIconChip, type TypeIconSize } from './type-icon-chip'
 
 /** Glyph and colour of each crop category; unknown values fall back to Otro. */
 const CROP_TYPE_GLYPH: Record<string, { icon: LucideIcon; tone: string }> = {
@@ -46,22 +46,9 @@ export function CropTypeIcon({
   type: string
   /** Accessible name, the category label ("Cereales"). */
   label: string
-  size?: 32 | 36 | 40 | 48
+  size?: TypeIconSize
   className?: string
 }) {
-  const { icon: Glyph, tone } = CROP_TYPE_GLYPH[type] ?? CROP_TYPE_GLYPH.otro
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg',
-        tone,
-        { 32: 'size-8', 36: 'size-9', 40: 'size-10', 48: 'size-12' }[size],
-        className,
-      )}
-    >
-      <Glyph size={Math.round(size * 0.55)} strokeWidth={1.75} aria-hidden="true" />
-    </span>
-  )
+  const { icon, tone } = CROP_TYPE_GLYPH[type] ?? CROP_TYPE_GLYPH.otro
+  return <TypeIconChip glyph={icon} tone={tone} label={label} size={size} className={className} />
 }

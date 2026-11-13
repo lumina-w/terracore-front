@@ -130,6 +130,7 @@ beforeEach(() => {
     update: vi.fn(),
     remove: vi.fn(),
     bulkDelete,
+    voidBatch: vi.fn(),
   })
   vi.mocked(useActiveFacility).mockReturnValue({
     facilityId: null,

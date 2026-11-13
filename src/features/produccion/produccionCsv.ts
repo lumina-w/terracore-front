@@ -2,57 +2,89 @@ import type { LoteProd, SupplyItem } from './types'
 import { parseQuantityText } from '@/lib/quantity'
 import type { Usuario } from '@/features/usuarios/types'
 import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
-import { isInCategoryGroup, type BackendBatch, type CategoryGroup } from './types'
+import { BATCH_STATUS_LABEL } from './types'
+import {
+  BRANCH_LABEL,
+  TYPE_INFO,
+  needsAnimals,
+  typesOfBranch,
+  type Branch,
+  type ProductionType,
+} from './catalog'
 import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
 import { DECIMAL_LIMITS, parseDecimalInput } from './numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import { canonicalHeader, headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import { batchBranch, batchProductionCost } from './batchFields'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 
-/** Columns of the exported CSV. `Lote` is the code the backend assigned. */
+/**
+ * Columns of the exported CSV: every column of the Producción table, in its
+ * order. `ID`, `Disponible`, `Estado` and the costs are computed, so the import
+ * reads past them.
+ */
 export const EXPORT_HEADERS = [
-  'Lote',
-  'Fecha',
+  'ID',
+  'Nombre',
+  'Rama',
+  'Tipo',
   'Producto',
+  'Fecha prod.',
+  'Origen',
+  'Ubicación',
+  'Sede',
   'Cantidad',
   'Unidad',
+  'Disponible',
+  'Estado',
+  'Área cosechada',
   'Insumos',
+  'Costo insumos',
+  'Costo extra',
+  'Costo total',
+  'Costo por unidad',
+  'Precio venta',
   'Responsable',
   'Horas',
-  'Costo',
-  'PrecioVenta',
   'Notas',
 ]
 
 /**
- * Columns of the import, in the order of the Producción table on screen (Fecha,
- * Producto, Cantidad, Responsable, Insumos, Horas, Sede, Notas). `Unidad` sits
- * next to `Cantidad`, whose cell shows it; `Costo` and `PrecioVenta` have no
- * column on the table and go at the end. There is no `Lote` (nor `ID`): the
- * backend generates the code and ignores one sent over REST, so asking for it
- * only made the user invent a value that was thrown away. A file exported from
- * this page still imports, since an extra `Lote` column is read past.
- *
- * `Sede` may be empty, like `Responsable`, `Insumos` and `Notas`: a blank cell
- * or a missing column both mean "use the facility on screen", same as Animales
- * (`resolveFacilityIdCSV`, `animalesService.ts`), except that with more than
- * one active facility the cell is required.
+ * Columns of the import, in the order of the table, minus what the server
+ * derives (`ID`, `Disponible`, `Estado`, the computed costs). The origin is
+ * written by code: `Animales` lists the codes of the animals that produced a
+ * livestock batch, `Ciclo` the code of the crop cycle of an agricultural one
+ * (which brings its location). A file exported from this page still imports.
  */
 export const IMPORT_HEADERS = [
-  'Fecha',
+  'Nombre',
+  'Rama',
+  'Tipo',
   'Producto',
+  'Fecha prod.',
+  'Animales',
+  'Ciclo',
+  'Ubicación',
+  'Sede',
   'Cantidad',
   'Unidad',
-  'Responsable',
+  'Área cosechada',
   'Insumos',
+  'Costo extra',
+  'Precio venta',
+  'Responsable',
   'Horas',
-  'Sede',
   'Notas',
-  'Costo',
-  'PrecioVenta',
 ] as const
 
 export type ImportHeader = (typeof IMPORT_HEADERS)[number]
+
+/** Older names a header of the file may still carry. */
+const HEADER_FALLBACKS: Partial<Record<ImportHeader, string[]>> = {
+  'Fecha prod.': ['Fecha'],
+  'Costo extra': ['Costo prod.', 'Costo'],
+  'Área cosechada': ['Área'],
+}
 
 type ExampleRow = Record<ImportHeader, string>
 
@@ -60,32 +92,46 @@ const toRow = (r: ExampleRow) => IMPORT_HEADERS.map((h) => r[h])
 
 /** Example row of the livestock side (what an animal operation produces). */
 const LIVESTOCK_EXAMPLE: ExampleRow = {
-  Fecha: '2026-05-01',
-  Producto: 'Leche',
-  Cantidad: '180',
-  Unidad: 'L',
-  Responsable: 'ana@finca.co',
-  Insumos: 'Concentrado 44 kg; Sal mineralizada 1,5 kg',
-  Horas: '4,5',
+  Nombre: 'Ordeño de la mañana',
+  Rama: 'Pecuaria',
+  Tipo: 'Leche',
+  Producto: 'Leche cruda de vaca',
+  'Fecha prod.': '2026-05-01',
+  Animales: 'BOV-001, BOV-002, BOV-003',
+  Ciclo: '',
+  Ubicación: 'Sala de ordeño',
   Sede: '',
+  Cantidad: '85',
+  Unidad: 'L',
+  'Área cosechada': '',
+  Insumos: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
+  'Costo extra': '9000',
+  'Precio venta': '3200',
+  Responsable: 'ana@finca.co',
+  Horas: '2',
   Notas: 'Ordeño matutino',
-  Costo: '0',
-  PrecioVenta: '3200',
 }
 
 /** Example row of the crop side (what a crop operation produces). */
 const CROP_EXAMPLE: ExampleRow = {
-  Fecha: '2026-05-03',
-  Producto: 'Café',
-  Cantidad: '350',
-  Unidad: 'kg',
-  Responsable: 'ana@finca.co',
-  Insumos: 'Fertilizante 50 kg',
-  Horas: '6',
+  Nombre: 'Cosecha ladera norte',
+  Rama: 'Agrícola',
+  Tipo: 'Café y cacao',
+  Producto: 'Café pergamino seco',
+  'Fecha prod.': '2026-05-03',
+  Animales: '',
+  Ciclo: 'BEB-001',
+  Ubicación: '',
   Sede: '',
-  Notas: 'Cosecha del lote norte',
-  Costo: '50000',
-  PrecioVenta: '9500',
+  Cantidad: '240',
+  Unidad: 'kg',
+  'Área cosechada': '1,5',
+  Insumos: 'Fertilizante 50 kg',
+  'Costo extra': '50000',
+  'Precio venta': '9500',
+  Responsable: 'ana@finca.co',
+  Horas: '6',
+  Notas: 'Primera recolección',
 }
 
 export const IMPORT_TEMPLATE_ROW = toRow(LIVESTOCK_EXAMPLE)
@@ -93,16 +139,14 @@ export const IMPORT_TEMPLATE_ROW = toRow(LIVESTOCK_EXAMPLE)
 /** Position of a column in `IMPORT_HEADERS` (and in every example row). */
 export const importCol = (h: ImportHeader) => IMPORT_HEADERS.indexOf(h)
 
-/** Product types (backend values) that the CSV of an operation type accepts. */
+/** Production types that the CSV of an operation type accepts. */
 export function productTypesForOperation(
   operationType: OperationType | null | undefined,
-): BackendBatch['product_type'][] {
-  const groups: CategoryGroup[] = []
-  if (showsAnimals(operationType)) groups.push('ganaderia')
-  if (showsCrops(operationType)) groups.push('cultivos')
-  return (Object.keys(PRODUCT_TYPE_LABELS) as BackendBatch['product_type'][]).filter((t) =>
-    groups.some((g) => isInCategoryGroup(t, g)),
-  )
+): ProductionType[] {
+  const branches: Branch[] = []
+  if (showsAnimals(operationType)) branches.push('pecuaria')
+  if (showsCrops(operationType)) branches.push('agricola')
+  return [...new Set(branches.flatMap(typesOfBranch))]
 }
 
 /**
@@ -113,7 +157,7 @@ export function productTypesForOperation(
 export function productLabelsForOperation(
   operationType: OperationType | null | undefined,
 ): string[] {
-  return productTypesForOperation(operationType).map((t) => PRODUCT_TYPE_LABELS[t])
+  return productTypesForOperation(operationType).map((t) => TYPE_INFO[t].label)
 }
 
 /** Example rows for the template and the spec, by operation type. */
@@ -129,7 +173,7 @@ export function exampleRowsForOperation(
 /** Concrete examples for the Producto and Unidad rows of the spec. */
 export function productExampleFor(operationType: OperationType | null | undefined): string {
   return exampleRowsForOperation(operationType)
-    .map((r) => r[importCol('Producto')])
+    .map((r) => r[importCol('Tipo')])
     .join(' / ')
 }
 
@@ -153,26 +197,46 @@ function csvEscape(v: unknown) {
  * on screen. When the user is unknown the raw value is kept, so the column is
  * never emptied and the import can still resolve it.
  */
-export function rowsToCSV(rows: LoteProd[], resolveUser: (uuid: string) => string | null) {
+export function rowsToCSV(
+  rows: LoteProd[],
+  resolveUser: (uuid: string) => string | null,
+  resolveFacility: (id: string) => string | null = () => null,
+  unitCostOf: (supplyId: string) => number | null | undefined = () => null,
+  originOf: (r: LoteProd) => string = () => '',
+  availableOf: (r: LoteProd) => number | null = () => null,
+) {
   const head = EXPORT_HEADERS.join(',')
   const body = rows
-    .map((r) =>
-      [
+    .map((r) => {
+      const cost = batchProductionCost(r, unitCostOf)
+      return [
         r.id,
-        r.fecha,
+        r.nombre ?? '',
+        batchBranch(r),
         r.producto,
+        r.productoNombre ?? '',
+        r.fecha,
+        originOf(r),
+        r.ubicacion ?? '',
+        r.facility ? (resolveFacility(r.facility) ?? '') : '',
         r.cantidad,
         r.unidad,
+        availableOf(r) ?? '',
+        BATCH_STATUS_LABEL[r.estado ?? 'disponible'],
+        r.area ?? '',
         formatSupplies(r.suppliesUsed),
+        cost.supplies,
+        cost.extra,
+        cost.total,
+        cost.perUnit != null ? Math.round(cost.perUnit * 100) / 100 : '',
+        r.sale_price ?? '',
         r.responsable ? (resolveUser(r.responsable) ?? r.responsable) : '',
         r.horas != null ? r.horas : '',
-        r.costo ?? '',
-        r.sale_price ?? '',
         r.notas || '',
       ]
         .map(csvEscape)
-        .join(','),
-    )
+        .join(',')
+    })
     .join('\n')
   return head + '\n' + body
 }
@@ -247,14 +311,34 @@ export type ParsedImport = {
 /** A facility as the Sede column reads it; `is_active: false` does not count as "several". */
 export type ImportFacility = { id: string; name: string; is_active?: boolean }
 
+/** What the origin columns resolve against: codes of the herd and of the crop cycles. */
+export type ImportOrigins = {
+  animals: { id: string; code: string }[]
+  crops: { id: string; code: string; location?: string; facility?: string | null }[]
+}
+
+const sameCode = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+function branchFromCell(raw: string): Branch | null {
+  const key = canonicalHeader(raw)
+  if (!key) return null
+  return (
+    (Object.keys(BRANCH_LABEL) as Branch[]).find(
+      (b) => canonicalHeader(b) === key || canonicalHeader(BRANCH_LABEL[b]) === key,
+    ) ?? null
+  )
+}
+
 const REQUIRED_COLUMNS: ImportHeader[] = [
-  'Fecha',
+  'Nombre',
+  'Tipo',
   'Producto',
+  'Fecha prod.',
   'Cantidad',
   'Unidad',
+  'Costo extra',
+  'Precio venta',
   'Horas',
-  'Costo',
-  'PrecioVenta',
 ]
 
 /** Most characters a Notas cell takes, as the shared `notesSpec` rule says. */
@@ -269,12 +353,12 @@ export function isRequiredImportColumn(col: string): boolean {
   return REQUIRED_COLUMNS.some((k) => headerIndex([k], col) === 0)
 }
 
-/** PrecioVenta reads "0 if it is not sold", not "0 if it had no cost". */
-function moneyCell(raw: string, label: 'Costo' | 'PrecioVenta'): number | string {
+/** Precio venta reads "0 if it is not sold", not "0 if it had no cost". */
+function moneyCell(raw: string, label: 'Costo extra' | 'Precio venta'): number | string {
   const res = parseMoneyCell(
     raw,
     label,
-    label === 'PrecioVenta' ? 'Escribe 0 si no se vende' : undefined,
+    label === 'Precio venta' ? 'Escribe 0 si no se vende' : undefined,
   )
   if ('error' in res) return res.error
   if (res.value > DECIMAL_LIMITS.money) return `Columna ${label}: "${raw.trim()}" es demasiado alto`
@@ -300,14 +384,14 @@ export function parseProduccionRows(
   rows: string[][],
   users: Usuario[],
   facilities: ImportFacility[] = [],
+  origins: ImportOrigins = { animals: [], crops: [] },
 ): CsvParseResult<LoteProd> {
   if (rows.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
 
   const header = rows[0]
-  const idx = Object.fromEntries(IMPORT_HEADERS.map((h) => [h, headerIndex(header, h)])) as Record<
-    ImportHeader,
-    number
-  >
+  const idx = Object.fromEntries(
+    IMPORT_HEADERS.map((h) => [h, headerIndex(header, h, ...(HEADER_FALLBACKS[h] ?? []))]),
+  ) as Record<ImportHeader, number>
   const errors = REQUIRED_COLUMNS.filter((h) => idx[h] < 0).map((h) => `Falta la columna '${h}'.`)
   const registeredSedes =
     facilities.length > 0
@@ -318,23 +402,68 @@ export function parseProduccionRows(
   const out: CsvPreviewRow<LoteProd>[] = rows.slice(1).map((r, i) => {
     const col = (h: ImportHeader) => (idx[h] >= 0 ? String(r[idx[h]] ?? '').trim() : '')
     const rowErrors: string[] = []
-    const fecha = col('Fecha')
-    const rawProducto = col('Producto')
+    const fecha = col('Fecha prod.')
+    const nombre = col('Nombre')
+    const rawTipo = col('Tipo')
+    const productoNombre = col('Producto')
+    let ubicacion = col('Ubicación')
+    const rawRama = col('Rama')
+    const rawAnimales = col('Animales')
+    const rawCiclo = col('Ciclo')
+    const rawArea = col('Área cosechada')
     const rawCant = col('Cantidad')
     const unidad = col('Unidad')
     const rawHor = col('Horas')
     const rawResp = col('Responsable')
     const notas = col('Notas')
 
-    if (!fecha) rowErrors.push('Fecha vacía')
-    else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha debe ser YYYY-MM-DD')
+    if (!nombre) rowErrors.push('Nombre vacío')
 
-    const productType = rawProducto ? matchProductType(rawProducto) : null
-    if (!rawProducto) rowErrors.push('Producto vacío')
+    const productType = rawTipo ? matchProductType(rawTipo) : null
+    if (!rawTipo) rowErrors.push('Tipo vacío')
     else if (!productType)
       rowErrors.push(
-        `Producto "${rawProducto}" no reconocido. Usa uno de: ${Object.values(PRODUCT_TYPE_LABELS).join(', ')}`,
+        `Tipo "${rawTipo}" no reconocido. Usa uno de: ${Object.values(PRODUCT_TYPE_LABELS).join(', ')}`,
       )
+    if (!productoNombre) rowErrors.push('Producto vacío')
+
+    // The branch follows the type; only Otro reads it from the Rama column (or
+    // from the origin: a cycle makes it agricultural).
+    const fixedBranch = productType ? TYPE_INFO[productType].branch : null
+    const cellBranch = rawRama ? branchFromCell(rawRama) : null
+    if (rawRama && !cellBranch)
+      rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
+    if (fixedBranch && cellBranch && cellBranch !== fixedBranch)
+      rowErrors.push(`Rama "${rawRama}" no corresponde al tipo ${rawTipo}`)
+    const rama: Branch = fixedBranch ?? cellBranch ?? (rawCiclo ? 'agricola' : 'pecuaria')
+
+    let animales: string[] = []
+    let crop: string | null = null
+    if (rama === 'pecuaria') {
+      const codes = rawAnimales
+        .split(/[,;]/)
+        .map((c) => c.trim())
+        .filter(Boolean)
+      const unknown = codes.filter((c) => !origins.animals.some((a) => sameCode(a.code, c)))
+      if (unknown.length)
+        rowErrors.push(`Animales: ${unknown.join(', ')} no está registrado en Animales`)
+      animales = codes
+        .map((c) => origins.animals.find((a) => sameCode(a.code, c))?.id)
+        .filter((id): id is string => !!id)
+      if (!codes.length && productType && needsAnimals(productType))
+        rowErrors.push('Animales vacío: escribe los códigos de los animales que aportaron')
+      if (rawCiclo) rowErrors.push('Ciclo: un lote pecuario no se vincula a un ciclo de cultivo')
+      if (!ubicacion) rowErrors.push('Ubicación vacía')
+    } else {
+      const cycle = rawCiclo ? origins.crops.find((c) => sameCode(c.code, rawCiclo)) : undefined
+      if (!rawCiclo) rowErrors.push('Ciclo vacío: escribe el código del ciclo de cultivo')
+      else if (!cycle) rowErrors.push(`Ciclo "${rawCiclo}" no está registrado en Cultivos`)
+      if (rawAnimales)
+        rowErrors.push('Animales: un lote agrícola se vincula a un ciclo, no a animales')
+      crop = cycle?.id ?? null
+      // The cycle brings its location.
+      if (cycle?.location) ubicacion = cycle.location
+    }
 
     const cantidad = parseQuantityText(rawCant)
     if (!rawCant) rowErrors.push('Cantidad vacía')
@@ -343,15 +472,22 @@ export function parseProduccionRows(
 
     if (!unidad) rowErrors.push('Unidad vacía')
 
+    const area = rawArea ? parseDecimalInput(rawArea) : null
+    if (rawArea && (area === null || area < 0 || area > DECIMAL_LIMITS.area))
+      rowErrors.push(`Área "${rawArea}" no es un número válido de hectáreas`)
+
     const horas = parseDecimalInput(rawHor)
     if (!rawHor) rowErrors.push('Horas vacías')
     else if (horas === null || horas < 0 || horas > DECIMAL_LIMITS.hours)
       rowErrors.push(`Horas "${rawHor}" no es un número válido`)
 
+    if (!fecha) rowErrors.push('Fecha prod. vacía')
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha prod. debe ser YYYY-MM-DD')
+
     // Both are required; 0 is a valid value (a batch with no extra cost).
-    const costo = moneyCell(col('Costo'), 'Costo')
+    const costo = moneyCell(col('Costo extra'), 'Costo extra')
     if (typeof costo === 'string') rowErrors.push(costo)
-    const salePrice = moneyCell(col('PrecioVenta'), 'PrecioVenta')
+    const salePrice = moneyCell(col('Precio venta'), 'Precio venta')
     if (typeof salePrice === 'string') rowErrors.push(salePrice)
 
     let responsable = ''
@@ -389,7 +525,15 @@ export function parseProduccionRows(
         _uuid: '',
         id: '',
         fecha,
-        producto: productType ? PRODUCT_TYPE_LABELS[productType] : rawProducto,
+        nombre,
+        rama,
+        tipo: productType ?? 'otro',
+        producto: productType ? TYPE_INFO[productType].label : rawTipo,
+        productoNombre,
+        animales,
+        crop,
+        area,
+        ubicacion,
         cantidad: cantidad ?? 0,
         unidad,
         suppliesUsed: supplies.items ?? [],
@@ -413,8 +557,9 @@ export function parseProduccionCsv(
   text: string,
   users: Usuario[],
   facilities: ImportFacility[] = [],
+  origins?: ImportOrigins,
 ): CsvParseResult<LoteProd> {
-  return parseProduccionRows(parseCsvText(text), users, facilities)
+  return parseProduccionRows(parseCsvText(text), users, facilities, origins)
 }
 
 /** The same check split into valid and invalid batches. */
@@ -422,8 +567,9 @@ export function parseImportRows(
   rows: string[][],
   users: Usuario[],
   facilities: ImportFacility[] = [],
+  origins?: ImportOrigins,
 ): ParsedImport {
-  const res = parseProduccionRows(rows, users, facilities)
+  const res = parseProduccionRows(rows, users, facilities, origins)
   return {
     valid: res.rows.filter((r) => r.ok).map((r) => r.data as LoteProd),
     invalid: res.rows
@@ -443,8 +589,10 @@ function emptyLote(cells: string[]): LoteProd {
   return {
     _uuid: '',
     id: '',
-    fecha: cell('Fecha'),
-    producto: cell('Producto'),
+    fecha: cell('Fecha prod.'),
+    nombre: cell('Nombre'),
+    producto: cell('Tipo'),
+    productoNombre: cell('Producto'),
     cantidad: 0,
     unidad: cell('Unidad'),
     suppliesUsed: [],

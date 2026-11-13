@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
@@ -34,7 +34,10 @@ const PLAN_LABELS: Record<string, string> = {
 export function FinancePage() {
   const { summary, loading, error, refetch, source, hasPending } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
-  const [requestedTab, setRequestedTab] = useState<FinanceTabKey>('resumen')
+  // `?tab=ventas&lote=<id>`: Producción's "Registrar salida > Venta" of a batch.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const saleBatch = searchParams.get('lote')
+  const [requestedTab, setRequestedTab] = useState<FinanceTabKey>(saleBatch ? 'ventas' : 'resumen')
   // The record a figure of the summary led to: its tab opens it.
   const [focus, setFocus] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -146,7 +149,14 @@ export function FinancePage() {
 
         <div key={activeTab} className="animate-tc-fade-up">
           {activeTab === 'resumen' && <SummaryTab summary={summary} onOpenRecord={openRecord} />}
-          {activeTab === 'ventas' && <SalesTab focusId={focus} onFocused={() => setFocus(null)} />}
+          {activeTab === 'ventas' && (
+            <SalesTab
+              focusId={focus}
+              onFocused={() => setFocus(null)}
+              newSaleBatch={saleBatch}
+              onNewSaleOpened={() => setSearchParams({}, { replace: true })}
+            />
+          )}
           {activeTab === 'gastos' && (
             <ExpensesTab focusId={focus} onFocused={() => setFocus(null)} />
           )}

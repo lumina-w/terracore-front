@@ -25,6 +25,8 @@ const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   expenses: 'Gastos',
   work_logs: 'Horas trabajadas',
   payments: 'Pagos',
+  locations: 'Ubicaciones',
+  batch_movements: 'Salidas de lotes',
   action: 'Acción',
 }
 

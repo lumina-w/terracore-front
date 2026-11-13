@@ -208,15 +208,20 @@ export function outstandingFor(amount: number, payments: Payment[], targetId: st
   return Math.max(cents(amount - paidFor(payments, targetId)), 0)
 }
 
-/** What a batch still has to sell: its quantity minus its live sales (but `except`). */
+/**
+ * What a batch still has to sell: its quantity minus its live sales (but
+ * `except`), plus `movementsDelta`, what its exits and adjustments changed
+ * (`batchMovementsDelta`), as `finance.ledger.available_quantity` does.
+ */
 export function availableToSell(
   batchQuantity: number,
   sales: Pick<Sale, 'id' | 'batch' | 'quantity'>[],
   batchId: string,
   except?: string,
+  movementsDelta = 0,
 ): number {
   const sold = sales
     .filter((s) => s.batch === batchId && s.id !== except)
     .reduce((sum, s) => sum + s.quantity, 0)
-  return Math.round((batchQuantity - sold) * 1000) / 1000
+  return Math.round((batchQuantity - sold + movementsDelta) * 1000) / 1000
 }

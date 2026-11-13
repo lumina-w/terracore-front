@@ -6,8 +6,8 @@ import { describe, it, expect } from 'vitest'
 const DETAIL_MODALS = [
   'src/components/animals/AnimalDetailModal.tsx',
   'src/components/crops/CropDetailModal.tsx',
-  'src/components/supplies/SupplyDetailModal.tsx',
-  'src/features/produccion/BatchDetailModal.tsx',
+  // The shared shell: SupplyDetailModal (and the others as they move to it) render through it.
+  'src/components/molecules/detail-modal.tsx',
   'src/components/NotificationDetailModal.tsx',
 ]
 
@@ -24,6 +24,13 @@ describe('modals are centered', () => {
     expect(src).toMatch(/fixed inset-0[^"]*items-center justify-center/)
     expect(src).not.toMatch(/md:right-3/)
     expect(src).not.toMatch(/rounded-t-3xl/)
+  })
+
+  it.each([
+    'src/components/supplies/SupplyDetailModal.tsx',
+    'src/features/produccion/BatchDetailModal.tsx',
+  ])('%s uses the shared DetailModal', (file) => {
+    expect(SOURCES[`/${file}`]).toMatch(/<DetailModal\b/)
   })
 
   it('no overlay in the app pins a dialog to the right or the bottom', () => {

@@ -61,10 +61,19 @@ describe('quantities with up to three decimals', () => {
 describe('production CSV quantities', () => {
   it('accepts fractional batch and supply quantities', () => {
     const rows = [
-      ['Fecha', 'Producto', 'Cantidad', 'Unidad', 'Horas', 'Costo', 'PrecioVenta', 'Insumos'],
-      ['2026-10-01', 'Leche', '0,5', 'L', '2', '0', '0', 'Concentrado 1,25 kg'],
+      [
+        ...['Nombre', 'Tipo', 'Producto', 'Ubicación', 'Animales', 'Fecha prod.', 'Cantidad'],
+        ...['Unidad', 'Horas', 'Costo extra', 'Precio venta', 'Insumos'],
+      ],
+      [
+        ...['Ordeño', 'Leche', 'Leche entera', 'Sala', 'BOV-001', '2026-10-01', '0,5'],
+        ...['L', '2', '0', '0', 'Concentrado 1,25 kg'],
+      ],
     ]
-    const out = parseImportRows(rows, [], [])
+    const out = parseImportRows(rows, [], [], {
+      animals: [{ id: 'a-1', code: 'BOV-001' }],
+      crops: [],
+    })
     expect(out.errors).toEqual([])
     expect(out.invalid).toEqual([])
     expect(out.valid[0]).toMatchObject({

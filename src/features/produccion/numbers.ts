@@ -52,6 +52,7 @@ export const DECIMAL_LIMITS = {
   quantity: 99_999_999.999, // quantity: 3 decimals (see lib/quantity.ts)
   hours: 999.99, // hours_worked: max_digits=5
   money: 9_999_999_999.99, // cost, sale_price: max_digits=12
+  area: 99_999_999.99, // area_hectares: max_digits=10
 } as const
 
 const COP = new Intl.NumberFormat('es-CO', {

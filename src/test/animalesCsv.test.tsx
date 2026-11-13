@@ -12,7 +12,7 @@ import {
 
 const HEADER = ANIMAL_CSV_COLS.join(',')
 const ROW = (price = '2500000', sede = '') =>
-  `BOV-001,Lola,Bovino,Holstein,Hembra,445,Potrero 1,${sede},Saludable,2024-03-21,${price},2024-04-01,Nota`
+  `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,445,Potrero 1,${sede},Saludable,2024-03-21,,${price},2024-04-01,Nota`
 const ctx = {
   existingIds: [] as string[],
   facilities: [{ id: 'f1', name: 'Finca El Rancho' }],
@@ -54,7 +54,7 @@ describe('parseAnimalesCsv', () => {
   it('resolves Sede by name, refuses an unknown one and leaves a blank one to the page', () => {
     const named = parseAnimalesCsv(`${HEADER}\n${ROW('1', 'finca el rancho')}`, ctx).rows[0]
     expect(named.data?.facility).toBe('f1')
-    expect(named.cells[7]).toBe('Finca El Rancho')
+    expect(named.cells[9]).toBe('Finca El Rancho')
     const blank = parseAnimalesCsv(`${HEADER}\n${ROW('1', '')}`, ctx).rows[0]
     expect(blank.ok).toBe(true)
     expect(blank.data?.facility).toBeUndefined()
@@ -103,13 +103,16 @@ describe('Animales import columns', () => {
       'ID',
       'Nombre',
       'Tipo',
+      'Especie',
       'Raza',
       'Sexo',
+      'Finalidad',
       'Peso',
       'Ubicación',
       'Sede',
       'Salud',
       'Nacimiento',
+      'Madre',
       'Precio adq.',
       'Fecha adq.',
       'Notas',
@@ -135,5 +138,30 @@ describe('Animales import columns', () => {
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
     render(<>{specs.find((s) => s.col === 'Precio adq.')!.note}</>)
     expect(screen.getByText(MONEY_RULE)).toBeInTheDocument()
+  })
+})
+
+describe('Especie, Finalidad and Madre', () => {
+  const line = (especie: string, finalidad: string, madre: string) =>
+    `AVI-001,Pinta,Avícola,${especie},Leghorn,Hembra,${finalidad},2,Gallinero 2,,Saludable,2025-06-01,${madre},0,2025-06-01,`
+
+  it('reads the purposes by label and the mother by its ID', () => {
+    const row = parseAnimalesCsv(
+      `${HEADER}\n${line('Gallina', '"Huevos para consumo, Reproducción"', 'AVI-000')}`,
+      { ...ctx, mothers: [{ id: 'a-0', code: 'AVI-000' }] },
+    ).rows[0]
+    expect(row.ok).toBe(true)
+    expect(row.data).toMatchObject({
+      especie: 'Gallina',
+      finalidades: ['huevos_consumo', 'reproduccion'],
+      madre: 'a-0',
+    })
+  })
+
+  it('refuses an unknown purpose and a mother that is not in the herd', () => {
+    const row = parseAnimalesCsv(`${HEADER}\n${line('Gallina', 'Volar', 'AVI-404')}`, ctx).rows[0]
+    expect(row.ok).toBe(false)
+    expect(row.error).toContain('Columna Finalidad: "Volar" no reconocida')
+    expect(row.error).toContain('Columna Madre: "AVI-404" no está registrada')
   })
 })

@@ -96,6 +96,7 @@ beforeEach(() => {
     update: noop,
     remove: noop,
     bulkDelete: noop,
+    voidBatch: noop,
   })
   vi.mocked(useRole).mockReturnValue({
     role: 'admin',

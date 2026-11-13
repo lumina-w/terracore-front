@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { Notice } from '@/components/molecules/notice'
 import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
@@ -20,7 +21,7 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -502,38 +503,27 @@ function FacilitiesContent() {
         />
       )}
       {modal?.kind === 'delete' && (
-        <ModalFrame
-          icon={<Trash2 size={18} strokeWidth={1.75} aria-hidden />}
-          iconTone="danger"
+        <DeleteConfirmModal
           title="Eliminar sede"
-          subtitle="Esta acción no se puede deshacer."
-          mobile="dialog"
-          size="sm"
-          onClose={() => setModal(null)}
-          footer={
+          question={
             <>
-              <CancelButton onClick={() => setModal(null)} />
-              <DeleteButton
-                onClick={async () => {
-                  try {
-                    await remove(modal.row.id)
-                    setModal(null)
-                    showToast(`${modal.row.name} eliminada`)
-                  } catch (e) {
-                    reportError(e)
-                  }
-                }}
-              />
+              ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
             </>
           }
+          guidance="Úsalo solo si la creaste por error: sus registros quedan en pausa, sin editar ni eliminar. Si la sede dejó de operar por un tiempo, cambia su estado a «Inactiva» en «Editar»."
+          onCancel={() => setModal(null)}
+          onConfirm={async () => {
+            try {
+              await remove(modal.row.id)
+              setModal(null)
+              showToast(`${modal.row.name} eliminada`)
+            } catch (e) {
+              reportError(e)
+            }
+          }}
         >
-          <div className="flex flex-col gap-3">
-            <p className="m-0 text-md text-foreground">
-              ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
-            </p>
-            <DeleteImpact facilityId={modal.row.id} />
-          </div>
-        </ModalFrame>
+          <DeleteImpact facilityId={modal.row.id} />
+        </DeleteConfirmModal>
       )}
 
       {accessFor !== undefined && (

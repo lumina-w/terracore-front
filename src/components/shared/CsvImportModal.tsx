@@ -13,6 +13,7 @@ import { readImportFile } from '@/lib/importFile'
 import { withImportProgress } from '@/lib/offlineImport'
 import { cn } from '@/lib/utils'
 import { TextAction } from '@/components/ui/text-action'
+import { ImportAnimation } from './ImportAnimation'
 
 /** One row of the "especificaciones de columnas" table. */
 export type CsvSpec = ImportColumnSpec
@@ -315,6 +316,12 @@ export function CsvImportModal<T>({
       <ImportSpecTable specs={specs} />
 
       {phase && <ImportProgressBar phase={phase} />}
+      {phase?.kind === 'importing' && (
+        <ImportAnimation
+          labels={valid.map((r) => r.cells.filter(Boolean).slice(0, 2).join(' · '))}
+          realDone={phase.done}
+        />
+      )}
 
       {stage === 'drop' && !phase && (
         <div

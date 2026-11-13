@@ -36,22 +36,22 @@ describe('produccion CSV spec by operation type', () => {
   it('ganadera lists only livestock products and examples', () => {
     const labels = productLabelsForOperation('ganadera')
     expect(labels).toContain('Leche')
-    expect(labels).not.toContain('Café')
+    expect(labels).not.toContain('Café y cacao')
     expect(exampleRowsForOperation('ganadera')).toHaveLength(1)
-    expect(templateForOperation('ganadera')).not.toContain('Café')
+    expect(templateForOperation('ganadera')).not.toContain('Café y cacao')
   })
 
   it('agricola lists only crop products and examples', () => {
     const labels = productLabelsForOperation('agricola')
-    expect(labels).toContain('Café')
+    expect(labels).toContain('Café y cacao')
     expect(labels).not.toContain('Leche')
-    expect(templateForOperation('agricola')).toContain('Café')
+    expect(templateForOperation('agricola')).toContain('Café y cacao')
     expect(templateForOperation('agricola')).not.toContain('Leche')
   })
 
   it('mixta lists both', () => {
     const labels = productLabelsForOperation('mixta')
-    expect(labels).toEqual(expect.arrayContaining(['Leche', 'Café']))
+    expect(labels).toEqual(expect.arrayContaining(['Leche', 'Café y cacao']))
     expect(exampleRowsForOperation('mixta')).toHaveLength(2)
   })
 })

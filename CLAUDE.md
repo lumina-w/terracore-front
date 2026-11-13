@@ -302,9 +302,10 @@ connection returns**. The one physical exception is paying with a card (Wompi).
 Full detail in `docs/ARCHITECTURE.md § Offline`.
 
 **Dexie + outbox + `/sync/`** (`lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`,
-`lib/sync.ts`): the fifteen models `backend/sync/` carries, in push order: `facilities`
-(Sedes), `crops` (Cultivos), `suppliers`, `animals`, `supplies`, `tools`,
-`production_batches`, `vaccine_records`, `purchases` (with their `items`, each line
+`lib/sync.ts`): the seventeen models `backend/sync/` carries, in push order: `facilities`
+(Sedes), `locations` (the places of each sede, `hooks/useLocations.ts`), `crops` (Cultivos),
+`suppliers`, `animals`, `supplies`, `tools`, `production_batches`, `batch_movements` (exits
+and adjustments of a batch, `hooks/useBatchMovements.ts`), `vaccine_records`, `purchases` (with their `items`, each line
 with a client-made id), the money records of Finanzas (`workers`, `sales`, `expenses`,
 `work_logs`, `payments`; hooks in `hooks/useMoneyRecords.ts`) and `losses`. A record is pushed after what it points at, the
 same order the backend applies (`SYNC_MODELS`). Their hooks read Dexie with
@@ -590,6 +591,22 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   date rules are in `lib/periodRange.ts`. Crop profitability takes no range.
 - **Table columns have a minimum width** (`lib/tableWidths.ts`, `colMinWidth(label)`), inside an
   `overflow-x-auto` box: a narrow screen scrolls sideways instead of squeezing text.
+
+### Producción: rama, origen y existencias
+
+A batch has a branch (`pecuaria`/`agricola`), a production type that sets the ID prefix
+(`HUE-001`) and a free-text product: `features/produccion/catalog.ts` mirrors
+`backend/production/catalog.py` (types, prefixes, product suggestions, which animals or
+crop cycles can produce each one). A livestock batch links the compatible animals of its
+sede and location (`LoteProd.animales`); an agricultural one links one crop cycle, which
+brings its sede and location. `estado` (Disponible, Agotado, Anulado) is the server's;
+what is left is `availableToSell(quantity, sales, id, except, batchMovementsDelta(...))`.
+The form is `BatchForm.tsx` on `FormModal`, the detail `BatchDetailModal.tsx` on
+`DetailModal`, and exits, adjustments and voiding are `BatchStockModals.tsx` (a sale goes
+to `/finanzas?tab=ventas&lote=<id>`). Voiding is online only. Every Ubicación field of
+Animales, Cultivos, Insumos and Producción is `components/shared/LocationField.tsx`, over
+the per-sede catalog. Animales also carries especie, finalidades and madre (the
+"Registrar nacimiento" flow creates the calf linked to its mother).
 
 ### Styling
 

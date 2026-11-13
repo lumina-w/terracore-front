@@ -121,6 +121,30 @@
   --color-crop-otro: #e9f4f3;
   --color-crop-otro-foreground: #2f6a63;
 
+  /* ── Supply types: the chip next to a supply's name (soft fill, deep icon) ── */
+  --color-supply-alimento: #fdf6d8;
+  --color-supply-alimento-foreground: #7d6000;
+  --color-supply-medicamento: #eaf0f7;
+  --color-supply-medicamento-foreground: #3f5f86;
+  --color-supply-vacuna: #e6f3f1;
+  --color-supply-vacuna-foreground: #256a62;
+  --color-supply-fertilizante: #e8f5e4;
+  --color-supply-fertilizante-foreground: #2f6b1f;
+  --color-supply-pesticida: #fdeaea;
+  --color-supply-pesticida-foreground: #a3333d;
+  --color-supply-combustible: #fdeee3;
+  --color-supply-combustible-foreground: #9a4a12;
+  --color-supply-forraje: #e6f4ec;
+  --color-supply-forraje-foreground: #1f6a45;
+  --color-supply-semillas: #f6ebe6;
+  --color-supply-semillas-foreground: #83402a;
+  --color-supply-limpieza: #ebeff6;
+  --color-supply-limpieza-foreground: #3f5578;
+  --color-supply-suplementos: #f3ebf8;
+  --color-supply-suplementos-foreground: #7342a0;
+  --color-supply-otro: #e9f4f3;
+  --color-supply-otro-foreground: #2f6a63;
+
   /* ── Typography ── */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;

@@ -23,7 +23,7 @@ export const TYPE_MAP: Record<BackendAnimal['type'], Animal['tipo']> = {
   otro: 'Otro',
 }
 
-const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
+export const TYPE_MAP_INV: Record<Animal['tipo'], BackendAnimal['type']> = {
   Bovino: 'bovino',
   Porcino: 'porcino',
   Ovino: 'ovino',
@@ -57,6 +57,9 @@ export function fromBackend(b: BackendAnimal): Animal {
     tipo: TYPE_MAP[(b.type ?? '').toLowerCase() as BackendAnimal['type']] ?? 'Otro',
     raza: b.breed,
     sexo: b.sex === 'macho' ? 'Macho' : b.sex === 'hembra' ? 'Hembra' : '',
+    especie: b.species ?? '',
+    finalidades: b.purposes ?? [],
+    madre: b.mother ?? null,
     nacimiento: b.birth_date ?? '',
     peso: Number(b.weight_kg ?? 0),
     salud:
@@ -84,6 +87,9 @@ export function toBackend(a: Partial<Animal>): Record<string, unknown> {
     breed: a.raza,
     // Left out when empty: the backend refuses to clear a sex an animal already has.
     sex: a.sexo ? (a.sexo === 'Macho' ? 'macho' : 'hembra') : undefined,
+    species: a.especie,
+    purposes: a.finalidades,
+    mother: a.madre === undefined ? undefined : a.madre,
     birth_date: a.nacimiento || null,
     weight_kg: a.peso != null ? String(a.peso) : null,
     health_status: a.salud != null ? HEALTH_MAP_INV[a.salud] : undefined,

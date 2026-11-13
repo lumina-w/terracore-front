@@ -103,6 +103,7 @@ beforeEach(() => {
     error: null,
     ...crud,
     bulkDelete: noop,
+    voidBatch: noop,
   })
   vi.mocked(useAnimales).mockReturnValue({
     animals: [],

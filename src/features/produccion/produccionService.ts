@@ -1,39 +1,50 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
 import { toQtyString } from '@/lib/quantity'
 import { importWithFallback, queueImportedRows } from '@/lib/offlineImport'
-import type { BackendBatch, LoteProd } from './types'
+import { BATCH_STATUSES, type BackendBatch, type LoteProd } from './types'
+import {
+  LEGACY_TYPES,
+  PRODUCTION_TYPES,
+  TYPE_INFO,
+  normalizeType,
+  type ProductionType,
+} from './catalog'
 import { toDecimalString } from './numbers'
 import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 
 const BASE = '/api/v1/production/batches'
 
-export const PRODUCT_TYPE_LABELS: Record<BackendBatch['product_type'], string> = {
-  leche: 'Leche',
-  huevo: 'Huevos',
-  cultivo: 'Cultivo',
-  carne: 'Carne',
-  queso: 'Queso',
-  miel: 'Miel',
-  lana: 'Lana',
-  frutas: 'Frutas',
-  hortalizas: 'Hortalizas',
-  cafe: 'Café',
-  otro: 'Otro',
+/** Label of every production type, old ones included (a batch not yet migrated). */
+export const PRODUCT_TYPE_LABELS: Record<string, string> = {
+  ...Object.fromEntries(PRODUCTION_TYPES.map((t) => [t, TYPE_INFO[t].label])),
+  ...Object.fromEntries(
+    Object.entries(LEGACY_TYPES).map(([old, { type }]) => [old, TYPE_INFO[type].label]),
+  ),
 }
 
-const TYPE_MAP_INV: Record<string, BackendBatch['product_type']> = {
-  Leche: 'leche',
-  Huevos: 'huevo',
-  Cultivo: 'cultivo',
-  Carne: 'carne',
-  Queso: 'queso',
-  Miel: 'miel',
-  Lana: 'lana',
-  Frutas: 'frutas',
-  Hortalizas: 'hortalizas',
-  Café: 'cafe',
-  Otro: 'otro',
+/** Spellings a person may type for each type, besides its value and label. */
+const TYPE_ALIASES: Record<string, ProductionType> = {
+  huevo: 'huevos',
+  carne: 'carnes',
+  miel: 'apicolas',
+  apicola: 'apicolas',
+  lana: 'fibras',
+  fibra: 'fibras',
+  cafe: 'cafe_cacao',
+  cacao: 'cafe_cacao',
+  'cafe y cacao': 'cafe_cacao',
+  raices: 'raices',
+  tuberculos: 'raices',
+  'raices y tuberculos': 'raices',
+  forraje: 'forrajes',
+  queso: 'leche',
+  cultivo: 'otro',
+}
+
+const TYPE_MAP_INV: Record<string, ProductionType> = {
+  ...Object.fromEntries(PRODUCTION_TYPES.map((t) => [TYPE_INFO[t].label, t])),
+  ...TYPE_ALIASES,
 }
 
 /** Lowercase, no accents, no surrounding spaces: `' Café '` and `'cafe'` meet. */
@@ -50,8 +61,8 @@ function normalizeWord(s: string): string {
  * label, and both with and without a plural ending, so `huevo`, `Huevos`,
  * `FRUTA`, `cafés` and `Leches` all land where a person would expect.
  */
-const TYPE_BY_SPELLING: Map<string, BackendBatch['product_type']> = (() => {
-  const map = new Map<string, BackendBatch['product_type']>()
+const TYPE_BY_SPELLING: Map<string, ProductionType> = (() => {
+  const map = new Map<string, ProductionType>()
   for (const [label, value] of Object.entries(TYPE_MAP_INV)) {
     for (const base of [normalizeWord(value), normalizeWord(label)]) {
       const singular = base.replace(/(es|s)$/, '')
@@ -68,7 +79,7 @@ const TYPE_BY_SPELLING: Map<string, BackendBatch['product_type']> = (() => {
  * where the text comes from a person (the CSV import), so a label that is not
  * the exact one is still recognised instead of silently becoming `otro`.
  */
-export function matchProductType(label: string): BackendBatch['product_type'] | null {
+export function matchProductType(label: string): ProductionType | null {
   const key = normalizeWord(label)
   if (!key) return null
   return TYPE_BY_SPELLING.get(key) ?? TYPE_BY_SPELLING.get(key.replace(/(es|s)$/, '')) ?? null
@@ -79,20 +90,32 @@ export function matchProductType(label: string): BackendBatch['product_type'] | 
  * label, so any rule expressed in backend terms (the category groups) has to
  * cross this bridge first.
  */
-export function productTypeFromLabel(label: string): BackendBatch['product_type'] {
+export function productTypeFromLabel(label: string): ProductionType {
   return matchProductType(label) ?? 'otro'
 }
 
 export function fromBackend(b: BackendBatch): LoteProd {
+  const tipo = normalizeType(b.product_type)
+  const legacyProduct = LEGACY_TYPES[b.product_type]?.product ?? ''
   return {
     _uuid: b.id,
     id: b.batch_code ?? '',
     facility: b.facility ?? null,
     crop: b.crop ?? null,
+    animales: b.animals ?? [],
+    rama: b.branch ?? TYPE_INFO[tipo].branch ?? (b.crop ? 'agricola' : 'pecuaria'),
+    tipo,
     fecha: b.date,
-    producto:
-      PRODUCT_TYPE_LABELS[b.product_type.toLowerCase() as BackendBatch['product_type']] ??
-      b.product_type,
+    nombre: b.name ?? '',
+    productoNombre: b.product || legacyProduct,
+    area: b.area_hectares != null && b.area_hectares !== '' ? Number(b.area_hectares) : null,
+    ubicacion: b.location ?? '',
+    estado: (BATCH_STATUSES as readonly string[]).includes(b.status ?? '')
+      ? b.status
+      : 'disponible',
+    voidedAt: b.voided_at ?? null,
+    voidReason: b.void_reason ?? '',
+    producto: TYPE_INFO[tipo].label,
     cantidad: Number(b.quantity ?? 0),
     unidad: b.unit,
     // Quantities travel with up to 3 decimals ('1.250' or 1.25): always numbers here.
@@ -113,7 +136,7 @@ function money(v: number | null | undefined): string | null | undefined {
 
 /**
  * REST body for a batch. `batch_code` is never sent: it is read-only on the
- * REST serializer and the backend generates it (`LCH-2026-05-03-001`), both
+ * REST serializer and the backend generates it (`HUE-001`), both
  * for REST and for a batch created offline that later arrives through
  * `/sync/`.
  *
@@ -125,17 +148,26 @@ function money(v: number | null | undefined): string | null | undefined {
 export function toBackend(l: Partial<LoteProd>): Record<string, unknown> {
   const body: Record<string, unknown> = {
     date: l.fecha,
-    product_type: l.producto != null ? productTypeFromLabel(l.producto) : undefined,
+    product_type: l.tipo ?? (l.producto != null ? productTypeFromLabel(l.producto) : undefined),
     quantity: l.cantidad != null ? toQtyString(l.cantidad) : undefined,
     unit: l.unidad,
     supplies_used: (l.suppliesUsed ?? []).map((s) => {
       const item: Record<string, unknown> = { name: s.name, quantity: s.quantity, unit: s.unit }
       if (s.supply_id) item.supply_id = s.supply_id
+      // The cost frozen when the line was first consumed travels back untouched.
+      if (s.unit_cost != null) item.unit_cost = s.unit_cost
       return item
     }),
     hours_worked: l.horas != null ? toDecimalString(l.horas) : null,
     notes: l.notas || '',
   }
+  // Left out when the caller did not set them, so an edit never clears them.
+  if (l.nombre !== undefined) body.name = l.nombre
+  if (l.productoNombre !== undefined) body.product = l.productoNombre
+  if (l.area !== undefined) body.area_hectares = l.area === null ? null : toDecimalString(l.area)
+  if (l.ubicacion !== undefined) body.location = l.ubicacion
+  if (l.rama !== undefined) body.branch = l.rama
+  if (l.animales !== undefined) body.animals = l.animales
   if (l.responsable !== undefined) body.responsible = l.responsable || null
   if (l.crop !== undefined) body.crop = l.crop
   if (l.facility !== undefined) body.facility = l.facility
@@ -208,4 +240,14 @@ export async function importLotes(
       return { created: payloads.length, errors: [], total: payloads.length }
     },
   )
+}
+
+export async function voidLote(uuid: string, reason: string): Promise<LoteProd> {
+  const res = await fetchWithAuth(`${BASE}/${uuid}/void/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+  if (!res.ok) await throwApiError(res)
+  return fromBackend(await res.json())
 }

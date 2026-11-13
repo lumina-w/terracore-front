@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
 import { CsvImportModal } from '@/components/shared/CsvImportModal'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { syncAfterImport } from '@/lib/afterImport'
@@ -31,6 +33,26 @@ export function ProduccionImportModal({
   onImport: (rows: LoteProd[]) => void | Promise<void>
 }) {
   const operationType = useTenantStatus()?.operation_type
+  // The origin columns name animals and crop cycles by code.
+  const origins = useLiveQuery(async () => {
+    const live = <T extends { deleted_at?: string | null }>(rows: T[]) =>
+      rows.filter((r) => !r.deleted_at)
+    return {
+      animals: live(await db.animals.toArray()).map((a) => ({
+        id: a.id,
+        code: String((a as { code?: string }).code ?? ''),
+      })),
+      crops: live(await db.crops.toArray()).map((c) => {
+        const r = c as unknown as Record<string, unknown>
+        return {
+          id: String(r.id),
+          code: String(r.code ?? ''),
+          location: String(r.location ?? ''),
+          facility: (r.facility as string | null) ?? null,
+        }
+      }),
+    }
+  }, [])
   const exampleRows = useMemo(() => exampleRowsForOperation(operationType), [operationType])
   const specs = useMemo(
     () =>
@@ -52,16 +74,16 @@ export function ProduccionImportModal({
       title="Importar lotes desde CSV o Excel"
       subtitle={
         <>
-          Columnas requeridas: Fecha, Producto, Cantidad, Unidad, Horas, Costo y PrecioVenta.
-          Opcional: Responsable, Insumos, Sede (nombre exacto de una sede registrada; si dejas este
-          campo vacío se usará la sede activa, pero si tienes más de una sede debes llenarlo) y
-          Notas. El código del lote lo asigna el sistema.
+          Cada lote necesita su origen: los códigos de los animales que aportaron (pecuario) o el
+          código del ciclo de cultivo (agrícola), que trae su sede y su ubicación. Si dejas la Sede
+          vacía se usa la sede activa; con más de una sede debes llenarla. El ID del lote lo asigna
+          el sistema.
         </>
       }
       headers={IMPORT_HEADERS}
       specs={specs}
       errorsFilename="produccion-errores"
-      parse={(text) => parseProduccionCsv(text, users, facilities)}
+      parse={(text) => parseProduccionCsv(text, users, facilities, origins)}
       onImport={async (rows) => {
         await onImport(rows)
         return { status: 'OK' }

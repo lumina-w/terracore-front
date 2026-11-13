@@ -19,12 +19,14 @@ type FetchFn = (url: string, options?: RequestInit) => Promise<Response>
  */
 export const SYNC_MODELS = [
   'facilities',
+  'locations',
   'crops',
   'suppliers',
   'animals',
   'supplies',
   'tools',
   'production_batches',
+  'batch_movements',
   'vaccine_records',
   'purchases',
   'workers',

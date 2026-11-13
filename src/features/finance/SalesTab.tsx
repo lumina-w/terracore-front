@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import {
@@ -117,8 +118,18 @@ export function SaleForm({
   const set = <K extends keyof SaleDraft>(key: K, value: SaleDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
 
+  const { movements } = useBatchMovements()
   const batch = batches.find((b) => b.id === draft.batch) ?? null
-  const available = batch ? availableToSell(batch.quantity, allSales, batch.id, editingId) : null
+  // Exits and adjustments of the batch count too, as `ledger.available_quantity`.
+  const available = batch
+    ? availableToSell(
+        batch.quantity,
+        allSales,
+        batch.id,
+        editingId,
+        batchMovementsDelta(movements, batch.id),
+      )
+    : null
 
   const pickBatch = (id: string) => {
     const picked = batches.find((b) => b.id === id)
@@ -263,7 +274,15 @@ export function SaleForm({
 export function SalesTab({
   focusId,
   onFocused,
-}: { focusId?: string | null; onFocused?: () => void } = {}) {
+  newSaleBatch,
+  onNewSaleOpened,
+}: {
+  focusId?: string | null
+  onFocused?: () => void
+  /** A batch whose "Registrar salida > Venta" led here: open a new sale of it. */
+  newSaleBatch?: string | null
+  onNewSaleOpened?: () => void
+} = {}) {
   const { sales, allSales, loading, create, update, remove } = useSales()
   const { payments } = usePayments()
   const batches = useBatchOptions()
@@ -271,6 +290,7 @@ export function SalesTab({
   const { facilityId } = useActiveFacility()
   const lockOf = useFacilityLock()
   const [creating, setCreating] = useState(false)
+  const [presetBatch, setPresetBatch] = useState<string | null>(null)
   const [editing, setEditing] = useState<Sale | null>(null)
   const [deleting, setDeleting] = useState<Sale | null>(null)
   const [paying, setPaying] = useState<Sale | null>(null)
@@ -284,6 +304,12 @@ export function SalesTab({
       onFocused?.()
     }
   }, [focusId, sales, onFocused])
+  useEffect(() => {
+    if (!newSaleBatch || !batches.some((b) => b.id === newSaleBatch)) return
+    setPresetBatch(newSaleBatch)
+    setCreating(true)
+    onNewSaleOpened?.()
+  }, [newSaleBatch, batches, onNewSaleOpened])
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -457,12 +483,19 @@ export function SalesTab({
 
       {creating && (
         <SaleForm
-          initial={emptyDraft(facilityId)}
+          initial={(() => {
+            const draft = emptyDraft(facilityId)
+            const b = presetBatch ? batches.find((x) => x.id === presetBatch) : undefined
+            return b ? { ...draft, batch: b.id, product: b.product, unit: b.unit } : draft
+          })()}
           title="Nueva venta"
           isNew
           allSales={allSales}
           batches={batches}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false)
+            setPresetBatch(null)
+          }}
           onSave={create}
         />
       )}

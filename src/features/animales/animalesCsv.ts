@@ -1,3 +1,4 @@
+import { PURPOSE_LABEL } from '@/features/produccion/catalog'
 import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
 import type { Facility } from '@/features/facilities/types'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
@@ -87,6 +88,8 @@ export interface ParseAnimalesContext {
   facilities: ImportFacility[]
   /** Defaults to today in Bogotá; tests pin it. */
   today?: string
+  /** The herd by code, to resolve the Madre column to an id. */
+  mothers?: { id: string; code: string }[]
 }
 
 /**
@@ -96,7 +99,7 @@ export interface ParseAnimalesContext {
  */
 export function parseAnimalesCsv(
   text: string,
-  { existingIds, facilities, today = todayInBogota() }: ParseAnimalesContext,
+  { existingIds, facilities, today = todayInBogota(), mothers = [] }: ParseAnimalesContext,
 ): CsvParseResult<Animal> {
   const table = parseCsvText(text.replace(/^\uFEFF/, ''))
   if (table.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
@@ -107,6 +110,9 @@ export function parseAnimalesCsv(
   const cTip = headerIndex(hdr, 'Tipo')
   const cRaz = headerIndex(hdr, 'Raza')
   const cSex = headerIndex(hdr, 'Sexo')
+  const cEsp = headerIndex(hdr, 'Especie')
+  const cFin = headerIndex(hdr, 'Finalidad')
+  const cMad = headerIndex(hdr, 'Madre')
   const cNac = headerIndex(hdr, 'Nacimiento')
   const cPes = headerIndex(hdr, 'Peso')
   const cPriceAdq = headerIndex(hdr, 'Precio adq.')
@@ -153,6 +159,29 @@ export function parseAnimalesCsv(
     const rawRaza = cell(r, cRaz)
     const breedList = ANIMAL_RAZAS_BY_TIPO[tipo] ?? []
     const raza = breedList.find((b) => b.toLowerCase() === rawRaza.toLowerCase()) ?? rawRaza
+    const extraErrors: string[] = []
+    const especie = cell(r, cEsp)
+    const rawFin = cell(r, cFin)
+    const finalidades: string[] = []
+    for (const label of rawFin
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)) {
+      const key = (Object.keys(PURPOSE_LABEL) as (keyof typeof PURPOSE_LABEL)[]).find(
+        (k) => k === label.toLowerCase() || PURPOSE_LABEL[k].toLowerCase() === label.toLowerCase(),
+      )
+      if (key) finalidades.push(key)
+      else
+        extraErrors.push(
+          `Columna Finalidad: "${label}" no reconocida. Esperado: ${Object.values(PURPOSE_LABEL).join(', ')}`,
+        )
+    }
+    const madreCode = cell(r, cMad)
+    const madre = madreCode
+      ? (mothers.find((m) => m.code.toLowerCase() === madreCode.toLowerCase())?.id ?? null)
+      : null
+    if (madreCode && !madre)
+      extraErrors.push(`Columna Madre: "${madreCode}" no está registrada en Animales`)
     const rawSexo = cell(r, cSex)
     const sexo = ANIMAL_SEXOS.find((x) => x.toLowerCase() === rawSexo.toLowerCase())
     const nacimiento = cell(r, cNac)
@@ -162,7 +191,7 @@ export function parseAnimalesCsv(
     const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
     const peso = rawPeso !== '' ? Number(rawPeso.replace(/[^\d.-]/g, '')) || 0 : 0
 
-    const rowErrors: string[] = []
+    const rowErrors: string[] = [...extraErrors]
     if (!id) rowErrors.push('Columna ID: vacío, requerido')
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
     if (!tipo) rowErrors.push('Columna Tipo: vacío, requerido')
@@ -233,13 +262,16 @@ export function parseAnimalesCsv(
         id,
         nombre,
         tipo,
+        especie,
         raza,
         sexo ?? rawSexo,
+        rawFin,
         String(peso),
         ubicacion,
         (facility && sedeNameById.get(facility)) || sedeRaw || 'Sede activa',
         salud,
         nacimiento,
+        madreCode,
         'value' in price ? String(price.value) : priceRaw || '-',
         acquired_at || '-',
         note,
@@ -252,6 +284,9 @@ export function parseAnimalesCsv(
             tipo: tipo as Animal['tipo'],
             raza,
             sexo: sexo ?? '',
+            especie,
+            finalidades,
+            madre,
             nacimiento,
             peso,
             salud,
@@ -278,13 +313,16 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       'BOV-001',
       'Lola',
       'Bovino',
+      '',
       'Holstein',
       'Hembra',
+      'Leche',
       '445',
       'Potrero 1',
       exampleSede,
       'Saludable',
       '2024-03-21',
+      '',
       '2500000',
       '2024-04-01',
       'Buena producción de leche',
@@ -293,13 +331,16 @@ export function animalesTemplateRows(exampleSede: string): string[][] {
       'POR-001',
       'Manchas',
       'Porcino',
+      '',
       'Duroc',
       'Macho',
+      'Carne',
       '120',
       'Corral 2',
       exampleSede,
       'Saludable',
       '2023-08-10',
+      '',
       '800000',
       '2023-09-01',
       '',

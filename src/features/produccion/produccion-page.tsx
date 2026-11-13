@@ -1,36 +1,35 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
+import {
+  ColumnHeads,
+  EmptyTableRow,
+  FilterBackdrop,
+  TableEmpty,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { Collapse } from '@/components/molecules/collapse'
-import { FormGrid } from '@/components/molecules/form-grid'
 import { ProduccionImportModal } from './produccionImport'
 import { PeriodBar } from '@/components/shared/PeriodBar'
 import { PRODUCTION_PERIODS, productionPeriodFromParam } from '@/components/shared/periods'
-import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
-import { colMinWidth } from '@/lib/tableWidths'
-import { isMissing } from '@/lib/requiredFields'
+import { QTY_DECIMALS } from '@/lib/quantity'
 import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
-import type { LoteProd, SupplyItem, CategoryGroup } from '@/features/produccion/types'
+import type { BatchStatus, LoteProd, SupplyItem, CategoryGroup } from '@/features/produccion/types'
 import {
+  BATCH_STATUSES,
+  BATCH_STATUS_LABEL,
   CATEGORY_GROUPS,
   CATEGORY_GROUP_LABEL,
   isInCategoryGroup,
 } from '@/features/produccion/types'
-import { productTypeFromLabel } from '@/features/produccion/produccionService'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
 import { formatSupplies, rowsToCSV } from '@/features/produccion/produccionCsv'
-import {
-  DECIMAL_INPUT_HINT,
-  DECIMAL_LIMITS,
-  fmtCOP,
-  parseDecimalInput,
-} from '@/features/produccion/numbers'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
@@ -43,9 +42,7 @@ import {
 } from '@/features/produccion/produccionStock'
 import { getUsuarios } from '@/features/usuarios/usuariosService'
 import type { Usuario } from '@/features/usuarios/types'
-import type { Insumo } from '@/features/insumos/types'
-import type { Crop } from '@/features/cultivos/types'
-import { batchAfterClosureError, cropDisplayName, cropsForBatch } from '@/features/cultivos/types'
+import { cropDisplayName } from '@/features/cultivos/types'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
@@ -56,29 +53,42 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { BatchDetailModal } from '@/features/produccion/BatchDetailModal'
+import { BatchForm } from '@/features/produccion/BatchForm'
+import { BRANCH_LABEL } from '@/features/produccion/catalog'
+import { batchBranch, batchProductionCost } from '@/features/produccion/batchFields'
+import { fmtCOP } from '@/features/produccion/numbers'
+import { useSales } from '@/hooks/useMoneyRecords'
+import { availableToSell } from '@/features/finance/moneyService'
+import {
+  EXIT_REASON_LABEL,
+  batchMovementsDelta,
+  useBatchMovements,
+} from '@/hooks/useBatchMovements'
+import {
+  BatchAdjustModal,
+  BatchExitModal,
+  BatchVoidModal,
+} from '@/features/produccion/BatchStockModals'
+import type { StockLine } from '@/features/produccion/BatchDetailModal'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { Button } from '@/components/ui/button'
-import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
-import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Chip } from '@/components/ui/chip'
-import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { Segmented, Segment } from '@/components/molecules/segmented'
-import { useEscapeToClose } from '@/hooks/useEscapeToClose'
-import { toneChip, type Tone } from '@/components/molecules/tones'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { CustomSelect as SelectMenu } from '@/components/shared/form-fields'
-import { EmptyState } from '@/components/molecules/empty-state'
 import { productOptionsFor, useAnimalTypes } from './productOptions'
 
 function getCurrentUserUuid(): string {
@@ -100,37 +110,25 @@ interface BarBucket {
 
 interface DonutSlice {
   label: string
+  /** Batches of the product in the period: the share of the donut. */
   value: number
+  /** What those batches produced, per unit ("240 L"). */
+  detail: string
 }
 
 interface MvmRow {
   producto: string
+  unidad: string
   actual: number
   anterior: number
   delta: number
 }
 
-type SupplyDraft = {
-  /** Inventory supply picked; empty for a line that is not linked to one. */
-  supplyId: string
-  name: string
-  quantity: string
-  unit: string
-}
-
-type LoteDraft = {
-  id: string
-  fecha: string
-  producto: string
-  cantidad: string
-  unidad: string
-  supplies: SupplyDraft[]
-  responsable: string
-  horas: string
-  costo: string
-  salePrice: string
-  crop: string
-  notas: string
+/** "1.240 L · 30 kg": quantities of different units are never added together. */
+function qtyByUnit(rows: { cantidad: number; unidad: string }[]): string {
+  const m = new Map<string, number>()
+  for (const r of rows) m.set(r.unidad, (m.get(r.unidad) ?? 0) + r.cantidad)
+  return [...m].map(([u, q]) => `${fmtQty(q)} ${u}`).join(' · ')
 }
 
 type ModalState =
@@ -139,6 +137,9 @@ type ModalState =
   | { kind: 'delete'; row: LoteProd }
   | { kind: 'import' }
   | { kind: 'bulk-delete' }
+  | { kind: 'exit'; row: LoteProd }
+  | { kind: 'adjust'; row: LoteProd }
+  | { kind: 'void'; row: LoteProd }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 // Colombia's day, not the browser's: it caps the batch date the backend
@@ -158,74 +159,26 @@ const MONTH_NAMES_ES = [
   'Noviembre',
   'Diciembre',
 ]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
+/** "2026-11" -> "noviembre". */
+const monthName = (ym: string) => MONTH_NAMES_ES[Number(ym.slice(5, 7)) - 1]?.toLowerCase() ?? ym
 const ALL_PRODUCTOS = 'Todos los productos'
 const ALL_RESPONSABLES = 'Todos los responsables'
-const ALL_GROUPS = 'Todo'
-const GROUP_OPTIONS = [ALL_GROUPS, ...CATEGORY_GROUPS.map((g) => CATEGORY_GROUP_LABEL[g])]
-const GROUP_ICONS: Record<string, string> = {
-  [ALL_GROUPS]: 'layers',
-  [CATEGORY_GROUP_LABEL.ganaderia]: 'beef',
-  [CATEGORY_GROUP_LABEL.cultivos]: 'sprout',
-}
-const PRODUCTOS_BASE = [
-  'Leche',
-  'Huevos',
-  'Cultivo',
-  'Carne',
-  'Queso',
-  'Miel',
-  'Lana',
-  'Frutas',
-  'Hortalizas',
-  'Café',
-  'Otro',
-]
-
-const UNIDADES_PROD = ['L', 'kg', 'unidades', 'saco', 'caja', 'g', 'ml']
-
-const UNIDAD_DEFAULT: Record<string, string> = {
-  Leche: 'L',
-  Huevos: 'unidades',
-  Cultivo: 'kg',
-  Carne: 'kg',
-  Queso: 'kg',
-  Miel: 'kg',
-  Lana: 'kg',
-  Frutas: 'kg',
-  Hortalizas: 'kg',
-  Café: 'kg',
-}
-
-// Mirrors TYPE_PREFIX in backend/production/models.py, which is what builds the
-// real code (`LCH-2026-05-03-001`). The form only previews it: the backend
-// assigns the sequence when the batch is saved.
-const PROD_PREFIX: Record<string, string> = {
-  Leche: 'LCH',
-  Huevos: 'HVO',
-  Cultivo: 'CTL',
-  Carne: 'CRN',
-  Queso: 'QSO',
-  Miel: 'MIL',
-  Lana: 'LNA',
-  Frutas: 'FRU',
-  Hortalizas: 'HRT',
-  Café: 'CFE',
-  Otro: 'OTR',
-}
-
 // Chart colors: product-specific, cannot be expressed as static Tailwind classes
 const PROD_COLORS: Record<string, string> = {
   Leche: '#2196F3',
   Huevos: '#FFC107',
-  Cultivo: '#4CAF50',
-  Carne: '#C62828',
-  Queso: '#F4A752',
-  Miel: '#D97706',
-  Lana: '#A6ACA6',
+  Carnes: '#C62828',
+  'Productos apícolas': '#D97706',
+  'Fibras animales': '#A6ACA6',
+  Cereales: '#C9A227',
+  'Leguminosas de grano': '#8D6E63',
   Frutas: '#7E57C2',
   Hortalizas: '#5C9A78',
-  Café: '#5D4037',
+  'Raíces y tubérculos': '#A1887F',
+  'Café y cacao': '#5D4037',
+  Oleaginosas: '#9E9D24',
+  'Cultivos azucareros': '#26A69A',
+  Forrajes: '#4CAF50',
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -816,7 +769,7 @@ function DonutChart({
                 style={{ background: prodColorFor(d.label) }}
               />
               <span className="flex-1 min-w-0 truncate">{d.label}</span>
-              <span className="font-semibold tabular-nums">{fmt(d.value)}</span>
+              <span className="font-semibold tabular-nums whitespace-nowrap">{d.detail}</span>
               <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
                 {Math.round((d.value / total) * 100)}%
               </span>
@@ -829,18 +782,33 @@ function DonutChart({
 }
 
 // ── MesVsMes ───────────────────────────────────────────────────────────────────
-function MesVsMes({ rows }: { rows: MvmRow[] }) {
-  const fmt = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString())
+function MesVsMes({
+  rows,
+  current,
+  previous,
+}: {
+  rows: MvmRow[]
+  /** Month names, "noviembre" and "octubre". */
+  current: string
+  previous: string
+}) {
   return (
     <div className="mt-4 border-t border-border pt-3.5">
+      <h4 className="text-sm font-semibold text-foreground">Comparación con el mes anterior</h4>
+      <p className="mb-2 text-xs text-muted-foreground">
+        Cuánto produjiste de cada producto en {current} frente a {previous}. El cambio es la
+        diferencia en porcentaje.
+      </p>
       <div className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground font-semibold px-1 pb-2">
         <div>Producto</div>
-        <div className="text-right">Mes ant.</div>
-        <div className="text-right">Este mes</div>
-        <div className="text-right">Variación</div>
+        <div className="text-right">{previous}</div>
+        <div className="text-right">{current}</div>
+        <div className="text-right">Cambio</div>
       </div>
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground py-4">Sin datos para comparar.</p>
+        <p className="text-sm text-muted-foreground py-4">
+          Sin producción en {previous} ni en {current}.
+        </p>
       )}
       {rows.map((r) => {
         const deltaClass =
@@ -852,7 +820,7 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
         const sign = r.delta > 0 ? '+' : ''
         return (
           <div
-            key={r.producto}
+            key={`${r.producto}-${r.unidad}`}
             className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] items-center text-[13px] px-1 py-2 border-t border-border tabular-nums"
           >
             <div className="flex items-center gap-2 font-medium text-foreground">
@@ -862,8 +830,12 @@ function MesVsMes({ rows }: { rows: MvmRow[] }) {
               />
               {r.producto}
             </div>
-            <div className="text-right text-muted-foreground">{fmt(r.anterior)}</div>
-            <div className="text-right text-foreground">{fmt(r.actual)}</div>
+            <div className="text-right text-muted-foreground">
+              {fmtQty(r.anterior)} {r.unidad}
+            </div>
+            <div className="text-right text-foreground">
+              {fmtQty(r.actual)} {r.unidad}
+            </div>
             <div className={cn('text-right font-semibold text-xs', deltaClass)}>
               {r.anterior === 0 && r.actual === 0
                 ? '-'
@@ -925,6 +897,26 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
   )
 }
 
+// ── BatchStatusBadge ───────────────────────────────────────────────────────────
+const STATUS_TONE: Record<BatchStatus, string> = {
+  disponible: 'bg-success-100 text-success-foreground',
+  agotado: 'bg-muted text-muted-foreground',
+  anulado: 'bg-destructive-100 text-destructive-900',
+}
+
+function BatchStatusBadge({ status }: { status: BatchStatus }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex rounded-pill px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
+        STATUS_TONE[status],
+      )}
+    >
+      {BATCH_STATUS_LABEL[status]}
+    </span>
+  )
+}
+
 // ── ProductoPill ───────────────────────────────────────────────────────────────
 function ProductoPill({ value }: { value: string }) {
   const c = prodColorFor(value)
@@ -939,960 +931,6 @@ function ProductoPill({ value }: { value: string }) {
     >
       {value}
     </span>
-  )
-}
-
-// ── CustomSelect ───────────────────────────────────────────────────────────────
-function CustomSelect({
-  value,
-  onChange,
-  options,
-  placeholder,
-  searchable,
-  className,
-}: {
-  value: string
-  onChange: (v: string) => void
-  options: Array<{ label: string; value: string; sub?: string }>
-  placeholder?: string
-  searchable?: boolean
-  className?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const selected = options.find((o) => o.value === value)
-
-  useEffect(() => {
-    if (!open) {
-      setSearch('')
-      return
-    }
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-csel-drop]') &&
-        !(e.target as Element)?.closest('[data-csel-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const filtered =
-    searchable && search.trim()
-      ? options.filter(
-          (o) =>
-            o.label.toLowerCase().includes(search.toLowerCase()) ||
-            (o.sub ?? '').toLowerCase().includes(search.toLowerCase()),
-        )
-      : options
-
-  return (
-    <div className="relative w-full">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-csel-trigger=""
-        onClick={() => {
-          setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-          setOpen((o) => !o)
-        }}
-        className={cn(
-          'h-10 max-md:h-12 w-full px-3 border border-border rounded-lg max-md:rounded-xl text-md bg-white text-left flex items-center justify-between gap-2',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-          className,
-        )}
-      >
-        <span className={cn('truncate', selected ? 'text-foreground' : 'text-muted-foreground')}>
-          {selected?.label ?? placeholder ?? '-'}
-        </span>
-        <Icon
-          name="chevron-down"
-          size={14}
-          className={cn(
-            'text-muted-foreground shrink-0 transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-csel-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: Math.max(rect.width, 200),
-              zIndex: 9999,
-            }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up flex flex-col"
-          >
-            {searchable && (
-              <div className="px-2 pt-2 pb-1 border-b border-border">
-                <input
-                  autoFocus
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar…"
-                  className="w-full h-7 px-2 text-xs border border-border rounded focus:outline-none focus:border-primary bg-muted"
-                />
-              </div>
-            )}
-            <div className="max-h-52 overflow-y-auto">
-              {filtered.length === 0 && (
-                <p className="px-3 py-4 text-xs text-muted-foreground italic text-center">
-                  Sin resultados
-                </p>
-              )}
-              {filtered.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onMouseDown={() => {
-                    onChange(o.value)
-                    setOpen(false)
-                  }}
-                  className={cn(
-                    'w-full px-3 py-2 text-sm text-left cursor-pointer transition-colors duration-[100ms] flex items-center justify-between gap-2',
-                    o.value === value
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : 'text-foreground hover:bg-muted',
-                  )}
-                >
-                  <span className="truncate">{o.label}</span>
-                  {o.sub && <span className="text-xs text-muted-foreground shrink-0">{o.sub}</span>}
-                </button>
-              ))}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── DatePickerInput ────────────────────────────────────────────────────────────
-function DatePickerInput({
-  value,
-  onChange,
-  max,
-  className,
-}: {
-  value: string
-  onChange: (v: string) => void
-  max?: string
-  className?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const [viewYear, setVY] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setVM] = useState(parsed?.getMonth() ?? today.getMonth())
-
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setVY(parsed.getFullYear())
-      setVM(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-dp-drop]') &&
-        !(e.target as Element)?.closest('[data-dp-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const canGoNext =
-    !max ||
-    viewYear < parseInt(max.slice(0, 4)) ||
-    (viewYear === parseInt(max.slice(0, 4)) && viewMonth < parseInt(max.slice(5, 7)) - 1)
-  const prevMonth = () => (viewMonth === 0 ? (setVY((y) => y - 1), setVM(11)) : setVM((m) => m - 1))
-  const nextMonth = () => {
-    if (!canGoNext) return
-    if (viewMonth === 11) {
-      setVY((y) => y + 1)
-      setVM(0)
-    } else {
-      setVM((m) => m + 1)
-    }
-  }
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isToday = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => {
-    if (!max) return false
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    return `${viewYear}-${mm}-${dd}` > max
-  }
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'h-10 max-md:h-12 px-3 border border-border rounded-lg max-md:rounded-xl text-md bg-white text-left flex items-center justify-between gap-2',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-          className,
-        )}
-        style={{ minWidth: 148 }}
-      >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0" />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: 280,
-              zIndex: 9999,
-            }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
-                <Icon name="chevron-left" size={16} />
-              </IconButton>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
-                <Icon name="chevron-right" size={16} />
-              </IconButton>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
-                      !isSelected(day) &&
-                        isToday(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isToday(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── ModalShell ─────────────────────────────────────────────────────────────────
-/** Shared look of every modal of this page: icon chip, title, subtitle, footer. No X: Cancelar, the backdrop or Escape close it. */
-function ModalShell({
-  icon,
-  tone = 'primary',
-  title,
-  sub,
-  onClose,
-  footer,
-  className,
-  children,
-}: {
-  icon: string
-  tone?: Tone
-  title: React.ReactNode
-  sub?: React.ReactNode
-  onClose: () => void
-  footer: React.ReactNode
-  className?: string
-  children: React.ReactNode
-}) {
-  useEscapeToClose(onClose)
-  return (
-    <div
-      className={cn(
-        'bg-card shadow-xl w-full h-full md:h-auto md:rounded-2xl md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden',
-        className,
-      )}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="px-6 py-5 border-b border-border shrink-0 flex items-start gap-3.5">
-        <span
-          className={cn(
-            'size-10 shrink-0 rounded-lg flex items-center justify-center',
-            toneChip[tone],
-          )}
-        >
-          <Icon name={icon} size={20} />
-        </span>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-xl font-bold text-foreground tracking-tight mb-1">{title}</h2>
-          {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
-      <div className="flex justify-end gap-2.5 px-6 py-3.5 border-t border-border bg-muted shrink-0 max-md:flex-col-reverse max-md:[&>button]:w-full">
-        {footer}
-      </div>
-    </div>
-  )
-}
-
-// ── LoteForm ───────────────────────────────────────────────────────────────────
-const LEGACY_PREFIX = 'legacy:'
-
-function LoteForm({
-  initial,
-  onCancel,
-  onSave,
-  title,
-  sub,
-  teamUsers,
-  insumos,
-  crops,
-  isAdmin,
-  currentUserId,
-}: {
-  initial?: LoteProd
-  onCancel: () => void
-  onSave: (l: LoteProd) => void
-  title: string
-  sub: string
-  teamUsers: Usuario[]
-  insumos: Insumo[]
-  crops: Crop[]
-  isAdmin: boolean
-  currentUserId: string
-}) {
-  const today = todayInBogota()
-  const [draft, setDraft] = useState<LoteDraft>(() =>
-    initial
-      ? {
-          id: initial.id ?? '',
-          fecha: initial.fecha ?? today,
-          producto: initial.producto ?? 'Leche',
-          cantidad: String(initial.cantidad ?? ''),
-          unidad: initial.unidad ?? '',
-          supplies:
-            (initial.suppliesUsed ?? []).length > 0
-              ? (initial.suppliesUsed ?? []).map((s) => ({
-                  // A line saved with no link to the inventory moved no stock on
-                  // the server and stays unlinked: linking it by name here would
-                  // make this save consume it whole, as a supply just added.
-                  supplyId: s.supply_id ?? '',
-                  name: s.name ?? '',
-                  quantity: String(s.quantity ?? ''),
-                  unit: s.unit ?? '',
-                }))
-              : [{ supplyId: '', name: '', quantity: '', unit: '' }],
-          responsable: initial.responsable ?? '',
-          horas: initial.horas != null ? String(initial.horas) : '',
-          costo: initial.costo != null ? String(initial.costo) : '',
-          salePrice: initial.sale_price != null ? String(initial.sale_price) : '',
-          crop: initial.crop ?? '',
-          notas: initial.notas ?? '',
-        }
-      : {
-          id: '',
-          fecha: today,
-          producto: 'Leche',
-          cantidad: '',
-          unidad: 'L',
-          supplies: [{ supplyId: '', name: '', quantity: '', unit: '' }],
-          responsable: isAdmin ? '' : currentUserId,
-          horas: '',
-          costo: '',
-          salePrice: '',
-          crop: '',
-          notas: '',
-        },
-  )
-  const initialRef = useRef(draft)
-
-  const set = <K extends keyof LoteDraft>(k: K, v: LoteDraft[K]) =>
-    setDraft((d) => ({ ...d, [k]: v }))
-
-  const allowsCrop = isInCategoryGroup(productTypeFromLabel(draft.producto), 'cultivos')
-
-  const onProdChange = (v: string) => {
-    setDraft((d) => ({
-      ...d,
-      producto: v,
-      unidad: UNIDAD_DEFAULT[v] && !initial ? UNIDAD_DEFAULT[v] : d.unidad,
-      // Only the cultivos family may point at a crop; the backend rejects the rest.
-      crop: isInCategoryGroup(productTypeFromLabel(v), 'cultivos') ? d.crop : '',
-    }))
-  }
-
-  const setSupply = (i: number, patch: Partial<SupplyDraft>) =>
-    setDraft((d) => ({
-      ...d,
-      supplies: d.supplies.map((s, j) => (j === i ? { ...s, ...patch } : s)),
-    }))
-
-  // On edit the stock already paid for the original consumption, so only the
-  // increase has to fit in what is left: the server takes the difference per
-  // supply, and a line with no link to the inventory had taken nothing.
-  const originalQty = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const s of initial?.suppliesUsed ?? []) {
-      if (!s.supply_id) continue
-      m.set(s.supply_id, (m.get(s.supply_id) ?? 0) + Number(s.quantity || 0))
-    }
-    return m
-  }, [initial])
-
-  const prefix =
-    PROD_PREFIX[draft.producto] ??
-    (draft.producto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .slice(0, 3)
-      .toUpperCase() ||
-      'OTR')
-  const codePreview = initial
-    ? initial.id
-    : draft.fecha
-      ? `${prefix}-${draft.fecha}-###`
-      : `${prefix}-###`
-
-  const cantidadNum = quantityFromClean(draft.cantidad)
-  const horasNum = parseDecimalInput(draft.horas)
-  const costoNum = parseDecimalInput(draft.costo)
-  const salePriceNum = parseDecimalInput(draft.salePrice)
-
-  const cantidadError =
-    draft.cantidad.trim() === ''
-      ? null
-      : cantidadNum === null
-        ? QTY_INPUT_HINT
-        : cantidadNum <= 0 || cantidadNum > QTY_MAX
-          ? 'La cantidad debe ser mayor que 0.'
-          : null
-  const horasError =
-    draft.horas.trim() === ''
-      ? null
-      : horasNum === null
-        ? DECIMAL_INPUT_HINT
-        : horasNum < 0 || horasNum > DECIMAL_LIMITS.hours
-          ? 'Las horas deben estar entre 0 y 999,99.'
-          : null
-  const moneyError = (raw: string, n: number | null) =>
-    raw.trim() === ''
-      ? null
-      : n === null
-        ? DECIMAL_INPUT_HINT
-        : n < 0 || n > DECIMAL_LIMITS.money
-          ? 'El valor debe ser positivo y menor a 10.000 millones.'
-          : null
-  const costoError = moneyError(draft.costo, costoNum)
-  const salePriceError = moneyError(draft.salePrice, salePriceNum)
-
-  const lineQty = (s: SupplyDraft) => quantityFromClean(s.quantity)
-  const lineError = (s: SupplyDraft) => {
-    if (!s.name || s.quantity.trim() === '') return null
-    const q = lineQty(s)
-    if (q === null) return QTY_INPUT_HINT
-    if (q <= 0) return 'La cantidad debe ser mayor que 0.'
-    return null
-  }
-  const overStockFor = (s: SupplyDraft) => {
-    const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
-    const q = lineQty(s)
-    if (!ins || q === null) return false
-    return roundQty(q - (originalQty.get(ins._uuid) ?? 0)) > ins.cantidad
-  }
-
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(initialRef.current)
-  // A closed cycle produces nothing after its closing day (the server refuses it too).
-  // Only checked when the link or the date changes, so an older batch still edits.
-  const pickedCrop = draft.crop ? crops.find((c) => c.id === draft.crop) : undefined
-  const cropOrDateChanged =
-    draft.crop !== initialRef.current.crop || draft.fecha !== initialRef.current.fecha
-  const cropClosedError = cropOrDateChanged ? batchAfterClosureError(pickedCrop, draft.fecha) : null
-  const noOverStock = draft.supplies.every((s) => !overStockFor(s))
-  const suppliesOk = draft.supplies.every((s) => !lineError(s))
-  const hasValidInsumo = draft.supplies.some((s) => s.name.trim() && (lineQty(s) ?? 0) > 0)
-  const valid =
-    draft.fecha &&
-    draft.producto.trim() &&
-    cantidadNum !== null &&
-    !cantidadError &&
-    draft.unidad &&
-    // A non-admin cannot choose the responsible: the backend assigns them on
-    // create and refuses the key on edit, so the form does not demand it.
-    (!isAdmin || draft.responsable.trim()) &&
-    horasNum !== null &&
-    !horasError &&
-    !costoError &&
-    !salePriceError &&
-    !isMissing(draft.costo, initialRef.current.costo, !!initial) &&
-    !isMissing(draft.salePrice, initialRef.current.salePrice, !!initial) &&
-    hasValidInsumo &&
-    suppliesOk &&
-    noOverStock &&
-    !cropClosedError
-  const fldCls = 'max-md:h-12 max-md:rounded-xl'
-  const lblCls = 'text-xs font-semibold text-foreground'
-  const req = <span className="text-accent ml-0.5">*</span>
-  const opt = <span className="font-normal text-muted-foreground">(opcional)</span>
-  const fieldError = (msg: string | null) =>
-    msg ? <span className="text-2xs text-destructive">{msg}</span> : null
-  const row = (lbl: string, children: React.ReactNode, required = false, htmlFor?: string) => (
-    <div className="flex flex-col gap-1.5">
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} required={required} className="mb-0">
-          {lbl}
-        </Label>
-      ) : (
-        <span className={lblCls}>
-          {lbl}
-          {required && req}
-        </span>
-      )}
-      {children}
-    </div>
-  )
-
-  const cropOptions = [
-    { label: 'Sin cultivo', value: '' },
-    ...cropsForBatch(crops, draft.fecha, draft.crop).map((c) => ({
-      label: `${c.code} · ${cropDisplayName(c)}${c.variety ? ` ${c.variety}` : ''}${c.closed_at ? ' (ciclo cerrado)' : ''}`,
-      value: c.id,
-    })),
-    // The crop stored on the batch may be out of this view (another facility).
-    ...(draft.crop && !crops.some((c) => c.id === draft.crop)
-      ? [{ label: 'Cultivo actual (no visible en esta sede)', value: draft.crop }]
-      : []),
-  ]
-
-  return (
-    <ModalShell
-      icon={initial ? 'pencil' : 'layers'}
-      tone="success"
-      title={title}
-      sub={sub}
-      onClose={onCancel}
-      className="md:max-w-[560px]"
-      footer={
-        <>
-          <CancelButton onClick={onCancel} />
-          <SaveButton
-            disabled={!valid || (!!initial && !isDirty)}
-            onClick={() =>
-              valid &&
-              onSave({
-                _uuid: initial?._uuid ?? '',
-                id: initial?.id ?? '',
-                fecha: draft.fecha,
-                producto: draft.producto.trim(),
-                cantidad: cantidadNum ?? 0,
-                unidad: draft.unidad,
-                suppliesUsed: draft.supplies
-                  .filter((s) => s.name.trim())
-                  .map((s) => ({
-                    name: s.name.trim(),
-                    quantity: lineQty(s) ?? 0,
-                    unit: s.unit.trim() || 'unidad',
-                    ...(s.supplyId ? { supply_id: s.supplyId } : {}),
-                  })),
-                responsable: draft.responsable,
-                horas: horasNum,
-                // The current value goes back as it is, so an edit that does not
-                // touch them keeps them; an emptied field clears it on purpose.
-                costo: draft.costo.trim() === '' ? null : costoNum,
-                sale_price: draft.salePrice.trim() === '' ? null : salePriceNum,
-                crop: allowsCrop ? draft.crop || null : null,
-                notas: draft.notas,
-              })
-            }
-          />
-        </>
-      }
-    >
-      <FormGrid>
-        {/* Row 1: Lote ID | Responsable */}
-        <div className="flex flex-col gap-1.5">
-          <span className={lblCls}>Lote (ID)</span>
-          <div className="h-10 max-md:h-12 px-3 border border-border rounded-lg max-md:rounded-xl text-md font-mono text-muted-foreground bg-muted flex items-center select-all overflow-hidden">
-            {codePreview || (
-              <span className="italic font-sans opacity-60">Pendiente de sincronizar</span>
-            )}
-          </div>
-          {!initial && (
-            <span className="text-2xs text-muted-foreground">
-              El número final se asigna al guardar.
-            </span>
-          )}
-        </div>
-        {row(
-          'Responsable',
-          isAdmin ? (
-            <CustomSelect
-              value={draft.responsable}
-              onChange={(v) => set('responsable', v)}
-              options={[
-                { label: 'Sin asignar', value: '' },
-                ...teamUsers
-                  .filter((u) => u.position.toLowerCase() !== 'veterinario')
-                  .map((u) => ({
-                    label: u.position ? `${u.nombre} - ${u.position}` : u.nombre,
-                    value: u._uuid,
-                  })),
-              ]}
-              placeholder="Seleccionar responsable"
-            />
-          ) : (
-            <Input
-              className={fldCls}
-              type="text"
-              value={(() => {
-                const u = teamUsers.find((u) => u._uuid === draft.responsable)
-                return u
-                  ? u.position
-                    ? `${u.nombre} - ${u.position}`
-                    : u.nombre
-                  : draft.responsable || 'Sin asignar'
-              })()}
-              disabled
-              readOnly
-            />
-          ),
-          isAdmin,
-        )}
-        {/* Row 2: Producto (chips) */}
-        <div className="md:col-span-2">
-          {row(
-            'Producto',
-            <div role="group" aria-label="Producto" className="flex flex-wrap gap-1.5">
-              {PRODUCTOS_BASE.map((p) => (
-                <Chip key={p} active={draft.producto === p} onClick={() => onProdChange(p)}>
-                  {p}
-                </Chip>
-              ))}
-            </div>,
-            true,
-          )}
-        </div>
-        {/* Row 3: Fecha | Cantidad */}
-        {row(
-          'Fecha',
-          <DatePickerInput
-            value={draft.fecha}
-            onChange={(v) => set('fecha', v)}
-            max={TODAY}
-            className="w-full"
-          />,
-          true,
-        )}
-        {row(
-          'Cantidad',
-          <>
-            <NumberInput
-              id="lote-cantidad"
-              className={fldCls}
-              invalid={!!cantidadError}
-              placeholder="0"
-              decimals={QTY_DECIMALS}
-              value={draft.cantidad}
-              onValueChange={(nv) => set('cantidad', nv)}
-            />
-            {fieldError(cantidadError)}
-          </>,
-          true,
-          'lote-cantidad',
-        )}
-        {row(
-          'Unidad',
-          <CustomSelect
-            value={draft.unidad}
-            onChange={(v) => set('unidad', v)}
-            options={UNIDADES_PROD.map((u) => ({ label: u, value: u }))}
-          />,
-          true,
-        )}
-        {row(
-          'Horas de trabajo',
-          <>
-            <NumberInput
-              id="lote-horas"
-              className={fldCls}
-              invalid={!!horasError}
-              placeholder="0"
-              value={draft.horas}
-              onValueChange={(nv) => set('horas', nv)}
-            />
-            {fieldError(horasError)}
-          </>,
-          true,
-          'lote-horas',
-        )}
-        {/* Cultivo (only the cultivos family can point at one) */}
-        {allowsCrop && (
-          <div className="flex flex-col gap-1.5">
-            <span className={lblCls}>Cultivo {opt}</span>
-            <CustomSelect
-              value={draft.crop}
-              onChange={(v) => set('crop', v)}
-              options={cropOptions}
-              placeholder="Sin cultivo"
-              searchable
-            />
-            {crops.length === 0 && (
-              <span className="text-2xs text-muted-foreground">
-                No hay cultivos registrados en esta vista.
-              </span>
-            )}
-            {cropClosedError && (
-              <span role="alert" className="text-xs font-semibold text-destructive-700">
-                {cropClosedError}
-              </span>
-            )}
-          </div>
-        )}
-        {/* Insumos consumidos (full width) */}
-        <div className="flex flex-col gap-1.5">
-          <span className={lblCls}>Insumos consumidos{req}</span>
-          <div className="flex flex-col gap-2">
-            {draft.supplies.map((s, i) => {
-              const ins = s.supplyId ? insumos.find((x) => x._uuid === s.supplyId) : undefined
-              const overStock = overStockFor(s)
-              const qtyError = lineError(s)
-              const usedIds = new Set(
-                draft.supplies.filter((x, j) => j !== i && x.supplyId).map((x) => x.supplyId),
-              )
-              const selectValue = s.supplyId || (s.name ? `${LEGACY_PREFIX}${s.name}` : '')
-              const options = insumos
-                .filter((x) => !usedIds.has(x._uuid))
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                .map((x) => ({ label: x.nombre, value: x._uuid, sub: x.unidad }))
-              if (!s.supplyId && s.name) {
-                options.unshift({
-                  label: `${s.name} (sin vínculo al inventario)`,
-                  value: selectValue,
-                  sub: s.unit,
-                })
-              }
-              return (
-                <div
-                  key={i}
-                  className="flex flex-col gap-1 rounded-xl border border-border bg-background p-2.5"
-                >
-                  <div className="flex flex-wrap gap-2 items-center">
-                    <div className="flex-1 min-w-[160px]">
-                      <CustomSelect
-                        value={selectValue}
-                        onChange={(v) => {
-                          if (v.startsWith(LEGACY_PREFIX)) return
-                          const found = insumos.find((x) => x._uuid === v)
-                          setSupply(i, {
-                            supplyId: v,
-                            name: found?.nombre ?? '',
-                            unit: found?.unidad ?? s.unit,
-                          })
-                        }}
-                        options={options}
-                        placeholder="Seleccionar insumo…"
-                        searchable
-                      />
-                    </div>
-                    <div className="w-24 shrink-0">
-                      <NumberInput
-                        aria-label={`Cantidad de ${s.name || 'insumo'}`}
-                        className={cn(
-                          fldCls,
-                          overStock && 'border-warning-dot ring-[3px] ring-warning-100',
-                        )}
-                        invalid={!!qtyError}
-                        placeholder="Cant."
-                        decimals={QTY_DECIMALS}
-                        value={s.quantity}
-                        onValueChange={(nv) => setSupply(i, { quantity: nv })}
-                      />
-                    </div>
-                    <div className="h-10 max-md:h-12 w-20 px-2 border border-border rounded-lg max-md:rounded-xl text-sm text-muted-foreground bg-muted flex items-center shrink-0">
-                      {s.unit || '-'}
-                    </div>
-                    <IconButton
-                      variant="ghost"
-                      aria-label="Quitar insumo"
-                      onClick={() =>
-                        set(
-                          'supplies',
-                          draft.supplies.filter((_, j) => j !== i),
-                        )
-                      }
-                      className="text-destructive hover:bg-destructive-100"
-                    >
-                      <Icon name="x" size={14} />
-                    </IconButton>
-                  </div>
-                  {fieldError(qtyError)}
-                  {ins && (
-                    <div className="pl-1 flex items-center gap-2">
-                      <span className="text-2xs text-muted-foreground">
-                        Stock disponible:{' '}
-                        <span
-                          className={cn(
-                            'font-semibold',
-                            overStock ? 'text-warning-foreground' : 'text-foreground',
-                          )}
-                        >
-                          {ins.cantidad.toLocaleString('es-CO')} {ins.unidad}
-                        </span>
-                      </span>
-                      {overStock && (
-                        <span className="text-2xs font-semibold text-warning-foreground flex items-center gap-1">
-                          <Icon name="triangle-alert" size={12} /> Supera el stock disponible
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-            <TextAction
-              className="self-start"
-              icon={<Icon name="package" size={14} />}
-              onClick={() =>
-                set('supplies', [
-                  ...draft.supplies,
-                  { supplyId: '', name: '', quantity: '', unit: '' },
-                ])
-              }
-            >
-              Agregar insumo
-            </TextAction>
-            <span className="text-2xs text-muted-foreground">
-              {initial
-                ? 'Al guardar, el stock de cada insumo se ajusta por la diferencia con lo que el lote ya tenía.'
-                : 'Al guardar se descuenta del stock de cada insumo lo que registres aquí.'}
-            </span>
-          </div>
-        </div>
-        {/* Costo | Precio de venta */}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-costo" required className="mb-0">
-            Costo de producción (COP)
-          </Label>
-          <NumberInput
-            id="lote-costo"
-            className={fldCls}
-            invalid={!!costoError}
-            placeholder="Costo total del lote"
-            value={draft.costo}
-            onValueChange={(nv) => set('costo', nv)}
-          />
-          {costoError
-            ? fieldError(costoError)
-            : costoNum !== null && (
-                <span className="text-2xs text-muted-foreground">{fmtCOP(costoNum)}</span>
-              )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-precio" required className="mb-0">
-            Precio de venta por unidad (COP)
-          </Label>
-          <NumberInput
-            id="lote-precio"
-            className={fldCls}
-            invalid={!!salePriceError}
-            placeholder={`Precio por ${draft.unidad || 'unidad'}`}
-            value={draft.salePrice}
-            onValueChange={(nv) => set('salePrice', nv)}
-          />
-          {salePriceError
-            ? fieldError(salePriceError)
-            : salePriceNum !== null && (
-                <span className="text-2xs text-muted-foreground">
-                  {fmtCOP(salePriceNum)} por {draft.unidad || 'unidad'}
-                </span>
-              )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="lote-notas" optional className="mb-0">
-            Notas
-          </Label>
-          <Input
-            id="lote-notas"
-            className={fldCls}
-            placeholder="Observaciones, lote, condiciones…"
-            value={draft.notas}
-            onChange={(e) => set('notas', e.target.value)}
-          />
-        </div>
-      </FormGrid>
-      <p className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-        <span className="text-accent font-medium">*</span> Los campos marcados con asterisco son
-        obligatorios.
-      </p>
-    </ModalShell>
   )
 }
 
@@ -1946,10 +984,14 @@ function ProduccionContent() {
     remove,
     refetch,
     bulkDelete: bulkDeleteLotesHook,
+    voidBatch,
     insumos,
     crops,
   } = useProduccion()
-  const { facilities } = useActiveFacility()
+  const { facilities, facilityId: activeFacilityId } = useActiveFacility()
+  const onlyFacility = facilities.filter((f) => f.is_active !== false)
+  const defaultFacility =
+    activeFacilityId ?? (onlyFacility.length === 1 ? onlyFacility[0].id : null)
   const stampFacility = useStampImportFacility()
   const facilityName = (id: string | null | undefined): string | null =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
@@ -1973,15 +1015,63 @@ function ProduccionContent() {
   }, [])
   const [query, setQuery] = useState('')
   const [categoryGroup, setCategoryGroup] = useState<'all' | CategoryGroup>('all')
+  // Disponibles is the main list; a batch that runs out or is voided moves to
+  // the history.
+  const [showHistory, setShowHistory] = useState(false)
+  const { sales } = useSales()
+  const { movements, create: createMovement, remove: removeMovement } = useBatchMovements()
+  const stockLinesOf = (r: LoteProd): StockLine[] =>
+    [
+      ...sales
+        .filter((x) => x.batch === r._uuid)
+        .map((x) => ({
+          id: x.id,
+          date: x.date,
+          label: `Venta${x.customer ? ` a ${x.customer}` : ''}`,
+          quantity: -x.quantity,
+        })),
+      ...movements
+        .filter((m) => m.batch === r._uuid)
+        .map((m) => ({
+          id: m.id,
+          date: m.date,
+          label:
+            m.kind === 'ajuste'
+              ? `Ajuste: ${m.reasonDetail}`
+              : m.reason === 'otro'
+                ? m.reasonDetail || 'Otro'
+                : EXIT_REASON_LABEL[m.reason],
+          quantity: m.kind === 'salida' ? -m.quantity : m.quantity,
+          movement: m,
+        })),
+    ].sort((a, b) => b.date.localeCompare(a.date))
+  const herdCodes = useLiveQuery(
+    async () =>
+      new Map(
+        (await db.animals.toArray()).map((a) => [
+          a.id,
+          String((a as { code?: string }).code ?? ''),
+        ]),
+      ),
+    [],
+  )
+  const availableOf = (r: LoteProd): number =>
+    availableToSell(r.cantidad, sales, r._uuid, undefined, batchMovementsDelta(movements, r._uuid))
+  const unitCostOf = (id: string) => insumos.find((x) => x._uuid === id)?.unit_cost ?? null
+  const originOf = (r: LoteProd): string => {
+    if (r.rama === 'agricola') {
+      const c = r.crop ? crops.find((x) => x.id === r.crop) : undefined
+      return c ? `${c.code} · ${cropDisplayName(c)}` : r.crop ? 'Ciclo no visible' : ''
+    }
+    return (r.animales ?? []).map((id) => herdCodes?.get(id) || 'Animal').join(', ')
+  }
+  const inHistory = (r: LoteProd) => r.estado === 'agotado' || r.estado === 'anulado'
+
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [cardsOpen, setCardsOpen] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<string | null>(null)
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
@@ -1999,17 +1089,8 @@ function ProduccionContent() {
   const rowLock = (r: LoteProd) => lockOf(r.facility)
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
-  useEffect(() => {
-    setPage(1)
-  }, [query, colFilters])
-  useEffect(() => {
-    setSelectedIds(new Set())
-  }, [page, query, colFilters])
-
-  const setColFilter = (col: string, val: ColFilterVal) =>
-    setColFilters((f) => ({ ...f, [col]: val }))
   const clearAll = () => {
-    setColFilters({})
+    table.setFilters({})
     setQuery('')
   }
 
@@ -2050,13 +1131,13 @@ function ProduccionContent() {
     [data, range],
   )
 
-  // Table filtering + sorting
-  const filtered = useMemo(() => {
-    let rows = data.slice()
+  // Search and product group; the per-column filters and the sort are the table's.
+  const searched = useMemo(() => {
+    let rows = data.filter((r) => inHistory(r) === showHistory)
     // Consolidated stays the default: with no group picked nothing is cut, which
     // is what the list showed before this filter existed.
     if (categoryGroup !== 'all') {
-      rows = rows.filter((r) => isInCategoryGroup(productTypeFromLabel(r.producto), categoryGroup))
+      rows = rows.filter((r) => isInCategoryGroup(r.rama, categoryGroup))
     }
     // `r.responsable` is the user's UUID; the chips, the column filter and
     // this search all work with the name a person types or clicks, so every
@@ -2069,15 +1150,16 @@ function ProduccionContent() {
       return teamUsers.find((u) => u._uuid === r.responsable)?.nombre ?? r.responsable
     }
 
-    const sedeName = (r: LoteProd) =>
-      (r.facility ? facilities.find((f) => f.id === r.facility)?.name : null) ?? ''
-
     const q = query.trim().toLowerCase()
     if (q)
       rows = rows.filter((r) =>
         [
           r.id,
+          r.nombre,
           r.producto,
+          r.productoNombre,
+          r.ubicacion,
+          originOf(r),
           r.unidad,
           formatSupplies(r.suppliesUsed),
           responsableName(r),
@@ -2092,94 +1174,157 @@ function ProduccionContent() {
         ),
       )
 
-    Object.entries(colFilters).forEach(([col, val]) => {
-      if (val == null || val === '' || (Array.isArray(val) && !val.length)) return
-      if (col === 'insumos') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) => formatSupplies(r.suppliesUsed).toLowerCase().includes(v))
-      } else if (col === 'responsable') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) => responsableName(r).toLowerCase().includes(v))
-      } else if (['id', 'notas'].includes(col)) {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) =>
-          String((r as Record<string, unknown>)[col] || '')
-            .toLowerCase()
-            .includes(v),
-        )
-      } else if (col === 'sede') {
-        const v = String(val).toLowerCase()
-        rows = rows.filter((r) => sedeName(r).toLowerCase().includes(v))
-      } else if (col === 'producto') {
-        if (Array.isArray(val) && val.length) rows = rows.filter((r) => val.includes(r.producto))
-      } else if (['cantidad', 'horas'].includes(col)) {
-        const rf = val as RangeFilter
-        const min = rf.min !== '' ? Number(rf.min) : -Infinity
-        const max = rf.max !== '' ? Number(rf.max) : Infinity
-        rows = rows.filter((r) => {
-          const num = (r as Record<string, unknown>)[col]
-          const n = num == null ? 0 : Number(num)
-          return n >= min && n <= max
-        })
-      } else if (col === 'fecha') {
-        const df = val as RangeFilter
-        rows = rows.filter((r) => {
-          if (df.min && r.fecha < df.min) return false
-          if (df.max && r.fecha > df.max) return false
-          return true
-        })
-      }
-    })
-
-    if (sortKey) {
-      rows = [...rows].sort((a, b) => {
-        if (sortKey === 'insumos') {
-          const as_ = formatSupplies(a.suppliesUsed).toLowerCase()
-          const bs_ = formatSupplies(b.suppliesUsed).toLowerCase()
-          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
-          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
-          return 0
-        }
-        if (sortKey === 'sede') {
-          const as_ = sedeName(a).toLowerCase()
-          const bs_ = sedeName(b).toLowerCase()
-          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
-          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
-          return 0
-        }
-        if (sortKey === 'responsable') {
-          const as_ = responsableName(a).toLowerCase()
-          const bs_ = responsableName(b).toLowerCase()
-          if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
-          if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
-          return 0
-        }
-        const av = (a as Record<string, unknown>)[sortKey]
-        const bv = (b as Record<string, unknown>)[sortKey]
-        if (['cantidad', 'horas'].includes(sortKey)) {
-          const an = av == null ? -Infinity : Number(av)
-          const bn = bv == null ? -Infinity : Number(bv)
-          return sortDir === 'asc' ? an - bn : bn - an
-        }
-        const as_ = String(av || '').toLowerCase()
-        const bs_ = String(bv || '').toLowerCase()
-        if (as_ < bs_) return sortDir === 'asc' ? -1 : 1
-        if (as_ > bs_) return sortDir === 'asc' ? 1 : -1
-        return 0
-      })
-    }
     return rows
-  }, [data, query, colFilters, sortKey, sortDir, categoryGroup, teamUsers, facilities])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, query, categoryGroup, teamUsers, showHistory, crops, herdCodes])
+
+  const columns = useMemo(() => {
+    const responsableName = (r: LoteProd) =>
+      r.responsable
+        ? (teamUsers.find((u) => u._uuid === r.responsable)?.nombre ?? r.responsable)
+        : ''
+    const sedeName = (r: LoteProd) =>
+      (r.facility ? facilities.find((f) => f.id === r.facility)?.name : null) ?? ''
+    const cost = (r: LoteProd) => batchProductionCost(r, unitCostOf)
+    return [
+      col<LoteProd>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
+      col<LoteProd>({ key: 'nombre', label: 'Nombre', filter: 'text', value: (r) => r.nombre }),
+      col<LoteProd>({
+        key: 'rama',
+        label: 'Rama',
+        filter: 'multi',
+        options: ['pecuaria', 'agricola'],
+        optionLabels: BRANCH_LABEL,
+        className: 'hidden xl:table-cell',
+        value: (r) => r.rama,
+      }),
+      col<LoteProd>({
+        key: 'producto',
+        label: 'Tipo',
+        filter: 'multi',
+        options: productosDisponibles,
+        value: (r) => r.producto,
+      }),
+      col<LoteProd>({
+        key: 'productoNombre',
+        label: 'Producto',
+        filter: 'text',
+        value: (r) => r.productoNombre,
+      }),
+      col<LoteProd>({
+        key: 'fecha',
+        label: 'Fecha',
+        filter: 'daterange',
+        maxDate: TODAY,
+        sortFirst: 'desc',
+        value: (r) => r.fecha,
+      }),
+      col<LoteProd>({
+        key: 'origen',
+        label: 'Origen',
+        filter: 'text',
+        className: 'hidden lg:table-cell',
+        value: originOf,
+      }),
+      col<LoteProd>({
+        key: 'ubicacion',
+        label: 'Ubicación',
+        filter: 'multi',
+        className: 'hidden lg:table-cell',
+        value: (r) => r.ubicacion,
+      }),
+      col<LoteProd>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'multi',
+        className: 'hidden lg:table-cell',
+        value: sedeName,
+      }),
+      col<LoteProd>({
+        key: 'cantidad',
+        label: 'Cantidad',
+        filter: 'range',
+        rangeDecimals: QTY_DECIMALS,
+        sortFirst: 'desc',
+        value: (r) => r.cantidad,
+      }),
+      col<LoteProd>({
+        key: 'disponible',
+        label: 'Disponible',
+        filter: 'range',
+        rangeDecimals: QTY_DECIMALS,
+        sortFirst: 'desc',
+        value: availableOf,
+      }),
+      col<LoteProd>({
+        key: 'estado',
+        label: 'Estado',
+        filter: 'multi',
+        options: [...BATCH_STATUSES],
+        optionLabels: BATCH_STATUS_LABEL,
+        value: (r) => r.estado ?? 'disponible',
+      }),
+      col<LoteProd>({
+        key: 'costoTotal',
+        label: 'Costo total',
+        filter: 'range',
+        rangeDecimals: 2,
+        className: 'hidden xl:table-cell',
+        value: (r) => cost(r).total,
+      }),
+      col<LoteProd>({
+        key: 'costoUnidad',
+        label: 'Costo/u',
+        filter: 'range',
+        rangeDecimals: 2,
+        className: 'hidden xl:table-cell',
+        value: (r) => cost(r).perUnit,
+      }),
+      col<LoteProd>({
+        key: 'responsable',
+        label: 'Responsable',
+        filter: 'text',
+        className: 'hidden xl:table-cell',
+        value: responsableName,
+      }),
+      col<LoteProd>({
+        key: 'insumos',
+        label: 'Insumos',
+        filter: 'text',
+        className: 'hidden xl:table-cell',
+        value: (r) => formatSupplies(r.suppliesUsed),
+      }),
+      col<LoteProd>({
+        key: 'horas',
+        label: 'Horas',
+        filter: 'range',
+        rangeDecimals: 2,
+        className: 'hidden xl:table-cell',
+        value: (r) => r.horas,
+      }),
+      plainCol<LoteProd>('notas', 'Notas', undefined, 'hidden xl:table-cell'),
+      plainCol<LoteProd>('acciones', 'Acciones', 'right'),
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productosDisponibles, teamUsers, facilities, sales, movements, insumos, crops, herdCodes])
+  const table = useTableControls(searched, columns)
+  const {
+    filters: colFilters,
+    setFilter: setColFilter,
+    sortKey,
+    sortDir,
+    onSort,
+    rows: filtered,
+  } = table
+
+  useEffect(() => {
+    setPage(1)
+  }, [query, colFilters])
+  useEffect(() => {
+    setSelectedIds(new Set())
+  }, [page, query, colFilters])
 
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
-
-  const onSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
-    else {
-      setSortKey(key)
-      setSortDir(['fecha', 'cantidad'].includes(key) ? 'desc' : 'asc')
-    }
-  }
 
   // Chart data
   const productosEnRango = useMemo(() => {
@@ -2208,12 +1353,10 @@ function ProduccionContent() {
   }, [inRange, range, granularity])
 
   const donutData = useMemo((): DonutSlice[] => {
-    const m: Record<string, number> = {}
-    inRange.forEach((r) => {
-      m[r.producto] = (m[r.producto] || 0) + r.cantidad
-    })
-    return Object.entries(m)
-      .map(([label, value]) => ({ label, value }))
+    const m = new Map<string, LoteProd[]>()
+    inRange.forEach((r) => m.set(r.producto, [...(m.get(r.producto) ?? []), r]))
+    return [...m]
+      .map(([label, rows]) => ({ label, value: rows.length, detail: qtyByUnit(rows) }))
       .sort((a, b) => b.value - a.value)
   }, [inRange])
 
@@ -2293,42 +1436,36 @@ function ProduccionContent() {
 
   // Mes vs Mes
   const mvmRows = useMemo((): MvmRow[] => {
+    // Keyed by product and unit: litres and kilos of one product are not one figure.
     const cur: Record<string, number> = {},
       prev: Record<string, number> = {}
+    const key = (r: LoteProd) => `${r.producto}\u0000${r.unidad}`
     data.forEach((r) => {
       const m = r.fecha.slice(0, 7)
-      if (m === monthCurrent) cur[r.producto] = (cur[r.producto] || 0) + r.cantidad
-      if (m === prevMonthDate) prev[r.producto] = (prev[r.producto] || 0) + r.cantidad
+      if (m === monthCurrent) cur[key(r)] = (cur[key(r)] || 0) + r.cantidad
+      if (m === prevMonthDate) prev[key(r)] = (prev[key(r)] || 0) + r.cantidad
     })
     const all = new Set([...Object.keys(cur), ...Object.keys(prev)])
     return Array.from(all)
-      .map((producto) => {
-        const actual = cur[producto] || 0
-        const anterior = prev[producto] || 0
+      .map((k) => {
+        const [producto, unidad] = k.split('\u0000')
+        const actual = cur[k] || 0
+        const anterior = prev[k] || 0
         const delta =
           anterior === 0 ? (actual === 0 ? 0 : 100) : ((actual - anterior) / anterior) * 100
-        return { producto, actual, anterior, delta }
+        return { producto, unidad, actual, anterior, delta }
       })
       .sort((a, b) => b.actual - a.actual)
   }, [data, monthCurrent, prevMonthDate])
 
-  const hasFilter = !!(
-    query ||
-    Object.values(colFilters).some((v) => {
-      if (!v) return false
-      if (Array.isArray(v)) return v.length > 0
-      if (typeof v === 'object') return Object.values(v).some(Boolean)
-      return !!v
-    })
-  )
-
-  const thProps = {
-    sortKey,
-    sortDir,
-    onSort,
-    onFilterChange: setColFilter,
-    openFilter,
-    setOpenFilter,
+  const hasFilter = !!(query || table.hasFilter)
+  const emptyProps = {
+    icon: 'layers',
+    title: showHistory ? 'Sin lotes en el historial' : 'Sin lotes disponibles',
+    hint: showHistory
+      ? 'Aquí quedan los lotes agotados y los anulados.'
+      : 'Registra tu primer lote de producción o impórtalos desde una plantilla.',
+    filtered: data.some((r) => inHistory(r) === showHistory),
   }
 
   if (loading) return <PageSkeleton label="Cargando producción…" />
@@ -2352,7 +1489,7 @@ function ProduccionContent() {
       try {
         downloadFile(
           `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-          rowsToCSV(filtered, userNameOf),
+          rowsToCSV(filtered, userNameOf, facilityName, unitCostOf, originOf, availableOf),
         )
         showToast(`Exportadas ${filtered.length} filas a CSV`)
         logCsvActivity('exportacion', 'produccion', filtered.length)
@@ -2377,7 +1514,7 @@ function ProduccionContent() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilter(null)} />}
+      <FilterBackdrop controls={table} />
 
       {/* Page header */}
       <PageHeader
@@ -2580,15 +1717,20 @@ function ProduccionContent() {
               Distribución por producto
             </h3>
             <p className="text-xs text-muted-foreground">
-              Período visible · {fmtQty(totalRange)} unidades
+              Qué parte de los {inRange.length} {inRange.length === 1 ? 'lote' : 'lotes'} del
+              período es de cada producto, y cuánto produjo
             </p>
           </div>
           {donutData.length === 0 ? (
             <DonutChartEmpty />
           ) : (
             <div className="overflow-y-auto flex-1">
-              <DonutChart data={donutData} totalLabel="UNIDADES" stack />
-              <MesVsMes rows={mvmRows} />
+              <DonutChart data={donutData} totalLabel="LOTES" stack />
+              <MesVsMes
+                rows={mvmRows}
+                current={monthName(monthCurrent)}
+                previous={monthName(prevMonthDate)}
+              />
             </div>
           )}
         </div>
@@ -2607,15 +1749,20 @@ function ProduccionContent() {
               Distribución por producto
             </h3>
             <p className="text-xs text-muted-foreground">
-              Período visible · {fmtQty(totalRange)} unidades
+              Qué parte de los {inRange.length} {inRange.length === 1 ? 'lote' : 'lotes'} del
+              período es de cada producto, y cuánto produjo
             </p>
           </div>
           {donutData.length === 0 ? (
             <DonutChartEmpty />
           ) : (
             <div className="md:overflow-y-auto md:flex-1">
-              <DonutChart data={donutData} totalLabel="UNIDADES" />
-              <MesVsMes rows={mvmRows} />
+              <DonutChart data={donutData} totalLabel="LOTES" />
+              <MesVsMes
+                rows={mvmRows}
+                current={monthName(monthCurrent)}
+                previous={monthName(prevMonthDate)}
+              />
             </div>
           )}
         </div>
@@ -2632,20 +1779,49 @@ function ProduccionContent() {
                 onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
               />
             </div>
-            <div className="w-full min-[900px]:w-48 shrink-0">
-              <SelectMenu
-                id="produccion-filtro-mitad"
-                ariaLabel="Mitad de la operación"
-                value={categoryGroup === 'all' ? ALL_GROUPS : CATEGORY_GROUP_LABEL[categoryGroup]}
-                options={GROUP_OPTIONS}
-                icons={GROUP_ICONS}
-                onChange={(v) => {
-                  setCategoryGroup(
-                    CATEGORY_GROUPS.find((g) => CATEGORY_GROUP_LABEL[g] === v) ?? 'all',
-                  )
+            <div role="group" aria-label="Existencias" className="flex flex-wrap gap-1.5">
+              <Chip
+                active={!showHistory}
+                count={data.filter((r) => !inHistory(r)).length}
+                className="shrink-0 max-md:h-9"
+                onClick={() => {
+                  setShowHistory(false)
                   setPage(1)
                 }}
-              />
+              >
+                Disponibles
+              </Chip>
+              <Chip
+                active={showHistory}
+                count={data.filter(inHistory).length}
+                className="shrink-0 max-md:h-9"
+                onClick={() => {
+                  setShowHistory(true)
+                  setPage(1)
+                }}
+              >
+                Historial
+              </Chip>
+            </div>
+            <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
+              {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
+                <Chip
+                  key={g}
+                  active={categoryGroup === g}
+                  count={
+                    g === 'all'
+                      ? data.length
+                      : data.filter((r) => isInCategoryGroup(r.rama, g)).length
+                  }
+                  className="shrink-0 max-md:h-9"
+                  onClick={() => {
+                    setCategoryGroup(g)
+                    setPage(1)
+                  }}
+                >
+                  {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
+                </Chip>
+              ))}
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {selectedIds.size > 0 && canDelete && (
@@ -2701,38 +1877,15 @@ function ProduccionContent() {
             sortKey={sortKey}
             sortDir={sortDir}
             onSort={(key) => {
-              if (sortKey === key && sortDir === 'desc') {
-                setSortKey(null)
-                setSortDir('asc')
-              } else onSort(key)
+              if (sortKey === key && sortDir === 'desc') table.clearSort()
+              else onSort(key)
             }}
           />
 
           {filtered.length === 0 && (
-            <EmptyState
-              icon={
-                <Icon
-                  name={data.length === 0 ? 'trending-up' : 'search-x'}
-                  size={36}
-                  className="text-muted-foreground/40"
-                />
-              }
-              className="text-center"
-            >
-              {data.length === 0 ? (
-                <>
-                  <span className="text-base font-semibold text-foreground">
-                    Sin lotes registrados
-                  </span>
-                  <span>Registra tu primer lote de producción para comenzar.</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-base font-semibold text-foreground">Sin resultados</span>
-                  <span>No hay lotes que coincidan con los filtros actuales.</span>
-                </>
-              )}
-            </EmptyState>
+            <div className="lg:hidden">
+              <TableEmpty {...emptyProps} />
+            </div>
           )}
 
           {/* Mobile card list */}
@@ -2840,8 +1993,7 @@ function ProduccionContent() {
           {/* Table: hidden on mobile/tablet */}
           <div
             className={cn(
-              'hidden bg-card border border-border rounded-xl overflow-hidden',
-              filtered.length > 0 && 'lg:block',
+              'hidden lg:block bg-card border border-border rounded-xl overflow-hidden',
             )}
           >
             <div className="overflow-x-auto">
@@ -2869,94 +2021,22 @@ function ProduccionContent() {
                             />
                           </th>
                         )}
-                        <ThSortable
-                          col="id"
-                          label="Lote"
-                          {...thProps}
-                          filterKind="text"
-                          filterValue={colFilters['id'] ?? null}
+                        <ColumnHeads
+                          columns={columns}
+                          controls={table}
+                          skip={hasActions ? [] : ['acciones']}
                         />
-                        <ThSortable
-                          col="fecha"
-                          label="Fecha"
-                          {...thProps}
-                          filterKind="daterange"
-                          maxDate={TODAY}
-                          filterValue={colFilters['fecha'] ?? null}
-                        />
-                        <ThSortable
-                          col="producto"
-                          label="Producto"
-                          {...thProps}
-                          filterKind="multi"
-                          filterOpts={productosDisponibles}
-                          filterValue={colFilters['producto'] ?? null}
-                        />
-                        <ThSortable
-                          col="cantidad"
-                          label="Cantidad"
-                          {...thProps}
-                          filterKind="range"
-                          rangeDecimals={QTY_DECIMALS}
-                          filterValue={colFilters['cantidad'] ?? null}
-                        />
-                        <ThSortable
-                          col="responsable"
-                          label="Responsable"
-                          {...thProps}
-                          filterKind="text"
-                          filterValue={colFilters['responsable'] ?? null}
-                          className="hidden lg:table-cell"
-                        />
-                        <ThSortable
-                          col="insumos"
-                          label="Insumos"
-                          {...thProps}
-                          filterKind="text"
-                          filterValue={colFilters['insumos'] ?? null}
-                          className="hidden lg:table-cell"
-                        />
-                        <ThSortable
-                          col="horas"
-                          label="Horas"
-                          {...thProps}
-                          numeric
-                          filterKind="range"
-                          rangeDecimals={2}
-                          filterValue={colFilters['horas'] ?? null}
-                          className="hidden lg:table-cell"
-                        />
-                        <ThSortable
-                          col="sede"
-                          label="Sede"
-                          {...thProps}
-                          filterKind="text"
-                          filterValue={colFilters['sede'] ?? null}
-                          className="hidden lg:table-cell"
-                        />
-                        <th
-                          className={cn(
-                            'bg-background border-b border-border text-left px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground hidden xl:table-cell',
-                            colMinWidth('Notas'),
-                          )}
-                        >
-                          Notas
-                        </th>
-                        {hasActions && (
-                          <th
-                            className={cn(
-                              'bg-background border-b border-border text-right px-4 py-3 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap',
-                              colMinWidth('Acciones'),
-                            )}
-                          >
-                            Acciones
-                          </th>
-                        )}
                       </tr>
                     )
                   })()}
                 </thead>
                 <tbody>
+                  {filtered.length === 0 && (
+                    <EmptyTableRow
+                      colSpan={columns.length - (hasActions ? 0 : 1) + (canDelete ? 1 : 0)}
+                      {...emptyProps}
+                    />
+                  )}
                   {paginated.map((r) => (
                     <tr
                       key={r._uuid}
@@ -2994,27 +2074,54 @@ function ProduccionContent() {
                           <DirtyIndicator isDirty={r._dirty} />
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
+                      <td className="px-4 py-3.5 text-sm font-medium text-foreground">
+                        {r.nombre || '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden xl:table-cell">{batchBranch(r)}</td>
                       <td className="px-4 py-3.5">
                         <ProductoPill value={r.producto} />
                       </td>
-                      <td className="px-4 py-3.5 text-sm tabular-nums">
+                      <td className="px-4 py-3.5 text-sm">{r.productoNombre || '-'}</td>
+                      <td className="px-4 py-3.5 text-sm whitespace-nowrap">{fmtFecha(r.fecha)}</td>
+                      <td className="px-4 py-3.5 text-sm max-w-[220px] truncate hidden lg:table-cell">
+                        {originOf(r) || '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                        {r.ubicacion || '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                        {facilityName(r.facility) ?? '-'}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
                         <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
                         <span className="text-xs text-muted-foreground">{r.unidad}</span>
                       </td>
-                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
+                        {availableOf(r).toLocaleString('es-CO')}{' '}
+                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <BatchStatusBadge status={r.estado ?? 'disponible'} />
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
+                        {fmtCOP(batchProductionCost(r, unitCostOf).total)}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
+                        {(() => {
+                          const u = batchProductionCost(r, unitCostOf).perUnit
+                          return u != null ? fmtCOP(u) : '-'
+                        })()}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
                         {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
                           r.responsable) ||
                           '-'}
                       </td>
-                      <td className="px-4 py-3.5 max-w-[260px] hidden lg:table-cell">
+                      <td className="px-4 py-3.5 max-w-[260px] hidden xl:table-cell">
                         <ExpandableSupplies supplies={r.suppliesUsed} />
                       </td>
-                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden lg:table-cell">
+                      <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
                         {r.horas == null ? '-' : r.horas}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                        {facilityName(r.facility) ?? '-'}
                       </td>
                       <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
                         <ExpandableNote note={r.notas || null} />
@@ -3074,7 +2181,43 @@ function ProduccionContent() {
             className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
             onClick={() => setModal(null)}
           >
-            {modal.kind === 'import' ? (
+            {modal.kind === 'exit' || modal.kind === 'adjust' ? (
+              (() => {
+                const Stock = modal.kind === 'exit' ? BatchExitModal : BatchAdjustModal
+                return (
+                  <Stock
+                    batch={modal.row}
+                    available={availableOf(modal.row)}
+                    onCancel={() => setModal(null)}
+                    onSave={async (d) => {
+                      try {
+                        await createMovement(d)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                        return
+                      }
+                      setModal(null)
+                      showToast(d.kind === 'ajuste' ? 'Existencias ajustadas' : 'Salida registrada')
+                    }}
+                  />
+                )
+              })()
+            ) : modal.kind === 'void' ? (
+              <BatchVoidModal
+                batch={modal.row}
+                onCancel={() => setModal(null)}
+                onConfirm={async (reason) => {
+                  try {
+                    await voidBatch(modal.row, reason)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                    return
+                  }
+                  setModal(null)
+                  showToast(`Lote ${modal.row.id} anulado`)
+                }}
+              />
+            ) : modal.kind === 'import' ? (
               <ProduccionImportModal
                 users={teamUsers}
                 facilities={facilities}
@@ -3106,58 +2249,49 @@ function ProduccionContent() {
                 }}
               />
             ) : modal.kind === 'bulk-delete' ? (
-              <ModalShell
-                icon="trash-2"
-                tone="danger"
+              <DeleteConfirmCard
                 title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'lote' : 'lotes'}`}
-                sub="Esta acción no se puede deshacer."
-                onClose={() => setModal(null)}
-                className="md:max-w-[420px]"
-                footer={
+                question={
                   <>
-                    <CancelButton onClick={() => setModal(null)} />
-                    <DeleteButton
-                      disabled={bulkDeleting}
-                      onClick={async () => {
-                        setBulkDeleting(true)
-                        const ids = [...selectedIds]
-                        try {
-                          await bulkDeleteLotesHook(ids)
-                          setSelectedIds(new Set())
-                          setModal(null)
-                          showToast(
-                            `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
-                          )
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                          // A 403 does not change by asking again (the token says
-                          // admin, the server says otherwise): close the
-                          // confirmation and drop the selection instead of
-                          // leaving a button that can only fail the same way.
-                          // Any other failure keeps both, so it can be retried.
-                          if (e instanceof ApiError && e.status === 403) {
-                            setSelectedIds(new Set())
-                            setModal(null)
-                          }
-                        } finally {
-                          setBulkDeleting(false)
-                        }
-                      }}
-                      loading={bulkDeleting}
-                    />
+                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                    {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro?
                   </>
                 }
-              >
-                <p className="text-md">
-                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                  {selectedIds.size === 1 ? 'lote' : 'lotes'} del registro? Los insumos que{' '}
-                  {selectedIds.size === 1 ? 'consumió' : 'consumieron'} vuelven al stock.
-                </p>
-              </ModalShell>
+                guidance={`Úsalo solo si ${selectedIds.size === 1 ? 'lo cargaste' : 'los cargaste'} por error: los insumos que ${selectedIds.size === 1 ? 'consumió vuelven' : 'consumieron vuelven'} al stock y su venta y su costo salen del estado de resultados.`}
+                busy={bulkDeleting}
+                onCancel={() => setModal(null)}
+                onConfirm={async () => {
+                  setBulkDeleting(true)
+                  const ids = [...selectedIds]
+                  try {
+                    await bulkDeleteLotesHook(ids)
+                    setSelectedIds(new Set())
+                    setModal(null)
+                    showToast(
+                      `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
+                    )
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                    // A 403 does not change by asking again (the token says
+                    // admin, the server says otherwise): close the
+                    // confirmation and drop the selection instead of
+                    // leaving a button that can only fail the same way.
+                    // Any other failure keeps both, so it can be retried.
+                    if (e instanceof ApiError && e.status === 403) {
+                      setSelectedIds(new Set())
+                      setModal(null)
+                    }
+                  } finally {
+                    setBulkDeleting(false)
+                  }
+                }}
+              />
             ) : modal.kind === 'new' ? (
-              <LoteForm
+              <BatchForm
                 title="Nuevo lote de producción"
-                sub="Registra un nuevo lote producido en tu finca."
+                subtitle="Qué obtuviste, de dónde salió, cuánto y cuánto costó."
+                facilities={facilities}
+                defaultFacility={defaultFacility}
                 teamUsers={teamUsers}
                 insumos={insumos}
                 crops={crops}
@@ -3177,9 +2311,11 @@ function ProduccionContent() {
                 }}
               />
             ) : modal.kind === 'edit' ? (
-              <LoteForm
+              <BatchForm
                 title={`Editar lote ${modal.row.id}`}
-                sub="Modifica los campos y guarda los cambios."
+                subtitle="Modifica los campos y guarda los cambios."
+                facilities={facilities}
+                defaultFacility={defaultFacility}
                 initial={modal.row}
                 teamUsers={teamUsers}
                 insumos={insumos}
@@ -3202,36 +2338,26 @@ function ProduccionContent() {
                 }}
               />
             ) : (
-              <ModalShell
-                icon="trash-2"
-                tone="danger"
+              <DeleteConfirmCard
                 title="Eliminar lote"
-                sub="Esta acción no se puede deshacer."
-                onClose={() => setModal(null)}
-                className="md:max-w-[420px]"
-                footer={
+                question={
                   <>
-                    <CancelButton onClick={() => setModal(null)} />
-                    <DeleteButton
-                      onClick={async () => {
-                        try {
-                          await remove(modal.row._uuid)
-                          setModal(null)
-                          showToast(`Lote ${modal.row.id} eliminado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }}
-                    />
+                    ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
+                    {modal.row.producto}, {fmtFecha(modal.row.fecha)})?
                   </>
                 }
-              >
-                <p className="text-md">
-                  ¿Seguro que quieres eliminar el lote <strong>{modal.row.id}</strong> (
-                  {modal.row.producto}, {fmtFecha(modal.row.fecha)})? Los insumos que consumió
-                  vuelven al stock.
-                </p>
-              </ModalShell>
+                guidance="Úsalo solo si lo cargaste por error: los insumos que consumió vuelven al stock y su venta y su costo salen del estado de resultados."
+                onCancel={() => setModal(null)}
+                onConfirm={async () => {
+                  try {
+                    await remove(modal.row._uuid)
+                    setModal(null)
+                    showToast(`Lote ${modal.row.id} eliminado`)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}
+              />
             )}
           </div>,
           document.body,
@@ -3244,10 +2370,46 @@ function ProduccionContent() {
           onClose={() => setSelectedBatch(null)}
           resolveUser={(uuid) => userNameOf(uuid) ?? uuid}
           resolveFacility={facilityName}
-          resolveCrop={(id) => {
-            const c = crops.find((x) => x.id === id)
-            return c ? `${c.code} · ${cropDisplayName(c)}` : null
-          }}
+          origin={originOf(selectedBatch)}
+          available={availableOf(selectedBatch)}
+          stockLines={stockLinesOf(selectedBatch)}
+          unitCostOf={unitCostOf}
+          onExit={
+            canWrite
+              ? (batch) => {
+                  setSelectedBatch(null)
+                  guard(() => setModal({ kind: 'exit', row: batch }))
+                }
+              : undefined
+          }
+          onAdjust={
+            canWrite
+              ? (batch) => {
+                  setSelectedBatch(null)
+                  guard(() => setModal({ kind: 'adjust', row: batch }))
+                }
+              : undefined
+          }
+          onVoid={
+            canDelete
+              ? (batch) => {
+                  setSelectedBatch(null)
+                  guard(() => setModal({ kind: 'void', row: batch }))
+                }
+              : undefined
+          }
+          onDeleteMovement={
+            canDelete
+              ? async (m) => {
+                  try {
+                    await removeMovement(m.id)
+                    showToast('Salida eliminada')
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }
+              : undefined
+          }
           onEdit={
             canWrite
               ? (batch) => {

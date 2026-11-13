@@ -27,6 +27,8 @@ import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-b
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Chip } from '@/components/ui/chip'
+import { LocationField } from '@/components/shared/LocationField'
+import { AVIAN_SPECIES, PURPOSES_BY_TYPE, PURPOSE_LABEL } from '@/features/produccion/catalog'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
@@ -37,7 +39,6 @@ import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { ComboInput } from '@/components/molecules/combo-input'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { HealthBadge } from '@/components/animals/HealthBadge'
 import { cn } from '@/lib/utils'
@@ -50,10 +51,15 @@ import {
   type ExitReason,
 } from '@/features/animales/types'
 import type { ExitInput } from '@/features/animales/animalesService'
-import { importAnimales, patchAnimalNote, fromBackend } from '@/features/animales/animalesService'
+import {
+  TYPE_MAP_INV,
+  importAnimales,
+  patchAnimalNote,
+  fromBackend,
+} from '@/features/animales/animalesService'
 import { fetchAllPages } from '@/services/auth'
 import type { BackendAnimal } from '@/features/animales/types'
-import { ANIMAL_SEXOS } from '@/features/animales/types'
+import { ANIMAL_SEXOS, animalAge } from '@/features/animales/types'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
@@ -85,6 +91,7 @@ type ModalState =
   | { kind: 'bulk-delete' }
   | { kind: 'exit'; row: Animal }
   | { kind: 'revert'; row: Animal }
+  | { kind: 'birth'; row: Animal }
 
 const TODAY = todayInBogota()
 const TIPOS = ['Bovino', 'Porcino', 'Ovino', 'Caprino', 'Equino', 'Avícola', 'Otro']
@@ -180,6 +187,9 @@ const SALUD_TO_API: Record<string, string> = {
   Cuarentena: 'cuarentena',
   Fallecido: 'fallecido',
 }
+const PURPOSE_TO_API: Record<string, string> = Object.fromEntries(
+  Object.entries(PURPOSE_LABEL).map(([value, label]) => [label, value]),
+)
 const SORT_FIELD_MAP: Record<string, string> = {
   id: 'code',
   nombre: 'name',
@@ -191,6 +201,10 @@ const SORT_FIELD_MAP: Record<string, string> = {
   purchase_price: 'purchase_price',
   salud: 'health_status',
   ubicacion: 'location',
+  especie: 'species',
+  madre: 'mother__code',
+  // Older first is the lowest birth date: the age sorts the other way round.
+  edad: 'birth_date',
 }
 
 function buildQueryString(
@@ -220,6 +234,8 @@ function buildQueryString(
     ['ubicacion', 'location', {}],
     ['raza', 'breed', {}],
     ['sexo', 'sex', { Macho: 'macho', Hembra: 'hembra' }],
+    ['especie', 'species', {}],
+    ['finalidad', 'purpose', PURPOSE_TO_API],
   ]
   for (const [col, apiParam, valMap] of multiMap) {
     const val = colFilters[col]
@@ -238,6 +254,19 @@ function buildQueryString(
   if (price?.min) p.set('purchase_price_min', price.min)
   if (price?.max) p.set('purchase_price_max', price.max)
 
+  if (typeof colFilters.madre === 'string' && colFilters.madre.trim())
+    p.set('mother', colFilters.madre.trim())
+
+  // Edad in years becomes a birth date range: older than `min` is born before.
+  const edad = colFilters.edad as RangeFilter | undefined
+  const yearsAgo = (years: string) => {
+    const d = new Date(todayInBogota() + 'T12:00:00')
+    d.setDate(d.getDate() - Math.round(Number(years) * 365.25))
+    return d.toISOString().slice(0, 10)
+  }
+  if (edad?.min) p.set('birth_date_max', yearsAgo(edad.min))
+  if (edad?.max) p.set('birth_date_min', yearsAgo(edad.max))
+
   const nac = colFilters.nacimiento as RangeFilter | undefined
   if (nac?.min) p.set('birth_date_min', nac.min)
   if (nac?.max) p.set('birth_date_max', nac.max)
@@ -250,7 +279,8 @@ function buildQueryString(
 
   if (sortKey) {
     const field = SORT_FIELD_MAP[sortKey]
-    if (field) p.set('ordering', sortDir === 'desc' ? `-${field}` : field)
+    const desc = sortKey === 'edad' ? sortDir === 'asc' : sortDir === 'desc'
+    if (field) p.set('ordering', desc ? `-${field}` : field)
   }
 
   return p.toString()
@@ -623,6 +653,9 @@ type AnimalDraft = {
   acquired_at: string
   note: string
   facility: string
+  especie: string
+  finalidades: string[]
+  madre: string
 }
 
 interface AnimalFormProps {
@@ -637,6 +670,10 @@ interface AnimalFormProps {
   facilities?: (Pick<Facility, 'id' | 'name'> & Partial<Pick<Facility, 'is_active'>>)[]
   /** Edit only: opens "Dar de baja" (or "Revertir baja" when it already left). */
   onExitToggle?: () => void
+  /** Females of the herd that can be a mother. */
+  mothers?: Pick<Animal, '_uuid' | 'id' | 'nombre' | 'tipo' | 'nacimiento'>[]
+  /** "Registrar nacimiento": a new animal born to this one. */
+  bornTo?: Animal
 }
 
 function AnimalForm({
@@ -646,10 +683,11 @@ function AnimalForm({
   existingAnimals = [],
   onCancel,
   onSave,
-  ubicaciones = [],
   razas: _razas = [],
   facilities = [],
   onExitToggle,
+  mothers = [],
+  bornTo,
 }: AnimalFormProps) {
   const facilityState = facilityFieldState(facilities, initial?.facility, !!initial)
   const [d, setD] = useState<AnimalDraft>(() =>
@@ -662,25 +700,68 @@ function AnimalForm({
           acquired_at: initial.acquired_at ?? '',
           note: initial.note ?? '',
           facility: initial.facility ?? '',
+          especie: initial.especie ?? '',
+          finalidades: initial.finalidades ?? [],
+          madre: initial.madre ?? '',
         }
-      : {
-          id: nextAnimalId('Porcino', existingAnimals),
-          nombre: '',
-          tipo: 'Porcino',
-          raza: '',
-          sexo: '',
-          nacimiento: '',
-          peso: '',
-          salud: 'Saludable',
-          ubicacion: '',
-          purchase_price: '',
-          acquired_at: '',
-          note: '',
-          facility: facilityState.defaultId,
-        },
+      : bornTo
+        ? {
+            // A birth: the calf takes the mother's type, breed, species and place,
+            // and joins the herd the day it is born, at no purchase cost.
+            id: nextAnimalId(bornTo.tipo, existingAnimals),
+            nombre: '',
+            tipo: bornTo.tipo,
+            raza: bornTo.raza,
+            sexo: '',
+            nacimiento: TODAY,
+            peso: '',
+            salud: 'Saludable',
+            ubicacion: bornTo.ubicacion,
+            purchase_price: '0',
+            acquired_at: TODAY,
+            note: '',
+            facility: bornTo.facility ?? facilityState.defaultId,
+            especie: bornTo.especie ?? '',
+            finalidades: [],
+            madre: bornTo._uuid,
+          }
+        : {
+            id: nextAnimalId('Porcino', existingAnimals),
+            nombre: '',
+            tipo: 'Porcino',
+            raza: '',
+            sexo: '',
+            nacimiento: '',
+            peso: '',
+            salud: 'Saludable',
+            ubicacion: '',
+            purchase_price: '',
+            acquired_at: '',
+            note: '',
+            facility: facilityState.defaultId,
+            especie: '',
+            finalidades: [],
+            madre: '',
+          },
   )
   const initialRef = useRef(d)
-  const set = (k: keyof AnimalDraft, v: string) => setD((prev) => ({ ...prev, [k]: v }))
+  const set = (k: Exclude<keyof AnimalDraft, 'finalidades'>, v: string) =>
+    setD((prev) => ({ ...prev, [k]: v }))
+  const backendType = TYPE_MAP_INV[d.tipo as Animal['tipo']] ?? 'otro'
+  const purposeOptions = PURPOSES_BY_TYPE[backendType] ?? []
+  const togglePurpose = (p: string) =>
+    setD((prev) => ({
+      ...prev,
+      finalidades: prev.finalidades.includes(p)
+        ? prev.finalidades.filter((x) => x !== p)
+        : [...prev.finalidades, p],
+    }))
+  const motherOptions = mothers.filter(
+    (m) =>
+      m._uuid !== initial?._uuid &&
+      m.tipo === d.tipo &&
+      (!d.nacimiento || !m.nacimiento || m.nacimiento < d.nacimiento),
+  )
 
   const setTipo = (tipo: string) =>
     setD((prev) => ({
@@ -688,6 +769,9 @@ function AnimalForm({
       tipo,
       id: initial ? prev.id : nextAnimalId(tipo, existingAnimals),
       raza: RAZAS_BY_TIPO[tipo]?.includes(prev.raza) ? prev.raza : '',
+      especie: tipo === 'Avícola' ? prev.especie : '',
+      finalidades: [],
+      madre: '',
     }))
 
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
@@ -702,6 +786,7 @@ function AnimalForm({
     d.peso !== '' &&
     d.salud &&
     d.ubicacion &&
+    (d.tipo !== 'Avícola' || d.especie || (initial && !initialRef.current.especie)) &&
     d.purchase_price !== '' &&
     // Required on create; an old animal saved without it stays editable.
     !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial)
@@ -747,6 +832,9 @@ function AnimalForm({
                 purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
                 acquired_at: d.acquired_at || null,
                 facility: d.facility || null,
+                especie: d.especie.trim(),
+                finalidades: d.finalidades,
+                madre: d.madre || null,
               })
             }
           />
@@ -813,6 +901,32 @@ function AnimalForm({
           placeholder="Seleccionar sexo…"
         />
       </FormField>
+      {d.tipo === 'Avícola' && (
+        <FormField id="animal-especie" label="Especie" required>
+          <CustomSelect
+            id="animal-especie"
+            value={d.especie}
+            options={[...AVIAN_SPECIES]}
+            onChange={(v) => set('especie', v)}
+            placeholder="Seleccionar especie…"
+          />
+        </FormField>
+      )}
+      <div className="md:col-span-2">
+        <FormField
+          id="animal-finalidad"
+          label="Finalidad productiva"
+          hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
+        >
+          <div role="group" aria-label="Finalidad productiva" className="flex flex-wrap gap-1.5">
+            {purposeOptions.map((p) => (
+              <Chip key={p} active={d.finalidades.includes(p)} onClick={() => togglePurpose(p)}>
+                {PURPOSE_LABEL[p]}
+              </Chip>
+            ))}
+          </div>
+        </FormField>
+      </div>
       <FormField id="animal-peso" label="Peso" required>
         <NumberInput
           id="animal-peso"
@@ -823,15 +937,13 @@ function AnimalForm({
           onValueChange={(v) => set('peso', v)}
         />
       </FormField>
-      <FormField id="animal-ubicacion" label="Ubicación" required>
-        <ComboInput
-          id="animal-ubicacion"
-          value={d.ubicacion}
-          options={ubicaciones}
-          onChange={(v) => set('ubicacion', v)}
-          placeholder="Seleccionar o escribir ubicación…"
-        />
-      </FormField>
+      <LocationField
+        id="animal-ubicacion"
+        facility={d.facility || null}
+        value={d.ubicacion}
+        onChange={(v) => set('ubicacion', v)}
+        required
+      />
       <FormFacility
         id="animal-sede"
         facilities={facilities}
@@ -890,6 +1002,25 @@ function AnimalForm({
           min={d.nacimiento || undefined}
         />
       </FormField>
+      <FormField
+        id="animal-madre"
+        label="Madre"
+        hint={bornTo ? 'Registro de nacimiento.' : 'Solo si nació en la finca.'}
+      >
+        <CustomSelect
+          id="animal-madre"
+          value={
+            motherOptions.find((m) => m._uuid === d.madre)
+              ? `${motherOptions.find((m) => m._uuid === d.madre)!.id} · ${motherOptions.find((m) => m._uuid === d.madre)!.nombre}`
+              : ''
+          }
+          options={['Sin madre registrada', ...motherOptions.map((m) => `${m.id} · ${m.nombre}`)]}
+          onChange={(v) =>
+            set('madre', motherOptions.find((m) => `${m.id} · ${m.nombre}` === v)?._uuid ?? '')
+          }
+          placeholder="Sin madre registrada"
+        />
+      </FormField>
       <NotesField
         id="animal-nota"
         placeholder="Observaciones sobre este animal…"
@@ -902,7 +1033,7 @@ function AnimalForm({
 
 // ── AnimalCard: mobile view ───────────────────────────────────────────────
 // ── ExitAnimalModal ────────────────────────────────────────────────────────
-const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
+const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'beneficio', 'otro']
 
 /**
  * The result of an exit, whatever the reason: the sale value (0 unless it is a
@@ -1401,17 +1532,30 @@ function AnimalesContent() {
     openFilter,
     setOpenFilter: setOpenFilt,
   }
+  const especies = [...new Set(metaAnimals.map((a) => a.especie ?? '').filter(Boolean))].sort(
+    (a, b) => a.localeCompare(b, 'es'),
+  )
+  const motherCode = new Map(metaAnimals.map((a) => [a._uuid, a.id]))
   const columns: ColumnDef<Animal>[] = [
     col({ key: 'id', label: 'ID', filter: 'text' }),
     col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
     col({ key: 'tipo', label: 'Tipo', filter: 'multi', options: TIPOS }),
+    col({ key: 'especie', label: 'Especie', filter: 'multi', options: especies }),
     col({ key: 'raza', label: 'Raza', filter: 'multi', options: razas }),
     col({ key: 'sexo', label: 'Sexo', filter: 'multi', options: [...ANIMAL_SEXOS] }),
+    col({
+      key: 'finalidad',
+      label: 'Finalidad',
+      filter: 'multi',
+      options: Object.values(PURPOSE_LABEL),
+    }),
     col({ key: 'peso', label: 'Peso', filter: 'range' }),
     col({ key: 'ubicacion', label: 'Ubicación', filter: 'multi', options: ubicaciones }),
     col({ key: 'sede', label: 'Sede', filter: 'multi', options: sedeOptions }),
     col({ key: 'salud', label: 'Salud', filter: 'multi', options: SALUDES }),
     col({ key: 'nacimiento', label: 'Nacimiento', filter: 'daterange', maxDate: TODAY }),
+    col({ key: 'edad', label: 'Edad (años)', filter: 'range', rangeDecimals: 1 }),
+    col({ key: 'madre', label: 'Madre', filter: 'text' }),
     col({ key: 'purchase_price', label: 'Precio adq.', filter: 'range' }),
     plainCol('notas', 'Notas'),
     plainCol('acciones', 'Acciones', 'right'),
@@ -1592,7 +1736,11 @@ function AnimalesContent() {
       setSortDir('asc')
     } else onSort(key)
   }
-  const isFormModal = modal?.kind === 'new' || modal?.kind === 'edit' || modal?.kind === 'import'
+  const isFormModal =
+    modal?.kind === 'new' ||
+    modal?.kind === 'edit' ||
+    modal?.kind === 'birth' ||
+    modal?.kind === 'import'
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
@@ -1831,8 +1979,14 @@ function AnimalesContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-foreground">{r.tipo}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.especie || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground">{r.raza || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground">{r.sexo || '-'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {(r.finalidades ?? [])
+                        .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
+                        .join(', ') || '-'}
+                    </td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
                       {r.peso} kg
                     </td>
@@ -1850,6 +2004,12 @@ function AnimalesContent() {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {fmtDate(r.nacimiento)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                      {animalAge(r.nacimiento, TODAY)}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      {(r.madre && motherCode.get(r.madre)) || '-'}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                       {fmtCOP(r.purchase_price)}
@@ -1978,17 +2138,27 @@ function AnimalesContent() {
               />
             )}
 
-            {(modal.kind === 'new' || modal.kind === 'edit') && (
+            {(modal.kind === 'new' || modal.kind === 'edit' || modal.kind === 'birth') && (
               <AnimalForm
-                title={modal.kind === 'new' ? 'Nuevo animal' : `Editar ${modal.row.nombre}`}
-                sub={
+                title={
                   modal.kind === 'new'
-                    ? 'Completa los datos del animal a registrar.'
-                    : 'Modifica los campos y guarda los cambios.'
+                    ? 'Nuevo animal'
+                    : modal.kind === 'birth'
+                      ? `Nacimiento de una cría de ${modal.row.nombre}`
+                      : `Editar ${modal.row.nombre}`
+                }
+                sub={
+                  modal.kind === 'edit'
+                    ? 'Modifica los campos y guarda los cambios.'
+                    : modal.kind === 'birth'
+                      ? 'La cría entra al inventario con su madre, su fecha de nacimiento y su propio ID.'
+                      : 'Completa los datos del animal a registrar.'
                 }
                 initial={modal.kind === 'edit' ? modal.row : undefined}
+                bornTo={modal.kind === 'birth' ? modal.row : undefined}
+                mothers={metaAnimals.filter((a) => a.sexo === 'Hembra')}
                 existingAnimals={
-                  modal.kind === 'new' ? takenAnimalCodes.map((id) => ({ id })) : undefined
+                  modal.kind !== 'edit' ? takenAnimalCodes.map((id) => ({ id })) : undefined
                 }
                 ubicaciones={ubicaciones}
                 razas={razas}
@@ -2004,7 +2174,7 @@ function AnimalesContent() {
                 }
                 onCancel={() => setModal(null)}
                 onSave={async (row) => {
-                  if (modal.kind === 'new') {
+                  if (modal.kind === 'new' || modal.kind === 'birth') {
                     try {
                       await create(row)
                       setModal(null)
@@ -2141,17 +2311,28 @@ function AnimalesContent() {
           }
           actions={
             canWrite ? (
-              <Button
-                variant="outline"
-                iconLeft={<Icon name={isExited(modal.row) ? 'undo-2' : 'log-out'} size={14} />}
-                onClick={() =>
-                  guard(() =>
-                    setModal({ kind: isExited(modal.row) ? 'revert' : 'exit', row: modal.row }),
-                  )
-                }
-              >
-                {isExited(modal.row) ? 'Revertir baja' : 'Dar de baja'}
-              </Button>
+              <>
+                {modal.row.sexo === 'Hembra' && !isExited(modal.row) && (
+                  <Button
+                    variant="outline"
+                    iconLeft={<Icon name="baby" size={14} />}
+                    onClick={() => guard(() => setModal({ kind: 'birth', row: modal.row }))}
+                  >
+                    Registrar nacimiento
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  iconLeft={<Icon name={isExited(modal.row) ? 'undo-2' : 'log-out'} size={14} />}
+                  onClick={() =>
+                    guard(() =>
+                      setModal({ kind: isExited(modal.row) ? 'revert' : 'exit', row: modal.row }),
+                    )
+                  }
+                >
+                  {isExited(modal.row) ? 'Revertir baja' : 'Dar de baja'}
+                </Button>
+              </>
             ) : undefined
           }
         />

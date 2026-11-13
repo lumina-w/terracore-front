@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
+import { DataRow } from '@/components/shared/DataTable'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
 
@@ -211,7 +212,7 @@ export function MovimientosTable({
         {filteredCount === 0
           ? emptyRow
           : paginated.map((m) => (
-              <tr key={m.id} className="border-b border-muted last:border-0 hover:bg-background">
+              <DataRow key={m.id}>
                 {/* Insumo */}
                 <td className="px-4 py-3">
                   <span className="font-medium text-foreground">{m.supplyName}</span>
@@ -247,7 +248,7 @@ export function MovimientosTable({
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
                   {fmtDateTime(m.createdAt)}
                 </td>
-                {/* Nota */}
+                {/* Notas */}
                 <td
                   className="px-4 py-3 text-muted-foreground max-w-[160px] truncate"
                   title={m.nota ?? undefined}
@@ -255,7 +256,7 @@ export function MovimientosTable({
                   {m.nota && !STOCK_REASON_LABELS[m.nota.trim()] ? m.nota : '-'}
                 </td>
                 {/* Acciones */}
-                <td className="px-4 py-3 text-center whitespace-nowrap">
+                <td className="px-4 py-3 text-right whitespace-nowrap">
                   <ActionBtns
                     m={m}
                     isAdmin={isAdmin}
@@ -267,7 +268,7 @@ export function MovimientosTable({
                     onDelete={onDelete}
                   />
                 </td>
-              </tr>
+              </DataRow>
             ))}
       </tbody>
 

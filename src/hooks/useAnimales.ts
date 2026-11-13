@@ -91,6 +91,23 @@ export function applyAnimalFilters(
     )
   }
 
+  const species = params.getAll('species').map((x) => x.toLowerCase())
+  if (species.length > 0)
+    filtered = filtered.filter((a) => species.includes(String(a.species ?? '').toLowerCase()))
+
+  const purposes = params.getAll('purpose')
+  if (purposes.length > 0)
+    filtered = filtered.filter((a) => (a.purposes ?? []).some((x) => purposes.includes(x)))
+
+  const mother = params.get('mother')?.trim().toLowerCase()
+  if (mother) {
+    const byId = new Map(rows.map((a) => [a.id, a]))
+    filtered = filtered.filter((a) => {
+      const m = a.mother ? byId.get(a.mother) : undefined
+      return !!m && `${m.code} ${m.name}`.toLowerCase().includes(mother)
+    })
+  }
+
   const sexes = params.getAll('sex')
   if (sexes.length > 0) filtered = filtered.filter((a) => sexes.includes(String(a.sex ?? '')))
 
@@ -133,9 +150,12 @@ export function applyAnimalFilters(
     const desc = ordering.startsWith('-')
     const field = (desc ? ordering.slice(1) : ordering) as keyof BackendAnimal
     const numeric = NUMERIC_ORDER_FIELDS.has(field)
+    const codeOf = new Map(rows.map((a) => [a.id, a.code]))
+    const valueOf = (a: BackendAnimal) =>
+      (field as string) === 'mother__code' ? (a.mother ? codeOf.get(a.mother) : '') : a[field]
     filtered = [...filtered].sort((a, b) => {
-      const av = a[field]
-      const bv = b[field]
+      const av = valueOf(a)
+      const bv = valueOf(b)
       const cmp = numeric
         ? Number(av ?? 0) - Number(bv ?? 0)
         : String(av ?? '').localeCompare(String(bv ?? ''), 'es')

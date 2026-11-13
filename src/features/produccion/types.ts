@@ -1,3 +1,5 @@
+import type { Branch, ProductionType } from './catalog'
+
 export type SupplyItem = {
   name: string
   quantity: number
@@ -8,6 +10,8 @@ export type SupplyItem = {
    * (imported history, or batches saved before the link existed).
    */
   supply_id?: string | null
+  /** Cost per unit frozen when the line was consumed (set by the server). */
+  unit_cost?: number | null
 }
 
 /** One entry of `insumos_descuentos` in the create response. */
@@ -27,27 +31,15 @@ export const CATEGORY_GROUP_LABEL: Record<CategoryGroup, string> = {
   cultivos: 'Cultivos',
 }
 
-/**
- * Which half of the business each product type belongs to, mirroring
- * `CATEGORY_GROUPS` in `backend/production/models.py`. Producción renders from
- * Dexie, not from a list request, so there is no url for `?category_group=` to
- * ride on: the cut happens here, the same way `scopedToFacility` reproduces
- * `?facility=` locally.
- *
- * `otro` sits in both on purpose, as it does on the backend: it is the catch-all
- * bucket, and hiding it from either side would drop batches out of every
- * filtered list.
- */
-const GROUP_TYPES: Record<CategoryGroup, BackendBatch['product_type'][]> = {
-  ganaderia: ['leche', 'huevo', 'carne', 'queso', 'miel', 'lana', 'otro'],
-  cultivos: ['cultivo', 'frutas', 'hortalizas', 'cafe', 'otro'],
+/** The branch each half of the business names (`?category_group=` on the backend). */
+export const GROUP_BRANCH: Record<CategoryGroup, Branch> = {
+  ganaderia: 'pecuaria',
+  cultivos: 'agricola',
 }
 
-export function isInCategoryGroup(
-  productType: BackendBatch['product_type'],
-  group: CategoryGroup,
-): boolean {
-  return GROUP_TYPES[group].includes(productType)
+/** Whether a batch belongs to one half: its branch decides, not its type. */
+export function isInCategoryGroup(branch: Branch | undefined, group: CategoryGroup): boolean {
+  return (branch ?? 'pecuaria') === GROUP_BRANCH[group]
 }
 
 export type BackendBatch = {
@@ -56,20 +48,25 @@ export type BackendBatch = {
   batch_code: string
   facility?: string | null
   date: string
-  product_type:
-    | 'leche'
-    | 'huevo'
-    | 'cultivo'
-    | 'carne'
-    | 'queso'
-    | 'miel'
-    | 'lana'
-    | 'frutas'
-    | 'hortalizas'
-    | 'cafe'
-    | 'otro'
-  /** Optional FK to a crop; only the cultivos family of product types may set it. */
+  branch?: Branch
+  product_type: ProductionType
+  /** Crop cycle of an agricultural batch. */
   crop?: string | null
+  /** Animals that produced a livestock batch. */
+  animals?: string[]
+  /** Quantity minus sales and exits, plus adjustments (REST only). */
+  available_quantity?: string | number
+  voided_at?: string | null
+  void_reason?: string
+  /** Name of the batch. Empty on batches saved before it existed. */
+  name?: string
+  /** The concrete product inside the type (type Leche, product "Leche entera"). */
+  product?: string
+  /** Harvested area in hectares (agricultural), or null. */
+  area_hectares?: string | null
+  /** Place inside the facility. */
+  location?: string
+  status?: BatchStatus
   quantity: string
   unit: string
   supplies_used: SupplyItem[]
@@ -80,14 +77,39 @@ export type BackendBatch = {
   sale_price?: string | null
 }
 
+/** Stock status, derived on the server: never written by the client. */
+export const BATCH_STATUSES = ['disponible', 'agotado', 'anulado'] as const
+export type BatchStatus = (typeof BATCH_STATUSES)[number]
+
+export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = {
+  disponible: 'Disponible',
+  agotado: 'Agotado',
+  anulado: 'Anulado',
+}
+
 export type LoteProd = {
   _uuid: string
   id: string // batch_code, empty until the backend assigns it
   _dirty?: boolean
   facility?: string | null
   crop?: string | null
+  /** Animal ids of a livestock batch. */
+  animales?: string[]
+  rama?: Branch
+  /** Backend production type (`huevos`); `producto` is its label. */
+  tipo?: ProductionType
   fecha: string // date
-  producto: string // display name del product_type
+  /** Name of the batch. */
+  nombre?: string
+  producto: string // display name of product_type: the "Tipo" column on screen
+  /** Free-text product inside the type: the "Producto" column on screen. */
+  productoNombre?: string
+  /** Harvested hectares, or null. */
+  area?: number | null
+  ubicacion?: string
+  estado?: BatchStatus
+  voidedAt?: string | null
+  voidReason?: string
   cantidad: number
   unidad: string
   suppliesUsed: SupplyItem[]

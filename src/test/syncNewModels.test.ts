@@ -52,12 +52,14 @@ describe('the models that joined /sync/', () => {
   it('lists every model in push order: what others point at goes first', () => {
     expect([...SYNC_MODELS]).toEqual([
       'facilities',
+      'locations',
       'crops',
       'suppliers',
       'animals',
       'supplies',
       'tools',
       'production_batches',
+      'batch_movements',
       'vaccine_records',
       'purchases',
       'workers',
@@ -68,6 +70,9 @@ describe('the models that joined /sync/', () => {
       'losses',
     ])
     expect(SYNC_MODELS.indexOf('workers')).toBeLessThan(SYNC_MODELS.indexOf('work_logs'))
+    expect(SYNC_MODELS.indexOf('production_batches')).toBeLessThan(
+      SYNC_MODELS.indexOf('batch_movements'),
+    )
     expect(SYNC_MODELS.indexOf('sales')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
     expect(SYNC_MODELS.indexOf('expenses')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
     expect(SYNC_MODELS.indexOf('facilities')).toBeLessThan(SYNC_MODELS.indexOf('animals'))

@@ -36,7 +36,19 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
-    optional: ['Insumos', 'Responsable', 'Notas', 'Sede'],
+    // Rama, Animales, Ciclo and Ubicación depend on the branch of the row, so the
+    // parser checks them per row and the file may leave the column out.
+    optional: [
+      'Rama',
+      'Animales',
+      'Ciclo',
+      'Ubicación',
+      'Área cosechada',
+      'Insumos',
+      'Responsable',
+      'Notas',
+      'Sede',
+    ],
   },
   'Salud Animal': { specs: VAC_SPECS, optional: VAC_OPTIONAL_COLS },
 }
@@ -112,13 +124,15 @@ describe('the required set comes from the parser', () => {
     const specs = prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']])
     for (const s of specs) expect(s.required, s.col).toBe(isRequiredImportColumn(s.col))
     expect(specs.filter((s) => s.required).map((s) => s.col)).toEqual([
-      'Fecha',
+      'Nombre',
+      'Tipo',
       'Producto',
+      'Fecha prod.',
       'Cantidad',
       'Unidad',
+      'Costo extra',
+      'Precio venta',
       'Horas',
-      'Costo',
-      'PrecioVenta',
     ])
   })
 

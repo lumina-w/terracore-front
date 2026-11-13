@@ -903,7 +903,8 @@ function batchSuppliesCost(b: Row, unitCost: Map<string, unknown>): number {
   for (const item of Array.isArray(b.supplies_used) ? (b.supplies_used as Row[]) : []) {
     if (!item || typeof item !== 'object') continue
     const supplyId = item.supply_id ? String(item.supply_id) : null
-    const cost = (supplyId ? unitCost.get(supplyId) : undefined) ?? item.unit_cost
+    // The cost frozen when the line was consumed wins, as on the server.
+    const cost = item.unit_cost ?? (supplyId ? unitCost.get(supplyId) : undefined)
     if (cost == null) continue
     total += num(item.quantity) * num(cost)
   }

@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
 import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { syncAfterImport } from '@/lib/afterImport'
 import {
@@ -24,6 +26,14 @@ export function AnimalesImportModal({
   onCancel: () => void
   onImport: (rows: Animal[]) => Promise<ImportResult>
 }) {
+  // The Madre column names the mother by its ID (code).
+  const herd = useLiveQuery(
+    async () =>
+      (await db.animals.toArray())
+        .filter((a) => !a.deleted_at)
+        .map((a) => ({ id: a.id, code: String((a as { code?: string }).code ?? '') })),
+    [],
+  )
   const specs = useMemo(
     () =>
       animalImportSpecs(
@@ -50,7 +60,7 @@ export function AnimalesImportModal({
       headers={ANIMAL_CSV_COLS}
       specs={specs}
       errorsFilename="animales-errores"
-      parse={(text) => parseAnimalesCsv(text, { existingIds, facilities })}
+      parse={(text) => parseAnimalesCsv(text, { existingIds, facilities, mothers: herd ?? [] })}
       onCancel={onCancel}
       // The Sede column is checked against the local copy of the facilities: pull it
       // first, so a sede renamed or deleted elsewhere is not read stale.

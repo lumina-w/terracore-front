@@ -185,7 +185,24 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
   const topCats = Object.entries(byCategoria)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
-  const inventoryValue = insumos.reduce((sum, r) => sum + r.cantidad * (r.unit_cost ?? 0), 0)
+  const valueOf = (r: Insumo) => r.cantidad * (r.unit_cost ?? 0)
+  const inventoryValue = insumos.reduce((sum, r) => sum + valueOf(r), 0)
+  const topValued = insumos
+    .filter((r) => valueOf(r) > 0)
+    .sort((a, b) => valueOf(b) - valueOf(a))
+    .slice(0, 3)
+  const valueByTipo = Object.entries(
+    insumos.reduce(
+      (acc, r) => {
+        acc[r.categoria] = (acc[r.categoria] ?? 0) + valueOf(r)
+        return acc
+      },
+      {} as Record<string, number>,
+    ),
+  )
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+  const topTipo = valueByTipo[0]
 
   return (
     <div className="flex flex-col gap-2">
@@ -296,7 +313,29 @@ export function SuppliesSummaryCards({ insumos, loading }: SuppliesSummaryCardsP
             value={`$ ${compactCOP.format(inventoryValue)}`}
             open={open}
             className="max-md:hidden"
-          />
+          >
+            {topValued.length === 0 ? (
+              <EmptyNote>Sin insumos con costo unitario</EmptyNote>
+            ) : (
+              <>
+                {topValued.map((r) => (
+                  <Pill
+                    key={r._uuid}
+                    tone="success"
+                    name={r.nombre}
+                    detail={`$ ${compactCOP.format(valueOf(r))}`}
+                  />
+                ))}
+                {topTipo && (
+                  <Pill
+                    tone="info"
+                    name={`Mayor valor: ${topTipo[0]}`}
+                    detail={`$ ${compactCOP.format(topTipo[1])}`}
+                  />
+                )}
+              </>
+            )}
+          </StatCard>
         )}
       </div>
     </div>

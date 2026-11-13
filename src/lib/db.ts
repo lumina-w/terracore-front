@@ -83,12 +83,14 @@ interface LocalVaccineRecord extends SyncBase {
  */
 type SyncModelKey =
   | 'facilities'
+  | 'locations'
   | 'crops'
   | 'suppliers'
   | 'animals'
   | 'supplies'
   | 'tools'
   | 'production_batches'
+  | 'batch_movements'
   | 'vaccine_records'
   | 'purchases'
   | 'workers'
@@ -202,6 +204,25 @@ interface LocalSale extends SyncBase {
   quantity: string | number
   unit_price: string | number
   total: string | number
+  [key: string]: unknown
+}
+
+/** Exit or stock adjustment of a production batch (REST field names). */
+interface LocalBatchMovement extends SyncBase {
+  batch: string
+  kind: 'salida' | 'ajuste'
+  reason: string
+  reason_detail: string
+  quantity: string | number
+  date: string
+  note: string
+  [key: string]: unknown
+}
+
+/** A place inside a facility (Potrero 1, Gallinero 2): the shared catalog. */
+interface LocalLocation extends SyncBase {
+  facility: string
+  name: string
   [key: string]: unknown
 }
 
@@ -373,6 +394,8 @@ class TerraCoreDexie extends Dexie {
   expenses!: Table<LocalExpense>
   work_logs!: Table<LocalWorkLog>
   payments!: Table<LocalPayment>
+  batch_movements!: Table<LocalBatchMovement>
+  locations!: Table<LocalLocation>
   pending_actions!: Table<PendingAction>
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
@@ -436,6 +459,13 @@ class TerraCoreDexie extends Dexie {
       payments: 'id, tenant, updated_at, deleted_at, _dirty, sale, expense, purchase',
     })
     this.version(7).upgrade(requestFullPullOnUpgrade)
+    // Version 8: batch exits and adjustments, and the catalog of places of each
+    // facility. New tables only, filled by one full pull.
+    this.version(8).stores({
+      batch_movements: 'id, tenant, updated_at, deleted_at, _dirty, batch',
+      locations: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+    })
+    this.version(8).upgrade(requestFullPullOnUpgrade)
   }
 }
 
@@ -456,6 +486,8 @@ export type {
   LocalExpense,
   LocalWorkLog,
   LocalPayment,
+  LocalBatchMovement,
+  LocalLocation,
   SyncModelKey,
   PendingAction,
   OutboxEntry,

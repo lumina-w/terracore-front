@@ -12,6 +12,7 @@ import { parseQuantityText } from '@/lib/quantity'
 import {
   INSUMO_CATEGORIAS,
   INSUMO_CSV_COLS,
+  INSUMO_TIPO_PREFIX,
   INSUMO_UNIDADES,
   insumoImportSpecs,
 } from './importSpecs'
@@ -57,26 +58,26 @@ export function parseInsumosCsv(
   const hdr = rows[0]
   const cId = headerIndex(hdr, 'ID')
   const cNom = headerIndex(hdr, 'Nombre')
-  const cCat = headerIndex(hdr, 'Categoria')
+  const cCat = headerIndex(hdr, 'Tipo', 'Categoria')
   const cCant = headerIndex(hdr, 'Cantidad')
   const cUni = headerIndex(hdr, 'Unidad')
-  const cMin = headerIndex(hdr, 'Minimo')
+  const cMin = headerIndex(hdr, 'Mínimo', 'Minimo')
   const cProv = headerIndex(hdr, 'Proveedor')
-  const cFecha = headerIndex(hdr, 'UltimaCompra')
-  const cCosto = headerIndex(hdr, 'CostoUnitario')
+  const cFecha = headerIndex(hdr, 'Última compra', 'UltimaCompra')
+  const cCosto = headerIndex(hdr, 'Costo unit.', 'CostoUnitario')
   const cNota = headerIndex(hdr, 'Notas', 'Nota')
   const cSede = headerIndex(hdr, 'Sede')
+  const cUbi = headerIndex(hdr, 'Ubicación')
 
   const errors: string[] = []
   if (cId < 0) errors.push("Falta columna 'ID'.")
   if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-  if (cCat < 0) errors.push("Falta columna 'Categoria'.")
+  if (cCat < 0) errors.push("Falta columna 'Tipo'.")
   if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
   if (cUni < 0) errors.push("Falta columna 'Unidad'.")
-  if (cMin < 0) errors.push("Falta columna 'Minimo'.")
-  if (cProv < 0) errors.push("Falta columna 'Proveedor'.")
-  if (cFecha < 0) errors.push("Falta columna 'UltimaCompra'.")
-  if (cCosto < 0) errors.push("Falta columna 'CostoUnitario'.")
+  if (cMin < 0) errors.push("Falta columna 'Mínimo'.")
+  if (cUbi < 0) errors.push("Falta columna 'Ubicación'.")
+  if (cCosto < 0) errors.push("Falta columna 'Costo unit.'.")
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
   const categorias = INSUMO_CATEGORIAS as readonly string[]
@@ -100,20 +101,32 @@ export function parseInsumosCsv(
     const rawCosto = cell(r, cCosto)
     const nota = cell(r, cNota)
     const sedeRaw = cell(r, cSede)
+    const ubicacion = cell(r, cUbi)
     const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
     const unidad = INSUMO_UNIDADES.find((u) => u.toLowerCase() === rawUni.toLowerCase())
     const cantidad = parseQuantityText(rawCant)
     const minimo = parseQuantityText(rawMin)
-    const costo = parseMoneyCell(rawCosto, 'CostoUnitario')
+    const costo = parseMoneyCell(rawCosto, 'Costo unit.')
 
     const rowErrors: string[] = []
-    if (id && !matchesIdFormat(id, 'INS'))
-      rowErrors.push(`ID "${id}" inválido: debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
-    if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
+    const expectedPrefix = INSUMO_TIPO_PREFIX[categoria as keyof typeof INSUMO_TIPO_PREFIX]
+    if (!id) rowErrors.push('Columna ID: vacío, requerido')
+    else if (!/^[A-Z]{3}-\d{3}$/.test(id))
+      rowErrors.push(`Columna ID: "${id}" formato inválido: debe ser PREFIJO-NNN (ej: FOR-001)`)
+    else if (expectedPrefix && !matchesIdFormat(id, expectedPrefix))
+      rowErrors.push(
+        `Columna ID: prefijo "${id.split('-')[0]}" no corresponde al tipo "${categoria}": esperado "${expectedPrefix}"`,
+      )
+    else if (seen.has(id))
+      rowErrors.push(
+        `Columna ID: "${id}" duplicado: ya existe en el sistema o se repite en el archivo`,
+      )
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
-    if (!categoria) rowErrors.push('Columna Categoria: vacío, requerido')
+    if (!categoria) rowErrors.push('Columna Tipo: vacío, requerido')
     else if (!categorias.includes(categoria))
-      rowErrors.push(`Categoría "${categoria}" no reconocida: esperado: ${categorias.join(', ')}`)
+      rowErrors.push(
+        `Columna Tipo: "${categoria}" no reconocido: esperado: ${categorias.join(', ')}`,
+      )
     if (!rawCant) rowErrors.push('Columna Cantidad: vacío, requerido')
     else if (cantidad === null)
       rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
@@ -122,15 +135,16 @@ export function parseInsumosCsv(
       rowErrors.push(
         `Columna Unidad: "${rawUni}" no reconocida: esperado: ${INSUMO_UNIDADES.join(', ')}`,
       )
-    if (!rawMin) rowErrors.push('Columna Minimo: vacío, requerido')
+    if (!rawMin) rowErrors.push('Columna Mínimo: vacío, requerido')
     else if (minimo === null)
-      rowErrors.push(`Columna Minimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
-    if (!proveedor) rowErrors.push('Columna Proveedor: vacío, requerido')
-    if (!ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío, requerido')
-    else if (!isRealDate(ultimaCompra))
-      rowErrors.push(`Columna UltimaCompra: "${ultimaCompra}" debe ser YYYY-MM-DD`)
+      rowErrors.push(`Columna Mínimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
+    if (!ubicacion) rowErrors.push('Columna Ubicación: vacío, requerido')
+    if (ultimaCompra && !isRealDate(ultimaCompra))
+      rowErrors.push(`Columna Última compra: "${ultimaCompra}" debe ser YYYY-MM-DD`)
     else if (ultimaCompra > today)
-      rowErrors.push(`UltimaCompra "${ultimaCompra}" es fecha futura: debe ser hoy o anterior`)
+      rowErrors.push(
+        `Columna Última compra: "${ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
+      )
     if ('error' in costo) rowErrors.push(costo.error)
     if (nota.length > NOTE_MAX) rowErrors.push(`Columna Notas: máximo ${NOTE_MAX} caracteres`)
     if (!sedeRaw && hasSeveralSedes)
@@ -139,7 +153,7 @@ export function parseInsumosCsv(
       rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
 
     const ok = rowErrors.length === 0
-    if (ok && id) seen.add(id)
+    if (ok) seen.add(id)
     const sedeName = facilities.find((f) => f.id === facilityId)?.name ?? sedeRaw
     out.push({
       line: i + 2,
@@ -149,14 +163,15 @@ export function parseInsumosCsv(
         id,
         nombre,
         categoria,
+        proveedor,
         rawCant,
         unidad ?? rawUni,
         rawMin,
-        proveedor,
+        ubicacion,
+        sedeName,
         ultimaCompra,
         rawCosto,
         nota,
-        sedeName,
       ],
       data: ok
         ? {
@@ -168,6 +183,7 @@ export function parseInsumosCsv(
             minimo: minimo ?? 0,
             unidad: unidad ?? rawUni,
             proveedor,
+            ubicacion,
             ultimaCompra,
             unit_cost: 'value' in costo ? costo.value : null,
             nota: nota || null,
@@ -190,17 +206,18 @@ export function insumoCsvTemplate(facilityNames: string[]) {
     headers: INSUMO_CSV_COLS,
     rows: [
       [
-        'INS-001',
+        'FOR-001',
         'Concentrado lechero 18%',
         'Forraje',
+        'Solla',
         '1500',
         'kg',
         '500',
-        'Solla',
+        'Bodega 1',
+        facilityNames[0] ?? '',
         '2025-01-15',
         '15000',
         'Proveedor de confianza',
-        facilityNames[0] ?? '',
       ],
     ],
   }
@@ -224,11 +241,10 @@ export function InsumosImportModal({
       title="Importar insumos desde CSV o Excel"
       subtitle={
         <>
-          <span className="block">Columnas requeridas: todas excepto ID, Notas y Sede.</span>
+          <span className="block">Columnas requeridas: todas excepto Sede y Notas.</span>
           <span className="block">
-            Opcional: ID (vacío lo genera el sistema), Notas y Sede (nombre exacto de una sede
-            registrada; si dejas este campo vacío se usará la sede activa, pero si tienes más de una
-            sede debes llenarlo).
+            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
+            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.
           </span>
         </>
       }

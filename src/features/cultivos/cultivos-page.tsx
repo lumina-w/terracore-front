@@ -39,11 +39,11 @@ import {
 } from '@/components/shared/useTableControls'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { CropTypeIcon } from '@/components/ui/crop-type-icon'
-import { ComboInput } from '@/components/molecules/combo-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip } from '@/components/ui/chip'
+import { LocationField } from '@/components/shared/LocationField'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -156,7 +156,7 @@ function CropForm({
   sub,
   initial,
   existingCrops = [],
-  locations = [],
+  locations: _locations = [],
   facilities = [],
   onCancel,
   onSave,
@@ -338,15 +338,13 @@ function CropForm({
           onValueChange={(v) => set('maintenance_cost', v)}
         />
       </FormField>
-      <FormField id="crop-location" label="Ubicación" required>
-        <ComboInput
-          id="crop-location"
-          value={d.location}
-          options={locations}
-          onChange={(v) => set('location', v.slice(0, 100))}
-          placeholder="Seleccionar o escribir ubicación…"
-        />
-      </FormField>
+      <LocationField
+        id="crop-location"
+        facility={d.facility || null}
+        value={d.location}
+        onChange={(v) => set('location', v.slice(0, 100))}
+        required
+      />
       {facilityState.shown && (
         <FacilityField
           id="crop-sede"

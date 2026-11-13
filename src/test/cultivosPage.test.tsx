@@ -34,6 +34,17 @@ vi.mock('@/services/exportRequest', () => ({
   consumeExportApproval: vi.fn(),
 }))
 vi.mock('@/hooks/useCultivos', () => ({ useCultivos: vi.fn() }))
+// The places of each facility, read from Dexie in the app.
+vi.mock('@/hooks/useLocations', () => ({
+  useLocations: () => ({
+    locations: [{ id: 'l-1', facility: 'f-1', name: 'Lote 1' }],
+    all: [{ id: 'l-1', facility: 'f-1', name: 'Lote 1' }],
+    loading: false,
+    ensure: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
+  }),
+}))
 vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 const taken = vi.hoisted(() => ({ codes: ['FRU-001', 'BEB-001'] as string[] }))
 vi.mock('@/hooks/useTakenCodes', () => ({ useTakenCodes: () => taken.codes }))
@@ -472,7 +483,13 @@ describe('Cultivos new crop form', () => {
     // The examples of the category show under the field.
     expect(screen.getByText('Ej.: café, cacao y té')).toBeInTheDocument()
     await user.type(screen.getByLabelText(/^Nombre/, { selector: 'input' }), 'Cacao')
-    await user.type(screen.getByLabelText(/^Ubicación/, { selector: 'input' }), 'Lote 1')
+    // The place comes from the catalog of the facility.
+    await user.click(document.getElementById('crop-location')!)
+    await user.click(
+      within(document.querySelector('[data-cs-drop]') as HTMLElement).getByRole('button', {
+        name: 'Lote 1',
+      }),
+    )
 
     const sede = screen.getByLabelText(/^Sede/, { selector: 'input' })
     expect(sede).toHaveValue('Finca Norte')

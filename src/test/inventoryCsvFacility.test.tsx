@@ -134,11 +134,11 @@ beforeEach(() => {
 
 describe('Insumos: CSV import resolves the "Sede" column', () => {
   const CSV = [
-    'ID,Nombre,Categoria,Cantidad,Unidad,Minimo,Proveedor,UltimaCompra,CostoUnitario,Notas,Sede',
-    'INS-010,Sal mineralizada,Suplementos,100,kg,20,Solla,2025-01-01,5000,,bodega PRINCIPAL',
-    'INS-011,Melaza,Suplementos,50,kg,10,Solla,2025-01-01,3000,,Sede Fantasma',
-    'INS-012,Vacuna X,Vacuna,10,kg,2,Solla,2025-01-01,10000,,',
-    'INS-013,Urea,Fertilizante,10,kg,2,Solla,2025-01-01,0,,Corral 2',
+    'ID,Nombre,Categoria,Cantidad,Unidad,Minimo,Proveedor,Ubicación,UltimaCompra,CostoUnitario,Notas,Sede',
+    'SUP-010,Sal mineralizada,Suplementos,100,kg,20,Solla,Bodega 1,2025-01-01,5000,,bodega PRINCIPAL',
+    'SUP-011,Melaza,Suplementos,50,kg,10,Solla,Bodega 1,2025-01-01,3000,,Sede Fantasma',
+    'VAC-012,Vacuna X,Vacuna,10,kg,2,Solla,Bodega 1,2025-01-01,10000,,',
+    'FER-013,Urea,Fertilizante,10,kg,2,Solla,Bodega 1,2025-01-01,0,,Corral 2',
   ].join('\n')
 
   it('matches a facility name case-insensitively and refuses an unknown or, with several facilities, a blank one', async () => {
@@ -155,9 +155,9 @@ describe('Insumos: CSV import resolves the "Sede" column', () => {
 
     const rows = vi.mocked(importInsumos).mock.calls[0][0]
     const byId = new Map(rows.map((r) => [r.id, r]))
-    expect([...byId.keys()]).toEqual(['INS-010', 'INS-013'])
-    expect(byId.get('INS-010')?.facility).toBe('fac-1')
-    expect(byId.get('INS-013')?.facility).toBe('fac-2')
+    expect([...byId.keys()]).toEqual(['SUP-010', 'FER-013'])
+    expect(byId.get('SUP-010')?.facility).toBe('fac-1')
+    expect(byId.get('FER-013')?.facility).toBe('fac-2')
   })
 })
 
