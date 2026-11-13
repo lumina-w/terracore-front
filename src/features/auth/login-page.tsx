@@ -2,7 +2,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Beef,
   Check,
   CheckCircle2,
   Cloud,
@@ -13,19 +12,18 @@ import {
   LogIn,
   Mail,
   MailCheck,
-  Package,
   RotateCw,
   ShieldCheck,
   Sprout,
   UserCheck,
   UserPlus,
-  WifiOff,
 } from 'lucide-react'
 import { useGoogleLogin } from '@react-oauth/google'
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
+import { LoginMosaic } from '@/features/auth/login-mosaic'
 import { Notice } from '@/components/molecules/notice'
 import { Segment, Segmented } from '@/components/molecules/segmented'
 import { Button } from '@/components/ui/button'
@@ -696,15 +694,13 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] lg:grid lg:grid-cols-[1.1fr_1fr] lg:bg-none">
-      {/* ── Brand panel: full on desktop, compact header on mobile ── */}
-      <section className="relative flex flex-col justify-between gap-12 overflow-hidden px-6 pt-8 pb-7 text-white lg:bg-[radial-gradient(120%_90%_at_15%_110%,var(--color-primary)_0%,var(--color-sidebar)_62%)] lg:px-14 lg:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-36 -top-36 hidden size-[460px] rounded-full bg-[radial-gradient(closest-side,rgba(217,119,6,0.22),rgba(217,119,6,0))] lg:block"
-        />
+      <LoginMosaic />
+
+      {/* ── Brand header: mobile only, the mosaic replaces it on desktop ── */}
+      <section className="relative flex flex-col justify-between gap-12 overflow-hidden px-6 pt-8 pb-7 text-white lg:hidden">
         <header className="relative flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-[11px] bg-white lg:size-11 lg:rounded-xl">
-            <img src="/logo.png" alt="TerraCore" className="size-[30px] lg:size-[34px]" />
+          <div className="flex size-10 items-center justify-center rounded-[11px] bg-white">
+            <img src="/logo.png" alt="TerraCore" className="size-[30px]" />
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-lg font-bold tracking-[-0.01em]">TerraCore</span>
@@ -714,46 +710,9 @@ export function LoginPage() {
           </div>
         </header>
 
-        <div className="relative flex max-w-[520px] flex-col gap-6 max-lg:-mt-8">
-          <span className="hidden items-center gap-2 self-start rounded-full border border-white/12 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/85 lg:inline-flex">
-            <Sprout size={14} />
-            Plataforma de gestión agropecuaria
-          </span>
-          <h1 className="text-balance text-[32px] font-bold leading-[1.08] tracking-[-0.03em] lg:text-[52px] lg:leading-[1.04]">
-            Gestión inteligente para tu finca.
-          </h1>
-          <p className="hidden text-lg leading-[1.55] text-white/72 lg:block">
-            Controla inventario, producción y salud animal en una sola plataforma diseñada para el
-            campo moderno.
-          </p>
-          <ul className="mt-2 hidden flex-col gap-3 lg:flex">
-            {[
-              { icon: Beef, text: 'Animales, salud y vacunación' },
-              { icon: Package, text: 'Insumos, herramientas y producción' },
-              { icon: WifiOff, text: 'Funciona sin conexión y sincroniza después' },
-            ].map(({ icon: FeatureIcon, text }) => (
-              <li key={text} className="flex items-center gap-3 text-md text-white/88">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-accent/16 text-accent-400">
-                  <FeatureIcon size={16} />
-                </span>
-                {text}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <dl className="relative hidden grid-cols-3 gap-6 border-t border-white/10 pt-6 lg:grid">
-          {[
-            { value: '100 %', label: 'tu información, privada' },
-            { value: 'Sin conexión', label: 'trabaja desde el potrero' },
-            { value: '24/7', label: 'siempre accesible' },
-          ].map(({ value, label }) => (
-            <div key={label} className="flex flex-col gap-1">
-              <dt className="text-[22px] font-bold tabular-nums">{value}</dt>
-              <dd className="text-xs text-white/62">{label}</dd>
-            </div>
-          ))}
-        </dl>
+        <h1 className="relative -mt-8 max-w-[520px] text-balance text-[32px] font-bold leading-[1.08] tracking-[-0.03em]">
+          Gestión inteligente para tu finca.
+        </h1>
       </section>
 
       {/* ── Form panel: light sheet on mobile, half screen on desktop ── */}
