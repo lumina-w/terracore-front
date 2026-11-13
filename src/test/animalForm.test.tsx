@@ -143,3 +143,53 @@ describe('New animal form', () => {
     )
   })
 })
+
+describe('Edit animal form', () => {
+  const lola = {
+    _uuid: 'u-1',
+    id: 'BOV-001',
+    nombre: 'Lola',
+    tipo: 'Bovino' as const,
+    raza: 'Holstein',
+    nacimiento: '2024-03-21',
+    peso: 445,
+    salud: 'Saludable' as const,
+    ubicacion: 'Potrero 1',
+    facility: 'f-1',
+    purchase_price: 2500000,
+    acquired_at: '2024-04-01',
+  }
+
+  function withAnimals(animals: object[]) {
+    vi.mocked(useAnimales).mockReturnValue({
+      ...vi.mocked(useAnimales)(),
+      animals,
+      total: animals.length,
+    } as ReturnType<typeof useAnimales>)
+  }
+
+  async function openEdit(name: string) {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/animales']}>
+        <AnimalesPage />
+      </MemoryRouter>,
+    )
+    await user.click(screen.getAllByRole('button', { name: `Editar ${name}` })[0])
+    const heading = await screen.findByRole('heading', { name: `Editar ${name}` })
+    return { user, form: within(heading.closest('.bg-card') as HTMLElement) }
+  }
+
+  it('offers Dar de baja, which opens the exit form instead of deleting', async () => {
+    withAnimals([lola])
+    const { user, form } = await openEdit('Lola')
+    await user.click(form.getByRole('button', { name: 'Dar de baja' }))
+    expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
+  })
+
+  it('offers Revertir baja for an animal that already left', async () => {
+    withAnimals([{ ...lola, exit_reason: 'venta', sale_value: 1, exited_at: '2026-01-02' }])
+    const { form } = await openEdit('Lola')
+    expect(form.getByRole('button', { name: 'Revertir baja' })).toBeInTheDocument()
+  })
+})

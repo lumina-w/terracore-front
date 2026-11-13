@@ -72,6 +72,13 @@ export function applyAnimalFilters(
     )
   }
 
+  // The Sede column filter (facility ids). Not `facility`: that one is the
+  // single sede picked in the header.
+  const sedes = params.getAll('facility_in')
+  if (sedes.length > 0) {
+    filtered = filtered.filter((a) => sedes.includes(String(a.facility ?? '')))
+  }
+
   const breeds = params.getAll('breed')
   if (breeds.length > 0) {
     filtered = filtered.filter((a) =>

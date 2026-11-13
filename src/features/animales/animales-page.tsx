@@ -197,6 +197,7 @@ function buildQueryString(
   sortDir: 'asc' | 'desc',
   newMonthFilter: boolean,
   showExited = false,
+  facilityIdByName: Map<string, string> = new Map(),
 ): string {
   const p = new URLSearchParams()
   p.set('page_size', '500')
@@ -220,6 +221,10 @@ function buildQueryString(
     const val = colFilters[col]
     if (Array.isArray(val) && val.length > 0) val.forEach((v) => p.append(apiParam, valMap[v] ?? v))
   }
+
+  const sedes = colFilters.sede
+  if (Array.isArray(sedes))
+    for (const name of sedes) p.append('facility_in', facilityIdByName.get(name) ?? name)
 
   const peso = colFilters.peso as RangeFilter | undefined
   if (peso?.min) p.set('weight_min', peso.min)
@@ -926,11 +931,21 @@ function FilterPopover({
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Desde</span>
-            <DatePickerInput value={v.min} onChange={(val) => setPending({ ...v, min: val })} />
+            {/* The only date range is Nacimiento: no birth is in the future. */}
+            <DatePickerInput
+              value={v.min}
+              max={v.max || TODAY}
+              onChange={(val) => setPending({ ...v, min: val })}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground px-0.5">Hasta</span>
-            <DatePickerInput value={v.max} onChange={(val) => setPending({ ...v, max: val })} />
+            <DatePickerInput
+              value={v.max}
+              min={v.min || undefined}
+              max={TODAY}
+              onChange={(val) => setPending({ ...v, max: val })}
+            />
           </div>
         </div>
       </>
@@ -1113,6 +1128,8 @@ interface AnimalFormProps {
   ubicaciones?: string[]
   razas?: string[]
   facilities?: (Pick<Facility, 'id' | 'name'> & Partial<Pick<Facility, 'is_active'>>)[]
+  /** Edit only: opens "Dar de baja" (or "Revertir baja" when it already left). */
+  onExitToggle?: () => void
 }
 
 function AnimalForm({
@@ -1125,6 +1142,7 @@ function AnimalForm({
   ubicaciones = [],
   razas: _razas = [],
   facilities = [],
+  onExitToggle,
 }: AnimalFormProps) {
   // A tenant with exactly one active facility (Semilla): a new animal is born
   // there and the field cannot be changed. A record that already had none keeps
@@ -1224,6 +1242,17 @@ function AnimalForm({
       }
       footer={
         <>
+          {initial && onExitToggle && (
+            // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
+            <Button
+              variant="secondary"
+              iconLeft={<Icon name={isExited(initial) ? 'undo-2' : 'log-out'} size={16} />}
+              className="md:mr-auto"
+              onClick={onExitToggle}
+            >
+              {isExited(initial) ? 'Revertir baja' : 'Dar de baja'}
+            </Button>
+          )}
           <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
             Cancelar
           </Button>
@@ -2450,6 +2479,11 @@ function AnimalesContent() {
     () => new Map(facilities.map((f) => [f.id, f.name])),
     [facilities],
   )
+  const facilityIdByName = useMemo(
+    () => new Map(facilities.map((f) => [f.name, f.id])),
+    [facilities],
+  )
+  const sedeOptions = useMemo(() => facilities.map((f) => f.name).sort(), [facilities])
   const [toast, setToast] = useState<{
     text: string
     kind: 'ok' | 'error'
@@ -2479,10 +2513,18 @@ function AnimalesContent() {
   }, [query, colFilters, newMonthFilter, showExited])
 
   useEffect(() => {
-    const qs = buildQueryString(query, colFilters, sortKey, sortDir, newMonthFilter, showExited)
+    const qs = buildQueryString(
+      query,
+      colFilters,
+      sortKey,
+      sortDir,
+      newMonthFilter,
+      showExited,
+      facilityIdByName,
+    )
     const t = setTimeout(() => load(qs), 300)
     return () => clearTimeout(t)
-  }, [query, colFilters, sortKey, sortDir, newMonthFilter, showExited, load])
+  }, [query, colFilters, sortKey, sortDir, newMonthFilter, showExited, load, facilityIdByName])
 
   // Metadata fetch: all animals for summary cards + dropdown options
   useEffect(() => {
@@ -2541,6 +2583,7 @@ function AnimalesContent() {
       if (col === 'tipo') parts.push(`Tipo: ${(val as string[]).join(', ')}`)
       else if (col === 'salud') parts.push(`Salud: ${(val as string[]).join(', ')}`)
       else if (col === 'ubicacion') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
+      else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
       else if (col === 'raza') parts.push(`Raza: ${(val as string[]).join(', ')}`)
       else if (col === 'id') parts.push(`ID: "${val}"`)
       else if (col === 'nombre') parts.push(`Nombre: "${val}"`)
@@ -2567,7 +2610,15 @@ function AnimalesContent() {
     setOpenFilter: setOpenFilt,
   }
 
-  const displayData = data.slice((page - 1) * pageSize, page * pageSize)
+  // Sede sorts by the facility name, which only the page knows: the query sorts
+  // the rest.
+  const sortedData = useMemo(() => {
+    if (sortKey !== 'sede') return data
+    const name = (r: Animal) => (r.facility ? (facilityNameById.get(r.facility) ?? '') : '')
+    const dir = sortDir === 'asc' ? 1 : -1
+    return [...data].sort((a, b) => name(a).localeCompare(name(b), 'es') * dir)
+  }, [data, sortKey, sortDir, facilityNameById])
+  const displayData = sortedData.slice((page - 1) * pageSize, page * pageSize)
 
   const allPageUuids = displayData.map((r) => r._uuid)
   const allSelectedOnPage =
@@ -3051,7 +3102,14 @@ function AnimalesContent() {
                     filterOpts={ubicaciones}
                     filterValue={colFilters['ubicacion'] ?? null}
                   />
-                  <th className={cn(TH_STATIC, colMinWidth('Sede'))}>Sede</th>
+                  <ThSortable
+                    col="sede"
+                    label="Sede"
+                    {...thProps}
+                    filterKind="multi"
+                    filterOpts={sedeOptions}
+                    filterValue={colFilters['sede'] ?? null}
+                  />
                   <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
                   {hasActions && (
                     <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
@@ -3265,6 +3323,15 @@ function AnimalesContent() {
                 ubicaciones={ubicaciones}
                 razas={razas}
                 facilities={facilities}
+                onExitToggle={
+                  modal.kind === 'edit' && canWrite
+                    ? () =>
+                        setModal({
+                          kind: isExited(modal.row) ? 'revert' : 'exit',
+                          row: modal.row,
+                        })
+                    : undefined
+                }
                 onCancel={() => setModal(null)}
                 onSave={async (row) => {
                   if (modal.kind === 'new') {

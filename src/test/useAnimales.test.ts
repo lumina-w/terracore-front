@@ -251,3 +251,16 @@ describe('patchAnimalNote', () => {
     expect(animals.put).not.toHaveBeenCalled()
   })
 })
+
+describe('the Sede column filter', () => {
+  it('keeps only the animals of the chosen sedes', async () => {
+    const { applyAnimalFilters } = await import('@/hooks/useAnimales')
+    const rows = [
+      { id: 'a', facility: 'f-1' },
+      { id: 'b', facility: 'f-2' },
+      { id: 'c', facility: null },
+    ] as unknown as Parameters<typeof applyAnimalFilters>[0]
+    const out = applyAnimalFilters(rows, new URLSearchParams('facility_in=f-2'))
+    expect(out.map((r) => r.id)).toEqual(['b'])
+  })
+})
