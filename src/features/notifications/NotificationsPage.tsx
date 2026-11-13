@@ -41,6 +41,7 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { useActivityRefresh } from '@/hooks/useActivityRefresh'
+import { useUsuarios } from '@/hooks/useUsuarios'
 import { todayInBogota } from '@/lib/dates'
 import { NotificationPreferencesModal } from '@/features/notifications/NotificationPreferencesModal'
 import {
@@ -282,9 +283,19 @@ export function NotificationsPage() {
     }
   }
 
+  // Every member of the team, not only who already appears in the feed: an
+  // admin working alone would otherwise find nobody else to filter by.
+  const { usuarios } = useUsuarios()
   const actors = useMemo(
-    () => [...new Set(notifications.map((n) => n.actor).filter(Boolean))] as string[],
-    [notifications],
+    () =>
+      [
+        ...new Set(
+          [...usuarios.map((u) => u.nombre), ...notifications.map((n) => n.actor)].filter(
+            (name): name is string => !!name && !!name.trim(),
+          ),
+        ),
+      ].sort((a, b) => a.localeCompare(b, 'es')),
+    [usuarios, notifications],
   )
 
   const priorityCounts = useMemo(() => {
@@ -367,7 +378,7 @@ export function NotificationsPage() {
             <>
               <ClearFiltersButton disabled={!hasActiveFilters} onClick={clearFilters} />
               <Button
-                variant="outline"
+                variant="primary"
                 iconLeft={<Settings size={16} />}
                 onClick={() => setShowPrefs(true)}
               >

@@ -79,12 +79,19 @@ const MODULE_ROUTE: Record<string, string> = {
   payment_method_updated: '/suscripcion',
   payment_approved: '/suscripcion',
   payment_declined: '/suscripcion',
-  csv_import_request: '/actividad',
-  csv_import_approved: '/actividad',
-  csv_import_rejected: '/actividad',
-  export_request_pending: '/actividad',
-  export_request_approved: '/actividad',
-  export_request_rejected: '/actividad',
+}
+
+/**
+ * Imports and exports speak of a module's records, not of a record of their own:
+ * the button goes to that module (`metadata.module`), never back to Notificaciones.
+ */
+const ACTIVITY_MODULE_ROUTE: Record<string, string> = {
+  animales: '/animales',
+  cultivos: '/cultivos',
+  insumos: '/insumos',
+  herramientas: '/herramientas',
+  produccion: '/produccion',
+  salud: '/salud-animal',
 }
 
 // ── field schemas (ordered, no nombre/name/id) ────────────────────────────────
@@ -568,7 +575,9 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
   const isUpdate = notif.type.endsWith('_updated')
   const visibleKeys = Object.keys(meta).filter((k) => !ALWAYS_EXCLUDE.has(k))
   const hasDetail = visibleKeys.length > 0 || items.length > 0
-  const route = MODULE_ROUTE[notif.type]
+  const activityModule = typeof meta.module === 'string' ? meta.module : undefined
+  const activityRoute = activityModule ? ACTIVITY_MODULE_ROUTE[activityModule] : undefined
+  const route = activityRoute ?? MODULE_ROUTE[notif.type]
 
   const MODULE_LABEL = ACTIVITY_MODULE_LABEL
   function getTitle(): string {
@@ -590,6 +599,8 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
   const priority = getNotificationPriority(notif.type)
   const moduleKey = getNotificationModule(notif.type)
   const moduleLabel = moduleKey ? MODULE_DISPLAY[moduleKey] : undefined
+  const routeLabel =
+    activityRoute && activityModule ? ACTIVITY_MODULE_LABEL[activityModule] : moduleLabel
   const showApproval = isAdmin && isPendingExport && !actionDone
 
   const spinner = <Loader2 size={16} className="animate-spin" />
@@ -803,7 +814,7 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                     navigate(route)
                   }}
                 >
-                  {moduleLabel ? `Ir a ${moduleLabel}` : 'Ver en módulo'}
+                  {routeLabel ? `Ir a ${routeLabel}` : 'Ver en módulo'}
                 </Button>
               )
             )}
