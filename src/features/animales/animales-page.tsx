@@ -2200,22 +2200,34 @@ const EXIT_REASONS: ExitReason[] = ['venta', 'muerte', 'otro']
  * The result of an exit, whatever the reason: the sale value (0 unless it is a
  * sale) minus what was put into the animal (purchase price plus health costs).
  */
-function ExitResult({ animal, saleValue }: { animal: Animal; saleValue: number }) {
+function ExitResult({
+  animal,
+  saleValue,
+  className,
+}: {
+  animal: Animal
+  saleValue: number
+  className?: string
+}) {
   const { purchase, health, total } = useLostInvestment(animal._uuid, animal.purchase_price)
   const result = saleValue - total
   const gain = result > 0
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 rounded-xl px-3.5 py-3 text-sm',
+        // One row, two columns: the result on the left, how it adds up on the right.
+        'grid grid-cols-2 items-center gap-3 rounded-xl px-3.5 py-3 text-sm',
         gain ? 'bg-success-100 text-success-foreground' : 'bg-destructive-100 text-destructive-900',
+        className,
       )}
     >
-      <span className="text-xs">
-        {gain ? 'Ganancia' : result === 0 ? 'Sin ganancia ni pérdida' : 'Pérdida'}
+      <span className="flex flex-col gap-0.5">
+        <span className="text-xs">
+          {gain ? 'Ganancia' : result === 0 ? 'Sin ganancia ni pérdida' : 'Pérdida'}
+        </span>
+        <span className="text-lg font-bold tabular-nums">{fmtCOP(Math.abs(result))}</span>
       </span>
-      <span className="text-lg font-bold tabular-nums">{fmtCOP(Math.abs(result))}</span>
-      <span className="text-xs">
+      <span className="text-xs leading-snug">
         Venta {fmtCOP(saleValue)} menos inversión {fmtCOP(total)} (compra {fmtCOP(purchase)} ·
         sanidad {fmtCOP(health)}).
       </span>
@@ -2337,27 +2349,36 @@ function ExitAnimalModal({
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
         </div>
-        {reason === 'otro' && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="exit-note" required className="mb-0">
-              Detalle del motivo
-            </Label>
-            <textarea
-              id="exit-note"
-              className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
-              rows={2}
-              maxLength={500}
-              placeholder="Ej. Se donó a la vereda, se perdió en el monte…"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <span className="text-xs text-muted-foreground">
-              Sin venta: el valor registrado es 0. {note.length}/500
-            </span>
-          </div>
-        )}
-        <ExitResult animal={animal} saleValue={reason === 'venta' ? Number(saleValue) || 0 : 0} />
+        <div className="flex flex-col gap-1.5">
+          <Label
+            htmlFor="exit-note"
+            required={reason === 'otro'}
+            optional={reason !== 'otro'}
+            className="mb-0"
+          >
+            Notas
+          </Label>
+          <textarea
+            id="exit-note"
+            className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
+            rows={2}
+            maxLength={500}
+            placeholder={
+              reason === 'otro'
+                ? 'Obligatorio: por qué salió (se donó, se perdió en el monte…)'
+                : 'Opcional: detalles de la baja'
+            }
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <span className="text-xs text-muted-foreground text-right">{note.length}/500</span>
+        </div>
       </FormGrid>
+      <ExitResult
+        animal={animal}
+        saleValue={reason === 'venta' ? Number(saleValue) || 0 : 0}
+        className="mt-4"
+      />
     </ModalShell>
   )
 }

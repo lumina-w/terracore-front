@@ -83,10 +83,11 @@ describe('exit payloads', () => {
     })
   })
 
-  it('only "otro" keeps the note', () => {
+  it('any reason keeps its note', () => {
     expect(
-      exitPayload({ reason: 'muerte', saleValue: 0, exitedAt: '2026-09-05', note: 'x' }).exit_note,
-    ).toBe('')
+      exitPayload({ reason: 'muerte', saleValue: 0, exitedAt: '2026-09-05', note: ' Rayo ' })
+        .exit_note,
+    ).toBe('Rayo')
   })
 
   it('revert clears the exit fields and the note', () => {

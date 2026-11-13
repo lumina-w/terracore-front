@@ -194,12 +194,15 @@ describe('Edit animal form', () => {
     expect(await screen.findByText('Dar de baja a Lola')).toBeInTheDocument()
   })
 
-  it('asks for the detail when the reason is Otro, and only then', async () => {
+  it('offers notes for any reason and requires them only for Otro', async () => {
     withAnimals([lola])
     const { user, form } = await openEdit('Lola')
     await user.click(form.getByRole('button', { name: 'Dar de baja' }))
     await screen.findByText('Dar de baja a Lola')
-    expect(document.getElementById('exit-note')).toBeNull()
+    expect(document.getElementById('exit-note')).toBeInTheDocument()
+    expect(
+      screen.getByText('(opcional)', { selector: 'label[for="exit-note"] span' }),
+    ).toBeInTheDocument()
     await user.click(document.getElementById('exit-reason') as HTMLElement)
     await user.click(screen.getByRole('button', { name: 'Otro' }))
     const note = document.getElementById('exit-note') as HTMLElement
@@ -212,6 +215,8 @@ describe('Edit animal form', () => {
     expect(submit).toBeEnabled()
     // Any reason shows the result: no sale, so the 2.500.000 purchase is lost.
     expect(screen.getByText('Pérdida')).toBeInTheDocument()
+    // One row with two columns: result and its breakdown.
+    expect(screen.getByText('Pérdida').closest('.grid')).toHaveClass('grid-cols-2')
     expect(screen.getAllByText(/\$2\.500\.000/).length).toBeGreaterThan(0)
   })
 

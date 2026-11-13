@@ -103,7 +103,7 @@ export interface ExitInput {
   /** Only a sale can have a value; anything else is sent as 0. */
   saleValue: number
   exitedAt: string
-  /** Required with the reason "otro", ignored otherwise. */
+  /** Notes on the exit, any reason; required with "otro". */
   note?: string
 }
 
@@ -124,7 +124,7 @@ export function exitPayload(e: ExitInput, currentHealth?: string): Record<string
     exit_reason: e.reason,
     sale_value: e.reason === 'venta' ? e.saleValue : 0,
     exited_at: e.exitedAt,
-    exit_note: e.reason === 'otro' ? (e.note ?? '').trim() : '',
+    exit_note: (e.note ?? '').trim(),
     ...(e.reason === 'muerte' ? { health_status: 'fallecido' } : {}),
   }
 }

@@ -221,7 +221,7 @@ export function AnimalDetailModal({
                 {fmtCOP(Math.abs((animal.sale_value ?? 0) - loss.total))} (venta{' '}
                 {fmtCOP(animal.sale_value ?? 0)} menos inversión {fmtCOP(loss.total)})
               </span>
-              {animal.exit_reason === 'otro' && animal.exit_note && (
+              {animal.exit_note && (
                 <span className="whitespace-pre-wrap text-foreground">{animal.exit_note}</span>
               )}
             </div>
