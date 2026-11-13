@@ -123,7 +123,7 @@ function FacilityForm({
             onChange={(e) => set('name', (e.target as HTMLInputElement).value)}
           />
         </InputGroup>
-        <div className="flex flex-col gap-1.5" data-wide>
+        <div className="flex flex-col gap-1.5">
           <span id="facility-type-label" className="text-sm font-medium text-foreground">
             Tipo
           </span>

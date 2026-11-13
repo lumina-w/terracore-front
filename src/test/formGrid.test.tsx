@@ -8,18 +8,20 @@ const cells = (container: HTMLElement) =>
   )
 
 describe('FormGrid', () => {
-  it('always lays out two columns', () => {
+  it('always lays out two columns, every field one column when the count is even', () => {
     const { container } = render(
       <FormGrid>
         <input />
+        <div className="md:col-span-2">chips</div>
         <input />
+        <textarea />
       </FormGrid>,
     )
     expect(container.firstElementChild).toHaveClass('grid-cols-2')
-    expect(cells(container)).toEqual(['half', 'half'])
+    expect(cells(container)).toEqual(['half', 'half', 'half', 'half'])
   })
 
-  it('makes the last field of an odd count take the whole row', () => {
+  it('makes only the last field of an odd count take the whole row', () => {
     const { container } = render(
       <FormGrid>
         <input />
@@ -30,21 +32,18 @@ describe('FormGrid', () => {
     expect(cells(container)).toEqual(['half', 'half', 'wide'])
   })
 
-  it('counts each run between full-width fields on its own, and skips what is not rendered', () => {
+  it('counts only what is rendered, fragments flattened', () => {
     const hidden = Math.random() > 2
     const { container } = render(
       <FormGrid>
-        <input />
-        <div className="md:col-span-2">chips</div>
         <input />
         {hidden && <input />}
         <>
           <input />
           <input />
         </>
-        <textarea data-wide />
       </FormGrid>,
     )
-    expect(cells(container)).toEqual(['wide', 'wide', 'half', 'half', 'wide', 'wide'])
+    expect(cells(container)).toEqual(['half', 'half', 'wide'])
   })
 })

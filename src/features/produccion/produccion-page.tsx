@@ -1912,7 +1912,7 @@ function LoteForm({
         )}
         {/* Cultivo (only the cultivos family can point at one) */}
         {allowsCrop && (
-          <div className="md:col-span-2 flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className={lblCls}>Cultivo {opt}</span>
             <CustomSelect
               value={draft.crop}
@@ -1929,7 +1929,7 @@ function LoteForm({
           </div>
         )}
         {/* Insumos consumidos (full width) */}
-        <div className="md:col-span-2 flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <span className={lblCls}>Insumos consumidos{req}</span>
           <div className="flex flex-col gap-2">
             {draft.supplies.map((s, i) => {
@@ -2087,7 +2087,7 @@ function LoteForm({
                 </span>
               )}
         </div>
-        <div className="md:col-span-2 flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="lote-notas" optional className="mb-0">
             Notas
           </Label>

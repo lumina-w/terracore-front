@@ -502,6 +502,10 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   record with legacy empties is still savable. 0 is a value (cost 0), only empty/null is blank. Label with the
   form's required mark, gate the save (`requiredFilled` / `valid`) or report with `requiredMessage()`.
   Auth, profile and company modals are outside this rule.
+- **Every modal form lays its fields in two columns, on every width** (`components/molecules/form-grid.tsx`,
+  `FormGrid`). Only parity decides a field's width: with an odd number of rendered fields the last one takes
+  both columns, otherwise every field (Notas and chip groups included) takes one. Do not span a field by
+  hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count.
 - **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
   (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is

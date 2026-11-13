@@ -833,7 +833,7 @@ function HerramientaForm({
             onValueChange={(nv) => set('maintenance_cost', nv)}
           />
         </InputGroup>
-        <div className="flex flex-col gap-1.5 md:col-span-2">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="tool-notas" optional size="md" className="mb-0">
             Notas
           </Label>
