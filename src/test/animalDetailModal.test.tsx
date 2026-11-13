@@ -46,6 +46,9 @@ describe('animal detail', () => {
     expect(screen.getByText(/Vendido por \$3\.200\.000/)).toBeInTheDocument()
     // Sale 3.200.000 minus the 2.500.000 purchase (no health records here).
     expect(screen.getByText(/Ganancia: \$700\.000/)).toBeInTheDocument()
+    expect(screen.getByText('Venta: + $3.200.000')).toBeInTheDocument()
+    expect(screen.getByText('Compra: − $2.500.000')).toBeInTheDocument()
+    expect(screen.getByText('Sanidad: − $0')).toBeInTheDocument()
   })
 
   it('shows the detail written for the reason Otro', () => {

@@ -217,7 +217,8 @@ describe('Edit animal form', () => {
     expect(screen.getByText('Pérdida')).toBeInTheDocument()
     // One row with two columns: result and its breakdown.
     expect(screen.getByText('Pérdida').closest('.grid')).toHaveClass('grid-cols-2')
-    expect(screen.getAllByText(/\$2\.500\.000/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Compra: − $2.500.000')).toBeInTheDocument()
+    expect(screen.getByText('Venta: + $0')).toBeInTheDocument()
   })
 
   it('offers Revertir baja for an animal that already left', async () => {

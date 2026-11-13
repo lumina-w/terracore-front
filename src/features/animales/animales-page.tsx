@@ -2210,6 +2210,7 @@ function ExitResult({
   className?: string
 }) {
   const { purchase, health, total } = useLostInvestment(animal._uuid, animal.purchase_price)
+  // Venta + / compra − / sanidad −: the list under the result shows the same sum.
   const result = saleValue - total
   const gain = result > 0
   return (
@@ -2227,10 +2228,11 @@ function ExitResult({
         </span>
         <span className="text-lg font-bold tabular-nums">{fmtCOP(Math.abs(result))}</span>
       </span>
-      <span className="text-xs leading-snug">
-        Venta {fmtCOP(saleValue)} menos inversión {fmtCOP(total)} (compra {fmtCOP(purchase)} ·
-        sanidad {fmtCOP(health)}).
-      </span>
+      <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4 text-xs tabular-nums">
+        <li>Venta: + {fmtCOP(saleValue)}</li>
+        <li>Compra: − {fmtCOP(purchase)}</li>
+        <li>Sanidad: − {fmtCOP(health)}</li>
+      </ul>
     </div>
   )
 }
@@ -2365,8 +2367,8 @@ function ExitAnimalModal({
             maxLength={500}
             placeholder={
               reason === 'otro'
-                ? 'Obligatorio: por qué salió (se donó, se perdió en el monte…)'
-                : 'Opcional: detalles de la baja'
+                ? 'Por qué salió: se donó, se perdió en el monte…'
+                : 'Detalles de la baja'
             }
             value={note}
             onChange={(e) => setNote(e.target.value)}

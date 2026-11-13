@@ -128,6 +128,7 @@ export function AnimalDetailModal({
 }: AnimalDetailModalProps) {
   const { facilities } = useActiveFacility()
   const loss = useLostInvestment(animal._uuid, animal.purchase_price)
+  const sale = animal.sale_value ?? 0
   const sede = animal.facility
     ? (facilities.find((f) => f.id === animal.facility)?.name ?? 'Sede eliminada')
     : 'Sin sede'
@@ -211,15 +212,20 @@ export function AnimalDetailModal({
                 )}
               </span>
               <span
-                className={
-                  (animal.sale_value ?? 0) - loss.total > 0
-                    ? 'text-success-foreground'
-                    : 'text-destructive-900'
-                }
+                className={cn(
+                  'flex flex-col gap-0.5',
+                  sale - loss.total > 0 ? 'text-success-foreground' : 'text-destructive-900',
+                )}
               >
-                {(animal.sale_value ?? 0) - loss.total > 0 ? 'Ganancia' : 'Pérdida'}:{' '}
-                {fmtCOP(Math.abs((animal.sale_value ?? 0) - loss.total))} (venta{' '}
-                {fmtCOP(animal.sale_value ?? 0)} menos inversión {fmtCOP(loss.total)})
+                <span className="font-semibold">
+                  {sale - loss.total > 0 ? 'Ganancia' : 'Pérdida'}:{' '}
+                  {fmtCOP(Math.abs(sale - loss.total))}
+                </span>
+                <ul className="m-0 list-disc pl-4 text-xs tabular-nums">
+                  <li>Venta: + {fmtCOP(sale)}</li>
+                  <li>Compra: − {fmtCOP(loss.purchase)}</li>
+                  <li>Sanidad: − {fmtCOP(loss.health)}</li>
+                </ul>
               </span>
               {animal.exit_note && (
                 <span className="whitespace-pre-wrap text-foreground">{animal.exit_note}</span>
