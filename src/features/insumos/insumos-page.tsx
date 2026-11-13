@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
-import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import type { ColFilterVal } from '@/components/shared/SortableTh'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
@@ -1787,9 +1786,9 @@ function InsumosContent() {
 
       {activeTab === 'inventario' && <SuppliesSummaryCards insumos={data} loading={false} />}
 
-      <ListPanel>
+      <section className="flex flex-col gap-3 lg:gap-0 lg:bg-white lg:border lg:border-border lg:rounded-xl lg:overflow-hidden">
         {/* Search on the left, the tabs centred between it and the stock chips on the right. */}
-        <ListPanelHeader centered>
+        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:p-4 lg:border-b lg:border-border">
           <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
             {activeTab === 'inventario' && (
               <SearchField
@@ -1850,7 +1849,7 @@ function InsumosContent() {
               </>
             )}
           </div>
-        </ListPanelHeader>
+        </div>
 
         {activeTab === 'inventario' && (
           <MobileListFilters
@@ -2118,7 +2117,7 @@ function InsumosContent() {
             )}
           </div>
         )}
-      </ListPanel>
+      </section>
 
       {/* Detail modal */}
       {modal?.kind === 'detail' && (
