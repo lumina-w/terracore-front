@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { ListRow } from '@/components/molecules/list-row'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
@@ -527,9 +528,10 @@ export function DashboardPage() {
 
   const CARD_ROUTES: Record<string, (() => void) | null> = {
     animales: () => navigate('/animales?exclude_dead=true'),
-    produccion: () => navigate('/produccion?period=30d'),
+    produccion: () => navigate('/produccion?period=month'),
     insumos: () => navigate('/insumos'),
     alertas: () => navigate('/insumos?filter=critico'),
+    vacunas: () => navigate('/salud-animal'),
   }
 
   // The herd: in the farm (not given de baja) and alive. The KPI and the donut
@@ -539,6 +541,10 @@ export function DashboardPage() {
   // Matches the backend's own critical-stock rule (back/dashboard/services.py:
   // `quantity__lt=F("min_quantity")`), strictly less than, not less-or-equal.
   const stockCritico = supplies.filter((s) => Number(s.quantity) < Number(s.min_quantity)).length
+
+  // A backend total: the "Próximas vacunas" list only holds due-soon records, so an
+  // expired vaccine never shows up there.
+  const vaccinesExpired = metrics?.vaccines_expired ?? 0
 
   const kpiCards = [
     {
@@ -584,6 +590,15 @@ export function DashboardPage() {
       // and carries that module's icon, the triangle stays the card's own.
       link: { label: 'Ver alertas', icon: 'package' },
     },
+    {
+      key: 'vacunas',
+      label: 'Vacunas vencidas',
+      value: String(vaccinesExpired),
+      sub: vaccinesExpired === 1 ? 'vacuna requiere refuerzo' : 'vacunas requieren refuerzo',
+      icon: 'syringe',
+      tone: 'danger' as const,
+      link: { label: 'Ver vacunas', icon: 'stethoscope' },
+    },
   ]
 
   const { data: lineData, productTypes: rawProductTypes } = buildLineData(batches)
@@ -603,11 +618,6 @@ export function DashboardPage() {
       animalCodigo: animalById[v.animal]?.code ?? v.animal,
       fecha: formatDateES(v.expires_at),
     }))
-  // Totals from the backend, not the capped-at-6 `vacunas` list above: an
-  // expired vaccine never shows up there at all (only `is_due_soon` ones do),
-  // and the list can hide how many due-soon records exist past the cap.
-  const vaccinesExpired = metrics?.vaccines_expired ?? 0
-  const vaccinesDueSoon = metrics?.vaccines_due_soon ?? 0
 
   const stockBajo = supplies
     .filter((s) => {
@@ -682,15 +692,23 @@ export function DashboardPage() {
           </button>
         )}
 
-        {/* KPI cards: 2 col mobile, 2 tablet, 4 desktop */}
-        <div className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-4">
+        {/* KPI cards: 2 col mobile and tablet, 5 desktop. The fifth one spans the row
+            below lg, and on mobile the expired-vaccines banner above stands in for it. */}
+        <div className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-5">
           {kpiCards.map((kpi) => {
             const prodEntries =
               kpi.key === 'produccion' && metrics
                 ? Object.entries(metrics.production_this_month).filter(([, v]) => v > 0)
                 : []
             return (
-              <div key={kpi.key} data-tour={`kpi-${kpi.key}`} className="group relative flex">
+              <div
+                key={kpi.key}
+                data-tour={`kpi-${kpi.key}`}
+                className={cn(
+                  'group relative flex',
+                  kpi.key === 'vacunas' && 'max-md:hidden md:max-lg:col-span-2',
+                )}
+              >
                 <KpiCard
                   label={kpi.label}
                   value={kpi.value}
@@ -883,7 +901,7 @@ export function DashboardPage() {
             divided={false}
             action={
               <TextAction
-                onClick={() => navigate('/animales?exclude_dead=true')}
+                onClick={() => navigate('/animales')}
                 icon={<Icon name="beef" size={14} />}
               >
                 Ver animales
@@ -915,17 +933,6 @@ export function DashboardPage() {
             title="Próximas vacunas"
             action={
               <div className="flex flex-wrap items-center justify-end gap-1.5">
-                {vaccinesExpired > 0 && (
-                  <Badge tone="error" dot={false}>
-                    <Icon name="circle-alert" size={14} />
-                    {vaccinesExpired} vencida{vaccinesExpired === 1 ? '' : 's'}
-                  </Badge>
-                )}
-                {vaccinesDueSoon > 0 && (
-                  <Badge tone="info" dot={false}>
-                    {vaccinesDueSoon} por vencer
-                  </Badge>
-                )}
                 <TextAction
                   onClick={() => navigate('/salud-animal')}
                   icon={<Icon name="stethoscope" size={14} />}
