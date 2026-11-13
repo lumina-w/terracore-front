@@ -2,7 +2,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react'
 import { CsvImportModal } from '@/components/shared/CsvImportModal'
-import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import { headerIndex, matchesIdFormat, parseMoneyCell } from '@/components/shared/importCommon'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import type { Facility } from '@/features/facilities/types'
 import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
@@ -78,6 +78,8 @@ export function parseHerramientasCsv(
 
     const rowErrors: string[] = []
     if (!id) rowErrors.push('Columna ID: vacío, requerido')
+    else if (!matchesIdFormat(id, 'HER'))
+      rowErrors.push(`ID "${id}" inválido: debe ser HER-NNN (ej: HER-001)`)
     else if (seen.has(id)) rowErrors.push('ID duplicado')
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
     if (!rawCond) rowErrors.push('Columna Condicion: vacío, requerido')

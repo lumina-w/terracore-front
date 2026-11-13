@@ -1,5 +1,11 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
-import { facilitySpec, moneySpec, notesSpec, optionsNote } from '@/components/shared/importCommon'
+import {
+  facilitySpec,
+  idSpec,
+  moneySpec,
+  notesSpec,
+  optionsNote,
+} from '@/components/shared/importCommon'
 
 /** Herramientas import columns that may be left empty; every other one is required. */
 export const TOOL_OPTIONAL_COLS = ['Notas', 'Sede']
@@ -27,12 +33,12 @@ export function toolImportSpecs(
 ): ImportColumnSpec[] {
   return [
     {
-      col: 'ID',
+      ...idSpec({
+        desc: 'Identificador único de la herramienta',
+        ex: 'HER-016',
+        prefixes: [['HER', 'herramienta']],
+      }),
       required: required('ID'),
-      type: 'text',
-      desc: 'Identificador único de la herramienta',
-      ex: 'HER-016',
-      note: 'No puede repetirse en el archivo ni existir ya en el sistema',
     },
     {
       col: 'Nombre',

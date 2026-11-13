@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { csvEscape, triggerDownload, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 import { readImportFile } from '@/lib/importFile'
+import { withImportProgress } from '@/lib/offlineImport'
 import { cn } from '@/lib/utils'
 import { TextAction } from '@/components/ui/text-action'
 
@@ -44,6 +45,53 @@ interface CsvImportModalProps<T> {
   template?: { filename: string; headers: readonly string[]; rows: readonly (readonly string[])[] }
   /** Runs once when the modal opens (e.g. a sync so the Sede column sees fresh facilities). */
   onOpen?: () => void
+}
+
+/** What the modal is doing right now, shown live under the column rules. */
+export type ImportPhase =
+  | { kind: 'reading'; fraction: number }
+  | { kind: 'validating'; rows: number }
+  | { kind: 'importing'; total: number; done: number | null }
+
+/** A live bar: the share read, the rows checked, or the rows saved (offline only counts them). */
+export function ImportProgressBar({ phase }: { phase: ImportPhase }) {
+  const plural = (n: number) => `${n} ${n === 1 ? 'fila' : 'filas'}`
+  let label: string
+  let fraction: number | null
+  if (phase.kind === 'reading') {
+    fraction = phase.fraction
+    label = `Leyendo archivo… ${Math.round(phase.fraction * 100)}%`
+  } else if (phase.kind === 'validating') {
+    fraction = null
+    label = `Validando ${plural(phase.rows)}…`
+  } else if (phase.done === null) {
+    fraction = null
+    label = `Enviando ${plural(phase.total)} al servidor…`
+  } else {
+    fraction = phase.total > 0 ? phase.done / phase.total : 1
+    label = `Guardando en este dispositivo: ${phase.done} de ${plural(phase.total)}`
+  }
+  return (
+    <div className="my-3.5 flex flex-col gap-1.5" aria-live="polite">
+      <p className="m-0 text-xs font-semibold text-foreground">{label}</p>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={fraction === null ? undefined : Math.round(fraction * 100)}
+        className="h-2 w-full overflow-hidden rounded-pill bg-muted"
+      >
+        <div
+          className={cn(
+            'h-full rounded-pill bg-primary transition-[width] duration-200',
+            fraction === null && 'animate-pulse',
+          )}
+          style={{ width: `${fraction === null ? 100 : Math.round(fraction * 100)}%` }}
+        />
+      </div>
+    </div>
+  )
 }
 
 const IMPORT_PAGE_SIZE = 25
@@ -86,6 +134,7 @@ export function CsvImportModal<T>({
   const [parsed, setParsed] = useState<(CsvParseResult<T> & { filename: string }) | null>(null)
   const [drag, setDrag] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [phase, setPhase] = useState<ImportPhase | null>(null)
   const [backendErrors, setBackendErrors] = useState<Extract<
     CsvImportOutcome,
     { status: 'VALIDATION_FAILED' }
@@ -105,13 +154,18 @@ export function CsvImportModal<T>({
     if (valid.length === 0) return
     setImporting(true)
     setImportError(null)
+    setPhase({ kind: 'importing', total: valid.length, done: null })
     try {
-      const result = await onImport(valid.map((r) => r.data as T))
+      const result = await withImportProgress(
+        (done, total) => setPhase({ kind: 'importing', total, done }),
+        () => onImport(valid.map((r) => r.data as T)),
+      )
       if (result.status === 'VALIDATION_FAILED') setBackendErrors(result)
     } catch (e) {
       setImportError(e instanceof Error ? e.message : String(e))
     } finally {
       setImporting(false)
+      setPhase(null)
     }
   }
 
@@ -128,18 +182,26 @@ export function CsvImportModal<T>({
     triggerDownload(`${errorsFilename}-${today()}.csv`, lines.join('\n'))
   }
 
-  const handleFile = (file: File) => {
+  const handleFile = async (file: File) => {
     setBackendErrors(null)
     setImportError(null)
-    void readImportFile(file).then((res) => {
-      setParsed({
-        filename: file.name,
-        ...(res.ok ? parse(res.text) : { rows: [], errors: [res.error] }),
-      })
-      setPage(1)
-      setOnlyErrors(false)
-      setStage('preview')
-    })
+    setPhase({ kind: 'reading', fraction: 0 })
+    const res = await readImportFile(file, (fraction) => setPhase({ kind: 'reading', fraction }))
+    let result: CsvParseResult<T>
+    if (res.ok) {
+      const lines = res.text.split(/\r?\n/).filter((l) => l.trim() !== '').length
+      setPhase({ kind: 'validating', rows: Math.max(0, lines - 1) })
+      // Let the bar paint before the parser holds the main thread.
+      await new Promise((r) => setTimeout(r, 0))
+      result = parse(res.text)
+    } else {
+      result = { rows: [], errors: [res.error] }
+    }
+    setParsed({ filename: file.name, ...result })
+    setPhase(null)
+    setPage(1)
+    setOnlyErrors(false)
+    setStage('preview')
   }
 
   const pager = (filteredCount: number) => {
@@ -252,7 +314,9 @@ export function CsvImportModal<T>({
     >
       <ImportSpecTable specs={specs} />
 
-      {stage === 'drop' && (
+      {phase && <ImportProgressBar phase={phase} />}
+
+      {stage === 'drop' && !phase && (
         <div
           onClick={() => fileRef.current?.click()}
           onDragOver={(e) => {
@@ -264,7 +328,7 @@ export function CsvImportModal<T>({
             e.preventDefault()
             setDrag(false)
             const f = e.dataTransfer.files?.[0]
-            if (f) handleFile(f)
+            if (f) void handleFile(f)
           }}
           className={cn(
             'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
@@ -296,7 +360,7 @@ export function CsvImportModal<T>({
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) handleFile(f)
+              if (f) void handleFile(f)
             }}
           />
         </div>

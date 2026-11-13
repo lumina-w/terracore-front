@@ -112,6 +112,68 @@ export function facilitySpec(
   }
 }
 
+/**
+ * The ID column of every module with a code: `PREFIJO-NNN`, the prefixes allowed and what
+ * each one stands for, and whether it must match the type. The same bullets everywhere,
+ * in the format of Animales.
+ */
+export function idSpec({
+  desc,
+  ex,
+  prefixes,
+  matchCol,
+  blankGenerates = false,
+}: {
+  desc: string
+  ex: string
+  /** [prefix, what it stands for]: one per type, or the module's only one. */
+  prefixes: readonly (readonly [string, string])[]
+  /** The column the prefix has to agree with ("Tipo"), when the prefix comes from a type. */
+  matchCol?: string
+  /** An empty cell is filled by the system instead of being an error. */
+  blankGenerates?: boolean
+}): Omit<ImportColumnSpec, 'required'> {
+  return {
+    col: 'ID',
+    type: 'id',
+    desc,
+    ex,
+    note: (
+      <RuleList
+        items={[
+          <>
+            Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span> (3 dígitos)
+          </>,
+          prefixes.length === 1 ? (
+            <>
+              Prefijo: <span className="font-mono">{prefixes[0][0]}</span> ({prefixes[0][1]})
+            </>
+          ) : (
+            <>
+              {matchCol ? `Prefijo por ${matchCol.toLowerCase()}:` : 'Prefijos:'}
+              <ul className="m-0 list-[circle] pl-4">
+                {prefixes.map(([prefix, label]) => (
+                  <li key={prefix}>
+                    <span className="font-mono">{prefix}</span>: {label}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ),
+          ...(matchCol ? [`El prefijo debe coincidir con la columna ${matchCol}`] : []),
+          'Único e irrepetible en el sistema',
+          ...(blankGenerates ? ['Si lo dejas vacío, el sistema lo genera'] : []),
+        ]}
+      />
+    ),
+  }
+}
+
+/** True when `id` is `PREFIX-NNN` for the given prefix. */
+export function matchesIdFormat(id: string, prefix: string): boolean {
+  return new RegExp(`^${prefix}-\\d{3}$`).test(id)
+}
+
 /** The Notas column; `max` is the length the module's backend accepts. */
 export function notesSpec(desc: string, ex = '', max = 500): Omit<ImportColumnSpec, 'required'> {
   return { col: 'Notas', type: 'text', desc, ex, note: `Opcional. Hasta ${max} caracteres` }

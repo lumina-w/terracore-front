@@ -110,11 +110,31 @@ async function xlsxToCsv(buffer: ArrayBuffer): Promise<ImportFileResult> {
   return { ok: true, text: lines.join('\n') }
 }
 
+/** The file's bytes, reporting the fraction read (0 to 1) as the browser delivers them. */
+function readBytes(file: File, onProgress?: (fraction: number) => void): Promise<ArrayBuffer> {
+  if (!onProgress || typeof FileReader === 'undefined') return file.arrayBuffer()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total)
+    }
+    reader.onload = () => {
+      onProgress(1)
+      resolve(reader.result as ArrayBuffer)
+    }
+    reader.onerror = () => reject(reader.error)
+    reader.readAsArrayBuffer(file)
+  })
+}
+
 /** Reads an uploaded import file as CSV text. Never throws: failures come back as `ok: false`. */
-export async function readImportFile(file: File): Promise<ImportFileResult> {
+export async function readImportFile(
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<ImportFileResult> {
   let buffer: ArrayBuffer
   try {
-    buffer = await file.arrayBuffer()
+    buffer = await readBytes(file, onProgress)
   } catch {
     return fail('No pudimos leer el archivo. Intenta de nuevo.')
   }

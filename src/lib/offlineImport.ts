@@ -19,12 +19,35 @@ export function isOffline(): boolean {
 
 export { isNetworkError }
 
+type ImportProgress = (done: number, total: number) => void
+let reportProgress: ImportProgress | null = null
+
+/**
+ * Runs an import with `report` receiving the rows saved so far. Only the offline path
+ * can count rows: online the whole file goes in one request the server validates as a
+ * unit, so there is nothing true to report until it answers. One import runs at a time
+ * (the import modal is modal), so a module-level reporter is enough and the module
+ * services need no extra parameter.
+ */
+export async function withImportProgress<T>(
+  report: ImportProgress,
+  run: () => Promise<T>,
+): Promise<T> {
+  reportProgress = report
+  try {
+    return await run()
+  } finally {
+    reportProgress = null
+  }
+}
+
 /** Saves every payload as a pending creation of `model`. Returns the new ids. */
 export async function queueImportedRows(
   model: SyncModelKey,
   payloads: Record<string, unknown>[],
 ): Promise<string[]> {
   const ids: string[] = []
+  reportProgress?.(0, payloads.length)
   for (const payload of payloads) {
     const id = crypto.randomUUID()
     await offlineMutation({
@@ -48,6 +71,7 @@ export async function queueImportedRows(
       )
     }
     ids.push(id)
+    reportProgress?.(ids.length, payloads.length)
   }
   return ids
 }

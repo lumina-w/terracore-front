@@ -2,7 +2,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react'
 import { CsvImportModal } from '@/components/shared/CsvImportModal'
-import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import { headerIndex, matchesIdFormat, parseMoneyCell } from '@/components/shared/importCommon'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import type { Facility } from '@/features/facilities/types'
 import type { Insumo } from '@/features/insumos/types'
@@ -107,7 +107,7 @@ export function parseInsumosCsv(
     const costo = parseMoneyCell(rawCosto, 'CostoUnitario')
 
     const rowErrors: string[] = []
-    if (id && !/^INS-\d{3}$/.test(id))
+    if (id && !matchesIdFormat(id, 'INS'))
       rowErrors.push(`ID "${id}" inválido: debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
     if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')

@@ -1,5 +1,11 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
-import { facilitySpec, moneySpec, notesSpec, optionsNote } from '@/components/shared/importCommon'
+import {
+  facilitySpec,
+  idSpec,
+  moneySpec,
+  notesSpec,
+  optionsNote,
+} from '@/components/shared/importCommon'
 
 /** Same lists the Insumos form offers. */
 export const INSUMO_CATEGORIAS = [
@@ -49,13 +55,12 @@ export function insumoImportSpecs(
   unidades: readonly string[] = INSUMO_UNIDADES,
 ): ImportColumnSpec[] {
   const byCol: Record<(typeof INSUMO_CSV_COLS)[number], Omit<ImportColumnSpec, 'required'>> = {
-    ID: {
-      col: 'ID',
-      type: 'id',
+    ID: idSpec({
       desc: 'Identificador único del insumo',
       ex: 'INS-001',
-      note: 'Formato exacto: INS-NNN (3 dígitos) · Dejar en blanco = sistema genera · Único e irrepetible en el sistema',
-    },
+      prefixes: [['INS', 'insumo']],
+      blankGenerates: true,
+    }),
     Nombre: {
       col: 'Nombre',
       type: 'text',

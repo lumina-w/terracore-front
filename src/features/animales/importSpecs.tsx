@@ -1,6 +1,12 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { RuleList } from '@/components/shared/RuleList'
-import { facilitySpec, moneySpec, notesSpec, optionsNote } from '@/components/shared/importCommon'
+import {
+  facilitySpec,
+  idSpec,
+  moneySpec,
+  notesSpec,
+  optionsNote,
+} from '@/components/shared/importCommon'
 import { ANIMAL_NOTES_MAX } from './animalesCsv'
 
 const ID_PREFIXES: [string, string][] = [
@@ -47,33 +53,12 @@ export function animalImportSpecs(
   facilityNames: string[] = [],
 ): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
-    {
-      col: 'ID',
-      type: 'id',
+    idSpec({
       desc: 'Identificador único del animal. Su prefijo equivale al tipo de animal',
       ex: 'BOV-001',
-      note: (
-        <RuleList
-          items={[
-            <>
-              Formato exacto: <span className="font-mono font-bold">PREFIJO-NNN</span> (3 dígitos)
-            </>,
-            <>
-              Prefijo por tipo:
-              <ul className="m-0 list-[circle] pl-4">
-                {ID_PREFIXES.map(([prefix, tipo]) => (
-                  <li key={prefix}>
-                    <span className="font-mono">{prefix}</span>: {tipo}
-                  </li>
-                ))}
-              </ul>
-            </>,
-            'El prefijo debe coincidir con la columna Tipo',
-            'Único e irrepetible en el sistema',
-          ]}
-        />
-      ),
-    },
+      prefixes: ID_PREFIXES,
+      matchCol: 'Tipo',
+    }),
     { col: 'Nombre', type: 'text', desc: 'Nombre del animal', ex: 'Lola', note: null },
     {
       col: 'Tipo',
