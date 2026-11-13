@@ -107,7 +107,7 @@ export function BatchDetailModal({
             </div>
             <div className="min-w-0">
               <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-[0.06em] font-mono">
-                {batch.id || 'Sin código aún'}
+                {batch.id || 'Sin ID aún'}
               </p>
               <h2 className="text-lg font-bold text-foreground tracking-tight truncate leading-tight">
                 {batch.producto}
