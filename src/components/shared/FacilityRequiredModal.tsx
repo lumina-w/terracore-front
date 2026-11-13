@@ -67,7 +67,7 @@ function Dialog({ reason, onClose }: { reason: FacilityRequiredReason; onClose: 
           {isAdmin && (
             <Button
               variant="primary"
-              iconLeft={<Icon name="plus" size={16} />}
+              iconLeft={<Icon name="map-pin" size={16} />}
               onClick={() => {
                 onClose()
                 navigate('/sedes?nueva=1')

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ArrowRight, Bell, CheckCheck } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -77,7 +77,7 @@ export function NotificationBell() {
 
           <div className="flex shrink-0 justify-center border-t border-border bg-background px-4 py-2.5">
             <TextAction
-              icon={<ArrowRight size={14} />}
+              icon={<Bell size={14} />}
               onClick={() => {
                 setOpen(false)
                 navigate('/actividad')

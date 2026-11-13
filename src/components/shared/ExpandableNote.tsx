@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
+import { ChevronDown, ChevronUp, NotebookPen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TextAction } from '@/components/ui/text-action'
 
@@ -29,7 +29,7 @@ export function ExpandableNote({ note, onEdit, canWrite = false }: ExpandableNot
       return (
         <TextAction
           onClick={onEdit}
-          icon={<Plus size={13} strokeWidth={1.75} aria-hidden />}
+          icon={<NotebookPen size={13} strokeWidth={1.75} aria-hidden />}
           className="text-xs font-medium"
         >
           Agregar nota…
