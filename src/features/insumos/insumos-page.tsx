@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -19,6 +20,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -1110,12 +1112,8 @@ function InsumoForm({
         <RequiredNote />
       </div>
       <ModalFooter>
-        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          iconLeft={<Icon name="check" size={15} />}
+        <CancelButton onClick={onCancel} />
+        <SaveButton
           disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
@@ -1129,8 +1127,8 @@ function InsumoForm({
             })
           }
         >
-          Guardar
-        </Button>
+          {initial ? 'Guardar cambios' : 'Guardar insumo'}
+        </SaveButton>
       </ModalFooter>
     </>
   )
@@ -1228,9 +1226,7 @@ function StockAdjustForm({
         <RequiredNote />
       </div>
       <ModalFooter>
-        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-          Cancelar
-        </Button>
+        <CancelButton onClick={onCancel} />
         <Button
           variant="primary"
           iconLeft={<Icon name={tipo === 'entrada' ? 'plus' : 'minus'} size={15} />}
@@ -1284,11 +1280,7 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
         onClose={onClose}
       />
       <div className="px-5 py-4 overflow-y-auto max-h-[520px]">
-        {loading && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
-            <Icon name="loader-circle" size={15} className="animate-spin" /> Cargando historial...
-          </div>
-        )}
+        {loading && <ListSkeleton rows={4} label="Cargando historial…" />}
         {error && <p className="text-sm text-destructive py-4">{error}</p>}
         {!loading && !error && movements.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-10 text-muted-foreground">
@@ -1684,9 +1676,7 @@ function ImportCSVModal({
         )}
       </div>
       <ModalFooter>
-        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-          Cancelar
-        </Button>
+        <CancelButton onClick={onCancel} />
         {stage === 'preview' && parsed && parsed.valid.length > 0 && (
           <Button
             variant="primary"
@@ -1763,12 +1753,8 @@ function DeleteInsumoModal({
         )}
       </div>
       <ModalFooter>
-        <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button variant="danger" iconLeft={<Icon name="trash-2" size={15} />} onClick={onConfirm}>
-          Eliminar
-        </Button>
+        <CancelButton onClick={onCancel} />
+        <DeleteButton onClick={onConfirm} />
       </ModalFooter>
     </>
   )
@@ -1963,8 +1949,7 @@ function MovimientosTab() {
     setOpenFilter: setOpenFilt,
   }
 
-  if (loading)
-    return <p className="py-6 text-center text-md text-muted-foreground">Cargando movimientos…</p>
+  if (loading) return <TableSkeleton rows={5} label="Cargando movimientos…" />
   if (error) return <p className="py-6 text-md text-destructive">{error}</p>
 
   return (
@@ -2181,14 +2166,7 @@ function MovimientosTab() {
                   )}
               </div>
               <ModalFooter>
-                <Button
-                  variant="secondary"
-                  iconLeft={<Icon name="x" size={15} />}
-                  disabled={invertBusy}
-                  onClick={() => setConfirmInvert(null)}
-                >
-                  Cancelar
-                </Button>
+                <CancelButton disabled={invertBusy} onClick={() => setConfirmInvert(null)} />
                 <Button
                   variant="primary"
                   iconLeft={<Icon name="arrow-left-right" size={15} />}
@@ -2830,15 +2808,11 @@ function InsumosContent() {
                             </Button>
                           )}
                           {canDelete && (
-                            <Button
-                              variant="danger"
+                            <DeleteButton
                               size="sm"
                               className="max-md:min-h-10 flex-1"
-                              iconLeft={<Icon name="trash-2" size={13} />}
                               onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                            >
-                              Eliminar
-                            </Button>
+                            />
                           )}
                         </div>
                       )}
@@ -3324,21 +3298,12 @@ function InsumosContent() {
                       </Notice>
                     </div>
                     <ModalFooter>
-                      <Button
-                        variant="secondary"
-                        iconLeft={<Icon name="x" size={15} />}
-                        onClick={() => setModal(null)}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button
-                        variant="danger"
-                        iconLeft={<Icon name="trash-2" size={15} />}
+                      <CancelButton onClick={() => setModal(null)} />
+                      <DeleteButton
                         disabled={bulkDeleting}
                         onClick={confirmBulkDelete}
-                      >
-                        {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                      </Button>
+                        loading={bulkDeleting}
+                      />
                     </ModalFooter>
                   </>
                 )}
@@ -3366,16 +3331,8 @@ function InsumosContent() {
                       </span>
                     </div>
                     <ModalFooter>
-                      <Button
-                        variant="secondary"
-                        iconLeft={<Icon name="x" size={15} />}
-                        onClick={() => setModal(null)}
-                      >
-                        Cancelar
-                      </Button>
-                      <Button
-                        variant="primary"
-                        iconLeft={<Icon name="check" size={15} />}
+                      <CancelButton onClick={() => setModal(null)} />
+                      <SaveButton
                         onClick={async () => {
                           try {
                             await patchNote(modal.row._uuid, noteText)
@@ -3388,9 +3345,7 @@ function InsumosContent() {
                             )
                           }
                         }}
-                      >
-                        Guardar
-                      </Button>
+                      />
                     </ModalFooter>
                   </>
                 )}

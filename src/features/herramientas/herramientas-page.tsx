@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -31,6 +32,7 @@ import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
@@ -567,9 +569,7 @@ function ImportCSVModal({
       className="md:max-w-2xl"
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
             <Button
               variant="primary"
@@ -753,12 +753,8 @@ function HerramientaForm({
       className="md:max-w-[600px]"
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid || (!!initial && !isDirty)}
             onClick={() =>
               valid &&
@@ -770,8 +766,8 @@ function HerramientaForm({
               })
             }
           >
-            Guardar
-          </Button>
+            {initial ? 'Guardar cambios' : 'Guardar herramienta'}
+          </SaveButton>
         </>
       }
     >
@@ -1012,8 +1008,7 @@ function HerramientasContent() {
     setOpenFilter: setOpenFilt,
   }
 
-  if (loading)
-    return <div className="p-6 text-sm text-muted-foreground">Cargando herramientas…</div>
+  if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const countOf = (c: Condicion) => data.filter((r) => r.condicion === c).length
@@ -1270,14 +1265,10 @@ function HerramientasContent() {
                     </Button>
                   )}
                   {canDelete && (
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={14} />}
+                    <DeleteButton
                       className="flex-1"
                       onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                    >
-                      Eliminar
-                    </Button>
+                    />
                   )}
                 </div>
               )}
@@ -1539,16 +1530,8 @@ function HerramientasContent() {
           onClose={() => setModal(null)}
           footer={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={15} />}
+              <CancelButton onClick={() => setModal(null)} />
+              <DeleteButton
                 onClick={async () => {
                   try {
                     await remove(modal.row._uuid)
@@ -1558,9 +1541,7 @@ function HerramientasContent() {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
-              >
-                Eliminar
-              </Button>
+              />
             </>
           }
         >

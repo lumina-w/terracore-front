@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
-import { X, ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
+import { ArrowRight, Clock, FileDown, Loader2, Check, XCircle, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
@@ -10,6 +10,7 @@ import type { AppNotification } from '@/hooks/useNotifications'
 import { useRole } from '@/hooks/useRole'
 import { approveExport, rejectExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/molecules/notice'
@@ -653,26 +654,18 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
                 ¿Eliminar esta notificación? No podrás deshacerlo.
               </p>
               <div className="flex gap-2">
-                <Button
-                  variant="secondary"
+                <CancelButton
                   size="sm"
                   onClick={() => setConfirmingDelete(false)}
                   disabled={deleteBusy}
-                  iconLeft={<X size={14} />}
                   className="flex-1"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="danger"
+                />
+                <DeleteButton
                   size="sm"
                   onClick={handleDelete}
-                  disabled={deleteBusy}
-                  iconLeft={deleteBusy ? spinner : <Trash2 size={14} />}
+                  loading={deleteBusy}
                   className="flex-1"
-                >
-                  Eliminar
-                </Button>
+                />
               </div>
             </div>
           )}
@@ -716,15 +709,15 @@ export function NotificationDetailModal({ notification: initial, onClose, onDele
           {/* Skeleton while fetching */}
           {loading && !hasDetail && (
             <div className="flex flex-col gap-3">
-              <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+              <div className="h-3 w-16 tc-skeleton rounded" />
               <div className="overflow-hidden rounded-xl border border-border">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
                     className="flex gap-3 border-b border-muted px-3.5 py-2.5 last:border-b-0"
                   >
-                    <div className="h-3 w-28 shrink-0 animate-pulse rounded bg-muted" />
-                    <div className="h-3 flex-1 animate-pulse rounded bg-muted" />
+                    <div className="h-3 w-28 shrink-0 tc-skeleton rounded" />
+                    <div className="h-3 flex-1 tc-skeleton rounded" />
                   </div>
                 ))}
               </div>

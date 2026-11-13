@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { Badge } from '@/components/ui/badge'
@@ -32,7 +33,7 @@ export function FinancePage() {
   if (loading) {
     return (
       <AppLayout activeNav="finance">
-        <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
+        <PageSkeleton label="Cargando finanzas…" />
       </AppLayout>
     )
   }
@@ -123,12 +124,14 @@ export function FinancePage() {
           ))}
         </div>
 
-        {activeTab === 'resumen' && <SummaryTab summary={summary} />}
-        {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
-        {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
-        {activeTab === 'proveedores' && <SuppliersTab />}
-        {activeTab === 'compras' && <PurchasesTab />}
-        {activeTab === 'perdidas' && <LossesTab />}
+        <div key={activeTab} className="animate-tc-fade-up">
+          {activeTab === 'resumen' && <SummaryTab summary={summary} />}
+          {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
+          {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
+          {activeTab === 'proveedores' && <SuppliersTab />}
+          {activeTab === 'compras' && <PurchasesTab />}
+          {activeTab === 'perdidas' && <LossesTab />}
+        </div>
       </div>
     </AppLayout>
   )

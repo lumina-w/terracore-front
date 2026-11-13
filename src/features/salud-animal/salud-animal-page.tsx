@@ -1,4 +1,5 @@
 import { isMissing } from '@/lib/requiredFields'
+import { ListSkeleton, PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS, type FacilityLock } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -28,6 +29,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
@@ -746,15 +748,11 @@ function HistorialTab({
                           </Button>
                         )}
                         {canDelete && (
-                          <Button
-                            variant="danger"
+                          <DeleteButton
                             size="sm"
-                            iconLeft={<Icon name="trash-2" size={14} />}
                             className="flex-1 max-md:min-h-12"
                             onClick={() => onDelete(r)}
-                          >
-                            Eliminar
-                          </Button>
+                          />
                         )}
                       </div>
                     )}
@@ -1376,10 +1374,7 @@ function PorAnimalTab({
       {/* Mobile cards */}
       <div className="lg:hidden space-y-3">
         {animalesLoading && animals.length === 0 ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            <Icon name="loader-circle" size={20} className="animate-spin mx-auto mb-2" />
-            <p>Cargando animales…</p>
-          </div>
+          <ListSkeleton rows={4} label="Cargando animales…" />
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-muted-foreground">
             <p className="text-base font-semibold mb-1">Sin resultados</p>
@@ -1567,10 +1562,7 @@ function PorAnimalTab({
               {animalesLoading && animals.length === 0 ? (
                 <tr>
                   <td colSpan={8}>
-                    <div className="py-16 text-center text-sm text-muted-foreground">
-                      <Icon name="loader-circle" size={20} className="animate-spin mx-auto mb-2" />
-                      <p>Cargando animales…</p>
-                    </div>
+                    <ListSkeleton rows={6} label="Cargando animales…" className="px-4" />
                   </td>
                 </tr>
               ) : (
@@ -2590,12 +2582,8 @@ function VacunaForm({
         })()}
       </div>
       <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
-        <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button
-          variant="primary"
-          iconLeft={<Icon name={initial ? 'save' : 'check'} size={16} />}
+        <CancelButton onClick={onCancel} />
+        <SaveButton
           disabled={!valid || (!!initial && !isDirty)}
           onClick={() =>
             valid &&
@@ -2623,7 +2611,7 @@ function VacunaForm({
           }
         >
           {initial ? 'Guardar cambios' : 'Registrar'}
-        </Button>
+        </SaveButton>
       </div>
     </>
   )
@@ -3159,9 +3147,7 @@ function ImportVacunasCSVModal({
         )}
       </div>
       <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
-        <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-          Cancelar
-        </Button>
+        <CancelButton onClick={onCancel} />
         {stage === 'preview' && parsed && parsed.valid.length > 0 && !backendErrors && (
           <Button
             variant="primary"
@@ -3237,8 +3223,7 @@ function SaludContent() {
     lockOf(animalesRaw.find((a) => a._uuid === r.animalId)?.facility)
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
-  if (loading)
-    return <div className="p-6 text-sm text-muted-foreground">Cargando salud animal…</div>
+  if (loading) return <PageSkeleton label="Cargando salud animal…" cards={3} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   function showToast(text: string, kind: 'ok' | 'error' = 'ok') {
@@ -3502,16 +3487,8 @@ function SaludContent() {
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={16} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={15} />}
+                    <CancelButton onClick={() => setModal(null)} />
+                    <DeleteButton
                       onClick={async () => {
                         try {
                           await remove(modal.row._uuid)
@@ -3521,9 +3498,7 @@ function SaludContent() {
                           showToast(e instanceof Error ? e.message : String(e), 'error')
                         }
                       }}
-                    >
-                      Eliminar
-                    </Button>
+                    />
                   </div>
                 </>
               )}

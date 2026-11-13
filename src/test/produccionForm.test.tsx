@@ -195,7 +195,7 @@ describe('editing a batch', () => {
 
     fireEvent.click(screen.getAllByTitle('Editar')[0])
     await userEvent.type(screen.getByPlaceholderText('Observaciones, lote, condiciones…'), 'ok')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(update).toHaveBeenCalled())
     const [row, isAdmin] = update.mock.calls[0]
@@ -215,7 +215,7 @@ describe('editing a batch', () => {
     expect(
       screen.getByText(/se ajusta por la diferencia con lo que el lote ya tenía/),
     ).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(update.mock.calls[0][0]).toMatchObject({
@@ -236,11 +236,11 @@ describe('editing a batch', () => {
     // 12 already taken and 50 left: up to 62 fits, 63 does not.
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '62')
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '63')
     expect(screen.getByText(/Supera el stock disponible/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
   it('says how much more the server needed when it refuses for lack of stock', async () => {
@@ -259,7 +259,7 @@ describe('editing a batch', () => {
     const cantidad = screen.getByLabelText('Cantidad de Concentrado')
     await userEvent.clear(cantidad)
     await userEvent.type(cantidad, '20')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(
       await screen.findByText('Stock insuficiente: Concentrado (hay 3, el cambio necesita 8 más).'),
@@ -290,7 +290,7 @@ describe('editing a batch', () => {
     fireEvent.click(screen.getAllByTitle('Editar')[0])
     expect(screen.getByText('Concentrado (sin vínculo al inventario)')).toBeInTheDocument()
     await userEvent.type(screen.getByPlaceholderText('Observaciones, lote, condiciones…'), 'ok')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() => expect(update).toHaveBeenCalled())
     const saved = update.mock.calls[0][0] as LoteProd
@@ -341,9 +341,9 @@ describe('creating a batch', () => {
     await userEvent.type(screen.getByLabelText('Cantidad de Concentrado'), '1,5')
     await userEvent.type(screen.getByLabelText(/^Precio de venta por unidad/), '3200')
     // Cost is required, and 0 is a value.
-    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar lote' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText(/^Costo de producción/), '0')
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar lote' }))
 
     await waitFor(() => expect(create).toHaveBeenCalled())
     expect(create.mock.calls[0][0]).toMatchObject({

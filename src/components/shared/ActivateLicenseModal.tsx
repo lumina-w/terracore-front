@@ -1,6 +1,7 @@
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { DialogCard } from '@/components/molecules/dialog-card'
@@ -51,13 +52,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
       footerEnd
       footer={
         <>
-          <Button
-            variant="secondary"
-            iconLeft={<Icon name="arrow-left" size={16} />}
-            onClick={onClose}
-          >
-            Cancelar
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button
             variant="primary"
             iconLeft={<Icon name="check" size={16} />}

@@ -29,6 +29,7 @@ import { ForgotPasswordForm } from '@/features/auth/forgot-password-form'
 import { Notice } from '@/components/molecules/notice'
 import { Segment, Segmented } from '@/components/molecules/segmented'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
@@ -768,9 +769,7 @@ export function LoginPage() {
             ariaLabel="Cambios sin sincronizar de otra cuenta"
             footer={
               <>
-                <Button variant="secondary" onClick={() => setForeignPending(null)}>
-                  Cancelar
-                </Button>
+                <CancelButton onClick={() => setForeignPending(null)} />
                 <Button variant="danger" onClick={foreignPending.proceed}>
                   Descartar y entrar
                 </Button>

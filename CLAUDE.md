@@ -636,6 +636,8 @@ button to `/sedes?nueva=1`, or a list to choose from when there are several and 
 `assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
 offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
 
+**Motion, loading and action buttons are shared.** `lib/motion.ts` (installed in `main.tsx`) fades every floating layer in and out: a `fixed inset-0` overlay with its dialog card, or a positioned popover (`fixed`/`absolute` with a shadow or an `animate-tc-*` class). On removal it re-inserts the detached node as an inert ghost until the fade ends, so modals need no exit state of their own; `data-tc-static` opts a node out. In-flow content (tab panels) enters with `animate-tc-fade-up` keyed by the tab, and `Segmented` slides its active pill. While data loads, show `components/ui/skeleton` (`PageSkeleton`, `TableSkeleton`, `ListSkeleton`, `Skeleton`, gray `tc-skeleton` blocks), not a "Cargando" text or a spinner. Save, delete and cancel always use `SaveButton` ("Guardar cambios", or a create label as children), `DeleteButton` and `CancelButton` from `components/ui/action-buttons`.
+
 **A deactivated or deleted facility locks its records** (`lib/facilityLock.ts`). Deactivated: its records
 cannot be edited (they can still be deleted) until it is active again. Deleted: they are paused, no edit and no
 delete, and show no facility (the backend soft-deletes it and the pull drops it from Dexie, so a facility id

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { isNextDoseDueWithin } from '@/features/salud-animal/doseStatus'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -514,7 +515,7 @@ export function DashboardPage() {
   if (loading)
     return (
       <AppLayout activeNav="dashboard">
-        <div className="p-8 text-sm text-muted-foreground">Cargando...</div>
+        <PageSkeleton label="Cargando panel…" />
       </AppLayout>
     )
   const prodThisTotal = metrics ? sumRecord(metrics.production_this_month) : 0

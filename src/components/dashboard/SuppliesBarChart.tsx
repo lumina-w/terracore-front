@@ -68,7 +68,7 @@ function SkeletonChart() {
   return (
     <div className="flex items-end gap-2 px-5 py-4" style={{ height: 300 }}>
       {[80, 120, 60, 140, 90, 110].map((h, i) => (
-        <div key={i} className="flex-1 animate-pulse rounded-t-lg bg-muted" style={{ height: h }} />
+        <div key={i} className="flex-1 tc-skeleton rounded-t-lg" style={{ height: h }} />
       ))}
     </div>
   )

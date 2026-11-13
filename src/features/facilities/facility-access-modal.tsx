@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { Notice } from '@/components/molecules/notice'
 import { SearchField } from '@/components/molecules/search-field'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
 import { UserPhoto } from '@/components/ui/user-photo'
@@ -164,26 +165,15 @@ export function FacilityAccessModal({
       title="Accesos por sede"
       subtitle="Elige quién entra a cada sede. El rol se edita desde Usuarios."
       onClose={onClose}
-      className="tc-modal-soft"
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
-            disabled={changes.size === 0 || saving}
-            loading={saving}
-            onClick={save}
-          >
-            Guardar cambios
-          </Button>
+          <CancelButton onClick={onClose} />
+          <SaveButton disabled={changes.size === 0 || saving} loading={saving} onClick={save} />
         </>
       }
     >
       {loading ? (
-        <p className="m-0 text-sm text-muted-foreground">Cargando accesos…</p>
+        <ListSkeleton rows={4} label="Cargando accesos…" />
       ) : error ? (
         <Notice tone="error" icon={<Icon name="circle-alert" size={14} className="shrink-0" />}>
           {error}

@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -152,7 +153,7 @@ function LossForm({
       icon="trending-down"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
+      submitLabel={isNew ? 'Guardar pérdida' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >
@@ -278,7 +279,7 @@ export function LossesTab() {
     }
   }
 
-  if (loading) return <StateMessage>Cargando pérdidas…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando pérdidas…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar las pérdidas: {error}</StateMessage>
 

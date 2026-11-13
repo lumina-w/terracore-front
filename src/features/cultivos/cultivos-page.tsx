@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -27,6 +28,7 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
@@ -243,17 +245,10 @@ function CropForm({
       fullScreen
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={16} />}
-            disabled={!valid || busy}
-            onClick={submit}
-          >
+          <CancelButton onClick={onCancel} />
+          <SaveButton disabled={!valid || busy} onClick={submit}>
             {initial ? 'Guardar cambios' : 'Guardar cultivo'}
-          </Button>
+          </SaveButton>
         </>
       }
     >
@@ -480,15 +475,7 @@ function CropCard({
             </Button>
           )}
           {canDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
-              className="flex-1"
-              aria-label={`Eliminar ${r.code}`}
-              onClick={onDelete}
-            >
-              Eliminar
-            </Button>
+            <DeleteButton className="flex-1" aria-label={`Eliminar ${r.code}`} onClick={onDelete} />
           )}
         </div>
       )}
@@ -787,6 +774,7 @@ function CultivosContent() {
       <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6">
         {pageHeader}
         <CropsSummaryCards crops={[]} loading />
+        <TableSkeleton label="Cargando cultivos…" />
       </div>
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -834,13 +822,9 @@ function CultivosContent() {
               </Badge>
             )}
             {selectedIds.size > 0 && canDelete && (
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={16} />}
-                onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
-              >
+              <DeleteButton onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}>
                 Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'cultivo' : 'cultivos'}
-              </Button>
+              </DeleteButton>
             )}
             <Button
               variant="secondary"
@@ -1267,16 +1251,8 @@ function CultivosContent() {
               onClose={() => setModal(null)}
               footer={
                 <>
-                  <Button
-                    variant="secondary"
-                    iconLeft={<Icon name="x" size={16} />}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    iconLeft={<Icon name="trash-2" size={16} />}
+                  <CancelButton onClick={() => setModal(null)} />
+                  <DeleteButton
                     onClick={async () => {
                       try {
                         await remove(modal.row.id)
@@ -1286,9 +1262,7 @@ function CultivosContent() {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
                       }
                     }}
-                  >
-                    Eliminar
-                  </Button>
+                  />
                 </>
               }
             >
@@ -1309,21 +1283,12 @@ function CultivosContent() {
               onClose={() => setModal(null)}
               footer={
                 <>
-                  <Button
-                    variant="secondary"
-                    iconLeft={<Icon name="x" size={16} />}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="danger"
-                    iconLeft={<Icon name="trash-2" size={16} />}
+                  <CancelButton onClick={() => setModal(null)} />
+                  <DeleteButton
                     disabled={bulkDeleting}
                     onClick={confirmBulkDelete}
-                  >
-                    {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                  </Button>
+                    loading={bulkDeleting}
+                  />
                 </>
               }
             >
@@ -1356,21 +1321,8 @@ function CultivosContent() {
             onClose={() => setNoteModal(null)}
             footer={
               <>
-                <Button
-                  variant="secondary"
-                  iconLeft={<Icon name="x" size={16} />}
-                  onClick={() => setNoteModal(null)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="primary"
-                  iconLeft={<Icon name="save" size={16} />}
-                  disabled={savingNote}
-                  onClick={saveNote}
-                >
-                  {savingNote ? 'Guardando…' : 'Guardar'}
-                </Button>
+                <CancelButton onClick={() => setNoteModal(null)} />
+                <SaveButton disabled={savingNote} onClick={saveNote} loading={savingNote} />
               </>
             }
           >

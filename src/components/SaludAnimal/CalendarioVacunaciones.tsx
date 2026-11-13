@@ -82,7 +82,7 @@ export function CalendarioVacunaciones({
           <Segment value="mensual">Mensual</Segment>
         </Segmented>
       </div>
-      <div className="flex flex-col gap-3.5 px-4 pt-4 pb-5 md:px-5">
+      <div key={subTab} className="flex animate-tc-fade-up flex-col gap-3.5 px-4 pt-4 pb-5 md:px-5">
         {subTab === 'semanal' && (
           <VacunacionesSemanal
             weekStart={weekStart}

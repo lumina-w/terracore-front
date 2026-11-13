@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import { Badge } from '@/components/ui/badge'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
@@ -304,7 +306,7 @@ export function SupplyDetailModal({
             <Accordion
               title={`Historial de movimientos${movements.length > 0 ? ` (${movements.length})` : ''}`}
             >
-              {movLoading && <p className="text-sm text-muted-foreground">Cargando...</p>}
+              {movLoading && <ListSkeleton rows={3} label="Cargando movimientos…" />}
               {movError && <p className="text-sm text-destructive">{movError}</p>}
               {!movLoading && !movError && movements.length === 0 && (
                 <p className="text-sm text-muted-foreground italic">Sin movimientos registrados.</p>
@@ -384,15 +386,7 @@ export function SupplyDetailModal({
               Editar
             </Button>
           )}
-          {onDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
-              onClick={() => onDelete(supply._uuid)}
-            >
-              Eliminar
-            </Button>
-          )}
+          {onDelete && <DeleteButton onClick={() => onDelete(supply._uuid)} />}
           <ModalCloseButton onClick={onClose} className="max-md:w-full" />
         </div>
       </div>

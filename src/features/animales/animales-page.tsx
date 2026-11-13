@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -13,6 +14,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -1173,9 +1175,7 @@ function AnimalForm({
       fullScreen
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           {initial && onExitToggle && (
             // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
             <Button
@@ -1186,9 +1186,7 @@ function AnimalForm({
               {isExited(initial) ? 'Revertir baja' : 'Dar de baja'}
             </Button>
           )}
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={16} />}
+          <SaveButton
             disabled={!valid}
             onClick={() =>
               valid &&
@@ -1205,7 +1203,7 @@ function AnimalForm({
             }
           >
             {initial ? 'Guardar cambios' : 'Guardar animal'}
-          </Button>
+          </SaveButton>
         </>
       }
     >
@@ -2203,9 +2201,7 @@ function ExitAnimalModal({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
             iconLeft={<Icon name="check" size={16} />}
@@ -2385,15 +2381,11 @@ function AnimalCard({
             </Button>
           )}
           {canDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={14} />}
+            <DeleteButton
               className="flex-1"
               onClick={onDelete}
               title="Solo para un registro cargado por error: quita también su venta del estado de resultados"
-            >
-              Eliminar
-            </Button>
+            />
           )}
         </div>
       )}
@@ -2803,6 +2795,7 @@ function AnimalesContent() {
       <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6">
         {pageHeader}
         <AnimalsSummaryCards animalsLoading refreshTrigger={refreshTrigger} animals={[]} />
+        <TableSkeleton label="Cargando animales…" />
       </div>
     )
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
@@ -2853,13 +2846,9 @@ function AnimalesContent() {
               </Badge>
             )}
             {selectedIds.size > 0 && canDelete && (
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={16} />}
-                onClick={() => setModal({ kind: 'bulk-delete' })}
-              >
+              <DeleteButton onClick={() => setModal({ kind: 'bulk-delete' })}>
                 Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
-              </Button>
+              </DeleteButton>
             )}
           </div>
 
@@ -3381,16 +3370,8 @@ function AnimalesContent() {
                 onClose={() => setModal(null)}
                 footer={
                   <>
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={16} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={16} />}
+                    <CancelButton onClick={() => setModal(null)} />
+                    <DeleteButton
                       onClick={async () => {
                         try {
                           await remove(modal.row._uuid)
@@ -3401,9 +3382,7 @@ function AnimalesContent() {
                           showToast(e instanceof Error ? e.message : String(e), 'error')
                         }
                       }}
-                    >
-                      Eliminar
-                    </Button>
+                    />
                   </>
                 }
               >
@@ -3442,13 +3421,7 @@ function AnimalesContent() {
                 onClose={() => setModal(null)}
                 footer={
                   <>
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={16} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
+                    <CancelButton onClick={() => setModal(null)} />
                     <Button
                       variant="primary"
                       iconLeft={<Icon name="check" size={16} />}
@@ -3485,21 +3458,12 @@ function AnimalesContent() {
                 onClose={() => setModal(null)}
                 footer={
                   <>
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={16} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={16} />}
+                    <CancelButton onClick={() => setModal(null)} />
+                    <DeleteButton
                       disabled={bulkDeleting}
                       onClick={confirmBulkDelete}
-                    >
-                      {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                    </Button>
+                      loading={bulkDeleting}
+                    />
                   </>
                 }
               >
@@ -3561,21 +3525,8 @@ function AnimalesContent() {
               onClose={() => setNoteModal(null)}
               footer={
                 <>
-                  <Button
-                    variant="secondary"
-                    iconLeft={<Icon name="x" size={16} />}
-                    onClick={() => setNoteModal(null)}
-                  >
-                    Cancelar
-                  </Button>
-                  <Button
-                    variant="primary"
-                    iconLeft={<Icon name="save" size={16} />}
-                    disabled={savingNote}
-                    onClick={saveNote}
-                  >
-                    {savingNote ? 'Guardando…' : 'Guardar'}
-                  </Button>
+                  <CancelButton onClick={() => setNoteModal(null)} />
+                  <SaveButton disabled={savingNote} onClick={saveNote} loading={savingNote} />
                 </>
               }
             >

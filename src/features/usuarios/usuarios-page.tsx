@@ -1,4 +1,5 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
@@ -18,6 +19,7 @@ import { UserPhoto } from '@/components/ui/user-photo'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
@@ -489,17 +491,11 @@ function UsuarioForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid || !isDirty}
             onClick={() => valid && isDirty && onSave({ ...d, rol: d.rol as Rol })}
-          >
-            Guardar cambios
-          </Button>
+          />
         </>
       }
     >
@@ -680,9 +676,7 @@ function InviteForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
             iconLeft={<Icon name="send" size={15} />}
@@ -827,9 +821,7 @@ function ChangeRoleForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="primary"
             iconLeft={<Icon name="shield-check" size={15} />}
@@ -1451,18 +1443,8 @@ function AccessForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
-            disabled={!dirty || busy || loading}
-            loading={busy}
-            onClick={save}
-          >
-            Guardar cambios
-          </Button>
+          <CancelButton onClick={onCancel} />
+          <SaveButton disabled={!dirty || busy || loading} loading={busy} onClick={save} />
         </>
       }
     >
@@ -1483,7 +1465,7 @@ function AccessForm({
               Un administrador entra a todas las sedes, también a las nuevas.
             </Notice>
           ) : loading ? (
-            <p className="m-0 text-sm text-muted-foreground">Cargando accesos…</p>
+            <ListSkeleton rows={3} label="Cargando accesos…" />
           ) : error ? (
             <Notice tone="error" icon={<Icon name="circle-alert" size={14} className="shrink-0" />}>
               {error}
@@ -1786,7 +1768,7 @@ function UsuariosContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsInvite, loading, isAdmin])
 
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando usuarios…</div>
+  if (loading) return <PageSkeleton label="Cargando usuarios…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const hasFilter = !!(
@@ -2311,13 +2293,7 @@ function UsuariosContent() {
           onClose={() => setModal(null)}
           footer={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
+              <CancelButton onClick={() => setModal(null)} />
               <Button
                 variant="danger"
                 className={DANGER_SOLID}
@@ -2375,17 +2351,9 @@ function UsuariosContent() {
           onClose={() => setModal(null)}
           footer={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
+              <CancelButton onClick={() => setModal(null)} />
+              <DeleteButton
                 className={DANGER_SOLID}
-                iconLeft={<Icon name="trash-2" size={15} />}
                 onClick={async () => {
                   try {
                     await remove(modal.row._uuid)
@@ -2395,9 +2363,7 @@ function UsuariosContent() {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
-              >
-                Eliminar
-              </Button>
+              />
             </>
           }
         >

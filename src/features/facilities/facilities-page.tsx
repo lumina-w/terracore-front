@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { Notice } from '@/components/molecules/notice'
 import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -19,6 +20,7 @@ import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
@@ -112,12 +114,8 @@ function FacilityForm({
       onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid}
             loading={saving}
             onClick={async () => {
@@ -130,8 +128,8 @@ function FacilityForm({
               }
             }}
           >
-            Guardar sede
-          </Button>
+            {initial ? 'Guardar cambios' : 'Guardar sede'}
+          </SaveButton>
         </>
       }
     >
@@ -309,7 +307,7 @@ function FacilitiesContent() {
     )
   }, [facilities, query])
 
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando sedes…</div>
+  if (loading) return <PageSkeleton label="Cargando sedes…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const toggleActive = (f: Facility, is_active: boolean) =>
@@ -516,16 +514,8 @@ function FacilitiesContent() {
           onClose={() => setModal(null)}
           footer={
             <>
-              <Button
-                variant="secondary"
-                iconLeft={<Icon name="x" size={15} />}
-                onClick={() => setModal(null)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={15} />}
+              <CancelButton onClick={() => setModal(null)} />
+              <DeleteButton
                 onClick={async () => {
                   try {
                     await remove(modal.row.id)
@@ -535,9 +525,7 @@ function FacilitiesContent() {
                     reportError(e)
                   }
                 }}
-              >
-                Eliminar
-              </Button>
+              />
             </>
           }
         >

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Check, X, FileDown, CheckCircle2, Send } from 'lucide-react'
+import { Check, FileDown, CheckCircle2, Send } from 'lucide-react'
 import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
+import { CancelButton } from '@/components/ui/action-buttons'
 
 // One entry per module `backend/exports/views.py` accepts in `_VALID_MODULES`.
 const MODULE_LABEL: Record<string, string> = {
@@ -91,15 +92,7 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                size="md"
-                iconLeft={<X size={16} />}
-                onClick={onClose}
-                disabled={busy}
-              >
-                Cancelar
-              </Button>
+              <CancelButton size="md" onClick={onClose} disabled={busy} />
               <Button
                 variant="primary"
                 size="md"

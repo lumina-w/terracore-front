@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import { Badge } from '@/components/ui/badge'
 import {
   CROP_STATUS_LABEL,
@@ -149,15 +150,7 @@ export function CropDetailModal({
         {
           <div className="flex shrink-0 gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
             <ModalCloseButton onClick={onClose} />
-            {onDelete && (
-              <Button
-                variant="danger"
-                iconLeft={<Icon name="trash-2" size={14} />}
-                onClick={() => onDelete(crop)}
-              >
-                Eliminar
-              </Button>
-            )}
+            {onDelete && <DeleteButton onClick={() => onDelete(crop)} />}
             {onEdit && (
               <Button
                 variant="primary"

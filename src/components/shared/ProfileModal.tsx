@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/ui/info-tip'
 import { PLAN_HIGHLIGHTS } from '@/lib/plan'
 import { Button } from '@/components/ui/button'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { PhoneInput } from '@/components/ui/phone-input'
@@ -568,12 +569,8 @@ export function ProfileModal({
               </p>
             </div>
             <FooterBar>
-              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="save" size={16} />}
+              <CancelButton onClick={onClose} />
+              <SaveButton
                 disabled={!isDirty || !personalValid}
                 onClick={async () => {
                   try {
@@ -593,9 +590,7 @@ export function ProfileModal({
                     onSave(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
-              >
-                Guardar cambios
-              </Button>
+              />
             </FooterBar>
           </div>
         )}
@@ -663,12 +658,8 @@ export function ProfileModal({
               {isAdmin && <VerificationSection hasNit={Boolean(initialProfile?.nit)} />}
             </div>
             <FooterBar>
-              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="save" size={16} />}
+              <CancelButton onClick={onClose} />
+              <SaveButton
                 disabled={!isDirty || Boolean(nitMsg)}
                 onClick={async () => {
                   try {
@@ -685,9 +676,7 @@ export function ProfileModal({
                     onSave(e instanceof Error ? e.message : String(e), 'error')
                   }
                 }}
-              >
-                Guardar cambios
-              </Button>
+              />
             </FooterBar>
           </div>
         )}
@@ -774,9 +763,7 @@ export function ProfileModal({
               )}
             </div>
             <FooterBar>
-              <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-                Cancelar
-              </Button>
+              <CancelButton onClick={onClose} />
               <Button
                 variant="primary"
                 iconLeft={<Icon name="key-round" size={16} />}

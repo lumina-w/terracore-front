@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { useCropProfitability } from '@/hooks/useFinance'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -26,7 +27,7 @@ const n = (v: number | string | null | undefined): number => Number(v ?? 0)
 function CropProfitabilitySection() {
   const { profitability, loading, error, source, hasPending } = useCropProfitability()
 
-  if (loading) return <StateMessage>Cargando rentabilidad por cultivo…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por cultivo…" />
   if (error)
     return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
 

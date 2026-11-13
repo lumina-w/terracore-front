@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useEffect, useState } from 'react'
@@ -298,7 +299,7 @@ function RangeView({
   if (!range) {
     return <StateMessage>Elige las dos fechas del rango para ver los resultados.</StateMessage>
   }
-  if (loading) return <StateMessage>Cargando resultados…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando resultados…" />
   // The field messages are already under the date pickers.
   if (error && !fieldErrors)
     return <StateMessage tone="error">No se pudo cargar el período: {error}</StateMessage>
@@ -333,7 +334,7 @@ function MonthlyHistory({
     }
   }, [statements, selectedId])
 
-  if (loading) return <StateMessage>Cargando histórico…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando histórico…" />
   if (error) {
     const blocked = errorStatus === 403
     return (

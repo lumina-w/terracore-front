@@ -285,7 +285,7 @@ describe('FacilityForm on edit', () => {
     mockFacilitiesList([FACILITY])
     renderFacilities()
     await userEvent.click(screen.getByTitle('Editar'))
-    const save = screen.getByText('Guardar sede').closest('button')!
+    const save = screen.getByText('Guardar cambios').closest('button')!
     expect(save).toBeDisabled()
     const name = screen.getByPlaceholderText('Ej. Finca Santa Rosa')
     await userEvent.type(name, 'X')
@@ -312,7 +312,7 @@ describe('FacilityForm on edit', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Corral' }))
     await userEvent.click(screen.getByLabelText(/^Estado de la sede/))
     await userEvent.click(screen.getByRole('button', { name: 'Inactiva' }))
-    await userEvent.click(screen.getByText('Guardar sede'))
+    await userEvent.click(screen.getByText('Guardar cambios'))
     expect(update).toHaveBeenCalledWith('f-1', {
       name: 'Finca La Esperanza',
       type: 'pen',
@@ -325,7 +325,7 @@ describe('FacilityForm on edit', () => {
     mockFacilitiesList([{ ...FACILITY, address: '' }])
     renderFacilities()
     await userEvent.click(screen.getByTitle('Editar'))
-    const save = screen.getByText('Guardar sede').closest('button')!
+    const save = screen.getByText('Guardar cambios').closest('button')!
     await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), ' 2')
     expect(save).toBeDisabled()
     await userEvent.type(screen.getByPlaceholderText('Vereda, municipio, departamento'), 'Km 9')
@@ -446,12 +446,6 @@ describe('FacilityAccessModal', () => {
     await userEvent.click(within(dialog()).getByText('Guardar cambios'))
     expect(grant).toHaveBeenCalledTimes(1)
     expect(grant).toHaveBeenCalledWith('u-2', 'f-1')
-  })
-
-  it('opens softly: the dialog carries the opening animation class', async () => {
-    renderFacilities()
-    await userEvent.click(screen.getByText('Accesos por sede'))
-    expect(dialog()).toHaveClass('tc-modal-soft')
   })
 
   it('opens from /sedes?accesos=1, where the old /sedes/permisos link lands', () => {

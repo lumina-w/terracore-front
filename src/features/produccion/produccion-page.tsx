@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { Collapse } from '@/components/molecules/collapse'
@@ -78,6 +79,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { BatchDetailModal } from '@/features/produccion/BatchDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { Button } from '@/components/ui/button'
+import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -1761,12 +1763,8 @@ function LoteForm({
       className="md:max-w-[560px]"
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="save" size={15} />}
+          <CancelButton onClick={onCancel} />
+          <SaveButton
             disabled={!valid || (!!initial && !isDirty)}
             onClick={() =>
               valid &&
@@ -1796,8 +1794,8 @@ function LoteForm({
               })
             }
           >
-            Guardar
-          </Button>
+            {initial ? 'Guardar cambios' : 'Guardar lote'}
+          </SaveButton>
         </>
       }
     >
@@ -2169,9 +2167,7 @@ function ImportProdModal({
       }
       footer={
         <>
-          <Button variant="secondary" iconLeft={<Icon name="x" size={15} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           {stage === 'preview' && parsed && parsed.valid.length > 0 && (
             <Button
               variant="primary"
@@ -2735,7 +2731,7 @@ function ProduccionContent() {
     setOpenFilter,
   }
 
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando producción…</div>
+  if (loading) return <PageSkeleton label="Cargando producción…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   return (
@@ -2903,7 +2899,9 @@ function ProduccionContent() {
             </div>
           ) : (
             <>
-              <BarChart data={barData} productos={productosEnRango} mode={chartMode} />
+              <div key={`${chartMode}-${granularity}`} className="animate-tc-fade-up">
+                <BarChart data={barData} productos={productosEnRango} mode={chartMode} />
+              </div>
               <div className="flex flex-wrap gap-3 mt-2 justify-center">
                 {productosEnRango.map((p) => (
                   <span
@@ -3253,15 +3251,11 @@ function ProduccionContent() {
                       </Button>
                     )}
                     {canDelete && (
-                      <Button
-                        variant="danger"
+                      <DeleteButton
                         size="md"
                         fullWidth
-                        iconLeft={<Icon name="trash-2" size={14} />}
                         onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                      >
-                        Eliminar
-                      </Button>
+                      />
                     )}
                   </div>
                 )}
@@ -3568,17 +3562,9 @@ function ProduccionContent() {
                 className="md:max-w-[420px]"
                 footer={
                   <>
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={15} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
+                    <CancelButton onClick={() => setModal(null)} />
+                    <DeleteButton
                       disabled={bulkDeleting}
-                      iconLeft={<Icon name="trash-2" size={15} />}
                       onClick={async () => {
                         setBulkDeleting(true)
                         const ids = [...selectedIds]
@@ -3604,9 +3590,8 @@ function ProduccionContent() {
                           setBulkDeleting(false)
                         }
                       }}
-                    >
-                      {bulkDeleting ? 'Eliminando…' : 'Eliminar'}
-                    </Button>
+                      loading={bulkDeleting}
+                    />
                   </>
                 }
               >
@@ -3673,16 +3658,8 @@ function ProduccionContent() {
                 className="md:max-w-[420px]"
                 footer={
                   <>
-                    <Button
-                      variant="secondary"
-                      iconLeft={<Icon name="x" size={15} />}
-                      onClick={() => setModal(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      iconLeft={<Icon name="trash-2" size={15} />}
+                    <CancelButton onClick={() => setModal(null)} />
+                    <DeleteButton
                       onClick={async () => {
                         try {
                           await remove(modal.row._uuid)
@@ -3692,9 +3669,7 @@ function ProduccionContent() {
                           showToast(e instanceof Error ? e.message : String(e), 'error')
                         }
                       }}
-                    >
-                      Eliminar
-                    </Button>
+                    />
                   </>
                 }
               >

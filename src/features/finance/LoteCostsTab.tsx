@@ -1,4 +1,5 @@
 import { SectionCard } from '@/components/molecules/section-card'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { colMinWidth } from '@/lib/tableWidths'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +14,7 @@ import { CardNote, EmptyState, StateMessage, tdCls, thCls } from './ui'
 export function LoteCostsTab() {
   const { loteCosts, loading, error, source, hasPending } = useLoteCosts()
 
-  if (loading) return <StateMessage>Cargando rentabilidad por lote…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por lote…" />
   if (error)
     return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
 

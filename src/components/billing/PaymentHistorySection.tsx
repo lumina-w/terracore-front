@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -40,7 +41,7 @@ export function PaymentHistorySection() {
   return (
     <SectionCard title="Historial de pagos">
       <div className="px-5 py-3">
-        {loading && <p className="text-sm text-muted-foreground">Cargando…</p>}
+        {loading && <ListSkeleton rows={3} label="Cargando pagos…" />}
         {error && <p className="text-sm text-destructive-900">{error}</p>}
 
         {!loading && !error && data && (

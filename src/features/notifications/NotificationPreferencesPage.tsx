@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, MessageCircle, Smartphone } from 'lucide-react'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -56,7 +57,7 @@ export function NotificationPreferencesPage() {
           }
         />
 
-        {loading && <p className="text-md text-muted-foreground">Cargando tus preferencias...</p>}
+        {loading && <ListSkeleton rows={4} label="Cargando tus preferencias…" />}
         {error && !data && <Notice tone="error">{error}</Notice>}
         {saveError && <Notice tone="error">{saveError}</Notice>}
         {queued && (

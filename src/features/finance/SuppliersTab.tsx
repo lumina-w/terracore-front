@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -99,7 +100,7 @@ function SupplierForm({
       icon="truck"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
+      submitLabel={isNew ? 'Guardar proveedor' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >
@@ -197,7 +198,7 @@ export function SuppliersTab() {
     }
   }
 
-  if (loading) return <StateMessage>Cargando proveedores…</StateMessage>
+  if (loading) return <TableSkeleton rows={5} label="Cargando proveedores…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
 

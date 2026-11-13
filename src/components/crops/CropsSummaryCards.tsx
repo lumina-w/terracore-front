@@ -23,12 +23,12 @@ const STATUS_DOT: Record<CropStatus, string> = {
 
 function SummarySkeleton() {
   return (
-    <div className="flex animate-pulse flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]">
-      <div className="h-3.5 w-28 rounded bg-muted" />
-      <div className="h-[30px] w-14 rounded bg-muted" />
+    <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]">
+      <div className="h-3.5 w-28 rounded tc-skeleton" />
+      <div className="h-[30px] w-14 rounded tc-skeleton" />
       <div className="flex flex-wrap gap-1.5">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-5 w-16 rounded-pill bg-muted" />
+          <div key={i} className="h-5 w-16 rounded-pill tc-skeleton" />
         ))}
       </div>
     </div>

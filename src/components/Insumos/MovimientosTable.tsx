@@ -14,6 +14,7 @@ import { fmtQty } from '@/lib/quantity'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
@@ -370,23 +371,14 @@ export function MovimientosMobileCards({
             {isAdmin ||
             (isOwnMovement(m, currentUserId, currentUserName, currentUserEmail) &&
               isInEditWindow(m)) ? (
-              <Button
-                variant="danger"
+              <DeleteButton
                 size="sm"
                 className="max-md:min-h-10"
                 disabled={deletingId === m.id}
                 onClick={() => onDelete(m)}
                 title="Eliminar movimiento"
-                iconLeft={
-                  deletingId === m.id ? (
-                    <Icon name="loader-circle" size={12} className="animate-spin" />
-                  ) : (
-                    <Icon name="trash-2" size={12} />
-                  )
-                }
-              >
-                Eliminar
-              </Button>
+                loading={deletingId === m.id}
+              />
             ) : (
               <TooltipWrap
                 tip={getDisabledTip(m, currentUserId, currentUserName, currentUserEmail)}

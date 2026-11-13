@@ -28,10 +28,10 @@ function activityDetail(n: AppNotification): string {
 function SkeletonRow() {
   return (
     <li className="flex items-start gap-3 py-2.5">
-      <div className="size-7 shrink-0 animate-pulse rounded-full bg-muted" />
+      <div className="size-7 shrink-0 tc-skeleton rounded-full" />
       <div className="flex-1 space-y-1.5 py-0.5">
-        <div className="h-3 bg-muted animate-pulse rounded w-4/5" />
-        <div className="h-2.5 bg-muted animate-pulse rounded w-1/3" />
+        <div className="h-3 tc-skeleton rounded w-4/5" />
+        <div className="h-2.5 tc-skeleton rounded w-1/3" />
       </div>
     </li>
   )

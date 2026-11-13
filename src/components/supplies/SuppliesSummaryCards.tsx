@@ -19,7 +19,6 @@ const TONE_STYLES: Record<
     chip: string
     divider: string
     pill: string
-    skeleton: string
   }
 > = {
   info: {
@@ -29,7 +28,6 @@ const TONE_STYLES: Record<
     chip: toneChip.info,
     divider: 'border-muted',
     pill: 'border-border bg-background text-foreground',
-    skeleton: 'bg-muted',
   },
   success: {
     shell: 'bg-white border-border',
@@ -38,7 +36,6 @@ const TONE_STYLES: Record<
     chip: toneChip.success,
     divider: 'border-muted',
     pill: 'border-success-300 bg-success-100 text-success-foreground',
-    skeleton: 'bg-muted',
   },
   warning: {
     shell: 'bg-warning-100 border-warning-300',
@@ -47,7 +44,6 @@ const TONE_STYLES: Record<
     chip: 'bg-white text-warning-foreground',
     divider: 'border-warning-300',
     pill: 'border-warning-300 bg-white text-warning-foreground',
-    skeleton: 'bg-warning-300/50',
   },
   danger: {
     shell: 'bg-destructive-100 border-destructive-300',
@@ -56,7 +52,6 @@ const TONE_STYLES: Record<
     chip: 'bg-white text-destructive-900',
     divider: 'border-destructive-300',
     pill: 'border-destructive-300 bg-white text-destructive-900',
-    skeleton: 'bg-destructive-300/50',
   },
 }
 
@@ -147,15 +142,15 @@ function SkeletonCard({ tone, className }: { tone: StatTone; className?: string 
   return (
     <div
       className={cn(
-        'flex animate-pulse items-center gap-3.5 rounded-xl border px-3 py-2.5 md:px-5 md:py-[18px]',
+        'flex items-center gap-3.5 rounded-xl border px-3 py-2.5 md:px-5 md:py-[18px]',
         styles.shell,
         className,
       )}
     >
-      <div className={cn('size-11 rounded-xl max-md:hidden', styles.skeleton)} />
+      <div className="tc-skeleton size-11 rounded-xl max-md:hidden" />
       <div className="flex flex-col gap-1.5">
-        <div className={cn('h-6 w-12 rounded', styles.skeleton)} />
-        <div className={cn('h-3 w-24 rounded', styles.skeleton)} />
+        <div className="tc-skeleton h-6 w-12 rounded" />
+        <div className="tc-skeleton h-3 w-24 rounded" />
       </div>
     </div>
   )

@@ -4,6 +4,7 @@ import { fmtQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/ui/action-buttons'
 import type { LoteProd } from './types'
 import { fmtCOP } from './numbers'
 
@@ -220,15 +221,7 @@ export function BatchDetailModal({
         {/* Footer */}
         <div className="px-5 py-4 border-t border-border shrink-0 flex items-center gap-2 max-md:pb-6">
           <ModalCloseButton onClick={onClose} className={onEdit ? undefined : 'flex-1'} />
-          {onDelete && (
-            <Button
-              variant="danger"
-              iconLeft={<Icon name="trash-2" size={16} />}
-              onClick={() => onDelete(batch._uuid)}
-            >
-              Eliminar
-            </Button>
-          )}
+          {onDelete && <DeleteButton onClick={() => onDelete(batch._uuid)} />}
           {onEdit && (
             <Button
               variant="primary"

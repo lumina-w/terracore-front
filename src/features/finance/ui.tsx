@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
 import { EmptyState as SharedEmptyState } from '@/components/molecules/empty-state'
@@ -239,12 +240,10 @@ export function ModalShell({
         </div>
 
         <div className="px-6 py-3.5 border-t border-border bg-background shrink-0 flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" loading={saving} iconLeft={<Icon name="check" size={16} />}>
+          <CancelButton onClick={onClose} />
+          <SaveButton type="submit" loading={saving}>
             {submitLabel}
-          </Button>
+          </SaveButton>
         </div>
       </form>
     </div>,
@@ -286,9 +285,7 @@ export function ConfirmDialog({
           </div>
         </div>
         <div className="px-6 py-3.5 border-t border-border bg-background flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
-          <Button variant="secondary" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             variant="danger"
             loading={busy}

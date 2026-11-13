@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PageSkeleton } from '@/components/ui/skeleton'
 import { COL_MIN_W } from '@/lib/tableWidths'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useBilling } from '@/hooks/useBilling'
@@ -173,7 +174,7 @@ export function BillingPage() {
   if (loading && !data)
     return (
       <AppLayout activeNav="billing">
-        <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
+        <PageSkeleton label="Cargando facturación…" cards={2} />
       </AppLayout>
     )
 

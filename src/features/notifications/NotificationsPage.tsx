@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ListSkeleton } from '@/components/ui/skeleton'
 import { COL_MIN_W } from '@/lib/tableWidths'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -444,7 +445,7 @@ export function NotificationsPage() {
 
         {/* Lista */}
         {loading ? (
-          <p className="text-sm text-muted-foreground">Cargando…</p>
+          <ListSkeleton rows={5} label="Cargando notificaciones…" className="w-full" />
         ) : fetchError ? (
           <EmptyState
             icon={<BellOff size={22} strokeWidth={1.75} />}

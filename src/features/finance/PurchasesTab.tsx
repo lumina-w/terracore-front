@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
@@ -188,7 +189,7 @@ function PurchaseForm({
       icon="shopping-cart"
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Guardar"
+      submitLabel={isNew ? 'Guardar compra' : 'Guardar cambios'}
       saving={saving}
       error={error}
     >
@@ -358,7 +359,7 @@ export function PurchasesTab() {
     }
   }
 
-  if (loading || suppliersLoading) return <StateMessage>Cargando compras…</StateMessage>
+  if (loading || suppliersLoading) return <TableSkeleton rows={5} label="Cargando compras…" />
   if (error)
     return <StateMessage tone="error">No se pudieron cargar las compras: {error}</StateMessage>
 
