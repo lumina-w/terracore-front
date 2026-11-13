@@ -473,13 +473,26 @@ renders `CardForm` mocks `@/lib/wompi` with both functions. Detail in
   `PhoneInput` (`components/ui/phone-input.tsx`) is the one field to use everywhere there is a
   phone (signup, Google onboarding, `ProfileModal`, invite/edit user): a country dropdown with
   search and bundled SVG flags (`country-flag-icons`, never emoji: Windows does not draw them
-  and the app is offline) plus the national number. Countries and length ranges live in
-  `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
+  and the app is offline) plus the national number. Only Latin America is offered (Colombia
+  first); countries and length ranges live in `lib/countries.ts`, parsing and validation in `lib/phone.ts`. A phone saved before the dial
   code existed is shown as a Colombian number and is not rewritten (nor revalidated) until the
   user edits it.
 - **Identity document**: `DocumentField` (`components/shared/document-field.tsx`) is the type
-  (`CC` / `CE`, the project's `CustomSelect`) plus the number; `lib/document.ts` mirrors the
-  backend format per type (CC 5-12 digits, CE 4-15 letters or digits).
+  (`CC` / `CE` / `PA` / `PPT` / `PEP` / `DIE`, the project's `CustomSelect`) plus the number;
+  `lib/document.ts` mirrors the backend format per type (CC 5-12 digits, CE 4-15 letters or
+  digits, PA 5-20 letters or digits, PPT and PEP 4-20 digits, DIE 4-20 letters or digits). In a
+  form it goes inside `FormGridWide` (`sideBySide`): type and number on one full row.
+- **NIT** (optional, profile Empresarial tab): `lib/nit.ts` mirrors the backend `validate_nit`:
+  base, dash and the DIAN check digit (`900123456-7`), dots and spaces ignored; a NIT saved
+  before the rule is only checked once it is edited.
+- **Profile photo**: each user sets only their own, from `ProfileModal`
+  (`uploadAvatar`/`deleteAvatar` in `usuariosService.ts`, `POST/DELETE /auth/users/me/avatar/`).
+  `avatarFileError` refuses more than 2 MB or a file whose first bytes are not JPEG, PNG or WEBP
+  before sending; the backend re-encodes it. A photo is not queued offline (it would sit in
+  IndexedDB): without a connection the upload fails with a message. `UserPhoto`
+  (`components/ui/user-photo.tsx`) draws it, or the initials when there is none, it fails to load
+  (offline: `/media/` is not cached) or the url is not a same-origin `/media/` path. Vite proxies
+  `/media` to the backend in dev.
 - **Free text** (name, company, job title, address): `lib/textRules.ts` mirrors the backend
   validators with `\p{L}`/`\p{M}`, so tildes, ñ and ü are accepted. Use `filteredInput(filter,
 set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is composing, or
@@ -487,6 +500,13 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
 - **Own profile** (`ProfileModal`): the email is editable by every role (`isValidEmail` + `normalizeEmail`, `lib/email.ts`;
   sent in `PATCH /auth/users/me/` only when it changed; the backend answers 400 `errors.email` if another account has it).
   Name, Cargo and Teléfono are admin-only (disabled for the rest; the backend answers 403 if forced).
+  The role is a chip next to the name, not a field; an admin also gets an `InfoTip` on the plan
+  listing what it brings (`PLAN_HIGHLIGHTS`, `lib/plan.ts`).
+- **Usuarios** is a card grid, not a table. Each former column filter is a `FilterButton` (Cargo is a
+  list of the team's titles, Teléfono takes digits only, date ranges use the same calendar as
+  Animales) plus a sort dropdown. "Accesos por sede" opens `AccessForm` in Usuarios (role dropdown
+  and a switch per facility, saved together through `useFacilityPermissions`) instead of
+  navigating to `/sedes/permisos`. Every role picker is a dropdown.
 - **Help tips**: `InfoTip` (`components/ui/info-tip.tsx`) opens on hover, focus and tap.
   The license and referral code fields of signup and the Google onboarding use it.
 - **Google signup** asks `openid email profile` plus `user.phonenumbers.read`; the answer of
@@ -505,7 +525,9 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
 - **Every modal form lays its fields in two columns, on every width** (`components/molecules/form-grid.tsx`,
   `FormGrid`). Only parity decides a field's width: with an odd number of rendered fields the last one takes
   both columns, otherwise every field (Notas and chip groups included) takes one. Do not span a field by
-  hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count.
+  hand (`col-span-2`) inside a form; put the fields straight in `FormGrid` and let it count. The one
+  exception is a field that holds two controls side by side (the identity document): wrap it in
+  `FormGridWide`, which takes a whole row and widens a field left alone right before it.
 - **Quantities of supplies and products take up to 3 decimals** (0.5 kg, 1.25 L): `lib/quantity.ts`
   (`QTY_DECIMALS`, `roundQty`/`addQty` for sums, `fmtQty` for display, `quantityFromClean` for a
   `NumberInput` value, `parseQuantityText` for CSV/Excel cells where `0,5` and `1.25` work and `1.500` is
