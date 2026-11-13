@@ -28,6 +28,59 @@ JWT. Tokens siempre en `localStorage` (la sesión es persistente, sin "Recordarm
 3. Si el refresh tiene éxito → reintenta la llamada original
 4. Si el refresh falla → limpia tokens + redirige a `/ingresar`
 
+### Cambio de contraseña y sesiones
+
+El backend cierra las sesiones del usuario cuando cambia la contraseña
+(`terracore-back`, `docs/API.md § Cambio de contraseña y sesiones`):
+
+- **Restablecerla** con el enlace del correo (`resetPassword()`) cierra todas. La respuesta no
+  trae tokens: la persona entra de nuevo con la contraseña nueva.
+- **Cambiarla** con sesión iniciada (`changePassword()`) cierra todas, también la de la
+  petición, y la respuesta trae `access` y `refresh` para este dispositivo. `changePassword()`
+  los guarda con `saveTokens()` antes de devolver, así que `ProfileModal` y `/cambiar-clave` no
+  hacen nada más. Un backend anterior responde sin tokens y no cierra nada: se conserva el par
+  guardado.
+- El cambio no se encola nunca (necesita conexión), así que no existe una repetición posterior
+  que tenga que guardar tokens.
+- **En los demás dispositivos** la siguiente petición recibe `401` y el refresh se rechaza: es
+  el paso 4 de arriba. Ese camino no borra la base local (solo lo hacen `logoutUser()` y entrar
+  con otra cuenta): la bandeja de salida y la cola de acciones quedan como estaban y se
+  sincronizan cuando la misma cuenta vuelve a entrar.
+- Mientras el cambio de este dispositivo está en vuelo, un refresh rechazado no cierra la
+  sesión: el servidor ya cerró el par anterior y la respuesta con el nuevo aún no llega.
+
+### Aceptación de los Términos
+
+El backend guarda cuándo aceptó cada cuenta los Términos y la Política de privacidad, y qué
+versión (`terracore-back`, `docs/API.md § Aceptación de los Términos`). La casilla es siempre
+`TermsLabel` (`src/features/auth/terms-label.tsx`).
+
+| Dónde                             | Petición                                                     | Sin la aceptación                                                      |
+| --------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Registro con correo               | `POST /auth/register/` con `accept_terms: true`              | `400` con `errors.accept_terms`                                        |
+| Google, correo sin cuenta         | `POST /auth/google/` con `accept_terms: true`                | `400` con `code: "terms_required"`; no se crea nada                    |
+| Google, cuenta que ya existe      | `POST /auth/google/` (no necesita `accept_terms`)            | Entra igual                                                            |
+| Cuenta sin aceptación (al entrar) | `POST /auth/users/me/accept-terms/` con `accept_terms: true` | `GET /auth/users/me/` sigue diciendo `terms_acceptance_required: true` |
+
+- **Google en dos pasos.** La primera petición no manda `accept_terms`. Si responde
+  `terms_required`, `login-page.tsx` muestra la casilla en un `DialogCard` y repite la petición
+  con el mismo token de Google (se guarda solo en memoria; sirve hasta que vence, alrededor de
+  una hora) y `accept_terms: true`. "Cancelar" no manda nada más: no queda ninguna cuenta. Si
+  el token venció entre las dos peticiones, el paso se cierra con un mensaje y la persona
+  vuelve a pulsar Google.
+- **Cuentas sin aceptación** (anteriores al cambio o invitadas por un admin). `AuthProvider` lee
+  `terms_acceptance_required` de `/auth/users/me/` (`termsRequired`) y `ProtectedRoute` manda a
+  `/aceptar-terminos` (`AcceptTermsPage`). Va después del cambio de contraseña obligatorio
+  (`/cambiar-clave`), nunca antes.
+- **Sin conexión.** `acceptTerms()` es una escritura encolable (`src/lib/pendingActions.ts`):
+  la persona acepta, sigue trabajando y el servidor lo registra al repetir la cola. Mientras la
+  acción espera, la cuenta cuenta como aceptada (`acceptanceQueued()`), aunque un `/me` recién
+  leído diga lo contrario.
+- **Datos que faltan nunca bloquean.** Solo un `true` explícito pide la aceptación
+  (`meRequiresTerms()` en `src/lib/terms.ts`). Un `/me` sin el campo (backend anterior, o
+  guardado antes de este cambio) es "no hace falta".
+- **Un cambio de versión no vuelve a pedirla**: el backend solo mira si existe una aceptación.
+
 ### Cuenta inactiva (`403 tenant_inactive`)
 
 Si el backend responde `403` con `"code": "tenant_inactive"` (tenant con `active=False`),
@@ -60,11 +113,12 @@ la vista; la pantalla completa "TRIAL EXPIRADO" queda solo para lo que no se pue
 | `clearTokens()`                          | Elimina tokens de ambos storages                                                               |
 | `getStoredToken()`                       | Lee `tc_access` de localStorage                                                                |
 | `loginUser(email, password)`             | POST `/auth/login/`                                                                            |
-| `registerUser(...)`                      | POST `/auth/register/`                                                                         |
+| `registerUser(...)`                      | POST `/auth/register/` (el último argumento, `acceptTerms`, es la casilla de los Términos)     |
 | `confirmEmail(email, code)`              | POST `/auth/confirm-email/`                                                                    |
 | `forgotPasswordUser(email)`              | POST `/auth/forgot-password/`                                                                  |
 | `resetPassword(token, newPassword)`      | POST `/auth/reset-password/`                                                                   |
-| `changePassword(oldPw, newPw)`           | POST `/auth/users/me/change-password/`                                                         |
+| `changePassword(oldPw, newPw)`           | POST `/auth/users/me/change-password/` y guarda el par nuevo de la respuesta                   |
+| `acceptTerms()`                          | POST `/auth/users/me/accept-terms/`; sin conexión se encola y se responde como aceptada        |
 | `activateLicenseWithToken(access, code)` | POST `/billing/activate/` con un access token que aún no está guardado (onboarding con Google) |
 | `logoutUser()`                           | POST `/auth/logout/` con el refresh token + limpia tokens y la base offline                    |
 

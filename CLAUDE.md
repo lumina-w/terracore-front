@@ -143,7 +143,8 @@ Backend lives in the sibling `terracore-back` repo; this is a pure SPA client, n
 - `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`): the session gate. No `token` from `useAuth()`
   redirects to `/ingresar`, `authReady=false` waits behind the loader, and `mustChangePassword` redirects to
   `/cambiar-clave`. `PlanRoute` and `OperationRoute` render it themselves, so they never decide before the
-  session is known and a temporary password cannot be skipped by typing the url
+  session is known and a temporary password cannot be skipped by typing the url. After the password it sends
+  an account with no acceptance of the Términos stored (`termsRequired`) to `/aceptar-terminos` (see "Auth requests")
 - `PublicRoute`: redirects to `/panel` if already authenticated
 - `PlanRoute`: the tenant's plan (`tools`, `finance`, `facilities`); sends to `/panel` with `PLAN_BLOCKED_MSG`
 - `OperationRoute`: what the tenant produces (`animals`, `crops`, `healthAnimals`); sends to `/panel` with
@@ -404,7 +405,7 @@ checks it when one of the two dates changed.
 
 **Queue of deferred actions** (`lib/pendingActions.ts`, Dexie `pending_actions`): every
 other write of the REST API (invite a user, change role or state, resend access, facility
-access, operation type, profile and company, password, cancel the plan, referral
+access, operation type, profile and company, cancel the plan, referral
 code, notifications, export requests, movement history). `fetchWithAuth` queues a write
 that did not reach the server when a rule matches, patches the saved GET answers so the
 screen shows it (`_pending` rows get the `DirtyIndicator`), and answers `202` with
@@ -484,6 +485,21 @@ asks the browser to keep it (`navigator.storage.persist()`): feature-detected, s
 browsers show a permission prompt. The browser decides and a refusal changes nothing; there is no
 UI for it.
 
+**A password change closes the other sessions.** The backend ends every session of the user
+when the password changes: a reset (the emailed link) ends all of them, a change by the
+signed-in user ends all of them and answers with a new pair (`access`, `refresh`) for the device
+that asked. `changePassword()` (`services/auth.ts`) is the only caller of that endpoint
+(`ProfileModal`, `/cambiar-clave`) and stores the pair with `saveTokens`; an older backend sends
+none and the stored pair stays. The change is never queued (no rule in `pendingActions.ts`, both
+screens ask for a connection), so no replay needs the pair. While the change is in flight a
+refused refresh does not end the session (`passwordChangesInFlight`): the server closes the old
+pair before its answer brings the new one. On every other device the next request gets a 401
+and the refresh is refused, which is the usual end of a session: `clearTokens()` and
+`/ingresar`. That path never wipes Dexie (only `logoutUser()` and a different account do), a
+push that gets the 401 keeps its outbox and a replayed action goes back to `pending`, so after
+signing in again with the same account the unsynced changes are still there and sync
+(`test/passwordChangeSessions.test.ts`).
+
 ### Auth requests
 
 Every auth request sends its email through `normalizeEmail()` (`lib/email.ts`: trimmed, lowercase), so
@@ -492,6 +508,30 @@ signup, code confirmation, resend, login and recovery agree with the backend's l
 "Demasiados intentos"; a 500 stays "Error del servidor". Login answers every failure with the same 400, so an
 account never confirmed looks like a wrong password: after a failed login the form offers "Ingresa tu código",
 which opens the code screen (with resend) for the typed email and returns to the login.
+
+**Acceptance of the Términos.** The backend stores when each account accepted the Términos and the Política de
+privacidad, and which version. The checkbox is always `TermsLabel` (`features/auth/terms-label.tsx`): do not change
+its wording or its two links without changing `TERMS_ACCEPTANCE_DOCUMENTS` in `terracore-back`. Three places ask:
+
+- **Email signup**: `registerUser()` sends `accept_terms` with the state of the checkbox; the backend answers 400
+  `errors.accept_terms` without it.
+- **Google**: the first `POST /auth/google/` carries no acceptance. If the email has no account the backend creates
+  nothing and answers 400 `code: "terms_required"`; `login-page.tsx` then shows the checkbox in a `DialogCard` and
+  repeats the request with `accept_terms: true` and the same Google token, kept in memory only (it is reusable until
+  it expires, about an hour; if it expired the step closes with a message and the user presses Google again).
+  "Cancelar" sends nothing more, so no account is left behind. An existing account signs in with one request.
+- **Accounts with no acceptance stored** (older than the rule, or invited by an admin): `/auth/users/me/` says
+  `terms_acceptance_required: true`, `AuthProvider` exposes it as `termsRequired` and `ProtectedRoute` sends the user
+  to `/aceptar-terminos` (`AcceptTermsPage`: the checkbox, "Continuar" and "Cerrar sesión"). `acceptTerms()`
+  (`services/auth.ts`) posts to `/auth/users/me/accept-terms/` and the saved `/me` stops asking.
+
+The gate comes after the forced password change, never before: a temporary password is known to whoever handed it
+over, so an acceptance given with it would not prove who accepted. It must never lock anyone out of offline work:
+the acceptance is a queued write (`RULES` in `pendingActions.ts`, one action at most, `sent` patches the saved `/me`
+again once the server took it), an acceptance still waiting in the queue counts as given (`acceptanceQueued()`), and
+only an explicit `true` asks (`meRequiresTerms()` in `lib/terms.ts`): a `/me` without the field, from an older
+backend or saved before the field existed, is "not required". A new version of the documents does not ask again:
+the backend only looks at whether an acceptance exists.
 
 ### Card and Wompi
 

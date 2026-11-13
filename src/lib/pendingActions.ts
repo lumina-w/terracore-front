@@ -1,6 +1,7 @@
 import { db, type PendingAction } from './db'
 import { OfflineError, OFFLINE_WRITE_MESSAGE } from './apiCache'
 import { apiErrorMessage } from './apiError'
+import { ACCEPT_TERMS_DEDUPE } from './terms'
 
 /**
  * Queue of deferred REST actions: the offline support of every write that is
@@ -83,6 +84,12 @@ interface Rule {
   methods: Method[]
   path: RegExp
   plan: (ctx: RuleCtx) => Promise<Plan>
+  /**
+   * Runs once the server accepted the replay of an action of this rule, for what
+   * has to be true locally from then on (a saved answer that a request made in
+   * between left stale).
+   */
+  sent?: () => Promise<void>
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +282,31 @@ const RULES: Rule[] = [
         },
         apply: () => cacheAdd(USERS, user),
       }
+    },
+  },
+  // Accepting the Términos is what lets an account without an acceptance into the
+  // app, so it cannot depend on the connection: a device may learn it is required
+  // (the saved `/me`) and then go offline. The saved `/me` stops asking right away
+  // and the server records the acceptance at replay (it keeps the first one, so a
+  // repeat is harmless). `sent` patches `/me` again: a fresh `/me` read while the
+  // action was waiting still said "required" and was saved over the patch.
+  {
+    methods: ['POST'],
+    path: /^\/api\/v1\/auth\/users\/me\/accept-terms\/$/,
+    plan: async () => ({
+      module: 'Perfil',
+      label: 'Aceptar los Términos y la Política de privacidad',
+      dedupe_key: ACCEPT_TERMS_DEDUPE,
+      response: {
+        status: 202,
+        body: { detail: 'Registramos tu aceptación.', terms_acceptance_required: false },
+      },
+      apply: async () => {
+        await cacheMerge(`${USERS}me/`, { terms_acceptance_required: false })
+      },
+    }),
+    sent: async () => {
+      await cacheMerge(`${USERS}me/`, { terms_acceptance_required: false })
     },
   },
   // Password changes are deliberately not queued: the new password would sit in
@@ -888,6 +920,9 @@ export async function processPendingActions(send: Send): Promise<ActionRunResult
           const real = createdId(answer)
           if (real) await replaceTempId(action.temp_id, real)
         }
+        await ruleFor(action.method, pathOf(action.url))
+          ?.rule.sent?.()
+          .catch(() => {})
         result.sent++
         continue
       }
