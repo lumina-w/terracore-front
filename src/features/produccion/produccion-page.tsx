@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { Collapse } from '@/components/molecules/collapse'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
@@ -2413,7 +2415,7 @@ function ProduccionContent() {
   const [openFilter, setOpenFilter] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -2425,6 +2427,10 @@ function ProduccionContent() {
     setToast({ text, kind })
     toastTimerRef.current = setTimeout(() => setToast(null), 3000)
   }
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: LoteProd) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   useEffect(() => {
     setPage(1)
@@ -3186,9 +3192,11 @@ function ProduccionContent() {
             {paginated.map((r) => (
               <div
                 key={r._uuid}
+                {...lockedRowProps(rowLock(r))}
                 className={cn(
                   'bg-card border border-border rounded-xl p-4',
                   selectedIds.has(r._uuid) && 'border-primary bg-primary-50',
+                  rowLock(r) && LOCKED_ROW_CLASS,
                 )}
               >
                 <div className="mb-2">
@@ -3412,9 +3420,11 @@ function ProduccionContent() {
                   {paginated.map((r) => (
                     <tr
                       key={r._uuid}
+                      {...lockedRowProps(rowLock(r))}
                       className={cn(
                         'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
                         selectedIds.has(r._uuid) && 'bg-primary-50',
+                        rowLock(r) && LOCKED_ROW_CLASS,
                       )}
                     >
                       {canDelete && (

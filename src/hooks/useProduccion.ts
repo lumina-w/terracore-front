@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { LoteProd, BackendBatch, SupplyDiscount } from '@/features/produccion/types'
 import { fromBackend, toBackend } from '@/features/produccion/produccionService'
@@ -179,6 +180,7 @@ export function useProduccion() {
    * write, online and through `/sync/`. Nothing here adjusts a supply.
    */
   const update = async (l: LoteProd, isAdmin = true): Promise<void> => {
+    await assertFacilityAllows('production_batches', l._uuid, 'edit')
     const payload = toBackend(l) as Record<string, unknown>
     if (!isAdmin) delete payload.responsible
     // Read before the write replaces the row: what this edit changes in the
@@ -219,6 +221,7 @@ export function useProduccion() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('production_batches', uuid, 'delete')
     const toReturn = await batchReturn(uuid)
     await purgeEffects()
     // Deleting a batch that was never sent cancels its creation: the outbox

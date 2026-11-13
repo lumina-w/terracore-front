@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { toolImportSpecs } from './importSpecs'
@@ -905,13 +907,17 @@ function HerramientasContent() {
   const [openFilter, setOpenFilt] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<string | null>('nombre')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
 
   const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Herramienta) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   useEffect(() => {
     setPage(1)
@@ -1226,10 +1232,12 @@ function HerramientasContent() {
           {paginated.map((r) => (
             <div
               key={r._uuid}
+              {...lockedRowProps(rowLock(r))}
               className={cn(
                 'rounded-[14px] border border-border bg-white p-4',
                 r.condicion === 'Fuera de servicio' &&
                   'border-destructive-300 bg-destructive-100/30',
+                rowLock(r) && LOCKED_ROW_CLASS,
               )}
             >
               <div className="flex items-start gap-3">
@@ -1361,11 +1369,13 @@ function HerramientasContent() {
                 {paginated.map((r) => (
                   <tr
                     key={r._uuid}
+                    {...lockedRowProps(rowLock(r))}
                     className={cn(
                       'border-b border-muted transition-colors duration-[120ms] last:border-0',
                       r.condicion === 'Fuera de servicio'
                         ? 'bg-destructive-100/30 hover:bg-destructive-100/60'
                         : 'hover:bg-background',
+                      rowLock(r) && LOCKED_ROW_CLASS,
                     )}
                   >
                     <td className="px-5 py-3">

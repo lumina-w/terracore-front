@@ -1,4 +1,6 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { Notice } from '@/components/molecules/notice'
+import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { Building2, Search, Trash2 } from 'lucide-react'
@@ -171,6 +173,41 @@ function FacilityForm({
   )
 }
 
+/**
+ * What deleting a facility does to the records in it: they stay, paused (no edit,
+ * no delete), and lose their facility in every module.
+ */
+function DeleteImpact({ facilityId }: { facilityId: string }) {
+  const [counts, setCounts] = useState<FacilityRecordCount[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    countFacilityRecords(facilityId)
+      .then((c) => alive && setCounts(c))
+      .catch(() => alive && setCounts([]))
+    return () => {
+      alive = false
+    }
+  }, [facilityId])
+  if (!counts || counts.length === 0) return null
+  return (
+    <Notice tone="warning" icon={<Icon name="circle-pause" size={16} className="shrink-0" />}>
+      <span className="flex flex-col gap-1.5">
+        <span>
+          Los registros de esta sede quedan en pausa: no se podrán editar ni eliminar, y se quitará
+          su relación con la sede en cada módulo.
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          {counts.map((c) => (
+            <Badge key={c.label} tone="warning" dot={false}>
+              {c.label}: {c.count}
+            </Badge>
+          ))}
+        </span>
+      </span>
+    </Notice>
+  )
+}
+
 function FacilitiesContent() {
   const { isAdmin } = useRole()
   const { isBlocked, isReadOnly } = useTrialGuard()
@@ -279,7 +316,11 @@ function FacilitiesContent() {
     guard(async () => {
       try {
         await update(f.id, { name: f.name, type: f.type, address: f.address, is_active })
-        showToast(`${f.name} ${is_active ? 'activada' : 'desactivada'}`)
+        showToast(
+          is_active
+            ? `${f.name} activada`
+            : `${f.name} desactivada: sus registros no se pueden editar hasta activarla`,
+        )
       } catch (e) {
         reportError(e)
       }
@@ -500,9 +541,12 @@ function FacilitiesContent() {
             </>
           }
         >
-          <p className="m-0 text-md text-foreground">
-            ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
-          </p>
+          <div className="flex flex-col gap-3">
+            <p className="m-0 text-md text-foreground">
+              ¿Seguro que quieres eliminar <strong>{modal.row.name}</strong> del registro?
+            </p>
+            <DeleteImpact facilityId={modal.row.id} />
+          </div>
         </ModalFrame>
       )}
 

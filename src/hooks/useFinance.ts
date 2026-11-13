@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useActiveFacility } from '@/context/facility-context'
 import { useWriteFacility } from './useWriteFacility'
@@ -373,6 +374,7 @@ export function usePurchases() {
    * the purchase changed. Offline the queued entry carries the whole purchase too.
    */
   const update = async (id: string, draft: PurchaseDraft) => {
+    await assertFacilityAllows('purchases', id, 'edit')
     const payload = purchaseToBackend(draft)
     await offlineMutation({
       model: 'purchases',
@@ -390,6 +392,7 @@ export function usePurchases() {
   }
 
   const remove = async (id: string) => {
+    await assertFacilityAllows('purchases', id, 'delete')
     await offlineMutation({
       model: 'purchases',
       operation: 'delete',
@@ -466,6 +469,7 @@ export function useLosses() {
   }
 
   const update = async (id: string, draft: LossDraft) => {
+    await assertFacilityAllows('losses', id, 'edit')
     const payload = lossToBackend(draft)
     await offlineMutation({
       model: 'losses',
@@ -483,6 +487,7 @@ export function useLosses() {
   }
 
   const remove = async (id: string) => {
+    await assertFacilityAllows('losses', id, 'delete')
     await offlineMutation({
       model: 'losses',
       operation: 'delete',

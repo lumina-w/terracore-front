@@ -1,4 +1,6 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { useFacilityLock } from '@/hooks/useFacilityLock'
+import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
@@ -256,6 +258,7 @@ export function LossesTab() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<LossRecord | null>(null)
   const [deleting, setDeleting] = useState<LossRecord | null>(null)
+  const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -325,7 +328,14 @@ export function LossesTab() {
               </thead>
               <tbody className="divide-y divide-muted">
                 {losses.map((l) => (
-                  <tr key={l.id} className="hover:bg-background transition-colors duration-[120ms]">
+                  <tr
+                    key={l.id}
+                    {...lockedRowProps(lockOf(l.facility))}
+                    className={cn(
+                      'hover:bg-background transition-colors duration-[120ms]',
+                      lockOf(l.facility) && LOCKED_ROW_CLASS,
+                    )}
+                  >
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
                       {CAUSE_LABELS[l.cause] ?? l.cause}
@@ -348,8 +358,16 @@ export function LossesTab() {
                     <td className={tdCls}>{l.recordedByName || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
-                        onEdit={canWrite ? () => setEditing(l) : undefined}
-                        onDelete={canDelete ? () => setDeleting(l) : undefined}
+                        onEdit={
+                          canWrite && !blocks(lockOf(l.facility), 'edit')
+                            ? () => setEditing(l)
+                            : undefined
+                        }
+                        onDelete={
+                          canDelete && !blocks(lockOf(l.facility), 'delete')
+                            ? () => setDeleting(l)
+                            : undefined
+                        }
                       />
                     </td>
                   </tr>

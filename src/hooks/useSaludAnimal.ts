@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
 import { fromBackend, toBackend, toBackendUpdate } from '@/features/salud-animal/saludService'
@@ -147,6 +148,7 @@ export function useSaludAnimal() {
   }
 
   const update = async (v: VacunaRecord, isAdmin = true) => {
+    await assertFacilityAllows('vaccine_records', v._uuid, 'edit')
     const payload = toBackendUpdate(v, isAdmin) as Record<string, unknown>
     await offlineMutation({
       model: 'vaccine_records',
@@ -164,6 +166,7 @@ export function useSaludAnimal() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('vaccine_records', uuid, 'delete')
     // What the record discounted, read before the row goes: the server gives it
     // back to the supply when it applies the delete. Nothing to give back when
     // the record never reached the server (its creation is cancelled and its

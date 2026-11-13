@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Herramienta, BackendTool } from '@/features/herramientas/types'
 import { fromBackend, toBackend } from '@/features/herramientas/herramientasService'
@@ -54,6 +55,7 @@ export function useHerramientas() {
   }
 
   const update = async (h: Herramienta) => {
+    await assertFacilityAllows('tools', h._uuid, 'edit')
     const payload = toBackend(h) as Record<string, unknown>
     await offlineMutation({
       model: 'tools',
@@ -71,6 +73,7 @@ export function useHerramientas() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('tools', uuid, 'delete')
     await offlineMutation({
       model: 'tools',
       operation: 'delete',

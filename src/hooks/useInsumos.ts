@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Insumo, BackendSupply } from '@/features/insumos/types'
 import {
@@ -90,6 +91,7 @@ export function useInsumos() {
   }
 
   const update = async (i: Insumo) => {
+    await assertFacilityAllows('supplies', i._uuid, 'edit')
     // Neither the PATCH nor the outbox carry quantity: stock only changes
     // through a stock movement. /sync/ turns a quantity it receives into an
     // "Ajuste manual" against the server's stock, so a stale local quantity
@@ -112,6 +114,7 @@ export function useInsumos() {
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('supplies', uuid, 'delete')
     await offlineMutation({
       model: 'supplies',
       operation: 'delete',
@@ -172,6 +175,7 @@ export function useInsumos() {
     nota: string,
     reason?: StockReason,
   ) => {
+    await assertFacilityAllows('supplies', uuid, 'edit')
     if (isOnline) {
       try {
         // adjustStock writes the stock the server answered into Dexie.

@@ -1,4 +1,6 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { useFacilityLock } from '@/hooks/useFacilityLock'
+import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
@@ -338,6 +340,7 @@ export function PurchasesTab() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
+  const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -409,7 +412,14 @@ export function PurchasesTab() {
               </thead>
               <tbody className="divide-y divide-muted">
                 {purchases.map((p) => (
-                  <tr key={p.id} className="hover:bg-background transition-colors duration-[120ms]">
+                  <tr
+                    key={p.id}
+                    {...lockedRowProps(lockOf(p.facility))}
+                    className={cn(
+                      'hover:bg-background transition-colors duration-[120ms]',
+                      lockOf(p.facility) && LOCKED_ROW_CLASS,
+                    )}
+                  >
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
                       {p.supplierName || '-'}
@@ -427,8 +437,16 @@ export function PurchasesTab() {
                     </td>
                     <td className={tdCls}>
                       <RowActions
-                        onEdit={canWrite ? () => setEditing(p) : undefined}
-                        onDelete={canDelete ? () => setDeleting(p) : undefined}
+                        onEdit={
+                          canWrite && !blocks(lockOf(p.facility), 'edit')
+                            ? () => setEditing(p)
+                            : undefined
+                        }
+                        onDelete={
+                          canDelete && !blocks(lockOf(p.facility), 'delete')
+                            ? () => setDeleting(p)
+                            : undefined
+                        }
                       />
                     </td>
                   </tr>

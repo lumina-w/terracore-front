@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { ANIMAL_CSV_COLS, animalImportSpecs, normalizeAnimalHeader } from './importSpecs'
@@ -2538,7 +2540,7 @@ function AnimalesContent() {
   const [newMonthFilter, setNewMonthFilter] = useState(false)
   const [showExited, setShowExited] = useState(false)
   const [metaAnimals, setMetaAnimals] = useState<Animal[]>([])
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{
@@ -2627,6 +2629,10 @@ function AnimalesContent() {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Animal) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
   const hasActiveFilter =
@@ -3090,17 +3096,22 @@ function AnimalesContent() {
         {data.length > 0 && (
           <div className="lg:hidden flex flex-col gap-2">
             {displayData.map((r) => (
-              <AnimalCard
+              <div
                 key={r.id}
-                r={r}
-                onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                onExit={() => guard(() => setModal({ kind: 'exit', row: r }))}
-                onRevert={() => guard(() => setModal({ kind: 'revert', row: r }))}
-                onDetail={() => setModal({ kind: 'detail', row: r })}
-                canWrite={canWrite}
-                canDelete={canDelete}
-              />
+                {...lockedRowProps(rowLock(r))}
+                className={cn(rowLock(r) && LOCKED_ROW_CLASS)}
+              >
+                <AnimalCard
+                  r={r}
+                  onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                  onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                  onExit={() => guard(() => setModal({ kind: 'exit', row: r }))}
+                  onRevert={() => guard(() => setModal({ kind: 'revert', row: r }))}
+                  onDetail={() => setModal({ kind: 'detail', row: r })}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -3212,9 +3223,11 @@ function AnimalesContent() {
                 {displayData.map((r) => (
                   <tr
                     key={r.id}
+                    {...lockedRowProps(rowLock(r))}
                     className={cn(
                       'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
                       selectedIds.has(r._uuid) && 'bg-primary-50 hover:bg-primary-50',
+                      rowLock(r) && LOCKED_ROW_CLASS,
                     )}
                   >
                     {canDelete && (

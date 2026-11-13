@@ -631,6 +631,15 @@ button to `/sedes?nueva=1`, or a list to choose from when there are several and 
 `assertRowsHaveFacility`. Records from before the rule keep no facility and stay editable; edit forms
 offer "Sin sede" only to a record that already had none. A new creation hook must call `resolve`.
 
+**A deactivated or deleted facility locks its records** (`lib/facilityLock.ts`). Deactivated: its records
+cannot be edited (they can still be deleted) until it is active again. Deleted: they are paused, no edit and no
+delete, and show no facility (the backend soft-deletes it and the pull drops it from Dexie, so a facility id
+missing on a device that has facilities means deleted). Every module hook calls `assertFacilityAllows` before an
+edit, a stock adjustment, an exit or a delete; pages wrap `setModal` with `useLockedModalSetter` so no button opens
+a blocked form (a toast says why); rows and cards get `lockedRowProps` + `LOCKED_ROW_CLASS`, and
+`FacilityLockTooltip` (mounted in `AppLayout`) shows the reason on hover or tap. Deleting a facility shows what it
+holds per module (`countFacilityRecords`).
+
 **Panel welcome and weather.** The Panel subtitle greets by time of day and first name and adds the
 weather of the facility on screen (`lib/weather.ts`, `useWeather`): Open-Meteo, called from the
 browser, the facility address geocoded by its parts (town first, `countryCode=CO`), else the company

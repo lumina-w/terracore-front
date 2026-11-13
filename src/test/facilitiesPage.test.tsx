@@ -14,6 +14,13 @@ vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
 vi.mock('@/hooks/useFacilityPermissions', () => ({ useFacilityPermissions: vi.fn() }))
 vi.mock('@/hooks/useUsuarios', () => ({ useUsuarios: vi.fn() }))
 vi.mock('@/hooks/useTenantStatus', () => ({ useTenantStatus: vi.fn() }))
+vi.mock('@/lib/facilityLock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/facilityLock')>()),
+  countFacilityRecords: vi.fn(async () => [
+    { label: 'Animales', count: 3 },
+    { label: 'Cultivos', count: 1 },
+  ]),
+}))
 
 import { useRole } from '@/hooks/useRole'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
@@ -462,5 +469,30 @@ describe('FacilityAccessModal', () => {
     renderFacilities()
     await userEvent.click(screen.getByText('Accesos por sede'))
     expect(within(dialog()).queryByLabelText(/rol/i)).toBeNull()
+  })
+})
+
+describe('deleting a facility', () => {
+  beforeEach(() => {
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockRole(true)
+    mockFacilitiesList([FACILITY])
+  })
+
+  it('warns that its records are paused and lose their facility, with the count per module', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByTitle('Eliminar'))
+    expect(
+      await screen.findByText(/quedan en pausa: no se podrán editar ni eliminar/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/se quitará su relación con la sede/)).toBeInTheDocument()
+    expect(screen.getByText('Animales: 3')).toBeInTheDocument()
+    expect(screen.getByText('Cultivos: 1')).toBeInTheDocument()
   })
 })

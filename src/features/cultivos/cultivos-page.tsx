@@ -1,4 +1,6 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing } from '@/lib/requiredFields'
 import { colMinWidth } from '@/lib/tableWidths'
@@ -535,7 +537,7 @@ function CultivosContent() {
   const [openFilter, setOpenFilt] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{ crop: Crop } | null>(null)
   const [editNoteText, setEditNoteText] = useState('')
@@ -572,6 +574,10 @@ function CultivosContent() {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Crop) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
 
@@ -984,16 +990,21 @@ function CultivosContent() {
         {data.length > 0 && (
           <div className="lg:hidden flex flex-col gap-2">
             {displayData.map((r) => (
-              <CropCard
+              <div
                 key={r.id}
-                r={r}
-                facilityName={facilityName(r.facility)}
-                onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                onDetail={() => setModal({ kind: 'detail', row: r })}
-                canWrite={canWrite}
-                canDelete={canDelete}
-              />
+                {...lockedRowProps(rowLock(r))}
+                className={cn(rowLock(r) && LOCKED_ROW_CLASS)}
+              >
+                <CropCard
+                  r={r}
+                  facilityName={facilityName(r.facility)}
+                  onEdit={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                  onDelete={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                  onDetail={() => setModal({ kind: 'detail', row: r })}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -1075,9 +1086,11 @@ function CultivosContent() {
                 {displayData.map((r) => (
                   <tr
                     key={r.id}
+                    {...lockedRowProps(rowLock(r))}
                     className={cn(
                       'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
                       selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
+                      rowLock(r) && LOCKED_ROW_CLASS,
                     )}
                   >
                     {canDelete && (

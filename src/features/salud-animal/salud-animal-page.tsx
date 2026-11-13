@@ -1,4 +1,6 @@
 import { isMissing } from '@/lib/requiredFields'
+import { lockedRowProps, LOCKED_ROW_CLASS, type FacilityLock } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { VAC_SPECS } from './importSpecs'
@@ -497,6 +499,7 @@ function HistorialTab({
   isReadOnly,
   onBlocked,
   onPastDue,
+  rowLock = () => null,
   onToast,
 }: {
   historial: VacunaRecord[]
@@ -515,6 +518,7 @@ function HistorialTab({
   isReadOnly?: boolean
   onBlocked?: () => void
   onPastDue?: () => void
+  rowLock?: (r: VacunaRecord) => FacilityLock | null
   onToast?: (text: string, kind?: 'ok' | 'error') => void
 }) {
   const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
@@ -667,7 +671,11 @@ function HistorialTab({
                 return (
                   <div
                     key={r._uuid}
-                    className="bg-white border border-border rounded-xl p-4 space-y-2"
+                    {...lockedRowProps(rowLock(r))}
+                    className={cn(
+                      'bg-white border border-border rounded-xl p-4 space-y-2',
+                      rowLock(r) && LOCKED_ROW_CLASS,
+                    )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -811,7 +819,11 @@ function HistorialTab({
                       return (
                         <tr
                           key={r._uuid}
-                          className="border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]"
+                          {...lockedRowProps(rowLock(r))}
+                          className={cn(
+                            'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
+                            rowLock(r) && LOCKED_ROW_CLASS,
+                          )}
                         >
                           <td className="px-4 py-3.5">
                             <p className="font-semibold text-foreground">{a?.nombre ?? '-'}</p>
@@ -3216,12 +3228,17 @@ function SaludContent() {
 
   const [tab, setTab] = useState<Tab>('alertas')
   const [calSyncKey, setCalSyncKey] = useState(0)
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [detailAnimal, setDetailAnimal] = useState<AnimalSimple | null>(null)
   const [toast, setToast] = useState<{
     text: string
     kind: 'ok' | 'error'
   } | null>(null)
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: VacunaRecord) =>
+    lockOf(animalesRaw.find((a) => a._uuid === r.animalId)?.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   if (loading)
     return <div className="p-6 text-sm text-muted-foreground">Cargando salud animal…</div>
@@ -3306,6 +3323,7 @@ function SaludContent() {
               onNew={(animalId) => guard(() => setModal({ kind: 'new', animalId }))}
               onEdit={(row) => guard(() => setModal({ kind: 'edit', row }))}
               onDelete={(row) => guard(() => setModal({ kind: 'delete', row }))}
+              rowLock={rowLock}
               onImportCsv={() => guard(() => setModal({ kind: 'import' }))}
               canWrite={canWrite}
               canDelete={canDelete}

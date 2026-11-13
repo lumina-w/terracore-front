@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
 import { insumoImportSpecs } from './importSpecs'
@@ -2275,7 +2277,7 @@ function InsumosContent() {
   const [openFilter, setOpenFilt] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModalRaw] = useState<ModalState | null>(null)
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteText, setNoteText] = useState('')
@@ -2298,6 +2300,10 @@ function InsumosContent() {
     setToast({ text, kind })
     setTimeout(() => setToast(null), 3000)
   }
+
+  const lockOf = useFacilityLock()
+  const rowLock = (r: Insumo) => lockOf(r.facility)
+  const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
 
@@ -2752,11 +2758,13 @@ function InsumosContent() {
                   {paginated.map((r) => (
                     <div
                       key={r._uuid}
+                      {...lockedRowProps(rowLock(r))}
                       className={cn(
                         'rounded-xl border bg-white p-3.5',
                         r._stock === 'Crítico'
                           ? 'border-destructive-300 bg-destructive-100/40'
                           : 'border-border',
+                        rowLock(r) && LOCKED_ROW_CLASS,
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -2971,12 +2979,14 @@ function InsumosContent() {
                       {paginated.map((r) => (
                         <tr
                           key={r._uuid}
+                          {...lockedRowProps(rowLock(r))}
                           className={cn(
                             'border-b border-muted last:border-0 transition-colors duration-[120ms]',
                             r._stock === 'Crítico'
                               ? 'hover:bg-destructive-100/60'
                               : 'hover:bg-background',
                             selectedIds.has(r._uuid) && 'bg-primary-50',
+                            rowLock(r) && LOCKED_ROW_CLASS,
                           )}
                         >
                           {canDelete && (

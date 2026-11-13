@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback, useRef } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Animal, BackendAnimal } from '@/features/animales/types'
 import {
@@ -200,6 +201,7 @@ export function useAnimales() {
   }
 
   const update = async (a: Animal) => {
+    await assertFacilityAllows('animals', a._uuid, 'edit')
     const payload = toBackend(a) as Record<string, unknown>
     await offlineMutation({
       model: 'animals',
@@ -235,17 +237,20 @@ export function useAnimales() {
 
   /** Dar de baja: reason, sale value and date go together. Never a delete. */
   const registerExit = async (uuid: string, exit: ExitInput) => {
+    await assertFacilityAllows('animals', uuid, 'edit')
     const row = await db.animals.get(uuid)
     await patch(uuid, exitPayload(exit, row?.health_status as string | undefined))
   }
 
   /** Revertir baja: clears the three exit fields. */
   const revertExit = async (uuid: string) => {
+    await assertFacilityAllows('animals', uuid, 'edit')
     const row = await db.animals.get(uuid)
     await patch(uuid, revertExitPayload(row as Record<string, unknown> | undefined))
   }
 
   const remove = async (uuid: string) => {
+    await assertFacilityAllows('animals', uuid, 'delete')
     await offlineMutation({
       model: 'animals',
       operation: 'delete',

@@ -14,6 +14,7 @@ import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
 import { ProfileModal } from '@/components/shared/ProfileModal'
 import { FacilityRequiredModal } from '@/components/shared/FacilityRequiredModal'
+import { FacilityLockTooltip } from '@/components/shared/FacilityLockTooltip'
 import { useBilling } from '@/hooks/useBilling'
 import { computeModuleAccess } from '@/hooks/useModuleAccess'
 import { TrialBanner } from '@/components/shared/TrialBanner'
@@ -377,6 +378,7 @@ export function AppLayout({
       )}
 
       <FacilityRequiredModal />
+      <FacilityLockTooltip />
 
       {activateOpen && (
         <ActivateLicenseModal

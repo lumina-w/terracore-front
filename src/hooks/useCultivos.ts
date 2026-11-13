@@ -1,4 +1,5 @@
 import { useMemo, useCallback } from 'react'
+import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Crop, CropDraft } from '@/features/cultivos/types'
 import {
@@ -78,6 +79,7 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   }
 
   const update = async (id: string, draft: CropDraft) => {
+    await assertFacilityAllows('crops', id, 'edit')
     const payload = cropToPayload(draft)
     await offlineMutation({
       model: 'crops',
@@ -97,6 +99,7 @@ export function useCultivos(filters: CropListFilters = {}, enabled = true) {
   }
 
   const remove = async (id: string) => {
+    await assertFacilityAllows('crops', id, 'delete')
     await offlineMutation({
       model: 'crops',
       operation: 'delete',
