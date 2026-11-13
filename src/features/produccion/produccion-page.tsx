@@ -2734,45 +2734,45 @@ function ProduccionContent() {
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const onExportClick = async () => {
-                    if (isBlocked) {
-                      setBlockModal(true)
-                      return
-                    }
-                    if (isReadOnly) {
-                      setPastDueModal(true)
-                      return
-                    }
-                    if (!canExport) {
-                      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
-                      return
-                    }
-                    const doExport = async () => {
-                      setExportBusy(true)
-                      try {
-                        downloadFile(
-                          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
-                          rowsToCSV(filtered, userNameOf),
-                        )
-                        showToast(`Exportadas ${filtered.length} filas a CSV`)
-                        logCsvActivity('exportacion', 'produccion', filtered.length)
-                      } finally {
-                        setExportBusy(false)
-                      }
-                    }
-                    // Same request/check/consume flow for every role, admin
-                    // included: skipping it for admins meant an admin's
-                    // export never touched the backend at all (audit 2.13
-                    // follow-up).
-                    setExportBusy(true)
-                    const { approved, id } = await checkExportApproval('produccion')
-                    setExportBusy(false)
-                    if (!approved) {
-                      setShowExportReq(true)
-                      return
-                    }
-                    await doExport()
-                    if (id) consumeExportApproval(id)
-                  }
+    if (isBlocked) {
+      setBlockModal(true)
+      return
+    }
+    if (isReadOnly) {
+      setPastDueModal(true)
+      return
+    }
+    if (!canExport) {
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+      return
+    }
+    const doExport = async () => {
+      setExportBusy(true)
+      try {
+        downloadFile(
+          `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
+          rowsToCSV(filtered, userNameOf),
+        )
+        showToast(`Exportadas ${filtered.length} filas a CSV`)
+        logCsvActivity('exportacion', 'produccion', filtered.length)
+      } finally {
+        setExportBusy(false)
+      }
+    }
+    // Same request/check/consume flow for every role, admin
+    // included: skipping it for admins meant an admin's
+    // export never touched the backend at all (audit 2.13
+    // follow-up).
+    setExportBusy(true)
+    const { approved, id } = await checkExportApproval('produccion')
+    setExportBusy(false)
+    if (!approved) {
+      setShowExportReq(true)
+      return
+    }
+    await doExport()
+    if (id) consumeExportApproval(id)
+  }
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
@@ -2787,7 +2787,9 @@ function ProduccionContent() {
             onClearFilters={clearAll}
             hasActiveFilter={hasFilter}
             onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={filtered.length === 0 || exportBusy}

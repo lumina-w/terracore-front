@@ -1030,50 +1030,48 @@ function HerramientasContent() {
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
 
   const onExportClick = async () => {
-                  if (isBlocked) {
-                    setBlockModal(true)
-                    return
-                  }
-                  if (isReadOnly) {
-                    setPastDueModal(true)
-                    return
-                  }
-                  if (!canExport) {
-                    showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
-                    return
-                  }
-                  const doExport = async () => {
-                    setExportBusy(true)
-                    try {
-                      triggerDownload(
-                        `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-                        toCSV(filtered),
-                      )
-                      showToast(`Exportadas ${filtered.length} filas a CSV`)
-                      logCsvActivity('exportacion', 'herramientas', filtered.length)
-                    } finally {
-                      setExportBusy(false)
-                    }
-                  }
-                  // Same request/check/consume flow for every role, admin
-                  // included: an admin auto-approving their own request
-                  // skipped the backend's actual approval gate (audit 2.13
-                  // follow-up).
-                  setExportBusy(true)
-                  const { approved, id } = await checkExportApproval('herramientas')
-                  setExportBusy(false)
-                  if (!approved) {
-                    setShowExportReq(true)
-                    return
-                  }
-                  await doExport()
-                  if (id) consumeExportApproval(id)
-                }
+    if (isBlocked) {
+      setBlockModal(true)
+      return
+    }
+    if (isReadOnly) {
+      setPastDueModal(true)
+      return
+    }
+    if (!canExport) {
+      showToast(EXPORT_ROLE_BLOCKED_MSG, 'error')
+      return
+    }
+    const doExport = async () => {
+      setExportBusy(true)
+      try {
+        triggerDownload(
+          `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
+          toCSV(filtered),
+        )
+        showToast(`Exportadas ${filtered.length} filas a CSV`)
+        logCsvActivity('exportacion', 'herramientas', filtered.length)
+      } finally {
+        setExportBusy(false)
+      }
+    }
+    // Same request/check/consume flow for every role, admin
+    // included: an admin auto-approving their own request
+    // skipped the backend's actual approval gate (audit 2.13
+    // follow-up).
+    setExportBusy(true)
+    const { approved, id } = await checkExportApproval('herramientas')
+    setExportBusy(false)
+    if (!approved) {
+      setShowExportReq(true)
+      return
+    }
+    await doExport()
+    if (id) consumeExportApproval(id)
+  }
 
   const emptyState = (
-    <EmptyState
-      icon={<Icon name="wrench" size={22} />}
-    >
+    <EmptyState icon={<Icon name="wrench" size={22} />}>
       <p className="text-base font-semibold text-foreground">Sin resultados</p>
       <p>No hay herramientas que coincidan con los filtros actuales.</p>
     </EmptyState>
@@ -1091,7 +1089,9 @@ function HerramientasContent() {
             onClearFilters={clearAll}
             hasActiveFilter={hasFilter}
             onImport={
-              canImport && canImportCsv ? () => guard(() => setModal({ kind: 'import' })) : undefined
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={filtered.length === 0 || exportBusy}
