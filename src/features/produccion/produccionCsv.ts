@@ -6,6 +6,8 @@ import { isInCategoryGroup, type BackendBatch, type CategoryGroup } from './type
 import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
 import { DECIMAL_LIMITS, parseDecimalInput } from './numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
+import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 
 /** Columns of the exported CSV. `Lote` is the code the backend assigned. */
 export const EXPORT_HEADERS = [
@@ -23,60 +25,73 @@ export const EXPORT_HEADERS = [
 ]
 
 /**
- * Columns of the import template. There is no `Lote`: the backend generates the
- * code and ignores one sent over REST, so asking for it only made the user
- * invent a value that was thrown away. A file exported from this page still
- * imports, since an extra `Lote` column is read past.
+ * Columns of the import, in the order of the Producción table on screen (Fecha,
+ * Producto, Cantidad, Responsable, Insumos, Horas, Sede, Notas). `Unidad` sits
+ * next to `Cantidad`, whose cell shows it; `Costo` and `PrecioVenta` have no
+ * column on the table and go at the end. There is no `Lote` (nor `ID`): the
+ * backend generates the code and ignores one sent over REST, so asking for it
+ * only made the user invent a value that was thrown away. A file exported from
+ * this page still imports, since an extra `Lote` column is read past.
  *
- * `Sede` is optional, like `Responsable`, `Insumos` and `Notas`: a blank cell
- * or a missing column both mean "use the facility on screen", same as
- * Animales (`resolveFacilityIdCSV`, `animalesService.ts`).
+ * `Sede` may be empty, like `Responsable`, `Insumos` and `Notas`: a blank cell
+ * or a missing column both mean "use the facility on screen", same as Animales
+ * (`resolveFacilityIdCSV`, `animalesService.ts`), except that with more than
+ * one active facility the cell is required.
  */
 export const IMPORT_HEADERS = [
   'Fecha',
   'Producto',
   'Cantidad',
   'Unidad',
-  'Insumos',
   'Responsable',
+  'Insumos',
   'Horas',
+  'Sede',
+  'Notas',
   'Costo',
   'PrecioVenta',
-  'Notas',
-  'Sede',
-]
+] as const
 
-export const IMPORT_TEMPLATE_ROW = [
-  '2026-05-01',
-  'Leche',
-  '180',
-  'L',
-  'Concentrado 44 kg; Sal mineralizada 1,5 kg',
-  'ana@finca.co',
-  '4,5',
-  '0',
-  '3200',
-  'Ordeño matutino',
-  '',
-]
+export type ImportHeader = (typeof IMPORT_HEADERS)[number]
 
-/** Example rows of the livestock side (what an animal operation produces). */
-const LIVESTOCK_EXAMPLE_ROW = IMPORT_TEMPLATE_ROW
+type ExampleRow = Record<ImportHeader, string>
 
-/** Example rows of the crop side (what a crop operation produces). */
-const CROP_EXAMPLE_ROW = [
-  '2026-05-03',
-  'Café',
-  '350',
-  'kg',
-  'Fertilizante 50 kg',
-  'ana@finca.co',
-  '6',
-  '50000',
-  '9500',
-  'Cosecha del lote norte',
-  '',
-]
+const toRow = (r: ExampleRow) => IMPORT_HEADERS.map((h) => r[h])
+
+/** Example row of the livestock side (what an animal operation produces). */
+const LIVESTOCK_EXAMPLE: ExampleRow = {
+  Fecha: '2026-05-01',
+  Producto: 'Leche',
+  Cantidad: '180',
+  Unidad: 'L',
+  Responsable: 'ana@finca.co',
+  Insumos: 'Concentrado 44 kg; Sal mineralizada 1,5 kg',
+  Horas: '4,5',
+  Sede: '',
+  Notas: 'Ordeño matutino',
+  Costo: '0',
+  PrecioVenta: '3200',
+}
+
+/** Example row of the crop side (what a crop operation produces). */
+const CROP_EXAMPLE: ExampleRow = {
+  Fecha: '2026-05-03',
+  Producto: 'Café',
+  Cantidad: '350',
+  Unidad: 'kg',
+  Responsable: 'ana@finca.co',
+  Insumos: 'Fertilizante 50 kg',
+  Horas: '6',
+  Sede: '',
+  Notas: 'Cosecha del lote norte',
+  Costo: '50000',
+  PrecioVenta: '9500',
+}
+
+export const IMPORT_TEMPLATE_ROW = toRow(LIVESTOCK_EXAMPLE)
+
+/** Position of a column in `IMPORT_HEADERS` (and in every example row). */
+export const importCol = (h: ImportHeader) => IMPORT_HEADERS.indexOf(h)
 
 /** Product types (backend values) that the CSV of an operation type accepts. */
 export function productTypesForOperation(
@@ -106,15 +121,15 @@ export function exampleRowsForOperation(
   operationType: OperationType | null | undefined,
 ): string[][] {
   const rows: string[][] = []
-  if (showsAnimals(operationType)) rows.push(LIVESTOCK_EXAMPLE_ROW)
-  if (showsCrops(operationType)) rows.push(CROP_EXAMPLE_ROW)
+  if (showsAnimals(operationType)) rows.push(toRow(LIVESTOCK_EXAMPLE))
+  if (showsCrops(operationType)) rows.push(toRow(CROP_EXAMPLE))
   return rows
 }
 
 /** Concrete examples for the Producto and Unidad rows of the spec. */
 export function productExampleFor(operationType: OperationType | null | undefined): string {
   return exampleRowsForOperation(operationType)
-    .map((r) => r[1])
+    .map((r) => r[importCol('Producto')])
     .join(' / ')
 }
 
@@ -162,40 +177,8 @@ export function rowsToCSV(rows: LoteProd[], resolveUser: (uuid: string) => strin
   return head + '\n' + body
 }
 
-export function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
-}
+/** Splits CSV text into rows of cells (the shared reader of every import). */
+export const parseCSV = parseCsvText
 
 function normalizeText(s: string): string {
   return s
@@ -261,67 +244,87 @@ export type ParsedImport = {
   errors: string[]
 }
 
-const REQUIRED_COLUMNS: Array<[string, string]> = [
-  ['fecha', 'Fecha'],
-  ['producto', 'Producto'],
-  ['cantidad', 'Cantidad'],
-  ['unidad', 'Unidad'],
-  ['horas', 'Horas'],
-  ['costo', 'Costo'],
-  ['precioventa', 'PrecioVenta'],
+/** A facility as the Sede column reads it; `is_active: false` does not count as "several". */
+export type ImportFacility = { id: string; name: string; is_active?: boolean }
+
+const REQUIRED_COLUMNS: ImportHeader[] = [
+  'Fecha',
+  'Producto',
+  'Cantidad',
+  'Unidad',
+  'Horas',
+  'Costo',
+  'PrecioVenta',
 ]
+
+/** Most characters a Notas cell takes, as the shared `notesSpec` rule says. */
+export const NOTES_MAX = 500
 
 /**
  * Whether the parser requires this column of the file (`Fecha`, `PrecioVenta`...):
  * the spec table of the import modal reads it from here, so it cannot drift
- * from `parseImportRows`.
+ * from `parseProduccionRows`.
  */
 export function isRequiredImportColumn(col: string): boolean {
-  const key = (v: string) => v.toLowerCase().replace(/[\s_*-]+/g, '')
-  return REQUIRED_COLUMNS.some(([k]) => key(k) === key(col))
+  return REQUIRED_COLUMNS.some((k) => headerIndex([k], col) === 0)
+}
+
+/** PrecioVenta reads "0 if it is not sold", not "0 if it had no cost". */
+function moneyCell(raw: string, label: 'Costo' | 'PrecioVenta'): number | string {
+  const res = parseMoneyCell(
+    raw,
+    label,
+    label === 'PrecioVenta' ? 'Escribe 0 si no se vende' : undefined,
+  )
+  if ('error' in res) return res.error
+  if (res.value > DECIMAL_LIMITS.money) return `Columna ${label}: "${raw.trim()}" es demasiado alto`
+  return res.value
 }
 
 /**
  * Validates the rows of a production CSV (header first) into batches ready for
- * `importLotes`. `responsable` comes out as a user UUID, which is what the
- * backend's `responsible` field takes, or empty when the cell was empty.
+ * `importLotes`, one preview row per file line with its cells in `IMPORT_HEADERS`
+ * order. `responsable` comes out as a user UUID, which is what the backend's
+ * `responsible` field takes, or empty when the cell was empty.
  *
- * `facilities` resolves an optional "Sede" cell the same way Animales does:
- * exact, case-insensitive name match. `row.facility` stays `undefined` when
- * the column is absent or the cell is blank, so the caller (the page) stamps
- * the active facility, same as a manual create.
+ * Headers are matched by `headerIndex` (no case, accents, spaces or
+ * underscores: `Precio_venta` reads as `PrecioVenta`); extra columns such as
+ * the `Lote` of an exported file are read past.
+ *
+ * Sede follows Animales: the registered name (`resolveFacilityIdCSV`), empty
+ * for the active facility, and required once there is more than one active
+ * facility. `row.facility` stays `undefined` when the cell is blank or the
+ * column is absent, so the caller (the page) stamps the active facility.
  */
-export function parseImportRows(
+export function parseProduccionRows(
   rows: string[][],
   users: Usuario[],
-  facilities: { id: string; name: string }[] = [],
-): ParsedImport {
-  if (rows.length < 2)
-    return { valid: [], invalid: [], errors: ['El archivo está vacío o sin datos.'] }
+  facilities: ImportFacility[] = [],
+): CsvParseResult<LoteProd> {
+  if (rows.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
 
-  const hdr = rows[0].map(normalizeText)
-  // `Precio_venta` / `Precio venta` are read as `PrecioVenta`.
-  const normKey = (h: string) => h.replace(/[\s_-]+/g, '')
-  const hdrKeys = hdr.map(normKey)
-  const idx = (n: string) => hdrKeys.indexOf(normKey(n))
-  const errors = REQUIRED_COLUMNS.filter(([key]) => idx(key) < 0).map(
-    ([, label]) => `Falta la columna '${label}'.`,
-  )
-  const col = (r: string[], k: string) => (idx(k) >= 0 ? String(r[idx(k)] ?? '').trim() : '')
+  const header = rows[0]
+  const idx = Object.fromEntries(IMPORT_HEADERS.map((h) => [h, headerIndex(header, h)])) as Record<
+    ImportHeader,
+    number
+  >
+  const errors = REQUIRED_COLUMNS.filter((h) => idx[h] < 0).map((h) => `Falta la columna '${h}'.`)
+  const registeredSedes =
+    facilities.length > 0
+      ? `Sedes registradas: ${facilities.map((f) => f.name).join(', ')}`
+      : 'No hay sedes registradas.'
+  const hasSeveralSedes = facilities.filter((f) => f.is_active !== false).length > 1
 
-  const valid: LoteProd[] = []
-  const invalid: ImportRowError[] = []
-
-  rows.slice(1).forEach((r, i) => {
+  const out: CsvPreviewRow<LoteProd>[] = rows.slice(1).map((r, i) => {
+    const col = (h: ImportHeader) => (idx[h] >= 0 ? String(r[idx[h]] ?? '').trim() : '')
     const rowErrors: string[] = []
-    const fecha = col(r, 'fecha')
-    const rawProducto = col(r, 'producto')
-    const rawCant = col(r, 'cantidad')
-    const unidad = col(r, 'unidad')
-    const rawHor = col(r, 'horas')
-    const rawResp = col(r, 'responsable')
-    const rawCosto = col(r, 'costo')
-    const rawPrecio = col(r, 'precioventa')
+    const fecha = col('Fecha')
+    const rawProducto = col('Producto')
+    const rawCant = col('Cantidad')
+    const unidad = col('Unidad')
+    const rawHor = col('Horas')
+    const rawResp = col('Responsable')
+    const notas = col('Notas')
 
     if (!fecha) rowErrors.push('Fecha vacía')
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) rowErrors.push('Fecha debe ser YYYY-MM-DD')
@@ -346,14 +349,10 @@ export function parseImportRows(
       rowErrors.push(`Horas "${rawHor}" no es un número válido`)
 
     // Both are required; 0 is a valid value (a batch with no extra cost).
-    const costo = parseDecimalInput(rawCosto)
-    if (!rawCosto) rowErrors.push('Costo vacío (escribe 0 si no tuvo costo)')
-    else if (costo === null || costo < 0 || costo > DECIMAL_LIMITS.money)
-      rowErrors.push(`Costo "${rawCosto}" no es un número válido`)
-    const salePrice = parseDecimalInput(rawPrecio)
-    if (!rawPrecio) rowErrors.push('PrecioVenta vacío (escribe 0 si no se vende)')
-    else if (salePrice === null || salePrice < 0 || salePrice > DECIMAL_LIMITS.money)
-      rowErrors.push(`PrecioVenta "${rawPrecio}" no es un número válido`)
+    const costo = moneyCell(col('Costo'), 'Costo')
+    if (typeof costo === 'string') rowErrors.push(costo)
+    const salePrice = moneyCell(col('PrecioVenta'), 'PrecioVenta')
+    if (typeof salePrice === 'string') rowErrors.push(salePrice)
 
     let responsable = ''
     if (rawResp) {
@@ -365,36 +364,94 @@ export function parseImportRows(
         )
     }
 
-    const supplies = parseSuppliesCell(col(r, 'insumos'))
+    const supplies = parseSuppliesCell(col('Insumos'))
     if (supplies.error) rowErrors.push(supplies.error)
 
-    const sedeRaw = col(r, 'sede')
+    const sedeRaw = col('Sede')
     const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
+    if (!sedeRaw && hasSeveralSedes)
+      rowErrors.push('Columna Sede: vacía. Con más de una sede debes indicar la del lote')
     if (sedeRaw && facilityId === null)
-      rowErrors.push(`Sede "${sedeRaw}" no coincide con ninguna sede`)
+      rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
 
-    const row: LoteProd = {
-      _uuid: '',
-      id: '',
-      fecha,
-      producto: productType ? PRODUCT_TYPE_LABELS[productType] : rawProducto,
-      cantidad: cantidad ?? 0,
-      unidad,
-      suppliesUsed: supplies.items ?? [],
-      responsable,
-      horas,
-      costo,
-      sale_price: salePrice,
-      notas: col(r, 'notas'),
-      // Left undefined when the CSV has no "Sede" column or the cell is
-      // blank: the page stamps the active facility, same as Animales.
-      facility: sedeRaw ? (facilityId ?? undefined) : undefined,
+    if (notas.length > NOTES_MAX)
+      rowErrors.push(`Columna Notas: más de ${NOTES_MAX} caracteres (${notas.length})`)
+
+    const cells = IMPORT_HEADERS.map((h) => col(h))
+    if (rowErrors.length > 0) return { line: i + 2, ok: false, error: rowErrors.join('; '), cells }
+
+    return {
+      line: i + 2,
+      ok: true,
+      error: '',
+      cells,
+      data: {
+        _uuid: '',
+        id: '',
+        fecha,
+        producto: productType ? PRODUCT_TYPE_LABELS[productType] : rawProducto,
+        cantidad: cantidad ?? 0,
+        unidad,
+        suppliesUsed: supplies.items ?? [],
+        responsable,
+        horas,
+        costo: costo as number,
+        sale_price: salePrice as number,
+        notas,
+        // Left undefined when the CSV has no "Sede" column or the cell is
+        // blank: the page stamps the active facility, same as Animales.
+        facility: facilityId ?? undefined,
+      },
     }
-
-    if (rowErrors.length > 0)
-      invalid.push({ ...row, _ok: false, _error: rowErrors.join('; '), _line: i + 2 })
-    else valid.push(row)
   })
 
-  return { valid, invalid, errors }
+  return { rows: out, errors }
+}
+
+/** `parseProduccionRows` over the text of the file (what `CsvImportModal` calls). */
+export function parseProduccionCsv(
+  text: string,
+  users: Usuario[],
+  facilities: ImportFacility[] = [],
+): CsvParseResult<LoteProd> {
+  return parseProduccionRows(parseCsvText(text), users, facilities)
+}
+
+/** The same check split into valid and invalid batches. */
+export function parseImportRows(
+  rows: string[][],
+  users: Usuario[],
+  facilities: ImportFacility[] = [],
+): ParsedImport {
+  const res = parseProduccionRows(rows, users, facilities)
+  return {
+    valid: res.rows.filter((r) => r.ok).map((r) => r.data as LoteProd),
+    invalid: res.rows
+      .filter((r) => !r.ok)
+      .map((r) => ({
+        ...emptyLote(r.cells),
+        _ok: false as const,
+        _error: r.error,
+        _line: r.line,
+      })),
+    errors: res.errors,
+  }
+}
+
+function emptyLote(cells: string[]): LoteProd {
+  const cell = (h: ImportHeader) => cells[importCol(h)] ?? ''
+  return {
+    _uuid: '',
+    id: '',
+    fecha: cell('Fecha'),
+    producto: cell('Producto'),
+    cantidad: 0,
+    unidad: cell('Unidad'),
+    suppliesUsed: [],
+    responsable: '',
+    horas: null,
+    costo: null,
+    sale_price: null,
+    notas: cell('Notas'),
+  }
 }

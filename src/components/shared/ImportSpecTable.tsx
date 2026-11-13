@@ -102,7 +102,7 @@ function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: Imp
               <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Ejemplo
               </span>
-              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-foreground">
+              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-foreground break-words">
                 {ex}
               </span>
             </div>
@@ -158,7 +158,7 @@ export function ImportSpecTable({
                   <th className={TH}>Tipo</th>
                   <th className={TH}>Descripción</th>
                   <th className={TH}>Regla</th>
-                  <th className={TH}>Ejemplo</th>
+                  <th className={cn(TH, 'max-w-48')}>Ejemplo</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,7 +181,9 @@ export function ImportSpecTable({
                         <span className="text-muted-foreground/50 italic">Sin regla</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 font-mono text-foreground whitespace-nowrap">{ex}</td>
+                    <td className="px-3 py-2 font-mono text-foreground max-w-48 break-words">
+                      {ex}
+                    </td>
                   </tr>
                 ))}
               </tbody>

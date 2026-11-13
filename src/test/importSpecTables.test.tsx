@@ -15,7 +15,7 @@ import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { ANIMAL_OPTIONAL_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
 import { INSUMO_OPTIONAL_COLS, insumoImportSpecs } from '@/features/insumos/importSpecs'
 import { TOOL_OPTIONAL_COLS, toolImportSpecs } from '@/features/herramientas/importSpecs'
-import { VAC_OPTIONAL_COLS, VAC_SPECS } from '@/features/salud-animal/importSpecs'
+import { VAC_OPTIONAL_COLS, vacImportSpecs } from '@/features/salud-animal/importSpecs'
 import { prodImportSpecs } from '@/features/produccion/importSpecs'
 import { isRequiredImportColumn } from '@/features/produccion/produccionCsv'
 import {
@@ -24,13 +24,18 @@ import {
   parseCropsCsv,
 } from '@/features/cultivos/cultivosCsv'
 
+const VAC_SPECS = vacImportSpecs(['Aftosa'])
+
 const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: string[] }> = {
   Animales: {
     specs: animalImportSpecs(['Bovino'], ['Saludable'], { Bovino: ['Holstein'] }),
     optional: ANIMAL_OPTIONAL_COLS,
   },
   Cultivos: { specs: CROP_CSV_SPECS, optional: ['Estado', 'Notas', 'Sede'] },
-  Insumos: { specs: insumoImportSpecs(['Forraje']), optional: INSUMO_OPTIONAL_COLS },
+  Insumos: {
+    specs: insumoImportSpecs(['Forraje'], ['Bodega Principal']),
+    optional: INSUMO_OPTIONAL_COLS,
+  },
   Herramientas: { specs: toolImportSpecs(['Bueno']), optional: TOOL_OPTIONAL_COLS },
   Producción: {
     specs: prodImportSpecs(['Leche'], [['', 'Leche', '', 'L', 'Sal 1 kg']]),
@@ -78,8 +83,8 @@ describe.each(Object.entries(MODULES))('%s import spec table', (_name, { specs, 
 describe('the required set comes from the parser', () => {
   it('Cultivos: a blank required column is a row error, a blank optional one is not', () => {
     const header =
-      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Estado,Notas'
-    const good = ['PLA-001', 'platano', 'Hartón', '2', '2026-01-15', '0', '0', 'Activo', '']
+      'ID,Tipo,Variedad,Siembra,Hectareas,Estado,Sede,Notas,CostoSiembra,CostoMantenimiento'
+    const good = ['PLA-001', 'platano', 'Hartón', '2026-01-15', '2', 'Activo', '', '', '0', '0']
     expect(CROP_CSV_SPECS.filter((s) => s.required).map((s) => s.col)).toEqual([
       ...CSV_REQUIRED_HEADERS,
     ])
@@ -111,20 +116,22 @@ describe('the required set comes from the parser', () => {
     expect(VAC_SPECS.map((s) => s.col)).toEqual([
       'Animal',
       'Vacuna',
-      'Fecha_aplicacion',
-      'Fecha_vencimiento',
-      'Proxima_aplicada',
+      'Aplicada',
+      'Próxima dosis',
       'Dosis',
       'Unidad',
       'Resultado',
       'Costo',
+      'Próxima dosis aplicada',
+      'Notas',
     ])
     const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
     expect(required).toEqual(
-      expect.arrayContaining(['Costo', 'Dosis', 'Unidad', 'Resultado', 'Fecha_aplicacion']),
+      expect.arrayContaining(['Costo', 'Dosis', 'Unidad', 'Resultado', 'Aplicada']),
     )
-    expect(required).not.toContain('Proxima_aplicada')
-    expect(VAC_SPECS.find((s) => s.col === 'Proxima_aplicada')?.type).toBe('bool')
+    expect(required).not.toContain('Próxima dosis aplicada')
+    expect(required).not.toContain('Notas')
+    expect(VAC_SPECS.find((s) => s.col === 'Próxima dosis aplicada')?.type).toBe('bool')
   })
 })
 

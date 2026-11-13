@@ -308,9 +308,19 @@ describe('CSV import', () => {
     })
 
     it('leaves facility undefined so the caller stamps the active one, when the cell is blank', () => {
-      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,')
+      const out = parseImportRows(
+        parseCSV([HEADER_SEDE, '2026-05-01,Leche,180,L,,,4,0,0,,'].join('\n')),
+        USERS,
+        FACILITIES.slice(0, 1),
+      )
       expect(out.invalid).toEqual([])
       expect(out.valid[0].facility).toBeUndefined()
+    })
+
+    it('requires the Sede cell when there is more than one active facility', () => {
+      const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,')
+      expect(out.valid).toEqual([])
+      expect(out.invalid[0]._error).toContain('Columna Sede: vacía')
     })
 
     it('leaves facility undefined when there is no Sede column at all', () => {
@@ -322,23 +332,27 @@ describe('CSV import', () => {
     it('reports a row error when the Sede cell matches no facility', () => {
       const out = parseWithFacility('2026-05-01,Leche,180,L,,,4,0,0,,Sede inexistente')
       expect(out.valid).toEqual([])
-      expect(out.invalid[0]._error).toContain('Sede "Sede inexistente"')
+      expect(out.invalid[0]._error).toContain(
+        'Columna Sede: "Sede inexistente" no es una sede registrada',
+      )
     })
   })
 
-  it('requires Costo and PrecioVenta per row, accepts 0, and reads decimal commas', () => {
+  it('requires Costo and PrecioVenta per row, accepts 0, and applies the shared money rule', () => {
     const out = parse(
       '2026-05-01,Leche,180,L,,,4,0,0,',
-      '2026-05-01,Leche,180,L,,,4,"1500,5","3200,25",',
+      '2026-05-01,Leche,180,L,,,4,1500.5,3200.25,',
       '2026-05-01,Leche,180,L,,,4,,3200,',
       '2026-05-01,Leche,180,L,,,4,10,-1,',
+      '2026-05-01,Leche,180,L,,,4,"1500,5",0,',
     )
     expect(out.valid.map((r) => [r.costo, r.sale_price])).toEqual([
       [0, 0],
       [1500.5, 3200.25],
     ])
-    expect(out.invalid[0]._error).toContain('Costo vacío')
-    expect(out.invalid[1]._error).toContain('PrecioVenta "-1"')
+    expect(out.invalid[0]._error).toContain('Columna Costo: vacío')
+    expect(out.invalid[1]._error).toContain('Columna PrecioVenta: "-1" no es válido')
+    expect(out.invalid[2]._error).toContain('Columna Costo: "1500,5" no es válido')
   })
 
   it('exports Costo and PrecioVenta so the file imports back', () => {

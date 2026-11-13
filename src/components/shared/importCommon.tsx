@@ -6,14 +6,14 @@ import { RuleList } from './RuleList'
  * reads the same text wherever the column appears and every parser applies the same check.
  */
 
-/** A header as the parsers compare it: no case, accents, dots, spaces or underscores. */
+/** A header as the parsers compare it: no case, accents, dots, spaces, underscores or hyphens. */
 export function headerKey(h: string): string {
   return h
     .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[.\s_]/g, '')
+    .replace(/[.\s_-]/g, '')
 }
 
 /**
@@ -40,8 +40,15 @@ export function headerIndex(header: string[], ...names: string[]): number {
   return -1
 }
 
-export const MONEY_RULE =
-  'Número mayor o igual a 0, con punto para hasta 2 decimales, sin puntos de miles, comas ni $. Escribe 0 si no tuvo costo'
+const MONEY_BASE =
+  'Número mayor o igual a 0, con punto para hasta 2 decimales, sin puntos de miles, comas ni $'
+
+/** What a 0 means in a money column, appended to the rule: a cost by default. */
+export const ZERO_COST = 'Escribe 0 si no tuvo costo'
+
+export const moneyRule = (zeroHint = ZERO_COST) => `${MONEY_BASE}. ${zeroHint}`
+
+export const MONEY_RULE = moneyRule()
 
 const MONEY_RE = /^\d+(\.\d{1,2})?$/
 
@@ -50,11 +57,15 @@ const MONEY_RE = /^\d+(\.\d{1,2})?$/
  * as required (0 is a value). The same check in every module, so `1.500` is never read
  * as 1.5 in one import and refused in another.
  */
-export function parseMoneyCell(raw: string, label: string): { value: number } | { error: string } {
+export function parseMoneyCell(
+  raw: string,
+  label: string,
+  zeroHint = ZERO_COST,
+): { value: number } | { error: string } {
   const v = (raw ?? '').trim()
-  if (!v) return { error: `Columna ${label}: vacío (requerido). Escribe 0 si no tuvo costo` }
+  if (!v) return { error: `Columna ${label}: vacío (requerido). ${zeroHint}` }
   if (!MONEY_RE.test(v)) {
-    return { error: `Columna ${label}: "${v}" no es válido. ${MONEY_RULE}` }
+    return { error: `Columna ${label}: "${v}" no es válido. ${moneyRule(zeroHint)}` }
   }
   return { value: Number(v) }
 }
@@ -63,8 +74,9 @@ export function moneySpec(
   col: string,
   desc: string,
   ex = '250000',
+  zeroHint = ZERO_COST,
 ): Omit<ImportColumnSpec, 'required'> {
-  return { col, type: 'number', desc, ex, note: MONEY_RULE }
+  return { col, type: 'number', desc, ex, note: moneyRule(zeroHint) }
 }
 
 /** The Sede column of every module: a registered facility, or empty for the active one. */
@@ -100,8 +112,9 @@ export function facilitySpec(
   }
 }
 
-export function notesSpec(desc: string, ex = ''): Omit<ImportColumnSpec, 'required'> {
-  return { col: 'Notas', type: 'text', desc, ex, note: 'Opcional. Hasta 500 caracteres' }
+/** The Notas column; `max` is the length the module's backend accepts. */
+export function notesSpec(desc: string, ex = '', max = 500): Omit<ImportColumnSpec, 'required'> {
+  return { col: 'Notas', type: 'text', desc, ex, note: `Opcional. Hasta ${max} caracteres` }
 }
 
 /** A list of allowed values as bullets: "Exactamente uno de:". */

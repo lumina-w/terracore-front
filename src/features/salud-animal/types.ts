@@ -62,3 +62,6 @@ export type VacunaRecord = {
   is_expired: boolean
   is_due_soon: boolean
 }
+
+/** Units a vaccine dose is given in: the form offers them and the import accepts only these. */
+export const DOSE_UNITS = ['ml', 'cc', 'ui', 'g'] as const

@@ -388,14 +388,15 @@ describe('quantity decimals', () => {
 })
 
 describe('import modal', () => {
-  it('keeps the column table and offers neither a sample file nor its download', async () => {
+  it('opens the shared import modal with the column table and the template download', async () => {
     mockRole(true)
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getAllByRole('button', { name: /Importar CSV/ })[0])
     expect(await screen.findByText('Importar lotes desde CSV o Excel')).toBeInTheDocument()
     expect(screen.getByText(/Columnas requeridas: Fecha/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Ver especificaciones de columnas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar plantilla/ })).toBeInTheDocument()
     expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 })

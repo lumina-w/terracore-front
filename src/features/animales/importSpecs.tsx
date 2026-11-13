@@ -1,5 +1,7 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
 import { RuleList } from '@/components/shared/RuleList'
+import { facilitySpec, moneySpec, notesSpec, optionsNote } from '@/components/shared/importCommon'
+import { ANIMAL_NOTES_MAX } from './animalesCsv'
 
 const ID_PREFIXES: [string, string][] = [
   ['BOV', 'Bovino'],
@@ -19,9 +21,9 @@ const ID_PREFIXES: [string, string][] = [
 export const ANIMAL_OPTIONAL_COLS = ['Sede', 'Notas']
 
 /**
- * The template and spec columns, in the order of the Animales table (Fecha adq.
- * sits next to Precio adq.: the table has no column for it). The parser reads
- * these names and also the older ones (Ubicacion, Precio_adq, Fecha_adq).
+ * The template, spec and preview columns, in the order of the Animales table (Fecha adq.
+ * sits next to Precio adq.: the table has no column for it). The parser reads these
+ * names and also the older ones (Código, Ubicacion, Precio_adq, Fecha_adq).
  */
 export const ANIMAL_CSV_COLS = [
   'ID',
@@ -37,18 +39,6 @@ export const ANIMAL_CSV_COLS = [
   'Sede',
   'Notas',
 ] as const
-
-/** A CSV header as the parser compares it: no case, accents, dots or spaces. */
-export function normalizeAnimalHeader(h: string): string {
-  return h
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\./g, '')
-    .trim()
-    .replace(/\s+/g, '_')
-}
 
 export function animalImportSpecs(
   TIPOS: string[],
@@ -90,7 +80,7 @@ export function animalImportSpecs(
       type: 'option',
       desc: 'Categoría del animal',
       ex: TIPOS[0],
-      note: <RuleList lead="Exactamente uno de:" items={TIPOS} />,
+      note: optionsNote(TIPOS),
     },
     {
       col: 'Raza',
@@ -134,13 +124,7 @@ export function animalImportSpecs(
       ex: '445.50',
       note: 'Solo números: punto para decimales, sin unidades ni texto',
     },
-    {
-      col: 'Precio adq.',
-      type: 'number',
-      desc: 'Precio de adquisición en pesos COP',
-      ex: '5000000',
-      note: 'Número entero, sin puntos, comas, decimales ni $',
-    },
+    moneySpec('Precio adq.', 'Precio de adquisición en pesos COP', '5000000'),
     {
       col: 'Fecha adq.',
       type: 'date',
@@ -153,12 +137,7 @@ export function animalImportSpecs(
       type: 'option',
       desc: 'Estado de salud actual',
       ex: 'Saludable',
-      note: (
-        <RuleList
-          lead="Exactamente uno de:"
-          items={[...SALUDES, 'Guion bajo aceptado: En_tratamiento']}
-        />
-      ),
+      note: optionsNote([...SALUDES, 'Guion bajo aceptado: En_tratamiento']),
     },
     {
       col: 'Ubicación',
@@ -167,39 +146,8 @@ export function animalImportSpecs(
       ex: 'Potrero 1',
       note: 'Texto libre: una misma sede puede tener Potrero 1, Gallinero, Corral, etc.',
     },
-    {
-      col: 'Sede',
-      type: 'option',
-      desc: 'Sede a la que pertenece el animal',
-      ex: facilityNames[0] ?? 'Finca principal',
-      note: (
-        <RuleList
-          items={[
-            'Exactamente el nombre de una de las sedes registradas en el sistema, no texto libre',
-            ...(facilityNames.length > 0
-              ? [
-                  <>
-                    Sedes registradas:
-                    <ul className="m-0 list-[circle] pl-4">
-                      {facilityNames.map((name) => (
-                        <li key={name}>{name}</li>
-                      ))}
-                    </ul>
-                  </>,
-                ]
-              : []),
-            'Si dejas este campo vacío se usará la sede activa. Si tienes más de una sede, debes llenar este campo',
-          ]}
-        />
-      ),
-    },
-    {
-      col: 'Notas',
-      type: 'text',
-      desc: 'Observaciones sobre el animal',
-      ex: 'Buena producción de leche',
-      note: null,
-    },
+    facilitySpec(facilityNames, 'Sede a la que pertenece el animal'),
+    notesSpec('Observaciones sobre el animal', 'Buena producción de leche', ANIMAL_NOTES_MAX),
   ]
   return specs.map((s) => ({ ...s, required: !ANIMAL_OPTIONAL_COLS.includes(s.col) }))
 }

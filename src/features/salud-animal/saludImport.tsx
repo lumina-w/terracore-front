@@ -1,0 +1,293 @@
+// The pure parser lives next to the modal that uses it, so tests import it directly.
+/* eslint-disable react-refresh/only-export-components */
+import { useMemo } from 'react'
+import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
+import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import type { Insumo } from '@/features/insumos/types'
+import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
+import { fmtQty, parseQuantityText, toQtyString } from '@/lib/quantity'
+import { localToday } from './doseStatus'
+import { VAC_COLUMNS, VAC_OPTIONAL_COLS, vacImportSpecs } from './importSpecs'
+import type { VacunaImportRow } from './saludService'
+import { DOSE_UNITS } from './types'
+
+/** An animal the file may name, by its code; its facility picks the right vaccine supply. */
+export interface VacImportAnimal {
+  code: string
+  facility?: string | null
+}
+
+export interface VacImportContext {
+  animals: VacImportAnimal[]
+  insumos: Insumo[]
+  /** YYYY-MM-DD; defaults to the local calendar day. */
+  today?: string
+}
+
+type Column = (typeof VAC_COLUMNS)[number]
+
+/** Spellings each column is read under: the current name, the pre-reorder one and the API field. */
+const HEADER_NAMES: Record<Column, string[]> = {
+  Animal: ['Animal', 'animal_code'],
+  Vacuna: ['Vacuna', 'vaccine_name'],
+  Aplicada: ['Aplicada', 'Fecha_aplicacion', 'applied_at'],
+  'Próxima dosis': ['Próxima dosis', 'Fecha_vencimiento', 'expires_at'],
+  Dosis: ['Dosis', 'dose'],
+  Unidad: ['Unidad', 'unit'],
+  Resultado: ['Resultado', 'Dosis aplicada', 'result'],
+  Costo: ['Costo', 'treatment_cost'],
+  'Próxima dosis aplicada': ['Próxima dosis aplicada', 'Proxima_aplicada', 'next_dose_applied'],
+  Notas: ['Notas', 'Nota', 'notes'],
+}
+
+const RESULT_TO_API: Record<string, 'exitoso' | 'reaccion'> = {
+  exitoso: 'exitoso',
+  reaccion: 'reaccion',
+  'reaccion adversa': 'reaccion',
+}
+
+const YES = ['si', 'true', '1', 'yes']
+const NO = ['', 'no', 'false', '0']
+const NOTES_MAX = 500
+
+/** Case, accents and surrounding spaces do not tell two names apart. */
+const norm = (s: string) =>
+  s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ')
+
+/** ml and cc are the same volume. */
+const unitKey = (u: string) => {
+  const k = norm(u)
+  return k === 'cc' ? 'ml' : k
+}
+
+function isRealDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [y, m, d] = iso.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+}
+
+/**
+ * The Vacuna supply a row refers to: same name in category Vacuna, preferring one in the
+ * animal's facility, then the one with the most stock.
+ */
+function findVaccineSupply(
+  name: string,
+  facility: string | null | undefined,
+  insumos: Insumo[],
+): Insumo | undefined {
+  const key = norm(name)
+  const matches = insumos.filter((i) => i.categoria === 'Vacuna' && norm(i.nombre) === key)
+  const local = facility ? matches.filter((i) => i.facility === facility) : []
+  const pool = local.length > 0 ? local : matches
+  return [...pool].sort((a, b) => b.cantidad - a.cantidad)[0]
+}
+
+/** Distinct names of the vaccines in Insumos, for the spec table. */
+export function vaccineSupplyNames(insumos: Insumo[]): string[] {
+  const seen = new Map<string, string>()
+  for (const i of insumos) {
+    if (i.categoria === 'Vacuna' && !seen.has(norm(i.nombre))) seen.set(norm(i.nombre), i.nombre)
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+/**
+ * Checks an uploaded file row by row. An ok row's `data` is what
+ * `POST /health/vaccines/import/` takes; empty optional values are left out so the
+ * backend applies its defaults instead of refusing a blank string.
+ */
+export function parseVacunasCsv(
+  text: string,
+  { animals, insumos, today = localToday() }: VacImportContext,
+): CsvParseResult<VacunaImportRow> {
+  const table = parseCsvText(text.replace(/^\uFEFF/, ''))
+  if (table.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
+
+  const header = table[0]
+  const idx = Object.fromEntries(
+    VAC_COLUMNS.map((c) => [c, headerIndex(header, ...HEADER_NAMES[c])]),
+  ) as Record<Column, number>
+  const errors = VAC_COLUMNS.filter((c) => !VAC_OPTIONAL_COLS.includes(c) && idx[c] < 0).map(
+    (c) => `Falta columna '${c}'.`,
+  )
+  if (errors.length > 0) return { rows: [], errors }
+
+  const animalByCode = new Map(animals.map((a) => [a.code.trim().toLowerCase(), a]))
+  const allowedUnits = new Set(DOSE_UNITS.map(unitKey))
+  const seen = new Map<string, number>()
+  const rows: CsvPreviewRow<VacunaImportRow>[] = []
+
+  table.slice(1).forEach((r, i) => {
+    const line = i + 2
+    const cell = (c: Column) => (idx[c] >= 0 ? (r[idx[c]] ?? '').trim() : '')
+    const animalRaw = cell('Animal')
+    const vaccineRaw = cell('Vacuna')
+    const applied = cell('Aplicada')
+    const expires = cell('Próxima dosis')
+    const doseRaw = cell('Dosis')
+    const unitRaw = cell('Unidad')
+    const resultRaw = cell('Resultado')
+    const costRaw = cell('Costo')
+    const nextAppliedRaw = cell('Próxima dosis aplicada')
+    const notes = cell('Notas')
+
+    const problems: string[] = []
+
+    const animal = animalByCode.get(animalRaw.toLowerCase())
+    if (!animalRaw) problems.push('Columna Animal: vacío (requerido)')
+    else if (!animal) problems.push(`Columna Animal: "${animalRaw}" no existe en tu finca`)
+
+    const supply = vaccineRaw ? findVaccineSupply(vaccineRaw, animal?.facility, insumos) : undefined
+    if (!vaccineRaw) problems.push('Columna Vacuna: vacío (requerido)')
+    else if (!supply)
+      problems.push(
+        `Columna Vacuna: "${vaccineRaw}" no existe en Insumos con categoría Vacuna. Regístrala primero en Insumos`,
+      )
+
+    if (!applied) problems.push('Columna Aplicada: vacío (requerido)')
+    else if (!isRealDate(applied))
+      problems.push(`Columna Aplicada: "${applied}" no es una fecha válida (formato: YYYY-MM-DD)`)
+    else if (applied > today)
+      problems.push(
+        `Columna Aplicada: "${applied}" es una fecha futura: la dosis aplicada no puede ser posterior a hoy`,
+      )
+
+    if (!expires) problems.push('Columna Próxima dosis: vacío (requerido)')
+    else if (!isRealDate(expires))
+      problems.push(
+        `Columna Próxima dosis: "${expires}" no es una fecha válida (formato: YYYY-MM-DD)`,
+      )
+
+    const dose = doseRaw ? parseQuantityText(doseRaw) : null
+    if (!doseRaw) problems.push('Columna Dosis: vacío (requerido)')
+    else if (dose === null)
+      problems.push(`Columna Dosis: "${doseRaw}" debe ser un número con máximo 3 decimales`)
+    else if (supply && dose > supply.cantidad)
+      problems.push(
+        `Columna Dosis: ${fmtQty(dose)} supera el stock de "${supply.nombre}" en Insumos (${fmtQty(supply.cantidad)} ${supply.unidad})`.trim(),
+      )
+
+    if (!unitRaw) problems.push('Columna Unidad: vacío (requerido)')
+    else if (!allowedUnits.has(unitKey(unitRaw)))
+      problems.push(
+        `Columna Unidad: "${unitRaw}" no reconocida: esperado: ${DOSE_UNITS.join(', ')}`,
+      )
+    else if (
+      supply &&
+      allowedUnits.has(unitKey(supply.unidad)) &&
+      unitKey(supply.unidad) !== unitKey(unitRaw)
+    )
+      problems.push(
+        `Columna Unidad: "${unitRaw}" no coincide con la unidad de "${supply.nombre}" en Insumos (${supply.unidad})`,
+      )
+
+    const result = RESULT_TO_API[norm(resultRaw)]
+    if (!resultRaw) problems.push('Columna Resultado: vacío (requerido)')
+    else if (!result)
+      problems.push(`Columna Resultado: "${resultRaw}" no reconocido: esperado: exitoso o reacción`)
+
+    const cost = parseMoneyCell(costRaw, 'Costo')
+    if ('error' in cost) problems.push(cost.error)
+
+    const nextAppliedKey = norm(nextAppliedRaw)
+    const nextAppliedOk = YES.includes(nextAppliedKey) || NO.includes(nextAppliedKey)
+    if (!nextAppliedOk)
+      problems.push(
+        `Columna Próxima dosis aplicada: "${nextAppliedRaw}" no reconocido: esperado: Sí o No`,
+      )
+
+    if (notes.length > NOTES_MAX) problems.push(`Columna Notas: máximo ${NOTES_MAX} caracteres`)
+
+    if (animalRaw && vaccineRaw && applied) {
+      const key = `${animalRaw.toLowerCase()}|${norm(vaccineRaw)}|${applied}`
+      const first = seen.get(key)
+      if (first) problems.push(`Fila duplicada de la línea ${first} en el mismo archivo`)
+      else seen.set(key, line)
+    }
+
+    const ok = problems.length === 0
+    let data: VacunaImportRow | undefined
+    if (ok && animal && supply && dose !== null && result && 'value' in cost) {
+      data = {
+        animal_code: animal.code,
+        vaccine_name: supply.nombre,
+        applied_at: applied,
+        expires_at: expires,
+        next_dose_applied: YES.includes(nextAppliedKey),
+        dose: toQtyString(dose),
+        unit: unitRaw.toLowerCase(),
+        result,
+        treatment_cost: String(cost.value),
+      }
+      if (notes) data.notes = notes
+    }
+
+    rows.push({
+      line,
+      ok,
+      error: problems.join('; '),
+      cells: [
+        animalRaw,
+        vaccineRaw,
+        applied,
+        expires,
+        doseRaw,
+        unitRaw,
+        resultRaw,
+        costRaw,
+        nextAppliedRaw,
+        notes,
+      ],
+      data,
+    })
+  })
+
+  return { rows, errors: [] }
+}
+
+/** Template rows: one per example, with a real animal and vaccine when there are any. */
+function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): string[][] {
+  const code = animals[0]?.code ?? 'BOV-001'
+  const vaccine = vaccineNames[0] ?? 'Aftosa'
+  return [
+    [code, vaccine, '2025-03-14', '2026-03-14', '2', 'ml', 'exitoso', '25000', 'No', ''],
+    [code, vaccine, '2025-09-14', '2026-09-14', '2', 'ml', 'reacción', '0', '', 'Fiebre leve'],
+  ]
+}
+
+export function VacunasImportModal({
+  animals,
+  insumos,
+  onCancel,
+  onImport,
+  onOpen,
+}: {
+  animals: VacImportAnimal[]
+  insumos: Insumo[]
+  onCancel: () => void
+  onImport: (rows: VacunaImportRow[]) => Promise<CsvImportOutcome>
+  onOpen?: () => void
+}) {
+  const vaccineNames = useMemo(() => vaccineSupplyNames(insumos), [insumos])
+  const specs = useMemo(() => vacImportSpecs(vaccineNames), [vaccineNames])
+  const required = VAC_COLUMNS.filter((c) => !VAC_OPTIONAL_COLS.includes(c))
+  return (
+    <CsvImportModal
+      title="Importar historiales sanitarios desde CSV o Excel"
+      subtitle={`Columnas requeridas: ${required.join(', ')} · opcionales: ${VAC_OPTIONAL_COLS.join(', ')}. La vacuna debe existir en Insumos. No descuenta insumos: es historial, no una vacunación nueva.`}
+      headers={VAC_COLUMNS}
+      specs={specs}
+      errorsFilename="salud-animal-errores"
+      parse={(text) => parseVacunasCsv(text, { animals, insumos })}
+      onImport={onImport}
+      onCancel={onCancel}
+      onOpen={onOpen}
+      template={{
+        filename: 'plantilla_historiales_sanitarios.csv',
+        headers: VAC_COLUMNS,
+        rows: templateRows(animals, vaccineNames),
+      }}
+    />
+  )
+}

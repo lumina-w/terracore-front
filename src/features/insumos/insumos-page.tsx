@@ -4,17 +4,9 @@ import { ListSkeleton, TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
-import { insumoImportSpecs } from './importSpecs'
-import {
-  QTY_DECIMALS,
-  fmtQty,
-  parseQuantityText,
-  quantityFromClean,
-  roundQty,
-} from '@/lib/quantity'
+import { InsumosImportModal } from './insumosImport'
+import { QTY_DECIMALS, fmtQty, quantityFromClean, roundQty } from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
-import { TextAction } from '@/components/ui/text-action'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@/components/shared/Pagination'
@@ -55,7 +47,6 @@ import { fetchWithAuth } from '@/services/auth'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
-import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
@@ -73,8 +64,6 @@ import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { Facility } from '@/features/facilities/types'
 
 type InsumoRow = Insumo & { _stock: StockLevel }
 
@@ -171,41 +160,6 @@ function triggerDownload(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
 }
 
 // ── CategoryPill ───────────────────────────────────────────────────────────
@@ -1361,334 +1315,6 @@ function StockHistoryModal({ row, onClose }: { row: Insumo; onClose: () => void 
         <ModalCloseButton onClick={onClose} />
       </ModalFooter>
     </>
-  )
-}
-
-// ── ImportCSVModal ─────────────────────────────────────────────────────────
-const INSUMO_SPECS = insumoImportSpecs(CATEGORIAS)
-
-function ImportCSVModal({
-  existingIds,
-  facilities,
-  onCancel,
-  onImport,
-}: {
-  existingIds: string[]
-  facilities: Pick<Facility, 'id' | 'name'>[]
-  onCancel: () => void
-  onImport: (rows: Insumo[]) => Promise<void>
-}) {
-  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<{
-    filename: string
-    valid: Insumo[]
-    invalid: Array<Insumo & { _error: string; _line: number }>
-    errors: string[]
-  } | null>(null)
-  const [drag, setDrag] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const fileRef = React.useRef<HTMLInputElement>(null)
-
-  const handleImport = async () => {
-    if (!parsed || parsed.valid.length === 0) return
-    setImporting(true)
-    try {
-      await onImport(parsed.valid)
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  const handleFile = (file: File) => {
-    void readImportFile(file).then((res) => {
-      if (!res.ok) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
-        setStage('preview')
-        return
-      }
-      const text = res.text
-      const rows = parseCSV(text)
-      if (rows.length < 2) {
-        setParsed({
-          filename: file.name,
-          valid: [],
-          invalid: [],
-          errors: ['El archivo está vacío o sin datos.'],
-        })
-        setStage('preview')
-        return
-      }
-      const norm = (s: string) =>
-        s
-          .trim()
-          .toLowerCase()
-          .replace(
-            /[áéíóú]/g,
-            (m: string) =>
-              (({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }) as Record<string, string>)[m] || m,
-          )
-      const hdr = rows[0].map(norm)
-      const idx = (n: string) => hdr.indexOf(norm(n))
-      const cId = idx('id'),
-        cNom = idx('nombre'),
-        cCat = idx('categoria')
-      const cCant = idx('cantidad'),
-        cMin = idx('minimo'),
-        cUni = idx('unidad')
-      const cProv = idx('proveedor'),
-        cFecha = idx('ultimacompra'),
-        cCosto = idx('costounitario'),
-        cNota = idx('nota'),
-        cSede = idx('sede')
-      const errors: string[] = []
-      if (cId < 0) errors.push("Falta columna 'ID'.")
-      if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-      if (cCat < 0) errors.push("Falta columna 'Categoria'.")
-      if (cCant < 0) errors.push("Falta columna 'Cantidad'.")
-      if (cMin < 0) errors.push("Falta columna 'Minimo'.")
-      if (cUni < 0) errors.push("Falta columna 'Unidad'.")
-      if (cProv < 0) errors.push("Falta columna 'Proveedor'.")
-      if (cFecha < 0) errors.push("Falta columna 'UltimaCompra'.")
-      if (cCosto < 0) errors.push("Falta columna 'CostoUnitario'.")
-      const seen = new Set(existingIds)
-      const valid: Insumo[] = []
-      const invalid: Array<Insumo & { _error: string; _line: number }> = []
-      rows.slice(1).forEach((r, i) => {
-        const id = (r[cId] || '').trim()
-        const nombre = (r[cNom] || '').trim()
-        const categoria = cCat >= 0 ? (r[cCat] || '').trim() : ''
-        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
-        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
-        const insumo: Insumo = {
-          _uuid: '',
-          id,
-          nombre,
-          categoria: categoria as Insumo['categoria'],
-          cantidad: cCant >= 0 ? (parseQuantityText(r[cCant]) ?? 0) : 0,
-          minimo: cMin >= 0 ? (parseQuantityText(r[cMin]) ?? 0) : 0,
-          unidad: cUni >= 0 ? (r[cUni] || 'unidad').trim() : 'unidad',
-          proveedor: cProv >= 0 ? (r[cProv] || '').trim() : '',
-          ultimaCompra: cFecha >= 0 ? (r[cFecha] || '').trim() : '',
-          unit_cost:
-            cCosto >= 0 ? Number(String(r[cCosto] || '').replace(/[^\d.-]/g, '')) || null : null,
-          nota: cNota >= 0 ? (r[cNota] || '').trim() || null : null,
-          // Left undefined when the CSV has no "Sede" column or the cell is
-          // blank: the caller fills it with the active facility, same as a
-          // manual create (see importInsumos in insumosService.ts).
-          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
-        }
-        const rawCant = cCant >= 0 ? String(r[cCant] || '').trim() : ''
-        const rawMin = cMin >= 0 ? String(r[cMin] || '').trim() : ''
-        const rawUni = cUni >= 0 ? String(r[cUni] || '').trim() : ''
-        const rowErrors: string[] = []
-        if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
-        if (!categoria) rowErrors.push('Columna Categoria: vacío, requerido')
-        if (!rawCant) rowErrors.push('Columna Cantidad: vacío, requerido')
-        if (!rawMin) rowErrors.push('Columna Minimo: vacío, requerido')
-        if (rawCant && parseQuantityText(rawCant) === null)
-          rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
-        if (rawMin && parseQuantityText(rawMin) === null)
-          rowErrors.push(`Columna Minimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
-        if (!rawUni) rowErrors.push('Columna Unidad: vacío, requerido')
-        if (!insumo.proveedor) rowErrors.push('Columna Proveedor: vacío, requerido')
-        if (!insumo.ultimaCompra) rowErrors.push('Columna UltimaCompra: vacío, requerido')
-        if (insumo.unit_cost === null) rowErrors.push('Columna CostoUnitario: vacío, requerido')
-        if (id && !/^INS-\d{3}$/.test(id))
-          rowErrors.push(`ID "${id}" inválido: debe ser INS-NNN (ej: INS-001) o dejarse en blanco`)
-        if (id && seen.has(id)) rowErrors.push(`ID "${id}" ya existe o está duplicado`)
-        if (categoria && !CATEGORIAS.includes(categoria))
-          rowErrors.push(
-            `Categoría "${categoria}" no reconocida: esperado: ${CATEGORIAS.join(', ')}`,
-          )
-        if (insumo.ultimaCompra && insumo.ultimaCompra > TODAY)
-          rowErrors.push(
-            `UltimaCompra "${insumo.ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
-          )
-        if (sedeRaw && facilityId === null)
-          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
-        if (rowErrors.length > 0) {
-          invalid.push({ ...insumo, _error: rowErrors.join('; '), _line: i + 2 })
-        } else {
-          if (id) seen.add(id)
-          valid.push(insumo)
-        }
-      })
-      setParsed({ filename: file.name, valid, invalid, errors })
-      setStage('preview')
-    })
-  }
-
-  const template =
-    CSV_HEADERS.join(',') +
-    ',Sede' +
-    '\nINS-001,Concentrado lechero 18%,Forraje,1500,500,kg,Solla,2025-01-15,15000,Proveedor de confianza,'
-
-  return (
-    <div
-      className={cn(MODAL_SHELL, MODAL_FULLSCREEN, 'max-w-4xl')}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <ModalHeader
-        icon="arrow-down"
-        tone="primary"
-        title="Importar insumos desde CSV o Excel"
-        subtitle={
-          <>
-            Columnas requeridas: todas excepto Nota y Sede · opcional: Nota, Sede (nombre exacto de
-            una sede existente; si se deja vacía se usa la sede activa).{' '}
-            <TextAction
-              onClick={() => triggerDownload('plantilla_insumos.csv', template)}
-              icon={<Icon name="download" size={13} />}
-            >
-              Descargar plantilla
-            </TextAction>
-            <RequiredLegend />
-          </>
-        }
-        onClose={onCancel}
-      />
-      <div className="px-6 pt-4 pb-0 shrink-0">
-        <ImportSpecTable specs={INSUMO_SPECS} />
-      </div>
-      <div className="px-6 py-5 overflow-y-auto flex-1">
-        {stage === 'drop' && (
-          <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDrag(true)
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDrag(false)
-              const f = e.dataTransfer.files?.[0]
-              if (f) handleFile(f)
-            }}
-            className={cn(
-              'cursor-pointer rounded-xl border-[1.5px] border-dashed px-5 py-10 text-center',
-              'transition-[border-color,background-color] duration-[120ms]',
-              drag
-                ? 'border-primary bg-primary-50'
-                : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
-            )}
-          >
-            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="mb-0.5 text-md font-semibold text-foreground">
-              Arrastra tu CSV o Excel aquí
-            </p>
-            <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
-              equipo
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) handleFile(f)
-              }}
-            />
-          </div>
-        )}
-        {stage === 'preview' && parsed && (
-          <>
-            <div className="mb-3.5 rounded-xl border border-accent-100 bg-accent-50 px-3.5 py-3 text-xs text-accent-700">
-              Archivo: <strong className="text-accent-700">{parsed.filename}</strong> ·{' '}
-              <strong className="text-accent-700">{parsed.valid.length}</strong> filas listas ·{' '}
-              <strong className="text-accent-700">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => (
-                <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
-                  <Icon name="alert-triangle" size={12} />
-                  {e}
-                </div>
-              ))}
-            </div>
-            <div className="max-h-72 overflow-auto rounded-xl border border-border">
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-background">
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                      Estado
-                    </th>
-                    {CSV_HEADERS.map((h) => (
-                      <th
-                        key={h}
-                        className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: '', _line: 0 })),
-                    ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                  ].map((r, i) => (
-                    <tr
-                      key={i}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        !r._ok && 'bg-destructive-100 text-destructive-900',
-                      )}
-                    >
-                      <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap max-w-xs">
-                        {r._ok ? (
-                          <span className="inline-flex items-center gap-1 font-semibold text-success-foreground">
-                            <Icon name="check" size={12} />
-                            OK
-                          </span>
-                        ) : (
-                          <div>
-                            <span className="inline-flex items-center gap-1 font-semibold text-destructive-900">
-                              <Icon name="x" size={12} />
-                              Error
-                            </span>
-                            <p className="mt-0.5 break-words text-2xs leading-snug text-destructive-900">
-                              {r._error}
-                            </p>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                      <td className="px-2.5 py-1.5">{r.nombre}</td>
-                      <td className="px-2.5 py-1.5">{r.categoria}</td>
-                      <td className="px-2.5 py-1.5">{fmtQty(r.cantidad)}</td>
-                      <td className="px-2.5 py-1.5">{r.minimo}</td>
-                      <td className="px-2.5 py-1.5">{r.unidad}</td>
-                      <td className="px-2.5 py-1.5">{r.proveedor}</td>
-                      <td className="px-2.5 py-1.5">{r.ultimaCompra}</td>
-                      <td className="px-2.5 py-1.5">{r.unit_cost != null ? r.unit_cost : '-'}</td>
-                      <td className="px-2.5 py-1.5 break-words">{r.nota || '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-      <ModalFooter>
-        <CancelButton onClick={onCancel} />
-        {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="arrow-down" size={15} />}
-            disabled={importing}
-            onClick={handleImport}
-          >
-            {importing
-              ? 'Importando…'
-              : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
-          </Button>
-        )}
-      </ModalFooter>
-    </div>
   )
 }
 
@@ -3046,7 +2672,7 @@ function InsumosContent() {
             onClick={() => setModal(null)}
           >
             {modal.kind === 'import' && (
-              <ImportCSVModal
+              <InsumosImportModal
                 existingIds={data.map((r) => r.id)}
                 facilities={facilities}
                 onCancel={() => setModal(null)}

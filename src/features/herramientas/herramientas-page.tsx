@@ -1,13 +1,10 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
-import { toolImportSpecs } from './importSpecs'
-import { DECIMAL_LIMITS, parseDecimalInput } from '@/features/produccion/numbers'
+import { HerramientasImportModal } from './herramientasImport'
 import { colMinWidth } from '@/lib/tableWidths'
-import { TextAction } from '@/components/ui/text-action'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
@@ -15,7 +12,6 @@ import { importHerramientas } from '@/features/herramientas/herramientasService'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
-import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
@@ -47,8 +43,6 @@ import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { cn } from '@/lib/utils'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { Facility } from '@/features/facilities/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface DateRangeFilter {
@@ -117,41 +111,6 @@ function triggerDownload(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
 }
 
 // ── CondicionBadge ─────────────────────────────────────────────────────────
@@ -397,298 +356,6 @@ function ThSortable({
         )}
       </div>
     </th>
-  )
-}
-
-// ── ImportCSVModal ─────────────────────────────────────────────────────────
-const TOOL_SPECS = toolImportSpecs(CONDICIONES)
-
-function ImportCSVModal({
-  existingIds,
-  facilities,
-  onCancel,
-  onImport,
-}: {
-  existingIds: string[]
-  facilities: Pick<Facility, 'id' | 'name'>[]
-  onCancel: () => void
-  onImport: (rows: Herramienta[]) => Promise<void>
-}) {
-  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<{
-    filename: string
-    valid: Herramienta[]
-    invalid: Array<Herramienta & { _error: string; _line: number }>
-    errors: string[]
-  } | null>(null)
-  const [drag, setDrag] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const fileRef = React.useRef<HTMLInputElement>(null)
-
-  const handleImport = async () => {
-    if (!parsed || parsed.valid.length === 0) return
-    setImporting(true)
-    try {
-      await onImport(parsed.valid)
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  const handleFile = (file: File) => {
-    void readImportFile(file).then((res) => {
-      if (!res.ok) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
-        setStage('preview')
-        return
-      }
-      const text = res.text
-      const rows = parseCSV(text)
-      if (rows.length < 2) {
-        setParsed({
-          filename: file.name,
-          valid: [],
-          invalid: [],
-          errors: ['El archivo está vacío o sin datos.'],
-        })
-        setStage('preview')
-        return
-      }
-      const norm = (s: string) =>
-        s
-          .trim()
-          .toLowerCase()
-          .replace(
-            /[áéíóú]/g,
-            (m: string) =>
-              (({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' }) as Record<string, string>)[m] || m,
-          )
-      const hdr = rows[0].map(norm)
-      const idx = (n: string) => hdr.indexOf(norm(n))
-      const cId = idx('id')
-      const cNom = idx('nombre')
-      const cCond = idx('condicion')
-      const cMant = idx('ultimomantenimiento')
-      const cCompra = idx('costocompra')
-      const cCostoMant = idx('costomantenimiento')
-      const cNot = idx('notas')
-      const cSede = idx('sede')
-      const errors: string[] = []
-      if (cId < 0) errors.push("Falta columna 'ID'.")
-      if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-      if (cCond < 0) errors.push("Falta columna 'Condicion'.")
-      if (cMant < 0) errors.push("Falta columna 'UltimoMantenimiento'.")
-      if (cCompra < 0) errors.push("Falta columna 'CostoCompra'.")
-      if (cCostoMant < 0) errors.push("Falta columna 'CostoMantenimiento'.")
-      const seen = new Set(existingIds)
-      const valid: Herramienta[] = []
-      const invalid: Array<Herramienta & { _error: string; _line: number }> = []
-      rows.slice(1).forEach((r, i) => {
-        const id = (r[cId] || '').trim()
-        const nombre = (r[cNom] || '').trim()
-        const rawCond = cCond >= 0 ? (r[cCond] || '').trim() : ''
-        const condicion = (CONDICIONES.includes(rawCond as Condicion) ? rawCond : '') as Condicion
-        const ultimoMantenimiento = cMant >= 0 ? (r[cMant] || '').trim() : ''
-        const rawCompra = cCompra >= 0 ? (r[cCompra] || '').trim() : ''
-        const rawCostoMant = cCostoMant >= 0 ? (r[cCostoMant] || '').trim() : ''
-        const purchaseCost = parseDecimalInput(rawCompra)
-        const maintenanceCost = parseDecimalInput(rawCostoMant)
-        const sedeRaw = cSede >= 0 ? (r[cSede] || '').trim() : ''
-        const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
-        const h: Herramienta = {
-          _uuid: '',
-          id,
-          nombre,
-          condicion,
-          ultimoMantenimiento,
-          purchase_cost: purchaseCost,
-          maintenance_cost: maintenanceCost,
-          notas: cNot >= 0 ? (r[cNot] || '').trim() : '',
-          // Left undefined when the CSV has no "Sede" column or the cell is
-          // blank: the caller fills it with the active facility, same as a
-          // manual create (see importHerramientas in herramientasService.ts).
-          facility: sedeRaw ? (facilityId ?? undefined) : undefined,
-        }
-        const rowErrors: string[] = []
-        if (!id) rowErrors.push('Columna ID: vacío, requerido')
-        else if (seen.has(id)) rowErrors.push('ID duplicado')
-        if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
-        if (!rawCond) rowErrors.push('Columna Condicion: vacío, requerido')
-        else if (!CONDICIONES.includes(rawCond as Condicion))
-          rowErrors.push(
-            `Columna Condicion: "${rawCond}" no reconocido: esperado: ${CONDICIONES.join(', ')}`,
-          )
-        if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío, requerido')
-        const costProblem = (col: string, raw: string, n: number | null) => {
-          if (!raw) rowErrors.push(`Columna ${col}: vacío, requerido. Escribe 0 si no tuvo costo`)
-          else if (n === null || n < 0 || n > DECIMAL_LIMITS.money)
-            rowErrors.push(
-              `Columna ${col}: "${raw}" debe ser un número mayor o igual a 0, con hasta 2 decimales`,
-            )
-        }
-        costProblem('CostoCompra', rawCompra, purchaseCost)
-        costProblem('CostoMantenimiento', rawCostoMant, maintenanceCost)
-        if (sedeRaw && facilityId === null)
-          rowErrors.push(`Columna Sede: "${sedeRaw}" no coincide con ninguna sede`)
-        if (rowErrors.length > 0) invalid.push({ ...h, _error: rowErrors.join('; '), _line: i + 2 })
-        else {
-          seen.add(id)
-          valid.push(h)
-        }
-      })
-      setParsed({ filename: file.name, valid, invalid, errors })
-      setStage('preview')
-    })
-  }
-
-  const template =
-    CSV_HEADERS.join(',') +
-    ',Sede' +
-    '\nHER-016,Tractor New Holland,Bueno,2026-04-01,85000000,350000,,'
-
-  return (
-    <ModalFrame
-      icon={<Icon name="arrow-down" size={18} />}
-      title="Importar herramientas desde CSV o Excel"
-      subtitle={
-        <>
-          Columnas requeridas: ID, Nombre, Condicion, UltimoMantenimiento, CostoCompra,
-          CostoMantenimiento (0 si no tuvo costo) · opcional: Notas, Sede (nombre exacto de una sede
-          existente; si se deja vacía se usa la sede activa).{' '}
-          <TextAction
-            icon={<Icon name="download" size={14} />}
-            onClick={() => triggerDownload('plantilla_herramientas.csv', template)}
-          >
-            Descargar plantilla
-          </TextAction>
-          <RequiredLegend />
-        </>
-      }
-      onClose={onCancel}
-      className="md:max-w-2xl"
-      footer={
-        <>
-          <CancelButton onClick={onCancel} />
-          {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="arrow-down" size={15} />}
-              disabled={importing}
-              onClick={handleImport}
-            >
-              {importing
-                ? 'Importando…'
-                : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'fila' : 'filas'}`}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <ImportSpecTable specs={TOOL_SPECS} className="mb-1" />
-      {stage === 'drop' && (
-        <div
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setDrag(true)
-          }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            setDrag(false)
-            const f = e.dataTransfer.files?.[0]
-            if (f) handleFile(f)
-          }}
-          className={cn(
-            'cursor-pointer rounded-xl border-[1.5px] border-dashed px-5 py-10 text-center',
-            'transition-[border-color,background-color] duration-[120ms]',
-            drag
-              ? 'border-primary bg-primary-50'
-              : 'border-border-strong bg-background hover:border-primary hover:bg-primary-50',
-          )}
-        >
-          <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-          <p className="mb-0.5 text-md font-semibold">Arrastra tu CSV o Excel aquí</p>
-          <p className="text-sm text-muted-foreground">
-            o <span className="font-semibold text-accent">selecciona un archivo</span> desde tu
-            equipo
-          </p>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) handleFile(f)
-            }}
-          />
-        </div>
-      )}
-      {stage === 'preview' && parsed && (
-        <>
-          <div className="mb-3.5 rounded-lg border border-accent-100 bg-accent-50 px-3.5 py-3 text-xs text-accent-700">
-            Archivo: <strong className="text-accent-600">{parsed.filename}</strong> ·{' '}
-            <strong className="text-accent-600">{parsed.valid.length}</strong> filas listas ·{' '}
-            <strong className="text-accent-600">{parsed.invalid.length}</strong> con errores
-            {parsed.errors.map((e, i) => (
-              <div key={i} className="mt-1 flex items-center gap-1 text-destructive-900">
-                <Icon name="alert-triangle" size={12} />
-                {e}
-              </div>
-            ))}
-          </div>
-          <div className="max-h-72 overflow-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border bg-background">
-                  <th className={cn('px-2.5 py-2 text-left', TH_TEXT)}>#</th>
-                  <th className={cn('px-2.5 py-2 text-left', TH_TEXT)}>Estado</th>
-                  {CSV_HEADERS.map((h) => (
-                    <th key={h} className={cn('whitespace-nowrap px-2.5 py-2 text-left', TH_TEXT)}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ...parsed.valid.map((r) => ({ ...r, _ok: true, _error: '', _line: 0 })),
-                  ...parsed.invalid.map((r) => ({ ...r, _ok: false })),
-                ].map((r, i) => (
-                  <tr
-                    key={i}
-                    className={cn(
-                      'border-b border-muted last:border-0',
-                      !r._ok && 'bg-destructive-100 text-destructive-900',
-                    )}
-                  >
-                    <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                    <td className="whitespace-nowrap px-2.5 py-1.5">
-                      {r._ok ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-success-foreground">
-                          <Icon name="check" size={12} />
-                          OK
-                        </span>
-                      ) : (
-                        <span className="text-destructive-700">{r._error}</span>
-                      )}
-                    </td>
-                    <td className="px-2.5 py-1.5 font-mono">{r.id}</td>
-                    <td className="px-2.5 py-1.5">{r.nombre}</td>
-                    <td className="px-2.5 py-1.5">{r.condicion}</td>
-                    <td className="px-2.5 py-1.5">{r.ultimoMantenimiento}</td>
-                    <td className="px-2.5 py-1.5 tabular-nums">{r.purchase_cost ?? '-'}</td>
-                    <td className="px-2.5 py-1.5 tabular-nums">{r.maintenance_cost ?? '-'}</td>
-                    <td className="px-2.5 py-1.5">{r.notas}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </ModalFrame>
   )
 }
 
@@ -1439,7 +1106,7 @@ function HerramientasContent() {
 
       {/* Modals */}
       {modal?.kind === 'import' && (
-        <ImportCSVModal
+        <HerramientasImportModal
           existingIds={data.map((r) => r.id)}
           facilities={facilities}
           onCancel={() => setModal(null)}

@@ -3,21 +3,16 @@ import { ListSkeleton, PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS, type FacilityLock } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { ImportSpecTable, RequiredLegend } from '@/components/shared/ImportSpecTable'
-import { VAC_SPECS } from './importSpecs'
+import { ModalOverlay } from '@/components/molecules/modal-shell'
+import type { CsvImportOutcome } from '@/components/shared/CsvImportModal'
+import { VacunasImportModal } from './saludImport'
+import { DOSE_UNITS as UNIDADES } from './types'
 import { syncAfterImport } from '@/lib/afterImport'
-import {
-  QTY_DECIMALS,
-  fmtQty,
-  parseQuantityText,
-  quantityFromClean,
-  toQtyString,
-} from '@/lib/quantity'
+import { QTY_DECIMALS, fmtQty, quantityFromClean } from '@/lib/quantity'
 import {
   NEXT_DOSE_LABEL,
   isNextDoseDueWithin,
   isNextDoseExpired,
-  localToday,
   nextDoseState,
   type NextDoseState,
 } from './doseStatus'
@@ -56,11 +51,6 @@ import {
   importVacunas,
   vacunasToCSV,
 } from '@/features/salud-animal/saludService'
-import type {
-  VacunaImportRow,
-  ImportResult as VacunaImportResult,
-  ImportRowError,
-} from '@/features/salud-animal/saludService'
 import { parseISO, fmtDateTime } from '@/features/salud-animal/dates'
 import type { SupplyDecreased } from '@/features/salud-animal/types'
 import type { Insumo } from '@/features/insumos/types'
@@ -74,10 +64,9 @@ import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { CalendarioVacunaciones } from '@/components/SaludAnimal/CalendarioVacunaciones'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ImportButton } from '@/components/shared/ImportButton'
-import { readImportFile } from '@/lib/importFile'
+import { triggerDownload } from '@/lib/csv'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import { TextAction } from '@/components/ui/text-action'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 
@@ -110,7 +99,6 @@ const TODAY = new Date(TODAY_ISO + 'T00:00:00')
 
 /** Outcome of the applied dose. A legacy 'pendiente' record keeps showing it, but is not offered. */
 const RESULTADOS: Resultado[] = ['exitoso', 'reacción']
-const UNIDADES = ['ml', 'cc', 'ui', 'g']
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function fmtDate(iso: string): string {
@@ -474,15 +462,7 @@ function HistorialTab({
           />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Button
-            variant="outline"
-            size="md"
-            iconLeft={<Icon name="x" size={15} />}
-            disabled={!q}
-            onClick={() => setQ('')}
-          >
-            <span className="hidden sm:inline">Limpiar</span>
-          </Button>
+          <ClearFiltersButton size="md" disabled={!q} onClick={() => setQ('')} />
           {canImportCsv && onImportCsv && <ImportButton onClick={onImportCsv} />}
           {canExportCsv && (
             <ExportButton
@@ -510,7 +490,7 @@ function HistorialTab({
                   setShowExportReq(true)
                   return
                 }
-                vacTriggerDownload(
+                triggerDownload(
                   `salud_animal_${new Date().toISOString().slice(0, 10)}.csv`,
                   vacunasToCSV(filtered, animals, vets),
                 )
@@ -558,9 +538,7 @@ function HistorialTab({
             {filtered.length === 0 ? (
               <div className="py-16 text-center text-sm text-muted-foreground">
                 <p className="text-base font-semibold mb-1">Sin resultados</p>
-                <Button variant="ghost" size="sm" className="mt-2" onClick={() => setQ('')}>
-                  Limpiar
-                </Button>
+                <ClearFiltersButton size="sm" className="mt-2" onClick={() => setQ('')} />
               </div>
             ) : (
               paginated.map((r) => {
@@ -701,9 +679,7 @@ function HistorialTab({
                         className="px-4 py-16 text-center text-sm text-muted-foreground"
                       >
                         <p className="font-semibold mb-1">Sin resultados</p>
-                        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setQ('')}>
-                          Limpiar
-                        </Button>
+                        <ClearFiltersButton size="sm" className="mt-2" onClick={() => setQ('')} />
                       </td>
                     </tr>
                   ) : (
@@ -2329,554 +2305,6 @@ function VacunaForm({
   )
 }
 
-// ── ImportCSVModal (health/vaccines) ───────────────────────────────────────
-const VAC_CSV_COLS = [
-  'Animal',
-  'Vacuna',
-  'Fecha_aplicacion',
-  'Fecha_vencimiento',
-  'Proxima_aplicada',
-  'Dosis',
-  'Unidad',
-  'Resultado',
-  'Costo',
-]
-
-const RESULTADO_TO_API: Record<string, string> = {
-  exitoso: 'exitoso',
-  reaccion: 'reaccion',
-  reacción: 'reaccion',
-  'reacción adversa': 'reaccion',
-  pendiente: 'pendiente',
-}
-
-function vacCsvEscape(v: unknown) {
-  const s = v == null ? '' : String(v)
-  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-function vacParseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let cur: string[] = [],
-    field = '',
-    inQ = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (inQ) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"'
-          i++
-        } else inQ = false
-      } else field += c
-    } else {
-      if (c === '"') inQ = true
-      else if (c === ',') {
-        cur.push(field)
-        field = ''
-      } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && text[i + 1] === '\n') i++
-        cur.push(field)
-        rows.push(cur)
-        cur = []
-        field = ''
-      } else field += c
-    }
-  }
-  if (field.length || cur.length) {
-    cur.push(field)
-    rows.push(cur)
-  }
-  return rows.filter((r) => r.some((x) => x.trim()))
-}
-
-function vacTriggerDownload(filename: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-
-interface ParsedVacRow extends VacunaImportRow {
-  _line: number
-  _error: string
-}
-
-interface VacParseResult {
-  filename: string
-  valid: ParsedVacRow[]
-  invalid: ParsedVacRow[]
-  errors: string[]
-}
-
-function ImportVacunasCSVModal({
-  animalCodes,
-  onCancel,
-  onImport,
-}: {
-  animalCodes: string[]
-  onCancel: () => void
-  onImport: (rows: VacunaImportRow[]) => Promise<VacunaImportResult>
-}) {
-  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<VacParseResult | null>(null)
-  const [drag, setDrag] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const [backendErrors, setBackendErrors] = useState<{
-    error_count: number
-    error_rows: number[]
-    errors: ImportRowError[]
-  } | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  const knownCodes = useMemo(() => new Set(animalCodes), [animalCodes])
-
-  const template =
-    VAC_CSV_COLS.join(',') +
-    '\n' +
-    [
-      animalCodes[0] ?? 'BOV-001',
-      'Aftosa',
-      '2025-03-14',
-      '2026-03-14',
-      'No',
-      '2',
-      'ml',
-      'exitoso',
-      '25000',
-    ]
-      .map(vacCsvEscape)
-      .join(',')
-
-  const handleFile = (file: File) => {
-    setBackendErrors(null)
-    void readImportFile(file).then((res) => {
-      if (!res.ok) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
-        setStage('preview')
-        return
-      }
-      const text = res.text
-      const rows = vacParseCSV(text)
-      if (rows.length < 2) {
-        setParsed({
-          filename: file.name,
-          valid: [],
-          invalid: [],
-          errors: ['El archivo está vacío o sin datos.'],
-        })
-        setStage('preview')
-        return
-      }
-      const hdr = rows[0].map((h) => h.trim().toLowerCase())
-      const idx = (n: string) => hdr.indexOf(n.toLowerCase())
-      const cAnimal = idx('Animal')
-      const cVacuna = idx('Vacuna')
-      const cAplic = idx('Fecha_aplicacion')
-      const cVence = idx('Fecha_vencimiento')
-      const cProxApl = idx('Proxima_aplicada')
-      const cDosis = idx('Dosis')
-      const cUnidad = idx('Unidad')
-      const cResultado = idx('Resultado')
-      const cCosto = idx('Costo')
-
-      const errors: string[] = []
-      if (cAnimal < 0) errors.push("Falta columna 'Animal'.")
-      if (cVacuna < 0) errors.push("Falta columna 'Vacuna'.")
-      if (cAplic < 0) errors.push("Falta columna 'Fecha_aplicacion'.")
-      if (cVence < 0) errors.push("Falta columna 'Fecha_vencimiento'.")
-      if (cDosis < 0) errors.push("Falta columna 'Dosis'.")
-      if (cUnidad < 0) errors.push("Falta columna 'Unidad'.")
-      if (cResultado < 0) errors.push("Falta columna 'Resultado'.")
-      if (cCosto < 0) errors.push("Falta columna 'Costo'.")
-
-      const valid: ParsedVacRow[] = []
-      const invalid: ParsedVacRow[] = []
-      const seenInFile = new Map<string, number>()
-
-      if (errors.length === 0) {
-        rows.slice(1).forEach((r, i) => {
-          const animal_code = (r[cAnimal] || '').trim()
-          const vaccine_name = (r[cVacuna] || '').trim()
-          const applied_at = (r[cAplic] || '').trim()
-          const expires_at = (r[cVence] || '').trim()
-          const proxAplRaw = cProxApl >= 0 ? (r[cProxApl] || '').trim().toLowerCase() : ''
-          const proxAplOk = ['', 'no', 'false', '0', 'sí', 'si', 'true', '1', 'yes'].includes(
-            proxAplRaw,
-          )
-          const next_dose_applied = ['sí', 'si', 'true', '1', 'yes'].includes(proxAplRaw)
-          const dose = cDosis >= 0 ? (r[cDosis] || '').trim() : ''
-          const unit = cUnidad >= 0 ? (r[cUnidad] || '').trim() : ''
-          const resultadoRaw = cResultado >= 0 ? (r[cResultado] || '').trim() : ''
-          const treatment_cost = cCosto >= 0 ? (r[cCosto] || '').trim() : ''
-          const result = resultadoRaw
-            ? (RESULTADO_TO_API[resultadoRaw.toLowerCase()] ?? resultadoRaw.toLowerCase())
-            : ''
-
-          const row: ParsedVacRow = {
-            animal_code,
-            vaccine_name,
-            applied_at,
-            expires_at,
-            next_dose_applied,
-            dose,
-            unit,
-            result,
-            treatment_cost,
-            _line: i + 2,
-            _error: '',
-          }
-
-          const rowErrors: string[] = []
-          if (!animal_code) rowErrors.push('Columna Animal: vacío, requerido')
-          else if (!knownCodes.has(animal_code))
-            rowErrors.push(`Columna Animal: "${animal_code}" no existe en tu finca`)
-          if (!vaccine_name) rowErrors.push('Columna Vacuna: vacío, requerido')
-          if (!applied_at) rowErrors.push('Columna Fecha_aplicacion: vacío, requerido')
-          else if (!DATE_RE.test(applied_at))
-            rowErrors.push(
-              `Columna Fecha_aplicacion: "${applied_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
-            )
-          else if (applied_at > localToday())
-            rowErrors.push(
-              `Columna Fecha_aplicacion: "${applied_at}" es una fecha futura: la dosis aplicada no puede ser posterior a hoy`,
-            )
-          if (!proxAplOk)
-            rowErrors.push(
-              `Columna Proxima_aplicada: "${proxAplRaw}" no reconocido: esperado: Sí o No`,
-            )
-          if (!expires_at) rowErrors.push('Columna Fecha_vencimiento: vacío, requerido')
-          else if (!DATE_RE.test(expires_at))
-            rowErrors.push(
-              `Columna Fecha_vencimiento: "${expires_at}" no es una fecha válida (formato: YYYY-MM-DD)`,
-            )
-          if (!dose) rowErrors.push('Columna Dosis: vacío, requerido')
-          if (!unit) rowErrors.push('Columna Unidad: vacío, requerido')
-          if (!resultadoRaw) rowErrors.push('Columna Resultado: vacío, requerido')
-          if (!treatment_cost)
-            rowErrors.push('Columna Costo: vacío, requerido (0 si no tuvo costo)')
-          if (dose && parseQuantityText(dose) === null)
-            rowErrors.push(`Columna Dosis: "${dose}" debe ser un número con máximo 3 decimales`)
-          if (resultadoRaw && !Object.values(RESULTADO_TO_API).includes(result))
-            rowErrors.push(
-              `Columna Resultado: "${resultadoRaw}" no reconocido: esperado: exitoso, reaccion, pendiente`,
-            )
-          if (treatment_cost && Number.isNaN(Number(treatment_cost.replace(',', '.'))))
-            rowErrors.push(`Columna Costo: "${treatment_cost}" no es un número`)
-
-          const dupKey = `${animal_code}|${vaccine_name}|${applied_at}`
-          if (animal_code && vaccine_name && applied_at) {
-            const firstLine = seenInFile.get(dupKey)
-            if (firstLine) {
-              rowErrors.push(`Fila duplicada de la línea ${firstLine} en el mismo archivo`)
-            } else {
-              seenInFile.set(dupKey, row._line)
-            }
-          }
-
-          if (rowErrors.length > 0) {
-            invalid.push({ ...row, _error: rowErrors.join('; ') })
-          } else {
-            valid.push(row)
-          }
-        })
-      }
-
-      setParsed({ filename: file.name, valid, invalid, errors })
-      setStage('preview')
-    })
-  }
-
-  // Empty optional fields must not reach the backend as `""`: a blank string
-  // fails DecimalField/ChoiceField validation, where an absent key just falls
-  // back to the model default (`unit=''`, `result='pendiente'`).
-  const toPayload = (r: ParsedVacRow): VacunaImportRow => {
-    const row: VacunaImportRow = {
-      animal_code: r.animal_code,
-      vaccine_name: r.vaccine_name,
-      applied_at: r.applied_at,
-      expires_at: r.expires_at,
-    }
-    row.next_dose_applied = r.next_dose_applied === true
-    if (r.dose) row.dose = toQtyString(parseQuantityText(r.dose) ?? 0)
-    if (r.unit) row.unit = r.unit
-    if (r.result) row.result = r.result
-    if (r.treatment_cost) row.treatment_cost = r.treatment_cost
-    return row
-  }
-
-  const handleImport = async () => {
-    if (!parsed || parsed.valid.length === 0) return
-    setImporting(true)
-    try {
-      const result = await onImport(parsed.valid.map(toPayload))
-      if (result.status === 'VALIDATION_FAILED') {
-        setBackendErrors({
-          error_count: result.error_count,
-          error_rows: result.error_rows,
-          errors: result.errors,
-        })
-      }
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  const downloadErrorCSV = () => {
-    if (!backendErrors) return
-    const rows: string[] = ['Fila,Campo,Razón']
-    backendErrors.errors.forEach((e) => {
-      Object.entries(e.fields).forEach(([field, msgs]) => {
-        rows.push(`${e.row},"${field}","${msgs.join('; ').replace(/"/g, '""')}"`)
-      })
-    })
-    vacTriggerDownload(
-      `salud-animal-errores-${new Date().toISOString().slice(0, 10)}.csv`,
-      rows.join('\n'),
-    )
-  }
-
-  return (
-    <div
-      className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-3 md:px-6 shrink-0">
-        <div className="flex items-start gap-3.5">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
-            <Icon name="arrow-down" size={20} />
-          </span>
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-bold text-foreground tracking-tight">
-              Importar historiales sanitarios desde CSV o Excel
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Columnas requeridas: Animal, Vacuna, Fecha_aplicacion, Fecha_vencimiento · opcionales:
-              Dosis, Unidad, Resultado, Costo. No descuenta insumos: es historial, no una vacunación
-              nueva.{' '}
-              <TextAction
-                icon={<Icon name="download" size={14} />}
-                onClick={() => vacTriggerDownload('plantilla_historiales_sanitarios.csv', template)}
-              >
-                Descargar plantilla
-              </TextAction>
-              <RequiredLegend />
-            </p>
-          </div>
-        </div>
-      </div>
-      <div className="px-4 md:px-6 pt-2 pb-0 shrink-0">
-        <ImportSpecTable specs={VAC_SPECS} />
-      </div>
-      <div className="px-4 md:px-6 py-4 overflow-y-auto flex-1">
-        {stage === 'drop' && (
-          <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDrag(true)
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDrag(false)
-              const f = e.dataTransfer.files?.[0]
-              if (f) handleFile(f)
-            }}
-            className={cn(
-              'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
-              'transition-[border-color,background-color] duration-[120ms]',
-              drag
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
-            )}
-          >
-            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
-            <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
-              equipo
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) handleFile(f)
-              }}
-            />
-          </div>
-        )}
-
-        {stage === 'preview' && parsed && (
-          <>
-            {backendErrors ? (
-              <>
-                <div className="bg-destructive-50 border border-destructive-200 rounded-md px-3.5 py-3 mb-3.5">
-                  <p className="text-sm font-semibold text-destructive-700 mb-0.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon name="circle-x" size={14} />
-                      El archivo contiene {backendErrors.error_count}{' '}
-                      {backendErrors.error_count === 1 ? 'error' : 'errores'}
-                    </span>
-                  </p>
-                  <p className="text-xs text-destructive-600">
-                    Filas afectadas:{' '}
-                    <span className="font-mono">{backendErrors.error_rows.join(', ')}</span>
-                  </p>
-                </div>
-                <p className="text-xs font-semibold text-foreground mb-2">Errores encontrados:</p>
-                <div className="border border-border rounded-lg overflow-hidden overflow-x-auto max-h-64">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-background border-b border-border">
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Fila
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap">
-                          Campo
-                        </th>
-                        <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                          Razón del error
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {backendErrors.errors.flatMap((e, ei) =>
-                        Object.entries(e.fields).map(([field, msgs]) => (
-                          <tr
-                            key={`${ei}-${field}`}
-                            className="border-b border-border last:border-0 bg-destructive-50"
-                          >
-                            <td className="px-2.5 py-1.5 tabular-nums text-destructive-700 font-semibold">
-                              {e.row}
-                            </td>
-                            <td className="px-2.5 py-1.5 font-mono text-destructive-700">
-                              {field}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-destructive-900">
-                              {msgs.join('; ')}
-                            </td>
-                          </tr>
-                        )),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="mt-3">
-                  <TextAction icon={<Icon name="download" size={14} />} onClick={downloadErrorCSV}>
-                    Descargar errores en CSV
-                  </TextAction>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="bg-accent-50 border border-accent-100 rounded-md px-3.5 py-3 text-xs text-muted-foreground mb-3.5">
-                  Archivo: <strong className="text-foreground">{parsed.filename}</strong> ·{' '}
-                  <strong className="text-foreground">{parsed.valid.length}</strong> filas listas ·{' '}
-                  <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
-                  {parsed.errors.map((e, i) => (
-                    <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
-                      <Icon name="alert-triangle" size={12} />
-                      {e}
-                    </div>
-                  ))}
-                </div>
-                {(parsed.valid.length > 0 || parsed.invalid.length > 0) && (
-                  <div className="border border-border rounded-lg overflow-hidden overflow-x-auto max-h-72 overflow-y-auto">
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-background border-b border-border">
-                          <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                            #
-                          </th>
-                          <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                            Estado
-                          </th>
-                          {VAC_CSV_COLS.map((h) => (
-                            <th
-                              key={h}
-                              className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
-                            >
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {[...parsed.valid, ...parsed.invalid]
-                          .sort((a, b) => a._line - b._line)
-                          .map((r) => (
-                            <tr
-                              key={r._line}
-                              className={cn(
-                                'border-b border-border last:border-0',
-                                r._error && 'bg-destructive-100 text-destructive-900',
-                              )}
-                            >
-                              <td className="px-2.5 py-1.5 tabular-nums">{r._line}</td>
-                              <td className="px-2.5 py-1.5 max-w-xs">
-                                {r._error ? (
-                                  <div>
-                                    <span className="inline-flex items-center gap-1 text-destructive-700 font-semibold">
-                                      <Icon name="x" size={12} />
-                                      Error
-                                    </span>
-                                    <p className="text-destructive-600 text-[11px] leading-snug mt-0.5 break-words">
-                                      {r._error}
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
-                                    <Icon name="check" size={12} />
-                                    OK
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-2.5 py-1.5">{r.animal_code}</td>
-                              <td className="px-2.5 py-1.5">{r.vaccine_name}</td>
-                              <td className="px-2.5 py-1.5">{r.applied_at}</td>
-                              <td className="px-2.5 py-1.5">{r.expires_at}</td>
-                              <td className="px-2.5 py-1.5">{r.dose}</td>
-                              <td className="px-2.5 py-1.5">{r.unit}</td>
-                              <td className="px-2.5 py-1.5">{r.result}</td>
-                              <td className="px-2.5 py-1.5">{r.treatment_cost}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </div>
-      <div className="flex justify-end gap-2 px-4 py-4 md:px-6 border-t border-border shrink-0 max-md:[&>button]:flex-1">
-        <CancelButton onClick={onCancel} />
-        {stage === 'preview' && parsed && parsed.valid.length > 0 && !backendErrors && (
-          <Button
-            variant="primary"
-            iconLeft={<Icon name="arrow-down" size={16} />}
-            disabled={importing}
-            onClick={handleImport}
-          >
-            {importing
-              ? 'Importando…'
-              : `Importar ${parsed.valid.length} ${parsed.valid.length === 1 ? 'registro' : 'registros'}`}
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
-
 // ── SaludContent ──────────────────────────────────────────────────────────
 function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
@@ -3046,43 +2474,30 @@ function SaludContent() {
       {/* end sticky section */}
 
       {/* Modals */}
-      {modal &&
-        modal.kind === 'import' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
-            onClick={() => setModal(null)}
-          >
-            <ImportVacunasCSVModal
-              animalCodes={animales.map((a) => a.id)}
-              onCancel={() => setModal(null)}
-              onImport={async (rows) => {
-                try {
-                  const result = await importVacunas(rows)
-                  if (result.status === 'VALIDATION_FAILED') return result
-                  setModal(null)
-                  // The record has to reach Dexie before it shows anywhere:
-                  // Salud Animal reads from the local table, not from this
-                  // response, and the periodic sync could be up to 60s away.
-                  await syncAfterImport()
-                  await refetch()
-                  showToast(
-                    `${result.created} ${result.created === 1 ? 'registro importado' : 'registros importados'}`,
-                  )
-                  logCsvImport('salud', result)
-                  return result
-                } catch (e) {
-                  showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                  // Not VALIDATION_FAILED: the modal stays open on its preview
-                  // stage (nothing was created) instead of showing a bogus
-                  // "0 errors" panel, and the toast already said what failed.
-                  return { status: 'SUCCESS' as const, created: 0, message: '' }
-                }
-              }}
-            />
-          </div>,
-          document.body,
-        )}
+      {modal && modal.kind === 'import' && (
+        <ModalOverlay flush onClose={() => setModal(null)}>
+          <VacunasImportModal
+            animals={animalesRaw.map((a) => ({ code: a.id, facility: a.facility }))}
+            insumos={insumos}
+            onCancel={() => setModal(null)}
+            onImport={async (rows): Promise<CsvImportOutcome> => {
+              const result = await importVacunas(rows)
+              if (result.status === 'VALIDATION_FAILED') return result
+              setModal(null)
+              // The record has to reach Dexie before it shows anywhere:
+              // Salud Animal reads from the local table, not from this
+              // response, and the periodic sync could be up to 60s away.
+              await syncAfterImport()
+              await refetch()
+              showToast(
+                `${result.created} ${result.created === 1 ? 'registro importado' : 'registros importados'}`,
+              )
+              logCsvImport('salud', result)
+              return { status: 'OK' }
+            }}
+          />
+        </ModalOverlay>
+      )}
 
       {modal &&
         modal.kind !== 'import' &&

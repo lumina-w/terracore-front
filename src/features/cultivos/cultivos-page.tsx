@@ -63,7 +63,14 @@ import {
   viewCrops,
 } from './cropView'
 import { importCrops } from './cultivosService'
-import { CROP_CSV_SPECS, CSV_HEADERS, cropsToCsv, parseCropsCsv } from './cultivosCsv'
+import {
+  CSV_HEADERS,
+  cropCsvTemplate,
+  cropImportSpecs,
+  cropsToCsv,
+  parseCropsCsv,
+} from './cultivosCsv'
+import { syncAfterImport } from '@/lib/afterImport'
 import {
   CROP_STATUSES,
   CROP_STATUS_LABEL,
@@ -1037,9 +1044,11 @@ function CultivosContent() {
           {modal.kind === 'import' && (
             <CsvImportModal
               title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: Codigo, Tipo, Variedad, Hectareas, Siembra · opcional: Estado, Notas, Sede (nombre exacto de una sede existente; si se deja vacía se usa la sede activa)."
+              subtitle="Columnas requeridas: todas excepto Estado, Sede y Notas. Opcional: Estado (vacío = Activo), Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará la sede activa, pero si tienes más de una sede debes llenarlo) y Notas."
               headers={CSV_HEADERS}
-              specs={CROP_CSV_SPECS}
+              specs={cropImportSpecs(facilities.map((f) => f.name))}
+              template={cropCsvTemplate(facilities.map((f) => f.name))}
+              onOpen={() => void syncAfterImport()}
               errorsFilename="cultivos-errores"
               parse={(text) =>
                 parseCropsCsv(text, {

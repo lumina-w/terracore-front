@@ -38,6 +38,11 @@ vi.mock('@/hooks/useRole', () => ({ useRole: vi.fn() }))
 const taken = vi.hoisted(() => ({ codes: ['PLA-001', 'CAC-001'] as string[] }))
 vi.mock('@/hooks/useTakenCodes', () => ({ useTakenCodes: () => taken.codes }))
 vi.mock('@/features/cultivos/cultivosService', () => ({ importCrops: vi.fn() }))
+vi.mock('@/lib/afterImport', () => ({ syncAfterImport: vi.fn() }))
+vi.mock('@/lib/csv', async (orig) => ({
+  ...(await orig<typeof import('@/lib/csv')>()),
+  triggerDownload: vi.fn(),
+}))
 
 import { useRole } from '@/hooks/useRole'
 import { useCultivos } from '@/hooks/useCultivos'
@@ -45,6 +50,9 @@ import { importCrops } from '@/features/cultivos/cultivosService'
 import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
 import { logCsvImport } from '@/services/csvActivity'
+import { syncAfterImport } from '@/lib/afterImport'
+import { triggerDownload } from '@/lib/csv'
+import { CSV_HEADERS, CSV_REQUIRED_HEADERS } from '@/features/cultivos/cultivosCsv'
 
 function crop(over: Partial<Crop> = {}): Crop {
   return {
@@ -418,12 +426,45 @@ describe('Cultivos CSV import', () => {
     renderPage()
     await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
     expect(await screen.findByText('Importar cultivos desde CSV o Excel')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Descargar plantilla/ })).not.toBeInTheDocument()
     await user.click(screen.getByText('Ver especificaciones de columnas'))
-    expect(screen.getByRole('columnheader', { name: 'Regla' })).toBeInTheDocument()
+    const specTable = screen
+      .getByRole('columnheader', { name: 'Regla' })
+      .closest('table') as HTMLElement
+    // The spec table lists the columns in the order of the Cultivos table.
+    const specCols = within(specTable)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell')[0])
+    // Required columns carry the red asterisk.
+    const text = specCols.map((c) => c.textContent ?? '')
+    expect(text.map((t) => t.split(/[*(]/)[0].trim())).toEqual([...CSV_HEADERS])
+    expect(text.map((t) => t.includes('*'))).toEqual(
+      CSV_HEADERS.map((h) => (CSV_REQUIRED_HEADERS as readonly string[]).includes(h)),
+    )
     // Once in the table and once in the phone card.
     expect(screen.getAllByText(/Número mayor a 0/)).toHaveLength(2)
     expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
+  })
+
+  it('syncs on open and downloads a template in table order that imports cleanly', async () => {
+    const user = userEvent.setup()
+    vi.mocked(syncAfterImport).mockClear()
+    vi.mocked(triggerDownload).mockClear()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: /Importar CSV/ }))
+    await screen.findByText('Importar cultivos desde CSV o Excel')
+    expect(syncAfterImport).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: /Descargar plantilla/ }))
+    expect(triggerDownload).toHaveBeenCalledTimes(1)
+    const [filename, content] = vi.mocked(triggerDownload).mock.calls[0]
+    expect(filename).toBe('plantilla-cultivos.csv')
+    const lines = content.split('\n')
+    expect(lines[0]).toBe(
+      'ID,Tipo,Variedad,Siembra,Hectareas,Estado,Sede,Notas,CostoSiembra,CostoMantenimiento',
+    )
+    // The example rows carry the tenant's facility in the Sede column.
+    expect(lines[1].split(',')[6]).toBe('Finca Norte')
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {

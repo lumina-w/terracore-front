@@ -201,6 +201,7 @@ export type VacunaImportRow = {
   unit?: string
   result?: string
   treatment_cost?: string
+  notes?: string
 }
 
 export type ImportRowError = { row: number; fields: Record<string, string[]> }

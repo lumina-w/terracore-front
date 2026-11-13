@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import {
-  ANIMAL_CSV_COLS,
-  animalImportSpecs,
-  normalizeAnimalHeader,
-} from '@/features/animales/importSpecs'
+import { ANIMAL_CSV_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
+import { canonicalHeader } from '@/components/shared/importCommon'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 
 const specs = animalImportSpecs(
@@ -54,10 +51,10 @@ describe('Animales import spec', () => {
 
 describe('Animales CSV headers and sede names', () => {
   it('reads the table names and the older underscore names as the same column', () => {
-    expect(normalizeAnimalHeader('Precio adq.')).toBe('precio_adq')
-    expect(normalizeAnimalHeader('Precio_adq')).toBe('precio_adq')
-    expect(normalizeAnimalHeader('Ubicación')).toBe('ubicacion')
-    expect(normalizeAnimalHeader(' FECHA ADQ. ')).toBe('fecha_adq')
+    expect(canonicalHeader('Precio_adq')).toBe(canonicalHeader('Precio adq.'))
+    expect(canonicalHeader('Ubicacion')).toBe(canonicalHeader('Ubicación'))
+    expect(canonicalHeader(' FECHA ADQ. ')).toBe(canonicalHeader('Fecha adq.'))
+    expect(canonicalHeader('Código')).toBe(canonicalHeader('ID'))
   })
 
   it('matches a sede ignoring case, accents and repeated spaces, never another name', () => {

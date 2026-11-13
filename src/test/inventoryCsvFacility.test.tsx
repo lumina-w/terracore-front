@@ -132,46 +132,32 @@ beforeEach(() => {
   vi.mocked(importHerramientas).mockReset().mockResolvedValue({ created: 0, errors: [], total: 0 })
 })
 
-describe('Insumos: CSV import resolves the optional "Sede" column', () => {
+describe('Insumos: CSV import resolves the "Sede" column', () => {
   const CSV = [
-    'ID,Nombre,Categoria,Cantidad,Minimo,Unidad,Proveedor,UltimaCompra,CostoUnitario,Nota,Sede',
-    'INS-010,Sal mineralizada,Suplementos,100,20,kg,Solla,2025-01-01,5000,,bodega PRINCIPAL',
-    'INS-011,Melaza,Suplementos,50,10,kg,Solla,2025-01-01,3000,,Sede Fantasma',
-    'INS-012,Vacuna X,Vacuna,10,2,kg,Solla,2025-01-01,10000,,',
+    'ID,Nombre,Categoria,Cantidad,Unidad,Minimo,Proveedor,UltimaCompra,CostoUnitario,Notas,Sede',
+    'INS-010,Sal mineralizada,Suplementos,100,kg,20,Solla,2025-01-01,5000,,bodega PRINCIPAL',
+    'INS-011,Melaza,Suplementos,50,kg,10,Solla,2025-01-01,3000,,Sede Fantasma',
+    'INS-012,Vacuna X,Vacuna,10,kg,2,Solla,2025-01-01,10000,,',
+    'INS-013,Urea,Fertilizante,10,kg,2,Solla,2025-01-01,0,,Corral 2',
   ].join('\n')
 
-  it('matches a facility name case-insensitively, flags an unknown one and stamps a blank cell with the facility on screen', async () => {
+  it('matches a facility name case-insensitively and refuses an unknown or, with several facilities, a blank one', async () => {
     renderPage(<InsumosPage />)
     await uploadCsv(CSV)
 
-    // 2 of the 3 rows parse clean (the button text is one continuous string,
-    // so this also proves the "Sede Fantasma" row was the only one rejected).
     expect(
-      await screen.findByText('Columna Sede: "Sede Fantasma" no coincide con ninguna sede'),
+      await screen.findByText(/Columna Sede: "Sede Fantasma" no es una sede registrada/),
     ).toBeInTheDocument()
+    expect(screen.getByText(/Columna Sede: vacía/)).toBeInTheDocument()
 
     await userEvent.click(await screen.findByText('Importar 2 filas'))
     await waitFor(() => expect(importInsumos).toHaveBeenCalled())
 
     const rows = vi.mocked(importInsumos).mock.calls[0][0]
     const byId = new Map(rows.map((r) => [r.id, r]))
-    // Case-insensitive match resolves to the facility's id.
+    expect([...byId.keys()]).toEqual(['INS-010', 'INS-013'])
     expect(byId.get('INS-010')?.facility).toBe('fac-1')
-    // Blank cell: a facility is mandatory, so it takes the one on screen.
-    expect(byId.get('INS-012')?.facility).toBe('fac-2')
-  })
-
-  it('refuses a blank cell when several facilities exist and the header is on "all"', async () => {
-    screenFacility.id = null
-    try {
-      renderPage(<InsumosPage />)
-      await uploadCsv(CSV)
-      await userEvent.click(await screen.findByText('Importar 2 filas'))
-      await new Promise((r) => setTimeout(r, 50))
-      expect(importInsumos).not.toHaveBeenCalled()
-    } finally {
-      screenFacility.id = 'fac-2'
-    }
+    expect(byId.get('INS-013')?.facility).toBe('fac-2')
   })
 })
 
@@ -183,21 +169,22 @@ describe('Herramientas: CSV import resolves the optional "Sede" column', () => {
     'HER-022,Pala,Bueno,2026-01-01,0,0,,',
   ].join('\n')
 
-  it('matches a facility name case-insensitively, flags an unknown one and stamps a blank cell with the facility on screen', async () => {
+  it('matches a facility name case-insensitively, flags an unknown one and, with two facilities, a blank one', async () => {
     renderPage(<HerramientasPage />)
     await uploadCsv(CSV)
 
     expect(
-      await screen.findByText('Columna Sede: "Sede Fantasma" no coincide con ninguna sede'),
+      await screen.findByText(/Columna Sede: "Sede Fantasma" no es una sede registrada/),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Columna Sede: vacía. Con más de una sede debes indicar/),
     ).toBeInTheDocument()
 
-    await userEvent.click(await screen.findByText('Importar 2 filas'))
+    await userEvent.click(await screen.findByText('Importar 1 fila'))
     await waitFor(() => expect(importHerramientas).toHaveBeenCalled())
 
     const rows = vi.mocked(importHerramientas).mock.calls[0][0]
-    const byId = new Map(rows.map((r) => [r.id, r]))
-    expect(byId.get('HER-020')?.facility).toBe('fac-1')
-    expect(byId.get('HER-022')?.facility).toBe('fac-2')
+    expect(rows.map((r) => [r.id, r.facility])).toEqual([['HER-020', 'fac-1']])
   })
 })
 
@@ -206,10 +193,10 @@ describe('Herramientas: CSV costs are required, 0 is valid', () => {
     renderPage(<HerramientasPage />)
     await uploadCsv(
       [
-        'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas',
-        'HER-030,Azadón,Bueno,2026-01-01,0,0,',
-        'HER-031,Rastrillo,Bueno,2026-01-01,,5,',
-        'HER-032,Machete,Bueno,2026-01-01,-3,5,',
+        'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas,Sede',
+        'HER-030,Azadón,Bueno,2026-01-01,0,0,,Corral 2',
+        'HER-031,Rastrillo,Bueno,2026-01-01,,5,,Corral 2',
+        'HER-032,Machete,Bueno,2026-01-01,-3,5,,Corral 2',
       ].join('\n'),
     )
     expect(await screen.findByText(/Columna CostoCompra: vacío/)).toBeInTheDocument()

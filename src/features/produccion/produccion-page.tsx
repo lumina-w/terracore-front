@@ -4,18 +4,10 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { Collapse } from '@/components/molecules/collapse'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { ImportSpecTable } from '@/components/shared/ImportSpecTable'
-import { prodImportSpecs } from './importSpecs'
+import { ProduccionImportModal } from './produccionImport'
 import { PeriodBar } from '@/components/shared/PeriodBar'
 import { PRODUCTION_PERIODS } from '@/components/shared/periods'
-import {
-  fmtQty as fmtQuantity,
-  roundQty,
-  QTY_DECIMALS,
-  QTY_INPUT_HINT,
-  QTY_MAX,
-  quantityFromClean,
-} from '@/lib/quantity'
+import { roundQty, QTY_DECIMALS, QTY_INPUT_HINT, QTY_MAX, quantityFromClean } from '@/lib/quantity'
 import { colMinWidth } from '@/lib/tableWidths'
 import { isMissing } from '@/lib/requiredFields'
 import { TextAction } from '@/components/ui/text-action'
@@ -31,16 +23,7 @@ import { productTypeFromLabel } from '@/features/produccion/produccionService'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importLotes } from '@/features/produccion/produccionService'
-import {
-  IMPORT_HEADERS,
-  productLabelsForOperation,
-  exampleRowsForOperation,
-  formatSupplies,
-  parseCSV,
-  parseImportRows,
-  rowsToCSV,
-  type ParsedImport,
-} from '@/features/produccion/produccionCsv'
+import { formatSupplies, rowsToCSV } from '@/features/produccion/produccionCsv'
 import {
   DECIMAL_INPUT_HINT,
   DECIMAL_LIMITS,
@@ -50,7 +33,6 @@ import {
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
-import { readImportFile } from '@/lib/importFile'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
@@ -68,7 +50,6 @@ import { useStampImportFacility } from '@/hooks/useWriteFacility'
 import { useRole } from '@/hooks/useRole'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
-import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
@@ -89,7 +70,6 @@ import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { KpiCard } from '@/components/molecules/kpi-card'
 import { Segmented, Segment } from '@/components/molecules/segmented'
-import { Notice } from '@/components/molecules/notice'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { toneChip, type Tone } from '@/components/molecules/tones'
 import { cn } from '@/lib/utils'
@@ -2177,204 +2157,6 @@ function LoteForm({
   )
 }
 
-// ── ImportProdModal ────────────────────────────────────────────────────────────
-
-function ImportProdModal({
-  users,
-  facilities,
-  onCancel,
-  onImport,
-}: {
-  users: Usuario[]
-  facilities: { id: string; name: string }[]
-  onCancel: () => void
-  onImport: (rows: LoteProd[]) => void
-}) {
-  const [stage, setStage] = useState<'drop' | 'preview'>('drop')
-  const [parsed, setParsed] = useState<(ParsedImport & { filename: string }) | null>(null)
-  const [drag, setDrag] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  const handleFile = (file: File) => {
-    void readImportFile(file).then((res) => {
-      if (!res.ok) {
-        setParsed({ filename: file.name, valid: [], invalid: [], errors: [res.error] })
-        setStage('preview')
-        return
-      }
-      const rows = parseCSV(res.text)
-      setParsed({ filename: file.name, ...parseImportRows(rows, users, facilities) })
-      setStage('preview')
-    })
-  }
-
-  const userName = (uuid: string) => users.find((u) => u._uuid === uuid)?.nombre ?? uuid
-  const operationType = useTenantStatus()?.operation_type
-  const productLabels = productLabelsForOperation(operationType)
-  const exampleRows = exampleRowsForOperation(operationType)
-
-  return (
-    <ModalShell
-      icon="arrow-down"
-      tone="info"
-      title="Importar lotes desde CSV o Excel"
-      onClose={onCancel}
-      className="md:max-w-3xl"
-      sub={
-        <>
-          Columnas requeridas: Fecha (YYYY-MM-DD), Producto, Cantidad, Unidad, Horas, Costo,
-          PrecioVenta (0 si no aplica) · opcionales: Insumos, Responsable, Notas, Sede (nombre
-          exacto de una sede existente; si se deja vacía o no existe la columna se usa la sede
-          activa). El código del lote lo asigna el sistema.
-        </>
-      }
-      footer={
-        <>
-          <CancelButton onClick={onCancel} />
-          {stage === 'preview' && parsed && parsed.valid.length > 0 && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="arrow-down" size={15} />}
-              onClick={() => onImport(parsed.valid)}
-            >
-              Importar {parsed.valid.length} {parsed.valid.length === 1 ? 'lote' : 'lotes'}
-            </Button>
-          )}
-        </>
-      }
-    >
-      <ImportSpecTable
-        specs={prodImportSpecs(productLabels, exampleRows, UNIDADES_PROD)}
-        className="pb-4"
-      />
-      <div>
-        {stage === 'drop' && (
-          <div
-            onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDrag(true)
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDrag(false)
-              const f = e.dataTransfer.files?.[0]
-              if (f) handleFile(f)
-            }}
-            className={cn(
-              'border-[1.5px] border-dashed rounded-xl py-10 px-5 text-center cursor-pointer',
-              'transition-[border-color,background-color] duration-[120ms]',
-              drag
-                ? 'border-primary bg-primary-50'
-                : 'border-border bg-muted hover:border-primary hover:bg-primary-50',
-            )}
-          >
-            <Icon name="arrow-down" size={28} className="mx-auto mb-2 text-muted-foreground" />
-            <p className="font-semibold text-sm mb-0.5">Arrastra tu CSV o Excel aquí</p>
-            <p className="text-xs text-muted-foreground">
-              o <span className="text-accent font-semibold">selecciona un archivo</span> desde tu
-              equipo
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) handleFile(f)
-              }}
-            />
-          </div>
-        )}
-        {stage === 'preview' && parsed && (
-          <>
-            <Notice
-              tone="brand"
-              icon={<Icon name="file-text" size={16} />}
-              className="mb-3.5 text-xs"
-            >
-              Archivo: <strong className="text-foreground">{parsed.filename}</strong> ·{' '}
-              <strong className="text-foreground">{parsed.valid.length}</strong> filas listas ·{' '}
-              <strong className="text-foreground">{parsed.invalid.length}</strong> con errores
-              {parsed.errors.map((e, i) => (
-                <div key={i} className="mt-1 text-destructive-900 flex items-center gap-1">
-                  <Icon name="alert-triangle" size={12} />
-                  {e}
-                </div>
-              ))}
-            </Notice>
-            <div className="border border-border rounded-xl overflow-hidden max-h-72 overflow-y-auto">
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="bg-background border-b border-border">
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">#</th>
-                    <th className="text-left px-2.5 py-2 text-muted-foreground font-semibold">
-                      Estado
-                    </th>
-                    {IMPORT_HEADERS.map((h) => (
-                      <th
-                        key={h}
-                        className="text-left px-2.5 py-2 text-muted-foreground font-semibold whitespace-nowrap"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ...parsed.valid.map((r) => ({
-                      ...r,
-                      _ok: true as const,
-                      _error: '',
-                      _line: 0,
-                    })),
-                    ...parsed.invalid,
-                  ].map((r, i) => (
-                    <tr
-                      key={i}
-                      className={cn(
-                        'border-b border-border last:border-0',
-                        !r._ok && 'bg-destructive-100 text-destructive-900',
-                      )}
-                    >
-                      <td className="px-2.5 py-1.5">{r._line || i + 2}</td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">
-                        {r._ok ? (
-                          <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
-                            <Icon name="check" size={12} />
-                            OK
-                          </span>
-                        ) : (
-                          <span className="text-destructive-700">{r._error}</span>
-                        )}
-                      </td>
-                      <td className="px-2.5 py-1.5">{r.fecha}</td>
-                      <td className="px-2.5 py-1.5">{r.producto}</td>
-                      <td className="px-2.5 py-1.5">{fmtQuantity(r.cantidad)}</td>
-                      <td className="px-2.5 py-1.5">{r.unidad}</td>
-                      <td className="px-2.5 py-1.5">{formatSupplies(r.suppliesUsed)}</td>
-                      <td className="px-2.5 py-1.5">
-                        {r.responsable ? userName(r.responsable) : ''}
-                      </td>
-                      <td className="px-2.5 py-1.5">{r.horas ?? ''}</td>
-                      <td className="px-2.5 py-1.5">{r.costo ?? ''}</td>
-                      <td className="px-2.5 py-1.5">{r.sale_price ?? ''}</td>
-                      <td className="px-2.5 py-1.5">{r.notas}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </ModalShell>
-  )
-}
-
 // ── KPI Card components ────────────────────────────────────────────────────────
 function KpiChip({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -3557,7 +3339,7 @@ function ProduccionContent() {
             onClick={() => setModal(null)}
           >
             {modal.kind === 'import' ? (
-              <ImportProdModal
+              <ProduccionImportModal
                 users={teamUsers}
                 facilities={facilities}
                 onCancel={() => setModal(null)}
