@@ -22,34 +22,33 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  it('semilla gets the summary, the history, the profitability per crop and its guide', () => {
-    expect(keys('semilla')).toEqual(['resumen', 'historico', 'rentabilidad', 'recursos'])
+  const SEMILLA = [
+    'resumen',
+    'ventas',
+    'gastos',
+    'compras',
+    'proveedores',
+    'personal',
+    'historico',
+    'rentabilidad',
+  ]
+
+  it('semilla gets the money records, the history, the profitability and its guide', () => {
+    expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
-  it('profesional adds suppliers and purchases (and lote profitability inside Rentabilidad)', () => {
-    expect(keys('profesional')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-    ])
+  it('profesional has the same tabs (lote profitability is in Semilla now)', () => {
+    expect(keys('profesional')).toEqual(SEMILLA)
   })
 
   it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([
-      'resumen',
-      'historico',
-      'rentabilidad',
-      'proveedores',
-      'compras',
-      'perdidas',
-    ])
+    expect(keys('enterprise')).toEqual([...SEMILLA, 'perdidas'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {
     expect(resolveActiveTab('semilla', 'perdidas')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'perdidas')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'compras')).toBe('compras')
     expect(resolveActiveTab('profesional', 'compras')).toBe('compras')
     expect(resolveActiveTab('enterprise', 'perdidas')).toBe('perdidas')
   })
@@ -57,7 +56,7 @@ describe('finance tabs by plan level', () => {
   it('keeps every tab reachable from some plan', () => {
     const levels: FinancePlanLevel[] = ['semilla', 'profesional', 'enterprise']
     const reachable = new Set<FinanceTabKey>(levels.flatMap(keys))
-    expect(reachable.size).toBe(7)
+    expect(reachable.size).toBe(10)
   })
 })
 

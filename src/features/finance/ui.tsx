@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { IconButton } from '@/components/ui/icon-button'
 import { Label } from '@/components/ui/label'
@@ -23,6 +22,7 @@ export function AmountRow({
   strong,
   negative,
   explain,
+  onDetail,
 }: {
   label: string
   value: string
@@ -30,6 +30,8 @@ export function AmountRow({
   negative?: boolean
   /** Adds the "¿Cómo se calcula?" dropdown under the row. */
   explain?: Explanation | null
+  /** Adds a "Ver detalle" link that lists the records behind the amount. */
+  onDetail?: () => void
 }) {
   return (
     <div className={cn(strong && 'bg-background')}>
@@ -38,6 +40,15 @@ export function AmountRow({
           className={cn('text-sm', strong ? 'font-bold text-foreground' : 'text-muted-foreground')}
         >
           {label}
+          {onDetail && (
+            <button
+              type="button"
+              onClick={onDetail}
+              className="ml-2 text-xs font-medium text-primary underline-offset-2 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring rounded"
+            >
+              Ver detalle
+            </button>
+          )}
         </span>
         <span
           className={cn(
@@ -242,56 +253,6 @@ export function ModalShell({
           <SaveButton type="submit" loading={saving} />
         </div>
       </form>
-    </div>,
-    document.body,
-  )
-}
-
-export function ConfirmDialog({
-  title,
-  description,
-  confirmLabel,
-  onCancel,
-  onConfirm,
-  busy,
-}: {
-  title: string
-  description: string
-  confirmLabel: string
-  onCancel: () => void
-  onConfirm: () => void
-  busy?: boolean
-}) {
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary-900/40 backdrop-blur-[2px]"
-      onClick={onCancel}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-card rounded-2xl shadow-xl w-full max-w-[400px] overflow-hidden animate-tc-fade-up"
-      >
-        <div className="flex items-start gap-3.5 px-6 py-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-destructive-100 text-destructive-900">
-            <Icon name="trash-2" size={20} />
-          </span>
-          <div>
-            <h2 className="text-base font-bold text-foreground">{title}</h2>
-            <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
-          </div>
-        </div>
-        <div className="px-6 py-3.5 border-t border-border bg-background flex items-center justify-end gap-2.5 max-md:[&>button]:flex-1">
-          <CancelButton onClick={onCancel} />
-          <Button
-            variant="danger"
-            loading={busy}
-            iconLeft={<Icon name="trash-2" size={16} />}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
-      </div>
     </div>,
     document.body,
   )

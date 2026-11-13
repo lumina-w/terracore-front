@@ -45,26 +45,45 @@ export interface LocalSnapshot {
   losses: Row[]
   /** Crops, for the crop expenses and the profitability per crop. */
   crops?: Row[]
-  /** Stock movements known on this device (`lib/localMovements.ts`), for Semilla's supply expense. */
+  /** Stock movements known on this device (`lib/localMovements.ts`), for the supplies consumed. */
   movements?: LedgerEntry[]
+  /** Money records of Finanzas: sales, expenses and the payments that settle them. */
+  sales?: Row[]
+  expenses?: Row[]
+  payments?: Row[]
 }
 
 /** Live (not soft-deleted) rows of every table the metrics read. */
 export async function readSnapshot(): Promise<LocalSnapshot> {
   const live = (rows: Row[]) => rows.filter((r) => !r.deleted_at)
   const deltas = await provisionalDeltas()
-  const [animals, supplies, tools, batches, vaccines, purchases, losses, crops, movements] =
-    await Promise.all([
-      db.animals.toArray(),
-      db.supplies.toArray(),
-      db.tools.toArray(),
-      db.production_batches.toArray(),
-      db.vaccine_records.toArray(),
-      db.purchases.toArray(),
-      db.losses.toArray(),
-      db.crops.toArray(),
-      readMovementLedger(),
-    ])
+  const [
+    animals,
+    supplies,
+    tools,
+    batches,
+    vaccines,
+    purchases,
+    losses,
+    crops,
+    movements,
+    sales,
+    expenses,
+    payments,
+  ] = await Promise.all([
+    db.animals.toArray(),
+    db.supplies.toArray(),
+    db.tools.toArray(),
+    db.production_batches.toArray(),
+    db.vaccine_records.toArray(),
+    db.purchases.toArray(),
+    db.losses.toArray(),
+    db.crops.toArray(),
+    readMovementLedger(),
+    db.sales.toArray(),
+    db.expenses.toArray(),
+    db.payments.toArray(),
+  ])
   return {
     animals: live(animals as Row[]),
     // Stock as the user sees it, with what is still waiting to sync on top.
@@ -76,6 +95,9 @@ export async function readSnapshot(): Promise<LocalSnapshot> {
     losses: live(losses as Row[]),
     crops: live(crops as Row[]),
     movements,
+    sales: live(sales as Row[]),
+    expenses: live(expenses as Row[]),
+    payments: live(payments as Row[]),
   }
 }
 
@@ -296,17 +318,14 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
   [
     'gastos.insumos',
     'semilla',
-    'Insumos',
-    (level) =>
-      LEVEL_ORDER[level] >= LEVEL_ORDER.profesional
-        ? 'Total de las compras del mes, sin contar las canceladas.'
-        : 'Las entradas de stock del mes valoradas al costo unitario que tenía el insumo en ese momento, menos las salidas con costo.',
+    'Insumos consumidos',
+    'Insumos que salieron del stock en el período sin ir a un lote ni a un evento de salud, a su costo unitario. Comprarlos no es un gasto: es un pago.',
   ],
   [
     'gastos.salud',
     'semilla',
     'Salud animal',
-    'Suma del costo de tratamiento de los registros de vacunación aplicados en el mes.',
+    'Suma del costo de los eventos de salud del período: los insumos consumidos más el costo extra escrito en cada evento.',
   ],
   [
     'gastos.cultivos',
@@ -317,8 +336,20 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
   [
     'gastos.produccion',
     'semilla',
-    'Producción',
-    'Suma del costo extra (sin insumos) registrado en los lotes de producción del mes.',
+    'Costo de lo vendido',
+    'Costo de las unidades vendidas en el período, al costo por unidad de su lote (insumos + costo adicional + gastos ligados).',
+  ],
+  [
+    'gastos.personal',
+    'semilla',
+    'Gastos de personal',
+    'Salarios, jornales y pagos a contratistas del período que no están ligados a un lote.',
+  ],
+  [
+    'gastos.otros',
+    'semilla',
+    'Otros gastos',
+    'Servicios veterinarios, diagnóstico, transporte, hospitalización y gastos generales del período que no están ligados a un lote.',
   ],
   [
     'gastos.herramientas',
@@ -332,10 +363,40 @@ const METHODOLOGY: [string, FinancePlanLevel, string, Text][] = [
     'Total de gastos',
     (level) =>
       level === 'semilla'
-        ? 'Animales + insumos + salud + cultivos + producción.'
+        ? 'Animales + insumos + salud + cultivos + costo de lo vendido + personal + otros gastos.'
         : level === 'profesional'
-          ? 'Animales + insumos + salud + cultivos + producción + mantenimiento de herramientas.'
-          : 'Animales + insumos + salud + cultivos + producción + mantenimiento de herramientas + pérdidas.',
+          ? 'Animales + insumos + salud + cultivos + costo de lo vendido + personal + otros gastos + mantenimiento de herramientas.'
+          : 'Animales + insumos + salud + cultivos + costo de lo vendido + personal + otros gastos + mantenimiento de herramientas + pérdidas.',
+  ],
+  [
+    'caja.cobros',
+    'semilla',
+    'Cobros',
+    'Abonos y pagos recibidos de ventas con fecha en el período, más la venta de los animales que salieron en el período.',
+  ],
+  [
+    'caja.pagos',
+    'semilla',
+    'Pagos',
+    'Pagos de gastos y compras con fecha en el período, parciales o totales.',
+  ],
+  [
+    'caja.neto',
+    'semilla',
+    'Movimiento de caja',
+    'Cobros menos pagos del período. No es el resultado: una venta sin cobrar suma al resultado y no a la caja.',
+  ],
+  [
+    'saldos.por_cobrar',
+    'semilla',
+    'Por cobrar',
+    'Lo que falta cobrar de las ventas hasta el último día del período.',
+  ],
+  [
+    'saldos.por_pagar',
+    'semilla',
+    'Por pagar',
+    'Lo que falta pagar de los gastos y de las compras no canceladas hasta el último día del período.',
   ],
   [
     'perdidas',
@@ -385,7 +446,14 @@ export interface StatementData {
   /** Planting and cycle cost of the crops planted in the period. */
   crop_expenses: number
   supply_expenses: number
+  /** Cost of sales: the batch cost of the units sold in the period. */
   production_costs: number
+  personnel_expenses: number
+  other_expenses: number
+  cash_in: number
+  cash_out: number
+  receivable: number
+  payable: number
   tool_expenses: number
   fixed_costs: number
   variable_costs: number
@@ -397,9 +465,13 @@ export interface StatementData {
 const sum = (rows: Row[], pick: (r: Row) => number): number =>
   round2(rows.reduce((acc, r) => acc + pick(r), 0))
 
+// Consumption that already has a home: a batch (its cost) or a health event.
+const ATTRIBUTED_REASONS = new Set(['Producción registrada', 'Vacuna registrada'])
+
 /**
- * Semilla's supply expense: the entradas of the period at the unit cost they
- * carried, minus the salidas that carry one. Out of the movements this device
+ * Supplies consumed outside a batch or a health event (`consumption_expense`):
+ * the salidas of the period without a cost of their own, at the supply's unit
+ * cost. Buying is a payment, not an expense. Out of the movements this device
  * knows (see `localMovements.ts`).
  */
 function ledgerSupplyExpense(
@@ -407,16 +479,58 @@ function ledgerSupplyExpense(
   within: (day: string) => boolean,
   facilityId: string | null,
 ): number {
-  const facilityOf = new Map(snap.supplies.map((s) => [String(s.id), s]))
+  const supplyOf = new Map(snap.supplies.map((s) => [String(s.id), s]))
   let total = 0
   for (const m of snap.movements ?? []) {
-    if (!within(m.day) || m.unit_cost == null) continue
-    const supply = facilityOf.get(m.supply)
-    if (facilityId !== null && (!supply || !inFacility(supply, facilityId))) continue
-    const value = m.cantidad * m.unit_cost
-    total += m.tipo === 'entrada' ? value : -value
+    if (!within(m.day) || m.tipo !== 'salida' || m.unit_cost != null) continue
+    if (m.reason && ATTRIBUTED_REASONS.has(m.reason)) continue
+    const supply = supplyOf.get(m.supply)
+    if (!supply) continue
+    if (facilityId !== null && !inFacility(supply, facilityId)) continue
+    total += m.cantidad * num(supply.unit_cost)
   }
   return round2(total)
+}
+
+const PERSONNEL = new Set(['salario', 'jornal', 'contratista'])
+
+/** What a batch costs (`compute_lote_cost`): supplies, its extra cost and the expenses linked to it. */
+export function batchCost(
+  b: Row,
+  unitCost: Map<string, unknown>,
+  expenses: Row[],
+): { supplies: number; labor: number; other: number; total: number } {
+  const supplies = batchSuppliesCost(b, unitCost)
+  const linked = expenses.filter((e) => e.batch === b.id)
+  const labor = sum(
+    linked.filter((e) => PERSONNEL.has(String(e.category))),
+    (e) => num(e.amount),
+  )
+  const other = round2(
+    (b.cost != null ? num(b.cost) : 0) +
+      sum(
+        linked.filter((e) => !PERSONNEL.has(String(e.category))),
+        (e) => num(e.amount),
+      ),
+  )
+  return { supplies, labor, other, total: round2(supplies + labor + other) }
+}
+
+/** A sale's total: the server's, or quantity x unit price while it waits to sync. */
+function saleTotalOf(s: Row): number {
+  if (s.total == null || s._dirty === true) return round2(num(s.quantity) * num(s.unit_price))
+  return num(s.total)
+}
+
+/** Live payments per record id, up to `until` (inclusive) when given. */
+function paidById(payments: Row[], until?: string): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of payments) {
+    if (until && dayOf(p.date) > until) continue
+    const id = String(p.sale ?? p.expense ?? p.purchase ?? '')
+    if (id) out.set(id, (out.get(id) ?? 0) + num(p.amount))
+  }
+  return out
 }
 
 export function statementData(
@@ -430,16 +544,13 @@ export function statementData(
   const isEnterprise = level === 'enterprise'
   const within = (day: string) => day !== '' && day >= start && day <= end
 
-  const batches = snap.batches.filter(
-    (b) => inFacility(b, facilityId) && within(dayOf(b.date)) && b.sale_price != null,
-  )
-  const production_revenue = sum(batches, (b) => num(b.quantity) * num(b.sale_price))
+  // Revenue: only registered sales, at their real price.
+  const sales = (snap.sales ?? []).filter((x) => inFacility(x, facilityId) && within(dayOf(x.date)))
+  const production_revenue = sum(sales, saleTotalOf)
   const revenue_by_product: Record<string, number> = {}
-  for (const b of batches) {
-    const type = String(b.product_type ?? '')
-    revenue_by_product[type] = round2(
-      (revenue_by_product[type] ?? 0) + num(b.quantity) * num(b.sale_price),
-    )
+  for (const x of sales) {
+    const product = String(x.product ?? '')
+    revenue_by_product[product] = round2((revenue_by_product[product] ?? 0) + saleTotalOf(x))
   }
   // Animals given de baja: the sale value counts in the month of the exit.
   const animal_sales = sum(
@@ -448,13 +559,20 @@ export function statementData(
     ),
     (a) => num(a.sale_value),
   )
+  if (animal_sales) {
+    revenue_by_product.animales = round2((revenue_by_product.animales ?? 0) + animal_sales)
+  }
   const revenue_total = round2(production_revenue + animal_sales)
 
   const vaccines = snap.vaccines.filter((v) => {
     const facility = vaccineFacility(v, snap.animals)
     return (facilityId === null || facility === facilityId) && within(dayOf(v.applied_at))
   })
-  const health_expenses = sum(vaccines, (v) => num(v.treatment_cost))
+  // Supplies consumed by each event plus the extra cost written on it.
+  const health_expenses = sum(
+    vaccines,
+    (v) => num(v.treatment_cost) + num(v.dose_quantity) * num(v.dose_unit_cost),
+  )
 
   const inventory_value = sum(
     snap.supplies.filter((s) => inFacility(s, facilityId)),
@@ -484,21 +602,56 @@ export function statementData(
     (snap.crops ?? []).filter((c) => inFacility(c, facilityId) && within(dayOf(c.planting_date))),
     (c) => num(c.planting_cost) + num(c.maintenance_cost),
   )
-  const supply_expenses = isPro
-    ? sum(
-        snap.purchases.filter(
-          (p) =>
-            inFacility(p, facilityId) && within(dayOf(p.date)) && String(p.status) !== 'cancelada',
-        ),
-        (p) => purchaseTotal(p),
-      )
-    : ledgerSupplyExpense(snap, within, facilityId)
-  // The extra cost of a batch (without its supplies) counts in every plan now.
-  const production_costs = sum(
-    snap.batches.filter(
-      (b) => inFacility(b, facilityId) && within(dayOf(b.date)) && b.cost != null,
-    ),
-    (b) => num(b.cost),
+  const supply_expenses = ledgerSupplyExpense(snap, within, facilityId)
+
+  // Cost of sales: the units sold at their batch's unit cost.
+  const allExpenses = snap.expenses ?? []
+  const unitCost = new Map(snap.supplies.map((x) => [String(x.id), x.unit_cost]))
+  const batchById = new Map(snap.batches.map((b) => [String(b.id), b]))
+  const production_costs = sum(sales, (x) => {
+    const b = x.batch ? batchById.get(String(x.batch)) : undefined
+    if (!b || !(num(b.quantity) > 0)) return 0
+    return num(x.quantity) * (batchCost(b, unitCost, allExpenses).total / num(b.quantity))
+  })
+
+  // Expenses not linked to a batch, in the month of their date.
+  const periodExpenses = allExpenses.filter(
+    (e) => inFacility(e, facilityId) && within(dayOf(e.date)) && !e.batch,
+  )
+  const personnel_expenses = sum(
+    periodExpenses.filter((e) => PERSONNEL.has(String(e.category))),
+    (e) => num(e.amount),
+  )
+  const other_expenses = sum(
+    periodExpenses.filter((e) => !PERSONNEL.has(String(e.category))),
+    (e) => num(e.amount),
+  )
+
+  // Cash and balances. A payment takes the facility of what it settles.
+  const payments = snap.payments ?? []
+  const periodPayments = payments.filter((x) => inFacility(x, facilityId) && within(dayOf(x.date)))
+  const cash_in = round2(
+    sum(
+      periodPayments.filter((x) => x.direction === 'cobro'),
+      (x) => num(x.amount),
+    ) + animal_sales,
+  )
+  const cash_out = sum(
+    periodPayments.filter((x) => x.direction === 'pago'),
+    (x) => num(x.amount),
+  )
+  const paid = paidById(payments, end)
+  const owed = (rows: Row[], amount: (r: Row) => number) =>
+    sum(rows, (r) => Math.max(amount(r) - (paid.get(String(r.id)) ?? 0), 0))
+  const upToEnd = (r: Row) =>
+    inFacility(r, facilityId) && dayOf(r.date) !== '' && dayOf(r.date) <= end
+  const receivable = owed((snap.sales ?? []).filter(upToEnd), saleTotalOf)
+  const payable = round2(
+    owed(allExpenses.filter(upToEnd), (e) => num(e.amount)) +
+      owed(
+        snap.purchases.filter((x) => upToEnd(x) && String(x.status) !== 'cancelada'),
+        purchaseTotal,
+      ),
   )
   const tool_expenses = isPro
     ? sum(
@@ -526,6 +679,8 @@ export function statementData(
       crop_expenses +
       supply_expenses +
       production_costs +
+      personnel_expenses +
+      other_expenses +
       tool_expenses +
       fixed_costs +
       variable_costs +
@@ -545,6 +700,12 @@ export function statementData(
     crop_expenses,
     supply_expenses,
     production_costs,
+    personnel_expenses,
+    other_expenses,
+    cash_in,
+    cash_out,
+    receivable,
+    payable,
     tool_expenses,
     fixed_costs,
     variable_costs,
@@ -576,12 +737,13 @@ export function financeSummary(
   level: FinancePlanLevel,
   facilityId: string | null,
   today: string = todayInBogota(),
+  range?: { start: string; end: string },
 ): FinanceSummary {
-  const { start, end } = monthBounds(today)
+  const { start, end } = range ?? monthBounds(today)
   const d = statementData(snap, start, end, level, facilityId)
   const isPro = LEVEL_ORDER[level] >= LEVEL_ORDER.profesional
   const summary: FinanceSummary = {
-    mes: monthLabel(today),
+    mes: monthLabel(start),
     period_start: start,
     period_end: end,
     plan_level: level,
@@ -603,9 +765,13 @@ export function financeSummary(
       insumos: d.supply_expenses,
       cultivos: d.crop_expenses,
       produccion: d.production_costs,
+      personal: d.personnel_expenses,
+      otros: d.other_expenses,
       ...(isPro ? { herramientas: d.tool_expenses } : {}),
       total: d.expenses_total,
     },
+    caja: { cobros: d.cash_in, pagos: d.cash_out, neto: round2(d.cash_in - d.cash_out) },
+    saldos: { por_cobrar: d.receivable, por_pagar: d.payable },
     calculo: methodology(level),
   }
   if (level === 'enterprise') {
@@ -656,6 +822,12 @@ function backendStatementOf(
     // Supply and production costs are in every plan now; tools start at Profesional.
     supply_expenses: money(d.supply_expenses),
     production_costs: money(d.production_costs),
+    personnel_expenses: money(d.personnel_expenses),
+    other_expenses: money(d.other_expenses),
+    cash_in: money(d.cash_in),
+    cash_out: money(d.cash_out),
+    receivable: money(d.receivable),
+    payable: money(d.payable),
     ...(isPro ? { tool_expenses: money(d.tool_expenses) } : {}),
     ...(isEnterprise
       ? {
@@ -740,9 +912,10 @@ function batchSuppliesCost(b: Row, unitCost: Map<string, unknown>): number {
 
 /**
  * Cost and margin per batch (`compute_lote_cost`), ranked like the endpoint:
- * margin percentage descending, batches with no revenue last. `other_cost` is
- * the batch's own extra cost (`cost`), `supplies_cost` what its supplies cost,
- * and the total is the two. Labor and health are 0 on the server too.
+ * margin percentage descending, batches with no revenue last. `supplies_cost`
+ * is what its supplies cost, `labor_cost` the personnel expenses linked to it
+ * and `other_cost` its own extra cost (`cost`) plus the other linked expenses.
+ * Revenue is what its sales brought in, or the projected price until it sells.
  */
 export function loteCosts(
   snap: LocalSnapshot,
@@ -753,11 +926,18 @@ export function loteCosts(
   const out: BackendLoteCost[] = []
   for (const b of snap.batches) {
     if (!inFacility(b, facilityId)) continue
-    const suppliesCost = batchSuppliesCost(b, unitCost)
-    const otherCost = b.cost != null ? round2(num(b.cost)) : 0
-    const totalCost = round2(suppliesCost + otherCost)
+    const cost = batchCost(b, unitCost, snap.expenses ?? [])
+    const suppliesCost = cost.supplies
+    const otherCost = cost.other
+    const totalCost = cost.total
+    // What its sales brought in; until something is sold, the projected price.
+    const sold = sum(
+      (snap.sales ?? []).filter((x) => x.batch === b.id),
+      saleTotalOf,
+    )
     const revenue =
-      b.sale_price != null && b.quantity != null ? round2(num(b.quantity) * num(b.sale_price)) : 0
+      sold ||
+      (b.sale_price != null && b.quantity != null ? round2(num(b.quantity) * num(b.sale_price)) : 0)
     const margin = round2(revenue - totalCost)
     out.push({
       id: String(b.id),
@@ -765,7 +945,7 @@ export function loteCosts(
       batch_code: String(b.batch_code ?? ''),
       product_type: String(b.product_type ?? ''),
       supplies_cost: suppliesCost.toFixed(2),
-      labor_cost: '0.00',
+      labor_cost: cost.labor.toFixed(2),
       health_cost: '0.00',
       other_cost: otherCost.toFixed(2),
       total_cost: totalCost.toFixed(2),
@@ -774,6 +954,8 @@ export function loteCosts(
       margin_pct: revenue > 0 ? ((margin / revenue) * 100).toFixed(2) : null,
       is_over_budget: totalCost > revenue,
       computed_at: typeof b.updated_at === 'string' ? b.updated_at : now,
+      quantity: b.quantity == null ? null : String(b.quantity),
+      unit_cost: num(b.quantity) > 0 ? (totalCost / num(b.quantity)).toFixed(2) : null,
     })
   }
   return out.sort((a, b) => {
@@ -786,7 +968,7 @@ export function loteCosts(
 
 /**
  * Profitability per crop (`GET /finance/crop-profitability/`), every plan.
- * Income is what the batches linked to the crop sold; costs are the planting
+ * Income is the registered sales of the batches linked to the crop; costs are the planting
  * and cycle costs of the crop plus the supplies those batches used at each
  * supply's current unit cost (allocated, not an extra expense). The batch's own
  * `cost` is NOT part of the crop figures. A null cost counts as 0.
@@ -800,8 +982,11 @@ export function cropProfitability(
     .filter((c) => inFacility(c, facilityId))
     .map((c) => {
       const linked = snap.batches.filter((b) => String(b.crop ?? '') === String(c.id))
-      const ingresos = sum(linked, (b) =>
-        b.sale_price != null && b.quantity != null ? num(b.quantity) * num(b.sale_price) : 0,
+      // The registered sales of the crop's batches, at their real price.
+      const linkedIds = new Set(linked.map((b) => b.id))
+      const ingresos = sum(
+        (snap.sales ?? []).filter((x) => linkedIds.has(x.batch)),
+        saleTotalOf,
       )
       const costo_siembra = round2(num(c.planting_cost))
       const costo_mantenimiento = round2(num(c.maintenance_cost))

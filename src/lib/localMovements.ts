@@ -25,6 +25,8 @@ export interface LedgerEntry {
   unit_cost: number | null
   /** Calendar day of the movement, Colombia time. */
   day: string
+  /** Why the stock moved (`StockMovement.reason`); empty for a manual change. */
+  reason?: string
 }
 
 type Row = Record<string, unknown>
@@ -58,6 +60,7 @@ export async function readMovementLedger(): Promise<LedgerEntry[]> {
       cantidad: num(m.cantidad),
       unit_cost: costOf(m.unit_cost),
       day: dayOf(m.created_at),
+      ...(m.reason ? { reason: String(m.reason) } : {}),
     })
   }
 
@@ -83,7 +86,8 @@ export async function readMovementLedger(): Promise<LedgerEntry[]> {
           supply: e.record_id,
           tipo: delta > 0 ? 'entrada' : 'salida',
           cantidad: Math.abs(delta),
-          unit_cost: costOf(p.unit_cost),
+          // Like `adjust-stock`: only an entry carries the cost it was paid at.
+          unit_cost: delta > 0 ? costOf(p.unit_cost) : null,
           day: dayOf(e.created_at),
         })
     }

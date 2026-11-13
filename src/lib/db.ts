@@ -91,6 +91,11 @@ type SyncModelKey =
   | 'production_batches'
   | 'vaccine_records'
   | 'purchases'
+  | 'workers'
+  | 'sales'
+  | 'expenses'
+  | 'work_logs'
+  | 'payments'
   | 'losses'
 
 /** Crop as `/sync/` and `/crops/` carry it (REST field names). */
@@ -153,6 +158,61 @@ interface LocalLoss extends SyncBase {
   supply: string | null
   quantity: string | number | null
   created_at: string
+  [key: string]: unknown
+}
+
+/**
+ * The money records of Finanzas (Semilla): who works on the farm, the
+ * expenses and sales, the hours worked and the payments that settle them. REST
+ * field names, as `/sync/` carries them.
+ */
+interface LocalWorker extends SyncBase {
+  name: string
+  facility: string | null
+  pay_type: string
+  is_active: boolean
+  [key: string]: unknown
+}
+
+interface LocalExpense extends SyncBase {
+  category: string
+  description: string
+  facility: string | null
+  date: string
+  amount: string | number
+  batch: string | null
+  health_events: string[]
+  [key: string]: unknown
+}
+
+interface LocalWorkLog extends SyncBase {
+  worker: string
+  facility: string | null
+  date: string
+  hours: string | number
+  activity: string
+  [key: string]: unknown
+}
+
+interface LocalSale extends SyncBase {
+  date: string
+  facility: string | null
+  batch: string | null
+  product: string
+  quantity: string | number
+  unit_price: string | number
+  total: string | number
+  [key: string]: unknown
+}
+
+interface LocalPayment extends SyncBase {
+  direction: 'cobro' | 'pago'
+  facility: string | null
+  sale: string | null
+  expense: string | null
+  purchase: string | null
+  date: string
+  amount: string | number
   [key: string]: unknown
 }
 
@@ -308,6 +368,11 @@ class TerraCoreDexie extends Dexie {
   suppliers!: Table<LocalSupplier>
   purchases!: Table<LocalPurchase>
   losses!: Table<LocalLoss>
+  workers!: Table<LocalWorker>
+  sales!: Table<LocalSale>
+  expenses!: Table<LocalExpense>
+  work_logs!: Table<LocalWorkLog>
+  payments!: Table<LocalPayment>
   pending_actions!: Table<PendingAction>
   animals!: Table<LocalAnimal>
   supplies!: Table<LocalSupply>
@@ -361,6 +426,16 @@ class TerraCoreDexie extends Dexie {
     this.version(6).stores({
       local_effects: 'id, source_id, state',
     })
+    // Version 7: the money records of Finanzas. New tables only, filled by one
+    // full pull, like version 5.
+    this.version(7).stores({
+      workers: 'id, tenant, updated_at, deleted_at, _dirty, facility',
+      sales: 'id, tenant, updated_at, deleted_at, _dirty, facility, batch',
+      expenses: 'id, tenant, updated_at, deleted_at, _dirty, facility, batch',
+      work_logs: 'id, tenant, updated_at, deleted_at, _dirty, facility, worker',
+      payments: 'id, tenant, updated_at, deleted_at, _dirty, sale, expense, purchase',
+    })
+    this.version(7).upgrade(requestFullPullOnUpgrade)
   }
 }
 
@@ -376,6 +451,11 @@ export type {
   LocalSupplier,
   LocalPurchase,
   LocalLoss,
+  LocalWorker,
+  LocalSale,
+  LocalExpense,
+  LocalWorkLog,
+  LocalPayment,
   SyncModelKey,
   PendingAction,
   OutboxEntry,

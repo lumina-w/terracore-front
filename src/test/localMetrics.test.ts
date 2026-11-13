@@ -195,6 +195,31 @@ function fixture(): LocalSnapshot {
       { id: 'l1', occurred_at: '2026-09-08', estimated_value: '25.50', facility: 'f1' },
       { id: 'l2', occurred_at: '2026-08-08', estimated_value: '10.00', facility: 'f1' },
     ],
+    // The whole of b1 sold at 3: revenue 30, and its cost (2 x 20 + 7 + 8 = 55) as
+    // cost of sales. p1 is paid; p3 is still owed.
+    sales: [
+      {
+        id: 'sa1',
+        date: '2026-09-03',
+        product: 'leche',
+        batch: 'b1',
+        quantity: '10.00',
+        unit_price: '3.00',
+        total: '30.00',
+        facility: 'f1',
+      },
+    ],
+    expenses: [],
+    payments: [
+      {
+        id: 'pay1',
+        direction: 'pago',
+        purchase: 'p1',
+        date: '2026-09-06',
+        amount: '100.00',
+        facility: 'f1',
+      },
+    ],
   }
 }
 
@@ -270,17 +295,21 @@ describe('financeSummary (build_statement_data)', () => {
     expect(s.ingresos_detalle).toEqual({ leche: 30 })
     // the vaccines applied in the month: 12 + 1 + the exitoso one (3)
     expect(s.gastos_salud_mes).toBe(16)
-    // Semilla now has the five categories; the production cost of the month is in (8 + 5).
+    // Buying is not an expense; the cost of b1 reaches the result as it sells.
     expect(s.gastos).toEqual({
       animales: 0,
       salud: 16,
       insumos: 0,
       cultivos: 0,
-      produccion: 13,
-      total: 29,
+      produccion: 55,
+      personal: 0,
+      otros: 0,
+      total: 71,
     })
     expect(s.gastos?.herramientas).toBeUndefined()
-    expect(s.utilidad_estimada).toBe(30 - 29)
+    expect(s.utilidad_estimada).toBe(30 - 71)
+    expect(s.caja).toEqual({ cobros: 0, pagos: 100, neto: -100 })
+    expect(s.saldos).toEqual({ por_cobrar: 30, por_pagar: 50 })
     expect(s.valor_inventario).toBe(100 + 75)
     expect(s.valor_herramientas).toBe(0)
     expect(s.herramientas_aplica).toBe(false)
@@ -302,18 +331,20 @@ describe('financeSummary (build_statement_data)', () => {
     expect(calculo).not.toContain('gastos.herramientas')
   })
 
-  it('Profesional adds purchases (not the cancelled ones), production cost and tool maintenance', () => {
+  it('Profesional adds tool maintenance', () => {
     const s = financeSummary(fixture(), 'profesional', null, TODAY)
     expect(s.gastos).toEqual({
       animales: 0,
       salud: 16,
-      insumos: 100,
+      insumos: 0,
       cultivos: 0,
-      produccion: 13,
+      produccion: 55,
+      personal: 0,
+      otros: 0,
       herramientas: 40,
-      total: 169,
+      total: 111,
     })
-    expect(s.utilidad_estimada).toBe(30 - 169)
+    expect(s.utilidad_estimada).toBe(30 - 111)
     expect(s.valor_herramientas).toBe(400)
     expect(s.herramientas_aplica).toBe(true)
     expect(s.patrimonio_estimado).toBe(175 + 400 + 1000)
@@ -327,20 +358,20 @@ describe('financeSummary (build_statement_data)', () => {
     expect(s.costos_fijos).toBe(0)
     expect(s.costos_variables).toBe(0)
     // expenses_total of an Enterprise statement already includes the losses
-    expect(s.gastos?.total).toBe(194.5)
-    expect(s.utilidad_estimada).toBe(30 - 169 - 25.5)
+    expect(s.gastos?.total).toBe(136.5)
+    expect(s.utilidad_estimada).toBe(30 - 111 - 25.5)
   })
 
   it('cuts by facility: a record with no facility only counts in the consolidated view', () => {
     const s = financeSummary(fixture(), 'profesional', 'f1', TODAY)
     expect(s.ingresos_mes).toBe(30)
-    expect(s.gastos?.produccion).toBe(8)
+    expect(s.gastos?.produccion).toBe(55)
     expect(s.valor_hato).toBe(1000)
     // the vaccine of the animal without facility drops out of f1
     expect(s.gastos_salud_mes).toBe(13)
   })
 
-  it('a purchase edited offline counts by its items, the stored total predates them', () => {
+  it('a purchase edited offline is owed by its items, the stored total predates them', () => {
     const snap = empty()
     snap.purchases = [
       {
@@ -352,7 +383,7 @@ describe('financeSummary (build_statement_data)', () => {
         items: [{ quantity: '2', unit_cost: '30' }],
       },
     ]
-    expect(financeSummary(snap, 'profesional', null, TODAY).gastos?.insumos).toBe(60)
+    expect(financeSummary(snap, 'profesional', null, TODAY).saldos?.por_pagar).toBe(60)
     expect(purchaseTotal({ items: [{ quantity: 3, unit_cost: 4 }], total_amount: null })).toBe(12)
     expect(purchaseTotal({ items: [], total_amount: '7.5' })).toBe(7.5)
   })
@@ -390,7 +421,8 @@ describe('currentStatement', () => {
     })
     // Supply and production costs are in every plan; tools start at Profesional.
     expect(semilla.supply_expenses).toBe('0.00')
-    expect(semilla.production_costs).toBe('13.00')
+    expect(semilla.production_costs).toBe('55.00')
+    expect(semilla.receivable).toBe('30.00')
     expect(semilla.tool_expenses).toBeUndefined()
     expect(semilla.animal_expenses).toBe('0.00')
     expect(semilla.crop_expenses).toBe('0.00')
@@ -398,7 +430,7 @@ describe('currentStatement', () => {
 
     const enterprise = currentStatement(fixture(), 'enterprise', [], TODAY)
     expect(enterprise).toMatchObject({
-      supply_expenses: '100.00',
+      supply_expenses: '0.00',
       loss_total: '25.50',
       tools_value: '400.00',
     })

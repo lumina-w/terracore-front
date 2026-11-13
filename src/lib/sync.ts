@@ -27,6 +27,11 @@ export const SYNC_MODELS = [
   'production_batches',
   'vaccine_records',
   'purchases',
+  'workers',
+  'sales',
+  'expenses',
+  'work_logs',
+  'payments',
   'losses',
 ] as const satisfies readonly SyncModelKey[]
 export type SyncModel = (typeof SYNC_MODELS)[number]

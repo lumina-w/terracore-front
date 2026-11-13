@@ -18,6 +18,8 @@ export interface BackendSupply {
   min_quantity: string
   unit: string
   supplier: string
+  /** Place inside the facility (warehouse, shelf). Empty on supplies saved before it existed. */
+  location?: string
   last_purchase: string | null
   is_low_stock: boolean
   unit_cost?: string | null
@@ -88,6 +90,7 @@ export interface Insumo {
   minimo: number
   unidad: string
   proveedor: string
+  ubicacion?: string
   ultimaCompra: string
   unit_cost?: number | null
   nota?: string | null

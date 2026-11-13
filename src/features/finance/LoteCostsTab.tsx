@@ -26,18 +26,15 @@ export function LoteCostsTab() {
         title="Rentabilidad por lote"
         subtitle="Ordenado por margen. El costo se recalcula cuando cambia el lote de producción."
       >
-        {/* The backend leaves labor_cost and health_cost at 0: there is no hourly
-          rate and no link between a vaccine and a batch yet. Every cost figure
-          on this table is therefore supplies only, and it has to say so. */}
         <CardNote>
-          El costo total suma los insumos del lote y su costo extra; con él se calculan el margen y
-          el sobrecosto. La mano de obra y la salud animal están en desarrollo y todavía no se
-          suman.
+          El costo total suma los insumos que consumió el lote, la mano de obra y los demás gastos
+          ligados a él en Gastos, y su costo extra. El ingreso son sus ventas registradas; mientras
+          no tenga ventas, se usa el precio estimado del lote.
         </CardNote>
         <CalcExplainer
           items={explainAll(
             ['lote-ingreso', 'lote-costo', 'lote-margen', 'lote-sobrecosto'],
-            'profesional',
+            'semilla',
           )}
           className="border-b border-border px-5 py-2"
         />
@@ -54,11 +51,17 @@ export function LoteCostsTab() {
                   <th className={cn(thCls, 'text-right', colMinWidth('Costo insumos'))}>
                     Costo insumos
                   </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Mano de obra'))}>
+                    Mano de obra
+                  </th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Otros costos'))}>
                     Otros costos
                   </th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Costo total'))}>
                     Costo total
+                  </th>
+                  <th className={cn(thCls, 'text-right', colMinWidth('Costo unit.'))}>
+                    Costo unit.
                   </th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Margen'))}>Margen</th>
                   <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
@@ -86,10 +89,16 @@ export function LoteCostsTab() {
                       {fmtMoney(c.suppliesCost)}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {fmtMoney(c.laborCost)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtMoney(c.otherCost)}
                     </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtMoney(c.totalCost)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
                     </td>
                     <td
                       className={cn(

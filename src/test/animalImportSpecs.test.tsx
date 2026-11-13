@@ -19,13 +19,14 @@ describe('Animales import spec', () => {
       'Nombre',
       'Tipo',
       'Raza',
-      'Nacimiento',
+      'Sexo',
       'Peso',
-      'Precio adq.',
-      'Fecha adq.',
-      'Salud',
       'Ubicación',
       'Sede',
+      'Salud',
+      'Nacimiento',
+      'Precio adq.',
+      'Fecha adq.',
       'Notas',
     ])
   })

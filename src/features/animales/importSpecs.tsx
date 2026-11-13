@@ -8,6 +8,7 @@ import {
   optionsNote,
 } from '@/components/shared/importCommon'
 import { ANIMAL_NOTES_MAX } from './animalesCsv'
+import { ANIMAL_SEXOS } from './types'
 
 const ID_PREFIXES: [string, string][] = [
   ['BOV', 'Bovino'],
@@ -36,13 +37,14 @@ export const ANIMAL_CSV_COLS = [
   'Nombre',
   'Tipo',
   'Raza',
-  'Nacimiento',
+  'Sexo',
   'Peso',
-  'Precio adq.',
-  'Fecha adq.',
-  'Salud',
   'Ubicación',
   'Sede',
+  'Salud',
+  'Nacimiento',
+  'Precio adq.',
+  'Fecha adq.',
   'Notas',
 ] as const
 
@@ -96,6 +98,13 @@ export function animalImportSpecs(
       ),
     },
     {
+      col: 'Sexo',
+      type: 'option',
+      desc: 'Sexo del animal',
+      ex: 'Hembra',
+      note: optionsNote([...ANIMAL_SEXOS]),
+    },
+    {
       col: 'Nacimiento',
       type: 'date',
       desc: 'Fecha de nacimiento',
@@ -134,5 +143,8 @@ export function animalImportSpecs(
     facilitySpec(facilityNames, 'Sede a la que pertenece el animal'),
     notesSpec('Observaciones sobre el animal', 'Buena producción de leche', ANIMAL_NOTES_MAX),
   ]
-  return specs.map((s) => ({ ...s, required: !ANIMAL_OPTIONAL_COLS.includes(s.col) }))
+  const order = (col: string) => (ANIMAL_CSV_COLS as readonly string[]).indexOf(col)
+  return specs
+    .sort((a, b) => order(a.col) - order(b.col))
+    .map((s) => ({ ...s, required: !ANIMAL_OPTIONAL_COLS.includes(s.col) }))
 }

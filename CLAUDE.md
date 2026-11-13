@@ -302,10 +302,11 @@ connection returns**. The one physical exception is paying with a card (Wompi).
 Full detail in `docs/ARCHITECTURE.md § Offline`.
 
 **Dexie + outbox + `/sync/`** (`lib/db.ts`, `lib/outbox.ts`, `lib/offlineMutation.ts`,
-`lib/sync.ts`): the ten models `backend/sync/` carries, in push order: `facilities`
+`lib/sync.ts`): the fifteen models `backend/sync/` carries, in push order: `facilities`
 (Sedes), `crops` (Cultivos), `suppliers`, `animals`, `supplies`, `tools`,
 `production_batches`, `vaccine_records`, `purchases` (with their `items`, each line
-with a client-made id) and `losses`. A record is pushed after what it points at, the
+with a client-made id), the money records of Finanzas (`workers`, `sales`, `expenses`,
+`work_logs`, `payments`; hooks in `hooks/useMoneyRecords.ts`) and `losses`. A record is pushed after what it points at, the
 same order the backend applies (`SYNC_MODELS`). Their hooks read Dexie with
 `useLiveQuery` and cut with `scopedToFacility`, and write through `offlineMutation`.
 A new table needs: the Dexie store (`db.ts`), the model in `SyncModelKey` and
@@ -559,15 +560,23 @@ set)` (not a bare `onChange`): it skips the filter while an IME or a dead key is
   server. The list defaults to open cycles ("Ciclos cerrados" chip); summary cards count open cycles and
   `activeArea` (area minus `partial_losses`). The import has no Estado column; the export adds the cycle.
   A batch cannot be dated after its crop's `closed_at` (`cropsForBatch`, `batchAfterClosureError`).
-- **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py`): income =
-  production sales + animal sales by exit month; expenses = animales (purchase price by `acquired_at` month),
-  insumos (Semilla: stock entradas at unit cost minus salidas with cost, from `lib/localMovements.ts`; Profesional+:
-  purchases), salud, cultivos (planting + cycle cost in the planting month), producción (batch `cost`), and
-  Herramientas / pérdidas from Profesional / Enterprise. Rentabilidad has a per-crop section in every plan
+- **Finanzas has the same figures in every plan** (`lib/localMetrics.ts` mirrors `finance/services.py` and
+  `finance/ledger.py`), as three figures that never mix. Result: income = registered sales (Ventas) + animal sales
+  by exit month (a batch's `sale_price` is only an estimate); expenses = animales (purchase price by `acquired_at`
+  month), insumos (consumed outside a batch or a health event, at unit cost, from `lib/localMovements.ts`; buying is
+  a payment, not an expense), salud (supply consumed + extra cost of each event), cultivos (planting + cycle cost in
+  the planting month), producción = cost of sales (units sold x batch unit cost: supplies + `cost` + linked
+  expenses), personal and otros (expenses without a batch), and Herramientas / pérdidas from Profesional /
+  Enterprise. Cash: collections minus payments (`caja`). Balances: still to collect and to pay (`saldos`). The
+  Resumen has its own period (Este mes, Mes anterior, Este año, Personalizado: `?start&end`) and every total
+  opens its records (`FigureDetailModal`, `/finance/summary/detail/`, `localFigureDetail` offline), each one
+  opening its source. Ventas, Gastos, Compras, Proveedores and Personal are Semilla tabs; a sale, expense or
+  purchase settles through `PaymentsPanel` (partial payments, never past the balance), and a sale of a batch
+  cannot pass what it has left (`availableToSell`). Rentabilidad has a per-crop section in every plan
   (`/finance/crop-profitability/`, `cropProfitability`), a per-sold-animal one in every plan
   (`/finance/animal-profitability/`, `animalProfitability`: sale - purchase - health treatment cost; no
   production or feed, nothing links them to an animal), each shown only where the operation type has that
-  module, and the per-batch one from Profesional.
+  module, and the per-batch one in every plan (with labor and cost per unit).
 - **Recursos tab** (Finanzas): the PDF guides of `features/finance/resources.ts`, each tied to the plans it
   describes; the tab only shows when the plan has one (today only Semilla, `public/recursos/finanzas-plan-semilla.pdf`).
   PDFs are in `workbox.globPatterns`, so a guide opens offline.
@@ -619,8 +628,9 @@ Two rules that keep the numbers honest:
 Endpoints that accept `?facility=`: `/dashboard/`, `/animals/`, `/crops/`,
 `/production/`, `/inventory/supplies/`, `/inventory/supplies/stats/`,
 `/inventory/tools/`, `/inventory/movements/` (through the supply's facility),
-`/health/vaccines/`, `/finance/summary/`, `/finance/batch-costs/`,
-`/finance/purchases/` and `/finance/losses/`. Two do not:
+`/health/vaccines/`, `/finance/summary/`, `/finance/summary/detail/`, `/finance/batch-costs/`,
+`/finance/purchases/`, `/finance/losses/` and the money records (`/finance/workers/`,
+`/finance/sales/`, `/finance/expenses/`, `/finance/work-logs/`, `/finance/payments/`). Two do not:
 `/finance/statements/` answers 400, since the persisted history is written
 company-wide, and `/finance/suppliers/` ignores the param instead of rejecting it,
 so a client with a global facility picker can still load the catalogue.

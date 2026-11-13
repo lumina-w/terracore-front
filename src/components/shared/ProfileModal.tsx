@@ -13,6 +13,7 @@ import { DocumentField } from '@/components/shared/document-field'
 import { documentError, toDocumentType } from '@/lib/document'
 import { filterNit, nitError } from '@/lib/nit'
 import { UserPhoto } from '@/components/ui/user-photo'
+import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { phoneError } from '@/lib/phone'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { REQUIRED_MSG, isBlank } from '@/lib/requiredFields'
@@ -125,7 +126,8 @@ export function ProfileModal({
 
   const [profile, setP] = useState<ProfileDraft>(emptyDraft)
   const [initialProfile, setInitialProfile] = useState<ProfileDraft | null>(null)
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [serverAvatar, setServerAvatar] = useState<string | null | undefined>(undefined)
+  const avatarUrl = useMyAvatar(serverAvatar)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -141,8 +143,7 @@ export function ProfileModal({
     }
     setPhotoBusy(true)
     try {
-      setAvatarUrl(await uploadAvatar(file))
-      window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+      await uploadAvatar(file)
       onNotify?.('Foto actualizada')
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : String(e))
@@ -155,8 +156,7 @@ export function ProfileModal({
     setPhotoError(null)
     setPhotoBusy(true)
     try {
-      setAvatarUrl(await deleteAvatar())
-      window.dispatchEvent(new CustomEvent('tc:profile-updated'))
+      await deleteAvatar()
       onNotify?.('Foto eliminada')
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : String(e))
@@ -212,7 +212,7 @@ export function ProfileModal({
         }
         setP(mapped)
         setInitialProfile({ ...mapped })
-        setAvatarUrl(u.avatar ?? null)
+        setServerAvatar(u.avatar ?? null)
         setHasPassword(u.has_usable_password !== false)
       })
       .catch(() => {})

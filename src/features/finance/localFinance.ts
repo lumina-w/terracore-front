@@ -68,22 +68,32 @@ async function allPages<T>(first: Response): Promise<T[]> {
 
 export async function loadSummary(
   facilityId: string | null,
+  range?: { start: string; end: string },
 ): Promise<{ summary: FinanceSummary; source: FinanceSource }> {
+  const path = range
+    ? `/api/v1/finance/summary/?start=${range.start}&end=${range.end}`
+    : '/api/v1/finance/summary/'
   let res: Response
   try {
-    res = await fetchWithAuth(withFacility('/api/v1/finance/summary/', facilityId))
+    res = await fetchWithAuth(withFacility(path, facilityId))
   } catch (e) {
     // No connection and nothing saved for this screen: compute it here.
     const level = e instanceof TypeError ? knownLevel() : null
     if (!level) throw e
-    return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+    return {
+      summary: financeSummary(await readSnapshot(), level, facilityId, undefined, range),
+      source: 'local',
+    }
   }
   if (!res.ok) await throwApiError(res)
   const body = (await res.json()) as FinanceSummary
   if (!isStale(res)) return { summary: body, source: 'server' }
   const level = knownLevel(body.plan_level)
   if (!level) return { summary: body, source: 'saved' }
-  return { summary: financeSummary(await readSnapshot(), level, facilityId), source: 'local' }
+  return {
+    summary: financeSummary(await readSnapshot(), level, facilityId, undefined, range),
+    source: 'local',
+  }
 }
 
 export async function loadLoteCosts(

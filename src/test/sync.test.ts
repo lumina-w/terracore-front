@@ -299,6 +299,11 @@ describe('seedLocalDB', () => {
         production_batches: 0,
         vaccine_records: 0,
         purchases: 0,
+        workers: 0,
+        sales: 0,
+        expenses: 0,
+        work_logs: 0,
+        payments: 0,
         losses: 0,
       },
     })

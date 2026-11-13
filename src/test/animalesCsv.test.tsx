@@ -12,7 +12,7 @@ import {
 
 const HEADER = ANIMAL_CSV_COLS.join(',')
 const ROW = (price = '2500000', sede = '') =>
-  `BOV-001,Lola,Bovino,Holstein,2024-03-21,445,${price},2024-04-01,Saludable,Potrero 1,${sede},Nota`
+  `BOV-001,Lola,Bovino,Holstein,Hembra,445,Potrero 1,${sede},Saludable,2024-03-21,${price},2024-04-01,Nota`
 const ctx = {
   existingIds: [] as string[],
   facilities: [{ id: 'f1', name: 'Finca El Rancho' }],
@@ -30,8 +30,8 @@ describe('parseAnimalesCsv', () => {
 
   it('keeps reading the older underscore headers', () => {
     const text =
-      'ID,Nombre,Tipo,Raza,Nacimiento,Peso,Precio_adq,Fecha_adq,Salud,Ubicacion\n' +
-      'BOV-001,Lola,Bovino,Holstein,2024-03-21,445,2500000,2024-04-01,Saludable,Potrero 1'
+      'ID,Nombre,Tipo,Raza,Sexo,Nacimiento,Peso,Precio_adq,Fecha_adq,Salud,Ubicacion\n' +
+      'BOV-001,Lola,Bovino,Holstein,hembra,2024-03-21,445,2500000,2024-04-01,Saludable,Potrero 1'
     const { rows, errors } = parseAnimalesCsv(text, ctx)
     expect(errors).toEqual([])
     expect(rows[0].ok).toBe(true)
@@ -54,7 +54,7 @@ describe('parseAnimalesCsv', () => {
   it('resolves Sede by name, refuses an unknown one and leaves a blank one to the page', () => {
     const named = parseAnimalesCsv(`${HEADER}\n${ROW('1', 'finca el rancho')}`, ctx).rows[0]
     expect(named.data?.facility).toBe('f1')
-    expect(named.cells[10]).toBe('Finca El Rancho')
+    expect(named.cells[7]).toBe('Finca El Rancho')
     const blank = parseAnimalesCsv(`${HEADER}\n${ROW('1', '')}`, ctx).rows[0]
     expect(blank.ok).toBe(true)
     expect(blank.data?.facility).toBeUndefined()
@@ -83,6 +83,17 @@ describe('parseAnimalesCsv', () => {
   it('reports missing columns of the file', () => {
     const { errors } = parseAnimalesCsv('ID,Nombre\nBOV-001,Lola', ctx)
     expect(errors).toContain("Falta columna 'Precio adq.'.")
+    expect(errors).toContain("Falta columna 'Sexo'.")
+  })
+
+  it('reads Sexo without case and refuses any other value', () => {
+    const ok = parseAnimalesCsv(`${HEADER}\n${ROW()}`, ctx).rows[0]
+    expect(ok.data?.sexo).toBe('Hembra')
+    const bad = parseAnimalesCsv(`${HEADER}\n${ROW().replace('Hembra', 'Toro')}`, ctx).rows[0]
+    expect(bad.ok).toBe(false)
+    expect(bad.error).toContain('Columna Sexo: "Toro" no reconocido. Esperado: Macho, Hembra')
+    const empty = parseAnimalesCsv(`${HEADER}\n${ROW().replace('Hembra', '')}`, ctx).rows[0]
+    expect(empty.error).toContain('Columna Sexo: vacío, requerido')
   })
 })
 
@@ -93,13 +104,14 @@ describe('Animales import columns', () => {
       'Nombre',
       'Tipo',
       'Raza',
-      'Nacimiento',
+      'Sexo',
       'Peso',
-      'Precio adq.',
-      'Fecha adq.',
-      'Salud',
       'Ubicación',
       'Sede',
+      'Salud',
+      'Nacimiento',
+      'Precio adq.',
+      'Fecha adq.',
       'Notas',
     ])
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])

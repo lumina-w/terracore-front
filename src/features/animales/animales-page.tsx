@@ -1,16 +1,23 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { FacilityField, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import { FormFacility, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
 import { facilityFieldState } from '@/lib/facilityField'
 import { ANIMAL_CSV_COLS } from './importSpecs'
 import { AnimalesImportModal } from './animalesImport'
 import { isMissing } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { createPortal } from 'react-dom'
-import { ThSortable, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
+import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
+import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
+import {
+  col,
+  plainCol,
+  type ColumnDef,
+  type HeadControls,
+} from '@/components/shared/useTableControls'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Pagination } from '@/components/shared/Pagination'
@@ -46,6 +53,7 @@ import type { ExitInput } from '@/features/animales/animalesService'
 import { importAnimales, patchAnimalNote, fromBackend } from '@/features/animales/animalesService'
 import { fetchAllPages } from '@/services/auth'
 import type { BackendAnimal } from '@/features/animales/types'
+import { ANIMAL_SEXOS } from '@/features/animales/types'
 import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import { syncAfterImport } from '@/lib/afterImport'
@@ -177,6 +185,7 @@ const SORT_FIELD_MAP: Record<string, string> = {
   nombre: 'name',
   tipo: 'type',
   raza: 'breed',
+  sexo: 'sex',
   nacimiento: 'birth_date',
   peso: 'weight_kg',
   purchase_price: 'purchase_price',
@@ -210,6 +219,7 @@ function buildQueryString(
     ['salud', 'health_status', SALUD_TO_API],
     ['ubicacion', 'location', {}],
     ['raza', 'breed', {}],
+    ['sexo', 'sex', { Macho: 'macho', Hembra: 'hembra' }],
   ]
   for (const [col, apiParam, valMap] of multiMap) {
     const val = colFilters[col]
@@ -267,13 +277,14 @@ function toCSV(rows: Animal[], facilityNameById: Map<string, string>) {
         r.nombre,
         r.tipo,
         r.raza,
-        r.nacimiento,
+        r.sexo ?? '',
         r.peso,
-        r.purchase_price ?? '',
-        r.acquired_at ?? '',
-        r.salud,
         r.ubicacion,
         r.facility ? (facilityNameById.get(r.facility) ?? '') : '',
+        r.salud,
+        r.nacimiento,
+        r.purchase_price ?? '',
+        r.acquired_at ?? '',
         r.note ?? '',
       ]
         .map(csvEscape)
@@ -603,6 +614,7 @@ type AnimalDraft = {
   nombre: string
   tipo: string
   raza: string
+  sexo: string
   nacimiento: string
   peso: string
   salud: string
@@ -644,6 +656,7 @@ function AnimalForm({
     initial
       ? {
           ...initial,
+          sexo: initial.sexo ?? '',
           peso: String(initial.peso),
           purchase_price: String(initial.purchase_price ?? ''),
           acquired_at: initial.acquired_at ?? '',
@@ -655,6 +668,7 @@ function AnimalForm({
           nombre: '',
           tipo: 'Porcino',
           raza: '',
+          sexo: '',
           nacimiento: '',
           peso: '',
           salud: 'Saludable',
@@ -682,6 +696,8 @@ function AnimalForm({
     d.nombre.trim() &&
     d.tipo &&
     d.raza.trim() &&
+    // Required on create; an old animal saved without it stays editable.
+    !isMissing(d.sexo, initialRef.current.sexo, !!initial) &&
     d.nacimiento &&
     d.peso !== '' &&
     d.salud &&
@@ -725,6 +741,7 @@ function AnimalForm({
                 _uuid: initial?._uuid ?? '',
                 ...d,
                 tipo: d.tipo as Animal['tipo'],
+                sexo: d.sexo as Animal['sexo'],
                 peso: Number(d.peso) || 0,
                 salud: d.salud as Animal['salud'],
                 purchase_price: d.purchase_price === '' ? null : Number(d.purchase_price),
@@ -787,6 +804,15 @@ function AnimalForm({
           />
         )}
       </FormField>
+      <FormField id="animal-sexo" label="Sexo" required>
+        <CustomSelect
+          id="animal-sexo"
+          value={d.sexo}
+          options={[...ANIMAL_SEXOS]}
+          onChange={(v) => set('sexo', v)}
+          placeholder="Seleccionar sexo…"
+        />
+      </FormField>
       <FormField id="animal-peso" label="Peso" required>
         <NumberInput
           id="animal-peso"
@@ -797,14 +823,23 @@ function AnimalForm({
           onValueChange={(v) => set('peso', v)}
         />
       </FormField>
-      <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
-        <DatePickerInput
-          id="animal-nacimiento"
-          value={d.nacimiento}
-          onChange={(v) => set('nacimiento', v)}
-          max={TODAY}
+      <FormField id="animal-ubicacion" label="Ubicación" required>
+        <ComboInput
+          id="animal-ubicacion"
+          value={d.ubicacion}
+          options={ubicaciones}
+          onChange={(v) => set('ubicacion', v)}
+          placeholder="Seleccionar o escribir ubicación…"
         />
       </FormField>
+      <FormFacility
+        id="animal-sede"
+        facilities={facilities}
+        state={facilityState}
+        hadFacility={!!initial?.facility}
+        value={d.facility}
+        onChange={(v) => set('facility', v)}
+      />
       <FormField
         id="animal-salud"
         label="Salud"
@@ -823,13 +858,12 @@ function AnimalForm({
           onChange={(v) => set('salud', v)}
         />
       </FormField>
-      <FormField id="animal-ubicacion" label="Ubicación" required>
-        <ComboInput
-          id="animal-ubicacion"
-          value={d.ubicacion}
-          options={ubicaciones}
-          onChange={(v) => set('ubicacion', v)}
-          placeholder="Seleccionar o escribir ubicación…"
+      <FormField id="animal-nacimiento" label="Fecha de nacimiento" required>
+        <DatePickerInput
+          id="animal-nacimiento"
+          value={d.nacimiento}
+          onChange={(v) => set('nacimiento', v)}
+          max={TODAY}
         />
       </FormField>
       <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
@@ -856,16 +890,6 @@ function AnimalForm({
           min={d.nacimiento || undefined}
         />
       </FormField>
-      {facilityState.shown && (
-        <FacilityField
-          id="animal-sede"
-          facilities={facilities}
-          state={facilityState}
-          hadFacility={!!initial?.facility}
-          value={d.facility}
-          onChange={(v) => set('facility', v)}
-        />
-      )}
       <NotesField
         id="animal-nota"
         placeholder="Observaciones sobre este animal…"
@@ -1109,7 +1133,8 @@ function AnimalCard({
           </span>
           <span className="text-xs text-muted-foreground">
             <span className="font-mono">{r.id}</span>
-            {r.raza ? ` · ${r.raza}` : ''} · {r.peso} kg
+            {r.raza ? ` · ${r.raza}` : ''}
+            {r.sexo ? ` · ${r.sexo}` : ''} · {r.peso} kg
           </span>
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{r.tipo}</span>
@@ -1155,9 +1180,6 @@ function AnimalCard({
 }
 
 const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
-
-const TH_STATIC =
-  'bg-background border-b border-border px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap'
 
 const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
 
@@ -1351,6 +1373,7 @@ function AnimalesContent() {
       else if (col === 'ubicacion') parts.push(`Ubicación: ${(val as string[]).join(', ')}`)
       else if (col === 'sede') parts.push(`Sede: ${(val as string[]).join(', ')}`)
       else if (col === 'raza') parts.push(`Raza: ${(val as string[]).join(', ')}`)
+      else if (col === 'sexo') parts.push(`Sexo: ${(val as string[]).join(', ')}`)
       else if (col === 'id') parts.push(`ID: "${val}"`)
       else if (col === 'nombre') parts.push(`Nombre: "${val}"`)
       else if (col === 'peso') {
@@ -1367,14 +1390,32 @@ function AnimalesContent() {
     return parts
   }, [query, colFilters])
 
-  const thProps = {
+  // The list is filtered and sorted by the server (`buildParams`), so the header gets the
+  // page's own state instead of `useTableControls`.
+  const headControls: HeadControls = {
     sortKey,
     sortDir,
     onSort,
-    onFilterChange: setColFilter,
+    filters: colFilters,
+    setFilter: setColFilter,
     openFilter,
     setOpenFilter: setOpenFilt,
   }
+  const columns: ColumnDef<Animal>[] = [
+    col({ key: 'id', label: 'ID', filter: 'text' }),
+    col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
+    col({ key: 'tipo', label: 'Tipo', filter: 'multi', options: TIPOS }),
+    col({ key: 'raza', label: 'Raza', filter: 'multi', options: razas }),
+    col({ key: 'sexo', label: 'Sexo', filter: 'multi', options: [...ANIMAL_SEXOS] }),
+    col({ key: 'peso', label: 'Peso', filter: 'range' }),
+    col({ key: 'ubicacion', label: 'Ubicación', filter: 'multi', options: ubicaciones }),
+    col({ key: 'sede', label: 'Sede', filter: 'multi', options: sedeOptions }),
+    col({ key: 'salud', label: 'Salud', filter: 'multi', options: SALUDES }),
+    col({ key: 'nacimiento', label: 'Nacimiento', filter: 'daterange', maxDate: TODAY }),
+    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'range' }),
+    plainCol('notas', 'Notas'),
+    plainCol('acciones', 'Acciones', 'right'),
+  ]
 
   // Sede sorts by the facility name, which only the page knows: the query sorts
   // the rest.
@@ -1556,7 +1597,7 @@ function AnimalesContent() {
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
-      {openFilter && <div className="fixed inset-0 z-30" onClick={() => setOpenFilt(null)} />}
+      <FilterBackdrop controls={headControls} />
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       {pageHeader}
@@ -1742,90 +1783,11 @@ function AnimalesContent() {
                       />
                     </th>
                   )}
-                  <ThSortable
-                    col="id"
-                    label="ID"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['id'] ?? null}
+                  <ColumnHeads
+                    columns={columns}
+                    controls={headControls}
+                    skip={hasActions ? [] : ['acciones']}
                   />
-                  <ThSortable
-                    col="nombre"
-                    label="Nombre"
-                    {...thProps}
-                    filterKind="text"
-                    filterValue={colFilters['nombre'] ?? null}
-                  />
-                  <ThSortable
-                    col="tipo"
-                    label="Tipo"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={TIPOS}
-                    filterValue={colFilters['tipo'] ?? null}
-                  />
-                  <ThSortable
-                    col="raza"
-                    label="Raza"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={razas}
-                    filterValue={colFilters['raza'] ?? null}
-                  />
-                  <ThSortable
-                    col="nacimiento"
-                    label="Nacimiento"
-                    {...thProps}
-                    filterKind="daterange"
-                    maxDate={TODAY}
-                    filterValue={colFilters['nacimiento'] ?? null}
-                  />
-                  <ThSortable
-                    col="peso"
-                    label="Peso"
-                    {...thProps}
-                    filterKind="range"
-                    filterValue={colFilters['peso'] ?? null}
-                    numeric
-                  />
-                  <ThSortable
-                    col="purchase_price"
-                    label="Precio adq."
-                    {...thProps}
-                    filterKind="range"
-                    filterValue={colFilters['purchase_price'] ?? null}
-                    numeric
-                  />
-                  <ThSortable
-                    col="salud"
-                    label="Salud"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={SALUDES}
-                    filterValue={colFilters['salud'] ?? null}
-                  />
-                  <ThSortable
-                    col="ubicacion"
-                    label="Ubicación"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={ubicaciones}
-                    filterValue={colFilters['ubicacion'] ?? null}
-                  />
-                  <ThSortable
-                    col="sede"
-                    label="Sede"
-                    {...thProps}
-                    filterKind="multi"
-                    filterOpts={sedeOptions}
-                    filterValue={colFilters['sede'] ?? null}
-                  />
-                  <th className={cn(TH_STATIC, colMinWidth('Notas'))}>Notas</th>
-                  {hasActions && (
-                    <th className={cn(TH_STATIC, 'text-right', colMinWidth('Acciones'))}>
-                      Acciones
-                    </th>
-                  )}
                 </tr>
               </thead>
               <tbody>
@@ -1870,14 +1832,13 @@ function AnimalesContent() {
                     </td>
                     <td className="px-4 py-3 text-foreground">{r.tipo}</td>
                     <td className="px-4 py-3 text-muted-foreground">{r.raza || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.nacimiento)}
-                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.sexo || '-'}</td>
                     <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
                       {r.peso} kg
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
-                      {fmtCOP(r.purchase_price)}
+                    <td className="px-4 py-3 text-muted-foreground">{r.ubicacion}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
                     </td>
                     <td className="px-4 py-3">
                       <HealthBadge value={r.salud} />
@@ -1887,9 +1848,11 @@ function AnimalesContent() {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.ubicacion}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
+                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                      {fmtDate(r.nacimiento)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                      {fmtCOP(r.purchase_price)}
                     </td>
                     <td className="px-4 py-3 max-w-[200px]">
                       <ExpandableNote
@@ -2064,37 +2027,27 @@ function AnimalesContent() {
             )}
 
             {modal.kind === 'delete' && (
-              <ModalShell
-                icon="trash-2"
-                tone="danger"
-                size="sm"
+              <DeleteConfirmCard
                 title="Eliminar animal"
-                subtitle="Solo para un registro cargado por error. No se puede deshacer."
-                onClose={() => setModal(null)}
-                footer={
+                question={
                   <>
-                    <CancelButton onClick={() => setModal(null)} />
-                    <DeleteButton
-                      onClick={async () => {
-                        try {
-                          await remove(modal.row._uuid)
-                          setModal(null)
-                          setRefreshTrigger((n) => n + 1)
-                          showToast(`${modal.row.nombre} eliminado`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }}
-                    />
+                    ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}
+                    ) del registro?
                   </>
                 }
-              >
-                <p className="m-0 text-md text-foreground">
-                  ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id})
-                  del registro? Úsalo solo si lo cargaste por error: también quita su venta del
-                  estado de resultados. Si el animal salió del hato, usa «Dar de baja».
-                </p>
-              </ModalShell>
+                guidance="Úsalo solo si lo cargaste por error: también quita su venta del estado de resultados. Si el animal salió del hato, usa «Dar de baja»."
+                onCancel={() => setModal(null)}
+                onConfirm={async () => {
+                  try {
+                    await remove(modal.row._uuid)
+                    setModal(null)
+                    setRefreshTrigger((n) => n + 1)
+                    showToast(`${modal.row.nombre} eliminado`)
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : String(e), 'error')
+                  }
+                }}
+              />
             )}
 
             {modal.kind === 'exit' && (
@@ -2152,29 +2105,19 @@ function AnimalesContent() {
             )}
 
             {modal.kind === 'bulk-delete' && (
-              <ModalShell
-                icon="trash-2"
-                tone="danger"
-                size="sm"
+              <DeleteConfirmCard
                 title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'animal' : 'animales'}`}
-                subtitle="Esta acción no se puede deshacer."
-                onClose={() => setModal(null)}
-                footer={
+                question={
                   <>
-                    <CancelButton onClick={() => setModal(null)} />
-                    <DeleteButton
-                      disabled={bulkDeleting}
-                      onClick={confirmBulkDelete}
-                      loading={bulkDeleting}
-                    />
+                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                    {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
                   </>
                 }
-              >
-                <p className="m-0 text-md text-foreground">
-                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                  {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
-                </p>
-              </ModalShell>
+                guidance="Úsalo solo si los cargaste por error: también quita sus ventas del estado de resultados. Si un animal salió del hato, usa «Dar de baja»."
+                busy={bulkDeleting}
+                onCancel={() => setModal(null)}
+                onConfirm={confirmBulkDelete}
+              />
             )}
           </div>,
           document.body,

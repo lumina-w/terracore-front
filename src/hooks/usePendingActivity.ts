@@ -20,6 +20,11 @@ const NOUN: Record<OutboxEntry['model'], { module: string; noun: string }> = {
   suppliers: { module: 'Finanzas', noun: 'un proveedor' },
   purchases: { module: 'Finanzas', noun: 'una compra' },
   losses: { module: 'Finanzas', noun: 'una pérdida' },
+  workers: { module: 'Finanzas', noun: 'un trabajador' },
+  sales: { module: 'Finanzas', noun: 'una venta' },
+  expenses: { module: 'Finanzas', noun: 'un gasto' },
+  work_logs: { module: 'Finanzas', noun: 'un registro de horas' },
+  payments: { module: 'Finanzas', noun: 'un pago' },
 }
 
 const VERB: Record<OutboxEntry['operation'], string> = {

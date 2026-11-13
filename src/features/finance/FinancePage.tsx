@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
@@ -10,11 +11,15 @@ import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { cn } from '@/lib/utils'
 import { useFinanceSummary } from '@/hooks/useFinance'
+import { ExpensesTab } from './ExpensesTab'
+import type { OpenTarget } from './FigureDetailModal'
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { LossesTab } from './LossesTab'
+import { PersonnelTab } from './PersonnelTab'
 import { ProfitabilityTab } from './ProfitabilityTab'
 import { PurchasesTab } from './PurchasesTab'
 import { ResourcesTab } from './ResourcesTab'
+import { SalesTab } from './SalesTab'
 import { StatementsTab } from './StatementsTab'
 import { SummaryTab } from './SummaryTab'
 import { SuppliersTab } from './SuppliersTab'
@@ -30,6 +35,18 @@ export function FinancePage() {
   const { summary, loading, error, refetch, source, hasPending } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
   const [requestedTab, setRequestedTab] = useState<FinanceTabKey>('resumen')
+  // The record a figure of the summary led to: its tab opens it.
+  const [focus, setFocus] = useState<string | null>(null)
+  const navigate = useNavigate()
+
+  const openRecord = (target: OpenTarget) => {
+    if (target.kind === 'animal') return navigate('/animales')
+    if (target.kind === 'health_event') return navigate('/salud-animal')
+    const tab: FinanceTabKey =
+      target.kind === 'sale' ? 'ventas' : target.kind === 'expense' ? 'gastos' : 'compras'
+    setFocus(target.id)
+    setRequestedTab(tab)
+  }
 
   if (loading) {
     return (
@@ -128,11 +145,18 @@ export function FinancePage() {
         </div>
 
         <div key={activeTab} className="animate-tc-fade-up">
-          {activeTab === 'resumen' && <SummaryTab summary={summary} />}
+          {activeTab === 'resumen' && <SummaryTab summary={summary} onOpenRecord={openRecord} />}
+          {activeTab === 'ventas' && <SalesTab focusId={focus} onFocused={() => setFocus(null)} />}
+          {activeTab === 'gastos' && (
+            <ExpensesTab focusId={focus} onFocused={() => setFocus(null)} />
+          )}
+          {activeTab === 'personal' && <PersonnelTab />}
           {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
-          {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
+          {activeTab === 'rentabilidad' && <ProfitabilityTab />}
           {activeTab === 'proveedores' && <SuppliersTab />}
-          {activeTab === 'compras' && <PurchasesTab />}
+          {activeTab === 'compras' && (
+            <PurchasesTab focusId={focus} onFocused={() => setFocus(null)} />
+          )}
           {activeTab === 'perdidas' && <LossesTab />}
           {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
         </div>

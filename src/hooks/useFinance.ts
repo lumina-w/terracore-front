@@ -119,18 +119,27 @@ function useOfflineSnapshot(): LocalSnapshot | undefined {
   return online ? undefined : snapshot
 }
 
-export function useFinanceSummary() {
+/** The summary of the current month, or of `range` (both days inclusive) when given. */
+export function useFinanceSummary(range?: { start: string; end: string }) {
   const { facilityId } = useActiveFacility()
   const offline = useOfflineSnapshot()
+  const start = range?.start
+  const end = range?.end
   const load = useCallback(async () => {
-    const r = await loadSummary(facilityId)
+    const r = await loadSummary(facilityId, start && end ? { start, end } : undefined)
     return { data: r.summary, source: r.source }
-  }, [facilityId])
+  }, [facilityId, start, end])
   const { data, source, ...rest } = useComputed<FinanceSummary>(load)
   const level = knownLevel(data?.plan_level)
   if (offline && level) {
     return {
-      summary: financeSummary(offline, level, facilityId),
+      summary: financeSummary(
+        offline,
+        level,
+        facilityId,
+        undefined,
+        start && end ? { start, end } : undefined,
+      ),
       source: 'local' as FinanceSource,
       ...rest,
       loading: false,

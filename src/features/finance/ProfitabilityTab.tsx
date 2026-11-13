@@ -20,9 +20,8 @@ import {
 import { LocalFigureNotice } from './LocalFigureNotice'
 import { LoteCostsTab } from './LoteCostsTab'
 import { fmtDate, fmtMoney, fmtPct } from './format'
-import { hasLevel } from './tabs'
 import { CardNote, EmptyState, StateMessage, tdCls, thCls } from './ui'
-import type { AnimalProfitabilityRow, CropProfitabilityRow, FinancePlanLevel } from './types'
+import type { AnimalProfitabilityRow, CropProfitabilityRow } from './types'
 
 const n = (v: number | string | null | undefined): number => Number(v ?? 0)
 
@@ -269,16 +268,15 @@ function AnimalProfitabilitySection() {
 
 /**
  * The Rentabilidad tab: per crop and per sold animal in every plan, each only
- * where the operation type has that module, and per batch from Profesional
- * (`batch-costs/` answers only that plan, so Semilla never asks for it).
+ * where the operation type has that module, and per batch (`batch-costs/`).
  */
-export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel }) {
+export function ProfitabilityTab() {
   const { crops, animals } = useModuleAccess()
   return (
     <div className="space-y-6">
       {crops && <CropProfitabilitySection />}
       {animals && <AnimalProfitabilitySection />}
-      {hasLevel(planLevel, 'profesional') && <LoteCostsTab />}
+      <LoteCostsTab />
     </div>
   )
 }

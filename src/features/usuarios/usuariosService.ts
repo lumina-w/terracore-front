@@ -4,6 +4,7 @@ import { fetchWithAuth, fetchAllPages } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { cacheMerge, wasQueued } from '@/lib/pendingActions'
 import { normalizeEmail } from '@/lib/email'
+import { removeLocalAvatar, saveLocalAvatar, type AvatarSender } from '@/lib/localAvatar'
 
 const BASE = '/api/v1/auth/users'
 
@@ -208,34 +209,38 @@ export async function avatarFileError(file: File): Promise<string | null> {
   return (await fileKind(file)) === 'image' ? null : 'Sube una foto JPG, PNG o WEBP.'
 }
 
-const AVATAR_NEEDS_CONNECTION = 'Necesitas conexión para cambiar la foto.'
-
-async function sendAvatar(init: RequestInit): Promise<string | null> {
-  let res: Response
-  try {
-    res = await fetchWithAuth(`${BASE}/me/avatar/`, init)
-  } catch (e) {
-    // A photo is not queued offline: the file would have to wait in IndexedDB.
-    if (e instanceof TypeError) throw new Error(AVATAR_NEEDS_CONNECTION, { cause: e })
-    throw e
+/**
+ * Sends the photo change to the server (a Blob uploads it, null removes it) and
+ * answers the new url. A network failure rejects with the `TypeError` as is, so
+ * `flushLocalAvatar` keeps the change pending for the next connection.
+ */
+export const sendAvatar: AvatarSender = async (blob) => {
+  const init: RequestInit = { method: blob ? 'POST' : 'DELETE' }
+  if (blob) {
+    const form = new FormData()
+    form.append('avatar', blob, blob instanceof File ? blob.name : 'avatar')
+    init.body = form
   }
+  const res = await fetchWithAuth(`${BASE}/me/avatar/`, init)
   if (!res.ok) await throwApiError(res)
   const me = (await res.json()) as BackendUser
   const avatar = me.avatar ?? null
   // The saved profile and team list must show the new photo on the next offline open.
   await cacheMerge(`${BASE}/me/`, { avatar }).catch(() => {})
+  window.dispatchEvent(new CustomEvent('tc:profile-updated'))
   return avatar
 }
 
-/** Uploads the signed-in user's own photo and answers its new url. */
-export function uploadAvatar(file: File): Promise<string | null> {
-  const form = new FormData()
-  form.append('avatar', file)
-  return sendAvatar({ method: 'POST', body: form })
+/**
+ * Saves the signed-in user's own photo on this device and sends it now or, without a
+ * connection, as soon as there is one. It shows right away either way.
+ */
+export function uploadAvatar(file: File): Promise<void> {
+  return saveLocalAvatar(file, sendAvatar)
 }
 
-export function deleteAvatar(): Promise<string | null> {
-  return sendAvatar({ method: 'DELETE' })
+export function deleteAvatar(): Promise<void> {
+  return removeLocalAvatar(sendAvatar)
 }
 
 /** The backend refuses a verification document above this size. */

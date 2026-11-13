@@ -60,8 +60,16 @@ describe('the models that joined /sync/', () => {
       'production_batches',
       'vaccine_records',
       'purchases',
+      'workers',
+      'sales',
+      'expenses',
+      'work_logs',
+      'payments',
       'losses',
     ])
+    expect(SYNC_MODELS.indexOf('workers')).toBeLessThan(SYNC_MODELS.indexOf('work_logs'))
+    expect(SYNC_MODELS.indexOf('sales')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
+    expect(SYNC_MODELS.indexOf('expenses')).toBeLessThan(SYNC_MODELS.indexOf('payments'))
     expect(SYNC_MODELS.indexOf('facilities')).toBeLessThan(SYNC_MODELS.indexOf('animals'))
     expect(SYNC_MODELS.indexOf('suppliers')).toBeLessThan(SYNC_MODELS.indexOf('purchases'))
     expect(SYNC_MODELS.indexOf('supplies')).toBeLessThan(SYNC_MODELS.indexOf('losses'))

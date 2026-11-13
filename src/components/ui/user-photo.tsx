@@ -9,15 +9,19 @@ function initialsFrom(name: string) {
   return (a + b).toUpperCase()
 }
 
-/** Only a same-origin path from the backend (`/media/avatars/...`) is drawn as an image. */
+/**
+ * Only a same-origin path from the backend (`/media/avatars/...`) or an object url of
+ * this page (the photo kept on the device, `useMyAvatar`) is drawn as an image.
+ */
 function safeSrc(src: string | null | undefined): string | null {
   if (!src) return null
+  if (src.startsWith(`blob:${window.location.origin}/`)) return src
   return /^\/media\/[\w./-]+$/.test(src) && !src.includes('..') ? src : null
 }
 
 /**
  * A user's profile photo, round, with their initials when there is no photo or it cannot
- * load (offline the photo is not cached, so the initials show).
+ * load.
  */
 export function UserPhoto({
   src,

@@ -134,6 +134,7 @@ export function loteCostFromBackend(b: BackendLoteCost): LoteCost {
     marginPct: b.margin_pct === null ? null : Number(b.margin_pct),
     isOverBudget: Boolean(b.is_over_budget),
     computedAt: b.computed_at,
+    unitCost: b.unit_cost === undefined || b.unit_cost === null ? null : Number(b.unit_cost),
   }
 }
 

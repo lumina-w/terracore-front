@@ -61,8 +61,9 @@ describe('calculation guide', () => {
     expect(semilla?.formula).not.toMatch(/herramientas/i)
     expect(semilla?.sources).not.toMatch(/herramientas/i)
     expect(explain('patrimonio', 'profesional')?.formula).toMatch(/herramientas/i)
-    expect(explain('gastos-total', 'semilla')?.planNote).toMatch(/solo salud animal/)
-    expect(explain('gastos-total', 'enterprise')?.planNote).toMatch(/pérdidas/)
+    expect(explain('gastos-total', 'semilla')?.formula).not.toMatch(/pérdidas/)
+    expect(explain('gastos-total', 'semilla')?.formula).toMatch(/personal/)
+    expect(explain('gastos-total', 'enterprise')?.formula).toMatch(/pérdidas/)
     expect(explain('nope', 'semilla')).toBeNull()
   })
 })
@@ -93,8 +94,8 @@ describe('SummaryTab explanations', () => {
     expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(6)
     expect(screen.queryByText(/herramientas/i)).toBeNull()
     await user.click(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })[2])
-    expect(screen.getByText(/ingresos del mes - total gastos del mes/)).toBeInTheDocument()
-    expect(screen.getByText(/solo los de salud animal/)).toBeInTheDocument()
+    expect(screen.getByText(/ingresos del período - total gastos del período/)).toBeInTheDocument()
+    expect(screen.getByText(/No es la caja/)).toBeInTheDocument()
   })
 
   it('explains the tools value on Profesional', () => {
@@ -115,9 +116,9 @@ describe('SummaryTab explanations', () => {
   it('uses the formula the backend serves in calculo when the entry has no plan note', () => {
     const calculo = { ingresos_mes: { label: 'Ingresos del mes', formula: 'Texto del servidor.' } }
     expect(explain('ingresos', 'semilla', calculo)?.formula).toBe('Texto del servidor.')
-    // utilidad has its own plan note, so its own wording stays.
+    // calculo has no utilidad here, so its own wording stays.
     expect(explain('utilidad', 'semilla', calculo)?.formula).toMatch(/total gastos/)
-    expect(explain('ingresos', 'semilla')?.formula).toMatch(/precio de venta/)
+    expect(explain('ingresos', 'semilla')?.formula).toMatch(/precio unitario/)
   })
 })
 

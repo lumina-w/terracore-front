@@ -67,6 +67,11 @@ type LockedModel =
   | 'production_batches'
   | 'purchases'
   | 'losses'
+  | 'workers'
+  | 'sales'
+  | 'expenses'
+  | 'work_logs'
+  | 'payments'
   | 'vaccine_records'
 
 async function facilityOfRecord(model: LockedModel, id: string): Promise<string | null> {

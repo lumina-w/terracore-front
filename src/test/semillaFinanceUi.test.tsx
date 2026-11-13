@@ -43,14 +43,20 @@ const SEMILLA: FinanceSummary = {
 describe('Resumen on Semilla', () => {
   it('shows income by origin, the five expense categories, the profit and the equity', () => {
     render(<SummaryTab summary={SEMILLA} />)
-    expect(screen.getByText('Ventas de producción')).toBeInTheDocument()
+    expect(screen.getByText('Ventas registradas')).toBeInTheDocument()
     expect(screen.getByText('Ventas de animales')).toBeInTheDocument()
     expect(screen.getByText('Gastos detallados')).toBeInTheDocument()
-    for (const label of ['Animales', 'Insumos', 'Salud animal', 'Cultivos', 'Producción']) {
+    for (const label of [
+      'Animales',
+      'Insumos consumidos',
+      'Salud animal',
+      'Cultivos',
+      'Costo de lo vendido',
+    ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
     expect(screen.getByText('Total gastos').parentElement).toHaveTextContent('1.978')
-    expect(screen.getByText('Utilidad del mes')).toBeInTheDocument()
+    expect(screen.getByText('Resultado de la operación')).toBeInTheDocument()
     expect(screen.getByText('Patrimonio estimado')).toBeInTheDocument()
     // Herramientas is not part of Semilla
     expect(screen.queryByText('Mantenimiento de herramientas')).toBeNull()
@@ -61,47 +67,53 @@ describe('Resumen on Semilla', () => {
 describe('Rentabilidad on Semilla', () => {
   beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
 
-  it('is a tab of the plan and lists the crops without asking for the batch costs', async () => {
+  it('is a tab of the plan and lists the crops and the batch costs', async () => {
     expect(visibleFinanceTabs('semilla').map((t) => t.key)).toContain('rentabilidad')
-    vi.mocked(fetchWithAuth).mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: async () => ({
-        facility: null,
-        count: 1,
-        results: [
-          {
-            crop: 'c1',
-            code: 'CAF-001',
-            type: 'cafe',
-            variety: 'Castillo',
-            status: 'activo',
-            planting_date: '2026-09-01',
-            area_hectares: '2.50',
-            facility: null,
-            batches: 2,
-            ingresos: '50.00',
-            costo_siembra: '450.00',
-            costo_mantenimiento: '100.00',
-            costo_insumos: '25.00',
-            costos_total: '575.00',
-            utilidad: '-525.00',
-            margen_pct: '-1050.00',
-          },
-        ],
-        calculo: {},
-      }),
-    } as unknown as Response)
+    vi.mocked(fetchWithAuth).mockImplementation(
+      async (url) =>
+        ({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: async () =>
+            String(url).includes('/finance/batch-costs/')
+              ? []
+              : {
+                  facility: null,
+                  count: 1,
+                  results: [
+                    {
+                      crop: 'c1',
+                      code: 'CAF-001',
+                      type: 'cafe',
+                      variety: 'Castillo',
+                      status: 'activo',
+                      planting_date: '2026-09-01',
+                      area_hectares: '2.50',
+                      facility: null,
+                      batches: 2,
+                      ingresos: '50.00',
+                      costo_siembra: '450.00',
+                      costo_mantenimiento: '100.00',
+                      costo_insumos: '25.00',
+                      costos_total: '575.00',
+                      utilidad: '-525.00',
+                      margen_pct: '-1050.00',
+                    },
+                  ],
+                  calculo: {},
+                },
+        }) as unknown as Response,
+    )
 
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
 
     expect(await screen.findByText('CAF-001')).toBeInTheDocument()
     expect(screen.getByText('Rentabilidad por cultivo')).toBeInTheDocument()
     const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
     expect(urls.some((u) => u.includes('/finance/crop-profitability/'))).toBe(true)
-    expect(urls.some((u) => u.includes('/finance/batch-costs/'))).toBe(false)
-    expect(screen.queryByText('Rentabilidad por lote')).toBeNull()
+    expect(urls.some((u) => u.includes('/finance/batch-costs/'))).toBe(true)
+    expect(await screen.findByText('Rentabilidad por lote')).toBeInTheDocument()
   })
 })
 

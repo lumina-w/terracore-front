@@ -9,11 +9,16 @@ export interface ExpenseBreakdown {
   /** What was paid for the animals acquired in the month. */
   animales?: number
   salud: number
-  /** Semilla: net stock entradas of the month at their unit cost. Profesional+: the month's purchases. */
+  /** Supplies consumed outside a batch or a health event, at their unit cost. */
   insumos: number
   /** Planting and cycle cost of the crops planted in the month. */
   cultivos?: number
+  /** Cost of sales: the batch cost of the units sold in the period. */
   produccion: number
+  /** Salaries, day wages and contractors not linked to a batch. */
+  personal?: number
+  /** Every other expense not linked to a batch (vet, diagnosis, transport...). */
+  otros?: number
   /** Profesional and Enterprise only (Semilla has no Herramientas). */
   herramientas?: number
   total: number
@@ -42,8 +47,23 @@ export interface FinanceSummary {
   costos_fijos?: number
   costos_variables?: number
   perdidas?: number
+  /** Collections minus payments of the period. Never part of the result. */
+  caja?: CashMovement
+  /** What is still owed at the end of the period. */
+  saldos?: Balances
   /** How the backend computes each value the plan shows, keyed by field (`gastos.total`...). */
   calculo?: Record<string, { label: string; formula: string }>
+}
+
+export interface CashMovement {
+  cobros: number
+  pagos: number
+  neto: number
+}
+
+export interface Balances {
+  por_cobrar: number
+  por_pagar: number
 }
 
 export type StatementPeriodType = 'mensual' | 'trimestral' | 'anual' | 'personalizado'
@@ -73,6 +93,12 @@ export interface BackendStatement {
   supply_expenses?: string
   production_costs?: string
   tool_expenses?: string
+  personnel_expenses?: string
+  other_expenses?: string
+  cash_in?: string
+  cash_out?: string
+  receivable?: string
+  payable?: string
   fixed_costs?: string
   variable_costs?: string
   loss_total?: string
@@ -137,6 +163,9 @@ export interface BackendLoteCost {
   margin_pct: string | null
   is_over_budget: boolean
   computed_at: string
+  /** Quantity produced and total cost per unit; absent on an older backend. */
+  quantity?: string | null
+  unit_cost?: string | null
 }
 
 export interface LoteCost {
@@ -154,6 +183,8 @@ export interface LoteCost {
   marginPct: number | null
   isOverBudget: boolean
   computedAt: string
+  /** Total cost per unit produced; null when the batch has no quantity. */
+  unitCost: number | null
 }
 
 export interface BackendSupplier {

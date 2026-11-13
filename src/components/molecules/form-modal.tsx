@@ -6,6 +6,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { type FacilityOption, type facilityFieldState } from '@/lib/facilityField'
 import { FormGrid } from './form-grid'
 import { ModalShell } from './modal-shell'
+import { useActiveFacility } from '@/context/facility-context'
 
 /**
  * The create and edit modal of every module: `ModalShell` (full screen on a
@@ -164,6 +165,50 @@ export function FacilityField({
         options={options}
         onChange={(v) => onChange(v === NO_FACILITY ? '' : (nameToId.get(v) ?? ''))}
       />
+    </FormField>
+  )
+}
+
+/**
+ * The Sede of a form, always on screen: the editable `FacilityField` when the
+ * record's facility can be picked, otherwise a read-only box with the facility
+ * the new record goes to (the one picked in the header), so every column of the
+ * module shows in the form even when it cannot be changed.
+ */
+export function FormFacility({
+  id,
+  facilities,
+  state,
+  hadFacility,
+  value,
+  onChange,
+}: {
+  id: string
+  facilities: FacilityOption[]
+  state: ReturnType<typeof facilityFieldState>
+  hadFacility: boolean
+  value: string
+  onChange: (facilityId: string) => void
+}) {
+  const { activeFacility } = useActiveFacility()
+  if (state.shown)
+    return (
+      <FacilityField
+        id={id}
+        facilities={facilities}
+        state={state}
+        hadFacility={hadFacility}
+        value={value}
+        onChange={onChange}
+      />
+    )
+  const name =
+    facilities.find((f) => f.id === value)?.name ??
+    activeFacility?.name ??
+    'La sede elegida en el encabezado'
+  return (
+    <FormField id={id} label="Sede">
+      <Input id={id} value={name} disabled readOnly />
     </FormField>
   )
 }

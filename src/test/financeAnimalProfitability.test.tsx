@@ -100,17 +100,21 @@ describe('Rentabilidad por animal', () => {
 
   function serve(results: unknown[]) {
     vi.mocked(fetchWithAuth).mockImplementation(
-      async () =>
+      async (url) =>
         ({
           ok: true,
           status: 200,
           headers: new Headers(),
-          json: async () => ({
-            facility: null,
-            count: results.length,
-            results,
-            calculo: 'Texto del servidor.',
-          }),
+          // The batch costs (every plan now) answer their own list.
+          json: async () =>
+            String(url).includes('/finance/batch-costs/')
+              ? []
+              : {
+                  facility: null,
+                  count: results.length,
+                  results,
+                  calculo: 'Texto del servidor.',
+                },
         }) as unknown as Response,
     )
   }
@@ -134,7 +138,7 @@ describe('Rentabilidad por animal', () => {
         margen_pct: 37.14,
       },
     ])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
 
     const row = (await screen.findByText('BOV-001')).closest('tr') as HTMLElement
     expect(screen.getByText('Rentabilidad por animal')).toBeInTheDocument()
@@ -149,7 +153,7 @@ describe('Rentabilidad por animal', () => {
 
   it('explains the empty state when nothing was sold', async () => {
     serve([])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
     expect(await screen.findByText(/Todavía no has vendido animales/)).toBeInTheDocument()
   })
 
@@ -157,7 +161,7 @@ describe('Rentabilidad por animal', () => {
     access.animals = false
     access.crops = true
     serve([])
-    render(<ProfitabilityTab planLevel="semilla" />)
+    render(<ProfitabilityTab />)
     expect(await screen.findByText('Rentabilidad por cultivo')).toBeInTheDocument()
     expect(screen.queryByText('Rentabilidad por animal')).toBeNull()
   })

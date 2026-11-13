@@ -3,6 +3,7 @@ import { CancelButton } from '@/components/ui/action-buttons'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { UserPhoto } from '@/components/ui/user-photo'
+import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
 import { logoutWarning, useNavSession } from './useNavSession'
@@ -27,6 +28,7 @@ export function SidebarNav({
   moduleAccess,
 }: SidebarNavProps) {
   const { me, confirmLogout, cancelLogout, requestLogout, signOut } = useNavSession()
+  const myAvatar = useMyAvatar(me ? (me.avatar ?? null) : undefined)
 
   const displayName = me?.full_name || ''
   const displayRole = getRoleLabel(me?.role ?? decodeRole())
@@ -123,7 +125,7 @@ export function SidebarNav({
                 data-tour="perfil"
                 className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer pl-2"
               >
-                <UserPhoto src={me?.avatar} name={displayName || '?'} size={36} tone="brand" />
+                <UserPhoto src={myAvatar} name={displayName || '?'} size={36} tone="brand" />
                 <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                   <p className="text-sm font-semibold text-white leading-tight truncate">
                     {displayName || '-'}
@@ -150,7 +152,7 @@ export function SidebarNav({
                 aria-label="Mi perfil"
                 className="flex w-full justify-center py-1 rounded-lg hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer"
               >
-                <UserPhoto src={me?.avatar} name={displayName || '?'} size={36} tone="brand" />
+                <UserPhoto src={myAvatar} name={displayName || '?'} size={36} tone="brand" />
               </button>
               <LogoutButton onClick={requestLogout} />
             </div>

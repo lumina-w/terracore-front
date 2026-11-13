@@ -1,14 +1,22 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  FilterBackdrop,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
-import { blocks, lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
+import { blocks } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { colMinWidth } from '@/lib/tableWidths'
 import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
@@ -17,6 +25,9 @@ import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { db } from '@/lib/db'
 import { usePurchases, useSuppliers } from '@/hooks/useFinance'
+import { usePayments } from '@/hooks/useMoneyRecords'
+import { outstandingFor } from './moneyService'
+import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
 import { useRole } from '@/hooks/useRole'
 import { FacilityField } from './FacilityField'
 import { purchaseItemsTotal } from './financeService'
@@ -24,7 +35,6 @@ import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import {
-  ConfirmDialog,
   EmptyState,
   Field,
   ModalShell,
@@ -33,7 +43,6 @@ import {
   StateMessage,
   inputCls,
   tdCls,
-  thCls,
 } from './ui'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
 
@@ -225,6 +234,10 @@ function PurchaseForm({
             onChange={(v) => set('status', v as PurchaseStatus)}
             options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
           />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Recibida o pagada, cada línea con insumo entra al inventario a su costo y ya no se puede
+            cambiar. Pagada registra el pago de lo que falte, con fecha de hoy.
+          </p>
         </Field>
         <FacilityField
           id="purchase-facility"
@@ -332,7 +345,10 @@ function PurchaseForm({
   )
 }
 
-export function PurchasesTab() {
+export function PurchasesTab({
+  focusId,
+  onFocused,
+}: { focusId?: string | null; onFocused?: () => void } = {}) {
   const { purchases, loading, error, create, update, remove } = usePurchases()
   const { suppliers, loading: suppliersLoading } = useSuppliers()
   const { canWrite, canDelete } = useRole()
@@ -340,9 +356,73 @@ export function PurchasesTab() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
+  const [paying, setPaying] = useState<Purchase | null>(null)
+
+  // Opened from a figure of the summary: show that record's balance and payments.
+  useEffect(() => {
+    if (!focusId) return
+    const row = purchases.find((r) => r.id === focusId)
+    if (row) {
+      setPaying(row)
+      onFocused?.()
+    }
+  }, [focusId, purchases, onFocused])
+  const { payments } = usePayments()
+  // A cancelled purchase owes nothing.
+  const owedOf = (p: Purchase) =>
+    p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id)
   const lockOf = useFacilityLock()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const columns = useMemo(
+    () => [
+      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (p) => p.date }),
+      col<Purchase>({
+        key: 'supplier',
+        label: 'Proveedor',
+        filter: 'multi',
+        value: (p) => p.supplierName,
+      }),
+      col<Purchase>({
+        key: 'invoice',
+        label: 'Factura',
+        filter: 'text',
+        value: (p) => p.invoiceNumber,
+      }),
+      col<Purchase>({
+        key: 'items',
+        label: 'Ítems',
+        filter: 'range',
+        value: (p) => p.items.length,
+      }),
+      col<Purchase>({
+        key: 'total',
+        label: 'Total',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (p) => p.totalAmount,
+      }),
+      col<Purchase>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'multi',
+        options: Object.keys(STATUS_LABELS),
+        optionLabels: STATUS_LABELS,
+        value: (p) => p.status,
+      }),
+      col<Purchase>({
+        key: 'owed',
+        label: 'Por pagar',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (p) =>
+          p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id),
+      }),
+      plainCol<Purchase>('acciones', 'Acciones', 'right'),
+    ],
+    [payments],
+  )
+  const table = useTableControls(purchases, columns, {}, { key: 'date', dir: 'desc' })
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -397,29 +477,22 @@ export function PurchasesTab() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Fecha'))}>Fecha</th>
-                  <th className={cn(thCls, colMinWidth('Proveedor'))}>Proveedor</th>
-                  <th className={cn(thCls, colMinWidth('Factura'))}>Factura</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Ítems'))}>Ítems</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Total'))}>Total</th>
-                  <th className={cn(thCls, colMinWidth('Estado'))}>Estado</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Acciones'))} />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {purchases.map((p) => (
-                  <tr
-                    key={p.id}
-                    {...lockedRowProps(lockOf(p.facility))}
-                    className={cn(
-                      'hover:bg-background transition-colors duration-[120ms]',
-                      lockOf(p.facility) && LOCKED_ROW_CLASS,
-                    )}
-                  >
+          <>
+            <FilterBackdrop controls={table} />
+            <DataTable>
+              <DataHead>
+                <ColumnHeads columns={columns} controls={table} />
+              </DataHead>
+              <tbody>
+                {table.rows.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-6 text-center text-sm text-muted-foreground">
+                      Sin resultados con estos filtros.
+                    </td>
+                  </tr>
+                )}
+                {table.rows.map((p) => (
+                  <DataRow key={p.id} lock={lockOf(p.facility)}>
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
                       {p.supplierName || '-'}
@@ -435,6 +508,17 @@ export function PurchasesTab() {
                     <td className={tdCls}>
                       <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
                     </td>
+                    <td className={cn(tdCls, 'text-right')}>
+                      {p.status === 'cancelada' ? (
+                        '-'
+                      ) : (
+                        <BalanceCell
+                          owed={owedOf(p)}
+                          settled="Pagada"
+                          onOpen={() => setPaying(p)}
+                        />
+                      )}
+                    </td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={
@@ -449,11 +533,11 @@ export function PurchasesTab() {
                         }
                       />
                     </td>
-                  </tr>
+                  </DataRow>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </DataTable>
+          </>
         )}
       </SectionCard>
 
@@ -468,6 +552,17 @@ export function PurchasesTab() {
         />
       )}
 
+      {paying && (
+        <PaymentsPanel
+          target="purchase"
+          targetId={paying.id}
+          label={`Compra ${paying.invoiceNumber || paying.supplierName}`}
+          amount={paying.totalAmount}
+          facility={paying.facility}
+          onClose={() => setPaying(null)}
+        />
+      )}
+
       {editing && (
         <PurchaseForm
           initial={toDraft(editing)}
@@ -479,14 +574,17 @@ export function PurchasesTab() {
       )}
 
       {deleting && (
-        <ConfirmDialog
+        <DeleteConfirmModal
           title="Eliminar compra"
-          description={
-            deleteError
-              ? `No se pudo eliminar: ${deleteError}`
-              : `Se eliminará la compra de ${deleting.supplierName || 'este proveedor'} por ${fmtMoney(deleting.totalAmount)}.`
+          question={
+            <>
+              ¿Seguro que quieres eliminar la compra de{' '}
+              <strong>{deleting.supplierName || 'este proveedor'}</strong> por{' '}
+              <strong>{fmtMoney(deleting.totalAmount)}</strong>?
+            </>
           }
-          confirmLabel="Eliminar"
+          guidance="Úsalo solo si la registraste por error: también quita su gasto del estado de resultados."
+          error={deleteError}
           busy={deleteBusy}
           onCancel={() => {
             setDeleting(null)

@@ -2,7 +2,16 @@ import { financeResources } from './resources'
 import type { FinancePlanLevel } from './types'
 
 export type FinanceTabKey =
-  'resumen' | 'historico' | 'rentabilidad' | 'proveedores' | 'compras' | 'perdidas' | 'recursos'
+  | 'resumen'
+  | 'ventas'
+  | 'gastos'
+  | 'compras'
+  | 'proveedores'
+  | 'personal'
+  | 'historico'
+  | 'rentabilidad'
+  | 'perdidas'
+  | 'recursos'
 
 export interface FinanceTab {
   key: FinanceTabKey
@@ -35,6 +44,41 @@ export const FINANCE_TABS: FinanceTab[] = [
     facilityScoped: true,
   },
   {
+    key: 'ventas',
+    label: 'Ventas',
+    icon: 'hand-coins',
+    minLevel: 'semilla',
+    facilityScoped: true,
+  },
+  {
+    key: 'gastos',
+    label: 'Gastos',
+    icon: 'receipt',
+    minLevel: 'semilla',
+    facilityScoped: true,
+  },
+  {
+    key: 'compras',
+    label: 'Compras',
+    icon: 'shopping-cart',
+    minLevel: 'semilla',
+    facilityScoped: true,
+  },
+  {
+    key: 'proveedores',
+    label: 'Proveedores',
+    icon: 'truck',
+    minLevel: 'semilla',
+    facilityScoped: false,
+  },
+  {
+    key: 'personal',
+    label: 'Personal',
+    icon: 'hard-hat',
+    minLevel: 'semilla',
+    facilityScoped: true,
+  },
+  {
     key: 'historico',
     label: 'Histórico',
     icon: 'history',
@@ -47,20 +91,6 @@ export const FINANCE_TABS: FinanceTab[] = [
     icon: 'percent',
     // Per crop from Semilla; per batch (`batch-costs/`) from Profesional.
     minLevel: 'semilla',
-    facilityScoped: true,
-  },
-  {
-    key: 'proveedores',
-    label: 'Proveedores',
-    icon: 'truck',
-    minLevel: 'profesional',
-    facilityScoped: false,
-  },
-  {
-    key: 'compras',
-    label: 'Compras',
-    icon: 'shopping-cart',
-    minLevel: 'profesional',
     facilityScoped: true,
   },
   {

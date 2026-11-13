@@ -91,6 +91,9 @@ export function applyAnimalFilters(
     )
   }
 
+  const sexes = params.getAll('sex')
+  if (sexes.length > 0) filtered = filtered.filter((a) => sexes.includes(String(a.sex ?? '')))
+
   const weightMin = params.get('weight_min')
   if (weightMin) filtered = filtered.filter((a) => Number(a.weight_kg ?? 0) >= Number(weightMin))
   const weightMax = params.get('weight_max')

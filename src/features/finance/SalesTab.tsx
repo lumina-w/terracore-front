@@ -1,0 +1,511 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import {
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  FilterBackdrop,
+} from '@/components/shared/DataTable'
+import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
+import { FormGrid } from '@/components/molecules/form-grid'
+import { SectionCard } from '@/components/molecules/section-card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { NumberValueInput } from '@/components/ui/number-input'
+import { TableSkeleton } from '@/components/ui/skeleton'
+import { useActiveFacility } from '@/context/facility-context'
+import { useFacilityLock } from '@/hooks/useFacilityLock'
+import { usePayments, useSales } from '@/hooks/useMoneyRecords'
+import { useRole } from '@/hooks/useRole'
+import { db } from '@/lib/db'
+import { blocks } from '@/lib/facilityLock'
+import { QTY_DECIMALS } from '@/lib/quantity'
+import { cn } from '@/lib/utils'
+import { FacilityField } from './FacilityField'
+import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
+import { availableToSell, outstandingFor, paidFor, saleTotal } from './moneyService'
+import type { Sale, SaleDraft } from './moneyTypes'
+import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
+import { EmptyState, Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+
+interface BatchOption {
+  id: string
+  code: string
+  product: string
+  unit: string
+  quantity: number
+}
+
+function useBatchOptions(): BatchOption[] {
+  const rows = useLiveQuery(() => db.production_batches.filter((r) => !r.deleted_at).toArray(), [])
+  return useMemo(
+    () =>
+      (rows ?? [])
+        .map((r) => ({
+          id: String(r.id),
+          code: String(r.batch_code ?? r.id),
+          product: String(r.product ?? r.name ?? r.product_type ?? ''),
+          unit: String(r.unit ?? ''),
+          quantity: Number(r.quantity ?? 0),
+        }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    [rows],
+  )
+}
+
+type SaleStatus = 'pagada' | 'parcial' | 'pendiente'
+
+const SALE_STATUS_LABEL: Record<SaleStatus, string> = {
+  pagada: 'Pagada',
+  parcial: 'Parcial',
+  pendiente: 'Pendiente',
+}
+
+const SALE_STATUS_TONE = { pagada: 'success', parcial: 'warning', pendiente: 'neutral' } as const
+
+/** Collected in full, partly or not at all, from its payments. */
+function saleStatus(owed: number, paid: number): SaleStatus {
+  if (owed <= 0) return 'pagada'
+  return paid > 0 ? 'parcial' : 'pendiente'
+}
+
+function emptyDraft(facilityId: string | null): SaleDraft {
+  return {
+    date: todayISO(),
+    customer: '',
+    facility: facilityId,
+    batch: null,
+    product: '',
+    quantity: 0,
+    unit: '',
+    unitPrice: 0,
+    notes: '',
+  }
+}
+
+function toDraft(s: Sale): SaleDraft {
+  const { id: _id, total: _total, pending: _pending, ...draft } = s
+  return draft
+}
+
+export function SaleForm({
+  initial,
+  editingId,
+  title,
+  isNew = false,
+  allSales,
+  batches,
+  onClose,
+  onSave,
+}: {
+  initial: SaleDraft
+  editingId?: string
+  title: string
+  isNew?: boolean
+  allSales: Sale[]
+  batches: BatchOption[]
+  onClose: () => void
+  onSave: (draft: SaleDraft) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const set = <K extends keyof SaleDraft>(key: K, value: SaleDraft[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }))
+
+  const batch = batches.find((b) => b.id === draft.batch) ?? null
+  const available = batch ? availableToSell(batch.quantity, allSales, batch.id, editingId) : null
+
+  const pickBatch = (id: string) => {
+    const picked = batches.find((b) => b.id === id)
+    setDraft((d) => ({
+      ...d,
+      batch: id || null,
+      // A batch brings its product and unit; the user can still change them.
+      product: picked && !d.product ? picked.product : d.product,
+      unit: picked && !d.unit ? picked.unit : d.unit,
+    }))
+  }
+
+  const submit = async () => {
+    if (!draft.date) return setError('La fecha es obligatoria.')
+    if (!draft.product.trim()) return setError('El producto es obligatorio.')
+    if (!(draft.quantity > 0)) return setError('La cantidad debe ser mayor que 0.')
+    if (draft.unitPrice < 0) return setError('El precio no puede ser negativo.')
+    if (available !== null && draft.quantity > available) {
+      return setError(
+        `El lote ${batch?.code} solo tiene ${fmtNumber(available)} disponible para vender.`,
+      )
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave(draft)
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <ModalShell
+      title={title}
+      icon="hand-coins"
+      onClose={onClose}
+      onSubmit={submit}
+      saving={saving}
+      error={error}
+    >
+      <FormGrid>
+        <Field id="sale-date" label="Fecha" required>
+          <input
+            id="sale-date"
+            type="date"
+            className={inputCls}
+            value={draft.date}
+            onChange={(e) => set('date', e.target.value)}
+          />
+        </Field>
+        <Field id="sale-customer" label="Cliente" optional>
+          <input
+            id="sale-customer"
+            className={inputCls}
+            value={draft.customer}
+            onChange={(e) => set('customer', e.target.value)}
+          />
+        </Field>
+        <Field id="sale-batch" label="Lote de producción" optional>
+          <SelectNative
+            id="sale-batch"
+            value={draft.batch ?? ''}
+            onChange={pickBatch}
+            options={[
+              { value: '', label: 'Ninguno' },
+              ...batches.map((b) => ({ value: b.id, label: `${b.code} · ${b.product}` })),
+            ]}
+          />
+        </Field>
+        <Field id="sale-product" label="Producto" required>
+          <input
+            id="sale-product"
+            className={inputCls}
+            value={draft.product}
+            onChange={(e) => set('product', e.target.value)}
+          />
+        </Field>
+        <Field id="sale-quantity" label="Cantidad" required>
+          <NumberValueInput
+            bare
+            id="sale-quantity"
+            className={inputCls}
+            decimals={QTY_DECIMALS}
+            value={draft.quantity || null}
+            onValueChange={(n) => set('quantity', n ?? 0)}
+          />
+          {available !== null && (
+            <p className="mt-1 text-xs text-muted-foreground" data-testid="sale-available">
+              Disponible en el lote: {fmtNumber(available)} {batch?.unit}
+            </p>
+          )}
+        </Field>
+        <Field id="sale-unit" label="Unidad" optional>
+          <input
+            id="sale-unit"
+            className={inputCls}
+            value={draft.unit}
+            onChange={(e) => set('unit', e.target.value)}
+          />
+        </Field>
+        <Field id="sale-price" label="Precio unitario" required>
+          <NumberValueInput
+            bare
+            id="sale-price"
+            className={inputCls}
+            value={draft.unitPrice || null}
+            onValueChange={(n) => set('unitPrice', n ?? 0)}
+          />
+        </Field>
+        <Field id="sale-total" label="Total">
+          <input
+            id="sale-total"
+            disabled
+            className={inputCls}
+            value={fmtMoney(saleTotal(draft.quantity, draft.unitPrice))}
+          />
+        </Field>
+        <FacilityField
+          id="sale-facility"
+          value={draft.facility}
+          initial={initial.facility}
+          isNew={isNew}
+          onChange={(v) => set('facility', v)}
+        />
+      </FormGrid>
+      <Field id="sale-notes" label="Notas" optional>
+        <textarea
+          id="sale-notes"
+          rows={2}
+          className={cn(inputCls, 'h-auto py-2 resize-y')}
+          value={draft.notes}
+          onChange={(e) => set('notes', e.target.value)}
+        />
+      </Field>
+    </ModalShell>
+  )
+}
+
+export function SalesTab({
+  focusId,
+  onFocused,
+}: { focusId?: string | null; onFocused?: () => void } = {}) {
+  const { sales, allSales, loading, create, update, remove } = useSales()
+  const { payments } = usePayments()
+  const batches = useBatchOptions()
+  const { canWrite, canDelete } = useRole()
+  const { facilityId } = useActiveFacility()
+  const lockOf = useFacilityLock()
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Sale | null>(null)
+  const [deleting, setDeleting] = useState<Sale | null>(null)
+  const [paying, setPaying] = useState<Sale | null>(null)
+
+  // Opened from a figure of the summary: show that record's balance and payments.
+  useEffect(() => {
+    if (!focusId) return
+    const row = sales.find((r) => r.id === focusId)
+    if (row) {
+      setPaying(row)
+      onFocused?.()
+    }
+  }, [focusId, sales, onFocused])
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const batchCode = useMemo(() => new Map(batches.map((b) => [b.id, b.code])), [batches])
+  const owedOf = (s: Sale) => outstandingFor(s.total, payments, s.id)
+  const statusOf = (s: Sale) => saleStatus(owedOf(s), paidFor(payments, s.id))
+
+  const columns = useMemo(
+    () => [
+      col<Sale>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (s) => s.date }),
+      col<Sale>({ key: 'product', label: 'Producto', filter: 'text', value: (s) => s.product }),
+      col<Sale>({ key: 'customer', label: 'Cliente', filter: 'text', value: (s) => s.customer }),
+      col<Sale>({
+        key: 'batch',
+        label: 'Lote',
+        filter: 'multi',
+        value: (s) => (s.batch ? (batchCode.get(s.batch) ?? '') : ''),
+      }),
+      col<Sale>({
+        key: 'quantity',
+        label: 'Cantidad',
+        filter: 'range',
+        rangeDecimals: QTY_DECIMALS,
+        value: (s) => s.quantity,
+      }),
+      col<Sale>({
+        key: 'price',
+        label: 'Precio unit.',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (s) => s.unitPrice,
+      }),
+      col<Sale>({
+        key: 'total',
+        label: 'Total',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (s) => s.total,
+      }),
+      col<Sale>({
+        key: 'owed',
+        label: 'Por cobrar',
+        filter: 'range',
+        rangeDecimals: 2,
+        value: (s) => outstandingFor(s.total, payments, s.id),
+      }),
+      col<Sale>({
+        key: 'status',
+        label: 'Estado',
+        filter: 'multi',
+        options: Object.keys(SALE_STATUS_LABEL),
+        optionLabels: SALE_STATUS_LABEL,
+        value: (s) => saleStatus(outstandingFor(s.total, payments, s.id), paidFor(payments, s.id)),
+      }),
+      plainCol<Sale>('notas', 'Notas'),
+      plainCol<Sale>('acciones', 'Acciones', 'right'),
+    ],
+    [batchCode, payments],
+  )
+  const table = useTableControls(sales, columns, {}, { key: 'date', dir: 'desc' })
+
+  const total = sales.reduce((sum, s) => sum + s.total, 0)
+  const owed = sales.reduce((sum, s) => sum + owedOf(s), 0)
+
+  const confirmDelete = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await remove(deleting.id)
+      setDeleting(null)
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  if (loading) return <TableSkeleton rows={5} label="Cargando ventas…" />
+
+  return (
+    <>
+      <SectionCard
+        className="overflow-hidden"
+        title="Ventas"
+        subtitle={
+          sales.length
+            ? `${sales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
+            : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
+        }
+        action={
+          canWrite && (
+            <Button
+              size="sm"
+              iconLeft={<Icon name="hand-coins" size={14} />}
+              onClick={() => setCreating(true)}
+            >
+              Nueva venta
+            </Button>
+          )
+        }
+      >
+        {sales.length === 0 ? (
+          <EmptyState icon="hand-coins" message="Todavía no hay ventas registradas." />
+        ) : (
+          <>
+            <FilterBackdrop controls={table} />
+            <DataTable>
+              <DataHead>
+                <ColumnHeads columns={columns} controls={table} />
+              </DataHead>
+              <tbody>
+                {table.rows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={columns.length}
+                      className="px-4 py-6 text-center text-sm text-muted-foreground"
+                    >
+                      Sin resultados con estos filtros.
+                    </td>
+                  </tr>
+                )}
+                {table.rows.map((s) => (
+                  <DataRow key={s.id} lock={lockOf(s.facility)}>
+                    <td className={tdCls}>{fmtDate(s.date)}</td>
+                    <td className={cn(tdCls, 'font-medium')}>
+                      {s.product}
+                      <DirtyIndicator isDirty={s.pending} />
+                    </td>
+                    <td className={tdCls}>{s.customer || '-'}</td>
+                    <td className={tdCls}>{s.batch ? (batchCode.get(s.batch) ?? '-') : '-'}</td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {fmtNumber(s.quantity)} {s.unit}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {fmtMoney(s.unitPrice)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                      {fmtMoney(s.total)}
+                    </td>
+                    <td className={cn(tdCls, 'text-right')}>
+                      <BalanceCell owed={owedOf(s)} settled="Cobrada" onOpen={() => setPaying(s)} />
+                    </td>
+                    <td className={tdCls}>
+                      <Badge tone={SALE_STATUS_TONE[statusOf(s)]}>
+                        {SALE_STATUS_LABEL[statusOf(s)]}
+                      </Badge>
+                    </td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{s.notes || '-'}</td>
+                    <td className={tdCls}>
+                      <RowActions
+                        onEdit={
+                          canWrite && !blocks(lockOf(s.facility), 'edit')
+                            ? () => setEditing(s)
+                            : undefined
+                        }
+                        onDelete={
+                          canDelete && !blocks(lockOf(s.facility), 'delete')
+                            ? () => setDeleting(s)
+                            : undefined
+                        }
+                      />
+                    </td>
+                  </DataRow>
+                ))}
+              </tbody>
+            </DataTable>
+          </>
+        )}
+      </SectionCard>
+
+      {creating && (
+        <SaleForm
+          initial={emptyDraft(facilityId)}
+          title="Nueva venta"
+          isNew
+          allSales={allSales}
+          batches={batches}
+          onClose={() => setCreating(false)}
+          onSave={create}
+        />
+      )}
+      {editing && (
+        <SaleForm
+          initial={toDraft(editing)}
+          editingId={editing.id}
+          title="Editar venta"
+          allSales={allSales}
+          batches={batches}
+          onClose={() => setEditing(null)}
+          onSave={(d) => update(editing.id, d)}
+        />
+      )}
+      {paying && (
+        <PaymentsPanel
+          target="sale"
+          targetId={paying.id}
+          label={`Venta: ${paying.product}`}
+          amount={paying.total}
+          facility={paying.facility}
+          onClose={() => setPaying(null)}
+        />
+      )}
+      {deleting && (
+        <DeleteConfirmModal
+          title="Eliminar venta"
+          question={
+            <>
+              ¿Seguro que quieres eliminar la venta de <strong>{deleting.product}</strong> por{' '}
+              <strong>{fmtMoney(deleting.total)}</strong>?
+            </>
+          }
+          guidance="Úsalo solo si la registraste por error: también quita sus cobros, su ingreso y lo que descontó del lote."
+          error={deleteError}
+          busy={deleteBusy}
+          onCancel={() => {
+            setDeleting(null)
+            setDeleteError(null)
+          }}
+          onConfirm={confirmDelete}
+        />
+      )}
+    </>
+  )
+}

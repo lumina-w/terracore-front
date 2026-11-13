@@ -4,6 +4,7 @@ export type BackendAnimal = {
   name: string
   type: 'bovino' | 'porcino' | 'ovino' | 'caprino' | 'equino' | 'avicola' | 'otro'
   breed: string
+  sex?: AnimalSexBackend | ''
   birth_date: string | null
   weight_kg: string | null
   health_status: 'sano' | 'enfermo' | 'en_tratamiento' | 'cuarentena' | 'fallecido'
@@ -19,6 +20,11 @@ export type BackendAnimal = {
   created_at?: string
   note?: string | null
 }
+
+export type AnimalSexBackend = 'macho' | 'hembra'
+
+export const ANIMAL_SEXOS = ['Macho', 'Hembra'] as const
+export type AnimalSexo = (typeof ANIMAL_SEXOS)[number]
 
 /** Why an animal left the herd. It is never deleted: the exit keeps its sale in the P&L. */
 export type ExitReason = 'venta' | 'muerte' | 'otro'
@@ -36,6 +42,8 @@ export type Animal = {
   _dirty?: boolean
   tipo: 'Bovino' | 'Porcino' | 'Ovino' | 'Caprino' | 'Equino' | 'Avícola' | 'Otro'
   raza: string
+  /** Empty only on animals saved before the field existed. */
+  sexo?: AnimalSexo | ''
   nacimiento: string
   peso: number
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido'
