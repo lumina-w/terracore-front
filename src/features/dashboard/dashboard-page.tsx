@@ -32,7 +32,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { OnboardingGuide } from '@/components/shared/OnboardingGuide'
 import type { DashboardMetrics } from '@/lib/localMetrics'
 import { scopedToFacility } from '@/features/facilities/facilitiesService'
-import { dashboardMetrics, readSnapshot } from '@/lib/localMetrics'
+import { dashboardMetrics, isHerdAnimal, readSnapshot } from '@/lib/localMetrics'
 import { todayInBogota } from '@/lib/dates'
 import { useDataSynced } from '@/hooks/useDataSynced'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
@@ -530,7 +530,10 @@ export function DashboardPage() {
     alertas: () => navigate('/insumos?filter=critico'),
   }
 
-  const animalesActivos = animals.filter((a) => a.health_status !== 'fallecido').length
+  // The herd: in the farm (not given de baja) and alive. The KPI and the donut
+  // count the same animals, so their totals always match.
+  const herd = animals.filter(isHerdAnimal)
+  const animalesActivos = herd.length
   // Matches the backend's own critical-stock rule (back/dashboard/services.py:
   // `quantity__lt=F("min_quantity")`), strictly less than, not less-or-equal.
   const stockCritico = supplies.filter((s) => Number(s.quantity) < Number(s.min_quantity)).length
@@ -539,7 +542,7 @@ export function DashboardPage() {
     {
       key: 'animales',
       label: 'Animales activos',
-      value: String(animalesActivos || (metrics?.animals_active ?? '-')),
+      value: metrics ? String(animalesActivos) : '-',
       sub:
         metrics?.animals_this_month && metrics.animals_this_month > 0
           ? `+${metrics.animals_this_month} este mes`
@@ -587,7 +590,7 @@ export function DashboardPage() {
     const sumB = lineData.reduce((s, m) => s + ((m[b] as number) ?? 0), 0)
     return sumB - sumA
   })
-  const donutData = buildDonutData(animals)
+  const donutData = buildDonutData(herd)
   const vacunas = vaccines
     .filter((v) => v.is_due_soon)
     .sort((a, b) => String(a.expires_at).localeCompare(String(b.expires_at)))
@@ -887,11 +890,7 @@ export function DashboardPage() {
               </TextAction>
             }
           >
-            <AnimalDonut
-              data={donutData}
-              total={animalesActivos || (metrics?.animals_active ?? 0)}
-              colors={donutColors}
-            />
+            <AnimalDonut data={donutData} total={animalesActivos} colors={donutColors} />
           </SectionCard>
         </div>
 

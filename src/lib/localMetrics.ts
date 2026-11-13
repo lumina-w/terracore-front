@@ -87,7 +87,8 @@ const num = (v: unknown): number => {
 const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
 
 /** An animal that is still in the herd: not given de baja and not fallecido. */
-const isHerdAnimal = (a: Row): boolean =>
+/** The herd: animals still in the farm (not given de baja) and alive. */
+export const isHerdAnimal = (a: { exit_reason?: unknown; health_status?: unknown }): boolean =>
   a.exit_reason == null && String(a.health_status ?? '') !== 'fallecido'
 
 const inFacility = (row: Row, facilityId: string | null): boolean =>
