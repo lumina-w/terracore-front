@@ -532,6 +532,11 @@ export function CsvImportModal<T>({
                                     )}
                                   >
                                     {c || (i === r.cells.length - 1 ? '-' : '')}
+                                    {r.hints?.[i] && (
+                                      <span className="block font-mono text-2xs text-muted-foreground">
+                                        {r.hints[i]}
+                                      </span>
+                                    )}
                                   </td>
                                 ))}
                               </tr>

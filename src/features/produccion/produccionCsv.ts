@@ -13,8 +13,14 @@ import {
 } from './catalog'
 import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
 import { DECIMAL_LIMITS } from './numbers'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import { canonicalHeader, headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
+import {
+  canonicalHeader,
+  checkFacilityCell,
+  checkLocationCell,
+  checkNotesCell,
+  headerIndex,
+  parseMoneyCell,
+} from '@/components/shared/importCommon'
 import { batchBranch, batchProductionCost } from './batchFields'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
 
@@ -51,19 +57,21 @@ export const EXPORT_HEADERS = [
 
 /**
  * Columns of the import, in the order of the table, minus what the server
- * derives (`ID`, `Disponible`, `Estado`, the computed costs). The origin is
- * written by code: `Animales` lists the codes of the animals that produced a
- * livestock batch, `Ciclo` the code of the crop cycle of an agricultural one
- * (which brings its location). A file exported from this page still imports.
+ * derives (`Disponible`, `Estado`, the computed costs). `ID` is assigned by the
+ * system: the column is read past. The origin is written by name, the way every
+ * module links to another: `Animales` lists the names of the animals that produced
+ * a livestock batch, `Cultivo` the name of the crop of an agricultural one (which
+ * brings its location).
  */
 export const IMPORT_HEADERS = [
+  'ID',
   'Nombre',
   'Rama',
   'Tipo',
   'Producto',
   'Fecha prod.',
   'Animales',
-  'Ciclo',
+  'Cultivo',
   'Ubicación',
   'Sede',
   'Cantidad',
@@ -84,6 +92,7 @@ const HEADER_FALLBACKS: Partial<Record<ImportHeader, string[]>> = {
   'Fecha prod.': ['Fecha'],
   'Costo extra': ['Costo prod.', 'Costo'],
   'Área cosechada': ['Área'],
+  Cultivo: ['Ciclo'],
 }
 
 type ExampleRow = Record<ImportHeader, string>
@@ -92,13 +101,14 @@ const toRow = (r: ExampleRow) => IMPORT_HEADERS.map((h) => r[h])
 
 /** Example row of the livestock side (what an animal operation produces). */
 const LIVESTOCK_EXAMPLE: ExampleRow = {
+  ID: '',
   Nombre: 'Ordeño de la mañana',
   Rama: 'Pecuaria',
   Tipo: 'Leche',
   Producto: 'Leche cruda de vaca',
   'Fecha prod.': '2026-05-01',
-  Animales: 'BOV-001, BOV-002, BOV-003',
-  Ciclo: '',
+  Animales: 'Lola, Rosa, Canela',
+  Cultivo: '',
   Ubicación: 'Sala de ordeño',
   Sede: '',
   Cantidad: '85',
@@ -114,13 +124,14 @@ const LIVESTOCK_EXAMPLE: ExampleRow = {
 
 /** Example row of the crop side (what a crop operation produces). */
 const CROP_EXAMPLE: ExampleRow = {
+  ID: '',
   Nombre: 'Cosecha ladera norte',
   Rama: 'Agrícola',
   Tipo: 'Café y cacao',
   Producto: 'Café pergamino seco',
   'Fecha prod.': '2026-05-03',
   Animales: '',
-  Ciclo: 'BEB-001',
+  Cultivo: 'Café ladera norte',
   Ubicación: '',
   Sede: '',
   Cantidad: '240',
@@ -311,13 +322,21 @@ export type ParsedImport = {
 /** A facility as the Sede column reads it; `is_active: false` does not count as "several". */
 export type ImportFacility = { id: string; name: string; is_active?: boolean }
 
-/** What the origin columns resolve against: codes of the herd and of the crop cycles. */
+/** What the origin columns resolve against: the herd and the crops, by name. */
 export type ImportOrigins = {
-  animals: { id: string; code: string }[]
-  crops: { id: string; code: string; location?: string; facility?: string | null }[]
+  animals: { id: string; code: string; name: string }[]
+  crops: {
+    id: string
+    code: string
+    name: string
+    location?: string
+    facility?: string | null
+    closedAt?: string | null
+  }[]
 }
 
-const sameCode = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** A name as the links compare it: no case, accents or extra spaces. */
+const nameKey = (s: string) => normalizeText(s)
 
 function branchFromCell(raw: string): Branch | null {
   const key = canonicalHeader(raw)
@@ -375,7 +394,7 @@ function moneyCell(raw: string, label: 'Costo extra' | 'Precio venta'): number |
  * underscores: `Precio_venta` reads as `PrecioVenta`); extra columns such as
  * the `Lote` of an exported file are read past.
  *
- * Sede follows Animales: the registered name (`resolveFacilityIdCSV`), empty
+ * Sede follows Animales (`checkFacilityCell`): the registered name, empty
  * for the active facility, and required once there is more than one active
  * facility. `row.facility` stays `undefined` when the cell is blank or the
  * column is absent, so the caller (the page) stamps the active facility.
@@ -393,11 +412,11 @@ export function parseProduccionRows(
     IMPORT_HEADERS.map((h) => [h, headerIndex(header, h, ...(HEADER_FALLBACKS[h] ?? []))]),
   ) as Record<ImportHeader, number>
   const errors = REQUIRED_COLUMNS.filter((h) => idx[h] < 0).map((h) => `Falta la columna '${h}'.`)
-  const registeredSedes =
-    facilities.length > 0
-      ? `Sedes registradas: ${facilities.map((f) => f.name).join(', ')}`
-      : 'No hay sedes registradas.'
-  const hasSeveralSedes = facilities.filter((f) => f.is_active !== false).length > 1
+  const animalsByName = new Map<string, ImportOrigins['animals']>()
+  for (const a of origins.animals) {
+    const k = nameKey(a.name)
+    if (k) animalsByName.set(k, [...(animalsByName.get(k) ?? []), a])
+  }
 
   const out: CsvPreviewRow<LoteProd>[] = rows.slice(1).map((r, i) => {
     const col = (h: ImportHeader) => (idx[h] >= 0 ? String(r[idx[h]] ?? '').trim() : '')
@@ -409,7 +428,7 @@ export function parseProduccionRows(
     let ubicacion = col('Ubicación')
     const rawRama = col('Rama')
     const rawAnimales = col('Animales')
-    const rawCiclo = col('Ciclo')
+    const rawCultivo = col('Cultivo')
     const rawArea = col('Área cosechada')
     const rawCant = col('Cantidad')
     const unidad = col('Unidad')
@@ -435,34 +454,77 @@ export function parseProduccionRows(
       rowErrors.push(`Rama "${rawRama}" no reconocida. Usa Pecuaria o Agrícola`)
     if (fixedBranch && cellBranch && cellBranch !== fixedBranch)
       rowErrors.push(`Rama "${rawRama}" no corresponde al tipo ${rawTipo}`)
-    const rama: Branch = fixedBranch ?? cellBranch ?? (rawCiclo ? 'agricola' : 'pecuaria')
+    const rama: Branch = fixedBranch ?? cellBranch ?? (rawCultivo ? 'agricola' : 'pecuaria')
+
+    // The Sede first: it narrows which crop a repeated name means.
+    const sede = checkFacilityCell(col('Sede'), facilities, 'la del lote')
+    if (sede.error) rowErrors.push(sede.error)
 
     let animales: string[] = []
     let crop: string | null = null
+    const hints: string[] = IMPORT_HEADERS.map(() => '')
     if (rama === 'pecuaria') {
-      const codes = rawAnimales
+      const names = rawAnimales
         .split(/[,;]/)
         .map((c) => c.trim())
         .filter(Boolean)
-      const unknown = codes.filter((c) => !origins.animals.some((a) => sameCode(a.code, c)))
-      if (unknown.length)
-        rowErrors.push(`Animales: ${unknown.join(', ')} no está registrado en Animales`)
-      animales = codes
-        .map((c) => origins.animals.find((a) => sameCode(a.code, c))?.id)
-        .filter((id): id is string => !!id)
-      if (!codes.length && productType && needsAnimals(productType))
-        rowErrors.push('Animales vacío: escribe los códigos de los animales que aportaron')
-      if (rawCiclo) rowErrors.push('Ciclo: un lote pecuario no se vincula a un ciclo de cultivo')
-      if (!ubicacion) rowErrors.push('Ubicación vacía')
+      const codes: string[] = []
+      for (const name of names) {
+        const matches = animalsByName.get(nameKey(name)) ?? []
+        if (matches.length === 0)
+          rowErrors.push(`Columna Animales: "${name}" no está registrado en Animales`)
+        else if (matches.length > 1)
+          rowErrors.push(
+            `Columna Animales: hay ${matches.length} animales llamados "${name}" (${matches.map((m) => m.code).join(', ')}). Cambia el nombre de uno para poder enlazarlo`,
+          )
+        else {
+          animales.push(matches[0].id)
+          codes.push(matches[0].code)
+        }
+      }
+      animales = [...new Set(animales)]
+      hints[importCol('Animales')] = codes.join(', ')
+      if (!names.length && productType && needsAnimals(productType))
+        rowErrors.push('Columna Animales: vacía. Escribe los nombres de los animales que aportaron')
+      if (rawCultivo) rowErrors.push('Columna Cultivo: un lote pecuario no se vincula a un cultivo')
+      const locationError = checkLocationCell(ubicacion)
+      if (locationError) rowErrors.push(`${locationError}: un lote pecuario la necesita`)
     } else {
-      const cycle = rawCiclo ? origins.crops.find((c) => sameCode(c.code, rawCiclo)) : undefined
-      if (!rawCiclo) rowErrors.push('Ciclo vacío: escribe el código del ciclo de cultivo')
-      else if (!cycle) rowErrors.push(`Ciclo "${rawCiclo}" no está registrado en Cultivos`)
+      let matches = rawCultivo
+        ? origins.crops.filter((c) => nameKey(c.name) === nameKey(rawCultivo))
+        : []
+      // A repeated name: the crop of the row's sede, then the open one.
+      if (matches.length > 1 && sede.id) {
+        const inSede = matches.filter((c) => c.facility === sede.id)
+        if (inSede.length) matches = inSede
+      }
+      if (matches.length > 1) {
+        const open = matches.filter((c) => !c.closedAt)
+        if (open.length) matches = open
+      }
+      if (!rawCultivo)
+        rowErrors.push(
+          'Columna Cultivo: vacía. Escribe el nombre del cultivo del que salió el lote',
+        )
+      else if (matches.length === 0)
+        rowErrors.push(`Columna Cultivo: "${rawCultivo}" no está registrado en Cultivos`)
+      else if (matches.length > 1)
+        rowErrors.push(
+          `Columna Cultivo: hay ${matches.length} cultivos llamados "${rawCultivo}" (${matches.map((c) => c.code).join(', ')}). Cambia el nombre de uno para poder enlazarlo`,
+        )
       if (rawAnimales)
-        rowErrors.push('Animales: un lote agrícola se vincula a un ciclo, no a animales')
+        rowErrors.push('Columna Animales: un lote agrícola se vincula a un cultivo, no a animales')
+      const cycle = matches.length === 1 ? matches[0] : undefined
       crop = cycle?.id ?? null
-      // The cycle brings its location.
-      if (cycle?.location) ubicacion = cycle.location
+      if (cycle) {
+        hints[importCol('Cultivo')] = cycle.code
+        // The crop brings its location.
+        if (cycle.location) ubicacion = cycle.location
+        if (cycle.closedAt && fecha && fecha > cycle.closedAt)
+          rowErrors.push(
+            `Columna Fecha prod.: el cultivo "${rawCultivo}" se cerró el ${cycle.closedAt}, el lote no puede ser posterior`,
+          )
+      }
     }
 
     const cantidad = parseCommaDecimal(rawCant, 3)
@@ -503,24 +565,28 @@ export function parseProduccionRows(
     const supplies = parseSuppliesCell(col('Insumos'))
     if (supplies.error) rowErrors.push(supplies.error)
 
-    const sedeRaw = col('Sede')
-    const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
-    if (!sedeRaw && hasSeveralSedes)
-      rowErrors.push('Columna Sede: vacía. Con más de una sede debes indicar la del lote')
-    if (sedeRaw && facilityId === null)
-      rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
+    const notesError = checkNotesCell(notas, NOTES_MAX)
+    if (notesError) rowErrors.push(notesError)
 
-    if (notas.length > NOTES_MAX)
-      rowErrors.push(`Columna Notas: más de ${NOTES_MAX} caracteres (${notas.length})`)
-
-    const cells = IMPORT_HEADERS.map((h) => col(h))
-    if (rowErrors.length > 0) return { line: i + 2, ok: false, error: rowErrors.join('; '), cells }
+    // The ID is the system's: whatever the file says, the preview shows who assigns it.
+    const cells = IMPORT_HEADERS.map((h) =>
+      h === 'ID'
+        ? 'Lo asigna el sistema'
+        : h === 'Sede'
+          ? sede.label
+          : h === 'Ubicación'
+            ? ubicacion
+            : col(h),
+    )
+    if (rowErrors.length > 0)
+      return { line: i + 2, ok: false, error: rowErrors.join('; '), cells, hints }
 
     return {
       line: i + 2,
       ok: true,
       error: '',
       cells,
+      hints,
       data: {
         _uuid: '',
         id: '',
@@ -544,7 +610,7 @@ export function parseProduccionRows(
         notas,
         // Left undefined when the CSV has no "Sede" column or the cell is
         // blank: the page stamps the active facility, same as Animales.
-        facility: facilityId ?? undefined,
+        facility: sede.id,
       },
     }
   })

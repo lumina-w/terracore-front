@@ -506,6 +506,21 @@ function HistorialTab({
     })
   }, [historial, q, animalMap])
 
+  // The supply the event discounted from Insumos and how much of its stock unit it used.
+  const { insumos } = useInsumos()
+  const supplyName = useMemo(() => new Map(insumos.map((i) => [i._uuid, i.nombre])), [insumos])
+  const suppliedOf = (r: VacunaRecord) => {
+    const id = r.dose_supply ?? r.supply_used
+    if (!id) return ''
+    const qty = r.dose_quantity ?? r.quantity_used
+    const unit = r.dose_supply ? (r.dose_supply_unit ?? '') : ''
+    return [
+      supplyName.get(id) ?? 'Insumo eliminado',
+      qty != null ? `${fmtQty(qty)} ${unit}`.trim() : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const columns = useMemo(
     () => [
       col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
@@ -552,6 +567,12 @@ function HistorialTab({
         rangeDecimals: QTY_DECIMALS,
         value: (r) => (withDose(r) ? r.dosis : null),
       }),
+      col<VacunaRecord>({
+        key: 'insumo',
+        label: 'Insumo descontado',
+        filter: 'text',
+        value: suppliedOf,
+      }),
       col<VacunaRecord>({ key: 'lote', label: 'Lote', filter: 'text', value: (r) => r.lote ?? '' }),
       col<VacunaRecord>({
         key: 'resultado',
@@ -596,7 +617,8 @@ function HistorialTab({
       plainCol<VacunaRecord>('notas', 'Notas'),
       plainCol<VacunaRecord>('acciones', 'Acciones', 'right'),
     ],
-    [animalMap, vetMap, sedeOf],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [animalMap, vetMap, sedeOf, supplyName],
   )
   const table = useTableControls(searched, columns)
   const filtered = table.rows
@@ -888,6 +910,7 @@ function HistorialTab({
                       <td className={cn(TD, 'whitespace-nowrap')}>
                         {dose ? `${fmtQty(r.dosis)} ${r.unidad}` : '-'}
                       </td>
+                      <td className={cn(TD, 'text-muted-foreground')}>{suppliedOf(r) || '-'}</td>
                       <td className={cn(TD, 'font-mono text-xs text-muted-foreground')}>
                         {r.lote || '-'}
                       </td>

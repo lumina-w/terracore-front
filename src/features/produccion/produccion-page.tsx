@@ -426,12 +426,13 @@ function ProduccionContent() {
           movement: m,
         })),
     ].sort((a, b) => b.date.localeCompare(a.date))
-  const herdCodes = useLiveQuery(
+  // Modules link to each other by name: the origin of a batch names its animals.
+  const herdNames = useLiveQuery(
     async () =>
       new Map(
         (await db.animals.toArray()).map((a) => [
           a.id,
-          String((a as { code?: string }).code ?? ''),
+          String((a as { name?: string }).name ?? ''),
         ]),
       ),
     [],
@@ -442,9 +443,9 @@ function ProduccionContent() {
   const originOf = (r: LoteProd): string => {
     if (r.rama === 'agricola') {
       const c = r.crop ? crops.find((x) => x.id === r.crop) : undefined
-      return c ? `${c.code} · ${cropDisplayName(c)}` : r.crop ? 'Ciclo no visible' : ''
+      return c ? cropDisplayName(c) : r.crop ? 'Cultivo no visible' : ''
     }
-    return (r.animales ?? []).map((id) => herdCodes?.get(id) || 'Animal').join(', ')
+    return (r.animales ?? []).map((id) => herdNames?.get(id) || 'Animal').join(', ')
   }
   const stateOf = (r: LoteProd) => batchState(r, availableOf(r))
   // The list shows the batches with stock; the chip turns it to the closed ones.
@@ -468,6 +469,11 @@ function ProduccionContent() {
     run: (rows) => importLotes(stampFacility(rows)),
     close: finishModal,
     refresh: refetch,
+    // A livestock batch names its place; an agricultural one takes its crop's, already there.
+    places: (rows) =>
+      stampFacility(rows)
+        .filter((r) => r.rama !== 'agricola')
+        .map((r) => ({ facility: r.facility, location: r.ubicacion })),
   })
   const [chartMode, setChartMode] = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
@@ -563,7 +569,7 @@ function ProduccionContent() {
 
     return rows
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, query, categoryGroup, teamUsers, stockView, sales, movements, crops, herdCodes])
+  }, [data, query, categoryGroup, teamUsers, stockView, sales, movements, crops, herdNames])
 
   const columns = useMemo(() => {
     const responsableName = (r: LoteProd) =>
@@ -705,7 +711,7 @@ function ProduccionContent() {
       plainCol<LoteProd>('acciones', 'Acciones', 'right'),
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productosDisponibles, teamUsers, facilities, sales, movements, insumos, crops, herdCodes])
+  }, [productosDisponibles, teamUsers, facilities, sales, movements, insumos, crops, herdNames])
   const table = useTableControls(searched, columns)
   const { filters: colFilters, rows: filtered } = table
 

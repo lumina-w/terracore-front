@@ -1,149 +1,223 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
-import { facilitySpec, moneySpec, notesSpec, optionsNote } from '@/components/shared/importCommon'
 import {
-  IMPORT_HEADERS,
-  importCol,
-  isRequiredImportColumn,
-  type ImportHeader,
-} from './produccionCsv'
+  buildImportSpecs,
+  dateRule,
+  decimalRule,
+  moneySpec,
+  optionsRule,
+  textRule,
+  type SharedImportColumns,
+} from '@/components/shared/importCommon'
+import { IMPORT_HEADERS, NOTES_MAX, isRequiredImportColumn } from './produccionCsv'
 
 /** Units the form offers, listed as examples in the spec. */
 export const DEFAULT_UNITS = ['L', 'kg', 'unidades', 'saco', 'caja', 'g', 'ml']
 
+/** The ID, Ubicación, Sede and Notas columns of Producción, described by the shared base. */
+export function prodSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {
+  return {
+    location: {
+      desc: 'Lugar de la sede donde se produjo el lote',
+      ex: 'Sala de ordeño',
+      examples: 'Sala de ordeño, Gallinero 2, Corral, etc.',
+      optional: true,
+      rules: [
+        'Obligatoria en lotes pecuarios',
+        'En los agrícolas se deja vacía: el lote toma la del cultivo',
+      ],
+      context: ['Los animales del lote deben estar en esta ubicación el día de producción'],
+    },
+    facility: {
+      names: facilityNames,
+      desc: 'Sede a la que pertenece el lote',
+      context: ['Los animales del lote deben estar en esta sede el día de producción'],
+    },
+    notes: { desc: 'Observaciones sobre el lote', ex: 'Ordeño matutino', max: NOTES_MAX },
+  }
+}
+
 /**
- * The spec table of the production import, one row per column in `IMPORT_HEADERS`
- * order (the order of the table on screen). Its required columns come from the
- * parser, so the table cannot drift from it.
+ * The columns only Producción has, in `IMPORT_HEADERS` order (the order of the table on
+ * screen); `prodSharedColumns` adds Ubicación, Sede and Notas. Required columns come from
+ * the parser, so the table cannot drift from it.
  */
 export function prodImportSpecs(
   productLabels: string[],
-  exampleRows: string[][],
+  _exampleRows: string[][] = [],
   units: readonly string[] = DEFAULT_UNITS,
-  facilityNames: string[] = [],
+  _facilityNames: string[] = [],
 ): ImportColumnSpec[] {
-  const examples = (h: ImportHeader) =>
-    exampleRows
-      .map((r) => r[importCol(h)] ?? '')
-      .filter(Boolean)
-      .join(' / ')
-
-  const byColumn: Record<ImportHeader, Omit<ImportColumnSpec, 'required'>> = {
-    Nombre: {
+  const specs: Omit<ImportColumnSpec, 'required'>[] = [
+    {
+      col: 'ID',
+      type: 'text',
+      desc: 'Identificador del lote',
+      ex: '',
+      exEmpty: 'Vacía: el sistema asigna el ID',
+      rule: {
+        format: 'PREFIJO-NNN',
+        values: ['Lo asigna el sistema según el Tipo (LEC-001, HUE-001)'],
+        rules: ['Déjala vacía', 'Si el archivo trae un ID, se ignora'],
+      },
+    },
+    {
       col: 'Nombre',
       type: 'text',
       desc: 'Nombre libre del lote',
-      ex: examples('Nombre') || 'Ordeño de la mañana',
-      note: null,
+      ex: 'Ordeño de la mañana',
+      rule: textRule(255),
     },
-    Rama: {
+    {
       col: 'Rama',
       type: 'option',
-      desc: 'Pecuaria o Agrícola. Sale del tipo; solo hace falta con el tipo Otro',
-      ex: examples('Rama'),
-      note: optionsNote(['Pecuaria', 'Agrícola']),
-    },
-    Tipo: {
-      col: 'Tipo',
-      type: 'option',
-      desc: 'Tipo de producción. Define el prefijo del ID (LEC-001, HUE-001)',
-      ex: examples('Tipo'),
-      note: optionsNote(
-        productLabels,
-        'Exactamente uno de (sin importar mayúsculas, tildes ni plural):',
+      desc: 'Rama de la producción',
+      ex: 'Pecuaria',
+      rule: optionsRule(
+        ['Pecuaria', 'Agrícola'],
+        ['Sale del Tipo: solo hace falta con el tipo Otro', 'Puede ir vacía'],
       ),
     },
-    Producto: {
+    {
+      col: 'Tipo',
+      type: 'option',
+      desc: 'Tipo de producción',
+      ex: productLabels[0] ?? 'Leche',
+      rule: optionsRule(productLabels, ['Sin importar mayúsculas, tildes ni plural']),
+      context: ['Decide el prefijo del ID y qué animales o cultivos pueden producirlo'],
+    },
+    {
       col: 'Producto',
       type: 'text',
       desc: 'Lo que se obtuvo dentro del tipo',
-      ex: examples('Producto'),
-      note: 'Texto libre, por ejemplo Huevo de gallina o Café pergamino seco',
+      ex: 'Leche cruda de vaca',
+      rule: textRule(255),
     },
-    'Fecha prod.': {
+    {
       col: 'Fecha prod.',
       type: 'date',
       desc: 'Fecha de producción',
       ex: '2026-05-01',
-      note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
+      rule: dateRule(['No puede ser posterior al cierre de su cultivo']),
     },
-    Animales: {
+    {
       col: 'Animales',
-      type: 'text',
-      desc: 'Códigos de los animales que aportaron (lotes pecuarios), separados por coma',
-      ex: examples('Animales'),
-      note: 'Deben existir en Animales, ser compatibles con el producto y estar en la sede y la ubicación del lote ese día. Vacío en lotes agrícolas y apícolas',
+      type: 'option',
+      desc: 'Animales que aportaron (lotes pecuarios)',
+      ex: 'Lola, Rosa',
+      rule: {
+        format: 'nombre_animal, nombre_animal',
+        values: ['Los nombres de animales registrados en Animales, separados por coma'],
+        rules: [
+          'Conexión interna: el sistema valida cada nombre y lo enlaza con el animal registrado',
+          'Cada nombre debe ser único: si dos animales se llaman igual, cambia el nombre de uno',
+          'Compatibles con el producto y en la sede y la ubicación del lote ese día',
+          'En el formulario se eligen de la lista',
+          'Vacía en lotes agrícolas y apícolas',
+        ],
+      },
+      context: ['En la vista previa, debajo de cada nombre se ve el ID del animal enlazado'],
     },
-    Ciclo: {
-      col: 'Ciclo',
-      type: 'text',
-      desc: 'Código del ciclo de cultivo del que salió el lote (lotes agrícolas)',
-      ex: examples('Ciclo'),
-      note: 'Debe existir en Cultivos. El lote toma la sede y la ubicación del ciclo. Vacío en lotes pecuarios',
+    {
+      col: 'Cultivo',
+      type: 'option',
+      desc: 'Cultivo del que salió el lote (lotes agrícolas)',
+      ex: 'Café ladera norte',
+      rule: {
+        format: 'nombre_cultivo',
+        values: ['El nombre de un cultivo registrado en Cultivos'],
+        rules: [
+          'Conexión interna: el sistema valida el nombre y lo enlaza con el cultivo registrado',
+          'Si dos cultivos se llaman igual, se usa el de la sede de la fila y luego el que sigue en curso',
+          'En el formulario se elige de la lista',
+          'Vacía en lotes pecuarios',
+        ],
+      },
+      context: [
+        'El lote toma la sede y la ubicación del cultivo',
+        'En la vista previa, debajo del nombre se ve el ID del cultivo enlazado',
+      ],
     },
-    Ubicación: {
-      col: 'Ubicación',
-      type: 'text',
-      desc: 'Lugar de la sede donde se produjo el lote (Gallinero 2, Sala de ordeño)',
-      ex: examples('Ubicación'),
-      note: 'Obligatoria en lotes pecuarios; en los agrícolas sale del ciclo',
-    },
-    Sede: facilitySpec(facilityNames, 'Sede a la que pertenece el lote'),
-    Cantidad: {
+    {
       col: 'Cantidad',
       type: 'number',
-      desc: 'Cantidad producida',
-      ex: '120',
-      note: 'Solo números, máximo 3 decimales con coma, como 12,5, sin unidades',
+      desc: 'Cantidad producida, en la Unidad de la fila',
+      ex: '85',
+      rule: decimalRule(3, ['Mayor que 0']),
     },
-    Unidad: {
+    {
       col: 'Unidad',
       type: 'option',
       desc: 'Unidad de medida del producto',
-      ex: examples('Unidad'),
-      note: optionsNote([...units], 'Por ejemplo:'),
+      ex: 'L',
+      rule: {
+        format: 'Texto',
+        values: [...units],
+        rules: ['Una de las de la lista u otra unidad que uses'],
+      },
     },
-    'Área cosechada': {
+    {
       col: 'Área cosechada',
       type: 'number',
       desc: 'Hectáreas recolectadas en este lote (lotes agrícolas)',
       ex: '1,5',
-      note: 'Solo números, máximo 2 decimales, no más que el área sembrada del ciclo. Vacía si se cosechó todo o el lote es pecuario',
+      rule: decimalRule(
+        2,
+        ['Desde 0, sin pasar del área sembrada del cultivo'],
+        ['Vacía si se cosechó todo o el lote es pecuario'],
+      ),
     },
-    Insumos: {
+    {
       col: 'Insumos',
       type: 'text',
       desc: 'Insumos usados, separados por punto y coma',
-      ex: examples('Insumos'),
-      note: 'Cada uno como Nombre cantidad unidad. Queda como registro: importar no descuenta stock',
+      ex: 'Concentrado 12 kg; Sal mineralizada 1,5 kg',
+      rule: {
+        format: 'Nombre cantidad unidad; Nombre cantidad unidad',
+        values: ['Cada insumo con su cantidad y unidad'],
+        rules: ['Queda como registro: importar no descuenta stock de Insumos', 'Puede ir vacía'],
+      },
     },
-    'Costo extra': moneySpec(
-      'Costo extra',
-      'Costos del lote aparte de los insumos, como mano de obra o transporte (COP)',
-      '0',
-    ),
+    {
+      ...moneySpec(
+        'Costo extra',
+        'Costos del lote aparte de los insumos, como transporte (COP)',
+        '9000',
+      ),
+      context: ['Suma al costo del lote, que Finanzas cuenta como costo de lo vendido'],
+    },
     // Same parsing rule as every money column; here 0 means "not sold".
-    'Precio venta': moneySpec(
+    moneySpec(
       'Precio venta',
-      'Precio de venta por unidad (COP)',
+      'Precio estimado de venta por unidad (COP)',
       '3200',
       'Escribe 0 si no se vende',
     ),
-    Responsable: {
+    {
       col: 'Responsable',
-      type: 'text',
-      desc: 'Nombre o correo de un usuario de tu equipo',
-      ex: 'ana@finca.co',
-      note: 'Debe existir en Usuarios; déjalo vacío si el lote no tiene responsable',
+      type: 'option',
+      desc: 'Usuario de tu equipo a cargo del lote',
+      ex: 'Ana Pérez',
+      rule: {
+        format: 'nombre_usuario',
+        values: ['El nombre o el correo de un usuario registrado en Usuarios'],
+        rules: [
+          'Conexión interna: el sistema valida el nombre y lo enlaza con el usuario',
+          'Si dos usuarios se llaman igual, escribe su correo',
+          'En el formulario se elige de la lista',
+          'Puede ir vacía',
+        ],
+      },
     },
-    Horas: {
+    {
       col: 'Horas',
       type: 'number',
       desc: 'Horas de trabajo invertidas',
       ex: '4,5',
-      note: 'Solo números, máximo 2 decimales',
+      rule: decimalRule(2, ['Desde 0']),
     },
-    Notas: notesSpec('Observaciones sobre el lote', examples('Notas')),
-  }
-
-  return IMPORT_HEADERS.map((h) => ({ ...byColumn[h], required: isRequiredImportColumn(h) }))
+  ]
+  return buildImportSpecs(
+    IMPORT_HEADERS,
+    specs.map((s) => ({ ...s, required: isRequiredImportColumn(s.col) })),
+  )
 }
