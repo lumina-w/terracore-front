@@ -26,11 +26,14 @@ function renderWith(error: Error) {
 }
 
 describe('ErrorBoundary', () => {
-  it('says which error happened', () => {
+  it('hides the technical error and links to support', () => {
     renderWith(new TypeError("Cannot read properties of undefined (reading 'name')"))
     expect(screen.getByText('Esta pantalla tuvo un error inesperado')).toBeInTheDocument()
-    expect(screen.getByTestId('error-detail')).toHaveTextContent(
-      "TypeError: Cannot read properties of undefined (reading 'name')",
+    expect(screen.queryByText(/Cannot read properties/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Detalle del error')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Contacta a soporte de TerraCore' })).toHaveAttribute(
+      'href',
+      'https://www.terracoreapp.co/soporte/',
     )
   })
 
@@ -41,7 +44,7 @@ describe('ErrorBoundary', () => {
 
   it('uses the outline, primary and tertiary buttons', () => {
     renderWith(new Error('x'))
-    expect(screen.getByRole('button', { name: 'Recargar' }).className).toContain('text-primary')
+    expect(screen.getByRole('button', { name: 'Recargar' }).className).toContain('border-border')
     expect(screen.getByRole('button', { name: 'Ir al panel' }).className).toContain('bg-primary')
     expect(screen.getByRole('button', { name: 'Cerrar sesión' }).className).toContain('text-accent')
   })

@@ -27,7 +27,7 @@ describe('SummaryTab plan gating', () => {
     render(<SummaryTab summary={base} />)
     expect(screen.queryByText('Valor herramientas')).toBeNull()
     // The backend already leaves tools out of the equity: 500 + 200 = 700.
-    expect(screen.getByText(/700/)).toBeInTheDocument()
+    expect(screen.getAllByText(/700/)).toHaveLength(2)
   })
 
   it('shows the tools value on Profesional', () => {
@@ -90,8 +90,8 @@ describe('SummaryTab explanations', () => {
   it('puts a dropdown in each card and keeps tools out of Semilla', async () => {
     const user = userEvent.setup()
     render(<SummaryTab summary={base} />)
-    // 3 KPIs + patrimonio rows (inventario, hato, total)
-    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(6)
+    // 3 KPIs + the Patrimonio card + patrimonio rows (inventario, hato, total)
+    expect(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })).toHaveLength(7)
     expect(screen.queryByText(/herramientas/i)).toBeNull()
     await user.click(screen.getAllByRole('button', { name: /¿Cómo se calcula\?/ })[2])
     expect(screen.getByText(/ingresos del período - total gastos del período/)).toBeInTheDocument()

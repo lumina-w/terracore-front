@@ -22,7 +22,8 @@ import type {
 const keys = (level: FinancePlanLevel) => visibleFinanceTabs(level).map((t) => t.key)
 
 describe('finance tabs by plan level', () => {
-  const SEMILLA = [
+  const SEMILLA = ['resumen', 'ventas', 'gastos', 'personal', 'historico', 'rentabilidad']
+  const PROFESIONAL = [
     'resumen',
     'ventas',
     'gastos',
@@ -37,18 +38,19 @@ describe('finance tabs by plan level', () => {
     expect(keys('semilla')).toEqual([...SEMILLA, 'recursos'])
   })
 
-  it('profesional has the same tabs (lote profitability is in Semilla now)', () => {
-    expect(keys('profesional')).toEqual(SEMILLA)
+  it('profesional adds purchases and suppliers', () => {
+    expect(keys('profesional')).toEqual(PROFESIONAL)
   })
 
   it('enterprise adds losses', () => {
-    expect(keys('enterprise')).toEqual([...SEMILLA, 'perdidas'])
+    expect(keys('enterprise')).toEqual([...PROFESIONAL, 'perdidas'])
   })
 
   it('falls back to the summary when the requested tab is above the plan', () => {
     expect(resolveActiveTab('semilla', 'perdidas')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'perdidas')).toBe('resumen')
-    expect(resolveActiveTab('semilla', 'compras')).toBe('compras')
+    expect(resolveActiveTab('semilla', 'compras')).toBe('resumen')
+    expect(resolveActiveTab('semilla', 'proveedores')).toBe('resumen')
     expect(resolveActiveTab('profesional', 'compras')).toBe('compras')
     expect(resolveActiveTab('enterprise', 'perdidas')).toBe('perdidas')
   })
@@ -147,7 +149,8 @@ describe('SummaryTab plan gating', () => {
         summary={{ ...BASE_SUMMARY, plan_level: 'profesional', patrimonio_estimado: 123_456 }}
       />,
     )
-    expect(screen.getByText(/123\.456/)).toBeInTheDocument()
+    // The Patrimonio card on top and the total row of its detail card.
+    expect(screen.getAllByText(/123\.456/)).toHaveLength(2)
   })
 
   it('labels income rows with the production product names', () => {

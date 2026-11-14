@@ -1,14 +1,65 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
+import { DeleteButton } from '@/components/ui/action-buttons'
+import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { MoreActionsMenu, type MoreAction } from '@/components/molecules/more-actions-menu'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 import { cn } from '@/lib/utils'
 
 /**
- * The info modal of a record (animal, crop, supply): the type chip, name and a meta line
- * on top, the module's content in the middle, and Cerrar first in the footer followed by
- * the module's actions, each taking an equal share of the row. Backdrop and Escape close it.
+ * The footer of every info modal, always in this order: Cerrar, Editar, Eliminar and the
+ * primary action last. The primary action is Editar when the module has no action of its
+ * own (Cerrar, Eliminar, Editar); its single action when it has one (Editar turns outline
+ * and stays second); and a "Más acciones" menu only with two or more. A destructive action
+ * (Dar de baja) keeps its icon and goes red. Each button takes an equal share of the row.
+ */
+export function DetailFooter({
+  onClose,
+  onEdit,
+  onDelete,
+  moreActions = [],
+}: {
+  onClose: () => void
+  onEdit?: () => void
+  onDelete?: () => void
+  moreActions?: MoreAction[]
+}) {
+  const hasMore = moreActions.length > 0
+  const single = moreActions.length === 1 ? moreActions[0] : null
+  const edit = (variant: 'outline' | 'primary') =>
+    onEdit && (
+      <Button variant={variant} iconLeft={<Icon name="pencil" size={16} />} onClick={onEdit}>
+        Editar
+      </Button>
+    )
+  return (
+    <div className="flex shrink-0 flex-wrap gap-2 border-t border-border px-4 pt-3 pb-7 md:flex-nowrap md:px-5 md:py-4 [&>button]:flex-1">
+      <ModalCloseButton onClick={onClose} />
+      {hasMore && edit('outline')}
+      {onDelete && <DeleteButton onClick={onDelete}>Eliminar</DeleteButton>}
+      {single ? (
+        <Button
+          variant={single.danger ? 'danger-solid' : 'primary'}
+          iconLeft={<Icon name={single.icon} size={16} />}
+          onClick={single.onClick}
+        >
+          {single.label}
+        </Button>
+      ) : hasMore ? (
+        <MoreActionsMenu actions={moreActions} />
+      ) : (
+        edit('primary')
+      )}
+    </div>
+  )
+}
+
+/**
+ * The info modal of a record (animal, crop, supply, batch, facility, location): the type
+ * chip, name and a meta line on top, the module's content in the middle and `DetailFooter`
+ * at the bottom. Backdrop and Escape close it.
  */
 export function DetailModal({
   icon,
@@ -16,7 +67,9 @@ export function DetailModal({
   meta,
   badge,
   onClose,
-  actions,
+  onEdit,
+  onDelete,
+  moreActions,
   children,
 }: {
   /** The type chip, 48px (`AnimalTypeIcon`, `CropTypeIcon`, `SupplyTypeIcon`). */
@@ -27,20 +80,21 @@ export function DetailModal({
   /** Status badge next to the meta line. */
   badge?: React.ReactNode
   onClose: () => void
-  /** Buttons after Cerrar, in the order they appear. */
-  actions?: React.ReactNode
+  /** Shows Editar, which opens the edit form. */
+  onEdit?: () => void
+  /** Shows Eliminar. */
+  onDelete?: () => void
+  /** The module's other actions, under the primary "Más acciones" menu. */
+  moreActions?: MoreAction[]
   children: React.ReactNode
 }) {
   useEscapeToClose(onClose)
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
-      onClick={onClose}
-    >
+  return (
+    <ModalLayer portal className="z-50 p-4 md:p-6 bg-primary-900/40" onBackdropClick={onClose}>
       <aside
         role="dialog"
         aria-modal="true"
-        className="flex max-h-[calc(100dvh-32px)] w-full animate-tc-fade-up flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
+        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-3.5 px-4 pt-3.5 md:items-start md:px-5 md:pt-5">
@@ -64,13 +118,14 @@ export function DetailModal({
           {children}
         </div>
 
-        <div className="flex shrink-0 flex-wrap gap-2 border-t border-border px-4 pt-3 pb-7 md:flex-nowrap md:px-5 md:py-4 [&>button]:flex-1">
-          <ModalCloseButton onClick={onClose} />
-          {actions}
-        </div>
+        <DetailFooter
+          onClose={onClose}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          moreActions={moreActions}
+        />
       </aside>
-    </div>,
-    document.body,
+    </ModalLayer>
   )
 }
 

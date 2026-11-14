@@ -37,7 +37,7 @@ describe('NotificacionesCampana', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Notificaciones' }))
     await userEvent.click(screen.getByText(/Urea/))
     await userEvent.click(screen.getByRole('button', { name: /Ir a Insumos|Ver en módulo/ }))
-    expect(navigate).toHaveBeenCalledWith('/insumos')
+    expect(navigate).toHaveBeenCalledWith('/insumos?q=Urea')
     expect(screen.queryByText('Ver todas las notificaciones')).toBeNull()
   })
 })

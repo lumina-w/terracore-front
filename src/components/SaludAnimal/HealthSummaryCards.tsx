@@ -1,5 +1,12 @@
-import { SummaryCard } from '@/components/molecules/summary-card'
-import { SummaryCards, SummaryDetail } from '@/components/molecules/summary-cards'
+import {
+  KpiCard,
+  KpiDistribution,
+  KpiEmpty,
+  KpiRowList,
+  type KpiDistributionItem,
+  type KpiRow,
+} from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Icon } from '@/components/ui/icon'
 import {
   isNextDoseDueWithin,
@@ -13,47 +20,38 @@ const fmt = (iso: string) => {
   return y && m && d ? `${d}/${m}` : '-'
 }
 
-function EmptyNote({ children }: { children: string }) {
-  return <p className="m-0 text-xs text-muted-foreground">{children}</p>
-}
-
-/** Up to three rows "animal · vacuna · fecha", then "y N más". */
-function DoseList({ rows, animals }: { rows: VacunaRecord[]; animals: AnimalSimple[] }) {
-  if (rows.length === 0) return <EmptyNote>Ninguna</EmptyNote>
+/** Up to three rows "animal · vacuna · fecha", soonest first, then "y N más". */
+function doseRows(rows: VacunaRecord[], animals: AnimalSimple[]): KpiRow[] {
   const name = (id: string) => animals.find((a) => a._uuid === id)?.nombre ?? 'Animal'
-  const sorted = [...rows].sort((a, b) => (a.proxima < b.proxima ? -1 : 1))
-  return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs">
-      {sorted.slice(0, 3).map((r) => (
-        <li key={r._uuid} className="flex justify-between gap-2">
-          <span className="truncate text-foreground">
-            {name(r.animalId)} <span className="text-muted-foreground">· {r.vacuna}</span>
-          </span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">{fmt(r.proxima)}</span>
-        </li>
-      ))}
-      {sorted.length > 3 && <li className="text-muted-foreground">y {sorted.length - 3} más</li>}
-    </ul>
-  )
+  return [...rows]
+    .sort((a, b) => (a.proxima < b.proxima ? -1 : 1))
+    .map((r) => ({
+      key: r._uuid,
+      label: (
+        <>
+          {name(r.animalId)} <span className="text-muted-foreground">· {r.vacuna}</span>
+        </>
+      ),
+      detail: fmt(r.proxima),
+    }))
 }
 
-/** Counts per vaccine name, as pills. */
-function ByVaccine({ rows }: { rows: VacunaRecord[] }) {
-  if (rows.length === 0) return <EmptyNote>Ninguna</EmptyNote>
+/** Counts per vaccine name, as chips, most frequent first. */
+function byVaccine(rows: VacunaRecord[]): KpiDistributionItem[] {
   const counts = new Map<string, number>()
   for (const r of rows) counts.set(r.vacuna, (counts.get(r.vacuna) ?? 0) + 1)
-  return (
-    <div className="flex flex-wrap gap-1.5 text-xs">
-      {[...counts.entries()]
-        .sort((a, b) => b[1] - a[1])
-        .map(([v, n]) => (
-          <span key={v} className="rounded-pill bg-muted px-[9px] py-[3px] text-foreground">
-            {v} <strong className="font-semibold">{n}</strong>
-          </span>
-        ))}
-    </div>
-  )
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([v, n]) => ({
+      key: v,
+      label: v,
+      count: n,
+      icon: <Icon name="syringe" size={15} />,
+      chipClass: 'bg-supply-vacuna text-supply-vacuna-foreground',
+    }))
 }
+
+const none = <KpiEmpty>Ninguna</KpiEmpty>
 
 /**
  * The four KPI cards of Salud animal. Due states come from the next-dose date and its
@@ -77,43 +75,62 @@ export function HealthSummaryCards({
     <SummaryCards>
       {(open) => (
         <>
-          <SummaryCard
+          <KpiCard
             label="Vacunas vencidas"
-            icon={<Icon name="circle-alert" size={18} />}
+            icon={<Icon name="circle-alert" size={20} />}
             value={expired.length}
-            tone={expired.length > 0 ? 'accent' : 'default'}
+            status={{ kind: 'alert', count: expired.length }}
           >
-            <SummaryDetail open={open}>
-              <DoseList rows={expired} animals={animals} />
-            </SummaryDetail>
-          </SummaryCard>
-          <SummaryCard
+            <KpiRowList
+              open={open}
+              rows={doseRows(expired, animals)}
+              empty={none}
+              note="Próximas dosis sin aplicar cuya fecha ya pasó, de animales en el hato."
+            />
+          </KpiCard>
+          <KpiCard
             label="Vencen en 5 días"
-            icon={<Icon name="clock" size={18} />}
+            icon={<Icon name="clock" size={20} />}
             value={inFive.length}
+            status={{ kind: 'warn', count: inFive.length }}
           >
-            <SummaryDetail open={open}>
-              <DoseList rows={inFive} animals={animals} />
-            </SummaryDetail>
-          </SummaryCard>
-          <SummaryCard
+            <KpiRowList
+              open={open}
+              rows={doseRows(inFive, animals)}
+              empty={none}
+              note="Próximas dosis sin aplicar de hoy a 5 días."
+            />
+          </KpiCard>
+          <KpiCard
             label="Próximos 30 días"
-            icon={<Icon name="calendar-days" size={18} />}
+            icon={<Icon name="calendar-days" size={20} />}
             value={inThirty.length}
+            status={{ kind: 'info' }}
           >
-            <SummaryDetail open={open}>
-              <ByVaccine rows={inThirty} />
-            </SummaryDetail>
-          </SummaryCard>
-          <SummaryCard
+            <KpiDistribution
+              bar={false}
+              label="Próximas dosis por vacuna"
+              open={open}
+              items={byVaccine(inThirty)}
+              empty={none}
+              note="Próximas dosis sin aplicar de hoy a 30 días, por vacuna."
+            />
+          </KpiCard>
+          <KpiCard
             label="Aplicadas este mes"
-            icon={<Icon name="circle-check" size={18} />}
+            icon={<Icon name="circle-check" size={20} />}
             value={appliedThisMonth.length}
+            status={{ kind: 'info' }}
           >
-            <SummaryDetail open={open}>
-              <ByVaccine rows={appliedThisMonth} />
-            </SummaryDetail>
-          </SummaryCard>
+            <KpiDistribution
+              bar={false}
+              label="Aplicadas este mes por vacuna"
+              open={open}
+              items={byVaccine(appliedThisMonth)}
+              empty={none}
+              note="Dosis aplicadas en el mes en curso, por vacuna."
+            />
+          </KpiCard>
         </>
       )}
     </SummaryCards>

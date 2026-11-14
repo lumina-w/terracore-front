@@ -27,26 +27,22 @@ const ctx = {
 }
 
 const HEADER = VAC_COLUMNS.join(',')
-// Animal, Tipo, Vacuna, Aplicada, Sede, Ubicación, Próxima dosis, Dosis, Unidad, Lote,
-// Resultado, Costo, Próxima dosis aplicada, Hallazgos, Estado nuevo, Notas
-const GOOD = [
-  'BOV-001',
-  'Vacunación',
-  'Aftosa',
-  '2026-03-14',
-  '',
-  '',
-  '2027-03-14',
-  '2',
-  'ml',
-  'L-1',
-  'exitoso',
-  '25000',
-  'No',
-  '',
-  '',
-  '',
-]
+const GOOD = VAC_COLUMNS.map(
+  (c) =>
+    ({
+      Animal: 'BOV-001',
+      'Tipo de evento': 'Vacunación',
+      Vacuna: 'Aftosa',
+      Aplicada: '2026-03-14',
+      'Próxima dosis': '2027-03-14',
+      Dosis: '2',
+      Unidad: 'ml',
+      Resultado: 'exitoso',
+      'Próxima dosis aplicada': 'No',
+      Costo: '25000',
+      Lote: 'L-1',
+    })[c as string] ?? '',
+)
 
 function parseOne(cells: string[], header = HEADER) {
   return parseVacunasCsv(`${header}\n${cells.join(',')}`, ctx).rows[0]
@@ -74,13 +70,14 @@ describe('parseVacunasCsv', () => {
       'Próxima dosis',
       'Dosis',
       'Unidad',
-      'Lote',
       'Resultado',
-      'Costo',
       'Próxima dosis aplicada',
+      'Veterinario',
+      'Costo',
+      'Notas',
+      'Lote',
       'Hallazgos',
       'Estado nuevo',
-      'Notas',
     ])
     expect(vacImportSpecs([]).map((s) => s.col)).toEqual([...VAC_COLUMNS])
     expect(parseOne(GOOD).cells).toEqual(GOOD)
@@ -189,8 +186,9 @@ describe('parseVacunasCsv', () => {
   })
 
   it('keeps the dose rule of up to 3 decimals', () => {
-    expect(parseOne(withCell('Dosis', '0.125')).ok).toBe(true)
-    expect(parseOne(withCell('Dosis', '0.1255')).ok).toBe(false)
+    expect(parseOne(withCell('Dosis', '"0,125"')).ok).toBe(true)
+    expect(parseOne(withCell('Dosis', '"0,1255"')).ok).toBe(false)
+    expect(parseOne(withCell('Dosis', '0.125')).ok).toBe(false)
   })
 
   it('refuses a unit outside ml, cc, ui, g', () => {
@@ -208,6 +206,20 @@ describe('parseVacunasCsv', () => {
     expect(parseOne(withCell('Costo', '0')).ok).toBe(true)
     expect(parseOne(withCell('Costo', '"1.500,00"')).ok).toBe(false)
     expect(parseOne(withCell('Costo', '')).error).toMatch(/Columna Costo: vacío/)
+  })
+
+  it('refuses an event dated after the animal left the herd, not on or before', () => {
+    const exited = {
+      ...ctx,
+      animals: [{ code: 'BOV-001', facility: 'f1', exitedAt: '2026-03-14' }],
+    }
+    const at = (day: string) =>
+      parseVacunasCsv(`${HEADER}\n${withCell('Aplicada', day).join(',')}`, exited).rows[0]
+    expect(at('2026-03-15').error).toMatch(
+      /posterior a la salida del animal del hato \(2026-03-14\)/,
+    )
+    expect(at('2026-03-14').ok).toBe(true)
+    expect(at('2026-03-01').ok).toBe(true)
   })
 
   it('keeps the animal, future date and duplicate checks', () => {
@@ -247,5 +259,17 @@ describe('parseVacunasCsv', () => {
       'Aftosa',
       'Brucelosis',
     ])
+  })
+
+  it('resolves Veterinario by name to the user id, and refuses an unknown one', () => {
+    const vets = [{ id: 'user-1', name: 'Dra. Ana Pérez' }]
+    const parse = (name: string) =>
+      parseVacunasCsv(`${HEADER}\n${withCell('Veterinario', name).join(',')}`, { ...ctx, vets })
+        .rows[0]
+    expect(parse('dra. ana perez').data?.responsible).toBe('user-1')
+    expect(parse('').data).not.toHaveProperty('responsible')
+    const bad = parse('Juan')
+    expect(bad.ok).toBe(false)
+    expect(bad.error).toContain('Columna Veterinario: "Juan" no es un usuario de tu finca')
   })
 })

@@ -1,6 +1,8 @@
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import React, { useEffect, useRef, useState } from 'react'
 import { ImportSpecTable, RequiredLegend } from './ImportSpecTable'
 import type { ImportColumnSpec } from './importSpec'
+import { buildImportSpecs, requiredSummary, type SharedImportColumns } from './importCommon'
 import { ModalShell } from '@/components/molecules/modal-shell'
 import { Notice } from '@/components/molecules/notice'
 import { toneChip } from '@/components/molecules/tones'
@@ -14,6 +16,8 @@ import { withImportProgress } from '@/lib/offlineImport'
 import { cn } from '@/lib/utils'
 import { TextAction } from '@/components/ui/text-action'
 import { ImportAnimation } from './ImportAnimation'
+
+export type { SharedImportColumns } from './importCommon'
 
 /** One row of the "especificaciones de columnas" table. */
 export type CsvSpec = ImportColumnSpec
@@ -31,11 +35,15 @@ export type CsvImportOutcome =
 interface CsvImportModalProps<T> {
   /** "Importar cultivos desde CSV o Excel". */
   title: string
-  /** What the columns are. */
-  subtitle: React.ReactNode
+  /** What the module adds under the shared summary of required columns. */
+  subtitle?: React.ReactNode
   /** Preview columns, in the order of `CsvPreviewRow.cells`. */
   headers: readonly string[]
+  /** The module's own columns; the shared ones come from `shared`. */
   specs: CsvSpec[]
+  shared?: SharedImportColumns
+  /** Order of the spec table; defaults to the template's, then the preview's columns. */
+  columns?: readonly string[]
   /** Base name of the error report ("cultivos-errores" -> cultivos-errores-2026-01-01.csv). */
   errorsFilename: string
   parse: (text: string) => CsvParseResult<T>
@@ -126,7 +134,11 @@ export function CsvImportModal<T>({
   onCancel,
   template,
   onOpen,
+  shared,
+  columns,
 }: CsvImportModalProps<T>) {
+  const order = columns ?? template?.headers ?? headers
+  const allSpecs = buildImportSpecs(order, specs, shared)
   useEffect(() => {
     onOpen?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,7 +275,17 @@ export function CsvImportModal<T>({
       onClose={onCancel}
       subtitle={
         <>
-          {subtitle}
+          <span className="flex flex-col gap-2 pt-1">
+            {/* A module still on its own subtitle says this itself. */}
+            {shared && <span>{requiredSummary(allSpecs)}</span>}
+            {shared?.facility && (
+              <span>
+                Sede: nombre exacto de una sede registrada. Si dejas este campo vacío se usará la
+                sede activa, pero si tienes más de una sede debes llenarlo.
+              </span>
+            )}
+            {subtitle && <span>{subtitle}</span>}
+          </span>
           <RequiredLegend />
           {template && (
             <TextAction
@@ -285,18 +307,16 @@ export function CsvImportModal<T>({
       }
       footer={
         <>
+          <ModalCloseButton onClick={onCancel} />
           {backendErrors && (
             <Button
               variant="outline"
               iconLeft={<Icon name="download" size={16} />}
               onClick={downloadServerErrors}
             >
-              Descargar errores en CSV
+              Descargar errores
             </Button>
           )}
-          <Button variant="outline" iconLeft={<Icon name="x" size={16} />} onClick={onCancel}>
-            {backendErrors ? 'Cerrar' : 'Cancelar'}
-          </Button>
           {stage === 'preview' && parsed && valid.length > 0 && (
             <Button
               variant="primary"
@@ -313,7 +333,7 @@ export function CsvImportModal<T>({
         </>
       }
     >
-      <ImportSpecTable specs={specs} />
+      <ImportSpecTable specs={allSpecs} />
 
       {phase && <ImportProgressBar phase={phase} />}
       {phase?.kind === 'importing' && (

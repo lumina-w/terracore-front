@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
 import { ANIMAL_CSV_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
 import { canonicalHeader } from '@/components/shared/importCommon'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
@@ -42,14 +41,14 @@ describe('Animales import spec', () => {
   })
 
   it('names Otro as the only free-text breed', () => {
-    render(<>{specs.find((s) => s.col === 'Raza')!.note}</>)
-    expect(screen.getByText(/única opción de texto libre/)).toBeInTheDocument()
+    const raza = specs.find((s) => s.col === 'Raza')!.rule!
+    expect(raza.rules).toContain('Otro es el único tipo con raza en texto libre')
   })
 
   it('asks for a registered sede by its exact name and lists them', () => {
-    render(<>{specs.find((s) => s.col === 'Sede')!.note}</>)
-    expect(screen.getByText(/sedes registradas en el sistema/)).toBeInTheDocument()
-    expect(screen.getByText(/Finca El Rancho/)).toBeInTheDocument()
+    const sede = specs.find((s) => s.col === 'Sede')!.rule!
+    expect(sede.values).toEqual(['Finca El Rancho'])
+    expect(sede.rules?.join(' ')).toMatch(/sedes registradas en el sistema/)
   })
 })
 

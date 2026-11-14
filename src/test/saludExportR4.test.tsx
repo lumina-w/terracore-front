@@ -55,7 +55,7 @@ import {
   approveExport,
 } from '@/services/exportRequest'
 import { SaludAnimalPage } from '@/features/salud-animal/salud-animal-page'
-import { vacunasToCSV } from '@/features/salud-animal/saludService'
+import { VAC_EXPORT_HEADERS, vacunasToCSV } from '@/features/salud-animal/saludService'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import type { Usuario } from '@/features/usuarios/types'
 
@@ -193,7 +193,7 @@ describe('Salud Animal export follows the request/check/consume flow (round 4)',
 
     await waitFor(() => expect(checkExportApproval).toHaveBeenCalledWith('salud'))
     await waitFor(() => expect(consumeExportApproval).toHaveBeenCalledWith('exp-1'))
-    await screen.findByText(/Exportadas 1 filas a CSV/)
+    await screen.findByText(/1 registro exportado a CSV/)
     expect(requestExport).not.toHaveBeenCalled()
     expect(approveExport).not.toHaveBeenCalled()
   })
@@ -225,10 +225,10 @@ describe('vacunasToCSV', () => {
   ]
   const vets: Usuario[] = [VET]
 
-  it('has the import template columns, then the two reading-only ones', () => {
+  it('has the import template columns, then the reading-only animal name', () => {
     const csv = vacunasToCSV([], animals, vets)
     expect(csv.split('\n')[0]).toBe(
-      'Animal,Tipo de evento,Vacuna,Aplicada,Sede,Ubicación,Próxima dosis,Dosis,Unidad,Lote,Resultado,Costo,Próxima dosis aplicada,Hallazgos,Estado nuevo,Notas,Nombre animal,Veterinario',
+      'Animal,Tipo de evento,Vacuna,Aplicada,Sede,Ubicación,Próxima dosis,Dosis,Unidad,Resultado,Próxima dosis aplicada,Veterinario,Costo,Notas,Lote,Hallazgos,Estado nuevo,Nombre animal',
     )
   })
 
@@ -237,7 +237,7 @@ describe('vacunasToCSV', () => {
     const row = csv.split('\n')[1]
     expect(row).not.toContain('ani-1')
     expect(row.startsWith('BOV-001,')).toBe(true)
-    expect(row).toContain(',Lucera,')
+    expect(row.endsWith(',Lucera')).toBe(true)
   })
 
   it('resolves the veterinarian UUID to their legible name', () => {
@@ -260,6 +260,12 @@ describe('vacunasToCSV', () => {
     const row = csv.split('\n')[1]
     expect(row.startsWith('ani-1,')).toBe(true)
     expect(row).toContain('vet-1')
+  })
+
+  it('leaves a legacy pendiente result empty, a value the import does not take', () => {
+    const csv = vacunasToCSV([{ ...RECORD, resultado: 'pendiente' }], animals, vets)
+    const cells = csv.split('\n')[1].split(',')
+    expect(cells[VAC_EXPORT_HEADERS.indexOf('Resultado')]).toBe('')
   })
 })
 
@@ -295,10 +301,12 @@ describe('the exported vaccine CSV imports back', () => {
           ultimaCompra: '',
         },
       ],
+      vets: [{ id: VET._uuid, name: VET.nombre }],
       today: '2026-01-25',
     })
     expect(res.errors).toEqual([])
     expect(res.rows.map((r) => r.error)).toEqual([''])
     expect(res.rows[0].ok).toBe(true)
+    expect(res.rows[0].data?.responsible).toBe(VET._uuid)
   })
 })

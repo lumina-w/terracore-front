@@ -5,13 +5,11 @@ import { Icon } from '@/components/ui/icon'
 import { SectionCard } from '@/components/molecules/section-card'
 import { useEffect, useState } from 'react'
 import { useFinanceStatements, useRangeStatement } from '@/hooks/useFinance'
-import { Notice } from '@/components/molecules/notice'
 import { PeriodBar } from '@/components/shared/PeriodBar'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { HISTORY_PERIODS } from '@/components/shared/periods'
 import { todayInBogota } from '@/lib/dates'
 import { addDaysISO, rangeErrorText, resolveHistoryRange, validateRange } from '@/lib/periodRange'
-import { LocalFigureNotice } from './LocalFigureNotice'
 import { CalcExplainer } from './CalcExplainer'
 import { explain } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtPeriod, productLabel } from './format'
@@ -132,7 +130,7 @@ function StatementDetail({
           />
           {statement.supplyExpenses !== null && (
             <AmountRow
-              label={hasLevel(statement.planLevel, 'profesional') ? 'Insumos (compras)' : 'Insumos'}
+              label="Insumos consumidos"
               value={fmtMoney(statement.supplyExpenses)}
               explain={explain('gastos-insumos', plan)}
             />
@@ -282,7 +280,7 @@ function RangeView({
   planLevel?: FinancePlanLevel
   data: ReturnType<typeof useRangeStatement>
 }) {
-  const { statement, loading, error, source, hasPending, fieldErrors } = data
+  const { statement, loading, error, fieldErrors } = data
   if (!range) {
     return <StateMessage>Elige las dos fechas del rango para ver los resultados.</StateMessage>
   }
@@ -293,13 +291,6 @@ function RangeView({
   if (!statement) return null
   return (
     <div className="space-y-6">
-      <LocalFigureNotice source={source} hasPending={hasPending} />
-      {source === 'local' && (
-        <Notice tone="info" icon={<Icon name="info" size={16} className="shrink-0" />}>
-          Sin conexión, el gasto en insumos de Semilla (sale de los movimientos de stock) y el
-          patrimonio son aproximados: el patrimonio es el de hoy.
-        </Notice>
-      )}
       <StatementDetail statement={statement} currentLevel={planLevel} />
     </div>
   )
@@ -316,7 +307,7 @@ function MonthlyHistory({
   planLevel?: FinancePlanLevel
   history: ReturnType<typeof useFinanceStatements>
 }) {
-  const { statements, loading, error, errorStatus, refetch, source, hasPending } = history
+  const { statements, loading, error, errorStatus, refetch } = history
   const [selectedId, setSelectedId] = useState('')
 
   useEffect(() => {
@@ -367,7 +358,6 @@ function MonthlyHistory({
 
   return (
     <div className="space-y-6">
-      <LocalFigureNotice source={source} hasPending={hasPending} />
       <div className="max-w-sm">
         <Field id="finance-period" label="Período">
           {/* The list only holds monthly periods: the month alone names each one. */}

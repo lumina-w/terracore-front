@@ -1,18 +1,37 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
 import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { FormFacility, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
+import {
+  FormFacility,
+  FormField,
+  FormModal,
+  NotesField,
+  TEXTAREA_CLS,
+} from '@/components/molecules/form-modal'
 import { facilityFieldState } from '@/lib/facilityField'
-import { ANIMAL_CSV_COLS } from './importSpecs'
+import { animalesToCsv as toCSV } from './animalesExport'
+import { fmtCOP } from './format'
 import { AnimalesImportModal } from './animalesImport'
 import { isMissing } from '@/lib/requiredFields'
-import { createPortal } from 'react-dom'
 import type { ColFilterVal, RangeFilter } from '@/components/shared/SortableTh'
-import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
+import {
+  ActionsCell,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  IdCell,
+  NameCell,
+  RowAction,
+  SelectAllTh,
+  SelectCell,
+  TD,
+} from '@/components/shared/DataTable'
 import {
   col,
   plainCol,
@@ -29,18 +48,19 @@ import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { Chip } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
+import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
+import { MultiSelect } from '@/components/shared/MultiSelect'
 import { AVIAN_SPECIES, PURPOSES_BY_TYPE, PURPOSE_LABEL } from '@/features/produccion/catalog'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
-import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { ModalShell } from '@/components/molecules/modal-shell'
+import { ModalOverlay, ModalShell } from '@/components/molecules/modal-shell'
 import { HealthBadge } from '@/components/animals/HealthBadge'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
@@ -61,9 +81,8 @@ import {
 import { fetchAllPages } from '@/services/auth'
 import type { BackendAnimal } from '@/features/animales/types'
 import { ANIMAL_SEXOS, animalAge } from '@/features/animales/types'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
-import { syncAfterImport } from '@/lib/afterImport'
 import { useLostInvestment } from '@/lib/animalLoss'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useAnimales } from '@/hooks/useAnimales'
@@ -77,11 +96,14 @@ import { PastDueModal } from '@/components/shared/PastDueModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { AnimalDetailModal } from '@/components/animals/AnimalDetailModal'
 import { AnimalsSummaryCards } from '@/components/animals/AnimalsSummaryCards'
-import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { useActiveFacility } from '@/context/facility-context'
 import { useStampImportFacility } from '@/hooks/useWriteFacility'
+import { useImportLocations } from '@/hooks/useImportLocations'
 import { withFacility } from '@/features/facilities/facilitiesService'
 import type { Facility } from '@/features/facilities/types'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 type ModalState =
   | { kind: 'new' }
@@ -94,7 +116,6 @@ type ModalState =
   | { kind: 'revert'; row: Animal }
   | { kind: 'birth'; row: Animal }
 
-const TODAY = todayInBogota()
 const TIPOS = ['Bovino', 'Porcino', 'Ovino', 'Caprino', 'Equino', 'Avícola', 'Otro']
 
 const RAZAS_BY_TIPO: Record<string, string[]> = {
@@ -166,10 +187,6 @@ const SALUDES: Animal['salud'][] = [
 // What a living animal can be: a death is registered with Dar de baja → Muerte
 // (which sets Fallecido), so the form and the import never offer it.
 const SALUDES_VIVO = SALUDES.filter((x) => x !== 'Fallecido')
-const ALL_TIPOS = 'Todos los tipos'
-const ALL_SALUDES = 'Todos los estados'
-
-const CSV_COLS = ANIMAL_CSV_COLS
 
 // ── Server-side query builder ─────────────────────────────────────────────
 const TIPO_TO_API: Record<string, string> = {
@@ -203,7 +220,7 @@ const SORT_FIELD_MAP: Record<string, string> = {
   salud: 'health_status',
   ubicacion: 'location',
   especie: 'species',
-  madre: 'mother__code',
+  madre: 'mother__name',
   // Older first is the lowest birth date: the age sorts the other way round.
   edad: 'birth_date',
 }
@@ -294,37 +311,6 @@ function fmtDate(iso: string) {
   return y && m && d ? `${d}/${m}/${y}` : '-'
 }
 
-function csvEscape(v: unknown) {
-  const s = v == null ? '' : String(v)
-  return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-function toCSV(rows: Animal[], facilityNameById: Map<string, string>) {
-  const head = CSV_COLS.join(',')
-  const body = rows
-    .map((r) =>
-      [
-        r.id,
-        r.nombre,
-        r.tipo,
-        r.raza,
-        r.sexo ?? '',
-        r.peso,
-        r.ubicacion,
-        r.facility ? (facilityNameById.get(r.facility) ?? '') : '',
-        r.salud,
-        r.nacimiento,
-        r.purchase_price ?? '',
-        r.acquired_at ?? '',
-        r.note ?? '',
-      ]
-        .map(csvEscape)
-        .join(','),
-    )
-    .join('\n')
-  return head + '\n' + body
-}
-
 function triggerDownload(filename: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), {
@@ -335,308 +321,6 @@ function triggerDownload(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-const INPUT_MOBILE = 'max-md:h-12 max-md:rounded-xl max-md:text-base'
-const FIELD_MOBILE = `${INPUT_MOBILE} max-md:px-3.5`
-
-// ── CustomSelect ─────────────────────────────────────────────────────────────
-function CustomSelect({
-  value,
-  options,
-  onChange,
-  placeholder,
-  id,
-  disabled = false,
-}: {
-  value: string
-  options: string[]
-  onChange: (v: string) => void
-  placeholder?: string
-  id?: string
-  disabled?: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-
-  const openMenu = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-cs-drop]') &&
-        !(e.target as Element)?.closest('[data-cs-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        id={id}
-        data-cs-trigger=""
-        disabled={disabled}
-        onClick={open ? () => setOpen(false) : openMenu}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
-          open && 'border-primary ring-[3px] ring-ring',
-          FIELD_MOBILE,
-        )}
-      >
-        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>
-          {value || placeholder || ''}
-        </span>
-        <Icon
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={14}
-          className="text-muted-foreground shrink-0 ml-2"
-        />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-cs-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: rect.width,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-lg shadow-lg overflow-hidden animate-tc-fade-up"
-          >
-            <div className="overflow-y-auto max-h-[220px] py-1">
-              {options.length === 0 ? (
-                <p className="px-3 py-2 text-xs text-muted-foreground italic">
-                  Sin opciones disponibles
-                </p>
-              ) : (
-                options.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onMouseDown={() => {
-                      onChange(opt)
-                      setOpen(false)
-                    }}
-                    className={cn(
-                      'w-full text-left px-3 py-2 text-md flex items-center gap-2 transition-colors duration-[100ms] cursor-pointer',
-                      opt === value
-                        ? 'bg-primary-50 text-primary font-semibold'
-                        : 'text-foreground hover:bg-muted',
-                    )}
-                  >
-                    <span className="w-[14px] shrink-0">
-                      {opt === value && <Icon name="check" size={13} className="text-primary" />}
-                    </span>
-                    {opt}
-                  </button>
-                ))
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── DatePickerInput ───────────────────────────────────────────────────────────
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
-
-function DatePickerInput({
-  value,
-  onChange,
-  max,
-  min,
-  id,
-}: {
-  value: string
-  onChange: (v: string) => void
-  max?: string
-  min?: string
-  id?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const maxDate = max ? new Date(max + 'T12:00:00') : null
-  const minDate = min ? new Date(min + 'T12:00:00') : null
-  const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
-
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setViewYear(parsed.getFullYear())
-      setViewMonth(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-dp-drop]') &&
-        !(e.target as Element)?.closest('[data-dp-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const prevMonth = () =>
-    viewMonth === 0 ? (setViewYear((y) => y - 1), setViewMonth(11)) : setViewMonth((m) => m - 1)
-  const nextMonth = () =>
-    viewMonth === 11 ? (setViewYear((y) => y + 1), setViewMonth(0)) : setViewMonth((m) => m + 1)
-
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isToday = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) =>
-    (!!maxDate && new Date(viewYear, viewMonth, day) > maxDate) ||
-    (!!minDate && new Date(viewYear, viewMonth, day + 1) <= minDate)
-
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        id={id}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-          FIELD_MOBILE,
-        )}
-      >
-        <Icon name="calendar" size={16} className="text-muted-foreground shrink-0" />
-        <span className={display ? 'text-foreground' : 'text-placeholder'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: 280,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
-                <Icon name="chevron-left" size={16} />
-              </IconButton>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
-                <Icon name="chevron-right" size={16} />
-              </IconButton>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'size-8 mx-auto rounded-pill text-sm font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-white',
-                      !isSelected(day) &&
-                        isToday(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isToday(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
 }
 
 // ── AnimalForm ─────────────────────────────────────────────────────────────
@@ -714,12 +398,12 @@ function AnimalForm({
             tipo: bornTo.tipo,
             raza: bornTo.raza,
             sexo: '',
-            nacimiento: TODAY,
+            nacimiento: todayInBogota(),
             peso: '',
             salud: 'Saludable',
             ubicacion: bornTo.ubicacion,
             purchase_price: '0',
-            acquired_at: TODAY,
+            acquired_at: todayInBogota(),
             note: '',
             facility: bornTo.facility ?? facilityState.defaultId,
             especie: bornTo.especie ?? '',
@@ -793,7 +477,7 @@ function AnimalForm({
     !isMissing(d.acquired_at, initialRef.current.acquired_at, !!initial)
   )
   const acquiredError =
-    d.acquired_at && d.acquired_at > TODAY
+    d.acquired_at && d.acquired_at > todayInBogota()
       ? 'La fecha de adquisición no puede ser futura.'
       : d.acquired_at && d.nacimiento && d.acquired_at < d.nacimiento
         ? 'No puede ser anterior a la fecha de nacimiento.'
@@ -812,7 +496,7 @@ function AnimalForm({
           {initial && onExitToggle && (
             // Leaving the herd is not deleting: the animal and its sale stay in the P&L.
             <Button
-              variant="outline"
+              variant={isExited(initial) ? 'outline' : 'danger'}
               iconLeft={<Icon name={isExited(initial) ? 'undo-2' : 'log-out'} size={16} />}
               onClick={onExitToggle}
             >
@@ -919,13 +603,22 @@ function AnimalForm({
           label="Finalidad productiva"
           hint="Decide en qué lotes de producción puede aparecer. Puedes marcar varias."
         >
-          <div role="group" aria-label="Finalidad productiva" className="flex flex-wrap gap-1.5">
-            {purposeOptions.map((p) => (
-              <Chip key={p} active={d.finalidades.includes(p)} onClick={() => togglePurpose(p)}>
-                {PURPOSE_LABEL[p]}
-              </Chip>
-            ))}
-          </div>
+          {purposeOptions.length > 2 ? (
+            <MultiSelect
+              id="animal-finalidad"
+              values={d.finalidades}
+              options={purposeOptions.map((p) => ({ value: p, label: PURPOSE_LABEL[p] }))}
+              onChange={(finalidades) => setD((prev) => ({ ...prev, finalidades }))}
+            />
+          ) : (
+            <div role="group" aria-label="Finalidad productiva" className="flex flex-wrap gap-1.5">
+              {purposeOptions.map((p) => (
+                <Chip key={p} active={d.finalidades.includes(p)} onClick={() => togglePurpose(p)}>
+                  {PURPOSE_LABEL[p]}
+                </Chip>
+              ))}
+            </div>
+          )}
         </FormField>
       </div>
       <FormField id="animal-peso" label="Peso" required>
@@ -976,7 +669,7 @@ function AnimalForm({
           id="animal-nacimiento"
           value={d.nacimiento}
           onChange={(v) => set('nacimiento', v)}
-          max={TODAY}
+          max={todayInBogota()}
         />
       </FormField>
       <FormField id="animal-precio" label="Precio de adquisición (COP)" required>
@@ -999,7 +692,7 @@ function AnimalForm({
           id="animal-adquisicion"
           value={d.acquired_at}
           onChange={(v) => set('acquired_at', v)}
-          max={TODAY}
+          max={todayInBogota()}
           min={d.nacimiento || undefined}
         />
       </FormField>
@@ -1092,14 +785,14 @@ function ExitAnimalModal({
 }) {
   const [reason, setReason] = useState<ExitReason>('venta')
   const [saleValue, setSaleValue] = useState('')
-  const [exitedAt, setExitedAt] = useState(TODAY)
+  const [exitedAt, setExitedAt] = useState(todayInBogota)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   // Not before the animal joined the herd (or was born, for an old record).
   const minDate = animal.acquired_at || animal.nacimiento || undefined
   const dateError = !exitedAt
     ? 'Elige la fecha de la baja.'
-    : exitedAt > TODAY
+    : exitedAt > todayInBogota()
       ? 'La fecha de la baja no puede ser futura.'
       : minDate && exitedAt < minDate
         ? 'No puede ser anterior a la adquisición del animal.'
@@ -1120,7 +813,7 @@ function ExitAnimalModal({
         <>
           <CancelButton onClick={onCancel} />
           <Button
-            variant="primary"
+            variant="danger-solid"
             iconLeft={<Icon name="log-out" size={16} />}
             disabled={!valid}
             onClick={async () => {
@@ -1184,7 +877,7 @@ function ExitAnimalModal({
             id="exit-date"
             value={exitedAt}
             onChange={setExitedAt}
-            max={TODAY}
+            max={todayInBogota()}
             min={minDate}
           />
           {dateError && <span className="text-xs text-destructive">{dateError}</span>}
@@ -1200,7 +893,7 @@ function ExitAnimalModal({
           </Label>
           <textarea
             id="exit-note"
-            className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
+            className={TEXTAREA_CLS}
             rows={2}
             maxLength={500}
             placeholder={
@@ -1290,7 +983,7 @@ function AnimalCard({
           )}
           {canWrite && (
             <Button
-              variant="outline"
+              variant={isExited(r) ? 'outline' : 'danger'}
               iconLeft={<Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={14} />}
               className="flex-1"
               onClick={isExited(r) ? onRevert : onExit}
@@ -1311,8 +1004,6 @@ function AnimalCard({
   )
 }
 
-const fmtCOP = (v?: number | null) => (v != null ? `$${Number(v).toLocaleString('es-CO')}` : '-')
-
 const EXCLUDE_DEAD_SALUD = ['Saludable', 'En tratamiento', 'Enfermo', 'Cuarentena'] as const
 
 // ── AnimalesContent ────────────────────────────────────────────────────────
@@ -1321,6 +1012,7 @@ function AnimalesContent() {
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const { facilityId, facilities } = useActiveFacility()
   const stampFacility = useStampImportFacility()
+  const addImportLocations = useImportLocations()
   const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
@@ -1354,7 +1046,7 @@ function AnimalesContent() {
   } = useAnimales()
   const takenAnimalCodes = useTakenCodes('animals')
   const [searchParams] = useSearchParams()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useInitialSearch()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [colFilters, setCols] = useState<Record<string, ColFilterVal>>({})
@@ -1364,7 +1056,7 @@ function AnimalesContent() {
   const [newMonthFilter, setNewMonthFilter] = useState(false)
   const [showExited, setShowExited] = useState(false)
   const [metaAnimals, setMetaAnimals] = useState<Animal[]>([])
-  const [modal, setModalRaw] = useState<ModalState | null>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{
@@ -1400,14 +1092,46 @@ function AnimalesContent() {
     [facilities],
   )
   const sedeOptions = useMemo(() => facilities.map((f) => f.name).sort(), [facilities])
-  const [toast, setToast] = useState<{
-    text: string
-    kind: 'ok' | 'error'
-  } | null>(null)
+  const showToast = useToast()
+  const importRows = useCsvImport<Animal>({
+    module: 'animales',
+    noun: { one: 'animal importado', many: 'animales importados' },
+    run: async (rows) => {
+      // Rows with no facility of their own (no "Sede" column, or a blank cell)
+      // are born into the facility on screen, same as a manual create.
+      const stamped = stampFacility(rows)
+      const result = await importAnimales(stamped)
+      if (result.status !== 'VALIDATION_FAILED') {
+        await addImportLocations(
+          stamped.map((r) => ({ facility: r.facility, location: r.ubicacion })),
+        )
+      }
+      return result
+    },
+    close: finishModal,
+    refresh: () => {
+      refetch()
+      setRefreshTrigger((n) => n + 1)
+    },
+  })
 
   useEffect(() => {
     const excludeDead = searchParams.get('exclude_dead') === 'true'
     const newMonth = searchParams.get('new_month') === 'true'
+    // A slice of the dashboard donut opens the list with `type`, `sex`,
+    // `health_status` or `breed` in the backend's values; the filters hold the labels.
+    const labelsFromUrl = (param: string, toApi: Record<string, string>) =>
+      searchParams
+        .getAll(param)
+        .map((v) => Object.keys(toApi).find((label) => toApi[label] === v))
+        .filter((label): label is string => !!label)
+    const urlFilters: [string, string[]][] = [
+      ['tipo', labelsFromUrl('type', TIPO_TO_API)],
+      ['sexo', labelsFromUrl('sex', { Macho: 'macho', Hembra: 'hembra' })],
+      ['salud', labelsFromUrl('health_status', SALUD_TO_API)],
+      // Breeds are free text: the list filters by the stored value itself.
+      ['raza', searchParams.getAll('breed')],
+    ]
     setCols((prev) => {
       const next = { ...prev }
       if (excludeDead) {
@@ -1419,6 +1143,7 @@ function AnimalesContent() {
       ) {
         delete next.salud
       }
+      for (const [col, labels] of urlFilters) if (labels.length > 0) next[col] = labels
       return next
     })
     setNewMonthFilter(newMonth)
@@ -1449,14 +1174,18 @@ function AnimalesContent() {
       .catch(() => setMetaAnimals([]))
   }, [refreshTrigger, facilityId])
 
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
-
   const lockOf = useFacilityLock()
   const rowLock = (r: Animal) => lockOf(r.facility)
   const setModal = useLockedModalSetter(setModalRaw, rowLock, (msg) => showToast(msg, 'error'))
+
+  // The detail modal shows the record as it is now, so coming back to it after
+  // an edit or a baja shows the change.
+  const fresh =
+    modal?.kind === 'detail'
+      ? (data.find((a) => a._uuid === modal.row._uuid) ??
+        metaAnimals.find((a) => a._uuid === modal.row._uuid) ??
+        modal.row)
+      : null
 
   const setColFilter = (col: string, val: ColFilterVal) => setCols((f) => ({ ...f, [col]: val }))
   const hasActiveFilter =
@@ -1536,28 +1265,29 @@ function AnimalesContent() {
   const especies = [...new Set(metaAnimals.map((a) => a.especie ?? '').filter(Boolean))].sort(
     (a, b) => a.localeCompare(b, 'es'),
   )
-  const motherCode = new Map(metaAnimals.map((a) => [a._uuid, a.id]))
+  // The export names the mother, the way the import links her.
+  const motherName = new Map(metaAnimals.map((a) => [a._uuid, a.nombre]))
   const columns: ColumnDef<Animal>[] = [
     col({ key: 'id', label: 'ID', filter: 'text' }),
     col({ key: 'nombre', label: 'Nombre', filter: 'text' }),
-    col({ key: 'tipo', label: 'Tipo', filter: 'multi', options: TIPOS }),
-    col({ key: 'especie', label: 'Especie', filter: 'multi', options: especies }),
-    col({ key: 'raza', label: 'Raza', filter: 'multi', options: razas }),
-    col({ key: 'sexo', label: 'Sexo', filter: 'multi', options: [...ANIMAL_SEXOS] }),
+    col({ key: 'tipo', label: 'Tipo', filter: 'list', options: TIPOS }),
+    col({ key: 'especie', label: 'Especie', filter: 'list', options: especies }),
+    col({ key: 'raza', label: 'Raza', filter: 'list', options: razas }),
+    col({ key: 'sexo', label: 'Sexo', filter: 'list', options: [...ANIMAL_SEXOS] }),
     col({
       key: 'finalidad',
       label: 'Finalidad',
-      filter: 'multi',
+      filter: 'list',
       options: Object.values(PURPOSE_LABEL),
     }),
-    col({ key: 'peso', label: 'Peso', filter: 'range' }),
-    col({ key: 'ubicacion', label: 'Ubicación', filter: 'multi', options: ubicaciones }),
-    col({ key: 'sede', label: 'Sede', filter: 'multi', options: sedeOptions }),
-    col({ key: 'salud', label: 'Salud', filter: 'multi', options: SALUDES }),
-    col({ key: 'nacimiento', label: 'Nacimiento', filter: 'daterange', maxDate: TODAY }),
-    col({ key: 'edad', label: 'Edad (años)', filter: 'range', rangeDecimals: 1 }),
+    col({ key: 'peso', label: 'Peso', filter: 'number' }),
+    col({ key: 'ubicacion', label: 'Ubicación', filter: 'list', options: ubicaciones }),
+    col({ key: 'sede', label: 'Sede', filter: 'list', options: sedeOptions }),
+    col({ key: 'salud', label: 'Salud', filter: 'list', options: SALUDES }),
+    col({ key: 'nacimiento', label: 'Nacimiento', filter: 'date', maxDate: todayInBogota() }),
+    col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
     col({ key: 'madre', label: 'Madre', filter: 'text' }),
-    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'range' }),
+    col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number' }),
     plainCol('notas', 'Notas'),
     plainCol('acciones', 'Acciones', 'right'),
   ]
@@ -1605,7 +1335,7 @@ function AnimalesContent() {
     try {
       const result = await bulkDeleteAnimalesHook(ids)
       setSelectedIds(new Set())
-      setModal(null)
+      finishModal()
       setRefreshTrigger((n) => n + 1)
       // Online, the server's own count and message (queued offline, there is
       // none yet: fall back to what was requested).
@@ -1621,7 +1351,7 @@ function AnimalesContent() {
       // failure keeps both, so it can be retried.
       if (e instanceof ApiError && e.status === 403) {
         setSelectedIds(new Set())
-        setModal(null)
+        finishModal()
       }
     } finally {
       setBulkDeleting(false)
@@ -1642,7 +1372,7 @@ function AnimalesContent() {
       await patchAnimalNote(noteModal._uuid, editNoteText)
       refetch()
       setNoteModal(null)
-      showToast('Nota guardada')
+      showToast(`Nota de ${noteModal.nombre} guardada`)
     } catch (e) {
       setNoteError(e instanceof Error ? e.message : 'Error al guardar')
     } finally {
@@ -1667,10 +1397,12 @@ function AnimalesContent() {
       setExportBusy(true)
       try {
         triggerDownload(
-          `animales_${new Date().toISOString().slice(0, 10)}.csv`,
-          toCSV(data, facilityNameById),
+          `animales_${todayInBogota()}.csv`,
+          toCSV(data, facilityNameById, motherName),
         )
-        showToast(`Exportadas ${data.length} filas a CSV`)
+        showToast(
+          `${data.length} ${data.length === 1 ? 'animal exportado' : 'animales exportados'} a CSV`,
+        )
         logCsvActivity('exportacion', 'animales', data.length)
       } finally {
         setExportBusy(false)
@@ -1693,11 +1425,14 @@ function AnimalesContent() {
 
   const pageHeader = (
     <PageHeader
-      title="Animales"
-      subtitle="Registro y seguimiento del ganado de tu finca."
+      title="Registro de animales"
+      subtitle="Cada animal de tu finca con su especie, raza, sexo, peso, finalidad y estado de salud. Regístralos por sede, enlaza las crías con su madre y filtra o exporta el listado cuando lo necesites."
       actions={
         loading ? undefined : (
           <ModuleActions
+            selectedCount={selectedIds.size}
+            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
+            itemLabel={['animal', 'animales']}
             onClearFilters={clearAll}
             hasActiveFilter={hasActiveFilter}
             onImport={
@@ -1731,11 +1466,9 @@ function AnimalesContent() {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
   }
-  const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') {
-      setSortKey(null)
-      setSortDir('asc')
-    } else onSort(key)
+  const clearAnimalSort = () => {
+    setSortKey(null)
+    setSortDir('asc')
   }
   const isFormModal =
     modal?.kind === 'new' ||
@@ -1746,7 +1479,6 @@ function AnimalesContent() {
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
-      <FilterBackdrop controls={headControls} />
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       {pageHeader}
@@ -1761,78 +1493,75 @@ function AnimalesContent() {
       />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
-      <ListPanel>
-        <ListPanelHeader>
-          <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
-            <SearchField
-              placeholder="Buscar nombre, ID o raza…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
-            />
-            {selectedIds.size > 0 && (
-              <Badge tone="info" dot={false}>
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </Badge>
-            )}
-            {selectedIds.size > 0 && canDelete && (
-              <DeleteButton onClick={() => setModal({ kind: 'bulk-delete' })}>
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'animal' : 'animales'}
-              </DeleteButton>
-            )}
-          </div>
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              <SearchField
+                placeholder="Buscar nombre, ID o raza…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                variant="toolbar"
+              />
+              {selectedIds.size > 0 && (
+                <Badge tone="info" dot={false}>
+                  {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                </Badge>
+              )}
+            </div>
 
-          <div className="hidden lg:flex flex-wrap gap-1.5">
-            <Chip
-              active={activeSalud.length === 0}
-              count={scopeMeta.length}
-              className="shrink-0 max-md:h-9"
-              onClick={() => setColFilter('salud', [])}
-            >
-              Todos
-            </Chip>
-            {SALUDES.map((sal) => (
+            <div className="hidden lg:flex flex-wrap gap-1.5">
               <Chip
-                key={sal}
-                active={activeSalud.includes(sal)}
-                count={scopeMeta.filter((a) => a.salud === sal).length}
+                active={activeSalud.length === 0}
+                count={scopeMeta.length}
                 className="shrink-0 max-md:h-9"
-                onClick={() => toggleFilter('salud', sal)}
+                onClick={() => setColFilter('salud', [])}
               >
-                {sal}
+                Todos
               </Chip>
-            ))}
-            <Chip
-              active={showExited}
-              count={metaAnimals.filter(isExited).length}
-              className="shrink-0 max-md:h-9"
-              onClick={() => setShowExited((v) => !v)}
-            >
-              Dados de baja
-            </Chip>
-          </div>
-        </ListPanelHeader>
-
+              {SALUDES.map((sal) => (
+                <Chip
+                  key={sal}
+                  active={activeSalud.includes(sal)}
+                  count={scopeMeta.filter((a) => a.salud === sal).length}
+                  className="shrink-0 max-md:h-9"
+                  onClick={() => toggleFilter('salud', sal)}
+                >
+                  {sal}
+                </Chip>
+              ))}
+              <Chip
+                active={showExited}
+                count={metaAnimals.filter(isExited).length}
+                className="shrink-0 max-md:h-9"
+                onClick={() => setShowExited((v) => !v)}
+              >
+                Dados de baja
+              </Chip>
+            </div>
+          </ListPanelHeader>
+        }
+        footer={
+          total > 0 && (
+            <Pagination
+              total={total}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
+                setPage(1)
+              }}
+            />
+          )
+        }
+      >
         {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
         <MobileListFilters
-          selects={[
-            {
-              id: 'animales-filtro-tipo',
-              label: 'Tipo',
-              value: (colFilters.tipo as string[] | undefined)?.[0] ?? ALL_TIPOS,
-              allLabel: ALL_TIPOS,
-              options: TIPOS,
-              onChange: (v) => setColFilter('tipo', v ? [v] : []),
-            },
-            {
-              id: 'animales-filtro-salud',
-              label: 'Salud',
-              value: activeSalud[0] ?? ALL_SALUDES,
-              allLabel: ALL_SALUDES,
-              options: SALUDES,
-              onChange: (v) => setColFilter('salud', v ? [v] : []),
-            },
-          ]}
+          columns={columns}
+          controls={{ ...headControls, clearSort: clearAnimalSort }}
+          filters={['tipo', 'salud']}
+          sorts={['nombre', 'peso', 'nacimiento']}
           toggles={
             <Chip
               active={showExited}
@@ -1843,20 +1572,6 @@ function AnimalesContent() {
               Dados de baja
             </Chip>
           }
-          sorts={[
-            { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
-            { key: 'peso', label: 'Peso', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
-            {
-              key: 'nacimiento',
-              label: 'Fecha',
-              icon: 'calendar',
-              asc: 'Ant. → Rec.',
-              desc: 'Rec. → Ant.',
-            },
-          ]}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={cycleSort}
         />
 
         {data.length === 0 && (
@@ -1900,476 +1615,394 @@ function AnimalesContent() {
 
         {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
         {data.length > 0 && (
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
+          <DataTable className="hidden lg:block">
+            <DataHead>
+              {canDelete && (
+                <SelectAllTh
+                  checkRef={headerCheckRef}
+                  checked={allSelectedOnPage}
+                  onChange={toggleSelectAll}
+                />
+              )}
+              <ColumnHeads
+                columns={columns}
+                controls={headControls}
+                skip={hasActions ? [] : ['acciones']}
+              />
+            </DataHead>
+            <tbody>
+              {displayData.map((r) => (
+                <DataRow key={r.id} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
                   {canDelete && (
-                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
-                      <input
-                        ref={headerCheckRef}
-                        type="checkbox"
-                        aria-label="Seleccionar todos"
-                        className="size-[18px] cursor-pointer accent-primary align-middle"
-                        checked={allSelectedOnPage}
-                        onChange={toggleSelectAll}
-                      />
-                    </th>
+                    <SelectCell
+                      label={r.nombre}
+                      checked={selectedIds.has(r._uuid)}
+                      onChange={() => toggleSelect(r._uuid)}
+                    />
                   )}
-                  <ColumnHeads
-                    columns={columns}
-                    controls={headControls}
-                    skip={hasActions ? [] : ['acciones']}
+                  <IdCell>{r.id}</IdCell>
+                  <NameCell
+                    icon={<AnimalTypeIcon tipo={r.tipo} />}
+                    name={r.nombre}
+                    dirty={r._dirty}
+                    onOpen={() => setModal({ kind: 'detail', row: r })}
                   />
-                </tr>
-              </thead>
-              <tbody>
-                {displayData.map((r) => (
-                  <tr
-                    key={r.id}
-                    {...lockedRowProps(rowLock(r))}
+                  <td className={cn(TD, 'text-foreground')}>{r.tipo}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.especie || '-'}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.raza || '-'}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.sexo || '-'}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>
+                    {(r.finalidades ?? [])
+                      .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
+                      .join(', ') || '-'}
+                  </td>
+                  <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                    {r.peso} kg
+                  </td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>
+                    {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
+                  </td>
+                  <td className={TD}>
+                    <HealthBadge value={r.salud} />
+                    {r.exit_reason && (
+                      <Badge tone="neutral" dot={false} className="ml-1.5">
+                        Baja: {EXIT_REASON_LABEL[r.exit_reason]}
+                      </Badge>
+                    )}
+                  </td>
+                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                    {fmtDate(r.nacimiento)}
+                  </td>
+                  <td
                     className={cn(
-                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                      selectedIds.has(r._uuid) && 'bg-primary-50 hover:bg-primary-50',
-                      rowLock(r) && LOCKED_ROW_CLASS,
+                      TD,
+                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
                     )}
                   >
-                    {canDelete && (
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Seleccionar ${r.nombre}`}
-                          className="size-[18px] cursor-pointer accent-primary align-middle"
-                          checked={selectedIds.has(r._uuid)}
-                          onChange={() => toggleSelect(r._uuid)}
+                    {animalAge(r.nacimiento, todayInBogota())}
+                  </td>
+                  <td className={cn(TD, 'text-muted-foreground')}>
+                    {(r.madre && motherName.get(r.madre)) || '-'}
+                  </td>
+                  <td
+                    className={cn(
+                      TD,
+                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                    )}
+                  >
+                    {fmtCOP(r.purchase_price)}
+                  </td>
+                  <td className={cn(TD, 'max-w-[200px]')}>
+                    <ExpandableNote
+                      note={r.note ?? null}
+                      onEdit={() => openNoteEditor(r)}
+                      canWrite={canWrite}
+                    />
+                  </td>
+                  {hasActions && (
+                    <ActionsCell>
+                      {canWrite && (
+                        <RowAction
+                          icon="pencil"
+                          label={`Editar ${r.nombre}`}
+                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                         />
-                      </td>
-                    )}
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      {r.id}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <AnimalTypeIcon tipo={r.tipo} />
-                        <span className="flex items-center">
-                          <button
-                            type="button"
-                            onClick={() => setModal({ kind: 'detail', row: r })}
-                            className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                          >
-                            {r.nombre}
-                          </button>
-                          <DirtyIndicator isDirty={r._dirty} />
-                        </span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-foreground">{r.tipo}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.especie || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.raza || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.sexo || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {(r.finalidades ?? [])
-                        .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
-                        .join(', ') || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
-                      {r.peso} kg
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.ubicacion}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <HealthBadge value={r.salud} />
-                      {r.exit_reason && (
-                        <Badge tone="neutral" dot={false} className="ml-1.5">
-                          Baja: {EXIT_REASON_LABEL[r.exit_reason]}
-                        </Badge>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.nacimiento)}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
-                      {animalAge(r.nacimiento, TODAY)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                      {(r.madre && motherCode.get(r.madre)) || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground whitespace-nowrap">
-                      {fmtCOP(r.purchase_price)}
-                    </td>
-                    <td className="px-4 py-3 max-w-[200px]">
-                      <ExpandableNote
-                        note={r.note ?? null}
-                        onEdit={() => openNoteEditor(r)}
-                        canWrite={canWrite}
-                      />
-                    </td>
-                    {hasActions && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Editar ${r.nombre}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={16} />
-                          </IconButton>
-                        )}
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
-                            title={
-                              isBlocked
-                                ? 'Compra un plan para continuar'
-                                : isExited(r)
-                                  ? 'Revertir baja'
-                                  : 'Dar de baja'
-                            }
-                            onClick={() =>
-                              guard(() =>
-                                setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }),
-                              )
-                            }
-                          >
-                            <Icon name={isExited(r) ? 'undo-2' : 'log-out'} size={16} />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Eliminar ${r.nombre}`}
-                            title={
-                              isBlocked
-                                ? 'Compra un plan para continuar'
-                                : 'Eliminar (solo para un registro cargado por error)'
-                            }
-                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={16} />
-                          </IconButton>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Footer */}
-        {total > 0 && (
-          <div className="max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:overflow-hidden">
-            <Pagination
-              total={total}
-              pageSize={pageSize}
-              page={page}
-              onPage={setPage}
-              onPageSize={(s) => {
-                setPageSize(s)
-                setPage(1)
-              }}
-            />
-          </div>
+                      {canWrite && (
+                        <RowAction
+                          icon={isExited(r) ? 'undo-2' : 'log-out'}
+                          danger={!isExited(r)}
+                          label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
+                          title={
+                            isBlocked
+                              ? 'Compra un plan para continuar'
+                              : isExited(r)
+                                ? 'Revertir baja'
+                                : 'Dar de baja'
+                          }
+                          onClick={() =>
+                            guard(() => setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }))
+                          }
+                        />
+                      )}
+                      {canDelete && (
+                        <RowAction
+                          icon="trash-2"
+                          danger
+                          label={`Eliminar ${r.nombre}`}
+                          title={
+                            isBlocked
+                              ? 'Compra un plan para continuar'
+                              : 'Eliminar (solo para un registro cargado por error)'
+                          }
+                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                        />
+                      )}
+                    </ActionsCell>
+                  )}
+                </DataRow>
+              ))}
+            </tbody>
+          </DataTable>
         )}
       </ListPanel>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}
-      {modal &&
-        createPortal(
-          <div
-            className={cn(
-              'fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40',
-              isFormModal && 'max-md:p-0',
-            )}
-            onClick={() => setModal(null)}
-          >
-            {modal.kind === 'import' && (
-              <AnimalesImportModal
-                existingIds={data.map((r) => r.id)}
-                facilities={facilities}
-                onCancel={() => setModal(null)}
-                onImport={async (rows) => {
+      {modal && (
+        <ModalOverlay flush={isFormModal} onClose={() => setModal(null)}>
+          {modal.kind === 'import' && (
+            <AnimalesImportModal
+              // Every code on the device (given de baja, other sedes, filtered out):
+              // the server keeps a code unique per tenant.
+              existingIds={takenAnimalCodes}
+              facilities={facilities}
+              onCancel={() => setModal(null)}
+              onImport={importRows}
+            />
+          )}
+
+          {(modal.kind === 'new' || modal.kind === 'edit' || modal.kind === 'birth') && (
+            <AnimalForm
+              title={
+                modal.kind === 'new'
+                  ? 'Nuevo animal'
+                  : modal.kind === 'birth'
+                    ? `Nacimiento de una cría de ${modal.row.nombre}`
+                    : `Editar ${modal.row.nombre}`
+              }
+              sub={
+                modal.kind === 'edit'
+                  ? 'Modifica los campos y guarda los cambios.'
+                  : modal.kind === 'birth'
+                    ? 'La cría entra al inventario con su madre, su fecha de nacimiento y su propio ID.'
+                    : 'Completa los datos del animal a registrar.'
+              }
+              initial={modal.kind === 'edit' ? modal.row : undefined}
+              bornTo={modal.kind === 'birth' ? modal.row : undefined}
+              mothers={metaAnimals.filter((a) => a.sexo === 'Hembra')}
+              existingAnimals={
+                modal.kind !== 'edit' ? takenAnimalCodes.map((id) => ({ id })) : undefined
+              }
+              ubicaciones={ubicaciones}
+              razas={razas}
+              facilities={facilities}
+              onExitToggle={
+                modal.kind === 'edit' && canWrite
+                  ? () =>
+                      setModal({
+                        kind: isExited(modal.row) ? 'revert' : 'exit',
+                        row: modal.row,
+                      })
+                  : undefined
+              }
+              onCancel={() => setModal(null)}
+              onSave={async (row) => {
+                if (modal.kind === 'new' || modal.kind === 'birth') {
                   try {
-                    // Rows with no facility of their own (no "Sede" column, or
-                    // a blank cell) are born into the facility on screen, same
-                    // as a manual create in useAnimales.create. With no facility
-                    // at all the import is refused before it starts.
-                    const stamped = stampFacility(rows)
-                    const result = await importAnimales(stamped)
-                    if (result.status === 'VALIDATION_FAILED') return result
-                    setModal(null)
-                    await syncAfterImport()
-                    refetch()
+                    await create(row)
+                    finishModal()
                     setRefreshTrigger((n) => n + 1)
                     showToast(
-                      `${result.created} ${result.created === 1 ? 'animal importado' : 'animales importados'}`,
+                      modal.kind === 'birth'
+                        ? `Nacimiento de ${row.nombre} registrado`
+                        : `Animal ${row.nombre} agregado`,
                     )
-                    logCsvImport('animales', result)
-                    return result
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                    return { status: 'OK' as const, created: 0, message: '' }
-                  }
-                }}
-              />
-            )}
-
-            {(modal.kind === 'new' || modal.kind === 'edit' || modal.kind === 'birth') && (
-              <AnimalForm
-                title={
-                  modal.kind === 'new'
-                    ? 'Nuevo animal'
-                    : modal.kind === 'birth'
-                      ? `Nacimiento de una cría de ${modal.row.nombre}`
-                      : `Editar ${modal.row.nombre}`
-                }
-                sub={
-                  modal.kind === 'edit'
-                    ? 'Modifica los campos y guarda los cambios.'
-                    : modal.kind === 'birth'
-                      ? 'La cría entra al inventario con su madre, su fecha de nacimiento y su propio ID.'
-                      : 'Completa los datos del animal a registrar.'
-                }
-                initial={modal.kind === 'edit' ? modal.row : undefined}
-                bornTo={modal.kind === 'birth' ? modal.row : undefined}
-                mothers={metaAnimals.filter((a) => a.sexo === 'Hembra')}
-                existingAnimals={
-                  modal.kind !== 'edit' ? takenAnimalCodes.map((id) => ({ id })) : undefined
-                }
-                ubicaciones={ubicaciones}
-                razas={razas}
-                facilities={facilities}
-                onExitToggle={
-                  modal.kind === 'edit' && canWrite
-                    ? () =>
-                        setModal({
-                          kind: isExited(modal.row) ? 'revert' : 'exit',
-                          row: modal.row,
-                        })
-                    : undefined
-                }
-                onCancel={() => setModal(null)}
-                onSave={async (row) => {
-                  if (modal.kind === 'new' || modal.kind === 'birth') {
-                    try {
-                      await create(row)
-                      setModal(null)
-                      setRefreshTrigger((n) => n + 1)
-                      showToast(`${row.nombre} agregado`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    }
-                  } else {
-                    try {
-                      await update(row)
-                      setModal(null)
-                      showToast(`${row.nombre} actualizado`)
-                    } catch (e) {
-                      showToast(e instanceof Error ? e.message : String(e), 'error')
-                    }
-                  }
-                }}
-              />
-            )}
-
-            {modal.kind === 'delete' && (
-              <DeleteConfirmCard
-                title="Eliminar animal"
-                question={
-                  <>
-                    ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id}
-                    ) del registro?
-                  </>
-                }
-                guidance="Úsalo solo si lo cargaste por error: también quita su venta del estado de resultados. Si el animal salió del hato, usa «Dar de baja»."
-                onCancel={() => setModal(null)}
-                onConfirm={async () => {
-                  try {
-                    await remove(modal.row._uuid)
-                    setModal(null)
-                    setRefreshTrigger((n) => n + 1)
-                    showToast(`${modal.row.nombre} eliminado`)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
-                }}
-              />
-            )}
-
-            {modal.kind === 'exit' && (
-              <ExitAnimalModal
-                animal={modal.row}
-                onCancel={() => setModal(null)}
-                onConfirm={async (exit) => {
+                } else {
                   try {
-                    await registerExit(modal.row._uuid, exit)
-                    setModal(null)
+                    await update(row)
+                    finishModal()
+                    // The chips and filter options count from `metaAnimals`.
                     setRefreshTrigger((n) => n + 1)
-                    showToast(`${modal.row.nombre} dado de baja`)
+                    showToast(`Animal ${row.nombre} actualizado`)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
-                }}
-              />
-            )}
-
-            {modal.kind === 'revert' && (
-              <ModalShell
-                icon="undo-2"
-                tone="warning"
-                size="sm"
-                title="Revertir baja"
-                subtitle="Vuelve al hato activo."
-                onClose={() => setModal(null)}
-                footer={
-                  <>
-                    <CancelButton onClick={() => setModal(null)} />
-                    <Button
-                      variant="primary"
-                      iconLeft={<Icon name="undo-2" size={16} />}
-                      onClick={async () => {
-                        try {
-                          await revertExit(modal.row._uuid)
-                          setModal(null)
-                          setRefreshTrigger((n) => n + 1)
-                          showToast(`Baja de ${modal.row.nombre} revertida`)
-                        } catch (e) {
-                          showToast(e instanceof Error ? e.message : String(e), 'error')
-                        }
-                      }}
-                    >
-                      Revertir baja
-                    </Button>
-                  </>
                 }
-              >
-                <p className="m-0 text-md text-foreground">
-                  ¿Revertir la baja de <strong>{modal.row.nombre}</strong> ({modal.row.id})? Se
-                  borran el motivo, el valor de la venta y la fecha de la baja.
-                </p>
-              </ModalShell>
-            )}
+              }}
+            />
+          )}
 
-            {modal.kind === 'bulk-delete' && (
-              <DeleteConfirmCard
-                title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'animal' : 'animales'}`}
-                question={
-                  <>
-                    ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
-                    {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
-                  </>
+          {modal.kind === 'delete' && (
+            <DeleteConfirmCard
+              title="Eliminar animal"
+              question={
+                <>
+                  ¿Seguro que quieres eliminar <strong>{modal.row.nombre}</strong> ({modal.row.id})
+                  del registro?
+                </>
+              }
+              guidance="Úsalo solo si lo cargaste por error: también quita su venta del estado de resultados. Si el animal salió del hato, usa «Dar de baja»."
+              onCancel={() => setModal(null)}
+              onConfirm={async () => {
+                try {
+                  await remove(modal.row._uuid)
+                  finishModal()
+                  setRefreshTrigger((n) => n + 1)
+                  showToast(`Animal ${modal.row.nombre} eliminado`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
                 }
-                guidance="Úsalo solo si los cargaste por error: también quita sus ventas del estado de resultados. Si un animal salió del hato, usa «Dar de baja»."
-                busy={bulkDeleting}
-                onCancel={() => setModal(null)}
-                onConfirm={confirmBulkDelete}
-              />
-            )}
-          </div>,
-          document.body,
-        )}
+              }}
+            />
+          )}
 
-      {modal?.kind === 'detail' && (
+          {modal.kind === 'exit' && (
+            <ExitAnimalModal
+              animal={modal.row}
+              onCancel={() => setModal(null)}
+              onConfirm={async (exit) => {
+                try {
+                  await registerExit(modal.row._uuid, exit)
+                  finishModal()
+                  setRefreshTrigger((n) => n + 1)
+                  showToast(`Animal ${modal.row.nombre} dado de baja`)
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : String(e), 'error')
+                }
+              }}
+            />
+          )}
+
+          {modal.kind === 'revert' && (
+            <ModalShell
+              icon="undo-2"
+              tone="warning"
+              size="sm"
+              title="Revertir baja"
+              subtitle="Vuelve al hato activo."
+              onClose={() => setModal(null)}
+              footer={
+                <>
+                  <CancelButton onClick={() => setModal(null)} />
+                  <Button
+                    variant="primary"
+                    iconLeft={<Icon name="undo-2" size={16} />}
+                    onClick={async () => {
+                      try {
+                        await revertExit(modal.row._uuid)
+                        finishModal()
+                        setRefreshTrigger((n) => n + 1)
+                        showToast(`Baja de ${modal.row.nombre} revertida`)
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : String(e), 'error')
+                      }
+                    }}
+                  >
+                    Revertir baja
+                  </Button>
+                </>
+              }
+            >
+              <p className="m-0 text-md text-foreground">
+                ¿Revertir la baja de <strong>{modal.row.nombre}</strong> ({modal.row.id})? Se borran
+                el motivo, el valor de la venta y la fecha de la baja.
+              </p>
+            </ModalShell>
+          )}
+
+          {modal.kind === 'bulk-delete' && (
+            <DeleteConfirmCard
+              title={`Eliminar ${selectedIds.size} ${selectedIds.size === 1 ? 'animal' : 'animales'}`}
+              question={
+                <>
+                  ¿Seguro que quieres eliminar <strong>{selectedIds.size}</strong>{' '}
+                  {selectedIds.size === 1 ? 'animal' : 'animales'} del registro?
+                </>
+              }
+              guidance="Úsalo solo si los cargaste por error: también quita sus ventas del estado de resultados. Si un animal salió del hato, usa «Dar de baja»."
+              busy={bulkDeleting}
+              onCancel={() => setModal(null)}
+              onConfirm={confirmBulkDelete}
+            />
+          )}
+        </ModalOverlay>
+      )}
+
+      {modal?.kind === 'detail' && fresh && (
         <AnimalDetailModal
-          animal={modal.row}
+          animal={fresh}
           isOpen
           onClose={() => setModal(null)}
           onEdit={
             canWrite ? (row: Animal) => guard(() => setModal({ kind: 'edit', row })) : undefined
           }
           onDelete={
-            canDelete
-              ? (uuid: string) => {
-                  const row = data.find((a) => a._uuid === uuid)
-                  if (row) guard(() => setModal({ kind: 'delete', row }))
-                }
-              : undefined
+            canDelete ? () => guard(() => setModal({ kind: 'delete', row: fresh })) : undefined
           }
-          actions={
-            canWrite ? (
-              <>
-                {modal.row.sexo === 'Hembra' && !isExited(modal.row) && (
-                  <Button
-                    variant="outline"
-                    iconLeft={<Icon name="baby" size={14} />}
-                    onClick={() => guard(() => setModal({ kind: 'birth', row: modal.row }))}
-                  >
-                    Registrar nacimiento
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  iconLeft={<Icon name={isExited(modal.row) ? 'undo-2' : 'log-out'} size={14} />}
-                  onClick={() =>
-                    guard(() =>
-                      setModal({ kind: isExited(modal.row) ? 'revert' : 'exit', row: modal.row }),
-                    )
-                  }
-                >
-                  {isExited(modal.row) ? 'Revertir baja' : 'Dar de baja'}
-                </Button>
-              </>
-            ) : undefined
+          moreActions={
+            canWrite
+              ? [
+                  ...(fresh.sexo === 'Hembra' && !isExited(fresh)
+                    ? [
+                        {
+                          label: 'Registrar nacimiento',
+                          icon: 'paw-print',
+                          onClick: () => guard(() => setModal({ kind: 'birth', row: fresh })),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: isExited(fresh) ? 'Revertir baja' : 'Dar de baja',
+                    icon: isExited(fresh) ? 'undo-2' : 'log-out',
+                    danger: !isExited(fresh),
+                    onClick: () =>
+                      guard(() =>
+                        setModal({ kind: isExited(fresh) ? 'revert' : 'exit', row: fresh }),
+                      ),
+                  },
+                ]
+              : undefined
           }
         />
       )}
 
-      {noteModal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
-            onClick={() => setNoteModal(null)}
+      {noteModal && (
+        <ModalOverlay onClose={() => setNoteModal(null)}>
+          <ModalShell
+            icon="sticky-note"
+            size="sm"
+            title="Notas"
+            subtitle={`${noteModal.id} · ${noteModal.nombre}`}
+            onClose={() => setNoteModal(null)}
+            footer={
+              <>
+                <CancelButton onClick={() => setNoteModal(null)} />
+                <SaveButton disabled={savingNote} onClick={saveNote} loading={savingNote} />
+              </>
+            }
           >
-            <ModalShell
-              icon="sticky-note"
-              size="sm"
-              title="Notas"
-              subtitle={`${noteModal.id} · ${noteModal.nombre}`}
-              onClose={() => setNoteModal(null)}
-              footer={
-                <>
-                  <CancelButton onClick={() => setNoteModal(null)} />
-                  <SaveButton disabled={savingNote} onClick={saveNote} loading={savingNote} />
-                </>
-              }
-            >
-              <div className="flex flex-col gap-2">
-                <textarea
-                  autoFocus
-                  maxLength={500}
-                  value={editNoteText}
-                  onChange={(e) => {
-                    setEditNoteText(e.target.value)
-                    setNoteError(null)
-                  }}
-                  rows={1}
-                  aria-label="Nota del animal"
-                  className="w-full px-3 py-2.5 border border-border rounded-lg text-md text-foreground bg-white placeholder:text-placeholder transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring resize-none field-sizing-content min-h-10 max-md:rounded-xl max-md:px-3.5 max-md:text-base"
-                  placeholder="Escribe una nota sobre este animal…"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>
-                  {noteError && (
-                    <span className="flex items-center gap-1 text-xs font-medium text-destructive-900">
-                      <Icon name="circle-alert" size={14} />
-                      {noteError}
-                    </span>
-                  )}
-                </div>
+            <div className="flex flex-col gap-2">
+              <textarea
+                autoFocus
+                maxLength={500}
+                value={editNoteText}
+                onChange={(e) => {
+                  setEditNoteText(e.target.value)
+                  setNoteError(null)
+                }}
+                rows={1}
+                aria-label="Nota del animal"
+                className={TEXTAREA_CLS}
+                placeholder="Escribe una nota sobre este animal…"
+              />
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{editNoteText.length}/500</span>
+                {noteError && (
+                  <span className="flex items-center gap-1 text-xs font-medium text-destructive-900">
+                    <Icon name="circle-alert" size={14} />
+                    {noteError}
+                  </span>
+                )}
               </div>
-            </ModalShell>
-          </div>,
-          document.body,
-        )}
+            </div>
+          </ModalShell>
+        </ModalOverlay>
+      )}
 
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
@@ -2379,21 +2012,6 @@ function AnimalesContent() {
           rowCount={total}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* ── Toast ───────────────────────────────────────────────────────── */}
-      {toast && (
-        <div className="fixed right-4 top-4 md:right-6 md:top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md font-medium text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

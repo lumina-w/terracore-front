@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { TextAction } from '@/components/ui/text-action'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { cn } from '@/lib/utils'
@@ -40,6 +41,7 @@ import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
 import { isStrongPassword, passwordChecks } from '@/lib/password'
 import type { BackendUser, ProfileDraft } from '@/features/usuarios/types'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrador',
@@ -101,6 +103,7 @@ export function ProfileModal({
   /** A message that leaves the modal open (the photo was changed). */
   onNotify?: (msg: string, kind?: 'ok' | 'error') => void
 }) {
+  useEscapeToClose(onClose)
   const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
   const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
@@ -284,10 +287,7 @@ export function ProfileModal({
     : ''
 
   return (
-    <div
-      className="fixed inset-0 z-[300] flex items-center justify-center bg-primary-900/40 md:p-6"
-      onClick={onClose}
-    >
+    <ModalLayer className="z-[300] bg-primary-900/40 md:p-6" onBackdropClick={onClose}>
       <div
         className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl max-md:pt-12 md:h-auto md:max-h-full md:max-w-[620px] md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -790,6 +790,6 @@ export function ProfileModal({
         )}
       </div>
       {connectionModal}
-    </div>
+    </ModalLayer>
   )
 }

@@ -3,8 +3,9 @@ import { moneySpec, notesSpec, optionsNote } from '@/components/shared/importCom
 import { DOSE_UNITS } from './types'
 
 /**
- * Columns of the health-history import, in the order of the Historial table, then the
- * ones the table does not show. Template, spec table and preview all use it.
+ * Columns of the health-history import, in the order of the Historial table (Unidad next to
+ * Dosis), then the ones the table does not show as their own column. Template, spec table,
+ * preview and export all use it.
  */
 export const VAC_COLUMNS = [
   'Animal',
@@ -16,13 +17,14 @@ export const VAC_COLUMNS = [
   'Próxima dosis',
   'Dosis',
   'Unidad',
-  'Lote',
   'Resultado',
-  'Costo',
   'Próxima dosis aplicada',
+  'Veterinario',
+  'Costo',
+  'Notas',
+  'Lote',
   'Hallazgos',
   'Estado nuevo',
-  'Notas',
 ] as const
 
 /** Always required; the rest depend on the event type (see vacImportSpecs) or are optional. */
@@ -42,8 +44,11 @@ export const VAC_RESULT_OPTIONS = ['exitoso', 'reacción (también reaccion o re
 
 const required = (col: string) => VAC_REQUIRED_COLS.includes(col)
 
-/** The spec table, with the vaccines registered in Insumos (category Vacuna) listed by name. */
-export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
+/** The spec table, listing by name the vaccines in Insumos (category Vacuna) and the users. */
+export function vacImportSpecs(
+  vaccineNames: string[],
+  vetNames: string[] = [],
+): ImportColumnSpec[] {
   const specs: Omit<ImportColumnSpec, 'required'>[] = [
     {
       col: 'Animal',
@@ -84,6 +89,7 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       type: 'text',
       desc: 'Sede donde estaba el animal ese día',
       ex: '',
+      exEmpty: 'Vacía: se toma del historial del animal',
       note: 'Vacía: TerraCore la toma del historial del animal. Informada, debe coincidir con él',
     },
     {
@@ -91,6 +97,7 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       type: 'text',
       desc: 'Ubicación (potrero, corral) donde estaba el animal ese día',
       ex: '',
+      exEmpty: 'Vacía: se toma del historial del animal',
       note: 'Vacía: TerraCore la toma del historial del animal. Informada, debe pertenecer a la sede y coincidir con él',
     },
     {
@@ -105,7 +112,7 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       type: 'number',
       desc: 'Cantidad aplicada',
       ex: '2',
-      note: 'Requerida en Vacunación y Tratamiento. Solo números, máximo 3 decimales con coma o punto',
+      note: 'Requerida en Vacunación y Tratamiento. Solo números, máximo 3 decimales con coma, como 0,125',
     },
     {
       col: 'Unidad',
@@ -118,13 +125,6 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       ),
     },
     {
-      col: 'Lote',
-      type: 'text',
-      desc: 'Lote de la vacuna',
-      ex: 'L-2025-03',
-      note: 'Opcional. Máximo 100 caracteres',
-    },
-    {
       col: 'Resultado',
       type: 'option',
       desc: 'Resultado de la dosis aplicada',
@@ -134,7 +134,6 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
         'Requerido en Vacunación y Tratamiento. Exactamente uno de:',
       ),
     },
-    moneySpec('Costo', 'Costo extra en COP (mano de obra u otros gastos)', '25000'),
     {
       col: 'Próxima dosis aplicada',
       type: 'bool',
@@ -143,10 +142,34 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       note: 'Sí o No. Vacío = No',
     },
     {
+      col: 'Veterinario',
+      type: 'option',
+      desc: 'Veterinario responsable del evento',
+      ex: '',
+      exEmpty: 'Vacía: sin veterinario',
+      note:
+        vetNames.length > 0
+          ? optionsNote(
+              vetNames,
+              'Opcional. Uno de los usuarios de tu finca (no importan mayúsculas ni tildes):',
+            )
+          : 'Opcional. Debe ser un usuario de tu finca',
+    },
+    moneySpec('Costo', 'Costo extra en COP (mano de obra u otros gastos)', '25000'),
+    notesSpec('Observaciones del evento', 'Sin novedad'),
+    {
+      col: 'Lote',
+      type: 'text',
+      desc: 'Lote de la vacuna',
+      ex: 'L-2025-03',
+      note: 'Opcional. Máximo 100 caracteres',
+    },
+    {
       col: 'Hallazgos',
       type: 'text',
       desc: 'Lo que encontró la revisión',
       ex: '',
+      exEmpty: 'Vacía: solo se llena en una Revisión',
       note: 'Requerido en Revisión',
     },
     {
@@ -154,9 +177,9 @@ export function vacImportSpecs(vaccineNames: string[]): ImportColumnSpec[] {
       type: 'option',
       desc: 'Estado de salud que queda en el animal',
       ex: '',
+      exEmpty: 'Vacía: solo se llena en un Cambio de estado',
       note: optionsNote(VAC_STATUS_OPTIONS, 'Requerido en Cambio de estado. Exactamente uno de:'),
     },
-    notesSpec('Observaciones del evento', 'Sin novedad'),
   ]
   return specs.map((s) => ({ ...s, required: required(s.col) }))
 }

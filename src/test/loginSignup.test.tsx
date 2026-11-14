@@ -218,7 +218,7 @@ describe('Volver al paso anterior', () => {
     expect(screen.getByPlaceholderText('Agropecuaria La Esperanza S.A.S.')).toHaveValue('Finca Uno')
     // Terms checkbox and its links are back with their styles.
     const terms = screen.getAllByRole('link', { name: 'Términos' })[0]
-    expect(terms.className).toContain('text-primary')
+    expect(terms.className).toContain('text-accent')
   })
 })
 
@@ -325,7 +325,7 @@ describe('license and referral code fields', () => {
 
     const check = async () => {
       expect(screen.getByPlaceholderText('Ej: DANI')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText(/Opcional: si ya compraste/)).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Si ya compraste un plan')).toBeInTheDocument()
       const licenseTip = screen.getByRole('button', { name: /Más información: Código de licencia/ })
       fireEvent.click(licenseTip)
       expect(screen.getByRole('tooltip')).toHaveTextContent(/reemplaza la prueba gratuita/)
@@ -350,7 +350,7 @@ describe('license and referral code fields', () => {
     await userEvent.click(screen.getByRole('button', { name: /continuar/i }))
 
     expect(await screen.findByPlaceholderText('Ej: DANI')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Opcional')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Si ya compraste un plan')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /Más información: Código de licencia/ }),
     ).toBeInTheDocument()

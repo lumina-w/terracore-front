@@ -1,4 +1,5 @@
 import React from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
 
@@ -37,9 +38,9 @@ export function DialogCard({
   ariaLabel,
 }: DialogCardProps) {
   return (
-    <div
-      className="fixed inset-0 z-[400] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={onBackdropClick}
+    <ModalLayer
+      className="z-[400] bg-black/50 backdrop-blur-sm p-4"
+      onBackdropClick={onBackdropClick}
       {...(ariaLabel ? { role: 'dialog', 'aria-modal': true, 'aria-label': ariaLabel } : {})}
     >
       <div
@@ -62,6 +63,6 @@ export function DialogCard({
           {footer}
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }

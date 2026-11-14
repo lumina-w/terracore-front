@@ -1,31 +1,53 @@
 // The parser and template live next to the modal that uses them, like the other modules' imports.
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react'
-import { CsvImportModal } from '@/components/shared/CsvImportModal'
-import { headerIndex, matchesIdFormat, parseMoneyCell } from '@/components/shared/importCommon'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { Facility } from '@/features/facilities/types'
+import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
+import {
+  checkFacilityCell,
+  checkIdCell,
+  checkLocationCell,
+  checkNotesCell,
+  commaDecimal,
+  headerIndex,
+  parseCommaDecimal,
+  parseMoneyCell,
+  type ImportFacility,
+} from '@/components/shared/importCommon'
 import type { Insumo } from '@/features/insumos/types'
 import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
-import { parseQuantityText } from '@/lib/quantity'
 import {
   INSUMO_CATEGORIAS,
+  INSUMO_CONTENT_UNITS,
   INSUMO_CSV_COLS,
+  INSUMO_NAME_MAX,
+  INSUMO_NOTES_MAX,
+  INSUMO_SUPPLIER_MAX,
   INSUMO_TIPO_PREFIX,
   INSUMO_UNIDADES,
-  insumoImportSpecs,
+  insumoOwnSpecs,
+  insumoPrefixOf,
+  insumoSharedColumns,
 } from './importSpecs'
-
-type ImportFacility = Pick<Facility, 'id' | 'name'> & { is_active?: boolean }
 
 export interface ParseInsumosOptions {
   /** IDs already in the system: a row repeating one cannot be imported. */
   existingIds?: string[]
   facilities?: ImportFacility[]
+  /** Supplies already registered: a name repeated in the same facility is refused. */
+  existingSupplies?: readonly { nombre: string; facility?: string | null }[]
+  /**
+   * Names of the active suppliers of Finanzas when the plan has the catalog: the Proveedor
+   * must be one of them. Undefined below Profesional, where Proveedor is free text.
+   */
+  suppliers?: readonly string[]
   /** YYYY-MM-DD; defaults to the device's local date. */
   today?: string
 }
+
+/** A name as the uniqueness and link checks compare it: no case, accents or extra spaces. */
+export const insumoNameKey = (s: string) =>
+  s.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -41,8 +63,6 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const NOTE_MAX = 500
-
 /**
  * Checks an Insumos file row by row. `data` of an ok row is the `Insumo` the page
  * imports; `facility` stays undefined for a blank Sede so the page stamps the active one.
@@ -50,7 +70,13 @@ const NOTE_MAX = 500
  */
 export function parseInsumosCsv(
   text: string,
-  { existingIds = [], facilities = [], today = localToday() }: ParseInsumosOptions = {},
+  {
+    existingIds = [],
+    facilities = [],
+    existingSupplies = [],
+    suppliers,
+    today = localToday(),
+  }: ParseInsumosOptions = {},
 ): CsvParseResult<Insumo> {
   const rows = parseCsvText(text.replace(/^\uFEFF/, ''))
   if (rows.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
@@ -61,6 +87,8 @@ export function parseInsumosCsv(
   const cCat = headerIndex(hdr, 'Tipo', 'Categoria')
   const cCant = headerIndex(hdr, 'Cantidad')
   const cUni = headerIndex(hdr, 'Unidad')
+  const cCont = headerIndex(hdr, 'Contenido por unidad')
+  const cContUni = headerIndex(hdr, 'Unidad del contenido')
   const cMin = headerIndex(hdr, 'Mínimo', 'Minimo')
   const cProv = headerIndex(hdr, 'Proveedor')
   const cFecha = headerIndex(hdr, 'Última compra', 'UltimaCompra')
@@ -81,12 +109,15 @@ export function parseInsumosCsv(
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
   const categorias = INSUMO_CATEGORIAS as readonly string[]
-  const registeredSedes =
-    facilities.length > 0
-      ? `Sedes registradas: ${facilities.map((f) => f.name).join(', ')}`
-      : 'No hay sedes registradas.'
-  const hasSeveralSedes = facilities.filter((f) => f.is_active !== false).length > 1
+  const prefixes = categorias.map(insumoPrefixOf)
   const seen = new Set(existingIds)
+  // A blank Sede lands on the only active facility, so it counts as that one here.
+  const live = facilities.filter((f) => f.is_active !== false)
+  const fallbackFacility = live.length === 1 ? live[0].id : ''
+  const nameKey = (facility: string | null | undefined, nombre: string) =>
+    `${facility ?? ''}/${insumoNameKey(nombre)}`
+  const takenNames = new Set(existingSupplies.map((x) => nameKey(x.facility, x.nombre)))
+  const supplierByKey = new Map((suppliers ?? []).map((n) => [insumoNameKey(n), n]))
   const out: CsvPreviewRow<Insumo>[] = []
 
   rows.slice(1).forEach((r, i) => {
@@ -95,6 +126,8 @@ export function parseInsumosCsv(
     const categoria = cell(r, cCat)
     const rawCant = cell(r, cCant)
     const rawUni = cell(r, cUni)
+    const rawCont = cell(r, cCont)
+    const rawContUni = cell(r, cContUni)
     const rawMin = cell(r, cMin)
     const proveedor = cell(r, cProv)
     const ultimaCompra = cell(r, cFecha)
@@ -102,26 +135,43 @@ export function parseInsumosCsv(
     const nota = cell(r, cNota)
     const sedeRaw = cell(r, cSede)
     const ubicacion = cell(r, cUbi)
-    const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
+    const sede = checkFacilityCell(sedeRaw, facilities, 'la del insumo')
     const unidad = INSUMO_UNIDADES.find((u) => u.toLowerCase() === rawUni.toLowerCase())
-    const cantidad = parseQuantityText(rawCant)
-    const minimo = parseQuantityText(rawMin)
+    const cantidad = parseCommaDecimal(rawCant, 3)
+    const minimo = parseCommaDecimal(rawMin, 3)
+    const contenido = rawCont ? parseCommaDecimal(rawCont, 3) : null
+    const contUnidad = INSUMO_CONTENT_UNITS.find((u) => u === rawContUni.toLowerCase())
+    const supplier =
+      proveedor && suppliers ? supplierByKey.get(insumoNameKey(proveedor)) : proveedor
+    const rowFacility = sede.id ?? (sedeRaw ? '' : fallbackFacility)
     const costo = parseMoneyCell(rawCosto, 'Costo unit.')
 
     const rowErrors: string[] = []
     const expectedPrefix = INSUMO_TIPO_PREFIX[categoria as keyof typeof INSUMO_TIPO_PREFIX]
-    if (!id) rowErrors.push('Columna ID: vacío, requerido')
-    else if (!/^[A-Z]{3}-\d{3}$/.test(id))
-      rowErrors.push(`Columna ID: "${id}" formato inválido: debe ser PREFIJO-NNN (ej: FOR-001)`)
-    else if (expectedPrefix && !matchesIdFormat(id, expectedPrefix))
-      rowErrors.push(
-        `Columna ID: prefijo "${id.split('-')[0]}" no corresponde al tipo "${categoria}": esperado "${expectedPrefix}"`,
-      )
-    else if (seen.has(id))
-      rowErrors.push(
-        `Columna ID: "${id}" duplicado: ya existe en el sistema o se repite en el archivo`,
-      )
+    const idError = checkIdCell(id, {
+      prefixes,
+      expected: expectedPrefix,
+      expectedFrom: ['tipo', categoria],
+      seen,
+    })
+    if (idError) rowErrors.push(idError)
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
+    else if (nombre.length > INSUMO_NAME_MAX)
+      rowErrors.push(`Columna Nombre: máximo ${INSUMO_NAME_MAX} caracteres (${nombre.length})`)
+    else if (takenNames.has(nameKey(rowFacility, nombre)))
+      rowErrors.push(
+        `Columna Nombre: "${nombre}" ya existe en esa sede, en el sistema o en una fila anterior del archivo`,
+      )
+    if (proveedor && suppliers && !supplier)
+      rowErrors.push(
+        suppliers.length > 0
+          ? `Columna Proveedor: "${proveedor}" no está registrado en Finanzas. Proveedores registrados: ${suppliers.join(', ')}`
+          : `Columna Proveedor: "${proveedor}" no está registrado. Regístralo primero en Finanzas, pestaña Proveedores`,
+      )
+    else if (proveedor.length > INSUMO_SUPPLIER_MAX)
+      rowErrors.push(
+        `Columna Proveedor: máximo ${INSUMO_SUPPLIER_MAX} caracteres (${proveedor.length})`,
+      )
     if (!categoria) rowErrors.push('Columna Tipo: vacío, requerido')
     else if (!categorias.includes(categoria))
       rowErrors.push(
@@ -129,16 +179,37 @@ export function parseInsumosCsv(
       )
     if (!rawCant) rowErrors.push('Columna Cantidad: vacío, requerido')
     else if (cantidad === null)
-      rowErrors.push(`Columna Cantidad: "${rawCant}" debe ser un número con máximo 3 decimales`)
+      rowErrors.push(
+        `Columna Cantidad: "${rawCant}" no es válido. Número con coma para hasta 3 decimales, como 1250,5`,
+      )
     if (!rawUni) rowErrors.push('Columna Unidad: vacío, requerido')
     else if (!unidad)
       rowErrors.push(
         `Columna Unidad: "${rawUni}" no reconocida: esperado: ${INSUMO_UNIDADES.join(', ')}`,
       )
+    if (rawCont && (contenido === null || contenido <= 0))
+      rowErrors.push(
+        `Columna Contenido por unidad: "${rawCont}" no es válido. Número mayor que 0 con coma para hasta 3 decimales, como 200`,
+      )
+    if (rawContUni && !contUnidad)
+      rowErrors.push(
+        `Columna Unidad del contenido: "${rawContUni}" no reconocida: esperado: ${INSUMO_CONTENT_UNITS.join(', ')}`,
+      )
+    else if (contUnidad && unidad && contUnidad === unidad.toLowerCase())
+      rowErrors.push(
+        `Columna Unidad del contenido: "${contUnidad}" es la misma Unidad del stock. Déjala vacía`,
+      )
+    if (!!rawCont !== !!rawContUni)
+      rowErrors.push(
+        'Columnas Contenido por unidad y Unidad del contenido: van juntas, llena las dos o deja las dos vacías',
+      )
     if (!rawMin) rowErrors.push('Columna Mínimo: vacío, requerido')
     else if (minimo === null)
-      rowErrors.push(`Columna Mínimo: "${rawMin}" debe ser un número con máximo 3 decimales`)
-    if (!ubicacion) rowErrors.push('Columna Ubicación: vacío, requerido')
+      rowErrors.push(
+        `Columna Mínimo: "${rawMin}" no es válido. Número con coma para hasta 3 decimales, como 500`,
+      )
+    const locationError = checkLocationCell(ubicacion)
+    if (locationError) rowErrors.push(locationError)
     if (ultimaCompra && !isRealDate(ultimaCompra))
       rowErrors.push(`Columna Última compra: "${ultimaCompra}" debe ser YYYY-MM-DD`)
     else if (ultimaCompra > today)
@@ -146,15 +217,15 @@ export function parseInsumosCsv(
         `Columna Última compra: "${ultimaCompra}" es fecha futura: debe ser hoy o anterior`,
       )
     if ('error' in costo) rowErrors.push(costo.error)
-    if (nota.length > NOTE_MAX) rowErrors.push(`Columna Notas: máximo ${NOTE_MAX} caracteres`)
-    if (!sedeRaw && hasSeveralSedes)
-      rowErrors.push('Columna Sede: vacía. Con más de una sede debes indicar la del insumo')
-    if (sedeRaw && facilityId === null)
-      rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
+    const notesError = checkNotesCell(nota, INSUMO_NOTES_MAX)
+    if (notesError) rowErrors.push(notesError)
+    if (sede.error) rowErrors.push(sede.error)
 
     const ok = rowErrors.length === 0
-    if (ok) seen.add(id)
-    const sedeName = facilities.find((f) => f.id === facilityId)?.name ?? sedeRaw
+    if (ok) {
+      seen.add(id)
+      takenNames.add(nameKey(rowFacility, nombre))
+    }
     out.push({
       line: i + 2,
       ok,
@@ -163,12 +234,14 @@ export function parseInsumosCsv(
         id,
         nombre,
         categoria,
-        proveedor,
+        supplier || proveedor,
         rawCant,
         unidad ?? rawUni,
+        rawCont,
+        contUnidad ?? rawContUni,
         rawMin,
         ubicacion,
-        sedeName,
+        sede.label,
         ultimaCompra,
         rawCosto,
         nota,
@@ -182,14 +255,16 @@ export function parseInsumosCsv(
             cantidad: cantidad ?? 0,
             minimo: minimo ?? 0,
             unidad: unidad ?? rawUni,
-            proveedor,
+            proveedor: supplier ?? '',
+            contenidoPorUnidad: contenido,
+            contenidoUnidad: contUnidad ?? '',
             ubicacion,
             ultimaCompra,
             unit_cost: 'value' in costo ? costo.value : null,
             nota: nota || null,
             // Undefined for a blank Sede: the page fills in the active facility,
             // same as a manual create (see importInsumos in insumosService.ts).
-            facility: facilityId ?? undefined,
+            facility: sede.id,
           }
         : undefined,
     })
@@ -200,24 +275,26 @@ export function parseInsumosCsv(
 
 export const INSUMO_CSV_TEMPLATE_FILENAME = 'plantilla_insumos.csv'
 
-export function insumoCsvTemplate(facilityNames: string[]) {
+export function insumoCsvTemplate(facilityNames: string[], suppliers?: readonly string[]) {
   return {
     filename: INSUMO_CSV_TEMPLATE_FILENAME,
     headers: INSUMO_CSV_COLS,
     rows: [
       [
-        'FOR-001',
+        'ALI-001',
         'Concentrado lechero 18%',
-        'Forraje',
-        'Solla',
-        '1500',
+        'Alimento',
+        suppliers ? (suppliers[0] ?? '') : 'Solla',
+        commaDecimal(1250.5),
         'kg',
+        '',
+        '',
         '500',
         'Bodega 1',
         facilityNames[0] ?? '',
         '2025-01-15',
         '15000',
-        'Proveedor de confianza',
+        'Guardar en lugar seco',
       ],
     ],
   }
@@ -226,38 +303,37 @@ export function insumoCsvTemplate(facilityNames: string[]) {
 export function InsumosImportModal({
   existingIds,
   facilities,
+  existingSupplies = [],
+  suppliers,
   onCancel,
   onImport,
 }: {
   existingIds: string[]
   facilities: ImportFacility[]
+  existingSupplies?: ParseInsumosOptions['existingSupplies']
+  suppliers?: readonly string[]
   onCancel: () => void
-  onImport: (rows: Insumo[]) => Promise<void>
+  onImport: (rows: Insumo[]) => Promise<CsvImportOutcome>
 }) {
   const facilityNames = useMemo(() => facilities.map((f) => f.name), [facilities])
-  const specs = useMemo(() => insumoImportSpecs(INSUMO_CATEGORIAS, facilityNames), [facilityNames])
+  const specs = useMemo(() => insumoOwnSpecs(INSUMO_CATEGORIAS, undefined, suppliers), [suppliers])
+  const shared = useMemo(
+    () => insumoSharedColumns(INSUMO_CATEGORIAS, facilityNames),
+    [facilityNames],
+  )
   return (
     <CsvImportModal<Insumo>
       title="Importar insumos desde CSV o Excel"
-      subtitle={
-        <>
-          <span className="block">Columnas requeridas: todas excepto Sede y Notas.</span>
-          <span className="block">
-            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
-            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.
-          </span>
-        </>
-      }
       headers={INSUMO_CSV_COLS}
       specs={specs}
+      shared={shared}
       errorsFilename="insumos-errores"
-      parse={(text) => parseInsumosCsv(text, { existingIds, facilities })}
-      onImport={async (rows) => {
-        await onImport(rows)
-        return { status: 'OK' }
-      }}
+      parse={(text) =>
+        parseInsumosCsv(text, { existingIds, facilities, existingSupplies, suppliers })
+      }
+      onImport={onImport}
       onCancel={onCancel}
-      template={insumoCsvTemplate(facilityNames)}
+      template={insumoCsvTemplate(facilityNames, suppliers)}
       // The Sede column is checked against the local copy of the facilities: pull it
       // first, so a facility renamed or deleted elsewhere is not read stale.
       onOpen={() => void syncAfterImport()}

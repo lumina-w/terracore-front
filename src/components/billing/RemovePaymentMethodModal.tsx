@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { removePaymentMethod } from '@/features/billing/billingService'
+import { useToast } from '@/hooks/useToast'
 
 interface Props {
   /** Closes the modal. Receives whether the card was actually removed. */
@@ -15,6 +16,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   const { blockedOffline, modal: connectionModal } = useConnectionGuard()
+  const showToast = useToast()
 
   const handleConfirm = async () => {
     if (blockedOffline()) return
@@ -22,6 +24,7 @@ export function RemovePaymentMethodModal({ onClose }: Props) {
     setLoading(true)
     try {
       await removePaymentMethod()
+      showToast('Tarjeta eliminada')
       onClose(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo quitar el método de pago.')

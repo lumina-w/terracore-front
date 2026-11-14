@@ -14,6 +14,21 @@ vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
 vi.mock('@/hooks/useFacilityPermissions', () => ({ useFacilityPermissions: vi.fn() }))
 vi.mock('@/hooks/useUsuarios', () => ({ useUsuarios: vi.fn() }))
 vi.mock('@/hooks/useTenantStatus', () => ({ useTenantStatus: vi.fn() }))
+vi.mock('@/hooks/useLocations', () => ({
+  useLocations: () => ({
+    locations: [],
+    all: [],
+    loading: false,
+    ensure: vi.fn(),
+    rename: vi.fn(),
+    move: vi.fn(),
+    remove: vi.fn(),
+  }),
+}))
+vi.mock('@/hooks/useLocationUsage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useLocationUsage')>()),
+  useLocationUsage: () => new Map(),
+}))
 vi.mock('@/lib/facilityLock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/facilityLock')>()),
   countFacilityRecords: vi.fn(async () => [
@@ -91,6 +106,9 @@ function renderFacilities() {
   )
 }
 
+// The cards read users and accesses; a suite that tests them overrides this.
+beforeEach(() => mockNoAccessData())
+
 describe('FacilitiesPage', () => {
   beforeEach(() => {
     vi.mocked(useTrialGuard).mockReturnValue({
@@ -115,6 +133,7 @@ describe('FacilitiesPage', () => {
     expect(screen.queryByText('Nueva sede')).toBeNull()
     expect(screen.queryByTitle('Editar')).toBeNull()
     expect(screen.queryByTitle('Eliminar')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Gestionar/ })).toBeNull()
     expect(screen.queryByText('Accesos por sede')).toBeNull()
   })
 
@@ -122,9 +141,11 @@ describe('FacilitiesPage', () => {
     mockRole(true)
     renderFacilities()
     expect(screen.getByText('Nueva sede')).toBeInTheDocument()
-    expect(screen.getByTitle('Editar')).toBeInTheDocument()
-    expect(screen.getByTitle('Eliminar')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gestionar' })).toBeInTheDocument()
     expect(screen.getByText('Accesos por sede')).toBeInTheDocument()
+    // Editar, Accesos and the trash icon of each card live inside Gestionar now.
+    expect(screen.queryByTitle('Editar')).toBeNull()
+    expect(screen.queryByTitle('Eliminar')).toBeNull()
   })
 })
 
@@ -269,8 +290,35 @@ function usuario(id: string, nombre: string, rol: 'Operario' | 'Colaborador' | '
 
 const SECOND: Facility = { ...FACILITY, id: 'f-2', name: 'Corral Norte', type: 'pen' }
 
-describe('FacilityForm on edit', () => {
+/** Gestionar opens the info modal of the facility; its Editar opens the form. */
+async function openEdit() {
+  await userEvent.click(screen.getByRole('button', { name: 'Gestionar' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Editar/ }))
+}
+
+function mockNoAccessData() {
+  vi.mocked(useFacilityPermissions).mockReturnValue({
+    permissions: [],
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+    grant: vi.fn(),
+    revoke: vi.fn(),
+  })
+  vi.mocked(useUsuarios).mockReturnValue({
+    usuarios: [],
+    loading: false,
+    error: null,
+    refetch: vi.fn(),
+    invite: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+  })
+}
+
+describe('Datos tab of Gestionar', () => {
   beforeEach(() => {
+    mockNoAccessData()
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
       isReadOnly: false,
@@ -284,7 +332,7 @@ describe('FacilityForm on edit', () => {
   it('keeps Guardar disabled until something changes, and again once it is undone', async () => {
     mockFacilitiesList([FACILITY])
     renderFacilities()
-    await userEvent.click(screen.getByTitle('Editar'))
+    await openEdit()
     const save = screen.getByText('Guardar cambios').closest('button')!
     expect(save).toBeDisabled()
     const name = screen.getByPlaceholderText('Ej. Finca Santa Rosa')
@@ -306,7 +354,7 @@ describe('FacilityForm on edit', () => {
       remove: vi.fn(),
     })
     renderFacilities()
-    await userEvent.click(screen.getByTitle('Editar'))
+    await openEdit()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     await userEvent.click(screen.getByLabelText(/^Tipo/))
     await userEvent.click(screen.getByRole('button', { name: 'Corral' }))
@@ -324,7 +372,7 @@ describe('FacilityForm on edit', () => {
   it('does not save a facility with an empty field, even an old one saved without address', async () => {
     mockFacilitiesList([{ ...FACILITY, address: '' }])
     renderFacilities()
-    await userEvent.click(screen.getByTitle('Editar'))
+    await openEdit()
     const save = screen.getByText('Guardar cambios').closest('button')!
     await userEvent.type(screen.getByPlaceholderText('Ej. Finca Santa Rosa'), ' 2')
     expect(save).toBeDisabled()
@@ -376,6 +424,18 @@ describe('FacilityAccessModal', () => {
 
   const dialog = () => screen.getByRole('dialog', { name: 'Accesos por sede' })
 
+  it('lists on each card the users who enter it, admins first', () => {
+    renderFacilities()
+    const first = within(screen.getByText('Finca La Esperanza').closest('article')!)
+    expect(first.getByText('Usuarios con acceso (2)')).toBeInTheDocument()
+    expect(first.getByText('Ana Ruiz')).toBeInTheDocument()
+    expect(first.getByText('Carla Gómez')).toBeInTheDocument()
+    expect(first.queryByText('Beto Díaz')).toBeNull()
+    const second = within(screen.getByText('Corral Norte').closest('article')!)
+    expect(second.getByText('Usuarios con acceso (1)')).toBeInTheDocument()
+    expect(second.queryByText('Ana Ruiz')).toBeNull()
+  })
+
   it('opens as a modal on /sedes, not as another page', async () => {
     renderFacilities()
     await userEvent.click(screen.getByText('Accesos por sede'))
@@ -397,15 +457,23 @@ describe('FacilityAccessModal', () => {
     expect(within(dialog()).queryByLabelText('Acceso de Carla Gómez')).toBeNull()
   })
 
-  it('opens on the facility of the card whose Accesos was clicked', async () => {
+  it('shows the accesses of the card whose Gestionar was clicked, in its Accesos tab', async () => {
     renderFacilities()
     const card = screen.getByText('Corral Norte').closest('article')!
-    await userEvent.click(within(card).getByText('Accesos'))
-    expect(within(dialog()).getByLabelText('Sede')).toHaveTextContent('Corral Norte (Corral)')
-    expect(within(dialog()).getByLabelText('Acceso de Ana Ruiz')).toHaveAttribute(
+    await userEvent.click(within(card).getByRole('button', { name: 'Gestionar' }))
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /Editar/ }),
+    )
+    const manage = screen.getByRole('dialog', { name: 'Editar Corral Norte' })
+    await userEvent.click(within(manage).getByRole('tab', { name: /Accesos/ }))
+    expect(within(manage).queryByLabelText('Sede')).toBeNull()
+    expect(within(manage).getByLabelText('Acceso de Ana Ruiz')).toHaveAttribute(
       'aria-checked',
       'false',
     )
+    await userEvent.click(within(manage).getByLabelText('Acceso de Ana Ruiz'))
+    await userEvent.click(within(manage).getByText('Guardar cambios'))
+    expect(grant).toHaveBeenCalledWith('u-1', 'f-2')
   })
 
   it('keeps changes of several facilities and saves them together', async () => {
@@ -466,7 +534,7 @@ describe('FacilityAccessModal', () => {
   })
 })
 
-describe('deleting a facility', () => {
+describe('info modal of a facility', () => {
   beforeEach(() => {
     vi.mocked(useTrialGuard).mockReturnValue({
       isBlocked: false,
@@ -479,9 +547,40 @@ describe('deleting a facility', () => {
     mockFacilitiesList([FACILITY])
   })
 
+  it('opens from Gestionar with Cerrar, Eliminar and Editar as the primary, last', async () => {
+    renderFacilities()
+    await userEvent.click(screen.getByRole('button', { name: 'Gestionar' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Sede · Finca')).toBeInTheDocument()
+    expect(within(dialog).getByText('Km 4')).toBeInTheDocument()
+    const labels = within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.textContent?.trim())
+      .filter((t) => ['Cerrar', 'Editar', 'Eliminar'].includes(t ?? ''))
+    expect(labels).toEqual(['Cerrar', 'Eliminar', 'Editar'])
+  })
+})
+
+describe('deleting a facility', () => {
+  beforeEach(() => {
+    vi.mocked(useTrialGuard).mockReturnValue({
+      isBlocked: false,
+      isReadOnly: false,
+      needsCard: false,
+      status: null,
+    })
+    vi.mocked(useTenantStatus).mockReturnValue(tenantStatus('profesional'))
+    mockRole(true)
+    mockFacilitiesList([FACILITY])
+    mockNoAccessData()
+  })
+
   it('warns that its records are paused and lose their facility, with the count per module', async () => {
     renderFacilities()
-    await userEvent.click(screen.getByTitle('Eliminar'))
+    await userEvent.click(screen.getByRole('button', { name: 'Gestionar' }))
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }),
+    )
     expect(
       await screen.findByText(/quedan en pausa: no se podrán editar ni eliminar/),
     ).toBeInTheDocument()

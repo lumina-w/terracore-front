@@ -71,7 +71,7 @@ export function PaymentHistorySection() {
                 <Button
                   variant="outline"
                   size="sm"
-                  iconRight={<Icon name="chevron-right" size={14} />}
+                  iconLeft={<Icon name="chevron-right" size={14} />}
                   onClick={() => setPage((p) => p + 1)}
                   disabled={!data.next}
                 >

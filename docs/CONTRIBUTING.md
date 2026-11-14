@@ -22,9 +22,7 @@ Ver [docs/SETUP.md](SETUP.md) para setup local.
 
 ### Estilos
 
-- Tailwind v4 — sin archivo `tailwind.config.js`.
-- Usar `cn()` de `src/lib/utils.ts` para clases condicionales.
-- No CSS-in-JS ni módulos CSS.
+Las reglas de diseño (componentes compartidos, chips de tipo, tarjetas KPI, estilos) están en `docs/DESIGN.md`.
 
 ### Linting
 

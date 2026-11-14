@@ -19,6 +19,16 @@ export function fmtMoney(n: number): string {
   }).format(n)
 }
 
+/** An amount short enough for a chart axis or the middle of a donut: "$ 39,9 M", "$ 850 mil". */
+export function fmtMoneyShort(n: number): string {
+  const sign = n < 0 ? '-' : ''
+  const v = Math.abs(n)
+  if (v >= 1_000_000)
+    return `${sign}$ ${(v / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`
+  if (v >= 1000) return `${sign}$ ${Math.round(v / 1000).toLocaleString('es-CO')} mil`
+  return `${sign}$ ${v.toLocaleString('es-CO')}`
+}
+
 export function fmtNumber(n: number): string {
   return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(n)
 }

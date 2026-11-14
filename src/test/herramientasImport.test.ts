@@ -5,12 +5,14 @@ vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 import { parseHerramientasCsv } from '@/features/herramientas/herramientasImport'
 import { TOOL_IMPORT_HEADERS, toolImportSpecs } from '@/features/herramientas/importSpecs'
 
+/** The headers of the files exported before the rename: they still import. */
 const HEADER = 'ID,Nombre,Condicion,UltimoMantenimiento,CostoCompra,CostoMantenimiento,Notas,Sede'
+const TODAY = '2026-11-14'
 const ONE = [{ id: 'fac-1', name: 'Bodega Principal', is_active: true }]
 const TWO = [...ONE, { id: 'fac-2', name: 'Corral 2', is_active: true }]
 
 const parse = (lines: string[], facilities = ONE, existingIds: string[] = []) =>
-  parseHerramientasCsv([HEADER, ...lines].join('\n'), { facilities, existingIds })
+  parseHerramientasCsv([HEADER, ...lines].join('\n'), { facilities, existingIds, today: TODAY })
 
 describe('parseHerramientasCsv', () => {
   it('reads a "Código" header as ID, and the old "ID" header still works', () => {
@@ -32,30 +34,30 @@ describe('parseHerramientasCsv', () => {
   it('reports the missing required columns', () => {
     const res = parseHerramientasCsv('Nombre\nPala', { facilities: ONE })
     expect(res.errors).toContain("Falta columna 'ID'.")
-    expect(res.errors).toContain("Falta columna 'CostoCompra'.")
+    expect(res.errors).toContain("Falta columna 'Costo compra'.")
   })
 
-  it('applies the shared money rule: 0 and 2 decimals pass, thousands separators and commas do not', () => {
+  it('applies the shared money rule: 0 and a decimal comma pass, dots do not', () => {
     const res = parse([
-      'HER-010,A,Bueno,2026-01-01,0,1500.50,,',
+      'HER-010,A,Bueno,2026-01-01,0,"1500,50",,',
       'HER-011,B,Bueno,2026-01-01,1.500,0,,',
-      'HER-012,C,Bueno,2026-01-01,"1,5",0,,',
+      'HER-012,C,Bueno,2026-01-01,1.5,0,,',
       'HER-013,D,Bueno,2026-01-01,,0,,',
       'HER-014,E,Bueno,2026-01-01,-3,0,,',
     ])
     expect(res.rows[0].ok).toBe(true)
     expect(res.rows[0].data).toMatchObject({ purchase_cost: 0, maintenance_cost: 1500.5 })
-    expect(res.rows[1].error).toMatch(/Columna CostoCompra: "1.500" no es válido/)
-    expect(res.rows[2].error).toMatch(/Columna CostoCompra: "1,5" no es válido/)
-    expect(res.rows[3].error).toMatch(/Columna CostoCompra: vacío \(requerido\)/)
-    expect(res.rows[4].error).toMatch(/Columna CostoCompra: "-3" no es válido/)
+    expect(res.rows[1].error).toMatch(/Columna Costo compra: "1.500" no es válido/)
+    expect(res.rows[2].error).toMatch(/Columna Costo compra: "1.5" no es válido/)
+    expect(res.rows[3].error).toMatch(/Columna Costo compra: vacío \(requerido\)/)
+    expect(res.rows[4].error).toMatch(/Columna Costo compra: "-3" no es válido/)
   })
 
   it('Sede: blank means the active facility when there is only one', () => {
     const res = parse(['HER-020,Pala,Bueno,2026-01-01,0,0,,'])
     expect(res.rows[0].ok).toBe(true)
     expect(res.rows[0].data?.facility).toBeUndefined()
-    expect(res.rows[0].cells.at(-1)).toBe('Sede activa')
+    expect(res.rows[0].cells[TOOL_IMPORT_HEADERS.indexOf('Sede')]).toBe('Sede activa')
   })
 
   it('Sede: required with more than one facility, and must be a registered one', () => {
@@ -96,10 +98,25 @@ describe('parseHerramientasCsv', () => {
       ['HER-001'],
     )
     expect(res.rows.map((r) => r.ok)).toEqual([false, true, false, false, false])
-    expect(res.rows[0].error).toBe('ID duplicado')
-    expect(res.rows[2].error).toBe('ID duplicado')
-    expect(res.rows[3].error).toMatch(/Columna Condicion: "Rota" no reconocido/)
-    expect(res.rows[4].error).toMatch(/Columna UltimoMantenimiento: vacío/)
+    expect(res.rows[0].error).toContain('Columna ID: "HER-001" duplicado')
+    expect(res.rows[2].error).toContain('Columna ID: "HER-030" duplicado')
+    expect(res.rows[3].error).toMatch(/Columna Condición: "Rota" no reconocido/)
+    expect(res.rows[4].error).toMatch(/Columna Último mantenimiento: vacío/)
+  })
+
+  it('refuses a future or malformed maintenance date and a deactivated facility', () => {
+    const res = parse(
+      [
+        'HER-050,Pala,Bueno,2026-12-01,0,0,,',
+        'HER-051,Pala,Bueno,01/02/2026,0,0,,',
+        'HER-052,Pala,bueno,2026-01-01,0,0,,Vieja',
+      ],
+      [...ONE, { id: 'fac-3', name: 'Vieja', is_active: false }],
+    )
+    expect(res.rows[0].error).toContain('es fecha futura')
+    expect(res.rows[1].error).toContain('debe ser YYYY-MM-DD')
+    expect(res.rows[2].error).toContain('está desactivada')
+    expect(res.rows[2].error).not.toContain('Condición')
   })
 })
 
@@ -108,12 +125,12 @@ describe('Herramientas import columns', () => {
     expect([...TOOL_IMPORT_HEADERS]).toEqual([
       'ID',
       'Nombre',
-      'Condicion',
-      'UltimoMantenimiento',
-      'CostoCompra',
-      'CostoMantenimiento',
-      'Notas',
+      'Condición',
+      'Último mantenimiento',
+      'Costo compra',
+      'Costo mantenimiento',
       'Sede',
+      'Notas',
     ])
     expect(toolImportSpecs(['Bueno']).map((s) => s.col)).toEqual([...TOOL_IMPORT_HEADERS])
     const res = parse(['HER-040,Pala,Bueno,2026-01-01,10,20,Nota,Bodega Principal'])
@@ -124,8 +141,18 @@ describe('Herramientas import columns', () => {
       '2026-01-01',
       '10',
       '20',
-      'Nota',
       'Bodega Principal',
+      'Nota',
     ])
+    // A file with the new headers reads the same.
+    const fresh = parseHerramientasCsv(
+      [
+        TOOL_IMPORT_HEADERS.join(','),
+        'HER-041,Pala,Bueno,2026-01-01,10,20,Bodega Principal,Nota',
+      ].join('\n'),
+      { facilities: ONE, today: TODAY },
+    )
+    expect(fresh.rows[0].ok).toBe(true)
+    expect(fresh.rows[0].data?.notas).toBe('Nota')
   })
 })

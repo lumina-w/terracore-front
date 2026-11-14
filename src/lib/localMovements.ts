@@ -13,7 +13,7 @@ import { todayInBogota } from './dates'
  * - `pending`: an adjustment or an initial stock still in the outbox, valued at
  *   the supply's unit cost it carries now, on the day it was queued.
  *
- * Best effort and said so on screen (`LocalFigureNotice`): a movement that the
+ * Best effort and said so on screen (`OfflineBanner`): a movement that the
  * server already took but this list has not been refreshed with is missing until
  * the next warm-up.
  */

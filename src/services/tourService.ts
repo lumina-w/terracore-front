@@ -20,6 +20,18 @@ const sidebarLink = (href: string) => `aside[data-tour="nav"] a[href="${href}"]`
 const navLink = (href: string) =>
   `nav[data-tour="nav"] a[href="${href}"], [data-nav-sheet] a[href="${href}"]`
 
+/** `icon` of a step that shows the TerraCore logo instead of a lucide icon. */
+export const TERRACORE_ICON = 'terracore'
+
+/** The title is drawn as HTML by intro.js: a name typed by the user goes in as text. */
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** "¡Hola, Ana!", or "¡Hola!" while the name is unknown. */
+export const greeting = (firstName: string): string => {
+  const name = firstName.trim()
+  return name ? `¡Hola, ${escapeHtml(name)}!` : '¡Hola!'
+}
+
 /** Text of a step, fixed or written for what the tenant produces. */
 type StepText = string | ((operation: OperationType | null) => string)
 
@@ -29,6 +41,8 @@ export interface TourStep {
   intro: StepText
   position?: 'top' | 'bottom' | 'left' | 'right' | 'floating' | 'bottom-right-aligned'
   title?: string
+  /** Lucide icon drawn next to the title; a module step uses its menu icon (`navigation.ts`). */
+  icon?: string
   tooltipClass?: string
   highlightClass?: string
   /**
@@ -46,11 +60,13 @@ export interface TourStep {
    * the menu still shows them because the status has not loaded yet.
    */
   needs?: 'animals' | 'crops'
+  /** The welcome: its title greets the user by first name ("¡Hola, Ana!"). */
+  greet?: boolean
 }
 
 export interface ResolvedTourStep extends Omit<
   TourStep,
-  'element' | 'order' | 'desktop' | 'needs' | 'intro'
+  'element' | 'order' | 'desktop' | 'needs' | 'intro' | 'greet'
 > {
   element?: Element
   intro: string
@@ -115,14 +131,17 @@ const offlineIntro = (operation: OperationType | null) =>
  */
 const ALL_STEPS: TourStep[] = [
   {
-    title: '¡Bienvenido a TerraCore!',
+    title: '¡Hola!',
+    icon: TERRACORE_ICON,
+    greet: true,
     intro:
-      'Tu plataforma de gestión agropecuaria. Te mostramos en un minuto cada módulo del menú y cómo trabajar sin conexión.',
+      '<span class="tc-tour-tagline">Bienvenid@ a TerraCore | Campo inteligente</span>Tu plataforma de gestión agropecuaria. Te mostramos en un minuto cada módulo del menú y cómo trabajar sin conexión.',
     order: 0,
   },
   {
     element: 'nav[data-tour="nav"]',
     title: 'Tu menú',
+    icon: 'panel-left',
     intro:
       'Este menú inferior es tu forma de moverte por la plataforma. Los módulos que más usas están a la mano y el resto en "Más".',
     position: 'top',
@@ -138,6 +157,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/panel'),
     desktop: { element: sidebarLink('/panel'), position: 'right' },
     title: 'Panel Central',
+    icon: 'layout-dashboard',
     intro: (operation) =>
       showsAnimals(operation)
         ? 'Resumen de tu operación: indicadores clave, alertas de stock y vacunas, y la tendencia de producción.'
@@ -148,6 +168,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/animales'),
     desktop: { element: sidebarLink('/animales'), position: 'right' },
     title: 'Animales',
+    icon: 'beef',
     intro: 'Registra y consulta cada animal con su código, raza, peso y estado sanitario.',
     position: 'top',
     needs: 'animals',
@@ -156,6 +177,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/cultivos'),
     desktop: { element: sidebarLink('/cultivos'), position: 'right' },
     title: 'Cultivos',
+    icon: 'sprout',
     intro: 'Lleva tus lotes sembrados: cultivo, área, fecha de siembra y estado hasta la cosecha.',
     position: 'top',
     needs: 'crops',
@@ -164,6 +186,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/insumos'),
     desktop: { element: sidebarLink('/insumos'), position: 'right' },
     title: 'Insumos',
+    icon: 'package',
     intro: (operation) =>
       `Inventario de ${byOperation(operation, {
         ganadera: 'alimentos, medicamentos y suplementos',
@@ -176,6 +199,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/herramientas'),
     desktop: { element: sidebarLink('/herramientas'), position: 'right' },
     title: 'Herramientas',
+    icon: 'wrench',
     intro: 'Controla equipos y herramientas de la finca, su estado y dónde están.',
     position: 'top',
   },
@@ -183,6 +207,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/produccion'),
     desktop: { element: sidebarLink('/produccion'), position: 'right' },
     title: 'Producción',
+    icon: 'trending-up',
     intro: (operation) =>
       `Registra lotes de ${byOperation(operation, {
         ganadera: 'leche, huevos o carne',
@@ -195,6 +220,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/salud-animal'),
     desktop: { element: sidebarLink('/salud-animal'), position: 'right' },
     title: 'Salud Animal',
+    icon: 'stethoscope',
     intro:
       'Programa vacunas y tratamientos, y recibe avisos antes de que venzan las próximas dosis.',
     position: 'top',
@@ -203,6 +229,7 @@ const ALL_STEPS: TourStep[] = [
   {
     element: '[data-tour="more"]',
     title: 'Más módulos',
+    icon: 'ellipsis',
     intro: 'Toca "Más" para abrir el resto de módulos, tu perfil y el cierre de sesión. Veámoslos.',
     position: 'top',
     mobileOnly: true,
@@ -212,6 +239,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/usuarios'),
     desktop: { element: sidebarLink('/usuarios'), position: 'right' },
     title: 'Usuarios',
+    icon: 'users',
     intro: 'Invita a tu equipo y define qué puede hacer cada persona: administrador u operario.',
     position: 'top',
   },
@@ -219,6 +247,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/sedes'),
     desktop: { element: sidebarLink('/sedes'), position: 'right' },
     title: 'Sedes',
+    icon: 'map-pin',
     intro: 'Administra tus fincas o sedes y filtra toda la información por cada una.',
     position: 'top',
   },
@@ -226,6 +255,7 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/finanzas'),
     desktop: { element: sidebarLink('/finanzas'), position: 'right' },
     title: 'Finanzas',
+    icon: 'dollar-sign',
     intro:
       'Ingresos, costos, compras, pérdidas y rentabilidad por lote para saber cuánto deja cada actividad.',
     position: 'top',
@@ -234,12 +264,14 @@ const ALL_STEPS: TourStep[] = [
     element: navLink('/suscripcion'),
     desktop: { element: sidebarLink('/suscripcion'), position: 'right' },
     title: 'Suscripción',
+    icon: 'credit-card',
     intro: 'Consulta tu plan, tus días de prueba, tu método de pago y el historial de cobros.',
     position: 'top',
   },
   {
     element: '[data-tour="perfil"]',
     title: 'Tu perfil',
+    icon: 'user-round',
     intro: 'Actualiza tu nombre, cargo y contraseña desde aquí.',
     position: 'top',
     desktop: { position: 'right' },
@@ -248,6 +280,7 @@ const ALL_STEPS: TourStep[] = [
   {
     element: '[data-tour="logout"]',
     title: 'Cerrar sesión',
+    icon: 'log-out',
     intro:
       'Cierra tu sesión cuando termines. Tu sesión se mantiene abierta aunque no tengas internet, así que solo hace falta si compartes el dispositivo.',
     position: 'top',
@@ -256,6 +289,7 @@ const ALL_STEPS: TourStep[] = [
   {
     element: '[data-tour="sync"]',
     title: 'Modo sin conexión',
+    icon: 'cloud-off',
     intro: offlineIntro,
     position: 'bottom-right-aligned',
     tooltipClass: 'tc-tour-tooltip tc-tour-tooltip--feature',
@@ -264,6 +298,7 @@ const ALL_STEPS: TourStep[] = [
   },
   {
     title: '¡Todo listo!',
+    icon: 'circle-check',
     intro:
       '<strong>Empieza por el módulo que más usas.</strong><br/><br/>Si tienes dudas, haz clic en el botón <strong>?</strong> del encabezado para repetir este tour cuando quieras.',
     order: 7,
@@ -295,14 +330,17 @@ export const tourService = {
    * modules before the "Más" step, sheet modules after it.
    *
    * `operation` is what the tenant produces (null while unknown, which reads as
-   * mixta): it drops the steps of the other axis and words the texts for it.
+   * mixta): it drops the steps of the other axis and words the texts for it. `firstName`
+   * goes in the welcome's title.
    */
   resolveSteps: (
     isDesktop: boolean = isDesktopViewport(),
     operation: OperationType | null = null,
+    firstName = '',
   ): ResolvedTourStep[] =>
     ALL_STEPS.flatMap((step, index) => {
-      const { element, order, mobileOnly, desktop, needs, intro, ...base } = step
+      const { element, order, mobileOnly, desktop, needs, intro, greet, ...base } = step
+      if (greet) base.title = greeting(firstName)
       if (isDesktop && mobileOnly) return []
       if (needs === 'animals' && !showsAnimals(operation)) return []
       if (needs === 'crops' && !showsCrops(operation)) return []

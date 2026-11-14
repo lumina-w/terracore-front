@@ -33,6 +33,8 @@ export interface BatchMovement {
   quantity: number
   date: string
   note: string
+  /** UUID of whoever recorded it, once the server has it. */
+  createdBy?: string
   pending?: boolean
 }
 
@@ -74,6 +76,7 @@ export function useBatchMovements() {
         quantity: Number(r.quantity ?? 0),
         date: r.date,
         note: r.note ?? '',
+        createdBy: typeof r.created_by === 'string' ? r.created_by : undefined,
         pending: r._dirty === true ? true : undefined,
       })),
     [rows],

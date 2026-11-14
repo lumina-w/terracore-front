@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { FilterPopover } from '@/components/shared/SortableTh'
+import { FilterPanel } from '@/components/shared/SortableTh'
 
-describe('shared FilterPopover', () => {
+describe('shared FilterPanel', () => {
   it('keeps only digits in a digits filter', () => {
     const onChange = vi.fn()
     render(
-      <FilterPopover
+      <FilterPanel
         colLabel="Teléfono"
         kind="digits"
         value=""
         onChange={onChange}
         onClose={() => {}}
-        rect={null}
       />,
     )
     const input = screen.getByLabelText('Filtrar Teléfono')
@@ -22,18 +21,17 @@ describe('shared FilterPopover', () => {
     expect(onChange).toHaveBeenCalledWith('5730012')
   })
 
-  it('shows the option labels of a multi filter but filters on the values', () => {
+  it('shows the option labels of a list filter but filters on the values', () => {
     const onChange = vi.fn()
     render(
-      <FilterPopover
+      <FilterPanel
         colLabel="Tipo"
-        kind="multi"
+        kind="list"
         options={['entrada', 'salida']}
         optionLabels={{ entrada: 'Entrada', salida: 'Salida' }}
         value={[]}
         onChange={onChange}
         onClose={() => {}}
-        rect={null}
       />,
     )
     fireEvent.click(screen.getByText('Salida'))

@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/db', async () => (await import('./fakeDexie')).fakeDbModule())
 vi.mock('@/services/auth', () => ({
@@ -123,10 +122,8 @@ describe('quantities in the supply summary and detail', () => {
     unit_cost: 20,
   } as unknown as Insumo
 
-  it('the critical stock pill shows 0,125 kg', async () => {
-    const user = userEvent.setup()
+  it('the critical stock row shows 0,125 kg', () => {
     render(<SuppliesSummaryCards insumos={[insumo]} loading={false} />)
-    await user.click(screen.getByText('Ver resumen'))
     expect(screen.getAllByText(/0,125/).length).toBeGreaterThan(0)
   })
 

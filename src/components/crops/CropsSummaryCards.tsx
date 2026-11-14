@@ -1,9 +1,14 @@
-import { useMemo, useState } from 'react'
-import { Collapse } from '@/components/molecules/collapse'
-import { cn } from '@/lib/utils'
+import { useMemo } from 'react'
 import { Icon } from '@/components/ui/icon'
-import { TextAction } from '@/components/ui/text-action'
-import { SummaryCard } from '@/components/molecules/summary-card'
+import {
+  KpiCard,
+  KpiCardSkeleton,
+  KpiDistribution,
+  KpiEmpty,
+} from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
+import { cropTypeItem } from '@/components/molecules/type-items'
 import {
   CLOSE_REASONS,
   CLOSE_REASON_LABEL,
@@ -21,64 +26,24 @@ import {
 type CycleKey = 'abierto' | CloseReason
 const CYCLE_KEYS: CycleKey[] = ['abierto', ...CLOSE_REASONS]
 const CYCLE_LABEL: Record<CycleKey, string> = { abierto: 'En curso', ...CLOSE_REASON_LABEL }
-const CYCLE_DOT: Record<CycleKey, string> = {
-  abierto: 'bg-success',
-  cosecha_final: 'bg-info',
-  perdida_total: 'bg-destructive',
-  renovacion: 'bg-warning',
-  otro: 'bg-muted-foreground',
-}
-
-function SummarySkeleton() {
-  return (
-    <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]">
-      <div className="h-3.5 w-28 rounded tc-skeleton" />
-      <div className="h-[30px] w-14 rounded tc-skeleton" />
-      <div className="flex flex-wrap gap-1.5">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-5 w-16 rounded-pill tc-skeleton" />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs italic text-muted-foreground">{children}</span>
-}
-
-function MobileTile({
-  value,
-  label,
-  tone,
-}: {
-  value: React.ReactNode
-  label: string
-  tone?: 'error' | 'accent'
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5',
-        tone === 'accent' ? 'border-accent-100 bg-accent-50' : 'border-border bg-white',
-      )}
-    >
-      <span
-        className={cn(
-          'text-xl font-bold tabular-nums',
-          tone === 'error' && 'text-destructive-900',
-          tone === 'accent' && 'text-accent-900',
-        )}
-      >
-        {value}
-      </span>
-      <span
-        className={cn('text-2xs', tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground')}
-      >
-        {label}
-      </span>
-    </div>
-  )
+const CYCLE_LOOK: Record<CycleKey, { icon: string; chip: string; bar: string }> = {
+  abierto: { icon: 'sprout', chip: 'bg-success-100 text-success-foreground', bar: 'bg-success' },
+  cosecha_final: { icon: 'wheat', chip: 'bg-info-100 text-info-foreground', bar: 'bg-info' },
+  perdida_total: {
+    icon: 'circle-x',
+    chip: 'bg-destructive-100 text-destructive-900',
+    bar: 'bg-destructive',
+  },
+  renovacion: {
+    icon: 'refresh-cw',
+    chip: 'bg-warning-100 text-warning-foreground',
+    bar: 'bg-warning',
+  },
+  otro: {
+    icon: 'circle-dashed',
+    chip: 'bg-muted text-muted-foreground',
+    bar: 'bg-muted-foreground',
+  },
 }
 
 export interface CropsSummaryCardsProps {
@@ -86,26 +51,23 @@ export interface CropsSummaryCardsProps {
   loading: boolean
 }
 
-/**
- * The summary strip of Cultivos, laid out like `AnimalsSummaryCards`: three
- * compact tiles on mobile, three cards on desktop with a "Colapsar resumen"
- * toggle.
- */
+/** The summary strip of Cultivos, on the shared summary cards. */
 export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
-  const [open, setOpen] = useState(true)
-
   // Counts and hectares are of the open cycles: a closed crop keeps its row but
   // is no longer planted, and a partial loss takes its hectares out.
   const stats = useMemo(() => {
     const byType: Record<string, number> = {}
     const haByType: Record<string, number> = {}
     const byCycle: Record<string, number> = {}
+    const cycleByType: Record<string, Record<string, number>> = {}
     let hectares = 0
     let lost = 0
     let open = 0
     for (const c of crops) {
       const key: CycleKey = c.close_reason ?? 'abierto'
       byCycle[key] = (byCycle[key] ?? 0) + 1
+      cycleByType[key] ??= {}
+      cycleByType[key][c.type] = (cycleByType[key][c.type] ?? 0) + 1
       if (isCropClosed(c)) continue
       open += 1
       const ha = activeArea(c)
@@ -114,153 +76,143 @@ export function CropsSummaryCards({ crops, loading }: CropsSummaryCardsProps) {
       hectares += ha
       lost += lostArea(c)
     }
-    return { byType, haByType, byCycle, hectares, lost: Math.round(lost * 100) / 100, open }
+    return {
+      byType,
+      haByType,
+      byCycle,
+      cycleByType,
+      hectares,
+      lost: Math.round(lost * 100) / 100,
+      open,
+    }
   }, [crops])
 
   const total = stats.open
   const all = crops.length
-  const cycleSegments = CYCLE_KEYS.filter((k) => (stats.byCycle[k] ?? 0) > 0)
   const closed = all - stats.open
+  const noneOpen = (
+    <KpiEmpty>{all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}</KpiEmpty>
+  )
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Mobile: three compact tiles */}
-      <div className="grid grid-cols-3 gap-2 md:hidden">
-        <MobileTile value={loading ? '…' : total} label="En curso" />
-        <MobileTile value={loading ? '…' : fmtHa(stats.hectares)} label="Hectáreas" />
-        <MobileTile value={loading ? '…' : closed} label="Cerrados" />
-      </div>
-
-      {/* Desktop: full summary cards */}
-      <div className="flex justify-end max-md:hidden">
-        <TextAction
-          onClick={() => setOpen((o) => !o)}
-          icon={
-            <Icon
-              name="chevron-down"
-              size={13}
-              className={cn('transition-transform duration-300', open && 'rotate-180')}
-            />
-          }
-          className="text-xs"
-        >
-          {open ? 'Colapsar resumen' : 'Ver resumen'}
-        </TextAction>
-      </div>
-      <div className="grid grid-cols-1 gap-4 max-md:hidden md:grid-cols-3">
-        {/* Card 1: total + por tipo */}
-        {loading ? (
-          <SummarySkeleton />
+    <SummaryCards
+      columns={3}
+      tiles={[
+        { value: loading ? '…' : total, label: 'En curso' },
+        { value: loading ? '…' : fmtHa(stats.hectares), label: 'Hectáreas' },
+        { value: loading ? '…' : closed, label: 'Cerrados' },
+      ]}
+    >
+      {(open) =>
+        loading ? (
+          <>
+            <KpiCardSkeleton />
+            <KpiCardSkeleton />
+            <KpiCardSkeleton />
+          </>
         ) : (
-          <SummaryCard
-            label="Cultivos en curso"
-            icon={<Icon name="sprout" size={18} />}
-            value={total}
-          >
-            <Collapse open={open}>
-              {total === 0 ? (
-                <EmptyNote>
-                  {all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}
-                </EmptyNote>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  {CROP_TYPES.filter((t) => (stats.byType[t] ?? 0) > 0).map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-pill bg-muted px-[9px] py-[3px] text-muted-foreground"
-                    >
-                      {CROP_TYPE_LABEL[t]}{' '}
-                      <strong className="font-semibold text-foreground">{stats.byType[t]}</strong>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Collapse>
-          </SummaryCard>
-        )}
+          <>
+            <KpiCard
+              label="Cultivos en curso"
+              icon={<Icon name="sprout" size={20} />}
+              value={total}
+              sub={`en curso · ${closed} ${closed === 1 ? 'cerrado' : 'cerrados'}`}
+            >
+              <KpiDistribution
+                label="Cultivos en curso por tipo"
+                open={open}
+                empty={noneOpen}
+                note="Solo cuenta los ciclos en curso de la lista: un ciclo cerrado sale del conteo."
+                items={CROP_TYPES.map((t) =>
+                  cropTypeItem(
+                    t,
+                    stats.byType[t] ?? 0,
+                    stats.byType[t] ?? 0,
+                    <ChartTooltip
+                      title={CROP_TYPE_LABEL[t]}
+                      rows={[
+                        { label: 'Ciclos en curso', value: String(stats.byType[t] ?? 0) },
+                        { label: 'Hectáreas', value: `${fmtHa(stats.haByType[t] ?? 0)} ha` },
+                      ]}
+                    />,
+                  ),
+                )}
+              />
+            </KpiCard>
 
-        {/* Card 2: por estado */}
-        {loading ? (
-          <SummarySkeleton />
-        ) : (
-          <SummaryCard label="Ciclos de los cultivos" icon={<Icon name="activity" size={18} />}>
-            {all === 0 ? (
-              <EmptyNote>No hay cultivos registrados</EmptyNote>
-            ) : (
-              <Collapse open={open}>
+            <KpiCard
+              label="Ciclos de los cultivos"
+              icon={<Icon name="activity" size={20} />}
+              value={all}
+              sub={`ciclos · ${total} en curso`}
+            >
+              <KpiDistribution
+                label="Distribución por ciclo"
+                open={open}
+                empty={<KpiEmpty>No hay cultivos registrados</KpiEmpty>}
+                note="Todos los cultivos de la lista, en curso y cerrados, por cómo terminó su ciclo."
+                items={CYCLE_KEYS.map((k) => ({
+                  key: k,
+                  label: CYCLE_LABEL[k],
+                  count: stats.byCycle[k] ?? 0,
+                  icon: <Icon name={CYCLE_LOOK[k].icon} size={15} />,
+                  chipClass: CYCLE_LOOK[k].chip,
+                  barClass: CYCLE_LOOK[k].bar,
+                  tooltip: (
+                    <ChartTooltip
+                      title={CYCLE_LABEL[k]}
+                      rows={CROP_TYPES.filter((t) => (stats.cycleByType[k]?.[t] ?? 0) > 0).map(
+                        (t) => ({
+                          label: CROP_TYPE_LABEL[t],
+                          value: String(stats.cycleByType[k][t]),
+                        }),
+                      )}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Área en producción"
+              icon={<Icon name="map" size={20} />}
+              value={
                 <>
-                  <div
-                    className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
-                    role="img"
-                    aria-label="Distribución por ciclo"
-                  >
-                    {cycleSegments.map((k) => (
-                      <span key={k} className={CYCLE_DOT[k]} style={{ flex: stats.byCycle[k] }} />
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                    {cycleSegments.map((k) => (
-                      <span key={k} className="flex items-center gap-1.5">
-                        <span className={cn('size-2 rounded-pill', CYCLE_DOT[k])} />
-                        {CYCLE_LABEL[k]}
-                        <strong className="ml-auto font-semibold text-foreground">
-                          {stats.byCycle[k]}
-                        </strong>
-                      </span>
-                    ))}
-                  </div>
+                  {fmtHa(stats.hectares)}
+                  <span className="ml-1.5 text-md font-medium tracking-normal text-muted-foreground">
+                    ha
+                  </span>
                 </>
-              </Collapse>
-            )}
-          </SummaryCard>
-        )}
-
-        {/* Card 3: hectáreas sembradas */}
-        {loading ? (
-          <SummarySkeleton />
-        ) : (
-          <SummaryCard
-            label="Área en producción"
-            icon={<Icon name="map" size={18} />}
-            value={
-              <>
-                {fmtHa(stats.hectares)}
-                <span className="ml-1.5 text-md font-medium tracking-normal text-muted-foreground">
-                  ha
-                </span>
-              </>
-            }
-          >
-            <Collapse open={open}>
-              {total === 0 ? (
-                <EmptyNote>
-                  {all === 0 ? 'No hay cultivos registrados' : 'Ningún ciclo en curso'}
-                </EmptyNote>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  {stats.lost > 0 && (
-                    <span className="rounded-pill bg-destructive-50 px-[9px] py-[3px] text-destructive-700">
-                      Pérdidas parciales{' '}
-                      <strong className="font-semibold">{fmtHa(stats.lost)} ha</strong>
-                    </span>
-                  )}
-                  {CROP_TYPES.filter((t) => (stats.haByType[t] ?? 0) > 0).map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-pill bg-muted px-[9px] py-[3px] text-muted-foreground"
-                    >
-                      {CROP_TYPE_LABEL[t]}{' '}
-                      <strong className="font-semibold text-foreground">
-                        {fmtHa(stats.haByType[t])} ha
-                      </strong>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Collapse>
-          </SummaryCard>
-        )}
-      </div>
-    </div>
+              }
+              sub={`hectáreas · ${fmtHa(stats.lost)} ha de pérdidas parciales`}
+            >
+              <KpiDistribution
+                label="Hectáreas por tipo"
+                open={open}
+                empty={noneOpen}
+                note="Área de los ciclos en curso, sin las hectáreas de sus pérdidas parciales."
+                items={CROP_TYPES.map((t) =>
+                  cropTypeItem(
+                    t,
+                    `${fmtHa(stats.haByType[t] ?? 0)} ha`,
+                    stats.haByType[t] ?? 0,
+                    <ChartTooltip
+                      title={CROP_TYPE_LABEL[t]}
+                      rows={[
+                        { label: 'Hectáreas', value: `${fmtHa(stats.haByType[t] ?? 0)} ha` },
+                        {
+                          label: 'Del total',
+                          value: `${stats.hectares ? Math.round(((stats.haByType[t] ?? 0) / stats.hectares) * 100) : 0}%`,
+                        },
+                      ]}
+                    />,
+                  ),
+                )}
+              />
+            </KpiCard>
+          </>
+        )
+      }
+    </SummaryCards>
   )
 }

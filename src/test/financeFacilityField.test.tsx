@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 vi.mock('@/context/facility-context', () => ({ useActiveFacility: vi.fn() }))
 
@@ -7,6 +7,12 @@ import { useActiveFacility } from '@/context/facility-context'
 import { FacilityField } from '@/features/finance/FacilityField'
 import { NO_FACILITY, facilityOptions } from '@/features/finance/facilityOptions'
 import type { Facility } from '@/features/facilities/types'
+
+/** Opens the shared select labelled Sede and returns its menu. */
+function openSede(): HTMLElement {
+  fireEvent.click(screen.getByLabelText(/Sede/))
+  return document.querySelector('[data-cs-drop]') as HTMLElement
+}
 
 const NORTH: Facility = {
   id: 'f-north',
@@ -85,9 +91,8 @@ describe('FacilityField', () => {
     const onChange = vi.fn()
     render(<FacilityField id="f" value="f-north" initial="f-north" onChange={onChange} />)
 
-    const select = screen.getByLabelText(/Sede/) as HTMLSelectElement
-    expect(select.value).toBe('f-north')
-    fireEvent.change(select, { target: { value: 'f-south' } })
+    expect(screen.getByLabelText(/Sede/)).toHaveTextContent('Finca Norte')
+    fireEvent.mouseDown(within(openSede()).getByText('Finca Sur'))
     expect(onChange).toHaveBeenCalledWith('f-south')
   })
 
@@ -95,7 +100,7 @@ describe('FacilityField', () => {
     const onChange = vi.fn()
     render(<FacilityField id="f" value="f-north" initial={null} onChange={onChange} />)
 
-    fireEvent.change(screen.getByLabelText(/Sede/), { target: { value: NO_FACILITY } })
+    fireEvent.mouseDown(within(openSede()).getByText(/^Sin sede/))
     expect(onChange).toHaveBeenCalledWith(null)
   })
 
@@ -112,9 +117,7 @@ describe('FacilityField', () => {
     render(<FacilityField id="f" value={null} initial={null} onChange={onChange} isNew />)
 
     expect(onChange).not.toHaveBeenCalled()
-    const labels = Array.from(screen.getByLabelText(/Sede/).querySelectorAll('option')).map(
-      (o) => o.textContent,
-    )
+    const labels = Array.from(openSede().querySelectorAll('button')).map((o) => o.textContent)
     expect(labels).toEqual(['Elige una sede', 'Finca Norte', 'Finca Sur'])
   })
 

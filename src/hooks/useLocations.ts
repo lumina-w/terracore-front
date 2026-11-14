@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
 import { fetchWithAuth } from '@/services/auth'
+import { pullFromServer } from '@/lib/sync'
 import { useOnlineStatus } from './useOnlineStatus'
 
 const BASE = '/api/v1/facilities/locations'
@@ -75,6 +76,29 @@ export function useLocations(facility?: string | null) {
     })
   }
 
+  /**
+   * Move a place to another facility. The server moves its records with it
+   * (`facilities.services.move_location`); online they are pulled right away,
+   * offline they follow once the change syncs.
+   */
+  const move = async (id: string, facilityId: string) => {
+    const payload = { facility: facilityId }
+    await offlineMutation({
+      model: 'locations',
+      operation: 'update',
+      record_id: id,
+      payload: { ...payload, id },
+      apiCall: () =>
+        fetchWithAuth(`${BASE}/${id}/`, {
+          method: 'PATCH',
+          headers: json,
+          body: JSON.stringify(payload),
+        }),
+      isOnline,
+    })
+    if (isOnline) await pullFromServer(fetchWithAuth).catch(() => undefined)
+  }
+
   const remove = async (id: string) => {
     await offlineMutation({
       model: 'locations',
@@ -86,5 +110,5 @@ export function useLocations(facility?: string | null) {
     })
   }
 
-  return { locations, all, loading: rows === undefined, ensure, rename, remove }
+  return { locations, all, loading: rows === undefined, ensure, rename, move, remove }
 }

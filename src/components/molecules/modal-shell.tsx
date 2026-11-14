@@ -1,5 +1,5 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { Icon } from '@/components/ui/icon'
 import { cn } from '@/lib/utils'
 import { toneChip, type Tone } from './tones'
@@ -41,7 +41,7 @@ export function ModalShell({
   return (
     <div
       className={cn(
-        'bg-card rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up',
+        'bg-card rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden',
         MODAL_MAX_W[size],
         fullScreen && 'max-md:h-full max-md:max-h-none max-md:max-w-none max-md:rounded-none',
       )}
@@ -90,16 +90,13 @@ export function ModalOverlay({
   onClose: () => void
   children: React.ReactNode
 }) {
-  return createPortal(
-    <div
-      className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40',
-        flush && 'max-md:p-0',
-      )}
-      onClick={onClose}
+  return (
+    <ModalLayer
+      portal
+      className={cn('z-50 p-4 md:p-6 bg-primary-900/40', flush && 'max-md:p-0')}
+      onBackdropClick={onClose}
     >
       {children}
-    </div>,
-    document.body,
+    </ModalLayer>
   )
 }

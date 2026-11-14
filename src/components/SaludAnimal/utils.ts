@@ -2,8 +2,9 @@
 import { localToday } from '@/features/salud-animal/doseStatus'
 
 // The local calendar date, not UTC: after 7 pm in Colombia the UTC date is already tomorrow.
-export const TODAY_ISO = localToday()
-export const TODAY = new Date(TODAY_ISO + 'T00:00:00')
+// Read on every call so a tab left open past midnight moves to the new day.
+export const todayISO = (): string => localToday()
+export const todayDate = (): Date => new Date(localToday() + 'T00:00:00')
 
 export type CalBadge = 'overdue' | 'today' | 'soon' | 'future'
 
@@ -35,7 +36,7 @@ export function fmtShort(iso: string): string {
 export function daysBetween(iso: string): number | null {
   const dt = parseISO(iso)
   if (!dt) return null
-  return Math.round((dt.getTime() - TODAY.getTime()) / 86_400_000)
+  return Math.round((dt.getTime() - todayDate().getTime()) / 86_400_000)
 }
 
 export function calBadge(iso: string): CalBadge {
@@ -61,8 +62,9 @@ export function addDays(d: Date, n: number): Date {
   return r
 }
 
+/** Local calendar date of `d`; `toISOString` would give the UTC one. */
 export function isoDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10)
+  return localToday(d)
 }
 
 export const MONTH_NAMES_ES = [

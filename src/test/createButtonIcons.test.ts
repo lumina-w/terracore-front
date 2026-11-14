@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 // Each module's create button carries the module's own icon (the one in the
 // sidebar, or the entity's for the finance tabs), never a generic plus.
-const SOURCES = import.meta.glob('/src/features/**/*.tsx', {
+const SOURCES = import.meta.glob('/src/features/**/*.{ts,tsx}', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -16,12 +16,18 @@ const CASES: [file: string, label: string, icon: string][] = [
   ['produccion/produccion-page.tsx', 'Nuevo lote', 'trending-up'],
   ['salud-animal/salud-animal-page.tsx', 'Nueva vacuna', 'syringe'],
   ['facilities/facilities-page.tsx', 'Nueva sede', 'map-pin'],
-  ['finance/SuppliersTab.tsx', 'Nuevo proveedor', 'truck'],
-  ['finance/PurchasesTab.tsx', 'Nueva compra', 'shopping-cart'],
-  ['finance/LossesTab.tsx', 'Nueva pérdida', 'trending-down'],
+  ['finance/tabs.ts', 'Nueva venta', 'hand-coins'],
+  ['finance/tabs.ts', 'Nuevo gasto', 'receipt'],
+  ['finance/tabs.ts', 'Nueva compra', 'shopping-cart'],
+  ['finance/tabs.ts', 'Nuevo proveedor', 'truck'],
+  ['finance/tabs.ts', 'Nuevo trabajador', 'hard-hat'],
+  ['finance/tabs.ts', 'Nueva pérdida', 'trending-down'],
 ]
 
-/** Icon names of every `<Button>` whose text is exactly `label`, and of `ModuleActions` creating it. */
+/**
+ * Icon names of every `<Button>` whose text is exactly `label`, of `ModuleActions`
+ * creating it, and of a tab's create action (`label: '...', icon: '...'`).
+ */
 function buttonIcons(src: string, label: string): string[] {
   const out: string[] = []
   for (const chunk of src.split(/<Button\b/).slice(1)) {
@@ -33,6 +39,8 @@ function buttonIcons(src: string, label: string): string[] {
   }
   const shared = new RegExp(`createLabel="${label}"\\s*createIcon="([^"]+)"`, 'g')
   for (const m of src.matchAll(shared)) out.push(m[1])
+  const tab = new RegExp(`label: '${label}',\\s*icon: '([^']+)'`, 'g')
+  for (const m of src.matchAll(tab)) out.push(m[1])
   return out
 }
 

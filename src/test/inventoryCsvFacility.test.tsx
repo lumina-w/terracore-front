@@ -203,8 +203,8 @@ describe('Herramientas: CSV costs are required, 0 is valid', () => {
         'HER-032,Machete,Bueno,2026-01-01,-3,5,,Corral 2',
       ].join('\n'),
     )
-    expect(await screen.findByText(/Columna CostoCompra: vacío/)).toBeInTheDocument()
-    expect(await screen.findByText(/Columna CostoCompra: "-3"/)).toBeInTheDocument()
+    expect(await screen.findByText(/Columna Costo compra: vacío/)).toBeInTheDocument()
+    expect(await screen.findByText(/Columna Costo compra: "-3"/)).toBeInTheDocument()
     expect(await screen.findByText('Importar 1 fila')).toBeInTheDocument()
   })
 })

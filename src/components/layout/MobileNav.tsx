@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { CancelButton } from '@/components/ui/action-buttons'
 import { Button } from '@/components/ui/button'
 import { ChevronRight, LogOut, Menu, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -8,7 +7,9 @@ import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
-import { logoutWarning, useNavSession } from './useNavSession'
+import { useNavSession } from './useNavSession'
+import { LogoutConfirm } from './LogoutConfirm'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 /** Preferred order for the two tabs that sit after "Inicio"; the first visible ones win. */
 const TAB_PRIORITY = ['animales', 'salud', 'cultivos', 'insumos', 'produccion']
@@ -33,7 +34,9 @@ export interface MobileNavProps {
  */
 export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const { me, confirmLogout, cancelLogout, requestLogout, signOut } = useNavSession()
+  useEscapeToClose(() => setMoreOpen(false), moreOpen)
+  const { me, confirmLogout, keepable, pending, cancelLogout, requestLogout, signOut } =
+    useNavSession()
   const myAvatar = useMyAvatar(me ? (me.avatar ?? null) : undefined)
 
   const role = getRoleFromToken()
@@ -184,18 +187,12 @@ export function MobileNav({ activeNav, moduleAccess, onProfileClick }: MobileNav
               aria-label="Confirmar cierre de sesión"
               className="flex flex-col gap-3 rounded-2xl border border-border bg-muted px-4 py-3"
             >
-              <p className="text-sm text-foreground">{logoutWarning()}</p>
-              <div className="flex gap-2">
-                <CancelButton className="flex-1" onClick={cancelLogout} />
-                <Button
-                  variant="danger-solid"
-                  className="flex-1"
-                  iconLeft={<Icon name="log-out" size={16} />}
-                  onClick={signOut}
-                >
-                  Cerrar sesión
-                </Button>
-              </div>
+              <LogoutConfirm
+                keepable={keepable}
+                pending={pending}
+                onCancel={cancelLogout}
+                onSignOut={signOut}
+              />
             </div>
           ) : (
             <Button

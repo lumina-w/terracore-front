@@ -6,7 +6,9 @@ import { useAnimalProfitability, useCropProfitability } from '@/hooks/useFinance
 import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { AnimalTypeIcon } from '@/components/ui/animal-type-icon'
 import { TYPE_MAP as ANIMAL_TYPE_LABEL } from '@/features/animales/animalesService'
-import { colMinWidth } from '@/lib/tableWidths'
+import { useMemo } from 'react'
+import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
+import { col, useTableControls } from '@/components/shared/useTableControls'
 import { cn } from '@/lib/utils'
 import {
   CLOSE_REASON_LABEL,
@@ -18,13 +20,111 @@ import {
   type CropType,
   type LossCause,
 } from '@/features/cultivos/types'
-import { LocalFigureNotice } from './LocalFigureNotice'
 import { LoteCostsTab } from './LoteCostsTab'
+import { hasLevel } from './tabs'
 import { fmtDate, fmtMoney, fmtPct } from './format'
-import { CardNote, StateMessage, tdCls, thCls } from './ui'
-import type { AnimalProfitabilityRow, CropProfitabilityRow } from './types'
+import { CardNote, StateMessage } from './ui'
+import type { AnimalProfitabilityRow, CropProfitabilityRow, FinancePlanLevel } from './types'
 
 const n = (v: number | string | null | undefined): number => Number(v ?? 0)
+
+const MONEY = 'text-right tabular-nums'
+const signTone = (v: number) => (v < 0 ? 'text-destructive-900' : 'text-success-foreground')
+const pctTone = (v: number | null) =>
+  v !== null && v < 0 ? 'text-destructive-900' : 'text-foreground'
+const pct = (v: number | string | null) => (v === null ? null : n(v))
+
+function NoResults({ span }: { span: number }) {
+  return (
+    <tr>
+      <td colSpan={span}>
+        <EmptyState icon="search-x" title="Sin resultados" filtered />
+      </td>
+    </tr>
+  )
+}
+
+const cropName = (r: CropProfitabilityRow) =>
+  r.name || CROP_TYPE_LABEL[r.type as CropType] || r.type
+
+/** The text of the Ciclo cell, which its filter lists. */
+function cycleLabel(r: CropProfitabilityRow): string {
+  const reason = r.close_reason as CloseReason | null | undefined
+  if (reason) return CLOSE_REASON_LABEL[reason] ?? reason
+  const legacy = r.status && r.status !== 'activo'
+  return legacy ? (CROP_STATUS_LABEL[r.status as CropStatus] ?? r.status) : 'En curso'
+}
+
+const animalType = (r: AnimalProfitabilityRow): string =>
+  ANIMAL_TYPE_LABEL[r.type as keyof typeof ANIMAL_TYPE_LABEL] ?? r.type
+
+const cropMoney = (key: string, label: string, v: (r: CropProfitabilityRow) => unknown) =>
+  col<CropProfitabilityRow>({
+    key,
+    label,
+    filter: 'number',
+    format: 'money',
+    value: (r) => n(v(r) as number),
+  })
+
+const CROP_COLUMNS = [
+  col<CropProfitabilityRow>({
+    key: 'cultivo',
+    label: 'Cultivo',
+    filter: 'text',
+    value: (r) => `${r.code} ${cropName(r)} ${r.variety ?? ''}`,
+  }),
+  col<CropProfitabilityRow>({ key: 'ciclo', label: 'Ciclo', filter: 'list', value: cycleLabel }),
+  cropMoney('ingresos', 'Ingresos', (r) => r.ingresos),
+  cropMoney('siembra', 'Siembra', (r) => r.costo_siembra),
+  cropMoney('mantenimiento', 'Ciclo', (r) => r.costo_mantenimiento),
+  cropMoney('insumos', 'Insumos', (r) => r.costo_insumos),
+  cropMoney('total', 'Costos totales', (r) => r.costos_total),
+  cropMoney('utilidad', 'Utilidad', (r) => r.utilidad),
+  col<CropProfitabilityRow>({
+    key: 'margen',
+    label: 'Margen %',
+    filter: 'number',
+    rangeDecimals: 1,
+    value: (r) => pct(r.margen_pct),
+  }),
+]
+
+const animalMoney = (key: string, label: string, v: (r: AnimalProfitabilityRow) => unknown) =>
+  col<AnimalProfitabilityRow>({
+    key,
+    label,
+    filter: 'number',
+    format: 'money',
+    value: (r) => n(v(r) as number),
+  })
+
+const ANIMAL_COLUMNS = [
+  col<AnimalProfitabilityRow>({
+    key: 'animal',
+    label: 'Animal',
+    filter: 'text',
+    value: (r) => `${r.code} ${r.name ?? ''} ${animalType(r)} ${r.breed ?? ''}`,
+  }),
+  col<AnimalProfitabilityRow>({
+    key: 'vendido',
+    label: 'Vendido',
+    filter: 'date',
+    value: (r) => r.exited_at,
+  }),
+  animalMoney('venta', 'Venta', (r) => r.ingresos),
+  animalMoney('compra', 'Compra', (r) => r.costo_compra),
+  animalMoney('salud', 'Salud', (r) => r.costo_salud),
+  animalMoney('total', 'Costos totales', (r) => r.costos_total),
+  animalMoney('utilidad', 'Utilidad', (r) => r.utilidad),
+  col<AnimalProfitabilityRow>({
+    key: 'margen',
+    label: 'Margen %',
+    filter: 'number',
+    rangeDecimals: 1,
+    value: (r) => pct(r.margen_pct),
+  }),
+]
 
 /**
  * Rentabilidad por cultivo (every plan): what the batches linked to the crop
@@ -32,18 +132,18 @@ const n = (v: number | string | null | undefined): number => Number(v ?? 0)
  * used. The batch's own extra cost is not part of it.
  */
 function CropProfitabilitySection() {
-  const { profitability, loading, error, source, hasPending } = useCropProfitability()
+  const { profitability, loading, error } = useCropProfitability()
+  const rows: CropProfitabilityRow[] = useMemo(() => profitability?.results ?? [], [profitability])
+  const table = useTableControls(rows, CROP_COLUMNS)
 
   if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por cultivo…" />
   if (error)
     return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
 
-  const rows: CropProfitabilityRow[] = profitability?.results ?? []
   const calculo = profitability?.calculo ?? {}
 
   return (
     <div className="space-y-4">
-      <LocalFigureNotice source={source} hasPending={hasPending} />
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por cultivo"
@@ -60,87 +160,46 @@ function CropProfitabilitySection() {
             description="Registra cultivos para ver su rentabilidad."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Cultivo'))}>Cultivo</th>
-                  <th className={cn(thCls, colMinWidth('Ciclo'))}>Ciclo</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Ingresos'))}>Ingresos</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo de siembra'))}>
-                    Siembra
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo ciclo'))}>Ciclo</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo insumos'))}>Insumos</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo total'))}>
-                    Costos totales
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Utilidad total'))}>
-                    Utilidad
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {rows.map((r) => {
+          <DataTable>
+            <DataHead>
+              <ColumnHeads columns={CROP_COLUMNS} controls={table} />
+            </DataHead>
+            <tbody>
+              {table.rows.length === 0 ? (
+                <NoResults span={CROP_COLUMNS.length} />
+              ) : (
+                table.rows.map((r) => {
                   const utilidad = n(r.utilidad)
                   const margen = r.margen_pct === null ? null : n(r.margen_pct)
                   return (
-                    <tr
-                      key={r.crop}
-                      className="hover:bg-background transition-colors duration-[120ms]"
-                    >
-                      <td className={tdCls}>
+                    <DataRow key={r.crop}>
+                      <td className={TD}>
                         <span className="font-mono text-xs">{r.code}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {r.name || CROP_TYPE_LABEL[r.type as CropType] || r.type}
+                          {cropName(r)}
                           {r.variety ? ` · ${r.variety}` : ''}
                         </span>
                       </td>
-                      <td className={tdCls}>
+                      <td className={TD}>
                         <CycleCell row={r} />
                       </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.ingresos))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costo_siembra))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costo_mantenimiento))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costo_insumos))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costos_total))}
-                      </td>
-                      <td
-                        className={cn(
-                          tdCls,
-                          'text-right tabular-nums font-semibold',
-                          utilidad < 0 ? 'text-destructive-900' : 'text-success-foreground',
-                        )}
-                      >
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.ingresos))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costo_siembra))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costo_mantenimiento))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costo_insumos))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costos_total))}</td>
+                      <td className={cn(TD, MONEY, 'font-semibold', signTone(utilidad))}>
                         {fmtMoney(utilidad)}
                       </td>
-                      <td
-                        className={cn(
-                          tdCls,
-                          'text-right tabular-nums font-semibold',
-                          margen !== null && margen < 0
-                            ? 'text-destructive-900'
-                            : 'text-foreground',
-                        )}
-                      >
+                      <td className={cn(TD, MONEY, 'font-semibold', pctTone(margen))}>
                         {fmtPct(margen)}
                       </td>
-                    </tr>
+                    </DataRow>
                   )
-                })}
-              </tbody>
-            </table>
-          </div>
+                })
+              )}
+            </tbody>
+          </DataTable>
         )}
       </SectionCard>
     </div>
@@ -156,17 +215,19 @@ const ANIMAL_NOTE_FALLBACK =
  * and feed are not linked to an animal, so they are not part of it.
  */
 function AnimalProfitabilitySection() {
-  const { profitability, loading, error, source, hasPending } = useAnimalProfitability()
+  const { profitability, loading, error } = useAnimalProfitability()
+  const rows: AnimalProfitabilityRow[] = useMemo(
+    () => profitability?.results ?? [],
+    [profitability],
+  )
+  const table = useTableControls(rows, ANIMAL_COLUMNS)
 
   if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por animal…" />
   if (error)
     return <StateMessage tone="error">No se pudo cargar la rentabilidad: {error}</StateMessage>
 
-  const rows: AnimalProfitabilityRow[] = profitability?.results ?? []
-
   return (
     <div className="space-y-4">
-      <LocalFigureNotice source={source} hasPending={hasPending} />
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por animal"
@@ -184,35 +245,21 @@ function AnimalProfitabilitySection() {
             description="Cuando des de baja un animal por venta, aparecerá aquí."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={cn(thCls, colMinWidth('Animal'))}>Animal</th>
-                  <th className={cn(thCls, colMinWidth('Vendido'))}>Vendido</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Ingresos'))}>Venta</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo compra'))}>Compra</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo salud'))}>Salud</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo total'))}>
-                    Costos totales
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Utilidad total'))}>
-                    Utilidad
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {rows.map((r) => {
+          <DataTable>
+            <DataHead>
+              <ColumnHeads columns={ANIMAL_COLUMNS} controls={table} />
+            </DataHead>
+            <tbody>
+              {table.rows.length === 0 ? (
+                <NoResults span={ANIMAL_COLUMNS.length} />
+              ) : (
+                table.rows.map((r) => {
                   const utilidad = n(r.utilidad)
                   const margen = r.margen_pct === null ? null : n(r.margen_pct)
-                  const tipo = ANIMAL_TYPE_LABEL[r.type as keyof typeof ANIMAL_TYPE_LABEL] ?? r.type
+                  const tipo = animalType(r)
                   return (
-                    <tr
-                      key={r.animal}
-                      className="hover:bg-background transition-colors duration-[120ms]"
-                    >
-                      <td className={tdCls}>
+                    <DataRow key={r.animal}>
+                      <td className={TD}>
                         <span className="flex items-center gap-2.5">
                           <AnimalTypeIcon tipo={tipo} size={32} />
                           <span className="min-w-0">
@@ -225,47 +272,25 @@ function AnimalProfitabilitySection() {
                           </span>
                         </span>
                       </td>
-                      <td className={cn(tdCls, 'tabular-nums')}>
+                      <td className={cn(TD, 'tabular-nums')}>
                         {r.exited_at ? fmtDate(r.exited_at) : '-'}
                       </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.ingresos))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costo_compra))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costo_salud))}
-                      </td>
-                      <td className={cn(tdCls, 'text-right tabular-nums')}>
-                        {fmtMoney(n(r.costos_total))}
-                      </td>
-                      <td
-                        className={cn(
-                          tdCls,
-                          'text-right tabular-nums font-semibold',
-                          utilidad < 0 ? 'text-destructive-900' : 'text-success-foreground',
-                        )}
-                      >
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.ingresos))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costo_compra))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costo_salud))}</td>
+                      <td className={cn(TD, MONEY)}>{fmtMoney(n(r.costos_total))}</td>
+                      <td className={cn(TD, MONEY, 'font-semibold', signTone(utilidad))}>
                         {fmtMoney(utilidad)}
                       </td>
-                      <td
-                        className={cn(
-                          tdCls,
-                          'text-right tabular-nums font-semibold',
-                          margen !== null && margen < 0
-                            ? 'text-destructive-900'
-                            : 'text-foreground',
-                        )}
-                      >
+                      <td className={cn(TD, MONEY, 'font-semibold', pctTone(margen))}>
                         {fmtPct(margen)}
                       </td>
-                    </tr>
+                    </DataRow>
                   )
-                })}
-              </tbody>
-            </table>
-          </div>
+                })
+              )}
+            </tbody>
+          </DataTable>
         )}
       </SectionCard>
     </div>
@@ -274,15 +299,16 @@ function AnimalProfitabilitySection() {
 
 /**
  * The Rentabilidad tab: per crop and per sold animal in every plan, each only
- * where the operation type has that module, and per batch (`batch-costs/`).
+ * where the operation type has that module, and per batch (`batch-costs/`) from
+ * Profesional, the plan the backend opens that endpoint to.
  */
-export function ProfitabilityTab() {
+export function ProfitabilityTab({ planLevel }: { planLevel: FinancePlanLevel }) {
   const { crops, animals } = useModuleAccess()
   return (
     <div className="space-y-6">
       {crops && <CropProfitabilitySection />}
       {animals && <AnimalProfitabilitySection />}
-      <LoteCostsTab />
+      {hasLevel(planLevel, 'profesional') && <LoteCostsTab />}
     </div>
   )
 }

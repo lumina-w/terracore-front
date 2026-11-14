@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/services/auth', () => ({ fetchWithAuth: vi.fn(), fetchAllPages: vi.fn() }))
 vi.mock('@/context/facility-context', () => ({
@@ -67,7 +68,7 @@ describe('Resumen on Semilla', () => {
 describe('Rentabilidad on Semilla', () => {
   beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
 
-  it('is a tab of the plan and lists the crops and the batch costs', async () => {
+  it('is a tab of the plan and lists the crops, without the batch costs', async () => {
     expect(visibleFinanceTabs('semilla').map((t) => t.key)).toContain('rentabilidad')
     vi.mocked(fetchWithAuth).mockImplementation(
       async (url) =>
@@ -106,22 +107,29 @@ describe('Rentabilidad on Semilla', () => {
         }) as unknown as Response,
     )
 
-    render(<ProfitabilityTab />)
+    const { unmount } = render(<ProfitabilityTab planLevel="semilla" />)
 
     expect(await screen.findByText('CAF-001')).toBeInTheDocument()
     expect(screen.getByText('Rentabilidad por cultivo')).toBeInTheDocument()
     const urls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
     expect(urls.some((u) => u.includes('/finance/crop-profitability/'))).toBe(true)
-    expect(urls.some((u) => u.includes('/finance/batch-costs/'))).toBe(true)
+    // Per-batch profitability is Profesional: Semilla never asks for it.
+    expect(urls.some((u) => u.includes('/finance/batch-costs/'))).toBe(false)
+    expect(screen.queryByText('Rentabilidad por lote')).toBeNull()
+    unmount()
+
+    render(<ProfitabilityTab planLevel="profesional" />)
     expect(await screen.findByText('Rentabilidad por lote')).toBeInTheDocument()
+    const proUrls = vi.mocked(fetchWithAuth).mock.calls.map((c) => String(c[0]))
+    expect(proUrls.some((u) => u.includes('/finance/batch-costs/'))).toBe(true)
   })
 })
 
-describe('Resumen cards keep their own height', () => {
-  it('the KPI grid does not stretch its cards, so opening one explainer grows only that card', () => {
-    const { container } = render(<SummaryTab summary={SEMILLA} />)
-    const grid = container.querySelector('.md\\:grid-cols-3') as HTMLElement
-    expect(grid).toHaveClass('items-start')
-    expect(grid).not.toHaveClass('items-stretch')
+describe('Resumen cards', () => {
+  it('are the shared summary row, with its toggle for the detail of every card', async () => {
+    render(<SummaryTab summary={SEMILLA} />)
+    expect(screen.getByLabelText('De dónde salen los ingresos')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver resumen' }))
+    expect(screen.getByRole('button', { name: 'Colapsar resumen' })).toBeInTheDocument()
   })
 })

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
@@ -118,45 +119,6 @@ export function StateMessage({
   )
 }
 
-export function SelectNative({
-  id,
-  value,
-  onChange,
-  options,
-  disabled,
-}: {
-  id?: string
-  value: string
-  onChange: (v: string) => void
-  options: Array<{ label: string; value: string }>
-  disabled?: boolean
-}) {
-  return (
-    <div className="relative">
-      <select
-        id={id}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          'appearance-none w-full h-10 max-md:h-12 pl-3 pr-8 border border-border rounded-lg max-md:rounded-xl text-md text-foreground bg-white cursor-pointer',
-          'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
-          'disabled:bg-muted disabled:cursor-not-allowed',
-        )}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-        <Icon name="chevron-down" size={14} />
-      </span>
-    </div>
-  )
-}
-
 export function Field({
   id,
   label,
@@ -206,9 +168,9 @@ export function ModalShell({
   }, [onClose])
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
-      onClick={onClose}
+    <ModalLayer
+      className="z-50 bg-primary-900/40 backdrop-blur-[2px] md:p-6"
+      onBackdropClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
@@ -216,7 +178,7 @@ export function ModalShell({
           e.preventDefault()
           onSubmit()
         }}
-        className="bg-card shadow-xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[calc(100vh-3rem)] md:rounded-2xl flex flex-col overflow-hidden animate-tc-fade-up"
+        className="bg-card shadow-xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[calc(100vh-3rem)] md:rounded-2xl flex flex-col overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-border shrink-0 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -237,7 +199,7 @@ export function ModalShell({
           <SaveButton type="submit" loading={saving} />
         </div>
       </form>
-    </div>,
+    </ModalLayer>,
     document.body,
   )
 }

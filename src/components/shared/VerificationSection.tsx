@@ -14,6 +14,7 @@ import {
   verificationFileError,
   type VerificationStatus,
 } from '@/features/usuarios/usuariosService'
+import { useToast } from '@/hooks/useToast'
 
 type Slot = 'idFront' | 'idBack' | 'rut'
 
@@ -130,6 +131,7 @@ export function VerificationSection({ hasNit }: { hasNit: boolean }) {
   })
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const showToast = useToast()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [resend, setResend] = useState(false)
 
@@ -159,6 +161,7 @@ export function VerificationSection({ hasNit }: { hasNit: boolean }) {
       setFiles({ idFront: null, idBack: null, rut: null })
       setConsent(false)
       setResend(false)
+      showToast('Documentos enviados. Te avisaremos cuando terminemos la revisión')
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : String(e))
     } finally {

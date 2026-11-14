@@ -26,8 +26,9 @@ export const HISTORY_PERIODS: PeriodOption[] = [
 
 /**
  * A `?period=` link into Producción, as the period and range it opens with.
- * `month` is the calendar month so far (the "Producción mensual" card) and `6m`
- * the six calendar months of the dashboard chart, the current one included.
+ * `month` is the calendar month so far (the "Producción mensual" card) and `Nm`
+ * (`3m`, `6m`, `12m`) the last N calendar months of the dashboard chart, the
+ * current one included.
  * Any other preset id opens as that preset; an unknown value is ignored.
  */
 export function productionPeriodFromParam(
@@ -41,7 +42,9 @@ export function productionPeriodFromParam(
     return d.toISOString().slice(0, 10)
   }
   if (param === 'month') return { period: 'custom', from: firstOf(0), to: today }
-  if (param === '6m') return { period: 'custom', from: firstOf(5), to: today }
+  const months = /^(\d{1,2})m$/.exec(param)
+  if (months && Number(months[1]) >= 1)
+    return { period: 'custom', from: firstOf(Number(months[1]) - 1), to: today }
   if (PRODUCTION_PERIODS.some((p) => p.id === param)) return { period: param }
   return null
 }

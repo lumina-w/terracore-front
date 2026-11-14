@@ -107,7 +107,7 @@ describe('Producción import parser', () => {
         Animales: '',
         Ciclo: 'beb-001',
         Ubicación: '',
-        'Área cosechada': '1.5',
+        'Área cosechada': '"1,5"',
         Unidad: 'kg',
       })}`,
     ).rows[0]
@@ -145,16 +145,16 @@ describe('Producción import parser', () => {
     const withMoney = (costo: string, precio: string) =>
       parse(`${HEADER}\n${line({ 'Costo extra': costo, 'Precio venta': precio })}`).rows[0]
 
-    it('accepts integers and up to 2 decimals with a dot, 0 included', () => {
+    it('accepts integers and up to 2 decimals with a comma, 0 included', () => {
       expect(withMoney('0', '0').data).toMatchObject({ costo: 0, sale_price: 0 })
-      expect(withMoney('1500.5', '3200.25').data).toMatchObject({
+      expect(withMoney('"1500,5"', '"3200,25"').data).toMatchObject({
         costo: 1500.5,
         sale_price: 3200.25,
       })
     })
 
-    it('refuses thousands separators, commas, $ and negatives with the shared rule text', () => {
-      for (const bad of ['1.500.000', '"1500,5"', '$100', '-1', '1.234']) {
+    it('refuses thousands separators, dots, $ and negatives with the shared rule text', () => {
+      for (const bad of ['1.500.000', '1500.5', '$100', '-1', '1.234']) {
         const row = withMoney(bad, '0')
         expect(row.ok, bad).toBe(false)
         expect(row.error, bad).toContain(MONEY_RULE)
@@ -168,8 +168,8 @@ describe('Producción import parser', () => {
 
     it('the spec of both columns shows the shared rule', () => {
       const specs = prodImportSpecs(['Leche'], [])
-      expect(specs.find((s) => s.col === 'Costo extra')?.note).toBe(MONEY_RULE)
-      expect(specs.find((s) => s.col === 'Precio venta')?.note).toContain(
+      expect(specs.find((s) => s.col === 'Costo extra')?.rule?.format).toBe('0,00')
+      expect(specs.find((s) => s.col === 'Precio venta')?.rule?.rules?.join(' ')).toContain(
         'Escribe 0 si no se vende',
       )
     })

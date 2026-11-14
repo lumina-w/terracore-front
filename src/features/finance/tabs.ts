@@ -61,14 +61,14 @@ export const FINANCE_TABS: FinanceTab[] = [
     key: 'compras',
     label: 'Compras',
     icon: 'shopping-cart',
-    minLevel: 'semilla',
+    minLevel: 'profesional',
     facilityScoped: true,
   },
   {
     key: 'proveedores',
     label: 'Proveedores',
     icon: 'truck',
-    minLevel: 'semilla',
+    minLevel: 'profesional',
     facilityScoped: false,
   },
   {
@@ -89,7 +89,7 @@ export const FINANCE_TABS: FinanceTab[] = [
     key: 'rentabilidad',
     label: 'Rentabilidad',
     icon: 'percent',
-    // Per crop from Semilla; per batch (`batch-costs/`) from Profesional.
+    // Per crop and per animal from Semilla; per batch (`batch-costs/`) from Profesional.
     minLevel: 'semilla',
     facilityScoped: true,
   },
@@ -109,6 +109,25 @@ export const FINANCE_TABS: FinanceTab[] = [
     facilityScoped: false,
   },
 ]
+
+/**
+ * The create button each tab puts in the page header, next to the title. A tab
+ * left out (Resumen, Histórico...) has none, and the header actions fold away.
+ */
+export const FINANCE_CREATE: Partial<Record<FinanceTabKey, { label: string; icon: string }>> = {
+  ventas: { label: 'Nueva venta', icon: 'hand-coins' },
+  gastos: { label: 'Nuevo gasto', icon: 'receipt' },
+  compras: { label: 'Nueva compra', icon: 'shopping-cart' },
+  proveedores: { label: 'Nuevo proveedor', icon: 'truck' },
+  personal: { label: 'Nuevo trabajador', icon: 'hard-hat' },
+  perdidas: { label: 'Nueva pérdida', icon: 'trending-down' },
+}
+
+/** A tab whose create form is opened from the page header. */
+export interface TabCreateProps {
+  creating: boolean
+  onCreatingChange: (open: boolean) => void
+}
 
 export function isFacilityScoped(key: FinanceTabKey): boolean {
   return FINANCE_TABS.find((tab) => tab.key === key)?.facilityScoped ?? false

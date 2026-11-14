@@ -17,6 +17,7 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { NotificationDetailModal } from './NotificationDetailModal'
+import { useToast } from '@/hooks/useToast'
 
 function fmtAgo(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -35,6 +36,7 @@ const PRIORITY_OPTIONS: { key: NotificationPriority; label: string }[] = [
 
 export function NotificacionesCampana() {
   const { notifications, markRead, deleteNotification } = useNotifications()
+  const showToast = useToast()
   const [open, setOpen] = useState(false)
   const [priority, setPriority] = useState<NotificationPriority | null>(null)
   const [selected, setSelected] = useState<AppNotification | null>(null)
@@ -120,7 +122,10 @@ export function NotificacionesCampana() {
                 <Button
                   variant="secondary"
                   iconLeft={<CheckCheck size={16} />}
-                  onClick={() => markRead()}
+                  onClick={async () => {
+                    await markRead()
+                    showToast('Todas las notificaciones quedaron como leídas')
+                  }}
                 >
                   Marcar todas como leídas
                 </Button>
@@ -144,7 +149,10 @@ export function NotificacionesCampana() {
                   <NotifItem
                     key={n.id}
                     n={n}
-                    onMarkRead={() => markRead([n.id])}
+                    onMarkRead={async () => {
+                      await markRead([n.id])
+                      showToast('Notificación marcada como leída')
+                    }}
                     onClick={() => handleItemClick(n)}
                   />
                 ))
@@ -162,7 +170,10 @@ export function NotificacionesCampana() {
             setSelected(null)
             setOpen(false)
           }}
-          onDelete={deleteNotification}
+          onDelete={async (id) => {
+            await deleteNotification(id)
+            showToast('Notificación eliminada')
+          }}
         />
       )}
     </>

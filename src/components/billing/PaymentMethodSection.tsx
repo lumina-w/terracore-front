@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { SectionCard } from '@/components/molecules/section-card'
@@ -8,6 +9,7 @@ import { RemovePaymentMethodModal } from './RemovePaymentMethodModal'
 import { useRole } from '@/hooks/useRole'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import type { BillingStatus } from '@/hooks/useBilling'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 interface Props {
   status: BillingStatus
@@ -16,14 +18,13 @@ interface Props {
 }
 
 function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
+  useEscapeToClose(onClose)
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+    <ModalLayer
+      className="z-50 bg-primary-900/40 backdrop-blur-[2px] md:p-6"
+      onBackdropClick={onClose}
     >
-      <div className="bg-card shadow-xl w-full h-full md:rounded-2xl md:max-w-[440px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden animate-tc-fade-up">
+      <div className="bg-card shadow-xl w-full h-full md:rounded-2xl md:max-w-[440px] md:h-auto md:max-h-[calc(100vh-48px)] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
@@ -47,7 +48,7 @@ function CardModal({ onSuccess, onClose }: { onSuccess: () => void; onClose: () 
           />
         </div>
       </div>
-    </div>
+    </ModalLayer>
   )
 }
 

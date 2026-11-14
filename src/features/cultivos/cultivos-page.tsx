@@ -1,4 +1,5 @@
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
 import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
@@ -24,14 +25,25 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { SearchField } from '@/components/molecules/search-field'
-import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { CustomSelect, DatePickerInput, INPUT_MOBILE } from '@/components/shared/form-fields'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { Pagination } from '@/components/shared/Pagination'
 import type { RangeFilter } from '@/components/shared/SortableTh'
-import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
+import {
+  ActionsCell,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  IdCell,
+  NameCell,
+  RowAction,
+  SelectAllTh,
+  SelectCell,
+  TD,
+} from '@/components/shared/DataTable'
 import {
   applyTableControls,
   col,
@@ -46,7 +58,6 @@ import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-b
 import { Chip } from '@/components/ui/chip'
 import { LocationField } from '@/components/shared/LocationField'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
 import { useActiveFacility } from '@/context/facility-context'
@@ -61,15 +72,14 @@ import { triggerDownload } from '@/lib/csv'
 import { todayInBogota } from '@/lib/dates'
 import { EXPORT_ROLE_BLOCKED_MSG } from '@/lib/plan'
 import { cn } from '@/lib/utils'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
 import type { Facility } from '@/features/facilities/types'
 import { CLOSED_CYCLE_OPTIONS, TYPE_OPTIONS, cycleLabel, nextCropCode, viewCrops } from './cropView'
 import { importCrops } from './cultivosService'
-import { CSV_HEADERS, cropCsvTemplate, cropsToCsv, parseCropsCsv } from './cultivosCsv'
-import { cropImportSpecs } from './importSpecs'
+import { cropsToCsv, type CropImportRow } from './cultivosCsv'
+import { CultivosImportModal } from './cultivosImport'
 import { CloseCycleModal, CycleBadge, PartialLossModal, ReopenCycleModal } from './cycleModals'
-import { syncAfterImport } from '@/lib/afterImport'
 import {
   CLOSE_REASON_LABEL,
   CROP_TYPES,
@@ -84,6 +94,9 @@ import {
   type CropDraft,
   type CropType,
 } from './types'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 type ModalState =
   | { kind: 'new' }
@@ -96,8 +109,6 @@ type ModalState =
   | { kind: 'reopen'; row: Crop }
   | { kind: 'loss'; row: Crop }
 
-const ALL_TYPES = 'Todos los tipos'
-const ALL_STATUSES = 'Todos los motivos'
 const TODAY = todayInBogota()
 const NOTE_MAX = 2000
 
@@ -499,12 +510,12 @@ function CultivosContent() {
     bulkRemove,
   } = useCultivos()
   const takenCropCodes = useTakenCodes('crops')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useInitialSearch()
   // The list is the open cycles unless "Ciclos cerrados" is on, like "Dados de baja".
   const [showClosed, setShowClosed] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [modal, setModalRaw] = useState<ModalState | null>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteModal, setNoteModal] = useState<{ crop: Crop } | null>(null)
   const [editNoteText, setEditNoteText] = useState('')
@@ -512,7 +523,17 @@ function CultivosContent() {
   const [noteError, setNoteError] = useState<string | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const headerCheckRef = useRef<HTMLInputElement>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const showToast = useToast()
+  const importRows = useCsvImport<CropImportRow>({
+    module: 'cultivos',
+    noun: { one: 'cultivo importado', many: 'cultivos importados' },
+    // Rows with no facility of their own are born into the facility on screen.
+    run: (rows) => importCrops(stampFacility(rows)),
+    close: finishModal,
+    refresh: refetch,
+    places: (rows) =>
+      stampFacility(rows).map((r) => ({ facility: r.facility, location: r.location })),
+  })
 
   const facilityNameById = useMemo(
     () => new Map(facilities.map((f) => [f.id, f.name])),
@@ -543,7 +564,7 @@ function CultivosContent() {
       col<Crop>({
         key: 'type',
         label: 'Tipo',
-        filter: 'multi',
+        filter: 'list',
         options: TYPE_OPTIONS,
         value: (c) => CROP_TYPE_LABEL[c.type],
       }),
@@ -551,21 +572,21 @@ function CultivosContent() {
       col<Crop>({
         key: 'planting_date',
         label: 'Siembra',
-        filter: 'daterange',
+        filter: 'date',
         maxDate: TODAY,
         value: (c) => c.planting_date,
       }),
       col<Crop>({
         key: 'area',
         label: 'Área',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (c) => Number(c.area_hectares),
       }),
       col<Crop>({
         key: 'status',
         label: showClosed ? 'Motivo de cierre' : 'Ciclo',
-        filter: 'multi',
+        filter: 'list',
         options: showClosed ? CLOSED_CYCLE_OPTIONS : undefined,
         value: cycleLabel,
       }),
@@ -574,7 +595,7 @@ function CultivosContent() {
             col<Crop>({
               key: 'closed_at',
               label: 'Cierre',
-              filter: 'daterange',
+              filter: 'date',
               maxDate: TODAY,
               value: (c) => c.closed_at,
             }),
@@ -583,14 +604,14 @@ function CultivosContent() {
       col<Crop>({
         key: 'location',
         label: 'Ubicación',
-        filter: 'multi',
+        filter: 'list',
         options: locations,
         value: (c) => c.location,
       }),
       col<Crop>({
         key: 'sede',
         label: 'Sede',
-        filter: 'multi',
+        filter: 'list',
         value: (c) => (c.facility ? (facilityNameById.get(c.facility) ?? '') : ''),
       }),
       plainCol<Crop>('note', 'Notas'),
@@ -599,14 +620,7 @@ function CultivosContent() {
     [showClosed, locations, facilityNameById],
   )
   const table = useTableControls(listed, columns)
-  const {
-    filters: colFilters,
-    setFilter: setColFilter,
-    sortKey,
-    sortDir,
-    onSort,
-    rows: data,
-  } = table
+  const { filters: colFilters, setFilter: setColFilter, sortKey, sortDir, rows: data } = table
   // The cards summarise both open and closed cycles under the same search and filters.
   const summarized = useMemo(
     () => applyTableControls(searched, columns, colFilters, sortKey, sortDir),
@@ -625,11 +639,6 @@ function CultivosContent() {
   useEffect(() => {
     if (page > lastPage) setPage(lastPage)
   }, [page, lastPage])
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const lockOf = useFacilityLock()
   const rowLock = (r: Crop) => lockOf(r.facility)
@@ -705,7 +714,7 @@ function CultivosContent() {
       const { deleted, failed } = await bulkRemove(ids)
       if (failed.length === 0) {
         setSelectedIds(new Set())
-        setModal(null)
+        finishModal()
         showToast(`${ids.length} ${ids.length === 1 ? 'cultivo eliminado' : 'cultivos eliminados'}`)
         return
       }
@@ -723,7 +732,7 @@ function CultivosContent() {
       // leaving a button that can only fail the same way.
       if (first instanceof ApiError && first.status === 403) {
         setSelectedIds(new Set())
-        setModal(null)
+        finishModal()
       }
     } finally {
       setBulkDeleting(false)
@@ -743,7 +752,7 @@ function CultivosContent() {
     try {
       await update(noteModal.crop.id, { ...toDraft(noteModal.crop), note: editNoteText })
       setNoteModal(null)
-      showToast('Nota guardada')
+      showToast(`Nota de ${noteModal.crop.code} guardada`)
     } catch (e) {
       setNoteError(e instanceof Error ? e.message : 'Error al guardar')
     } finally {
@@ -768,7 +777,9 @@ function CultivosContent() {
       setExportBusy(true)
       try {
         triggerDownload(`cultivos_${new Date().toISOString().slice(0, 10)}.csv`, cropsToCsv(data))
-        showToast(`Exportadas ${data.length} filas a CSV`)
+        showToast(
+          `${data.length} ${data.length === 1 ? 'cultivo exportado' : 'cultivos exportados'} a CSV`,
+        )
         logCsvActivity('exportacion', 'cultivos', data.length)
       } finally {
         setExportBusy(false)
@@ -789,11 +800,16 @@ function CultivosContent() {
 
   const pageHeader = (
     <PageHeader
-      title="Cultivos"
-      subtitle="Lotes sembrados, área, variedad y ciclo de cada cultivo."
+      title="Cultivos y lotes sembrados"
+      subtitle="Cada lote con su tipo, variedad, área, sede y fecha de siembra. Cuando termina el ciclo, ciérralo con su motivo y queda guardado en el historial."
       actions={
         loading ? undefined : (
           <ModuleActions
+            selectedCount={selectedIds.size}
+            onDeleteSelected={
+              canDelete ? () => guard(() => setModal({ kind: 'bulk-delete' })) : undefined
+            }
+            itemLabel={['cultivo', 'cultivos']}
             onClearFilters={clearAll}
             hasActiveFilter={hasActiveFilter || showClosed}
             onImport={
@@ -823,7 +839,6 @@ function CultivosContent() {
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const activeStatus = (colFilters.status as string[] | undefined) ?? []
-  const activeType = (colFilters.type as string[] | undefined) ?? []
   const toggleFilter = (col: 'type' | 'status', value: string) => {
     const cur = (colFilters[col] as string[] | undefined) ?? []
     setColFilter(col, cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value])
@@ -832,10 +847,6 @@ function CultivosContent() {
   const switchList = (closed: boolean) => {
     setShowClosed(closed)
     setColFilter('status', [])
-  }
-  const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') table.clearSort()
-    else onSort(key)
   }
   const noneYet = !hasActiveFilter && listed.length === 0
   const emptyState = (
@@ -857,7 +868,6 @@ function CultivosContent() {
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6">
       {/* Filter popover backdrop */}
-      <FilterBackdrop controls={table} />
 
       {/* ── Page header ─────────────────────────────────────────────────── */}
       {pageHeader}
@@ -866,87 +876,80 @@ function CultivosContent() {
       <CropsSummaryCards crops={summarized} loading={loading} />
 
       {/* ── Filters + list ──────────────────────────────────────────────── */}
-      <ListPanel>
-        <ListPanelHeader>
-          <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
-            <SearchField
-              placeholder="Buscar ID, nombre, variedad o ubicación…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              <SearchField
+                placeholder="Buscar ID, nombre, variedad o ubicación…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                variant="toolbar"
+              />
+              {selectedIds.size > 0 && (
+                <Badge tone="info" dot={false}>
+                  {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                </Badge>
+              )}
+            </div>
+
+            <div className="hidden lg:flex flex-wrap gap-1.5">
+              <Chip
+                active={!showClosed}
+                count={crops.length - closedCount}
+                className="shrink-0 max-md:h-9"
+                onClick={() => switchList(false)}
+              >
+                En curso
+              </Chip>
+              <Chip
+                active={showClosed && activeStatus.length === 0}
+                count={closedCount}
+                className="shrink-0 max-md:h-9"
+                onClick={() => switchList(true)}
+              >
+                Ciclos cerrados
+              </Chip>
+              {showClosed &&
+                CLOSED_CYCLE_OPTIONS.map((label) => (
+                  <Chip
+                    key={label}
+                    active={activeStatus.includes(label)}
+                    count={
+                      crops.filter(
+                        (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
+                      ).length
+                    }
+                    className="shrink-0 max-md:h-9"
+                    onClick={() => toggleFilter('status', label)}
+                  >
+                    {label}
+                  </Chip>
+                ))}
+            </div>
+          </ListPanelHeader>
+        }
+        footer={
+          total > 0 && (
+            <Pagination
+              total={total}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
+                setPage(1)
+              }}
             />
-            {selectedIds.size > 0 && (
-              <Badge tone="info" dot={false}>
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </Badge>
-            )}
-            {selectedIds.size > 0 && canDelete && (
-              <DeleteButton onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}>
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'cultivo' : 'cultivos'}
-              </DeleteButton>
-            )}
-          </div>
-
-          <div className="hidden lg:flex flex-wrap gap-1.5">
-            <Chip
-              active={!showClosed}
-              count={crops.length - closedCount}
-              className="shrink-0 max-md:h-9"
-              onClick={() => switchList(false)}
-            >
-              En curso
-            </Chip>
-            <Chip
-              active={showClosed && activeStatus.length === 0}
-              count={closedCount}
-              className="shrink-0 max-md:h-9"
-              onClick={() => switchList(true)}
-            >
-              Ciclos cerrados
-            </Chip>
-            {showClosed &&
-              CLOSED_CYCLE_OPTIONS.map((label) => (
-                <Chip
-                  key={label}
-                  active={activeStatus.includes(label)}
-                  count={
-                    crops.filter(
-                      (c) => c.close_reason && CLOSE_REASON_LABEL[c.close_reason] === label,
-                    ).length
-                  }
-                  className="shrink-0 max-md:h-9"
-                  onClick={() => toggleFilter('status', label)}
-                >
-                  {label}
-                </Chip>
-              ))}
-          </div>
-        </ListPanelHeader>
-
+          )
+        }
+      >
         {/* ── Mobile filters (< lg) ──────────────────────────────────────────── */}
         <MobileListFilters
-          selects={[
-            {
-              id: 'cultivos-filtro-tipo',
-              label: 'Tipo',
-              value: activeType[0] ?? ALL_TYPES,
-              allLabel: ALL_TYPES,
-              options: TYPE_OPTIONS,
-              onChange: (v) => setColFilter('type', v ? [v] : []),
-            },
-            ...(showClosed
-              ? [
-                  {
-                    id: 'cultivos-filtro-motivo',
-                    label: 'Motivo de cierre',
-                    value: activeStatus[0] ?? ALL_STATUSES,
-                    allLabel: ALL_STATUSES,
-                    options: CLOSED_CYCLE_OPTIONS,
-                    onChange: (v: string | null) => setColFilter('status', v ? [v] : []),
-                  },
-                ]
-              : []),
-          ]}
+          columns={columns}
+          controls={table}
+          filters={showClosed ? ['type', 'status'] : ['type']}
+          sorts={['code', 'area', 'planting_date']}
           toggles={
             <Chip
               active={showClosed}
@@ -957,20 +960,6 @@ function CultivosContent() {
               Ciclos cerrados
             </Chip>
           }
-          sorts={[
-            { key: 'code', label: 'ID', asc: 'A → Z', desc: 'Z → A' },
-            { key: 'area', label: 'Área', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
-            {
-              key: 'planting_date',
-              label: 'Fecha',
-              icon: 'calendar',
-              asc: 'Ant. → Rec.',
-              desc: 'Rec. → Ant.',
-            },
-          ]}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={cycleSort}
         />
 
         {/* ── Mobile card list (< lg) ──────────────────────────────────────── */}
@@ -1001,176 +990,117 @@ function CultivosContent() {
 
         {/* ── Desktop table (lg+) ── */}
         {data.length > 0 && (
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 z-[35]">
-                <tr>
+          <DataTable className="hidden lg:block">
+            <DataHead>
+              {canDelete && (
+                <SelectAllTh
+                  checkRef={headerCheckRef}
+                  checked={allSelectedOnPage}
+                  onChange={toggleSelectAll}
+                />
+              )}
+              <ColumnHeads
+                columns={columns}
+                controls={table}
+                skip={hasActions ? [] : ['acciones']}
+              />
+            </DataHead>
+            <tbody>
+              {displayData.map((r) => (
+                <DataRow key={r.id} selected={selectedIds.has(r.id)} lock={rowLock(r)}>
                   {canDelete && (
-                    <th className="bg-background border-b border-border px-4 py-2.5 w-11">
-                      <input
-                        ref={headerCheckRef}
-                        type="checkbox"
-                        aria-label="Seleccionar todos"
-                        className="size-[18px] cursor-pointer accent-primary align-middle"
-                        checked={allSelectedOnPage}
-                        onChange={toggleSelectAll}
-                      />
-                    </th>
+                    <SelectCell
+                      label={r.code}
+                      checked={selectedIds.has(r.id)}
+                      onChange={() => toggleSelect(r.id)}
+                    />
                   )}
-                  <ColumnHeads
-                    columns={columns}
-                    controls={table}
-                    skip={hasActions ? [] : ['acciones']}
+                  <IdCell>
+                    {r.code}
+                    <DirtyIndicator isDirty={r._dirty} />
+                  </IdCell>
+                  <NameCell
+                    icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
+                    name={cropDisplayName(r)}
+                    onOpen={() => setModal({ kind: 'detail', row: r })}
                   />
-                </tr>
-              </thead>
-              <tbody>
-                {displayData.map((r) => (
-                  <tr
-                    key={r.id}
-                    {...lockedRowProps(rowLock(r))}
-                    className={cn(
-                      'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                      selectedIds.has(r.id) && 'bg-primary-50 hover:bg-primary-50',
-                      rowLock(r) && LOCKED_ROW_CLASS,
-                    )}
-                  >
-                    {canDelete && (
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Seleccionar ${r.code}`}
-                          className="size-[18px] cursor-pointer accent-primary align-middle"
-                          checked={selectedIds.has(r.id)}
-                          onChange={() => toggleSelect(r.id)}
-                        />
-                      </td>
-                    )}
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      {r.code}
-                      <DirtyIndicator isDirty={r._dirty} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-3">
-                        <CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />
-                        <button
-                          type="button"
-                          onClick={() => setModal({ kind: 'detail', row: r })}
-                          className="font-semibold text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                        >
-                          {cropDisplayName(r)}
-                        </button>
+                  <td className={cn(TD, 'text-muted-foreground')}>{CROP_TYPE_LABEL[r.type]}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
+                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                    {fmtDate(r.planting_date)}
+                  </td>
+                  <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                    {fmtHa(Number(r.area_hectares))} ha
+                    {r.partial_losses.length > 0 && (
+                      <span className="block text-2xs font-normal text-destructive-700">
+                        {fmtHa(lostArea(r))} ha perdidas
                       </span>
+                    )}
+                  </td>
+                  <td className={TD}>
+                    <CycleBadge crop={r} />
+                  </td>
+                  {showClosed && (
+                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                      {fmtDate(r.closed_at ?? '')}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{CROP_TYPE_LABEL[r.type]}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.variety || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {fmtDate(r.planting_date)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
-                      {fmtHa(Number(r.area_hectares))} ha
-                      {r.partial_losses.length > 0 && (
-                        <span className="block text-2xs font-normal text-destructive-700">
-                          {fmtHa(lostArea(r))} ha perdidas
-                        </span>
+                  )}
+                  <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
+                  <td className={cn(TD, 'text-muted-foreground')}>
+                    {facilityName(r.facility) ?? '-'}
+                  </td>
+                  <td className={cn(TD, 'max-w-[200px]')}>
+                    <ExpandableNote
+                      note={r.note || null}
+                      onEdit={() => guard(() => openNoteEditor(r))}
+                      canWrite={canWrite}
+                    />
+                  </td>
+                  {hasActions && (
+                    <ActionsCell>
+                      {canWrite && (
+                        <RowAction
+                          icon="pencil"
+                          label={`Editar ${r.code}`}
+                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                        />
                       )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <CycleBadge crop={r} />
-                    </td>
-                    {showClosed && (
-                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                        {fmtDate(r.closed_at ?? '')}
-                      </td>
-                    )}
-                    <td className="px-4 py-3 text-muted-foreground">{r.location || '-'}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {facilityName(r.facility) ?? '-'}
-                    </td>
-                    <td className="px-4 py-3 max-w-[200px]">
-                      <ExpandableNote
-                        note={r.note || null}
-                        onEdit={() => guard(() => openNoteEditor(r))}
-                        canWrite={canWrite}
-                      />
-                    </td>
-                    {hasActions && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Editar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          >
-                            <Icon name="pencil" size={16} />
-                          </IconButton>
-                        )}
-                        {canWrite && !r.close_reason && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Registrar pérdida parcial de ${r.code}`}
-                            title="Registrar pérdida parcial"
-                            onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
-                          >
-                            <Icon name="cloud-hail" size={16} />
-                          </IconButton>
-                        )}
-                        {canWrite && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
-                            title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
-                            onClick={() =>
-                              guard(() =>
-                                setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
-                              )
-                            }
-                          >
-                            <Icon
-                              name={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
-                              size={16}
-                            />
-                          </IconButton>
-                        )}
-                        {canDelete && (
-                          <IconButton
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Eliminar ${r.code}`}
-                            title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                            className="text-destructive-900 enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          >
-                            <Icon name="trash-2" size={16} />
-                          </IconButton>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Footer */}
-        {total > 0 && (
-          <div className="max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:overflow-hidden">
-            <Pagination
-              total={total}
-              pageSize={pageSize}
-              page={page}
-              onPage={setPage}
-              onPageSize={(s) => {
-                setPageSize(s)
-                setPage(1)
-              }}
-            />
-          </div>
+                      {canWrite && !r.close_reason && (
+                        <RowAction
+                          icon="cloud-hail"
+                          label={`Registrar pérdida parcial de ${r.code}`}
+                          title="Registrar pérdida parcial"
+                          onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
+                        />
+                      )}
+                      {canWrite && (
+                        <RowAction
+                          icon={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
+                          label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+                          title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
+                          onClick={() =>
+                            guard(() =>
+                              setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
+                            )
+                          }
+                        />
+                      )}
+                      {canDelete && (
+                        <RowAction
+                          icon="trash-2"
+                          danger
+                          label={`Eliminar ${r.code}`}
+                          title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                        />
+                      )}
+                    </ActionsCell>
+                  )}
+                </DataRow>
+              ))}
+            </tbody>
+          </DataTable>
         )}
       </ListPanel>
 
@@ -1178,35 +1108,11 @@ function CultivosContent() {
       {modal && modal.kind !== 'detail' && (
         <ModalOverlay flush={isFormModal} onClose={() => setModal(null)}>
           {modal.kind === 'import' && (
-            <CsvImportModal
-              title="Importar cultivos desde CSV o Excel"
-              subtitle="Columnas requeridas: todas excepto Sede y Notas. Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará la sede activa, pero si tienes más de una sede debes llenarlo) y Notas. Los cultivos importados empiezan en curso."
-              headers={CSV_HEADERS}
-              specs={cropImportSpecs(facilities.map((f) => f.name))}
-              template={cropCsvTemplate(facilities.map((f) => f.name))}
-              onOpen={() => void syncAfterImport()}
-              errorsFilename="cultivos-errores"
-              parse={(text) =>
-                parseCropsCsv(text, {
-                  existingCodes: crops.map((c) => c.code),
-                  facilities,
-                })
-              }
+            <CultivosImportModal
+              existingCodes={crops.map((c) => c.code)}
+              facilities={facilities}
               onCancel={() => setModal(null)}
-              onImport={async (rows): Promise<CsvImportOutcome> => {
-                // Rows with no facility of their own (no "Sede" column, or a
-                // blank cell) are born into the facility on screen, same as a
-                // manual create in useCultivos.create.
-                const result = await importCrops(stampFacility(rows))
-                if (result.status === 'VALIDATION_FAILED') return result
-                setModal(null)
-                await refetch()
-                showToast(
-                  `${result.created} ${result.created === 1 ? 'cultivo importado' : 'cultivos importados'}`,
-                )
-                logCsvImport('cultivos', result)
-                return { status: 'OK' }
-              }}
+              onImport={importRows}
             />
           )}
 
@@ -1229,12 +1135,12 @@ function CultivosContent() {
                 try {
                   if (modal.kind === 'new') {
                     await create(draft)
-                    setModal(null)
-                    showToast(`${draft.code} agregado`)
+                    finishModal()
+                    showToast(`Cultivo ${draft.code} agregado`)
                   } else {
                     await update(modal.row.id, draft)
-                    setModal(null)
-                    showToast(`${draft.code} actualizado`)
+                    finishModal()
+                    showToast(`Cultivo ${draft.code} actualizado`)
                   }
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : String(e), 'error')
@@ -1257,8 +1163,8 @@ function CultivosContent() {
               onConfirm={async () => {
                 try {
                   await remove(modal.row.id)
-                  setModal(null)
-                  showToast(`${modal.row.code} eliminado`)
+                  finishModal()
+                  showToast(`Cultivo ${modal.row.code} eliminado`)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : String(e), 'error')
                 }
@@ -1273,7 +1179,7 @@ function CultivosContent() {
               onConfirm={async (closure) => {
                 try {
                   await closeCycle(modal.row.id, closure)
-                  setModal(null)
+                  finishModal()
                   showToast(
                     `Ciclo de ${modal.row.code} cerrado: ${CLOSE_REASON_LABEL[closure.reason]}`,
                   )
@@ -1291,8 +1197,8 @@ function CultivosContent() {
               onConfirm={async () => {
                 try {
                   await reopenCycle(modal.row.id)
-                  setModal(null)
-                  showToast(`${modal.row.code} vuelve a estar en curso`)
+                  finishModal()
+                  showToast(`Ciclo de ${modal.row.code} reabierto`)
                 } catch (e) {
                   showToast(e instanceof Error ? e.message : String(e), 'error')
                 }
@@ -1307,7 +1213,7 @@ function CultivosContent() {
               onConfirm={async (loss) => {
                 try {
                   await savePartialLosses(modal.row.id, [...modal.row.partial_losses, loss])
-                  setModal(null)
+                  finishModal()
                   showToast(
                     `Pérdida de ${fmtHa(Number(loss.area_hectares))} ha registrada en ${modal.row.code}`,
                   )
@@ -1338,7 +1244,7 @@ function CultivosContent() {
 
       {modal?.kind === 'detail' && (
         <CropDetailModal
-          crop={modal.row}
+          crop={crops.find((c) => c.id === modal.row.id) ?? modal.row}
           facilityName={facilityName(modal.row.facility)}
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => guard(() => setModal({ kind: 'edit', row })) : undefined}
@@ -1408,21 +1314,6 @@ function CultivosContent() {
           rowCount={total}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* ── Toast ───────────────────────────────────────────────────────── */}
-      {toast && (
-        <div className="fixed right-4 top-4 md:right-6 md:top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md font-medium text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

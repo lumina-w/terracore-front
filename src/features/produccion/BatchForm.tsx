@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { FacilityField, FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
 import { LocationField } from '@/components/shared/LocationField'
-import { DatePickerInput } from '@/components/shared/form-fields'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Chip } from '@/components/ui/chip'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -35,7 +35,6 @@ import {
 } from './catalog'
 import { batchProductionCost } from './batchFields'
 import { DECIMAL_INPUT_HINT, DECIMAL_LIMITS, fmtCOP, parseDecimalInput } from './numbers'
-import { OptionSelect } from './OptionSelect'
 import type { LoteProd } from './types'
 
 const UNITS = ['L', 'kg', 'unidades', 'docena', 'saco', 'caja', 'g', 'ml']
@@ -478,7 +477,7 @@ export function BatchForm({
         required
         hint="Define el prefijo del ID."
       >
-        <OptionSelect
+        <CustomSelect
           value={d.tipo}
           onChange={(v) => pickType(v as ProductionType)}
           options={typesOfBranch(d.rama).map((t) => ({ value: t, label: TYPE_INFO[t].label }))}
@@ -533,7 +532,7 @@ export function BatchForm({
               cropOptions.length === 0 ? 'No hay ciclos de esta sede que den este tipo.' : undefined
             }
           >
-            <OptionSelect
+            <CustomSelect
               value={d.crop}
               onChange={pickCrop}
               options={cropOptions}
@@ -648,7 +647,7 @@ export function BatchForm({
         />
       </FormField>
       <FormField id="lote-unidad" label="Unidad" required>
-        <OptionSelect
+        <CustomSelect
           value={d.unidad}
           onChange={(v) => set('unidad', v)}
           options={[...new Set([...UNITS, d.unidad].filter(Boolean))].map((u) => ({
@@ -685,7 +684,7 @@ export function BatchForm({
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="min-w-[160px] flex-1">
-                      <OptionSelect
+                      <CustomSelect
                         value={value}
                         onChange={(v) => {
                           if (v.startsWith(LEGACY_PREFIX)) return
@@ -821,7 +820,7 @@ export function BatchForm({
 
       <FormField id="lote-responsable" label="Responsable" required={isAdmin}>
         {isAdmin ? (
-          <OptionSelect
+          <CustomSelect
             value={d.responsable}
             onChange={(v) => set('responsable', v)}
             placeholder="Seleccionar responsable"

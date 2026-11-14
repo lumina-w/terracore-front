@@ -46,13 +46,14 @@ describe('readImportFile', () => {
     if (!res.ok) return
     const table = parseCsvText(res.text)
     expect(table[0]).toEqual(['Código', 'Nombre', 'Peso', 'Fecha'])
-    expect(table[1]).toEqual(['BOV-001', 'Lola, la "vaca"', '445.5', '2023-03-15'])
+    // A workbook number comes out with the comma the import reads.
+    expect(table[1]).toEqual(['BOV-001', 'Lola, la "vaca"', '445,5', '2023-03-15'])
     expect(table[2]).toEqual(['BOV-002', 'Pepa'])
   })
 
   it('does not evaluate formulas: text that looks like one stays text', async () => {
     const res = await readImportFile(file(buildXlsx([['a'], ['=1+1']]), 'f.xlsx'))
-    expect(res).toEqual({ ok: true, text: 'a\n=1+1' })
+    expect(res).toMatchObject({ ok: true, text: 'a\n=1+1' })
   })
 
   it('refuses .xls, .xlsm and binary files with a readable reason', async () => {
@@ -113,9 +114,10 @@ describe('readImportFile', () => {
     )
     expect(res.ok).toBe(true)
     if (!res.ok) return
+    // The workbook's 2.5 reaches the parser as "2,5", like the CSV writes it.
     const fromXlsx = parseCropsCsv(res.text)
     const fromCsv = parseCropsCsv(
-      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Ubicación,Nombre\nCER-001,Maíz,Amarillo,2.5,2023-03-15,0,0,Lote 1,Maíz\nCER-002,Maíz,Blanco,abc,2023-03-15,0,0,Lote 1,Maíz',
+      'Codigo,Tipo,Variedad,Hectareas,Siembra,CostoSiembra,CostoMantenimiento,Ubicación,Nombre\nCER-001,Maíz,Amarillo,"2,5",2023-03-15,0,0,Lote 1,Maíz\nCER-002,Maíz,Blanco,abc,2023-03-15,0,0,Lote 1,Maíz',
     )
     expect(fromXlsx).toEqual(fromCsv)
     expect(fromXlsx.rows.map((r) => r.ok)).toEqual([true, false])

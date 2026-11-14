@@ -43,3 +43,13 @@ export function todayInBogota(now: Date = new Date()): string {
     parts.find((p) => p.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
+
+/** How long ago `iso` was, as the activity feeds say it: "Ahora mismo", "Hace 5 min", "Hace 3h", "Hace 2d". */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const min = Math.floor((now - new Date(iso).getTime()) / 60000)
+  if (min < 1) return 'Ahora mismo'
+  if (min < 60) return `Hace ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `Hace ${h}h`
+  return `Hace ${Math.floor(h / 24)}d`
+}

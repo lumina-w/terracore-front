@@ -1,17 +1,21 @@
+import { Notice } from '@/components/molecules/notice'
+import { Emphasis } from '@/components/molecules/screen-header'
+import { StatusScreen } from '@/components/molecules/status-screen'
+import { TextAction } from '@/components/ui/text-action'
 import React from 'react'
-import { ChevronDown, Home, LogOut, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Collapse } from '@/components/molecules/collapse'
-import { cn } from '@/lib/utils'
+import { Home, LogOut, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { logoutWarning } from '@/components/layout/useNavSession'
 import { logoutUser } from '@/services/auth'
+import { canSealSession } from '@/lib/offlineVault'
 import { pendingCount } from '@/lib/localData'
+
+const SUPPORT_URL = 'https://www.terracoreapp.co/soporte/'
 
 interface State {
   error: Error | null
   confirmLogout: boolean
   signingOut: boolean
-  showDetail: boolean
 }
 
 /** What the user is told about the error: what happened and what to try. */
@@ -35,12 +39,12 @@ function describeError(error: Error): { title: string; hint: string } {
     }
   return {
     title: 'Esta pantalla tuvo un error inesperado',
-    hint: 'Recarga la página o vuelve al panel. Si se repite, envía a soporte el detalle de abajo.',
+    hint: 'Recarga la página o vuelve al panel.',
   }
 }
 
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
-  state: State = { error: null, confirmLogout: false, signingOut: false, showDetail: false }
+  state: State = { error: null, confirmLogout: false, signingOut: false }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { error }
@@ -61,10 +65,10 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     }
   }
 
-  // Signing out wipes the offline data: with unsynced changes or no connection,
-  // ask once first, as the menus do.
+  // Signing out of a Google session wipes the offline data: with unsynced changes or no
+  // connection, ask once first, as the menus do. A password session keeps it.
   private requestLogout = async () => {
-    if (this.state.confirmLogout) return this.signOut()
+    if (this.state.confirmLogout || canSealSession()) return this.signOut()
     let pending: number
     try {
       pending = await pendingCount()
@@ -76,60 +80,31 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   render() {
-    const { error, confirmLogout, signingOut, showDetail } = this.state
+    const { error, confirmLogout, signingOut } = this.state
     if (!error) return this.props.children
     const { title, hint } = describeError(error)
-    const detail = [error.name, error.message].filter(Boolean).join(': ') || String(error)
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-6">
-        <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
-          <span className="flex size-12 items-center justify-center rounded-pill bg-destructive-100 text-destructive-900">
-            <TriangleAlert size={22} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <h1 className="m-0 text-lg font-bold text-foreground">Algo salió mal</h1>
-          <p className="m-0 text-md font-semibold text-foreground">{title}</p>
-          <p className="m-0 text-md leading-[1.55] text-muted-foreground">{hint}</p>
-          <div className="w-full rounded-lg border border-border bg-white px-3 py-2 text-left">
-            <button
-              type="button"
-              aria-expanded={showDetail}
-              onClick={() => this.setState({ showDetail: !showDetail })}
-              className="flex w-full cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-foreground"
+      <StatusScreen
+        icon={<TriangleAlert size={26} strokeWidth={1.75} aria-hidden="true" />}
+        title="Algo salió mal"
+        description={
+          <>
+            <Emphasis>{title}</Emphasis> {hint}
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="tertiary"
+              iconLeft={<LogOut size={16} />}
+              disabled={signingOut}
+              onClick={this.requestLogout}
             >
-              Detalle del error
-              <ChevronDown
-                size={16}
-                aria-hidden="true"
-                className={cn(
-                  'shrink-0 text-muted-foreground transition-transform duration-300',
-                  showDetail && 'rotate-180',
-                )}
-              />
-            </button>
-            <Collapse open={showDetail}>
-              <p
-                className="m-0 mt-2 text-sm break-words text-destructive-900"
-                data-testid="error-detail"
-              >
-                {detail}
-              </p>
-              {error.stack && (
-                <pre className="m-0 mt-2 max-h-40 overflow-auto text-2xs whitespace-pre-wrap text-muted-foreground">
-                  {error.stack}
-                </pre>
-              )}
-            </Collapse>
-          </div>
-          {confirmLogout && (
-            <p className="m-0 text-sm text-destructive-900" role="alert">
-              {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
-            </p>
-          )}
-          <div className="mt-2 flex flex-wrap justify-center gap-2.5">
+              Cerrar sesión
+            </Button>
             <Button
               variant="outline"
-              className="text-primary"
               iconLeft={<RefreshCw size={16} />}
               onClick={() => window.location.reload()}
             >
@@ -144,17 +119,19 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             >
               Ir al panel
             </Button>
-          </div>
-          <Button
-            variant="tertiary"
-            iconLeft={<LogOut size={16} />}
-            disabled={signingOut}
-            onClick={this.requestLogout}
-          >
-            Cerrar sesión
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="m-0">
+          ¿Sigue pasando?{' '}
+          <TextAction href={SUPPORT_URL}>Contacta a soporte de TerraCore</TextAction>
+        </p>
+        {confirmLogout && (
+          <Notice tone="error" role="alert">
+            {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
+          </Notice>
+        )}
+      </StatusScreen>
     )
   }
 }

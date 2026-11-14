@@ -55,6 +55,8 @@ export type Animal = {
   finalidades?: string[]
   /** Id of the mother, for an animal born in the herd. */
   madre?: string | null
+  /** Import only: the ID of a mother on an earlier row of the same file (no id yet). */
+  madreCode?: string
   nacimiento: string
   peso: number
   salud: 'Saludable' | 'En tratamiento' | 'Enfermo' | 'Cuarentena' | 'Fallecido'

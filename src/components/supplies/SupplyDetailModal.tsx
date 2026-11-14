@@ -1,3 +1,4 @@
+import type { MoreAction } from '@/components/molecules/more-actions-menu'
 import { useState, useEffect } from 'react'
 import { ListSkeleton } from '@/components/ui/skeleton'
 import {
@@ -10,9 +11,6 @@ import {
 import { SupplyTypeIcon } from '@/components/ui/supply-type-icon'
 import { fmtQty } from '@/lib/quantity'
 import { cn } from '@/lib/utils'
-import { Icon } from '@/components/ui/icon'
-import { Button } from '@/components/ui/button'
-import { DeleteButton } from '@/components/ui/action-buttons'
 import { Badge } from '@/components/ui/badge'
 import type { Insumo, StockMovement } from '@/features/insumos/types'
 import { getStockMovements, STOCK_REASON_LABELS } from '@/features/insumos/insumosService'
@@ -107,6 +105,8 @@ export interface SupplyDetailModalProps {
   onEdit?: (supply: Insumo) => void
   onDelete?: (supplyId: string) => void
   onAdjust?: (supply: Insumo) => void
+  /** Other screens' actions, such as the Panel's "Ir a Insumos". */
+  moreActions?: MoreAction[]
   /** Resolves a facility id to its display name. Absent supply.facility reads as unassigned. */
   resolveFacility?: (facilityId: string) => string | null
 }
@@ -126,6 +126,7 @@ export function SupplyDetailModal({
   onEdit,
   onDelete,
   onAdjust,
+  moreActions = [],
   resolveFacility,
 }: SupplyDetailModalProps) {
   const [movements, setMovements] = useState<StockMovement[]>([])
@@ -156,29 +157,14 @@ export function SupplyDetailModal({
       meta={`${supply.id} · ${supply.categoria}`}
       badge={<StockBadge cantidad={supply.cantidad} minimo={supply.minimo} />}
       onClose={onClose}
-      actions={
-        <>
-          {onAdjust && (
-            <Button
-              variant="outline"
-              iconLeft={<Icon name="arrow-up-down" size={16} />}
-              onClick={() => onAdjust(supply)}
-            >
-              Ajustar stock
-            </Button>
-          )}
-          {onDelete && <DeleteButton onClick={() => onDelete(supply._uuid)} />}
-          {onEdit && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="pencil" size={16} />}
-              onClick={() => onEdit(supply)}
-            >
-              Editar
-            </Button>
-          )}
-        </>
-      }
+      onDelete={onDelete ? () => onDelete(supply._uuid) : undefined}
+      onEdit={onEdit ? () => onEdit(supply) : undefined}
+      moreActions={[
+        ...(onAdjust
+          ? [{ label: 'Ajustar stock', icon: 'arrow-up-down', onClick: () => onAdjust(supply) }]
+          : []),
+        ...moreActions,
+      ]}
     >
       <StockBox cantidad={supply.cantidad} minimo={supply.minimo} unidad={supply.unidad} />
 

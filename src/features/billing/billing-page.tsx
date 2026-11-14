@@ -22,6 +22,7 @@ import {
   OPERATION_TYPE_LABEL,
   type OperationType,
 } from '@/lib/operation'
+import { useToast } from '@/hooks/useToast'
 
 // ── Formatters ───────────────────────────────────────────────────────────────
 
@@ -100,6 +101,7 @@ function OperationTypeSection({
 }) {
   const { isAdmin } = useRole()
   const [busy, setBusy] = useState<OperationType | null>(null)
+  const showToast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   const pick = async (next: OperationType) => {
@@ -108,6 +110,7 @@ function OperationTypeSection({
     setError(null)
     try {
       await onChange(next)
+      showToast(`Tipo de operación cambiado a ${OPERATION_TYPE_LABEL[next]}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -183,8 +186,8 @@ export function BillingPage() {
     <AppLayout activeNav="billing">
       <div className="p-4 md:p-6 lg:p-8 space-y-5 max-w-[820px] mx-auto">
         <PageHeader
-          title="Suscripción"
-          subtitle="Gestiona tu plan, método de pago e historial de facturación."
+          title="Tu suscripción"
+          subtitle="Consulta tu plan actual y lo que incluye, cámbialo cuando lo necesites, actualiza el método de pago y revisa el historial de facturación."
         />
 
         {!data && (

@@ -2,21 +2,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { fetchWithAuth } from '@/services/auth'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { ListRow } from '@/components/molecules/list-row'
+import { Notice } from '@/components/molecules/notice'
+import { ListSkeleton } from '@/components/ui/skeleton'
+import { relativeTime } from '@/lib/dates'
+import { ListPlaceholder } from '@/components/molecules/chart-placeholders'
+import { NotificationDetailModal } from '@/components/NotificationDetailModal'
 import type { AppNotification } from '@/hooks/useNotifications'
+import { wasSeen, type ActivityEntry } from './activitySeen'
 import { useActivityRefresh } from '@/hooks/useActivityRefresh'
 import { usePendingActivity } from '@/hooks/usePendingActivity'
-import { getActivitySummary, getNotificationText } from '@/features/notifications/notificationTypes'
-
-function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
-  const min = Math.floor(diff / 60000)
-  if (min < 1) return 'Ahora mismo'
-  if (min < 60) return `Hace ${min} min`
-  const h = Math.floor(min / 60)
-  if (h < 24) return `Hace ${h}h`
-  const d = Math.floor(h / 24)
-  return `Hace ${d}d`
-}
+import {
+  announceNotificationsRead,
+  getActivitySummary,
+  getNotificationText,
+  onNotificationsRead,
+} from '@/features/notifications/notificationTypes'
 
 /** "Importación de 12 filas en Animales · " for an entry that names no record. */
 function activityDetail(n: AppNotification): string {
@@ -25,23 +27,13 @@ function activityDetail(n: AppNotification): string {
   return summary && !n.message?.includes(summary) ? `${summary} · ` : ''
 }
 
-function SkeletonRow() {
-  return (
-    <li className="flex items-start gap-3 py-2.5">
-      <div className="size-7 shrink-0 tc-skeleton rounded-full" />
-      <div className="flex-1 space-y-1.5 py-0.5">
-        <div className="h-3 tc-skeleton rounded w-4/5" />
-        <div className="h-2.5 tc-skeleton rounded w-1/3" />
-      </div>
-    </li>
-  )
-}
-
 export function RecentActivity() {
   const pendingItems = usePendingActivity()
-  const [items, setItems] = useState<AppNotification[]>([])
+  const [items, setItems] = useState<ActivityEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  // The same detail the Notificaciones page opens; an entry still pending sync has none yet.
+  const [detail, setDetail] = useState<AppNotification | null>(null)
 
   const load = useCallback(() => {
     // `Notification` (back/notifications/models.py) has no `facility` column,
@@ -59,17 +51,17 @@ export function RecentActivity() {
     // way.
     fetchWithAuth('/api/v1/notifications/?global=true')
       .then((res) => {
-        if (!res.ok) return null
+        // A refused or failed answer is an error, not an empty feed.
+        if (!res.ok) throw new Error(`notifications ${res.status}`)
         return res.json()
       })
       .then((data) => {
-        if (!data) return
-        const all: AppNotification[] = Array.isArray(data)
+        const all: ActivityEntry[] = Array.isArray(data)
           ? data
           : Array.isArray(data?.notifications)
             ? data.notifications
             : []
-        setItems(all.slice(0, 5))
+        setItems(all.filter((n) => !wasSeen(n)))
       })
       .then(() => setError(false))
       .catch(() => setError(true))
@@ -84,75 +76,74 @@ export function RecentActivity() {
   // the connection returns (offline work syncs then) and when the tab returns.
   useActivityRefresh(load)
 
+  // Read from the bell or the Notificaciones page: reload so it leaves the card too.
+  useEffect(() => onNotificationsRead(() => load()), [load])
+
+  // Opening an entry marks it read and takes it off the card; the next one moves up.
+  const open = (n: ActivityEntry) => {
+    setDetail(n)
+    setItems((prev) => prev.filter((x) => x.id !== n.id))
+    if (n.read) return
+    fetchWithAuth(`/api/v1/notifications/${n.id}/`, { method: 'PATCH' })
+      .then((res) => {
+        if (res.ok) announceNotificationsRead([n.id])
+      })
+      .catch(() => {
+        /* the entry comes back on the next reload if the read did not save */
+      })
+  }
+
   // What was done on this device and has not synced yet is listed first, with a
   // pending mark: the server's feed cannot know about it until it syncs.
   const pendingRows = pendingItems.slice(0, 5)
 
   let body: React.ReactNode
   if (loading) {
-    body = (
-      <ul className="flex flex-col px-5 pb-3">
-        {[...Array(5)].map((_, i) => (
-          <SkeletonRow key={i} />
-        ))}
-      </ul>
-    )
+    body = <ListSkeleton rows={5} label="Cargando actividad…" className="px-5" />
   } else if (error) {
-    body = <div className="px-5 py-6 text-sm text-destructive-900">Error al cargar actividad.</div>
+    body = (
+      <Notice tone="error" className="mx-5 my-3">
+        Error al cargar actividad.
+      </Notice>
+    )
   } else if (!items.length && pendingRows.length === 0) {
     body = (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
-        <Icon name="clock" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
-        <div className="flex flex-col gap-2.5 w-full max-w-50">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3" style={{ opacity: 1 - i * 0.18 }}>
-              <div className="size-7 shrink-0 rounded-full bg-border/50" />
-              <div className="flex-1 flex flex-col gap-1">
-                <div className="h-2.5 rounded-full bg-border/60 w-4/5" />
-                <div className="h-2 rounded-full bg-border/40 w-1/3" />
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-45">
-          Registro de las últimas acciones realizadas en la plataforma
-        </p>
-      </div>
+      <EmptyState
+        icon="history"
+        title="Sin actividad nueva"
+        description="Aquí verás las últimas acciones que aún no has visto."
+        illustration={<ListPlaceholder />}
+        className="flex-1 justify-center"
+      />
     )
   } else {
     body = (
-      <ul className="flex flex-col px-5 pb-3">
+      <div className="flex flex-col">
         {pendingRows.map((p) => (
-          <li key={p.id} className="flex items-start gap-3 py-2.5" data-testid="pending-activity">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning-100 text-warning-foreground">
-              <Icon name="cloud-upload" size={14} />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-sm font-medium text-foreground leading-snug">{p.text}</p>
-              <p className="text-xs text-muted-foreground">
+          <ListRow
+            key={p.id}
+            data-testid="pending-activity"
+            icon={<Icon name="cloud-upload" size={14} />}
+            iconTone="warning"
+            title={p.text}
+            meta={
+              <>
                 <span className="font-semibold text-warning-foreground">Pendiente</span>
                 {` · ${p.module} · ${relativeTime(p.created_at)}`}
-              </p>
-            </div>
-          </li>
+              </>
+            }
+          />
         ))}
         {items.slice(0, Math.max(0, 5 - pendingRows.length)).map((n) => (
-          <li key={n.id} className="flex items-start gap-3 py-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-primary">
-              <Icon name="clock" size={14} />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-sm font-medium text-foreground leading-snug">
-                {getNotificationText(n)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {activityDetail(n)}
-                {relativeTime(n.created_at)}
-              </p>
-            </div>
-          </li>
+          <ListRow
+            key={n.id}
+            icon={<Icon name="clock" size={14} />}
+            title={getNotificationText(n)}
+            meta={`${activityDetail(n)}${relativeTime(n.created_at)}`}
+            onClick={() => open(n)}
+          />
         ))}
-      </ul>
+      </div>
     )
   }
 
@@ -162,6 +153,7 @@ export function RecentActivity() {
         <ScopeBadge scoped={false} />
       </div>
       {body}
+      {detail && <NotificationDetailModal notification={detail} onClose={() => setDetail(null)} />}
     </div>
   )
 }

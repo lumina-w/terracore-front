@@ -7,8 +7,6 @@ import {
   InfoTile,
 } from '@/components/molecules/detail-modal'
 import { TypeIconChip } from '@/components/ui/type-icon-chip'
-import { Button } from '@/components/ui/button'
-import { DeleteButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { fmtQty } from '@/lib/quantity'
@@ -110,28 +108,12 @@ export function BatchDetailModal({
         </span>
       }
       onClose={onClose}
-      actions={
-        <>
-          {onExit && !voided && available > 0 && (
-            <Button
-              variant="outline"
-              iconLeft={<Icon name="package-minus" size={16} />}
-              onClick={() => onExit(batch)}
-            >
-              Registrar salida
-            </Button>
-          )}
-          {onDelete && <DeleteButton onClick={() => onDelete(batch._uuid)} />}
-          {onEdit && !voided && (
-            <Button
-              variant="primary"
-              iconLeft={<Icon name="pencil" size={16} />}
-              onClick={() => onEdit(batch)}
-            >
-              Editar
-            </Button>
-          )}
-        </>
+      onDelete={onDelete ? () => onDelete(batch._uuid) : undefined}
+      onEdit={onEdit && !voided ? () => onEdit(batch) : undefined}
+      moreActions={
+        onExit && !voided && available > 0
+          ? [{ label: 'Registrar salida', icon: 'package-minus', onClick: () => onExit(batch) }]
+          : undefined
       }
     >
       <div className="flex items-end justify-between rounded-xl bg-background px-4 py-3.5">

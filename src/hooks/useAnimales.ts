@@ -151,8 +151,13 @@ export function applyAnimalFilters(
     const field = (desc ? ordering.slice(1) : ordering) as keyof BackendAnimal
     const numeric = NUMERIC_ORDER_FIELDS.has(field)
     const codeOf = new Map(rows.map((a) => [a.id, a.code]))
-    const valueOf = (a: BackendAnimal) =>
-      (field as string) === 'mother__code' ? (a.mother ? codeOf.get(a.mother) : '') : a[field]
+    const nameOf = new Map(rows.map((a) => [a.id, a.name]))
+    const valueOf = (a: BackendAnimal) => {
+      const f = field as string
+      if (f === 'mother__code') return a.mother ? codeOf.get(a.mother) : ''
+      if (f === 'mother__name') return a.mother ? nameOf.get(a.mother) : ''
+      return a[field]
+    }
     filtered = [...filtered].sort((a, b) => {
       const av = valueOf(a)
       const bv = valueOf(b)

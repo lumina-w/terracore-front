@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildAnimalSummary } from '@/features/salud-animal/animalSummary'
-import type { VacunaRecord } from '@/features/salud-animal/types'
+import { fromBackend } from '@/features/salud-animal/saludService'
+import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 
 const rec = (over: Partial<VacunaRecord>): VacunaRecord => ({
   _uuid: Math.random().toString(),
@@ -44,5 +45,23 @@ describe('buildAnimalSummary', () => {
   it('is empty for an animal with no records', () => {
     const s = buildAnimalSummary({ _uuid: 'a1' }, [], '2026-04-01')
     expect(s).toMatchObject({ aplicadas: 0, vencidas: 0, proxima: null, responsable: '' })
+  })
+
+  it('does not break on a record synced without a responsible', () => {
+    const synced = fromBackend({
+      id: 'r1',
+      code: 'VAC-009',
+      animal: 'a1',
+      applied_at: '2026-03-01',
+      responsible: null,
+      result: 'pendiente',
+    } as unknown as BackendVaccineRecord)
+    expect(synced.veterinario).toBe('')
+    const s = buildAnimalSummary(
+      { _uuid: 'a1' },
+      [synced, rec({ aplicada: '2026-02-01' })],
+      '2026-04-01',
+    )
+    expect(s.responsable).toBe('Ana')
   })
 })

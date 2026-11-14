@@ -12,6 +12,7 @@ const badgeVariants = cva(
         error: 'bg-destructive-100 border-destructive-300 text-destructive-900',
         info: 'bg-info-100 border-info-300 text-info-foreground',
         neutral: 'bg-muted border-border text-muted-foreground',
+        brand: 'bg-primary-50 border-primary-100 text-primary',
       },
     },
     defaultVariants: { tone: 'neutral' },
@@ -24,6 +25,7 @@ const dotColor: Record<NonNullable<VariantProps<typeof badgeVariants>['tone']>, 
   error: 'bg-destructive',
   info: 'bg-info',
   neutral: 'bg-border-strong',
+  brand: 'bg-primary',
 }
 
 export type BadgeProps = {

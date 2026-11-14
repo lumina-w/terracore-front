@@ -63,4 +63,13 @@ describe('banners in the app layout', () => {
       expect(source, file).not.toMatch(/bg-(red|blue)-50/)
     }
   })
+
+  it('puts the connection strip under the header, next to the account one', () => {
+    const layout = BANNER_SOURCES['/src/components/layout/AppLayout.tsx']
+    const headerEnd = layout.indexOf('</header>')
+    const offline = layout.indexOf('<OfflineBanner />')
+    expect(headerEnd).toBeGreaterThan(-1)
+    expect(offline).toBeGreaterThan(headerEnd)
+    expect(offline).toBeLessThan(layout.indexOf('<AccountBanner'))
+  })
 })

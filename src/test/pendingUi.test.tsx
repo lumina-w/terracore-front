@@ -193,13 +193,14 @@ describe('the tray of refusals', () => {
 })
 
 describe('the offline notice', () => {
-  it('says every module keeps working and only card payments need internet', () => {
+  it('says every module keeps working, finance figures are approximate and what needs internet', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     render(<OfflineBanner />)
 
     const text = screen.getByRole('status').textContent ?? ''
-    expect(text).toContain('Todos los módulos siguen guardando')
-    expect(text).toContain('solo los pagos con tarjeta necesitan internet')
+    expect(text).toContain('todos los módulos siguen guardando')
+    expect(text).toContain('las cifras de Finanzas son aproximadas')
+    expect(text).toContain('cambiar la contraseña o pagar con tarjeta necesitan internet')
   })
 })
 

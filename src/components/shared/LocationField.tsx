@@ -5,6 +5,7 @@ import { FormField } from '@/components/molecules/form-modal'
 import { TextAction } from '@/components/ui/text-action'
 import { Icon } from '@/components/ui/icon'
 import { useLocations } from '@/hooks/useLocations'
+import { useToast } from '@/hooks/useToast'
 
 const NEW_LOCATION = '+ Agregar ubicación'
 
@@ -37,15 +38,23 @@ export function LocationField({
 }) {
   const { locations, ensure } = useLocations(facility ?? undefined)
   const [adding, setAdding] = useState(false)
+  const showToast = useToast()
   const [draft, setDraft] = useState('')
   const names = locations.map((l) => l.name)
   if (value && !names.some((n) => n.toLowerCase() === value.toLowerCase())) names.unshift(value)
 
   const save = async () => {
     if (!facility || !draft.trim()) return
-    onChange(await ensure(facility, draft))
-    setDraft('')
-    setAdding(false)
+    const existed = locations.some((l) => l.name.toLowerCase() === draft.trim().toLowerCase())
+    try {
+      const name = await ensure(facility, draft)
+      onChange(name)
+      setDraft('')
+      setAdding(false)
+      if (!existed) showToast(`Ubicación ${name} agregada`)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), 'error')
+    }
   }
 
   return (

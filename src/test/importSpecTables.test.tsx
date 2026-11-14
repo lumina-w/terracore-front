@@ -18,7 +18,11 @@ import { TOOL_OPTIONAL_COLS, toolImportSpecs } from '@/features/herramientas/imp
 import { VAC_OPTIONAL_COLS, vacImportSpecs } from '@/features/salud-animal/importSpecs'
 import { prodImportSpecs } from '@/features/produccion/importSpecs'
 import { isRequiredImportColumn } from '@/features/produccion/produccionCsv'
-import { CSV_REQUIRED_HEADERS, parseCropsCsv } from '@/features/cultivos/cultivosCsv'
+import {
+  CROP_OPTIONAL_COLS,
+  CSV_REQUIRED_HEADERS,
+  parseCropsCsv,
+} from '@/features/cultivos/cultivosCsv'
 import { CROP_CSV_SPECS } from '@/features/cultivos/importSpecs'
 
 const VAC_SPECS = vacImportSpecs(['Aftosa'])
@@ -28,7 +32,7 @@ const MODULES: Record<string, { specs: readonly ImportColumnSpec[]; optional: st
     specs: animalImportSpecs(['Bovino'], ['Saludable'], { Bovino: ['Holstein'] }),
     optional: ANIMAL_OPTIONAL_COLS,
   },
-  Cultivos: { specs: CROP_CSV_SPECS, optional: ['Estado', 'Notas', 'Sede'] },
+  Cultivos: { specs: CROP_CSV_SPECS, optional: CROP_OPTIONAL_COLS },
   Insumos: {
     specs: insumoImportSpecs(['Forraje'], ['Bodega Principal']),
     optional: INSUMO_OPTIONAL_COLS,
@@ -147,13 +151,14 @@ describe('the required set comes from the parser', () => {
       'Próxima dosis',
       'Dosis',
       'Unidad',
-      'Lote',
       'Resultado',
-      'Costo',
       'Próxima dosis aplicada',
+      'Veterinario',
+      'Costo',
+      'Notas',
+      'Lote',
       'Hallazgos',
       'Estado nuevo',
-      'Notas',
     ])
     // The rest depend on the event type (a review has no dose): the parser checks them.
     const required = VAC_SPECS.filter((s) => s.required).map((s) => s.col)
@@ -184,5 +189,18 @@ describe('import spec on a phone', () => {
     expect(id).toHaveTextContent('Regla')
     expect(id).toHaveTextContent('BOV-001')
     expect(container.querySelector('table')?.parentElement).toHaveClass('max-md:hidden')
+  })
+})
+
+// The modules already on the shared base; the rest join as they move to it.
+describe.each(['Animales', 'Cultivos'])('%s examples', (name) => {
+  it('never leave an Ejemplo cell blank: a value, or why the example has none', () => {
+    for (const spec of MODULES[name].specs) {
+      expect(spec.ex.trim() || spec.exEmpty, spec.col).toBeTruthy()
+    }
+  })
+
+  it('give one value per column, never two joined by " / "', () => {
+    for (const spec of MODULES[name].specs) expect(spec.ex, spec.col).not.toContain(' / ')
   })
 })

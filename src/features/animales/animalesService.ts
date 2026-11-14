@@ -310,10 +310,16 @@ export async function importAnimales(records: Animal[]): Promise<ImportResult> {
     async () => {
       // Offline the rows were already validated by the CSV parser of the page;
       // they are saved like manual creations and `/sync/` checks them again.
-      await queueImportedRows(
-        'animals',
-        records.map((r) => toBackend(r)),
-      )
+      // A mother on an earlier row has no server id yet: give each row its id here
+      // so the calf points at the one its mother is queued with.
+      const ids = new Map<string, string>()
+      const payloads = records.map((r) => {
+        const id = crypto.randomUUID()
+        if (r.id) ids.set(r.id.toLowerCase(), id)
+        const mother = r.madreCode ? ids.get(r.madreCode.toLowerCase()) : undefined
+        return { ...toBackend(r), id, ...(mother ? { mother } : {}) }
+      })
+      await queueImportedRows('animals', payloads)
       return {
         status: 'OK' as const,
         created: records.length,
@@ -328,7 +334,13 @@ async function importAnimalesOnline(records: Animal[]): Promise<ImportResult> {
   const res = await fetchWithAuth(`${BASE}/import/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((r) => toBackend(r)) }),
+    body: JSON.stringify({
+      records: records.map((r) => ({
+        ...toBackend(r),
+        // The server links it once it creates the mother's row.
+        ...(r.madreCode ? { mother_code: r.madreCode } : {}),
+      })),
+    }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status === 400 && data?.status === 'VALIDATION_FAILED') return data as ImportResult

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { createPortal } from 'react-dom'
-import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { readSnapshot } from '@/lib/localMetrics'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { FIGURE_LABEL, fetchFigureDetail, localFigureDetail } from './figureDetail'
 import { fmtDate, fmtMoney, fmtPeriod } from './format'
 import type { DetailFigure, DetailResponse, DetailRow } from './moneyTypes'
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 
 /** A record a row of the detail leads to: a money record of Finanzas, or another module. */
 export type OpenTarget =
@@ -68,15 +69,15 @@ export function FigureDetailModal({
   }, [onClose])
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 backdrop-blur-[2px] md:p-6"
-      onClick={onClose}
+    <ModalLayer
+      className="z-50 bg-primary-900/40 backdrop-blur-[2px] md:p-6"
+      onBackdropClick={onClose}
     >
       <div
         role="dialog"
         aria-label={FIGURE_LABEL[figure]}
         onClick={(e) => e.stopPropagation()}
-        className="bg-card shadow-xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[calc(100vh-3rem)] md:rounded-2xl flex flex-col overflow-hidden animate-tc-fade-up"
+        className="bg-card shadow-xl w-full h-full md:h-auto md:max-w-2xl md:max-h-[calc(100vh-3rem)] md:rounded-2xl flex flex-col overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-border shrink-0">
           <h2 className="text-lg font-bold text-foreground tracking-tight">
@@ -128,12 +129,10 @@ export function FigureDetailModal({
           <span className="text-sm font-semibold tabular-nums">
             {data ? `${data.count} registro(s) · ${fmtMoney(data.total)}` : ''}
           </span>
-          <Button variant="outline" onClick={onClose}>
-            Cerrar
-          </Button>
+          <ModalCloseButton onClick={onClose} />
         </div>
       </div>
-    </div>,
+    </ModalLayer>,
     document.body,
   )
 }

@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MONEY_RULE } from '@/components/shared/importCommon'
+import { moneyRule } from '@/components/shared/importCommon'
+import { csvEscape } from '@/lib/csv'
 import { ANIMAL_CSV_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
 import {
   ANIMAL_RAZAS_BY_TIPO,
   ANIMAL_SALUDES_VIVO,
   ANIMAL_TIPOS,
+  ANIMAL_PRICE_ZERO_HINT,
   animalesTemplateRows,
   parseAnimalesCsv,
 } from '@/features/animales/animalesCsv'
@@ -38,14 +39,16 @@ describe('parseAnimalesCsv', () => {
   })
 
   it('applies the shared money rule to Precio adq.', () => {
-    const ok = parseAnimalesCsv(`${HEADER}\n${ROW('2500000.50')}`, ctx).rows[0]
+    const ok = parseAnimalesCsv(`${HEADER}\n${ROW('"2500000,50"')}`, ctx).rows[0]
     expect(ok.ok).toBe(true)
     expect(ok.data?.purchase_price).toBe(2500000.5)
     expect(parseAnimalesCsv(`${HEADER}\n${ROW('0')}`, ctx).rows[0].data?.purchase_price).toBe(0)
-    for (const bad of ['1.500.000', '$2500000', '2500000.123', '-5']) {
+    for (const bad of ['1.500.000', '$2500000', '2500000.50', '-5']) {
       const r = parseAnimalesCsv(`${HEADER}\n${ROW(bad)}`, ctx).rows[0]
       expect(r.ok).toBe(false)
-      expect(r.error).toContain(`Columna Precio adq.: "${bad}" no es válido. ${MONEY_RULE}`)
+      expect(r.error).toContain(
+        `Columna Precio adq.: "${bad}" no es válido. ${moneyRule(ANIMAL_PRICE_ZERO_HINT)}`,
+      )
     }
     const empty = parseAnimalesCsv(`${HEADER}\n${ROW('')}`, ctx).rows[0]
     expect(empty.error).toContain('Columna Precio adq.: vacío (requerido)')
@@ -97,6 +100,38 @@ describe('parseAnimalesCsv', () => {
   })
 })
 
+describe('Peso and Nacimiento cells', () => {
+  const row = (peso: string, nacimiento = '2024-03-21') =>
+    HEADER +
+    '\n' +
+    `BOV-001,Lola,Bovino,,Holstein,Hembra,Leche,"${peso}",Potrero 1,,Saludable,${nacimiento},,2500000,2024-04-01,`
+
+  it('reads a decimal comma as a decimal, not as a digit to strip', () => {
+    const { rows } = parseAnimalesCsv(row('445,5'), ctx)
+    expect(rows[0].ok).toBe(true)
+    expect(rows[0].data?.peso).toBe(445.5)
+  })
+
+  it('refuses a dot: the decimal is a comma, as in the forms', () => {
+    expect(parseAnimalesCsv(row('445.5'), ctx).rows[0].error).toContain('Número con coma')
+  })
+
+  it('refuses a weight that is not a number instead of importing 0', () => {
+    const { rows } = parseAnimalesCsv(row('abc'), ctx)
+    expect(rows[0].ok).toBe(false)
+    expect(rows[0].error).toContain('Columna Peso')
+  })
+
+  it('refuses a birth date that is not YYYY-MM-DD or is in the future', () => {
+    const bad = parseAnimalesCsv(row('445', '21/03/2024'), ctx).rows[0]
+    expect(bad.ok).toBe(false)
+    expect(bad.error).toContain('Columna Nacimiento: "21/03/2024" debe ser YYYY-MM-DD')
+    const future = parseAnimalesCsv(row('445', '2026-06-01'), ctx).rows[0]
+    expect(future.ok).toBe(false)
+    expect(future.error).toContain('Columna Nacimiento: no puede ser una fecha futura')
+  })
+})
+
 describe('Animales import columns', () => {
   it('uses one order for the template, the spec table and the preview, ID first', () => {
     expect([...ANIMAL_CSV_COLS]).toEqual([
@@ -128,7 +163,7 @@ describe('Animales import columns', () => {
   it('imports its own template', () => {
     const text = [
       ANIMAL_CSV_COLS.join(','),
-      ...animalesTemplateRows('Finca El Rancho').map((r) => r.join(',')),
+      ...animalesTemplateRows('Finca El Rancho').map((r) => r.map(csvEscape).join(',')),
     ].join('\n')
     const { rows } = parseAnimalesCsv(text, ctx)
     expect(rows.every((r) => r.ok)).toBe(true)
@@ -136,8 +171,9 @@ describe('Animales import columns', () => {
 
   it('shows the shared money rule for Precio adq.', () => {
     const specs = animalImportSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO, [])
-    render(<>{specs.find((s) => s.col === 'Precio adq.')!.note}</>)
-    expect(screen.getByText(MONEY_RULE)).toBeInTheDocument()
+    const price = specs.find((s) => s.col === 'Precio adq.')!
+    expect(price.rule?.format).toBe('0,00')
+    expect(price.rule?.rules).toContain(ANIMAL_PRICE_ZERO_HINT)
   })
 })
 
@@ -145,10 +181,10 @@ describe('Especie, Finalidad and Madre', () => {
   const line = (especie: string, finalidad: string, madre: string) =>
     `AVI-001,Pinta,Avícola,${especie},Leghorn,Hembra,${finalidad},2,Gallinero 2,,Saludable,2025-06-01,${madre},0,2025-06-01,`
 
-  it('reads the purposes by label and the mother by its ID', () => {
+  it('reads the purposes by label and the mother by her name, never by a code', () => {
     const row = parseAnimalesCsv(
-      `${HEADER}\n${line('Gallina', '"Huevos para consumo, Reproducción"', 'AVI-000')}`,
-      { ...ctx, mothers: [{ id: 'a-0', code: 'AVI-000' }] },
+      `${HEADER}\n${line('Gallina', '"Huevos para consumo, Reproducción"', 'Clueca')}`,
+      { ...ctx, mothers: [{ id: 'a-0', code: 'AVI-000', nombre: 'Clueca' }] },
     ).rows[0]
     expect(row.ok).toBe(true)
     expect(row.data).toMatchObject({
@@ -159,9 +195,95 @@ describe('Especie, Finalidad and Madre', () => {
   })
 
   it('refuses an unknown purpose and a mother that is not in the herd', () => {
-    const row = parseAnimalesCsv(`${HEADER}\n${line('Gallina', 'Volar', 'AVI-404')}`, ctx).rows[0]
+    const row = parseAnimalesCsv(`${HEADER}\n${line('Gallina', 'Volar', 'Nadie')}`, ctx).rows[0]
     expect(row.ok).toBe(false)
     expect(row.error).toContain('Columna Finalidad: "Volar" no reconocida')
-    expect(row.error).toContain('Columna Madre: "AVI-404" no está registrada')
+    expect(row.error).toContain('Columna Madre: "Nadie" no está registrada')
+  })
+})
+
+describe('Animales rules the form and the backend apply', () => {
+  const line = (
+    tipo: string,
+    especie: string,
+    raza: string,
+    finalidad: string,
+    madre = '',
+    peso = '2',
+  ) =>
+    `${tipo === 'Avícola' ? 'AVI' : 'BOV'}-001,Pinta,${tipo},${especie},${raza},Hembra,${finalidad},${peso},Potrero 1,,Saludable,2025-06-01,${madre},0,2025-06-01,`
+  const parse = (
+    l: string,
+    mothers: {
+      id: string
+      code: string
+      nombre?: string
+      sexo?: string
+      nacimiento?: string
+      tipo?: string
+    }[] = [],
+  ) => parseAnimalesCsv(`${HEADER}\n${l}`, { ...ctx, mothers }).rows[0]
+
+  it('asks birds for a known species and drops it in the other types', () => {
+    expect(parse(line('Avícola', '', 'Leghorn', '')).error).toContain('Columna Especie: vacía')
+    expect(parse(line('Avícola', 'Avestruz', 'Leghorn', '')).error).toContain('no reconocida')
+    expect(parse(line('Avícola', 'gallina', 'Leghorn', '')).ok).toBe(true)
+    const bovine = parse(line('Bovino', 'Bos taurus', 'Holstein', ''))
+    expect(bovine.ok).toBe(true)
+    expect(bovine.data?.especie).toBe('')
+  })
+
+  it('takes only the purposes of the type', () => {
+    expect(parse(line('Bovino', '', 'Holstein', 'Huevos para consumo')).error).toContain(
+      'no aplica a Bovino',
+    )
+    expect(parse(line('Bovino', '', 'Holstein', 'Leche')).ok).toBe(true)
+  })
+
+  it('refuses a mother that is not a female or was born after the calf', () => {
+    expect(
+      parse(line('Bovino', '', 'Holstein', '', 'Toro'), [
+        { id: 'm', code: 'BOV-000', nombre: 'Toro', sexo: 'Macho' },
+      ]).error,
+    ).toContain('no es hembra')
+    expect(
+      parse(line('Bovino', '', 'Holstein', '', 'Rosa'), [
+        { id: 'm', code: 'BOV-000', nombre: 'Rosa', sexo: 'Hembra', nacimiento: '2025-07-01' },
+      ]).error,
+    ).toContain('no puede haber nacido después de su cría')
+  })
+
+  it('takes a mother from an earlier row of the file, not a later one', () => {
+    const mom = line('Bovino', '', 'Holstein', '').replace('BOV-001,Pinta', 'BOV-005,Rosa')
+    const calf = line('Bovino', '', 'Holstein', '', 'Rosa').replace('2025-06-01', '2025-08-01')
+    const rows = parseAnimalesCsv(
+      `${HEADER}\n${mom}\n${calf.replace(',2025-06-01,', ',2025-08-01,')}`,
+      ctx,
+    ).rows
+    expect(rows[1].error).toBe('')
+    expect(rows[1].data).toMatchObject({ madre: null, madreCode: 'BOV-005' })
+    const later = parseAnimalesCsv(`${HEADER}\n${calf}\n${mom}`, ctx).rows
+    expect(later.find((r) => r.cells[0] === 'BOV-001')?.error).toContain('ni en una fila anterior')
+  })
+
+  it('refuses a name two animals share: the link would be a guess', () => {
+    const error = parse(line('Bovino', '', 'Holstein', '', 'Rosa'), [
+      { id: 'a', code: 'BOV-010', nombre: 'Rosa' },
+      { id: 'b', code: 'BOV-011', nombre: 'rosa' },
+    ]).error
+    expect(error).toContain('hay 2 animales llamados "Rosa" (BOV-010, BOV-011)')
+  })
+
+  it('takes a mother of the same type only', () => {
+    expect(
+      parse(line('Bovino', '', 'Holstein', '', 'Oveja'), [
+        { id: 'm', code: 'OVI-000', nombre: 'Oveja', sexo: 'Hembra', tipo: 'ovino' },
+      ]).error,
+    ).toContain('"Oveja" es Ovino, no Bovino como la cría')
+  })
+
+  it('caps the weight at what the backend stores', () => {
+    expect(parse(line('Bovino', '', 'Holstein', '', '', '100000')).error).toContain('99999,99')
+    expect(parse(line('Bovino', '', 'Holstein', '', '', '"445,5"')).ok).toBe(true)
   })
 })

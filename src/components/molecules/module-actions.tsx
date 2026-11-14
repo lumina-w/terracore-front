@@ -3,6 +3,9 @@ import { Icon } from '@/components/ui/icon'
 import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
+import { DeleteButton } from '@/components/ui/action-buttons'
+import { cn } from '@/lib/utils'
+import React from 'react'
 
 /**
  * The header actions of every module list, always in this order: scope badge,
@@ -10,6 +13,22 @@ import { ScopeBadge } from '@/components/shared/ScopeBadge'
  * own icon. Each action is left out when its handler is missing (no permission).
  * On a phone the buttons share the row; the create button is never repeated
  * inside the table or the empty state.
+ *
+ * In a module with tabs the actions belong to its main tab: on the others pass
+ * `actionsVisible={false}` and only the scope badge stays, while the buttons fold
+ * away (and come back) with a transition instead of popping, so the header, the
+ * summary cards and the table under it never jump.
+ *
+ * When the create button changes with the tab (Finanzas: "Nueva venta", "Nuevo
+ * gasto"), its icon and text swap with a short fade, and while the actions fold
+ * away they keep the last tab's button instead of emptying mid-fold. Feed it
+ * from `useTabActions`. A list without filters in the header leaves out
+ * `onClearFilters`.
+ *
+ * Selecting rows (one, several or all) brings in "Eliminar N <items>" between
+ * Limpiar filtros and Importar, with the same fold, and takes it away when the
+ * selection clears. Pass `selectedCount`, `onDeleteSelected` (left out without
+ * permission) and the item's name in singular and plural.
  */
 export function ModuleActions({
   onClearFilters,
@@ -20,40 +39,157 @@ export function ModuleActions({
   createLabel,
   createIcon,
   onCreate,
+  createDisabled,
   showScope = true,
+  actionsVisible = true,
+  selectedCount = 0,
+  onDeleteSelected,
+  itemLabel,
 }: {
-  onClearFilters: () => void
-  hasActiveFilter: boolean
+  onClearFilters?: () => void
+  hasActiveFilter?: boolean
   onImport?: () => void
   onExport?: () => void
   exportDisabled?: boolean
   createLabel?: string
   createIcon?: string
   onCreate?: () => void
+  /** The create button shows but cannot be used yet (Nueva compra without suppliers). */
+  createDisabled?: boolean
   showScope?: boolean
+  actionsVisible?: boolean
+  selectedCount?: number
+  onDeleteSelected?: () => void
+  /** What a row is, e.g. `['animal', 'animales']`, for "Eliminar 3 animales". */
+  itemLabel?: [singular: string, plural: string]
 }) {
+  // While the button folds away it keeps the last count instead of reading "Eliminar 0".
+  const lastCount = React.useRef(selectedCount)
+  if (selectedCount > 0) lastCount.current = selectedCount
+  const count = lastCount.current
+  const deleteLabel = itemLabel
+    ? `Eliminar ${count} ${count === 1 ? itemLabel[0] : itemLabel[1]}`
+    : `Eliminar ${count}`
+  const lastCreate = React.useRef<CreateAction | null>(null)
+  if (onCreate && createLabel) {
+    lastCreate.current = {
+      label: createLabel,
+      icon: createIcon,
+      onCreate,
+      disabled: createDisabled,
+    }
+  }
+  const create = actionsVisible
+    ? onCreate && createLabel
+      ? lastCreate.current
+      : null
+    : lastCreate.current
   return (
     <div className="flex flex-wrap items-center gap-2 max-md:w-full">
       {showScope && <ScopeBadge className="max-md:mr-auto" />}
-      <ClearFiltersButton
-        className="max-md:flex-1"
-        disabled={!hasActiveFilter}
-        onClick={onClearFilters}
-      />
-      {onImport && <ImportButton className="max-md:flex-1" onClick={onImport} />}
-      {onExport && (
-        <ExportButton className="max-md:flex-1" disabled={exportDisabled} onClick={onExport} />
+      {/* A one-cell grid folds to 0fr: across on desktop, down on a phone, where the
+          buttons have a row of their own. `inert` keeps the folded buttons out of reach. */}
+      <Fold
+        data-module-actions
+        open={actionsVisible}
+        className="max-md:basis-full"
+        closedClassName="grid-rows-[0fr] md:grid-cols-[0fr] max-md:-mt-2 md:-ml-2"
+        openClassName="grid-rows-[1fr] md:grid-cols-[1fr]"
+      >
+        <div className="flex flex-wrap items-center gap-2 md:w-max">
+          {onClearFilters && (
+            <ClearFiltersButton
+              className="max-md:flex-1"
+              disabled={!hasActiveFilter}
+              onClick={onClearFilters}
+            />
+          )}
+          {onDeleteSelected && (
+            <Fold
+              data-selection-delete
+              open={selectedCount > 0}
+              closedClassName="grid-cols-[0fr] -ml-2"
+              openClassName="grid-cols-[1fr] max-md:flex-1"
+            >
+              <DeleteButton className="w-max max-md:w-full" onClick={onDeleteSelected}>
+                {deleteLabel}
+              </DeleteButton>
+            </Fold>
+          )}
+          {onImport && <ImportButton className="max-md:flex-1" onClick={onImport} />}
+          {onExport && (
+            <ExportButton className="max-md:flex-1" disabled={exportDisabled} onClick={onExport} />
+          )}
+          {create && (
+            // Icon and text are keyed on the label so a new tab's button fades in instead of
+            // snapping. They share the button's children array, so their keys must differ:
+            // with the same key React keeps the old icons and stacks them.
+            <Button
+              variant="primary"
+              iconLeft={
+                <Icon
+                  key={`icon:${create.label}`}
+                  name={create.icon ?? 'plus'}
+                  size={16}
+                  className={SWAP}
+                />
+              }
+              className="max-md:flex-1"
+              disabled={create.disabled}
+              onClick={create.onCreate}
+            >
+              <span key={`text:${create.label}`} className={SWAP}>
+                {create.label}
+              </span>
+            </Button>
+          )}
+        </div>
+      </Fold>
+    </div>
+  )
+}
+
+const SWAP = 'animate-tc-fade-up motion-reduce:animate-none'
+
+interface CreateAction {
+  label: string
+  icon?: string
+  onCreate: () => void
+  disabled?: boolean
+}
+
+/**
+ * The fold of the module actions: a one-cell grid whose track eases between 0fr and
+ * 1fr (across, down or both, per the classes), fading with it. Folded, its content is
+ * `inert` and hidden from assistive tech.
+ */
+function Fold({
+  open,
+  className,
+  openClassName,
+  closedClassName,
+  children,
+  ...rest
+}: {
+  open: boolean
+  className?: string
+  openClassName: string
+  closedClassName: string
+  children: React.ReactNode
+} & Record<`data-${string}`, unknown>) {
+  return (
+    <div
+      {...rest}
+      data-visible={open}
+      inert={!open}
+      aria-hidden={!open || undefined}
+      className={cn(
+        'grid transition-[grid-template-columns,grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none',
+        className,
+        open ? cn('opacity-100', openClassName) : cn('opacity-0', closedClassName),
       )}
-      {onCreate && createLabel && (
-        <Button
-          variant="primary"
-          iconLeft={<Icon name={createIcon ?? 'plus'} size={16} />}
-          className="max-md:flex-1"
-          onClick={onCreate}
-        >
-          {createLabel}
-        </Button>
-      )}
+    >
+      <div className="min-h-0 min-w-0 overflow-hidden">{children}</div>
     </div>
   )
 }

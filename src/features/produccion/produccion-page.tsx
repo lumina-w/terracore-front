@@ -1,15 +1,25 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { HistoryNotice } from '@/components/shared/HistoryNotice'
 import { SearchField } from '@/components/molecules/search-field'
 import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { DeleteConfirmCard } from '@/components/molecules/delete-confirm-modal'
-import { ColumnHeads, FilterBackdrop } from '@/components/shared/DataTable'
+import {
+  ActionsCell,
+  ColumnHeads,
+  DataHead,
+  DataRow,
+  DataTable,
+  RowAction,
+  SelectAllTh,
+  SelectCell,
+  TD,
+} from '@/components/shared/DataTable'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
-import { Collapse } from '@/components/molecules/collapse'
 import { ProduccionImportModal } from './produccionImport'
 import { PeriodBar } from '@/components/shared/PeriodBar'
 import { PRODUCTION_PERIODS, productionPeriodFromParam } from '@/components/shared/periods'
@@ -27,11 +37,22 @@ import {
 } from '@/features/produccion/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
-import { importLotes } from '@/features/produccion/produccionService'
+import { importLotes, productTypeFromLabel } from '@/features/produccion/produccionService'
+import { productionTypeItem } from '@/components/molecules/type-items'
+import { productionTypeColor } from '@/components/ui/production-icons'
+import { SectionCard } from '@/components/molecules/section-card'
+import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
+import { DonutChart } from '@/components/molecules/donut-chart'
+import { ChartChipGroup, ChartFilterBar } from '@/components/molecules/chart-filter-bar'
+import { BarChartPlaceholder, DonutPlaceholder } from '@/components/molecules/chart-placeholders'
+import { Badge } from '@/components/ui/badge'
+import {
+  MonthComparisonTable,
+  type MonthComparisonRow,
+} from '@/features/produccion/MonthComparisonTable'
 import { formatSupplies, rowsToCSV } from '@/features/produccion/produccionCsv'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
-import { syncAfterImport } from '@/lib/afterImport'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useProduccion } from '@/hooks/useProduccion'
 import {
@@ -76,18 +97,35 @@ import { Button } from '@/components/ui/button'
 import { DeleteButton } from '@/components/ui/action-buttons'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
 import { Chip } from '@/components/ui/chip'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
-import { KpiCard } from '@/components/molecules/kpi-card'
+import {
+  KpiCard,
+  KpiChip,
+  KpiDistribution,
+  KpiEmpty,
+  type KpiDistributionItem,
+} from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
 import { Segmented, Segment } from '@/components/molecules/segmented'
 import { cn } from '@/lib/utils'
 import { todayInBogota } from '@/lib/dates'
 import { ApiError } from '@/lib/apiError'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { productOptionsFor, useAnimalTypes } from './productOptions'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useTabActions } from '@/hooks/useTabActions'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
+import {
+  batchState,
+  buildBatchHistory,
+  type BatchHistoryKind,
+  type BatchHistoryRow,
+} from '@/features/produccion/batchHistory'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 function getCurrentUserUuid(): string {
   try {
@@ -100,28 +138,6 @@ function getCurrentUserUuid(): string {
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-interface BarBucket {
-  label: string
-  segments: Record<string, number>
-  total: number
-}
-
-interface DonutSlice {
-  label: string
-  /** Batches of the product in the period: the share of the donut. */
-  value: number
-  /** What those batches produced, per unit ("240 L"). */
-  detail: string
-}
-
-interface MvmRow {
-  producto: string
-  unidad: string
-  actual: number
-  anterior: number
-  delta: number
-}
-
 /** "1.240 L · 30 kg": quantities of different units are never added together. */
 function qtyByUnit(rows: { cantidad: number; unidad: string }[]): string {
   const m = new Map<string, number>()
@@ -159,26 +175,6 @@ const MONTH_NAMES_ES = [
 ]
 /** "2026-11" -> "noviembre". */
 const monthName = (ym: string) => MONTH_NAMES_ES[Number(ym.slice(5, 7)) - 1]?.toLowerCase() ?? ym
-const ALL_PRODUCTOS = 'Todos los productos'
-const ALL_RESPONSABLES = 'Todos los responsables'
-// Chart colors: product-specific, cannot be expressed as static Tailwind classes
-const PROD_COLORS: Record<string, string> = {
-  Leche: '#2196F3',
-  Huevos: '#FFC107',
-  Carnes: '#C62828',
-  'Productos apícolas': '#D97706',
-  'Fibras animales': '#A6ACA6',
-  Cereales: '#C9A227',
-  'Leguminosas de grano': '#8D6E63',
-  Frutas: '#7E57C2',
-  Hortalizas: '#5C9A78',
-  'Raíces y tubérculos': '#A1887F',
-  'Café y cacao': '#5D4037',
-  Oleaginosas: '#9E9D24',
-  'Cultivos azucareros': '#26A69A',
-  Forrajes: '#4CAF50',
-}
-
 // ── Helpers ────────────────────────────────────────────────────────────────────
 function startOfWeekISO(iso: string) {
   const d = new Date(iso + 'T00:00:00')
@@ -222,13 +218,6 @@ function buildBuckets(fromISO: string, toISO: string, granularity: 'week' | 'mon
   return buckets
 }
 
-function prodColorFor(producto: string): string {
-  if (PROD_COLORS[producto]) return PROD_COLORS[producto]
-  let h = 0
-  for (let i = 0; i < producto.length; i++) h = (h * 31 + producto.charCodeAt(i)) % 360
-  return `oklch(0.65 0.13 ${h})`
-}
-
 function fmtFecha(iso: string) {
   if (!iso) return '-'
   const [y, m, d] = iso.split('-')
@@ -250,602 +239,6 @@ function downloadFile(filename: string, content: string) {
   a.click()
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-// ── BarChart (SVG) ─────────────────────────────────────────────────────────────
-function BarChart({
-  data,
-  productos,
-  mode = 'stacked',
-  height = 240,
-}: {
-  data: BarBucket[]
-  productos: string[]
-  mode?: 'stacked' | 'lines'
-  height?: number
-}) {
-  const W = 760,
-    H = height
-  const PAD_L = 44,
-    PAD_R = 16,
-    PAD_T = 16,
-    PAD_B = 32
-  const innerW = W - PAD_L - PAD_R
-  const innerH = H - PAD_T - PAD_B
-
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [hover, setHover] = useState<{ i: number; data: BarBucket } | null>(null)
-  const [mousePos, setMousePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
-
-  const max = Math.max(1, ...data.map((d) => d.total))
-  const niceMax = (() => {
-    if (max <= 10) return Math.ceil(max)
-    const pow = Math.pow(10, Math.floor(Math.log10(max)))
-    const n = max / pow
-    if (n <= 1.5) return 1.5 * pow
-    if (n <= 2) return 2 * pow
-    if (n <= 3) return 3 * pow
-    if (n <= 5) return 5 * pow
-    if (n <= 7.5) return 7.5 * pow
-    return 10 * pow
-  })()
-  const yTicks = Array.from({ length: 5 }, (_, i) => (niceMax * i) / 4)
-
-  const n = data.length
-  const groupW = innerW / Math.max(1, n)
-  const barW = Math.min(36, groupW * 0.62)
-
-  const xAt = (i: number) => PAD_L + groupW * i + groupW / 2
-  const yAt = (v: number) => PAD_T + innerH * (1 - v / niceMax)
-  const fmt = (v: number) =>
-    v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : Math.round(v).toString()
-  const labelEvery = n > 24 ? Math.ceil(n / 12) : n > 12 ? 2 : 1
-
-  return (
-    <div
-      ref={containerRef}
-      className="relative w-full"
-      onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
-    >
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
-        className="w-full"
-        style={{ height }}
-      >
-        {/* Grid lines */}
-        {yTicks.map((t, i) => (
-          <line
-            key={i}
-            x1={PAD_L}
-            x2={W - PAD_R}
-            y1={yAt(t)}
-            y2={yAt(t)}
-            stroke="var(--color-border)"
-            strokeDasharray="2 4"
-          />
-        ))}
-        {/* Y axis labels */}
-        {yTicks.map((t, i) => (
-          <text
-            key={i}
-            x={PAD_L - 8}
-            y={yAt(t)}
-            textAnchor="end"
-            dominantBaseline="middle"
-            fontSize={10.5}
-            fill="var(--color-muted-foreground)"
-            fontFamily="var(--font-sans)"
-          >
-            {fmt(t)}
-          </text>
-        ))}
-        {/* X axis labels */}
-        {data.map(
-          (d, i) =>
-            i % labelEvery === 0 && (
-              <text
-                key={i}
-                x={xAt(i)}
-                y={H - PAD_B + 16}
-                textAnchor="middle"
-                fontSize={10.5}
-                fill="var(--color-muted-foreground)"
-                fontFamily="var(--font-sans)"
-              >
-                {d.label}
-              </text>
-            ),
-        )}
-
-        {/* Stacked bars */}
-        {mode === 'stacked' &&
-          data.map((d, i) => {
-            let acc = 0
-            const x = xAt(i) - barW / 2
-            return (
-              <g
-                key={i}
-                style={{
-                  opacity: hover && hover.i !== i ? 0.3 : 1,
-                  transition: 'opacity 180ms ease',
-                }}
-                onMouseEnter={(e) => {
-                  setHover({ i, data: d })
-                  setMousePos({ x: e.clientX, y: e.clientY })
-                }}
-                onMouseLeave={() => setHover(null)}
-              >
-                {productos.map((p) => {
-                  const v = d.segments[p] || 0
-                  if (v <= 0) return null
-                  const y = yAt(acc + v)
-                  const h = Math.max(0, yAt(acc) - yAt(acc + v))
-                  acc += v
-                  return (
-                    <rect
-                      key={p}
-                      x={x}
-                      y={y}
-                      width={barW}
-                      height={h}
-                      fill={prodColorFor(p)}
-                      rx={1}
-                    />
-                  )
-                })}
-                <rect
-                  x={xAt(i) - groupW / 2}
-                  y={PAD_T}
-                  width={groupW}
-                  height={innerH}
-                  fill="transparent"
-                />
-              </g>
-            )
-          })}
-
-        {/* Lines per product */}
-        {mode === 'lines' &&
-          productos.map((p) => {
-            const pts = data.map((d, i) => `${xAt(i)},${yAt(d.segments[p] || 0)}`).join(' ')
-            return (
-              <g key={p}>
-                <polyline
-                  fill="none"
-                  stroke={prodColorFor(p)}
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={pts}
-                />
-                {data.map((d, i) => (
-                  <circle
-                    key={i}
-                    cx={xAt(i)}
-                    cy={yAt(d.segments[p] || 0)}
-                    r={2.6}
-                    fill={prodColorFor(p)}
-                  />
-                ))}
-              </g>
-            )
-          })}
-
-        {/* Total trend line over stacked bars */}
-        {mode === 'stacked' && n > 1 && (
-          <g>
-            <polyline
-              fill="none"
-              stroke="var(--color-primary)"
-              strokeOpacity={0.55}
-              strokeWidth={2}
-              points={data.map((d, i) => `${xAt(i)},${yAt(d.total)}`).join(' ')}
-            />
-            {data.map((d, i) => (
-              <circle
-                key={i}
-                cx={xAt(i)}
-                cy={yAt(d.total)}
-                r={3}
-                fill="var(--color-card)"
-                stroke="var(--color-primary)"
-                strokeWidth={2}
-              />
-            ))}
-          </g>
-        )}
-      </svg>
-
-      {/* Hover tooltip: portal to body, follows mouse cursor directly */}
-      {hover &&
-        createPortal(
-          (() => {
-            const tipW = 170
-            const activeProds = productos.filter((p) => (hover.data.segments[p] || 0) > 0)
-            const tipH = 20 + activeProds.length * 16 + 22
-            const left =
-              mousePos.x + 14 + tipW > window.innerWidth ? mousePos.x - tipW - 14 : mousePos.x + 14
-            const top = mousePos.y - tipH / 2
-            return (
-              <div
-                style={{
-                  position: 'fixed',
-                  left,
-                  top,
-                  width: tipW,
-                  pointerEvents: 'none',
-                  zIndex: 9999,
-                  background: '#0F3D2A',
-                  borderRadius: 6,
-                  padding: '8px 10px 10px',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: '#fff',
-                    marginBottom: 6,
-                    fontFamily: 'var(--font-sans)',
-                  }}
-                >
-                  {hover.data.label}
-                </div>
-                {activeProds.map((p) => (
-                  <div
-                    key={p}
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}
-                  >
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: 8,
-                        height: 8,
-                        borderRadius: 1.5,
-                        background: prodColorFor(p),
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span
-                      style={{
-                        fontSize: 11,
-                        color: 'rgba(255,255,255,0.9)',
-                        flex: 1,
-                        fontFamily: 'var(--font-sans)',
-                      }}
-                    >
-                      {p}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        color: '#fff',
-                        fontWeight: 600,
-                        fontFamily: 'var(--font-sans)',
-                      }}
-                    >
-                      {fmt(hover.data.segments[p] || 0)}
-                    </span>
-                  </div>
-                ))}
-                <div
-                  style={{
-                    borderTop: '1px solid rgba(255,255,255,0.18)',
-                    marginTop: 6,
-                    paddingTop: 6,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: 'rgba(255,255,255,0.9)',
-                      fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    Total
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 11.5,
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    {fmt(hover.data.total)}
-                  </span>
-                </div>
-              </div>
-            )
-          })(),
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── Empty charts ───────────────────────────────────────────────────────────────
-/** Same placeholder the Panel draws for a chart with no data, centred in its card. */
-function BarChartEmpty() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
-      <Icon name="trending-up" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
-      <svg width="220" height="80" viewBox="0 0 220 80" aria-hidden="true">
-        <line x1="20" y1="8" x2="20" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
-        <line x1="20" y1="68" x2="215" y2="68" stroke="var(--color-border)" strokeWidth="1.5" />
-        <line
-          x1="20"
-          y1="28"
-          x2="215"
-          y2="28"
-          stroke="var(--color-border)"
-          strokeWidth="0.75"
-          strokeDasharray="4 3"
-        />
-        <line
-          x1="20"
-          y1="48"
-          x2="215"
-          y2="48"
-          stroke="var(--color-border)"
-          strokeWidth="0.75"
-          strokeDasharray="4 3"
-        />
-        <rect x="33" y="38" width="20" height="30" rx="2" fill="var(--color-border)" />
-        <rect x="66" y="20" width="20" height="48" rx="2" fill="var(--color-border)" />
-        <rect x="99" y="48" width="20" height="20" rx="2" fill="var(--color-border)" />
-        <rect x="132" y="30" width="20" height="38" rx="2" fill="var(--color-border)" />
-        <rect x="165" y="42" width="20" height="26" rx="2" fill="var(--color-border)" />
-      </svg>
-      <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-55">
-        No hay producción en el período seleccionado.
-      </p>
-    </div>
-  )
-}
-
-function DonutChartEmpty() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8">
-      <Icon name="pie-chart" size={22} strokeWidth={1.5} className="text-muted-foreground/40" />
-      <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
-        <circle cx="42" cy="42" r="30" fill="none" stroke="var(--color-border)" strokeWidth="12" />
-      </svg>
-      <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-50">
-        Distribución de la producción del período por producto
-      </p>
-    </div>
-  )
-}
-
-// ── DonutChart (SVG) ───────────────────────────────────────────────────────────
-function DonutChart({
-  data,
-  totalLabel = 'UNIDADES',
-  stack = false,
-}: {
-  data: DonutSlice[]
-  totalLabel?: string
-  stack?: boolean
-}) {
-  const [hoveredI, setHoveredI] = useState<number | null>(null)
-  const size = 168,
-    cx = size / 2,
-    cy = size / 2,
-    r = 64,
-    r2 = 44
-  const total = data.reduce((s, d) => s + d.value, 0) || 1
-  const fmt = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString())
-
-  const arc = (startA: number, endA: number) => {
-    const [x1, y1] = [cx + r * Math.cos(startA), cy + r * Math.sin(startA)]
-    const [x2, y2] = [cx + r * Math.cos(endA), cy + r * Math.sin(endA)]
-    const [x3, y3] = [cx + r2 * Math.cos(endA), cy + r2 * Math.sin(endA)]
-    const [x4, y4] = [cx + r2 * Math.cos(startA), cy + r2 * Math.sin(startA)]
-    const large = endA - startA > Math.PI ? 1 : 0
-    return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r2} ${r2} 0 ${large} 0 ${x4} ${y4} Z`
-  }
-
-  let acc = 0
-  const sliceData = data
-    .map((d, i) => {
-      if (d.value <= 0) return null
-      const start = (acc / total) * Math.PI * 2 - Math.PI / 2
-      acc += d.value
-      const end = (acc / total) * Math.PI * 2 - Math.PI / 2
-      if (end - start < 0.001) return null
-      const midA = (start + end) / 2
-      return { i, d, midA, path: arc(start, end) }
-    })
-    .filter(Boolean) as Array<{ i: number; d: DonutSlice; midA: number; path: string }>
-
-  const hovered = hoveredI !== null ? data[hoveredI] : null
-
-  return (
-    <div className={stack ? 'flex flex-col gap-2 mt-1' : 'grid grid-cols-2 gap-4 mt-1'}>
-      <div className={cn('w-full mx-auto', stack ? 'max-w-[240px]' : 'max-w-[280px]')}>
-        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto">
-          {data.length === 0 ? (
-            <circle
-              cx={cx}
-              cy={cy}
-              r={(r + r2) / 2}
-              fill="none"
-              stroke="var(--color-border)"
-              strokeWidth={r - r2}
-            />
-          ) : (
-            sliceData.map(({ i, d, midA, path }) => (
-              <path
-                key={i}
-                d={path}
-                fill={prodColorFor(d.label)}
-                onMouseEnter={() => setHoveredI(i)}
-                onMouseLeave={() => setHoveredI(null)}
-                style={{
-                  opacity: hoveredI !== null && hoveredI !== i ? 0.3 : 1,
-                  transform:
-                    hoveredI === i
-                      ? `translate(${(Math.cos(midA) * 5).toFixed(2)}px, ${(Math.sin(midA) * 5).toFixed(2)}px)`
-                      : 'none',
-                  transition: 'opacity 180ms ease, transform 180ms ease',
-                  cursor: 'default',
-                }}
-              />
-            ))
-          )}
-          <g textAnchor="middle" style={{ pointerEvents: 'none' }}>
-            {hovered ? (
-              <>
-                <text
-                  x={cx}
-                  y={cy - 4}
-                  fontSize={20}
-                  fontWeight="700"
-                  fill="var(--color-foreground)"
-                  fontFamily="var(--font-sans)"
-                >
-                  {fmt(hovered.value)}
-                </text>
-                <text
-                  x={cx}
-                  y={cy + 14}
-                  fontSize={9.5}
-                  fill="var(--color-muted-foreground)"
-                  fontFamily="var(--font-sans)"
-                >
-                  {hovered.label.length > 10 ? hovered.label.slice(0, 9) + '…' : hovered.label}
-                </text>
-              </>
-            ) : (
-              <>
-                <text
-                  x={cx}
-                  y={cy - 4}
-                  fontSize={22}
-                  fontWeight="700"
-                  fill="var(--color-foreground)"
-                  fontFamily="var(--font-sans)"
-                >
-                  {fmt(data.reduce((s, d) => s + d.value, 0))}
-                </text>
-                <text
-                  x={cx}
-                  y={cy + 14}
-                  fontSize={10}
-                  fill="var(--color-muted-foreground)"
-                  fontFamily="var(--font-sans)"
-                >
-                  {totalLabel}
-                </text>
-              </>
-            )}
-          </g>
-        </svg>
-      </div>
-      <div className="flex flex-col gap-1.5 min-w-0">
-        {data.length === 0 ? (
-          <span className="text-sm text-muted-foreground">Sin datos en el período.</span>
-        ) : (
-          data.map((d, i) => (
-            <div
-              key={d.label}
-              className="flex items-center gap-2 text-[12.5px] text-foreground cursor-default"
-              style={{
-                opacity: hoveredI !== null && hoveredI !== i ? 0.35 : 1,
-                transition: 'opacity 180ms ease',
-              }}
-              onMouseEnter={() => setHoveredI(i)}
-              onMouseLeave={() => setHoveredI(null)}
-            >
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: prodColorFor(d.label) }}
-              />
-              <span className="flex-1 min-w-0 truncate">{d.label}</span>
-              <span className="font-semibold tabular-nums whitespace-nowrap">{d.detail}</span>
-              <span className="text-xs text-muted-foreground tabular-nums w-[38px] text-right">
-                {Math.round((d.value / total) * 100)}%
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── MesVsMes ───────────────────────────────────────────────────────────────────
-function MesVsMes({
-  rows,
-  current,
-  previous,
-}: {
-  rows: MvmRow[]
-  /** Month names, "noviembre" and "octubre". */
-  current: string
-  previous: string
-}) {
-  return (
-    <div className="mt-4 border-t border-border pt-3.5">
-      <h4 className="text-sm font-semibold text-foreground">Comparación con el mes anterior</h4>
-      <p className="mb-2 text-xs text-muted-foreground">
-        Cuánto produjiste de cada producto en {current} frente a {previous}. El cambio es la
-        diferencia en porcentaje.
-      </p>
-      <div className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground font-semibold px-1 pb-2">
-        <div>Producto</div>
-        <div className="text-right">{previous}</div>
-        <div className="text-right">{current}</div>
-        <div className="text-right">Cambio</div>
-      </div>
-      {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground py-4">
-          Sin producción en {previous} ni en {current}.
-        </p>
-      )}
-      {rows.map((r) => {
-        const deltaClass =
-          r.delta > 0.5
-            ? 'text-success-foreground'
-            : r.delta < -0.5
-              ? 'text-destructive-900'
-              : 'text-muted-foreground'
-        const sign = r.delta > 0 ? '+' : ''
-        return (
-          <div
-            key={`${r.producto}-${r.unidad}`}
-            className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr] items-center text-[13px] px-1 py-2 border-t border-border tabular-nums"
-          >
-            <div className="flex items-center gap-2 font-medium text-foreground">
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ background: prodColorFor(r.producto) }}
-              />
-              {r.producto}
-            </div>
-            <div className="text-right text-muted-foreground">
-              {fmtQty(r.anterior)} {r.unidad}
-            </div>
-            <div className="text-right text-foreground">
-              {fmtQty(r.actual)} {r.unidad}
-            </div>
-            <div className={cn('text-right font-semibold text-xs', deltaClass)}>
-              {r.anterior === 0 && r.actual === 0
-                ? '-'
-                : r.anterior === 0
-                  ? 'Nuevo'
-                  : sign + r.delta.toFixed(0) + '%'}
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
 }
 
 // ── ExpandableSupplies ─────────────────────────────────────────────────────────
@@ -895,60 +288,41 @@ function ExpandableSupplies({ supplies }: { supplies: SupplyItem[] }) {
   )
 }
 
-// ── BatchStatusBadge ───────────────────────────────────────────────────────────
-const STATUS_TONE: Record<BatchStatus, string> = {
-  disponible: 'bg-success-100 text-success-foreground',
-  agotado: 'bg-muted text-muted-foreground',
-  anulado: 'bg-destructive-100 text-destructive-900',
+const HISTORY_KIND_LABEL: Record<BatchHistoryKind, string> = {
+  entrada: 'Entrada',
+  salida: 'Salida',
+  ajuste: 'Ajuste',
+}
+const HISTORY_KIND_TONE: Record<BatchHistoryKind, 'success' | 'error' | 'info'> = {
+  entrada: 'success',
+  salida: 'error',
+  ajuste: 'info',
 }
 
-function BatchStatusBadge({ status }: { status: BatchStatus }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex rounded-pill px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-        STATUS_TONE[status],
-      )}
-    >
-      {BATCH_STATUS_LABEL[status]}
-    </span>
-  )
-}
-
-// ── ProductoPill ───────────────────────────────────────────────────────────────
-function ProductoPill({ value }: { value: string }) {
-  const c = prodColorFor(value)
-  return (
-    <span
-      className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap"
-      style={{
-        background: `color-mix(in oklch, ${c} 18%, white)`,
-        color: c,
-        borderColor: `color-mix(in oklch, ${c} 35%, white)`,
-      }}
-    >
-      {value}
-    </span>
-  )
+const STATUS_TONE: Record<BatchStatus, 'success' | 'neutral' | 'error'> = {
+  disponible: 'success',
+  agotado: 'neutral',
+  anulado: 'error',
 }
 
 // ── KPI Card components ────────────────────────────────────────────────────────
-function KpiChip({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-pill border border-border bg-muted">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-semibold tabular-nums text-foreground">{value}</span>
-    </span>
-  )
-}
+/** A product of a KPI card as a chip, with the icon and colours of its type. */
+const productChip = (product: string, count: React.ReactNode): KpiDistributionItem =>
+  productionTypeItem(productTypeFromLabel(product), product, count, 1)
 
-/** Chips under a KPI, only while the summary is expanded. */
-function KpiChips({ open, children }: { open: boolean; children: React.ReactNode }) {
-  return (
-    <Collapse open={open}>
-      <span className="mt-2 flex flex-wrap gap-1.5">{children}</span>
-    </Collapse>
-  )
+/** The chart colour of a product, the same as its chip. */
+const productColor = (product: string) => productionTypeColor(productTypeFromLabel(product))
+
+/** A period figure of a KPI card as a chip. */
+function periodChip(key: string, label: string, count: React.ReactNode): KpiDistributionItem {
+  return {
+    key,
+    label,
+    count,
+    value: 1,
+    icon: <Icon name="calendar-days" size={15} />,
+    chipClass: 'bg-muted text-foreground',
+  }
 }
 
 // ── ProduccionContent ──────────────────────────────────────────────────────────
@@ -1011,11 +385,19 @@ function ProduccionContent() {
     if (link) setPeriod(link.period)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useInitialSearch()
   const [categoryGroup, setCategoryGroup] = useState<'all' | CategoryGroup>('all')
   // Disponibles is the main list; a batch that runs out or is voided moves to
   // the history.
   const [showHistory, setShowHistory] = useState(false)
+  // Historial is a log: the header actions belong to the active batches, as in Insumos.
+  const tabActions = useTabActions(showHistory ? 'historial' : 'activos', {
+    activos: {
+      label: 'Nuevo lote',
+      icon: 'trending-up',
+      onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
+    },
+  })
   const { sales } = useSales()
   const { movements, create: createMovement, remove: removeMovement } = useBatchMovements()
   const stockLinesOf = (r: LoteProd): StockLine[] =>
@@ -1063,25 +445,31 @@ function ProduccionContent() {
     }
     return (r.animales ?? []).map((id) => herdCodes?.get(id) || 'Animal').join(', ')
   }
-  const inHistory = (r: LoteProd) => r.estado === 'agotado' || r.estado === 'anulado'
+  const stateOf = (r: LoteProd) => batchState(r, availableOf(r))
+  // The list shows the batches with stock; the chip turns it to the closed ones.
+  const [stockView, setStockView] = useState<'open' | 'closed'>('open')
+  const inView = (r: LoteProd) => (stateOf(r) === 'disponible') === (stockView === 'open')
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
-  const [cardsOpen, setCardsOpen] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [modal, setModalRaw] = useState<ModalState | null>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
   const [selectedBatch, setSelectedBatch] = useState<LoteProd | null>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const freshBatch = selectedBatch
+    ? (data.find((l) => l._uuid === selectedBatch._uuid) ?? selectedBatch)
+    : null
+  const showToast = useToast()
+  const importRows = useCsvImport<LoteProd>({
+    module: 'produccion',
+    noun: { one: 'lote importado', many: 'lotes importados' },
+    // Rows with no facility of their own are born into the facility on screen.
+    run: (rows) => importLotes(stampFacility(rows)),
+    close: finishModal,
+    refresh: refetch,
+  })
   const [chartMode, setChartMode] = useState<'stacked' | 'lines'>('stacked')
   const [granularity, setGranularity] = useState<'week' | 'month'>('week')
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    setToast({ text, kind })
-    toastTimerRef.current = setTimeout(() => setToast(null), 3000)
-  }
 
   const lockOf = useFacilityLock()
   const rowLock = (r: LoteProd) => lockOf(r.facility)
@@ -1131,7 +519,7 @@ function ProduccionContent() {
 
   // Search and product group; the per-column filters and the sort are the table's.
   const searched = useMemo(() => {
-    let rows = data.filter((r) => inHistory(r) === showHistory)
+    let rows = data.filter(inView)
     // Consolidated stays the default: with no group picked nothing is cut, which
     // is what the list showed before this filter existed.
     if (categoryGroup !== 'all') {
@@ -1174,7 +562,7 @@ function ProduccionContent() {
 
     return rows
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, query, categoryGroup, teamUsers, showHistory, crops, herdCodes])
+  }, [data, query, categoryGroup, teamUsers, stockView, sales, movements, crops, herdCodes])
 
   const columns = useMemo(() => {
     const responsableName = (r: LoteProd) =>
@@ -1190,7 +578,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'rama',
         label: 'Rama',
-        filter: 'multi',
+        filter: 'list',
         options: ['pecuaria', 'agricola'],
         optionLabels: BRANCH_LABEL,
         className: 'hidden xl:table-cell',
@@ -1199,7 +587,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'producto',
         label: 'Tipo',
-        filter: 'multi',
+        filter: 'list',
         options: productosDisponibles,
         value: (r) => r.producto,
       }),
@@ -1212,7 +600,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'fecha',
         label: 'Fecha',
-        filter: 'daterange',
+        filter: 'date',
         maxDate: TODAY,
         sortFirst: 'desc',
         value: (r) => r.fecha,
@@ -1227,21 +615,21 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'ubicacion',
         label: 'Ubicación',
-        filter: 'multi',
+        filter: 'list',
         className: 'hidden lg:table-cell',
         value: (r) => r.ubicacion,
       }),
       col<LoteProd>({
         key: 'sede',
         label: 'Sede',
-        filter: 'multi',
+        filter: 'list',
         className: 'hidden lg:table-cell',
         value: sedeName,
       }),
       col<LoteProd>({
         key: 'cantidad',
         label: 'Cantidad',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         sortFirst: 'desc',
         value: (r) => r.cantidad,
@@ -1249,7 +637,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'disponible',
         label: 'Disponible',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         sortFirst: 'desc',
         value: availableOf,
@@ -1257,15 +645,15 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'estado',
         label: 'Estado',
-        filter: 'multi',
+        filter: 'list',
         options: [...BATCH_STATUSES],
         optionLabels: BATCH_STATUS_LABEL,
-        value: (r) => r.estado ?? 'disponible',
+        value: stateOf,
       }),
       col<LoteProd>({
         key: 'costoTotal',
         label: 'Costo total',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         className: 'hidden xl:table-cell',
         value: (r) => cost(r).total,
@@ -1273,7 +661,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'costoUnidad',
         label: 'Costo/u',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         className: 'hidden xl:table-cell',
         value: (r) => cost(r).perUnit,
@@ -1295,7 +683,7 @@ function ProduccionContent() {
       col<LoteProd>({
         key: 'horas',
         label: 'Horas',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         className: 'hidden xl:table-cell',
         value: (r) => r.horas,
@@ -1306,14 +694,7 @@ function ProduccionContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productosDisponibles, teamUsers, facilities, sales, movements, insumos, crops, herdCodes])
   const table = useTableControls(searched, columns)
-  const {
-    filters: colFilters,
-    setFilter: setColFilter,
-    sortKey,
-    sortDir,
-    onSort,
-    rows: filtered,
-  } = table
+  const { filters: colFilters, rows: filtered } = table
 
   useEffect(() => {
     setPage(1)
@@ -1322,7 +703,109 @@ function ProduccionContent() {
     setSelectedIds(new Set())
   }, [page, query, colFilters])
 
+  // Historial: every stock movement of the batches, with its reason, like Movimientos of Insumos.
+  const historySearched = useMemo(() => {
+    const batches =
+      categoryGroup === 'all' ? data : data.filter((r) => isInCategoryGroup(r.rama, categoryGroup))
+    const rows = buildBatchHistory(batches, sales, movements)
+    const q = query.trim().toLowerCase()
+    return q
+      ? rows.filter((h) =>
+          [h.batchCode, h.producto, h.reason, userNameOf(h.user) ?? '', fmtFecha(h.date)].some(
+            (v) => v.toLowerCase().includes(q),
+          ),
+        )
+      : rows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, sales, movements, categoryGroup, query, teamUsers])
+  const historyColumns = useMemo(
+    () => [
+      col<BatchHistoryRow>({
+        key: 'fecha',
+        label: 'Fecha',
+        filter: 'date',
+        maxDate: TODAY,
+        sortFirst: 'desc',
+        value: (h) => h.date,
+      }),
+      col<BatchHistoryRow>({
+        key: 'lote',
+        label: 'Lote',
+        filter: 'text',
+        value: (h) => h.batchCode,
+      }),
+      col<BatchHistoryRow>({
+        key: 'producto',
+        label: 'Tipo',
+        filter: 'list',
+        options: productosDisponibles,
+        value: (h) => h.producto,
+      }),
+      col<BatchHistoryRow>({
+        key: 'movimiento',
+        label: 'Movimiento',
+        filter: 'list',
+        options: ['entrada', 'salida', 'ajuste'],
+        optionLabels: HISTORY_KIND_LABEL,
+        value: (h) => h.kind,
+      }),
+      col<BatchHistoryRow>({
+        key: 'cantidad',
+        label: 'Cantidad',
+        filter: 'number',
+        rangeDecimals: QTY_DECIMALS,
+        value: (h) => h.quantity,
+      }),
+      col<BatchHistoryRow>({
+        key: 'anterior',
+        label: 'Anterior',
+        filter: 'number',
+        rangeDecimals: QTY_DECIMALS,
+        className: 'hidden md:table-cell',
+        value: (h) => h.before,
+      }),
+      col<BatchHistoryRow>({
+        key: 'nuevo',
+        label: 'Nuevo',
+        filter: 'number',
+        rangeDecimals: QTY_DECIMALS,
+        className: 'hidden md:table-cell',
+        value: (h) => h.after,
+      }),
+      col<BatchHistoryRow>({
+        key: 'motivo',
+        label: 'Motivo',
+        filter: 'text',
+        value: (h) => h.reason,
+      }),
+      col<BatchHistoryRow>({
+        key: 'usuario',
+        label: 'Usuario',
+        filter: 'list',
+        className: 'hidden lg:table-cell',
+        value: (h) => userNameOf(h.user) ?? '',
+      }),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [productosDisponibles, teamUsers],
+  )
+  const historyTable = useTableControls(historySearched, historyColumns)
+  const historyRows = historyTable.rows
+  const historyPage = historyRows.slice((page - 1) * pageSize, page * pageSize)
+  useEffect(() => {
+    setPage(1)
+  }, [historyTable.filters])
+
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
+  const pageIds = paginated.map((r) => r._uuid)
+  const allSelectedOnPage = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id))
+  const toggleSelectPage = () =>
+    setSelectedIds((s) => {
+      const n = new Set(s)
+      if (allSelectedOnPage) pageIds.forEach((id) => n.delete(id))
+      else pageIds.forEach((id) => n.add(id))
+      return n
+    })
 
   // Chart data
   const productosEnRango = useMemo(() => {
@@ -1335,26 +818,36 @@ function ProduccionContent() {
     return Array.from(s).sort((a, b) => (totals[b] || 0) - (totals[a] || 0))
   }, [inRange])
 
-  const barData = useMemo((): BarBucket[] => {
+  const [hiddenProducts, setHiddenProducts] = useState<string[]>([])
+  const chartProducts = productosEnRango.filter((p) => !hiddenProducts.includes(p))
+  const barData = useMemo((): SeriesChartPoint[] => {
     const buckets = buildBuckets(range.from, range.to, granularity)
-    const byKey: Record<string, BarBucket> = {}
+    const byKey: Record<string, SeriesChartPoint> = {}
     buckets.forEach((b) => {
-      byKey[b.key] = { label: b.label, segments: {}, total: 0 }
+      byKey[b.key] = {
+        label: b.label,
+        title: granularity === 'week' ? `Semana del ${b.label}` : b.label,
+      }
     })
     inRange.forEach((r) => {
       const key = granularity === 'week' ? startOfWeekISO(r.fecha) : startOfMonthISO(r.fecha)
-      if (!byKey[key]) return
-      byKey[key].segments[r.producto] = (byKey[key].segments[r.producto] || 0) + r.cantidad
-      byKey[key].total += r.cantidad
+      const point = byKey[key]
+      if (!point) return
+      point[r.producto] = (Number(point[r.producto]) || 0) + r.cantidad
     })
     return buckets.map((b) => byKey[b.key])
   }, [inRange, range, granularity])
 
-  const donutData = useMemo((): DonutSlice[] => {
+  const donutData = useMemo(() => {
     const m = new Map<string, LoteProd[]>()
     inRange.forEach((r) => m.set(r.producto, [...(m.get(r.producto) ?? []), r]))
     return [...m]
-      .map(([label, rows]) => ({ label, value: rows.length, detail: qtyByUnit(rows) }))
+      .map(([label, rows]) => ({
+        name: label,
+        value: rows.length,
+        color: productColor(label),
+        detail: qtyByUnit(rows),
+      }))
       .sort((a, b) => b.value - a.value)
   }, [inRange])
 
@@ -1433,7 +926,7 @@ function ProduccionContent() {
   }, [data, prevMonthDate])
 
   // Mes vs Mes
-  const mvmRows = useMemo((): MvmRow[] => {
+  const mvmRows = useMemo((): MonthComparisonRow[] => {
     // Keyed by product and unit: litres and kilos of one product are not one figure.
     const cur: Record<string, number> = {},
       prev: Record<string, number> = {}
@@ -1457,7 +950,7 @@ function ProduccionContent() {
   }, [data, monthCurrent, prevMonthDate])
 
   const hasFilter = !!(query || table.hasFilter)
-  const emptyFiltered = data.some((r) => inHistory(r) === showHistory)
+  const emptyFiltered = data.some(inView)
   const emptyProps = {
     icon: 'layers',
     title: 'Sin lotes de producción registrados',
@@ -1490,7 +983,9 @@ function ProduccionContent() {
           `produccion_${new Date().toISOString().slice(0, 10)}.csv`,
           rowsToCSV(filtered, userNameOf, facilityName, unitCostOf, originOf, availableOf),
         )
-        showToast(`Exportadas ${filtered.length} filas a CSV`)
+        showToast(
+          `${filtered.length} ${filtered.length === 1 ? 'lote exportado' : 'lotes exportados'} a CSV`,
+        )
         logCsvActivity('exportacion', 'produccion', filtered.length)
       } finally {
         setExportBusy(false)
@@ -1513,14 +1008,18 @@ function ProduccionContent() {
 
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
-      <FilterBackdrop controls={table} />
-
       {/* Page header */}
       <PageHeader
-        title="Producción"
-        subtitle="Bitácora de lotes de producción de tu finca."
+        title="Lotes de producción"
+        subtitle="Registra lo que produce tu finca (leche, huevos, carne, cosechas y más) en lotes, con su cantidad, horas de trabajo e insumos usados. TerraCore calcula el costo total y por unidad, y descuenta los insumos del inventario."
         actions={
           <ModuleActions
+            {...tabActions}
+            selectedCount={selectedIds.size}
+            onDeleteSelected={
+              canDelete ? () => guard(() => setModal({ kind: 'bulk-delete' })) : undefined
+            }
+            itemLabel={['lote', 'lotes']}
             onClearFilters={clearAll}
             hasActiveFilter={hasFilter}
             onImport={
@@ -1530,108 +1029,101 @@ function ProduccionContent() {
             }
             onExport={canExportCsv ? onExportClick : undefined}
             exportDisabled={filtered.length === 0 || exportBusy}
-            createLabel="Nuevo lote"
-            createIcon="trending-up"
-            onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
           />
         }
       />
 
       {/* KPI cards */}
-      <div className="flex flex-col gap-2">
-        <div className="flex justify-end">
-          <TextAction
-            onClick={() => setCardsOpen((o) => !o)}
-            icon={
-              <Icon
-                name="chevron-down"
-                size={14}
-                className={cn('transition-transform duration-300', cardsOpen && 'rotate-180')}
+      <SummaryCards>
+        {(open) => (
+          <>
+            <KpiCard
+              label="Producción este mes"
+              value={fmtQty(totalCurrentMonth)}
+              icon={<Icon name="package" size={20} />}
+              status={{ kind: 'compare', value: totalCurrentMonth, reference: totalPrevMonth }}
+            >
+              <KpiDistribution
+                bar={false}
+                label="Productos de este mes"
+                open={open}
+                empty={<KpiEmpty>Sin producción este mes</KpiEmpty>}
+                note="Los tres productos con más cantidad registrada este mes."
+                items={top3Current.map(([p, qty]) => productChip(p, fmtQty(qty)))}
               />
-            }
-          >
-            {cardsOpen ? 'Colapsar resumen' : 'Ver resumen'}
-          </TextAction>
-        </div>
-        <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
-          <KpiCard
-            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
-            label="Producción este mes"
-            value={fmtQty(totalCurrentMonth)}
-            icon={<Icon name="package" size={20} />}
-            tone="success"
-            sub={
-              <KpiChips open={cardsOpen}>
-                {top3Current.length === 0 ? (
-                  <span className="text-xs italic text-muted-foreground">
-                    Sin producción este mes
-                  </span>
-                ) : (
-                  top3Current.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-                )}
-              </KpiChips>
-            }
-          />
-          <KpiCard
-            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
-            label="Mes anterior"
-            value={fmtQty(totalPrevMonth)}
-            icon={<Icon name="calendar-days" size={20} />}
-            tone="info"
-            sub={
-              <KpiChips open={cardsOpen}>
-                {top3Prev.length === 0 ? (
-                  <span className="text-xs italic text-muted-foreground">
-                    Sin producción el mes anterior
-                  </span>
-                ) : (
-                  top3Prev.map(([p, qty]) => <KpiChip key={p} label={p} value={fmtQty(qty)} />)
-                )}
-              </KpiChips>
-            }
-          />
-          <KpiCard
-            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
-            label="Variación vs. mes anterior"
-            value={
-              variationPct == null
-                ? '-'
-                : variationPct > 0
-                  ? `+${variationPct.toFixed(0)}%`
-                  : variationPct < 0
-                    ? `${variationPct.toFixed(0)}%`
-                    : '0%'
-            }
-            icon={<Icon name="trending-up" size={20} />}
-            tone="accent"
-            sub={
-              <KpiChips open={cardsOpen}>
-                <KpiChip label="Este mes" value={fmtQty(totalCurrentMonth)} />
-                <KpiChip label="Mes ant." value={fmtQty(totalPrevMonth)} />
-              </KpiChips>
-            }
-          />
-          <KpiCard
-            className="min-w-[240px] shrink-0 snap-start md:min-w-0"
-            label="Promedio diario"
-            value={fmtQty(avgDaily)}
-            icon={<Icon name="gauge" size={20} />}
-            tone="primary"
-            sub={
-              <KpiChips open={cardsOpen}>
-                {bestDay ? (
-                  <KpiChip
-                    label="Mejor día"
-                    value={`${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`}
-                  />
-                ) : (
-                  <KpiChip label="Días con datos" value={inRange.length} />
-                )}
-              </KpiChips>
-            }
-          />
-        </div>
-      </div>
+            </KpiCard>
+            <KpiCard
+              label="Mes anterior"
+              value={fmtQty(totalPrevMonth)}
+              icon={<Icon name="calendar-days" size={20} />}
+              status={{ kind: 'info' }}
+            >
+              <KpiDistribution
+                bar={false}
+                label="Productos del mes anterior"
+                open={open}
+                empty={<KpiEmpty>Sin producción el mes anterior</KpiEmpty>}
+                note="Los tres productos con más cantidad registrada el mes anterior."
+                items={top3Prev.map(([p, qty]) => productChip(p, fmtQty(qty)))}
+              />
+            </KpiCard>
+            <KpiCard
+              label="Variación vs. mes anterior"
+              value={
+                variationPct == null
+                  ? '-'
+                  : variationPct > 0
+                    ? `+${variationPct.toFixed(0)}%`
+                    : variationPct < 0
+                      ? `${variationPct.toFixed(0)}%`
+                      : '0%'
+              }
+              icon={
+                <Icon
+                  name={variationPct != null && variationPct < 0 ? 'trending-down' : 'trending-up'}
+                  size={20}
+                />
+              }
+              status={{ kind: 'sign', value: variationPct }}
+            >
+              <KpiDistribution
+                bar={false}
+                label="Este mes y el anterior"
+                open={open}
+                empty={null}
+                note="Cantidad total de este mes frente a la del mes anterior."
+                items={[
+                  periodChip('este-mes', 'Este mes', fmtQty(totalCurrentMonth)),
+                  periodChip('mes-anterior', 'Mes ant.', fmtQty(totalPrevMonth)),
+                ]}
+              />
+            </KpiCard>
+            <KpiCard
+              label="Promedio diario"
+              value={fmtQty(avgDaily)}
+              icon={<Icon name="gauge" size={20} />}
+              status={{ kind: 'info' }}
+            >
+              <KpiDistribution
+                bar={false}
+                label="Mejor día"
+                open={open}
+                empty={null}
+                note="Cantidad por día del periodo elegido abajo."
+                items={[
+                  bestDay
+                    ? periodChip(
+                        'mejor-dia',
+                        'Mejor día',
+                        `${fmtFecha(bestDay.fecha)} · ${fmtQty(bestDay.total)}`,
+                      )
+                    : periodChip('dias', 'Días con datos', inRange.length),
+                ]}
+              />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
 
       {/* Period selector */}
       <PeriodBar
@@ -1645,342 +1137,197 @@ function ProduccionContent() {
         max={TODAY}
       />
 
-      {/* Charts row: bar always + donut only at 1350px+ */}
+      {/* Charts: the series over time and the share of each product, side by side when they fit */}
       <div
         key={period}
-        className="grid grid-cols-1 min-[1350px]:grid-cols-[2fr_1fr] gap-4 animate-tc-fade-up"
+        className="grid grid-cols-1 items-start gap-4 animate-tc-fade-up min-[1350px]:grid-cols-[2fr_1fr]"
       >
-        {/* Bar chart */}
-        <div className="bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 h-[420px] md:h-[380px]">
-          <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
-                Producción por {granularity === 'week' ? 'semana' : 'mes'}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {fmtFecha(range.from)} → {fmtFecha(range.to)} · {productosEnRango.length}{' '}
-                {productosEnRango.length === 1 ? 'producto' : 'productos'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Segmented
-                value={chartMode}
-                onValueChange={(nv) => setChartMode(nv as 'stacked' | 'lines')}
-                ariaLabel="Tipo de gráfico"
-              >
-                <Segment value="stacked">
-                  <Icon name="chart-column" size={14} /> Barras
-                </Segment>
-                <Segment value="lines">
-                  <Icon name="chart-line" size={14} /> Líneas
-                </Segment>
-              </Segmented>
-              <Segmented
-                value={granularity}
-                onValueChange={(nv) => setGranularity(nv as 'week' | 'month')}
-                ariaLabel="Agrupar por"
-              >
-                <Segment value="week">Semana</Segment>
-                <Segment value="month">Mes</Segment>
-              </Segmented>
-            </div>
-          </div>
-          {productosEnRango.length === 0 ? (
-            <BarChartEmpty />
-          ) : (
-            <>
-              <div key={`${chartMode}-${granularity}`} className="animate-tc-fade-up">
-                <BarChart data={barData} productos={productosEnRango} mode={chartMode} />
-              </div>
-              <div className="flex flex-wrap gap-3 mt-2 justify-center">
+        <SectionCard
+          divided={false}
+          className="min-w-0"
+          title={`Producción por ${granularity === 'week' ? 'semana' : 'mes'}`}
+          subtitle={`${fmtFecha(range.from)} a ${fmtFecha(range.to)} · ${productosEnRango.length} ${
+            productosEnRango.length === 1 ? 'producto' : 'productos'
+          }`}
+        >
+          <ChartFilterBar>
+            <ChartChipGroup label="Tipo de gráfico">
+              <Chip active={chartMode === 'stacked'} onClick={() => setChartMode('stacked')}>
+                Barras
+              </Chip>
+              <Chip active={chartMode === 'lines'} onClick={() => setChartMode('lines')}>
+                Líneas
+              </Chip>
+            </ChartChipGroup>
+            <ChartChipGroup label="Agrupar por">
+              <Chip active={granularity === 'week'} onClick={() => setGranularity('week')}>
+                Semana
+              </Chip>
+              <Chip active={granularity === 'month'} onClick={() => setGranularity('month')}>
+                Mes
+              </Chip>
+            </ChartChipGroup>
+            {productosEnRango.length > 1 && (
+              <ChartChipGroup label="Producto">
                 {productosEnRango.map((p) => (
-                  <span
-                    key={p}
-                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ background: prodColorFor(p) }}
-                    />
-                    {p}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-        {/* Donut: only at 1350px+ (also shown in mid section below that breakpoint) */}
-        <div className="hidden min-[1350px]:flex min-[1350px]:flex-col bg-card border border-border rounded-xl p-5 min-w-0 h-[380px]">
-          <div className="mb-2 shrink-0">
-            <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
-              Distribución por producto
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Qué parte de los {inRange.length} {inRange.length === 1 ? 'lote' : 'lotes'} del
-              período es de cada producto, y cuánto produjo
-            </p>
-          </div>
-          {donutData.length === 0 ? (
-            <DonutChartEmpty />
-          ) : (
-            <div className="overflow-y-auto flex-1">
-              <DonutChart data={donutData} totalLabel="LOTES" stack />
-              <MesVsMes
-                rows={mvmRows}
-                current={monthName(monthCurrent)}
-                previous={monthName(prevMonthDate)}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Mid section:
-          <768px  → stacked (donut full-width, table/cards below)
-          768–1024px → 2 cols [donut | table]
-          1024–1350px → stacked again (lg:grid-cols-1)
-          1350px+ → donut hidden here (shown in charts row) */}
-      <div className="grid grid-cols-1 gap-4">
-        {/* Donut: hidden at 1350px+ */}
-        <div className="min-[1350px]:hidden bg-card border border-border rounded-xl p-5 flex flex-col min-w-0 md:h-[380px]">
-          <div className="mb-2 shrink-0">
-            <h3 className="text-lg font-semibold text-foreground tracking-tight leading-none mb-1">
-              Distribución por producto
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Qué parte de los {inRange.length} {inRange.length === 1 ? 'lote' : 'lotes'} del
-              período es de cada producto, y cuánto produjo
-            </p>
-          </div>
-          {donutData.length === 0 ? (
-            <DonutChartEmpty />
-          ) : (
-            <div className="md:overflow-y-auto md:flex-1">
-              <DonutChart data={donutData} totalLabel="LOTES" />
-              <MesVsMes
-                rows={mvmRows}
-                current={monthName(monthCurrent)}
-                previous={monthName(prevMonthDate)}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Table area */}
-        <ListPanel>
-          <ListPanelHeader centered>
-            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
-              <SearchField
-                placeholder="Buscar lote, producto, responsable, insumo…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
-              />
-            </div>
-            <Segmented
-              ariaLabel="Existencias"
-              value={showHistory ? 'historial' : 'activos'}
-              onValueChange={(v) => {
-                setShowHistory(v === 'historial')
-                setPage(1)
-              }}
-              className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
-            >
-              <Segment value="activos">
-                <Icon name="package-check" size={15} /> Activos
-              </Segment>
-              <Segment value="historial">
-                <Icon name="history" size={15} /> Historial
-              </Segment>
-            </Segmented>
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
-                {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
                   <Chip
-                    key={g}
-                    active={categoryGroup === g}
-                    count={
-                      g === 'all'
-                        ? data.length
-                        : data.filter((r) => isInCategoryGroup(r.rama, g)).length
+                    key={p}
+                    active={!hiddenProducts.includes(p)}
+                    onClick={() =>
+                      setHiddenProducts((h) =>
+                        h.includes(p) ? h.filter((x) => x !== p) : [...h, p],
+                      )
                     }
-                    className="shrink-0 max-md:h-9"
-                    onClick={() => {
-                      setCategoryGroup(g)
-                      setPage(1)
-                    }}
                   >
-                    {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
+                    {p}
                   </Chip>
                 ))}
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                {selectedIds.size > 0 && canDelete && (
-                  <Button
-                    variant="danger"
-                    size="md"
-                    iconLeft={<Icon name="trash-2" size={15} />}
-                    className="flex-1 sm:flex-none justify-center"
-                    onClick={() => guard(() => setModal({ kind: 'bulk-delete' }))}
-                  >
-                    <span className="hidden sm:inline">
-                      Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'lote' : 'lotes'}
-                    </span>
-                  </Button>
-                )}
-              </div>
-            </div>
-          </ListPanelHeader>
-
-          {showHistory && (
-            <div className="lg:px-4 lg:pt-4">
-              <HistoryNotice
-                shown={filtered.length}
-                total={data.filter(inHistory).length}
-                noun={['lote', 'lotes']}
-                hasFilter={hasFilter}
-                onClearFilters={clearAll}
-              >
-                Lotes que ya no tienen existencias para vender: agotados y anulados.
-              </HistoryNotice>
-            </div>
-          )}
-
-          {/* Mobile filters (< lg) */}
-          <MobileListFilters
-            selects={[
-              {
-                id: 'produccion-filtro-producto',
-                label: 'Producto',
-                value: (colFilters.producto as string[] | undefined)?.[0] ?? ALL_PRODUCTOS,
-                allLabel: ALL_PRODUCTOS,
-                options: productosDisponibles,
-                onChange: (v) => setColFilter('producto', v ? [v] : []),
-              },
-              ...(teamUsers.length > 0
-                ? [
-                    {
-                      id: 'produccion-filtro-responsable',
-                      label: 'Responsable',
-                      value: (colFilters.responsable as string | undefined) || ALL_RESPONSABLES,
-                      allLabel: ALL_RESPONSABLES,
-                      options: teamUsers.map((u) => u.nombre),
-                      onChange: (v: string | null) => setColFilter('responsable', v ?? ''),
-                    },
-                  ]
-                : []),
-            ]}
-            sorts={[
-              { key: 'cantidad', label: 'Cantidad', asc: 'Menor → Mayor', desc: 'Mayor → Menor' },
-              {
-                key: 'fecha',
-                label: 'Fecha',
-                icon: 'calendar',
-                asc: 'Ant. → Rec.',
-                desc: 'Rec. → Ant.',
-              },
-            ]}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={(key) => {
-              if (sortKey === key && sortDir === 'desc') table.clearSort()
-              else onSort(key)
-            }}
-          />
-
-          {filtered.length === 0 && <EmptyState {...emptyProps} />}
-
-          {/* Mobile card list */}
-          <div
-            className={cn(
-              'lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start',
-              filtered.length === 0 && 'hidden',
+              </ChartChipGroup>
             )}
-          >
-            {paginated.map((r) => (
-              <div
-                key={r._uuid}
-                {...lockedRowProps(rowLock(r))}
-                className={cn(
-                  'bg-card border border-border rounded-xl p-4',
-                  selectedIds.has(r._uuid) && 'border-primary bg-primary-50',
-                  rowLock(r) && LOCKED_ROW_CLASS,
-                )}
-              >
-                <div className="mb-2">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    {canDelete && (
-                      <Checkbox
-                        checked={selectedIds.has(r._uuid)}
-                        onCheckedChange={(checked) =>
-                          setSelectedIds((s) => {
-                            const n = new Set(s)
-                            if (checked) n.add(r._uuid)
-                            else n.delete(r._uuid)
-                            return n
-                          })
-                        }
-                      />
-                    )}
-                    <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBatch(r)}
-                        className="cursor-pointer text-left hover:text-primary"
-                      >
-                        {r.id || 'Sin ID aún'}
-                      </button>
-                      <DirtyIndicator isDirty={r._dirty} />
-                    </p>
-                  </div>
-                  <div className="mt-1.5">
-                    <ProductoPill value={r.producto} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
-                  <div>
-                    <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                      Cantidad
-                    </p>
-                    <p className="font-semibold tabular-nums text-foreground text-sm">
-                      {r.cantidad.toLocaleString('es-CO')}{' '}
-                      <span className="text-xs text-muted-foreground font-normal">{r.unidad}</span>
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                      Fecha
-                    </p>
-                    <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
-                  </div>
-                </div>
-                {hasActions && (
-                  <div className="flex gap-2 border-t border-muted pt-3">
-                    {canWrite && (
-                      <Button
-                        variant="outline"
-                        size="md"
-                        fullWidth
-                        iconLeft={<Icon name="pencil" size={14} />}
-                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                      >
-                        Editar
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <DeleteButton
-                        size="md"
-                        fullWidth
-                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                      />
-                    )}
-                  </div>
-                )}
+          </ChartFilterBar>
+          {chartProducts.length === 0 ? (
+            <EmptyState
+              icon="trending-up"
+              title="Sin producción en el período"
+              description={
+                productosEnRango.length === 0
+                  ? 'Aquí verás la cantidad producida de cada producto en el período elegido.'
+                  : 'Aquí verás los productos que elijas arriba.'
+              }
+              illustration={<BarChartPlaceholder />}
+              className="flex-1 justify-center"
+            />
+          ) : (
+            <SeriesChart
+              key={`${chartMode}-${granularity}`}
+              kind={chartMode}
+              data={barData}
+              series={chartProducts.map((p) => ({ key: p, label: p, color: productColor(p) }))}
+              formatValue={(v) => fmtQty(v)}
+            />
+          )}
+        </SectionCard>
+
+        <SectionCard
+          divided={false}
+          className="min-w-0"
+          title="Distribución por producto"
+          subtitle={`Qué parte de los ${inRange.length} ${
+            inRange.length === 1 ? 'lote' : 'lotes'
+          } del período es de cada producto, y cuánto produjo`}
+        >
+          {donutData.length === 0 ? (
+            <EmptyState
+              icon="pie-chart"
+              title="Sin lotes en el período"
+              description="Aquí verás qué parte de los lotes del período es de cada producto."
+              illustration={<DonutPlaceholder />}
+              className="flex-1 justify-center"
+            />
+          ) : (
+            <DonutChart slices={donutData} total={inRange.length} totalLabel="LOTES" />
+          )}
+        </SectionCard>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
+        <SectionCard
+          title="Comparación con el mes anterior"
+          subtitle={`Cuánto produjiste de cada producto en ${monthName(monthCurrent)} frente a ${monthName(prevMonthDate)}. El cambio es la diferencia en porcentaje.`}
+        >
+          {mvmRows.length === 0 ? (
+            <EmptyState
+              icon="calendar-days"
+              title={`Sin producción en ${monthName(prevMonthDate)} ni en ${monthName(monthCurrent)}`}
+              description="Aquí verás cada producto de este mes frente al anterior."
+              className="flex-1 justify-center"
+            />
+          ) : (
+            <MonthComparisonTable
+              rows={mvmRows}
+              current={monthName(monthCurrent)}
+              previous={monthName(prevMonthDate)}
+            />
+          )}
+        </SectionCard>
+
+        {/* Table area */}
+        <ListPanel
+          toolbar={
+            <ListPanelHeader centered>
+              <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+                <SearchField
+                  placeholder="Buscar lote, producto, responsable, insumo…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  variant="toolbar"
+                />
               </div>
-            ))}
-            <div className="col-span-full">
+              <Segmented
+                ariaLabel="Existencias"
+                value={showHistory ? 'historial' : 'activos'}
+                onValueChange={(v) => {
+                  setShowHistory(v === 'historial')
+                  setPage(1)
+                }}
+                className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
+              >
+                <Segment value="activos">
+                  <Icon name="package-check" size={15} /> Activos
+                </Segment>
+                <Segment value="historial">
+                  <Icon name="history" size={15} /> Historial
+                </Segment>
+              </Segmented>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {!showHistory && (
+                  <div role="group" aria-label="Estado" className="flex flex-wrap gap-1.5">
+                    {(['open', 'closed'] as const).map((v) => (
+                      <Chip
+                        key={v}
+                        active={stockView === v}
+                        count={
+                          data.filter((r) => (stateOf(r) === 'disponible') === (v === 'open'))
+                            .length
+                        }
+                        className="shrink-0 max-md:h-9"
+                        onClick={() => {
+                          setStockView(v)
+                          setPage(1)
+                        }}
+                      >
+                        {v === 'open' ? 'Disponibles' : 'Agotados y anulados'}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
+                <div role="group" aria-label="Rama" className="flex flex-wrap gap-1.5">
+                  {(['all', ...CATEGORY_GROUPS] as const).map((g) => (
+                    <Chip
+                      key={g}
+                      active={categoryGroup === g}
+                      count={
+                        g === 'all'
+                          ? data.length
+                          : data.filter((r) => isInCategoryGroup(r.rama, g)).length
+                      }
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => {
+                        setCategoryGroup(g)
+                        setPage(1)
+                      }}
+                    >
+                      {g === 'all' ? 'Todos' : CATEGORY_GROUP_LABEL[g]}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            </ListPanelHeader>
+          }
+          footer={
+            (showHistory ? historyRows.length : filtered.length) > 0 && (
               <Pagination
-                total={filtered.length}
+                total={showHistory ? historyRows.length : filtered.length}
                 pageSize={pageSize}
                 page={page}
                 onPage={setPage}
@@ -1989,188 +1336,323 @@ function ProduccionContent() {
                   setPage(1)
                 }}
               />
-            </div>
-          </div>
-
-          {/* Table: hidden on mobile/tablet */}
-          {filtered.length > 0 && (
-            <div className="hidden lg:block">
-              <>
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-sm">
-                    <thead>
-                      {(() => {
-                        const allPageUuids = paginated.map((r) => r._uuid)
-                        const allSelectedOnPage =
-                          allPageUuids.length > 0 && allPageUuids.every((id) => selectedIds.has(id))
-                        return (
-                          <tr>
-                            {canDelete && (
-                              <th className="bg-background border-b border-border w-10 px-4">
-                                <Checkbox
-                                  checked={allSelectedOnPage}
-                                  onCheckedChange={(checked) => {
-                                    if (checked)
-                                      setSelectedIds((s) => new Set([...s, ...allPageUuids]))
-                                    else
-                                      setSelectedIds((s) => {
-                                        const n = new Set(s)
-                                        allPageUuids.forEach((id) => n.delete(id))
-                                        return n
-                                      })
-                                  }}
-                                />
-                              </th>
-                            )}
-                            <ColumnHeads
-                              columns={columns}
-                              controls={table}
-                              skip={hasActions ? [] : ['acciones']}
-                            />
-                          </tr>
-                        )
-                      })()}
-                    </thead>
-                    <tbody>
-                      {paginated.map((r) => (
-                        <tr
-                          key={r._uuid}
-                          {...lockedRowProps(rowLock(r))}
+            )
+          }
+        >
+          {showHistory && (
+            <>
+              <div className="lg:px-4 lg:pt-4">
+                <HistoryNotice
+                  shown={historyRows.length}
+                  total={historySearched.length}
+                  noun={['movimiento', 'movimientos']}
+                  hasFilter={!!(query || historyTable.hasFilter)}
+                  onClearFilters={() => {
+                    historyTable.setFilters({})
+                    setQuery('')
+                  }}
+                >
+                  Cada entrada, venta, salida, ajuste y anulación de tus lotes, con su motivo.
+                </HistoryNotice>
+              </div>
+              {historyRows.length === 0 ? (
+                <EmptyState
+                  icon="history"
+                  title="Sin movimientos de lotes"
+                  description={
+                    historySearched.length > 0
+                      ? undefined
+                      : 'Aquí verás cada lote registrado y lo que salió de él.'
+                  }
+                  filtered={historySearched.length > 0}
+                />
+              ) : (
+                <DataTable>
+                  <DataHead>
+                    <ColumnHeads columns={historyColumns} controls={historyTable} />
+                  </DataHead>
+                  <tbody>
+                    {historyPage.map((h) => (
+                      <DataRow key={h.id}>
+                        <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(h.date)}</td>
+                        <td className={cn(TD, 'font-mono text-xs whitespace-nowrap')}>
+                          {h.batchCode || 'Sin ID aún'}
+                        </td>
+                        <td className={TD}>
+                          <KpiChip
+                            label={h.producto}
+                            count={null}
+                            icon={productChip(h.producto, null).icon}
+                            className={productChip(h.producto, null).chipClass}
+                          />
+                        </td>
+                        <td className={TD}>
+                          <Badge tone={HISTORY_KIND_TONE[h.kind]}>
+                            {HISTORY_KIND_LABEL[h.kind]}
+                          </Badge>
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                          {h.kind === 'entrada' || h.after > h.before ? '+' : '-'}
+                          {fmtQty(h.quantity)} {h.unidad}
+                        </td>
+                        <td
                           className={cn(
-                            'border-b border-muted last:border-0 hover:bg-background transition-colors duration-[120ms]',
-                            selectedIds.has(r._uuid) && 'bg-primary-50',
-                            rowLock(r) && LOCKED_ROW_CLASS,
+                            TD,
+                            'hidden text-right tabular-nums text-muted-foreground md:table-cell',
                           )}
                         >
-                          {canDelete && (
-                            <td className="px-4 py-3.5 w-10">
-                              <Checkbox
-                                checked={selectedIds.has(r._uuid)}
-                                onCheckedChange={(checked) =>
-                                  setSelectedIds((s) => {
-                                    const n = new Set(s)
-                                    if (checked) n.add(r._uuid)
-                                    else n.delete(r._uuid)
-                                    return n
-                                  })
-                                }
+                          {fmtQty(h.before)}
+                        </td>
+                        <td className={cn(TD, 'hidden text-right tabular-nums md:table-cell')}>
+                          {fmtQty(h.after)}
+                        </td>
+                        <td className={TD}>{h.reason}</td>
+                        <td className={cn(TD, 'hidden lg:table-cell')}>
+                          {userNameOf(h.user) ?? '-'}
+                        </td>
+                      </DataRow>
+                    ))}
+                  </tbody>
+                </DataTable>
+              )}
+            </>
+          )}
+
+          {!showHistory && (
+            <>
+              {/* Mobile filters (< lg) */}
+              <MobileListFilters
+                columns={columns}
+                controls={table}
+                filters={['producto', 'responsable']}
+                sorts={['cantidad', 'fecha']}
+              />
+
+              {filtered.length === 0 && <EmptyState {...emptyProps} />}
+
+              {/* Mobile card list */}
+              <div
+                className={cn(
+                  'lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 content-start',
+                  filtered.length === 0 && 'hidden',
+                )}
+              >
+                {paginated.map((r) => (
+                  <div
+                    key={r._uuid}
+                    {...lockedRowProps(rowLock(r))}
+                    className={cn(
+                      'bg-card border border-border rounded-xl p-4',
+                      selectedIds.has(r._uuid) && 'border-primary bg-primary-50',
+                      rowLock(r) && LOCKED_ROW_CLASS,
+                    )}
+                  >
+                    <div className="mb-2">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        {canDelete && (
+                          <Checkbox
+                            checked={selectedIds.has(r._uuid)}
+                            onCheckedChange={(checked) =>
+                              setSelectedIds((s) => {
+                                const n = new Set(s)
+                                if (checked) n.add(r._uuid)
+                                else n.delete(r._uuid)
+                                return n
+                              })
+                            }
+                          />
+                        )}
+                        <p className="font-mono text-xs font-medium text-foreground inline-flex items-center gap-0">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBatch(r)}
+                            className="cursor-pointer text-left hover:text-primary"
+                          >
+                            {r.id || 'Sin ID aún'}
+                          </button>
+                          <DirtyIndicator isDirty={r._dirty} />
+                        </p>
+                      </div>
+                      <div className="mt-1.5">
+                        <KpiChip
+                          label={r.producto}
+                          count={null}
+                          icon={productChip(r.producto, null).icon}
+                          className={productChip(r.producto, null).chipClass}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-3 mb-3">
+                      <div>
+                        <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                          Cantidad
+                        </p>
+                        <p className="font-semibold tabular-nums text-foreground text-sm">
+                          {r.cantidad.toLocaleString('es-CO')}{' '}
+                          <span className="text-xs text-muted-foreground font-normal">
+                            {r.unidad}
+                          </span>
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                          Fecha
+                        </p>
+                        <p className="text-foreground text-sm">{fmtFecha(r.fecha)}</p>
+                      </div>
+                    </div>
+                    {hasActions && (
+                      <div className="flex gap-2 border-t border-muted pt-3">
+                        {canWrite && (
+                          <Button
+                            variant="outline"
+                            size="md"
+                            fullWidth
+                            iconLeft={<Icon name="pencil" size={14} />}
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <DeleteButton
+                            size="md"
+                            fullWidth
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Table: hidden on mobile/tablet */}
+              {filtered.length > 0 && (
+                <DataTable className="hidden lg:block">
+                  <DataHead>
+                    {canDelete && (
+                      <SelectAllTh checked={allSelectedOnPage} onChange={toggleSelectPage} />
+                    )}
+                    <ColumnHeads
+                      columns={columns}
+                      controls={table}
+                      skip={hasActions ? [] : ['acciones']}
+                    />
+                  </DataHead>
+                  <tbody>
+                    {paginated.map((r) => (
+                      <DataRow key={r._uuid} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
+                        {canDelete && (
+                          <SelectCell
+                            label={r.id || r.nombre || 'lote'}
+                            checked={selectedIds.has(r._uuid)}
+                            onChange={() =>
+                              setSelectedIds((s) => {
+                                const n = new Set(s)
+                                if (n.has(r._uuid)) n.delete(r._uuid)
+                                else n.add(r._uuid)
+                                return n
+                              })
+                            }
+                          />
+                        )}
+                        <td className={TD}>
+                          <span className="inline-flex items-center gap-0">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBatch(r)}
+                              className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                            >
+                              {r.id || 'Sin ID aún'}
+                            </button>
+                            <DirtyIndicator isDirty={r._dirty} />
+                          </span>
+                        </td>
+                        <td className={cn(TD, 'font-medium text-foreground')}>{r.nombre || '-'}</td>
+                        <td className={cn(TD, 'hidden xl:table-cell')}>{batchBranch(r)}</td>
+                        <td className={TD}>
+                          <KpiChip
+                            label={r.producto}
+                            count={null}
+                            icon={productChip(r.producto, null).icon}
+                            className={productChip(r.producto, null).chipClass}
+                          />
+                        </td>
+                        <td className={TD}>{r.productoNombre || '-'}</td>
+                        <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
+                        <td className={cn(TD, 'max-w-[220px] truncate hidden lg:table-cell')}>
+                          {originOf(r) || '-'}
+                        </td>
+                        <td className={cn(TD, 'hidden lg:table-cell')}>{r.ubicacion || '-'}</td>
+                        <td className={cn(TD, 'hidden lg:table-cell')}>
+                          {facilityName(r.facility) ?? '-'}
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                          <span className="font-semibold">
+                            {r.cantidad.toLocaleString('es-CO')}
+                          </span>{' '}
+                          <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                          {availableOf(r).toLocaleString('es-CO')}{' '}
+                          <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                        </td>
+                        <td className={TD}>
+                          <Badge tone={STATUS_TONE[stateOf(r)]}>
+                            {BATCH_STATUS_LABEL[stateOf(r)]}
+                          </Badge>
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                          {fmtCOP(batchProductionCost(r, unitCostOf).total)}
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                          {(() => {
+                            const u = batchProductionCost(r, unitCostOf).perUnit
+                            return u != null ? fmtCOP(u) : '-'
+                          })()}
+                        </td>
+                        <td className={cn(TD, 'hidden xl:table-cell')}>
+                          {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
+                            r.responsable) ||
+                            '-'}
+                        </td>
+                        <td className={cn(TD, 'max-w-[260px] hidden xl:table-cell')}>
+                          <ExpandableSupplies supplies={r.suppliesUsed} />
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                          {r.horas == null ? '-' : r.horas}
+                        </td>
+                        <td className={cn(TD, 'max-w-[200px] hidden xl:table-cell')}>
+                          <ExpandableNote note={r.notas || null} />
+                        </td>
+                        {hasActions && (
+                          <ActionsCell>
+                            {canWrite && (
+                              <RowAction
+                                icon="pencil"
+                                label="Editar"
+                                title="Editar"
+                                onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
                               />
-                            </td>
-                          )}
-                          <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center gap-0">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedBatch(r)}
-                                className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                              >
-                                {r.id || 'Sin ID aún'}
-                              </button>
-                              <DirtyIndicator isDirty={r._dirty} />
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-sm font-medium text-foreground">
-                            {r.nombre || '-'}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
-                            {batchBranch(r)}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <ProductoPill value={r.producto} />
-                          </td>
-                          <td className="px-4 py-3.5 text-sm">{r.productoNombre || '-'}</td>
-                          <td className="px-4 py-3.5 text-sm whitespace-nowrap">
-                            {fmtFecha(r.fecha)}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm max-w-[220px] truncate hidden lg:table-cell">
-                            {originOf(r) || '-'}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                            {r.ubicacion || '-'}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm hidden lg:table-cell">
-                            {facilityName(r.facility) ?? '-'}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
-                            <span className="font-semibold">
-                              {r.cantidad.toLocaleString('es-CO')}
-                            </span>{' '}
-                            <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                          </td>
-                          <td className="px-4 py-3.5 text-sm text-right tabular-nums whitespace-nowrap">
-                            {availableOf(r).toLocaleString('es-CO')}{' '}
-                            <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <BatchStatusBadge status={r.estado ?? 'disponible'} />
-                          </td>
-                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                            {fmtCOP(batchProductionCost(r, unitCostOf).total)}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                            {(() => {
-                              const u = batchProductionCost(r, unitCostOf).perUnit
-                              return u != null ? fmtCOP(u) : '-'
-                            })()}
-                          </td>
-                          <td className="px-4 py-3.5 text-sm hidden xl:table-cell">
-                            {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
-                              r.responsable) ||
-                              '-'}
-                          </td>
-                          <td className="px-4 py-3.5 max-w-[260px] hidden xl:table-cell">
-                            <ExpandableSupplies supplies={r.suppliesUsed} />
-                          </td>
-                          <td className="px-4 py-3.5 text-sm text-right tabular-nums hidden xl:table-cell">
-                            {r.horas == null ? '-' : r.horas}
-                          </td>
-                          <td className="px-4 py-3.5 max-w-[200px] hidden xl:table-cell">
-                            <ExpandableNote note={r.notas || null} />
-                          </td>
-                          {hasActions && (
-                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                              {canWrite && (
-                                <IconButton
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Editar"
-                                  aria-label="Editar"
-                                  onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                                >
-                                  <Icon name="pencil" size={15} />
-                                </IconButton>
-                              )}
-                              {canDelete && (
-                                <IconButton
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Eliminar"
-                                  aria-label="Eliminar"
-                                  className="text-destructive enabled:hover:bg-destructive-100 enabled:hover:text-destructive-900"
-                                  onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                                >
-                                  <Icon name="trash-2" size={15} />
-                                </IconButton>
-                              )}
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <Pagination
-                  total={filtered.length}
-                  pageSize={pageSize}
-                  page={page}
-                  onPage={setPage}
-                  onPageSize={(s) => {
-                    setPageSize(s)
-                    setPage(1)
-                  }}
-                />
-              </>
-            </div>
+                            )}
+                            {canDelete && (
+                              <RowAction
+                                icon="trash-2"
+                                danger
+                                label="Eliminar"
+                                title="Eliminar"
+                                onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                              />
+                            )}
+                          </ActionsCell>
+                        )}
+                      </DataRow>
+                    ))}
+                  </tbody>
+                </DataTable>
+              )}
+            </>
           )}
         </ListPanel>
         {/* end table area */}
@@ -2180,9 +1662,9 @@ function ProduccionContent() {
       {/* Modals */}
       {modal &&
         createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center md:p-6 bg-primary-900/40"
-            onClick={() => setModal(null)}
+          <ModalLayer
+            className="z-50 md:p-6 bg-primary-900/40"
+            onBackdropClick={() => setModal(null)}
           >
             {modal.kind === 'exit' || modal.kind === 'adjust' ? (
               (() => {
@@ -2199,7 +1681,7 @@ function ProduccionContent() {
                         showToast(e instanceof Error ? e.message : String(e), 'error')
                         return
                       }
-                      setModal(null)
+                      finishModal()
                       showToast(d.kind === 'ajuste' ? 'Existencias ajustadas' : 'Salida registrada')
                     }}
                   />
@@ -2216,7 +1698,7 @@ function ProduccionContent() {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                     return
                   }
-                  setModal(null)
+                  finishModal()
                   showToast(`Lote ${modal.row.id} anulado`)
                 }}
               />
@@ -2225,31 +1707,7 @@ function ProduccionContent() {
                 users={teamUsers}
                 facilities={facilities}
                 onCancel={() => setModal(null)}
-                onImport={async (rows) => {
-                  try {
-                    // Rows with no facility of their own (no "Sede" column, or
-                    // a blank cell) are born into the facility on screen, same
-                    // as a manual create in useProduccion.create.
-                    const stamped = stampFacility(rows)
-                    const result = await importLotes(stamped)
-                    setModal(null)
-                    await syncAfterImport()
-                    refetch()
-                    if (result.errors.length > 0) {
-                      showToast(
-                        `${result.created} importados · ${result.errors.length} con error`,
-                        result.created > 0 ? 'ok' : 'error',
-                      )
-                    } else {
-                      showToast(
-                        `${result.created} ${result.created === 1 ? 'lote importado' : 'lotes importados'}`,
-                      )
-                    }
-                    logCsvImport('produccion', result)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                  }
-                }}
+                onImport={importRows}
               />
             ) : modal.kind === 'bulk-delete' ? (
               <DeleteConfirmCard
@@ -2269,7 +1727,7 @@ function ProduccionContent() {
                   try {
                     await bulkDeleteLotesHook(ids)
                     setSelectedIds(new Set())
-                    setModal(null)
+                    finishModal()
                     showToast(
                       `${ids.length} ${ids.length === 1 ? 'lote eliminado' : 'lotes eliminados'}`,
                     )
@@ -2282,7 +1740,7 @@ function ProduccionContent() {
                     // Any other failure keeps both, so it can be retried.
                     if (e instanceof ApiError && e.status === 403) {
                       setSelectedIds(new Set())
-                      setModal(null)
+                      finishModal()
                     }
                   } finally {
                     setBulkDeleting(false)
@@ -2309,7 +1767,7 @@ function ProduccionContent() {
                     showToast(createErrorMessage(e), 'error')
                     return
                   }
-                  setModal(null)
+                  finishModal()
                   showToast(createdBatchMessage(row, result))
                 }}
               />
@@ -2336,7 +1794,7 @@ function ProduccionContent() {
                     showToast(updateErrorMessage(e), 'error')
                     return
                   }
-                  setModal(null)
+                  finishModal()
                   showToast(`Lote ${row.id} actualizado`)
                 }}
               />
@@ -2354,7 +1812,8 @@ function ProduccionContent() {
                 onConfirm={async () => {
                   try {
                     await remove(modal.row._uuid)
-                    setModal(null)
+                    finishModal()
+                    if (selectedBatch?._uuid === modal.row._uuid) setSelectedBatch(null)
                     showToast(`Lote ${modal.row.id} eliminado`)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
@@ -2362,25 +1821,25 @@ function ProduccionContent() {
                 }}
               />
             )}
-          </div>,
+          </ModalLayer>,
           document.body,
         )}
 
-      {selectedBatch && (
+      {/* Hidden, not closed, under a modal opened from it: leaving that modal shows it again. */}
+      {freshBatch && !modal && (
         <BatchDetailModal
-          batch={selectedBatch}
-          isOpen={!!selectedBatch}
+          batch={freshBatch}
+          isOpen
           onClose={() => setSelectedBatch(null)}
           resolveUser={(uuid) => userNameOf(uuid) ?? uuid}
           resolveFacility={facilityName}
-          origin={originOf(selectedBatch)}
-          available={availableOf(selectedBatch)}
-          stockLines={stockLinesOf(selectedBatch)}
+          origin={originOf(freshBatch)}
+          available={availableOf(freshBatch)}
+          stockLines={stockLinesOf(freshBatch)}
           unitCostOf={unitCostOf}
           onExit={
             canWrite
               ? (batch) => {
-                  setSelectedBatch(null)
                   guard(() => setModal({ kind: 'exit', row: batch }))
                 }
               : undefined
@@ -2388,7 +1847,6 @@ function ProduccionContent() {
           onAdjust={
             canWrite
               ? (batch) => {
-                  setSelectedBatch(null)
                   guard(() => setModal({ kind: 'adjust', row: batch }))
                 }
               : undefined
@@ -2396,7 +1854,6 @@ function ProduccionContent() {
           onVoid={
             canDelete
               ? (batch) => {
-                  setSelectedBatch(null)
                   guard(() => setModal({ kind: 'void', row: batch }))
                 }
               : undefined
@@ -2406,7 +1863,7 @@ function ProduccionContent() {
               ? async (m) => {
                   try {
                     await removeMovement(m.id)
-                    showToast('Salida eliminada')
+                    showToast(m.kind === 'ajuste' ? 'Ajuste eliminado' : 'Salida eliminada')
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
@@ -2416,7 +1873,6 @@ function ProduccionContent() {
           onEdit={
             canWrite
               ? (batch) => {
-                  setSelectedBatch(null)
                   guard(() => setModal({ kind: 'edit', row: batch }))
                 }
               : undefined
@@ -2424,9 +1880,7 @@ function ProduccionContent() {
           onDelete={
             canDelete
               ? (_uuid) => {
-                  const row = selectedBatch
-                  setSelectedBatch(null)
-                  guard(() => setModal({ kind: 'delete', row }))
+                  guard(() => setModal({ kind: 'delete', row: freshBatch }))
                 }
               : undefined
           }
@@ -2441,21 +1895,6 @@ function ProduccionContent() {
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

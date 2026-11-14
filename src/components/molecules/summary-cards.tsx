@@ -12,16 +12,40 @@ import { cn } from '@/lib/utils'
 export function SummaryCards({
   children,
   columns = 4,
+  tiles,
+  open: openProp,
+  onOpenChange,
   className,
 }: {
   children: (open: boolean) => React.ReactNode
   columns?: 2 | 3 | 4
+  /** Compact tiles shown instead of the cards below md, one figure each. */
+  tiles?: SummaryTileProps[]
+  /** Controlled state, for cards outside the row that fold with it (the Panel's Sedes and Usuarios). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   className?: string
 }) {
-  const [open, setOpen] = useState(true)
+  // Closed by default, like every collapsible card: the figures show, the detail waits.
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openProp ?? ownOpen
+  const setOpen = (next: (o: boolean) => boolean) => {
+    const value = next(open)
+    setOwnOpen(value)
+    onOpenChange?.(value)
+  }
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <div className="flex justify-end">
+      {tiles && (
+        <div
+          className={cn('grid gap-2 md:hidden', tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}
+        >
+          {tiles.map((t) => (
+            <SummaryTile key={t.label} {...t} />
+          ))}
+        </div>
+      )}
+      <div className={cn('flex justify-end', tiles && 'max-md:hidden')}>
         <TextAction
           onClick={() => setOpen((o) => !o)}
           icon={
@@ -39,6 +63,7 @@ export function SummaryCards({
       <div
         className={cn(
           'grid grid-cols-2 gap-2 md:gap-4',
+          tiles && 'max-md:hidden',
           columns === 2 && 'md:grid-cols-2',
           columns === 3 && 'md:grid-cols-3',
           columns === 4 && 'md:grid-cols-2 xl:grid-cols-4',
@@ -53,4 +78,37 @@ export function SummaryCards({
 /** The detail under a card's figure, hidden when the summary is collapsed. */
 export function SummaryDetail({ open, children }: { open: boolean; children: React.ReactNode }) {
   return <Collapse open={open}>{children}</Collapse>
+}
+
+export type SummaryTileProps = {
+  value: React.ReactNode
+  label: string
+  tone?: 'error' | 'accent'
+}
+
+/** One figure of the summary on a phone, where the full cards do not fit. */
+export function SummaryTile({ value, label, tone }: SummaryTileProps) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5',
+        tone === 'accent' ? 'border-accent-100 bg-accent-50' : 'border-border bg-white',
+      )}
+    >
+      <span
+        className={cn(
+          'text-xl font-bold tabular-nums',
+          tone === 'error' && 'text-destructive-900',
+          tone === 'accent' && 'text-accent-900',
+        )}
+      >
+        {value}
+      </span>
+      <span
+        className={cn('text-2xs', tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground')}
+      >
+        {label}
+      </span>
+    </div>
+  )
 }

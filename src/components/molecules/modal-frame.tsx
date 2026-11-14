@@ -1,5 +1,5 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { cn } from '@/lib/utils'
 import { toneChip, type Tone } from './tones'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
@@ -45,13 +45,14 @@ export function ModalFrame({
   useEscapeToClose(onClose, dismissible)
   const actions = footer ?? (dismissible ? <ModalCloseButton onClick={onClose} /> : null)
 
-  return createPortal(
-    <div
+  return (
+    <ModalLayer
+      portal
       className={cn(
-        'fixed inset-0 z-50 flex justify-center bg-primary-900/40',
-        isForm ? 'items-stretch md:items-center md:p-6' : 'items-center p-4 md:p-6',
+        'z-50 bg-primary-900/40',
+        isForm ? 'items-stretch md:items-center md:p-6' : 'p-4 md:p-6',
       )}
-      onClick={dismissible ? onClose : undefined}
+      onBackdropClick={dismissible ? onClose : undefined}
     >
       <div
         role="dialog"
@@ -96,7 +97,6 @@ export function ModalFrame({
           </div>
         )}
       </div>
-    </div>,
-    document.body,
+    </ModalLayer>
   )
 }

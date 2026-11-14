@@ -4,7 +4,7 @@ import { Segmented, Segment } from '@/components/molecules/segmented'
 import type { AnimalSimple, VacunaRecord } from '@/features/salud-animal/types'
 import { VacunacionesSemanal } from './VacunacionesSemanal'
 import { VacunacionesMensual } from './VacunacionesMensual'
-import { TODAY, getWeekStart, addDays, isoDateStr } from './utils'
+import { todayDate, getWeekStart, addDays, isoDateStr } from './utils'
 
 type CalSubTab = 'semanal' | 'mensual'
 
@@ -21,8 +21,11 @@ export function CalendarioVacunaciones({
   vaccineRecords = [],
 }: CalendarioVacunacionesProps) {
   const [subTab, setSubTab] = useState<CalSubTab>('semanal')
-  const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(TODAY))
-  const [monthView, setMonthView] = useState({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
+  const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(todayDate()))
+  const [monthView, setMonthView] = useState(() => {
+    const t = todayDate()
+    return { year: t.getFullYear(), month: t.getMonth() }
+  })
 
   const { fechaMin, fechaMax } = useMemo(() => {
     if (subTab === 'semanal') {
@@ -53,7 +56,7 @@ export function CalendarioVacunaciones({
   // ── Navigation ────────────────────────────────────────────────────────────
   const prevWeek = () => setWeekStart((d) => addDays(d, -7))
   const nextWeek = () => setWeekStart((d) => addDays(d, 7))
-  const todayWeek = () => setWeekStart(getWeekStart(TODAY))
+  const todayWeek = () => setWeekStart(getWeekStart(todayDate()))
 
   const prevMonth = () =>
     setMonthView(({ year, month }) =>
@@ -63,7 +66,10 @@ export function CalendarioVacunaciones({
     setMonthView(({ year, month }) =>
       month === 11 ? { year: year + 1, month: 0 } : { year, month: month + 1 },
     )
-  const todayMonth = () => setMonthView({ year: TODAY.getFullYear(), month: TODAY.getMonth() })
+  const todayMonth = () => {
+    const t = todayDate()
+    setMonthView({ year: t.getFullYear(), month: t.getMonth() })
+  }
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-white">

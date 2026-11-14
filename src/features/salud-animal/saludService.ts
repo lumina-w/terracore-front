@@ -1,3 +1,4 @@
+import { commaDecimal } from '@/components/shared/importCommon'
 import { db } from '@/lib/db'
 import { VAC_COLUMNS } from './importSpecs'
 import { toQtyString } from '@/lib/quantity'
@@ -73,7 +74,7 @@ export function fromBackend(b: BackendVaccineRecord): VacunaRecord {
     aplicada: b.applied_at,
     dosis: Number(b.dose ?? 0),
     unidad: b.unit || 'ml',
-    veterinario: b.responsible,
+    veterinario: b.responsible ?? '',
     proxima: b.expires_at ?? '',
     sede: b.facility ?? null,
     ubicacion: b.location ?? '',
@@ -257,6 +258,8 @@ export type VacunaImportRow = {
   result?: string
   treatment_cost?: string
   notes?: string
+  /** User id of the veterinarian, resolved from the name in the file. */
+  responsible?: string
 }
 
 export type ImportRowError = { row: number; fields: Record<string, string[]> }
@@ -366,10 +369,10 @@ async function importVacunasOnline(records: VacunaImportRow[]): Promise<ImportRe
 
 /**
  * Columns of the exported CSV: the import template (`VAC_COLUMNS`) in its order, so an
- * exported file imports back as it is, then two columns only for reading (the animal's
- * name and the veterinarian), which the import ignores.
+ * exported file imports back as it is, then the animal's name, only for reading, which
+ * the import ignores.
  */
-export const VAC_EXPORT_HEADERS = [...VAC_COLUMNS, 'Nombre animal', 'Veterinario']
+export const VAC_EXPORT_HEADERS = [...VAC_COLUMNS, 'Nombre animal']
 
 function csvEscape(v: unknown): string {
   const s = v == null ? '' : String(v)
@@ -414,17 +417,18 @@ export function vacunasToCSV(
         r.sede ? (facilities.get(r.sede) ?? '') : '',
         r.ubicacion ?? '',
         dateOnly(r.proxima),
-        withProduct ? r.dosis : '',
+        withProduct ? commaDecimal(r.dosis) : '',
         withProduct ? r.unidad : '',
-        r.lote ?? '',
-        withProduct ? r.resultado : '',
-        r.treatment_cost ?? 0,
+        // A legacy "pendiente" is not a value the import takes: left empty to fill in.
+        withProduct && r.resultado !== 'pendiente' ? r.resultado : '',
         r.proximaAplicada ? 'Sí' : 'No',
+        r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
+        commaDecimal(r.treatment_cost ?? 0),
+        r.notas ?? '',
+        r.lote ?? '',
         r.hallazgos ?? '',
         tipo === 'cambio_estado' ? (STATUS_LABEL[r.estadoNuevo ?? ''] ?? r.estadoNuevo ?? '') : '',
-        r.notas ?? '',
         a?.nombre ?? '',
-        r.veterinario ? (vetMap.get(r.veterinario) ?? r.veterinario) : '',
       ]
         .map(csvEscape)
         .join(',')

@@ -4,7 +4,6 @@ import { describe, it, expect } from 'vitest'
 // drawer pinned to the right and no bottom sheet. The detail views of Animales,
 // Cultivos, Insumos, Producción and Notificaciones used to be one or the other.
 const DETAIL_MODALS = [
-  'src/components/animals/AnimalDetailModal.tsx',
   'src/components/crops/CropDetailModal.tsx',
   // The shared shell: SupplyDetailModal (and the others as they move to it) render through it.
   'src/components/molecules/detail-modal.tsx',
@@ -21,12 +20,21 @@ describe('modals are centered', () => {
   it.each(DETAIL_MODALS)('%s opens as a centered card', (file) => {
     const src = SOURCES[`/${file}`]
     expect(src).toBeDefined()
-    expect(src).toMatch(/fixed inset-0[^"]*items-center justify-center/)
+    // The centered layer is `ModalLayer`; a modal has no backdrop of its own.
+    expect(src).toMatch(/<ModalLayer\b/)
+    expect(src).not.toMatch(/fixed inset-0/)
     expect(src).not.toMatch(/md:right-3/)
     expect(src).not.toMatch(/rounded-t-3xl/)
   })
 
+  it('ModalLayer centers its card', () => {
+    expect(SOURCES['/src/components/molecules/modal-layer.tsx']).toMatch(
+      /fixed inset-0 flex items-center justify-center/,
+    )
+  })
+
   it.each([
+    'src/components/animals/AnimalDetailModal.tsx',
     'src/components/supplies/SupplyDetailModal.tsx',
     'src/features/produccion/BatchDetailModal.tsx',
   ])('%s uses the shared DetailModal', (file) => {

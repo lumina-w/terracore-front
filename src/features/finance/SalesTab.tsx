@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -8,15 +8,23 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { SectionCard } from '@/components/molecules/section-card'
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
@@ -32,7 +40,10 @@ import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
 import { availableToSell, outstandingFor, paidFor, saleTotal } from './moneyService'
 import type { Sale, SaleDraft } from './moneyTypes'
 import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 interface BatchOption {
   id: string
@@ -193,7 +204,7 @@ export function SaleForm({
           />
         </Field>
         <Field id="sale-batch" label="Lote de producción" optional>
-          <SelectNative
+          <CustomSelect
             id="sale-batch"
             value={draft.batch ?? ''}
             onChange={pickBatch}
@@ -275,26 +286,40 @@ export function SaleForm({
 export function SalesTab({
   focusId,
   onFocused,
+  onFocusClosed,
   newSaleBatch,
   onNewSaleOpened,
-}: {
+  creating,
+  onCreatingChange,
+}: TabCreateProps & {
   focusId?: string | null
   onFocused?: () => void
+  /** The record opened by `focusId` was closed: back to where it was opened from. */
+  onFocusClosed?: () => void
   /** A batch whose "Registrar salida > Venta" led here: open a new sale of it. */
   newSaleBatch?: string | null
   onNewSaleOpened?: () => void
-} = {}) {
+}) {
   const { sales, allSales, loading, create, update, remove } = useSales()
+  const showToast = useToast()
   const { payments } = usePayments()
   const batches = useBatchOptions()
   const { canWrite, canDelete } = useRole()
   const { facilityId } = useActiveFacility()
   const lockOf = useFacilityLock()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [presetBatch, setPresetBatch] = useState<string | null>(null)
   const [editing, setEditing] = useState<Sale | null>(null)
   const [deleting, setDeleting] = useState<Sale | null>(null)
   const [paying, setPaying] = useState<Sale | null>(null)
+  const openedByFocus = useRef(false)
+  const closePaying = () => {
+    setPaying(null)
+    if (openedByFocus.current) {
+      openedByFocus.current = false
+      onFocusClosed?.()
+    }
+  }
 
   // Opened from a figure of the summary: show that record's balance and payments.
   useEffect(() => {
@@ -302,6 +327,7 @@ export function SalesTab({
     const row = sales.find((r) => r.id === focusId)
     if (row) {
       setPaying(row)
+      openedByFocus.current = true
       onFocused?.()
     }
   }, [focusId, sales, onFocused])
@@ -310,7 +336,7 @@ export function SalesTab({
     setPresetBatch(newSaleBatch)
     setCreating(true)
     onNewSaleOpened?.()
-  }, [newSaleBatch, batches, onNewSaleOpened])
+  }, [newSaleBatch, batches, onNewSaleOpened, setCreating])
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
@@ -320,47 +346,47 @@ export function SalesTab({
 
   const columns = useMemo(
     () => [
-      col<Sale>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (s) => s.date }),
+      col<Sale>({ key: 'date', label: 'Fecha', filter: 'date', value: (s) => s.date }),
       col<Sale>({ key: 'product', label: 'Producto', filter: 'text', value: (s) => s.product }),
       col<Sale>({ key: 'customer', label: 'Cliente', filter: 'text', value: (s) => s.customer }),
       col<Sale>({
         key: 'batch',
         label: 'Lote',
-        filter: 'multi',
+        filter: 'list',
         value: (s) => (s.batch ? (batchCode.get(s.batch) ?? '') : ''),
       }),
       col<Sale>({
         key: 'quantity',
         label: 'Cantidad',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (s) => s.quantity,
       }),
       col<Sale>({
         key: 'price',
         label: 'Precio unit.',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (s) => s.unitPrice,
       }),
       col<Sale>({
         key: 'total',
         label: 'Total',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (s) => s.total,
       }),
       col<Sale>({
         key: 'owed',
         label: 'Por cobrar',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (s) => outstandingFor(s.total, payments, s.id),
       }),
       col<Sale>({
         key: 'status',
         label: 'Estado',
-        filter: 'multi',
+        filter: 'list',
         options: Object.keys(SALE_STATUS_LABEL),
         optionLabels: SALE_STATUS_LABEL,
         value: (s) => saleStatus(outstandingFor(s.total, payments, s.id), paidFor(payments, s.id)),
@@ -370,7 +396,13 @@ export function SalesTab({
     ],
     [batchCode, payments],
   )
-  const table = useTableControls(sales, columns, {}, { key: 'date', dir: 'desc' })
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(sales, query, columnSearchText(columns)),
+    [sales, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters])
 
   const total = sales.reduce((sum, s) => sum + s.total, 0)
   const owed = sales.reduce((sum, s) => sum + owedOf(s), 0)
@@ -382,6 +414,7 @@ export function SalesTab({
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Venta de ${deleting.product} eliminada`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -393,25 +426,39 @@ export function SalesTab({
 
   return (
     <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Ventas"
-        subtitle={
-          sales.length
-            ? `${sales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
-            : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Ventas"
+              subtitle={
+                sales.length
+                  ? `${sales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
+                  : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
+              }
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {sales.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar ventas…"
+                  aria-label="Buscar ventas"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {(query || table.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQuery('')
+                    table.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="hand-coins" size={14} />}
-              onClick={() => setCreating(true)}
-            >
-              Nueva venta
-            </Button>
-          )
-        }
+        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
       >
         {sales.length === 0 ? (
           <EmptyState
@@ -421,20 +468,13 @@ export function SalesTab({
           />
         ) : (
           <>
-            <FilterBackdrop controls={table} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={columns} controls={table} />
               </DataHead>
               <tbody>
-                {table.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={columns.length}>
-                      <EmptyState icon="search-x" title="Sin resultados" filtered />
-                    </td>
-                  </tr>
-                )}
-                {table.rows.map((s) => (
+                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+                {pager.rows.map((s) => (
                   <DataRow key={s.id} lock={lockOf(s.facility)}>
                     <td className={tdCls}>{fmtDate(s.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
@@ -481,7 +521,7 @@ export function SalesTab({
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
       {creating && (
         <SaleForm
@@ -498,7 +538,10 @@ export function SalesTab({
             setCreating(false)
             setPresetBatch(null)
           }}
-          onSave={create}
+          onSave={async (d) => {
+            await create(d)
+            showToast(`Venta de ${d.product} registrada`)
+          }}
         />
       )}
       {editing && (
@@ -509,7 +552,10 @@ export function SalesTab({
           allSales={allSales}
           batches={batches}
           onClose={() => setEditing(null)}
-          onSave={(d) => update(editing.id, d)}
+          onSave={async (d) => {
+            await update(editing.id, d)
+            showToast(`Venta de ${d.product} actualizada`)
+          }}
         />
       )}
       {paying && (
@@ -519,7 +565,7 @@ export function SalesTab({
           label={`Venta: ${paying.product}`}
           amount={paying.total}
           facility={paying.facility}
-          onClose={() => setPaying(null)}
+          onClose={closePaying}
         />
       )}
       {deleting && (

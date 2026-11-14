@@ -110,7 +110,6 @@ const num = (v: unknown): number => {
 
 const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
 
-/** An animal that is still in the herd: not given de baja and not fallecido. */
 /** The herd: animals still in the farm (not given de baja) and alive. */
 export const isHerdAnimal = (a: { exit_reason?: unknown; health_status?: unknown }): boolean =>
   a.exit_reason == null && String(a.health_status ?? '') !== 'fallecido'
@@ -186,7 +185,8 @@ function productionByType(
   const out: Record<string, number> = {}
   for (const b of batches) {
     const day = dayOf(b.date)
-    if (!inFacility(b, facilityId) || day < from || day > to) continue
+    // A voided batch produced nothing.
+    if (b.voided_at || !inFacility(b, facilityId) || day < from || day > to) continue
     const type = String(b.product_type ?? '')
     out[type] = roundQty((out[type] ?? 0) + num(b.quantity))
   }
@@ -203,9 +203,14 @@ export function dashboardMetrics(
   const firstLastMonth = `${lastMonthEnd.slice(0, 7)}-01`
   const animals = snap.animals.filter((a) => inFacility(a, facilityId))
 
-  // `get_filtered_vaccine_records`: `exitoso` never counts as expired or due.
+  // `get_filtered_vaccine_records`: only animals still in the herd. A next dose of
+  // an animal given de baja, dead or deleted (absent from the live snapshot) will
+  // never be applied, so it is neither expired nor due.
+  const herdIds = new Set(snap.animals.filter(isHerdAnimal).map((a) => a.id))
   const vaccines = snap.vaccines.filter(
-    (v) => vaccineFacility(v, snap.animals) === facilityId || facilityId === null,
+    (v) =>
+      herdIds.has(v.animal) &&
+      (vaccineFacility(v, snap.animals) === facilityId || facilityId === null),
   )
   // Next-dose rules, same as the backend: only the next-dose date and whether it
   // was applied count, never the result of the first dose.

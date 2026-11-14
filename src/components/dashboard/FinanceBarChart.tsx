@@ -1,0 +1,227 @@
+import { useMemo, useState } from 'react'
+import {
+  Bar,
+  BarChart,
+  Cell,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { ChartChipGroup, ChartFilterBar } from '@/components/molecules/chart-filter-bar'
+import { ChartLegend } from '@/components/molecules/chart-legend'
+import { BarChartPlaceholder } from '@/components/molecules/chart-placeholders'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
+import { EmptyState } from '@/components/molecules/empty-state'
+import { Chip } from '@/components/ui/chip'
+import { fmtMoney, fmtMoneyShort } from '@/features/finance/format'
+import type { ExpenseBreakdown, FinancePlanLevel } from '@/features/finance/types'
+import { chartColor } from '@/lib/chartColors'
+import { financeSummary, type LocalSnapshot } from '@/lib/localMetrics'
+import { PRODUCTION_PERIODS, lastMonths, type ProductionPeriod } from './productionSeries'
+import { MONTHS_ES_FULL } from './productionUnits'
+import { EXPENSE_CATEGORIES } from './financeCategories'
+
+const SERIES = [
+  { key: 'ingresos', label: 'Ingresos' },
+  { key: 'gastos', label: 'Gastos' },
+  { key: 'resultado', label: 'Resultado' },
+] as const
+type SeriesKey = (typeof SERIES)[number]['key']
+
+// The axis drops the "$ " of the short amount: the tooltip carries the full one.
+const shortMoney = (v: number) => fmtMoneyShort(v).replace('$ ', '')
+// A month that lost money draws its result in red, whatever the series colour.
+const LOSS = 'var(--color-destructive)'
+
+/**
+ * "Finanzas": income, expenses and result of each month, the same figures the
+ * Resumen of Finanzas gives for that month, from the local data. The period can
+ * be controlled from outside so the card title follows it.
+ */
+export function FinanceBarChart({
+  snapshot,
+  level,
+  facilityId,
+  today,
+  period: periodProp,
+  onPeriodChange,
+}: {
+  snapshot: LocalSnapshot
+  level: FinancePlanLevel
+  facilityId: string | null
+  today: string
+  period?: ProductionPeriod
+  onPeriodChange?: (p: ProductionPeriod) => void
+}) {
+  const [ownPeriod, setOwnPeriod] = useState<ProductionPeriod>('6')
+  const period = periodProp ?? ownPeriod
+  const setPeriod = (p: ProductionPeriod) => {
+    setOwnPeriod(p)
+    onPeriodChange?.(p)
+  }
+  const [hidden, setHidden] = useState<SeriesKey[]>([])
+  const [category, setCategory] = useState<keyof ExpenseBreakdown>('total')
+  const [active, setActive] = useState<string | null>(null)
+  const months = PRODUCTION_PERIODS.find((p) => p.value === period)?.months ?? 6
+
+  const data = useMemo(
+    () =>
+      lastMonths(today, months).map(({ key, label }) => {
+        const [y, m] = key.split('-').map(Number)
+        const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+        const s = financeSummary(snapshot, level, facilityId, today, {
+          start: `${key}-01`,
+          end: end > today ? today : end,
+        })
+        return {
+          key,
+          mes: label,
+          ingresos: s.ingresos_mes,
+          gastos: s.gastos?.[category] ?? 0,
+          resultado: s.utilidad_estimada,
+        }
+      }),
+    [snapshot, level, facilityId, today, months, category],
+  )
+  // A category the plan does not have (Herramientas on Semilla) is left out.
+  const sample = useMemo(
+    () => financeSummary(snapshot, level, facilityId, today).gastos,
+    [snapshot, level, facilityId, today],
+  )
+  const categories = EXPENSE_CATEGORIES.filter((c) => sample?.[c.key] !== undefined)
+  const shown = SERIES.filter((s) => !hidden.includes(s.key))
+  const empty = data.every((d) => d.ingresos === 0 && d.gastos === 0 && d.resultado === 0)
+  const toggle = (k: SeriesKey) =>
+    setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]))
+  const categoryLabel = EXPENSE_CATEGORIES.find((c) => c.key === category)?.label ?? ''
+  const seriesLabel = (k: SeriesKey) =>
+    k === 'gastos' && category !== 'total'
+      ? `Gastos: ${categoryLabel}`
+      : SERIES.find((s) => s.key === k)!.label
+
+  const filters = (
+    <ChartFilterBar
+      select={{
+        ariaLabel: 'Categoría de gasto',
+        value: categoryLabel,
+        options: categories.map((c) => c.label),
+        onChange: (label) => setCategory(categories.find((c) => c.label === label)?.key ?? 'total'),
+        searchPlaceholder: 'Buscar categoría…',
+      }}
+    >
+      <ChartChipGroup label="Periodo">
+        {PRODUCTION_PERIODS.map((p) => (
+          <Chip key={p.value} active={period === p.value} onClick={() => setPeriod(p.value)}>
+            {p.label}
+          </Chip>
+        ))}
+      </ChartChipGroup>
+      <ChartChipGroup label="Serie">
+        {SERIES.map((s) => (
+          <Chip key={s.key} active={!hidden.includes(s.key)} onClick={() => toggle(s.key)}>
+            {s.label}
+          </Chip>
+        ))}
+      </ChartChipGroup>
+    </ChartFilterBar>
+  )
+
+  if (empty || shown.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col">
+        {filters}
+        <EmptyState
+          icon="wallet"
+          title={empty ? 'Sin movimientos registrados' : 'Sin series elegidas'}
+          description={
+            empty
+              ? `Aquí verás los ingresos, gastos y el resultado de cada mes de los últimos ${months} meses.`
+              : 'Aquí verás las series que elijas arriba.'
+          }
+          illustration={<BarChartPlaceholder />}
+          className="flex-1 justify-center"
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col">
+      {filters}
+      <div className="h-60 px-4 pt-2 md:px-6">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke="var(--color-muted)" vertical={false} />
+            <XAxis
+              dataKey="mes"
+              tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fontSize: 11, fill: 'var(--color-muted-foreground)' }}
+              axisLine={false}
+              tickLine={false}
+              width={64}
+              tickFormatter={shortMoney}
+            />
+            <ReferenceLine y={0} stroke="var(--color-border)" />
+            <Tooltip
+              cursor={{ fill: 'var(--color-muted)', opacity: 0.6 }}
+              content={({ active: on, payload }) =>
+                on && payload?.length ? (
+                  <ChartTooltip
+                    title={MONTHS_ES_FULL[String(payload[0].payload.mes)] ?? payload[0].payload.mes}
+                    rows={payload.map((p) => ({
+                      label: seriesLabel(p.dataKey as SeriesKey),
+                      value: fmtMoney(Number(p.value) || 0),
+                      color:
+                        p.dataKey === 'resultado' && Number(p.value) < 0
+                          ? LOSS
+                          : String(p.color ?? ''),
+                    }))}
+                  />
+                ) : null
+              }
+            />
+            {shown.map((s) => (
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                fill={chartColor(SERIES.indexOf(s))}
+                radius={[6, 6, 2, 2]}
+                opacity={active && active !== s.key ? 0.25 : 1}
+                isAnimationActive={false}
+              >
+                {s.key === 'resultado' &&
+                  data.map((d) => (
+                    <Cell
+                      key={d.key}
+                      fill={d.resultado < 0 ? LOSS : chartColor(SERIES.indexOf(s))}
+                    />
+                  ))}
+              </Bar>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ChartLegend
+        className="px-5 pt-2 pb-4"
+        activeKey={active}
+        onActiveChange={setActive}
+        items={shown.map((s) => ({
+          key: s.key,
+          label: seriesLabel(s.key),
+          // The result's swatch is half gain, half loss: its bars take either colour.
+          color:
+            s.key === 'resultado'
+              ? `linear-gradient(90deg, ${chartColor(SERIES.indexOf(s))} 50%, ${LOSS} 50%)`
+              : chartColor(SERIES.indexOf(s)),
+        }))}
+      />
+    </div>
+  )
+}

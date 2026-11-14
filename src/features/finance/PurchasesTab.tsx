@@ -1,3 +1,8 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
 import {
@@ -5,9 +10,15 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
@@ -15,9 +26,8 @@ import { blocks } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
@@ -35,8 +45,11 @@ import { purchaseItemsTotal } from './financeService'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import { Field, ModalShell, RowActions, SelectNative, StateMessage, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
 import type { Purchase, PurchaseDraft, PurchaseItem, PurchaseStatus, Supplier } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 const STATUS_LABELS: Record<PurchaseStatus, string> = {
   pendiente: 'Pendiente',
@@ -195,7 +208,7 @@ function PurchaseForm({
     >
       <FormGrid>
         <Field id="purchase-supplier" label="Proveedor" required>
-          <SelectNative
+          <CustomSelect
             id="purchase-supplier"
             value={draft.supplier}
             onChange={(v) => set('supplier', v)}
@@ -220,7 +233,7 @@ function PurchaseForm({
           />
         </Field>
         <Field id="purchase-status" label="Estado">
-          <SelectNative
+          <CustomSelect
             id="purchase-status"
             value={draft.status}
             onChange={(v) => set('status', v as PurchaseStatus)}
@@ -266,7 +279,7 @@ function PurchaseForm({
                   />
                 </Field>
                 <Field id={`item-supply-${index}`} label="Insumo vinculado" optional>
-                  <SelectNative
+                  <CustomSelect
                     id={`item-supply-${index}`}
                     value={item.supply ?? ''}
                     onChange={(v) => setItem(index, { supply: v || null })}
@@ -340,15 +353,32 @@ function PurchaseForm({
 export function PurchasesTab({
   focusId,
   onFocused,
-}: { focusId?: string | null; onFocused?: () => void } = {}) {
+  onFocusClosed,
+  creating,
+  onCreatingChange,
+}: TabCreateProps & {
+  focusId?: string | null
+  onFocused?: () => void
+  /** The record opened by `focusId` was closed: back to where it was opened from. */
+  onFocusClosed?: () => void
+}) {
   const { purchases, loading, error, create, update, remove } = usePurchases()
+  const showToast = useToast()
   const { suppliers, loading: suppliersLoading } = useSuppliers()
   const { canWrite, canDelete } = useRole()
   const { facilityId } = useActiveFacility()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
   const [paying, setPaying] = useState<Purchase | null>(null)
+  const openedByFocus = useRef(false)
+  const closePaying = () => {
+    setPaying(null)
+    if (openedByFocus.current) {
+      openedByFocus.current = false
+      onFocusClosed?.()
+    }
+  }
 
   // Opened from a figure of the summary: show that record's balance and payments.
   useEffect(() => {
@@ -356,6 +386,7 @@ export function PurchasesTab({
     const row = purchases.find((r) => r.id === focusId)
     if (row) {
       setPaying(row)
+      openedByFocus.current = true
       onFocused?.()
     }
   }, [focusId, purchases, onFocused])
@@ -368,11 +399,11 @@ export function PurchasesTab({
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const columns = useMemo(
     () => [
-      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (p) => p.date }),
+      col<Purchase>({ key: 'date', label: 'Fecha', filter: 'date', value: (p) => p.date }),
       col<Purchase>({
         key: 'supplier',
         label: 'Proveedor',
-        filter: 'multi',
+        filter: 'list',
         value: (p) => p.supplierName,
       }),
       col<Purchase>({
@@ -384,20 +415,20 @@ export function PurchasesTab({
       col<Purchase>({
         key: 'items',
         label: 'Ítems',
-        filter: 'range',
+        filter: 'number',
         value: (p) => p.items.length,
       }),
       col<Purchase>({
         key: 'total',
         label: 'Total',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (p) => p.totalAmount,
       }),
       col<Purchase>({
         key: 'status',
         label: 'Estado',
-        filter: 'multi',
+        filter: 'list',
         options: Object.keys(STATUS_LABELS),
         optionLabels: STATUS_LABELS,
         value: (p) => p.status,
@@ -405,7 +436,7 @@ export function PurchasesTab({
       col<Purchase>({
         key: 'owed',
         label: 'Por pagar',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (p) =>
           p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id),
@@ -414,7 +445,13 @@ export function PurchasesTab({
     ],
     [payments],
   )
-  const table = useTableControls(purchases, columns, {}, { key: 'date', dir: 'desc' })
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(purchases, query, columnSearchText(columns)),
+    [purchases, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -423,6 +460,7 @@ export function PurchasesTab({
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast('Compra eliminada')
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -438,22 +476,35 @@ export function PurchasesTab({
 
   return (
     <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Compras"
-        subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="shopping-cart" size={14} />}
-              disabled={!canCreate}
-              onClick={() => setCreating(true)}
-            >
-              Nueva compra
-            </Button>
-          )
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Compras"
+              subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {purchases.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar compras…"
+                  aria-label="Buscar compras"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {(query || table.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQuery('')
+                    table.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
+        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
       >
         <CalcExplainer
           items={explainAll(['compra-total', 'compra-estado'], 'profesional')}
@@ -471,20 +522,13 @@ export function PurchasesTab({
           />
         ) : (
           <>
-            <FilterBackdrop controls={table} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={columns} controls={table} />
               </DataHead>
               <tbody>
-                {table.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={8}>
-                      <EmptyState icon="search-x" title="Sin resultados" filtered />
-                    </td>
-                  </tr>
-                )}
-                {table.rows.map((p) => (
+                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+                {pager.rows.map((p) => (
                   <DataRow key={p.id} lock={lockOf(p.facility)}>
                     <td className={tdCls}>{fmtDate(p.date)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
@@ -532,7 +576,7 @@ export function PurchasesTab({
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
       {creating && (
         <PurchaseForm
@@ -541,7 +585,10 @@ export function PurchasesTab({
           isNew
           suppliers={suppliers}
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast('Compra registrada')
+          }}
         />
       )}
 
@@ -552,7 +599,7 @@ export function PurchasesTab({
           label={`Compra ${paying.invoiceNumber || paying.supplierName}`}
           amount={paying.totalAmount}
           facility={paying.facility}
-          onClose={() => setPaying(null)}
+          onClose={closePaying}
         />
       )}
 
@@ -562,7 +609,10 @@ export function PurchasesTab({
           title="Editar compra"
           suppliers={suppliers}
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast('Compra actualizada')
+          }}
         />
       )}
 

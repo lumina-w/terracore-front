@@ -138,7 +138,7 @@ describe('Rentabilidad por animal', () => {
         margen_pct: 37.14,
       },
     ])
-    render(<ProfitabilityTab />)
+    render(<ProfitabilityTab planLevel="semilla" />)
 
     const row = (await screen.findByText('BOV-001')).closest('tr') as HTMLElement
     expect(screen.getByText('Rentabilidad por animal')).toBeInTheDocument()
@@ -153,7 +153,7 @@ describe('Rentabilidad por animal', () => {
 
   it('explains the empty state when nothing was sold', async () => {
     serve([])
-    render(<ProfitabilityTab />)
+    render(<ProfitabilityTab planLevel="semilla" />)
     expect(await screen.findByText(/Sin animales vendidos/)).toBeInTheDocument()
   })
 
@@ -161,7 +161,7 @@ describe('Rentabilidad por animal', () => {
     access.animals = false
     access.crops = true
     serve([])
-    render(<ProfitabilityTab />)
+    render(<ProfitabilityTab planLevel="semilla" />)
     expect(await screen.findByText('Rentabilidad por cultivo')).toBeInTheDocument()
     expect(screen.queryByText('Rentabilidad por animal')).toBeNull()
   })

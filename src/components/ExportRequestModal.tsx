@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { Check, FileDown, CheckCircle2, Send } from 'lucide-react'
 import { requestExport } from '@/services/exportRequest'
 import { Button } from '@/components/ui/button'
 import { CancelButton } from '@/components/ui/action-buttons'
+import { useToast } from '@/hooks/useToast'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
 
 // One entry per module `backend/exports/views.py` accepts in `_VALID_MODULES`.
 const MODULE_LABEL: Record<string, string> = {
@@ -22,8 +25,10 @@ interface Props {
 
 export function ExportRequestModal({ module, rowCount, onClose }: Props) {
   const [busy, setBusy] = useState(false)
+  useEscapeToClose(busy ? undefined : onClose)
   const [done, setDone] = useState(false)
   const [queued, setQueued] = useState(false)
+  const showToast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   async function handleRequest() {
@@ -33,22 +38,23 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
       const result = await requestExport(module, rowCount)
       setQueued(result.queued)
       setDone(true)
+      showToast(
+        result.queued
+          ? `Solicitud de exportación (${rowCount} registros) guardada sin conexión`
+          : `Solicitud de exportación de ${rowCount} registros enviada al administrador`,
+      )
       setTimeout(onClose, 2200)
     } catch {
       setError('No se pudo enviar la solicitud. Intenta de nuevo.')
+      showToast('No se pudo enviar la solicitud de exportación', 'error')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[500] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (!busy && e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="flex w-full max-w-[400px] flex-col gap-3.5 rounded-2xl border border-border bg-card p-6 shadow-xl animate-tc-fade-up">
+    <ModalLayer className="z-[500] bg-black/50 backdrop-blur-sm p-4" onBackdropClick={() => { if (!busy) onClose() }}>
+      <div className="flex w-full max-w-[400px] flex-col gap-3.5 rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-600">
             <FileDown size={18} />
@@ -106,6 +112,6 @@ export function ExportRequestModal({ module, rowCount, onClose }: Props) {
           </>
         )}
       </div>
-    </div>
+    </ModalLayer>
   )
 }

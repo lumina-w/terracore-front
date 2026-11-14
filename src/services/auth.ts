@@ -13,6 +13,7 @@ import {
   storeResponse,
 } from '@/lib/apiCache'
 import { clearStatusCache } from '@/lib/statusCache'
+import { dropVault, rewrapVault, sealSession } from '@/lib/offlineVault'
 import { announceActivity, mayChangeActivity } from '@/lib/activity'
 
 const BASE_URL = import.meta.env.VITE_API_URL as string
@@ -210,14 +211,18 @@ export const SESSION_ENDED_KEY = 'tc_session_ended'
  */
 function endRejectedSession(): void {
   clearTokens()
+  // The sealed tokens are the ones the server just refused: nothing to come back to.
+  dropVault()
   sessionStorage.setItem(SESSION_ENDED_KEY, '1')
   window.location.href = '/ingresar'
 }
 
-export function clearTokens(): void {
+export function clearTokens({ keepAccountCache = false } = {}): void {
   clearTenantInactive()
-  clearStatusCache()
-  clearWeatherCache()
+  if (!keepAccountCache) {
+    clearStatusCache()
+    clearWeatherCache()
+  }
   localStorage.removeItem('tc_access')
   localStorage.removeItem('tc_refresh')
   localStorage.removeItem(REFRESHED_AT_KEY)
@@ -641,11 +646,25 @@ export async function changePassword(
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new AuthError(res.status, parseErrorMessage(res.status, body))
+  // The offline sign-in opens with the password the user will type from now on.
+  await rewrapVault(newPassword).catch(() => {})
   return body
 }
 
-export async function logoutUser(): Promise<void> {
+/**
+ * `wipe`: "Cerrar y borrar este dispositivo", for a shared device. Without it a password
+ * session is sealed on the device instead of ended, so the same account can sign back in
+ * without a connection (`lib/offlineVault.ts`): the refresh token stays valid and the
+ * offline data, the saved plan and the weather stay for that account.
+ */
+export async function logoutUser({ wipe = false } = {}): Promise<void> {
   const refresh = getToken('tc_refresh')
+  const access = getToken('tc_access')
+  if (!wipe && refresh && access && (await sealSession({ access, refresh }))) {
+    clearTokens({ keepAccountCache: true })
+    return
+  }
+  dropVault()
   const headers = { 'Content-Type': 'application/json', ...getAuthHeader() }
   if (refresh) {
     await fetch(`${BASE_URL}/auth/logout/`, {

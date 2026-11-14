@@ -24,7 +24,7 @@ export type BackendVaccineRecord = {
   findings?: string
   health_status_before?: string
   health_status_after?: string
-  responsible: string
+  responsible: string | null
   result: 'exitoso' | 'reaccion' | 'pendiente'
   dose: string | null
   unit: string
@@ -60,6 +60,8 @@ export type AnimalSimple = {
   /** Current facility (UUID) and location: the form's fallback for an event's place offline. */
   sede?: string | null
   ubicacion?: string
+  /** Day it left the herd (`exited_at`): no event can be dated after it. */
+  salida?: string | null
 }
 
 /** Kinds of health event; the history mixes them all. */
@@ -112,6 +114,8 @@ export type VacunaRecord = {
   /** `HH:MM` of the next dose, empty when not given. */
   proximaHora?: string
   notas?: string
+  /** False once the animal left the herd: its next dose no longer alerts (see doseStatus.ts). */
+  enHato?: boolean
   /** Derived from `proxima` + `proximaAplicada` with the local date (see doseStatus.ts). */
   is_expired: boolean
   is_due_soon: boolean

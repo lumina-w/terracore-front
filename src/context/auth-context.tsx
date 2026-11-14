@@ -12,7 +12,7 @@ interface AuthContextValue {
   authReady: boolean
   mustChangePassword: boolean
   login: (access: string, refresh: string, mustChangePw?: boolean) => void
-  logout: () => Promise<void>
+  logout: (options?: { wipe?: boolean }) => Promise<void>
   clearMustChangePassword: () => void
 }
 
@@ -64,8 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(access)
   }
 
-  async function logout() {
-    await logoutUser()
+  async function logout(options?: { wipe?: boolean }) {
+    await logoutUser(options)
     setToken(null)
     setMustChangePassword(false)
   }

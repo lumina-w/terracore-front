@@ -1,13 +1,15 @@
 import type { ImportColumnSpec } from '@/components/shared/importSpec'
-import { RuleList } from '@/components/shared/RuleList'
 import {
-  facilitySpec,
-  idSpec,
+  buildImportSpecs,
+  dateRule,
+  decimalRule,
   moneySpec,
-  notesSpec,
-  optionsNote,
+  optionsRule,
+  textRule,
+  type SharedImportColumns,
 } from '@/components/shared/importCommon'
-import { ANIMAL_NOTES_MAX } from './animalesCsv'
+import { AVIAN_SPECIES, PURPOSES_BY_TYPE, PURPOSE_LABEL } from '@/features/produccion/catalog'
+import { ANIMAL_NOTES_MAX, ANIMAL_PRICE_ZERO_HINT } from './animalesCsv'
 import { ANIMAL_SEXOS } from './types'
 
 const ID_PREFIXES: [string, string][] = [
@@ -21,11 +23,10 @@ const ID_PREFIXES: [string, string][] = [
 ]
 
 /**
- * Animales import columns that may be left empty: Notas, and Sede (empty uses
- * the facility on screen). Every other column is required, and the spec table
- * is built from this list.
+ * Animales import columns that may be left empty: the shared Sede and Notas, plus
+ * Especie (only birds take one), Finalidad and Madre. Every other column is required.
  */
-export const ANIMAL_OPTIONAL_COLS = ['Sede', 'Notas']
+export const ANIMAL_OPTIONAL_COLS = ['Sede', 'Notas', 'Especie', 'Finalidad', 'Madre']
 
 /**
  * The template, spec and preview columns, in the order of the Animales table (Fecha adq.
@@ -51,53 +52,95 @@ export const ANIMAL_CSV_COLS = [
   'Notas',
 ] as const
 
-export function animalImportSpecs(
-  TIPOS: string[],
-  SALUDES: string[],
-  RAZAS_BY_TIPO: Record<string, string[]>,
-  facilityNames: string[] = [],
-): ImportColumnSpec[] {
-  const specs: Omit<ImportColumnSpec, 'required'>[] = [
-    idSpec({
+/** The ID, Ubicación, Sede and Notas columns of Animales, described by the shared base. */
+export function animalSharedColumns(facilityNames: readonly string[] = []): SharedImportColumns {
+  return {
+    id: {
       desc: 'Identificador único del animal. Su prefijo equivale al tipo de animal',
       ex: 'BOV-001',
       prefixes: ID_PREFIXES,
       matchCol: 'Tipo',
-    }),
-    { col: 'Nombre', type: 'text', desc: 'Nombre del animal', ex: 'Lola', note: null },
+    },
+    location: {
+      desc: 'Lugar dentro de la sede donde está el animal hoy',
+      ex: 'Potrero 1',
+      examples: 'Potrero 1, Gallinero, Corral, etc.',
+      context: [
+        'Producción solo suma el animal a un lote de su misma sede y ubicación ese día',
+        'Salud animal toma de aquí dónde estaba el animal en cada evento',
+      ],
+    },
+    facility: { names: facilityNames, desc: 'Sede a la que pertenece el animal' },
+    notes: {
+      desc: 'Observaciones sobre el animal',
+      ex: 'Buena producción de leche',
+      max: ANIMAL_NOTES_MAX,
+    },
+  }
+}
+
+const label = (key: string) => PURPOSE_LABEL[key as keyof typeof PURPOSE_LABEL] ?? key
+
+/** The purposes the form offers for a type label ("Avícola" -> avicola). */
+export const purposesOf = (tipo: string): string[] =>
+  PURPOSES_BY_TYPE[tipo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()] ?? []
+
+/** The columns only Animales has; `animalSharedColumns` adds the shared ones. */
+export function animalOwnSpecs(
+  TIPOS: string[],
+  SALUDES: string[],
+  RAZAS_BY_TIPO: Record<string, string[]>,
+): ImportColumnSpec[] {
+  const specs: Omit<ImportColumnSpec, 'required'>[] = [
+    {
+      col: 'Nombre',
+      type: 'text',
+      desc: 'Nombre del animal',
+      ex: 'Lola',
+      rule: textRule(255),
+      context: [
+        'Es el nombre con el que se enlaza el animal: la Madre de otro animal, Salud animal y los lotes de Producción',
+        'Si dos animales se llaman igual, no se pueden enlazar por nombre',
+      ],
+    },
     {
       col: 'Tipo',
       type: 'option',
       desc: 'Categoría del animal',
       ex: TIPOS[0],
-      note: optionsNote(TIPOS),
+      rule: optionsRule(TIPOS),
+      context: [
+        'Decide el prefijo del ID, las razas, la especie y las finalidades que puede tener',
+      ],
     },
     {
       col: 'Raza',
       type: 'option',
       desc: 'Raza o cruce',
       ex: 'Holstein',
-      note: (
-        <RuleList
-          lead="Una de la lista de su tipo:"
-          items={[
-            ...Object.entries(RAZAS_BY_TIPO)
-              .filter(([, rs]) => rs.length > 0)
-              .map(([tipo, rs]) => (
+      rule: optionsRule(
+        [
+          ...Object.entries(RAZAS_BY_TIPO)
+            .filter(([, rs]) => rs.length > 0)
+            .map(([tipo, rs]) => (
+              <>
+                <strong>{tipo}:</strong>
+                <ul className="m-0 list-[circle] pl-4">
+                  {rs.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </>
+            )),
+          ...('Otro' in RAZAS_BY_TIPO
+            ? [
                 <>
-                  <strong>{tipo}:</strong> {rs.join(', ')}
-                </>
-              )),
-            ...('Otro' in RAZAS_BY_TIPO
-              ? [
-                  <>
-                    <strong>Otro:</strong> texto libre (escribe la raza o el cruce). Es la única
-                    opción de texto libre.
-                  </>,
-                ]
-              : []),
-          ]}
-        />
+                  <strong>Otro:</strong> texto libre, hasta 100 caracteres
+                </>,
+              ]
+            : []),
+        ],
+        ['Una de la lista de su tipo', 'Otro es el único tipo con raza en texto libre'],
       ),
     },
     {
@@ -105,70 +148,127 @@ export function animalImportSpecs(
       type: 'option',
       desc: 'Sexo del animal',
       ex: 'Hembra',
-      note: optionsNote([...ANIMAL_SEXOS]),
+      rule: optionsRule([...ANIMAL_SEXOS]),
+      context: ['Solo una hembra puede ser la Madre de otro animal'],
     },
     {
       col: 'Especie',
-      type: 'text',
+      type: 'option',
       desc: 'Especie dentro del tipo; obligatoria en aves',
       ex: 'Gallina',
-      note: 'En aves: Gallina, Codorniz, Pato, Pavo o Ganso. Vacía en los demás tipos',
+      rule: optionsRule(
+        [...AVIAN_SPECIES],
+        [
+          'Obligatoria en Avícola',
+          'Vacía en los demás tipos: el tipo ya es la especie',
+          'Si un tipo que no es Avícola trae especie, se ignora',
+        ],
+      ),
     },
     {
       col: 'Finalidad',
-      type: 'text',
-      desc: 'Finalidades productivas, separadas por coma',
+      type: 'option',
+      desc: 'Finalidades productivas del animal',
       ex: 'Leche, Reproducción',
-      note: 'Leche, Huevos para consumo, Huevos fértiles, Reproducción, Carne o Fibra. Decide en qué lotes de producción puede aparecer. Puede ir vacía',
+      rule: {
+        format: 'Opciones de la lista, separadas por coma',
+        values: TIPOS.filter((tipo) => purposesOf(tipo).length > 0).map((tipo) => (
+          <>
+            <strong>{tipo}:</strong>
+            <ul className="m-0 list-[circle] pl-4">
+              {purposesOf(tipo).map((k) => (
+                <li key={k}>{label(k)}</li>
+              ))}
+            </ul>
+          </>
+        )),
+        rules: ['Solo las de su tipo', 'Puede ir vacía'],
+      },
+      context: [
+        'Decide en qué lotes de Producción puede entrar el animal: leche, huevos, carne o fibra',
+      ],
     },
     {
       col: 'Madre',
-      type: 'text',
-      desc: 'ID de la madre, si nació en la finca',
-      ex: 'BOV-001',
-      note: 'Debe existir en Animales o en el mismo archivo antes de la fila. Puede ir vacía',
+      type: 'option',
+      desc: 'Nombre de la madre, si nació en la finca',
+      ex: 'Rosa',
+      rule: {
+        format: 'nombre_animal',
+        values: [
+          'El nombre de un animal registrado en Animales',
+          'O el nombre de un animal de una fila anterior del mismo archivo',
+        ],
+        rules: [
+          'Conexión interna: el sistema valida el nombre y lo enlaza con el animal registrado',
+          'El nombre debe ser único: si dos animales se llaman igual, cambia el nombre de uno',
+          'Debe ser hembra',
+          'Del mismo tipo que la cría',
+          'Debe haber nacido antes que la cría',
+          'En el formulario se elige de la lista',
+          'Puede ir vacía',
+        ],
+      },
     },
     {
       col: 'Nacimiento',
       type: 'date',
       desc: 'Fecha de nacimiento',
       ex: '2024-03-21',
-      note: 'Solo YYYY-MM-DD, no DD/MM/YYYY ni otro formato',
+      rule: dateRule(['No puede ser futura']),
     },
     {
       col: 'Peso',
       type: 'number',
       desc: 'Peso en kilogramos',
-      ex: '445.50',
-      note: 'Solo números: punto para decimales, sin unidades ni texto',
+      ex: '445,50',
+      rule: decimalRule(2, ['Rango: de 0 a 99999,99 kg']),
     },
-    moneySpec('Precio adq.', 'Precio de adquisición en pesos COP', '5000000'),
+    {
+      ...moneySpec(
+        'Precio adq.',
+        'Precio de adquisición en pesos COP',
+        '5000000',
+        ANIMAL_PRICE_ZERO_HINT,
+      ),
+      context: ['Finanzas lo cuenta como gasto "Compra de animales" en el mes de Fecha adq.'],
+    },
     {
       col: 'Fecha adq.',
       type: 'date',
       desc: 'Fecha en que el animal entró al hato',
       ex: '2024-04-01',
-      note: 'YYYY-MM-DD. No puede ser futura ni anterior al nacimiento',
+      rule: dateRule([
+        'No puede ser futura',
+        'No puede ser anterior al nacimiento',
+        'Si nació en la finca, usa su fecha de nacimiento',
+      ]),
+      context: ['Es el mes en que Finanzas cuenta el Precio adq. como gasto'],
     },
     {
       col: 'Salud',
       type: 'option',
       desc: 'Estado de salud actual',
       ex: 'Saludable',
-      note: optionsNote([...SALUDES, 'Guion bajo aceptado: En_tratamiento']),
+      rule: optionsRule(SALUDES, [
+        'Se acepta con guion bajo: En_tratamiento',
+        'Fallecido no se importa: la muerte se registra con Dar de baja → Muerte',
+      ]),
     },
-    {
-      col: 'Ubicación',
-      type: 'text',
-      desc: 'Lugar dentro de la sede donde está el animal',
-      ex: 'Potrero 1',
-      note: 'Texto libre: una misma sede puede tener Potrero 1, Gallinero, Corral, etc.',
-    },
-    facilitySpec(facilityNames, 'Sede a la que pertenece el animal'),
-    notesSpec('Observaciones sobre el animal', 'Buena producción de leche', ANIMAL_NOTES_MAX),
   ]
-  const order = (col: string) => (ANIMAL_CSV_COLS as readonly string[]).indexOf(col)
-  return specs
-    .sort((a, b) => order(a.col) - order(b.col))
-    .map((s) => ({ ...s, required: !ANIMAL_OPTIONAL_COLS.includes(s.col) }))
+  return specs.map((s) => ({ ...s, required: !ANIMAL_OPTIONAL_COLS.includes(s.col) }))
+}
+
+/** Every column of the Animales import, shared and own, in the order of `ANIMAL_CSV_COLS`. */
+export function animalImportSpecs(
+  TIPOS: string[],
+  SALUDES: string[],
+  RAZAS_BY_TIPO: Record<string, string[]>,
+  facilityNames: string[] = [],
+): ImportColumnSpec[] {
+  return buildImportSpecs(
+    ANIMAL_CSV_COLS,
+    animalOwnSpecs(TIPOS, SALUDES, RAZAS_BY_TIPO),
+    animalSharedColumns(facilityNames),
+  )
 }

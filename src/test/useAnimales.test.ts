@@ -206,6 +206,16 @@ describe('applyAnimalFilters', () => {
     // A text sort would put "10.00" before "9.00".
     expect(applyAnimalFilters([w10, w9], p('ordering=weight_kg'))).toEqual([w9, w10])
   })
+
+  it('orders by the mother name, the way the Madre column shows her', () => {
+    const zoe = animal({ id: 'm1', code: 'A-001', name: 'Zoe' })
+    const ana = animal({ id: 'm2', code: 'A-002', name: 'Ana' })
+    const calfOfZoe = animal({ id: 'c1', code: 'A-003', mother: 'm1' })
+    const calfOfAna = animal({ id: 'c2', code: 'A-004', mother: 'm2' })
+    const rows = [zoe, ana, calfOfZoe, calfOfAna]
+    const sorted = applyAnimalFilters(rows, p('ordering=mother__name')).filter((a) => a.mother)
+    expect(sorted).toEqual([calfOfAna, calfOfZoe])
+  })
 })
 
 // ── bulk-delete: the hook surfaces the server's deleted_count/message ─────

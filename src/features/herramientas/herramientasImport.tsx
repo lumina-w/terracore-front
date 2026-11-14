@@ -1,14 +1,25 @@
 // The parser lives next to the modal that uses it, like the other modules' imports.
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react'
-import { CsvImportModal } from '@/components/shared/CsvImportModal'
-import { headerIndex, matchesIdFormat, parseMoneyCell } from '@/components/shared/importCommon'
-import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
-import type { Facility } from '@/features/facilities/types'
+import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
+import {
+  checkFacilityCell,
+  checkIdCell,
+  checkNotesCell,
+  headerIndex,
+  parseMoneyCell,
+  type ImportFacility,
+} from '@/components/shared/importCommon'
 import { DECIMAL_LIMITS } from '@/features/produccion/numbers'
 import { syncAfterImport } from '@/lib/afterImport'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
-import { TOOL_IMPORT_HEADERS, toolImportSpecs } from './importSpecs'
+import {
+  TOOL_IMPORT_HEADERS,
+  TOOL_NAME_MAX,
+  TOOL_NOTES_MAX,
+  toolOwnSpecs,
+  toolSharedColumns,
+} from './importSpecs'
 import type { Condicion, Herramienta } from './types'
 
 export const TOOL_CONDICIONES: readonly Condicion[] = [
@@ -18,13 +29,25 @@ export const TOOL_CONDICIONES: readonly Condicion[] = [
   'Fuera de servicio',
 ]
 
-type ImportFacility = Pick<Facility, 'id' | 'name'> & { is_active?: boolean }
-
 export interface ParseHerramientasOptions {
   /** IDs already in the system: a row repeating one cannot be imported. */
   existingIds?: string[]
   /** Facilities of the tenant, to resolve the Sede column by name. */
   facilities?: ImportFacility[]
+  /** YYYY-MM-DD; defaults to the device's local date. */
+  today?: string
+}
+
+const isRealDate = (iso: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [y, m, d] = iso.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d
+}
+
+const localToday = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /**
@@ -34,7 +57,7 @@ export interface ParseHerramientasOptions {
  */
 export function parseHerramientasCsv(
   text: string,
-  { existingIds = [], facilities = [] }: ParseHerramientasOptions = {},
+  { existingIds = [], facilities = [], today = localToday() }: ParseHerramientasOptions = {},
 ): CsvParseResult<Herramienta> {
   const table = parseCsvText(text.replace(/^\uFEFF/, ''))
   if (table.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
@@ -42,26 +65,20 @@ export function parseHerramientasCsv(
   const header = table[0]
   const cId = headerIndex(header, 'ID')
   const cNom = headerIndex(header, 'Nombre')
-  const cCond = headerIndex(header, 'Condicion')
-  const cMant = headerIndex(header, 'UltimoMantenimiento')
-  const cCompra = headerIndex(header, 'CostoCompra')
-  const cCostoMant = headerIndex(header, 'CostoMantenimiento')
+  const cCond = headerIndex(header, 'Condición')
+  const cMant = headerIndex(header, 'Último mantenimiento', 'Último mant.')
+  const cCompra = headerIndex(header, 'Costo compra')
+  const cCostoMant = headerIndex(header, 'Costo mantenimiento', 'Costo mant.')
   const cNot = headerIndex(header, 'Notas')
   const cSede = headerIndex(header, 'Sede')
 
   const errors: string[] = []
   if (cId < 0) errors.push("Falta columna 'ID'.")
   if (cNom < 0) errors.push("Falta columna 'Nombre'.")
-  if (cCond < 0) errors.push("Falta columna 'Condicion'.")
-  if (cMant < 0) errors.push("Falta columna 'UltimoMantenimiento'.")
-  if (cCompra < 0) errors.push("Falta columna 'CostoCompra'.")
-  if (cCostoMant < 0) errors.push("Falta columna 'CostoMantenimiento'.")
-
-  const registeredSedes =
-    facilities.length > 0
-      ? `Sedes registradas: ${facilities.map((f) => f.name).join(', ')}`
-      : 'No hay sedes registradas.'
-  const hasSeveralSedes = facilities.filter((f) => f.is_active !== false).length > 1
+  if (cCond < 0) errors.push("Falta columna 'Condición'.")
+  if (cMant < 0) errors.push("Falta columna 'Último mantenimiento'.")
+  if (cCompra < 0) errors.push("Falta columna 'Costo compra'.")
+  if (cCostoMant < 0) errors.push("Falta columna 'Costo mantenimiento'.")
 
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] || '').trim() : '')
   const seen = new Set(existingIds)
@@ -74,20 +91,27 @@ export function parseHerramientasCsv(
     const rawCostoMant = cell(r, cCostoMant)
     const notas = cell(r, cNot)
     const sedeRaw = cell(r, cSede)
-    const facilityId = resolveFacilityIdCSV(sedeRaw, facilities)
+    const sede = checkFacilityCell(sedeRaw, facilities, 'la de la herramienta')
+    const condicion = TOOL_CONDICIONES.find((c) => c.toLowerCase() === rawCond.toLowerCase())
 
     const rowErrors: string[] = []
-    if (!id) rowErrors.push('Columna ID: vacío, requerido')
-    else if (!matchesIdFormat(id, 'HER'))
-      rowErrors.push(`ID "${id}" inválido: debe ser HER-NNN (ej: HER-001)`)
-    else if (seen.has(id)) rowErrors.push('ID duplicado')
+    const idError = checkIdCell(id, { prefixes: ['HER'], seen })
+    if (idError) rowErrors.push(idError)
     if (!nombre) rowErrors.push('Columna Nombre: vacío, requerido')
-    if (!rawCond) rowErrors.push('Columna Condicion: vacío, requerido')
-    else if (!TOOL_CONDICIONES.includes(rawCond as Condicion))
+    else if (nombre.length > TOOL_NAME_MAX)
+      rowErrors.push(`Columna Nombre: máximo ${TOOL_NAME_MAX} caracteres (${nombre.length})`)
+    if (!rawCond) rowErrors.push('Columna Condición: vacío, requerido')
+    else if (!condicion)
       rowErrors.push(
-        `Columna Condicion: "${rawCond}" no reconocido: esperado: ${TOOL_CONDICIONES.join(', ')}`,
+        `Columna Condición: "${rawCond}" no reconocido: esperado: ${TOOL_CONDICIONES.join(', ')}`,
       )
-    if (!ultimoMantenimiento) rowErrors.push('Columna UltimoMantenimiento: vacío, requerido')
+    if (!ultimoMantenimiento) rowErrors.push('Columna Último mantenimiento: vacío, requerido')
+    else if (!isRealDate(ultimoMantenimiento))
+      rowErrors.push(`Columna Último mantenimiento: "${ultimoMantenimiento}" debe ser YYYY-MM-DD`)
+    else if (ultimoMantenimiento > today)
+      rowErrors.push(
+        `Columna Último mantenimiento: "${ultimoMantenimiento}" es fecha futura: debe ser hoy o anterior`,
+      )
     const money = (label: string, raw: string): number | null => {
       const res = parseMoneyCell(raw, label)
       if ('error' in res) {
@@ -100,22 +124,21 @@ export function parseHerramientasCsv(
       }
       return res.value
     }
-    const purchaseCost = money('CostoCompra', rawCompra)
-    const maintenanceCost = money('CostoMantenimiento', rawCostoMant)
-    if (!sedeRaw && hasSeveralSedes)
-      rowErrors.push('Columna Sede: vacía. Con más de una sede debes indicar la de la herramienta')
-    if (sedeRaw && facilityId === null)
-      rowErrors.push(`Columna Sede: "${sedeRaw}" no es una sede registrada. ${registeredSedes}`)
+    const purchaseCost = money('Costo compra', rawCompra)
+    const maintenanceCost = money('Costo mantenimiento', rawCostoMant)
+    const notesError = checkNotesCell(notas, TOOL_NOTES_MAX)
+    if (notesError) rowErrors.push(notesError)
+    if (sede.error) rowErrors.push(sede.error)
 
     const cells = [
       id,
       nombre,
-      rawCond,
+      condicion ?? rawCond,
       ultimoMantenimiento,
       rawCompra,
       rawCostoMant,
+      sede.label,
       notas,
-      sedeRaw || 'Sede activa',
     ]
     const line = i + 2
     if (rowErrors.length > 0) return { line, ok: false, error: rowErrors.join('; '), cells }
@@ -129,12 +152,12 @@ export function parseHerramientasCsv(
         _uuid: '',
         id,
         nombre,
-        condicion: rawCond as Condicion,
+        condicion: condicion as Condicion,
         ultimoMantenimiento,
         purchase_cost: purchaseCost,
         maintenance_cost: maintenanceCost,
         notas,
-        facility: sedeRaw ? (facilityId ?? undefined) : undefined,
+        facility: sede.id,
       },
     }
   })
@@ -150,33 +173,23 @@ export function HerramientasImportModal({
   existingIds: string[]
   facilities: ImportFacility[]
   onCancel: () => void
-  onImport: (rows: Herramienta[]) => Promise<void>
+  onImport: (rows: Herramienta[]) => Promise<CsvImportOutcome>
 }) {
   const facilityNames = useMemo(() => facilities.map((f) => f.name), [facilities])
-  const specs = useMemo(() => toolImportSpecs(TOOL_CONDICIONES, facilityNames), [facilityNames])
+  const specs = useMemo(() => toolOwnSpecs(TOOL_CONDICIONES), [])
+  const shared = useMemo(() => toolSharedColumns(facilityNames), [facilityNames])
   const exampleSede = facilityNames[0] ?? ''
 
   return (
     <CsvImportModal<Herramienta>
       title="Importar herramientas desde CSV o Excel"
-      subtitle={
-        <span className="flex flex-col gap-2 pt-1">
-          <span>Columnas requeridas: todas excepto Sede y Notas.</span>
-          <span>
-            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
-            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.
-          </span>
-        </span>
-      }
       headers={TOOL_IMPORT_HEADERS}
       specs={specs}
+      shared={shared}
       errorsFilename="herramientas-errores"
       parse={(text) => parseHerramientasCsv(text, { existingIds, facilities })}
       onCancel={onCancel}
-      onImport={async (rows) => {
-        await onImport(rows)
-        return { status: 'OK' }
-      }}
+      onImport={onImport}
       template={{
         filename: 'plantilla_herramientas.csv',
         headers: TOOL_IMPORT_HEADERS,
@@ -188,10 +201,9 @@ export function HerramientasImportModal({
             '2026-04-01',
             '85000000',
             '350000',
-            'Revisar el hidráulico',
             exampleSede,
+            'Revisar el hidráulico',
           ],
-          ['HER-017', 'Guadaña', 'Regular', '2026-03-15', '0', '0', '', exampleSede],
         ],
       }}
       // The Sede column is checked against the local copy of the facilities: pull it

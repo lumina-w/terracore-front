@@ -54,17 +54,17 @@ describe('ID column', () => {
   })
 
   it('lists the prefix rules like Animales', () => {
-    render(
-      <>
-        {
-          idSpec({ desc: 'x', ex: 'INS-001', prefixes: [['INS', 'insumo']], blankGenerates: true })
-            .note
-        }
-      </>,
-    )
-    expect(screen.getByText('PREFIJO-NNN')).toBeInTheDocument()
-    expect(screen.getByText('Único e irrepetible en el sistema')).toBeInTheDocument()
-    expect(screen.getByText('Si lo dejas vacío, el sistema lo genera')).toBeInTheDocument()
+    const { rule } = idSpec({
+      desc: 'x',
+      ex: 'INS-001',
+      prefixes: [['INS', 'insumo']],
+      blankGenerates: true,
+    })
+    expect(rule?.format).toBe('PREFIJO-NNN')
+    render(<>{rule?.values}</>)
+    expect(screen.getByText('INS')).toBeInTheDocument()
+    expect(rule?.rules).toContain('Si lo dejas vacío, el sistema lo genera')
+    expect(rule?.rules).toContain('Único e irrepetible en el sistema')
   })
 
   it('refuses a tool ID out of the HER-NNN format', () => {
@@ -73,7 +73,7 @@ describe('ID column', () => {
       `${header}\nPALA-1,Pala,Bueno,2026-01-10,10000,0,,\nHER-002,Azadón,Bueno,2026-01-10,10000,0,,`,
     )
     expect(res.rows[0].ok).toBe(false)
-    expect(res.rows[0].error).toMatch(/HER-NNN/)
+    expect(res.rows[0].error).toMatch(/PREFIJO-NNN \(ej: HER-001\)/)
     expect(res.rows[1].ok).toBe(true)
   })
 })

@@ -49,7 +49,8 @@ export async function queueImportedRows(
   const ids: string[] = []
   reportProgress?.(0, payloads.length)
   for (const payload of payloads) {
-    const id = crypto.randomUUID()
+    // A caller that links rows to each other (a calf to its mother) brings the ids.
+    const id = typeof payload.id === 'string' ? payload.id : crypto.randomUUID()
     await offlineMutation({
       model,
       operation: 'create',

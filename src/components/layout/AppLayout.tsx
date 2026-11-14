@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -30,6 +31,7 @@ import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
+import { useToast } from '@/hooks/useToast'
 
 function SyncIndicator() {
   const { isSyncing, pendingCount, isOnline, lastSync, lastError, readOnly, sync } =
@@ -138,11 +140,7 @@ export function AppLayout({
   })()
 
   const [profileOpen, setProfileOpen] = useState(false)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3500)
-  }
+  const showToast = useToast()
 
   const { resetAndStart } = useTour()
 
@@ -200,7 +198,6 @@ export function AppLayout({
       />
 
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <OfflineBanner />
         <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
           <div className="hidden items-center gap-2 lg:flex">
             <button
@@ -251,6 +248,7 @@ export function AppLayout({
           </div>
         </header>
 
+        <OfflineBanner />
         {isAdmin && <AccountBanner status={tenantStatus} />}
 
         {isAdmin &&
@@ -271,10 +269,7 @@ export function AppLayout({
             tenantStatus?.trial_expired &&
             !isTrialReadOnly(tenantStatus) &&
             !onSubscription && (
-              <div
-                className="fixed inset-0 z-[300] flex items-center justify-center
-                            bg-background/95 backdrop-blur-sm"
-              >
+              <ModalLayer className="z-[300] bg-background/95 backdrop-blur-sm">
                 <div className="text-center max-w-[400px] px-6">
                   <div
                     className="w-16 h-16 rounded-full bg-orange-100 flex items-center
@@ -312,7 +307,7 @@ export function AppLayout({
                     </Button>
                   </div>
                 </div>
-              </div>
+              </ModalLayer>
             )}
           <div
             key={window.location.pathname}
@@ -342,20 +337,6 @@ export function AppLayout({
           }}
           onNotify={showToast}
         />
-      )}
-
-      {toast && (
-        <div className="fixed right-4 top-4 sm:right-6 sm:top-6 z-[400] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white animate-tc-fade-up',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
 
       <FacilityRequiredModal />

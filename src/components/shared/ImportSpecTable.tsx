@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Notice } from '@/components/molecules/notice'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import { DATA_TYPE_LABEL, type ImportColumnSpec } from './importSpec'
+import { RuleList } from './RuleList'
 
 const TH =
   'text-left px-3 py-2 font-semibold whitespace-nowrap text-2xs uppercase tracking-[0.06em] text-muted-foreground'
@@ -32,8 +34,64 @@ export function RequiredLegend({ className = 'mt-2' }: { className?: string }) {
   )
 }
 
+/** The Ejemplo cell: the value, or why the example leaves it blank, never an empty cell. */
+function ExampleView({ spec }: { spec: ImportColumnSpec }) {
+  return spec.ex.trim() ? (
+    <>{spec.ex}</>
+  ) : (
+    <span className="font-sans italic text-muted-foreground">{spec.exEmpty ?? 'Vacía'}</span>
+  )
+}
+
 const typeTone = (type: ImportColumnSpec['type']) =>
   type === 'text' || type === 'id' ? 'info' : 'warning'
+
+/**
+ * The Regla of a column: "Formato exacto", then the options or what the value can be, then
+ * the other rules, each a bullet. A spec still on a free `note` shows it as it is.
+ */
+function RuleView({ spec }: { spec: ImportColumnSpec }) {
+  const { rule, note } = spec
+  if (!rule) {
+    return note ? (
+      <span className="font-medium text-accent-700">{note}</span>
+    ) : (
+      <span className="italic text-muted-foreground/70">Sin regla</span>
+    )
+  }
+  return (
+    <span className="flex flex-col gap-1.5 text-xs leading-snug">
+      <span>
+        <span className="font-semibold text-foreground">Formato exacto:</span>{' '}
+        <span className="font-mono font-bold text-accent-700">{rule.format}</span>
+      </span>
+      {rule.values && rule.values.length > 0 && (
+        <span className="text-accent-700 font-medium">
+          <RuleList items={rule.values} />
+        </span>
+      )}
+      {rule.rules && rule.rules.length > 0 && (
+        <span className="text-foreground">
+          <RuleList lead={<span className="font-semibold">Reglas:</span>} items={rule.rules} />
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** The description, with what the column means for other modules in a card under it. */
+function DescView({ spec }: { spec: ImportColumnSpec }) {
+  return (
+    <span className="flex flex-col gap-2">
+      <span>{spec.desc}</span>
+      {spec.context && spec.context.length > 0 && (
+        <Notice tone="info" icon={false} className="px-2.5 py-2 text-xs">
+          <RuleList items={spec.context} />
+        </Notice>
+      )}
+    </span>
+  )
+}
 
 /**
  * Phones get one collapsible card per column instead of the wide table: closed
@@ -51,7 +109,8 @@ function SpecCards({ specs }: { specs: readonly ImportColumnSpec[] }) {
 }
 
 /** One column card. It opens and closes by animating its height, never in a jump. */
-function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: ImportColumnSpec }) {
+function SpecCard({ spec }: { spec: ImportColumnSpec }) {
+  const { col, required, type } = spec
   const [open, setOpen] = useState(false)
   return (
     <li className="rounded-xl border border-border bg-white">
@@ -87,23 +146,21 @@ function SpecCard({ spec: { col, required, type, desc, ex, note } }: { spec: Imp
       >
         <div className="overflow-hidden" inert={!open}>
           <div className="flex flex-col gap-2.5 border-t border-muted px-3.5 py-3">
-            <p className="m-0 text-muted-foreground">{desc}</p>
+            <div className="m-0 text-muted-foreground">
+              <DescView spec={spec} />
+            </div>
             <div className="flex flex-col gap-1">
               <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Regla
               </span>
-              {note ? (
-                <span className="font-medium text-accent-700">{note}</span>
-              ) : (
-                <span className="italic text-muted-foreground/70">Sin regla</span>
-              )}
+              <RuleView spec={spec} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Ejemplo
               </span>
               <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-foreground break-words">
-                {ex}
+                <ExampleView spec={spec} />
               </span>
             </div>
           </div>
@@ -153,7 +210,7 @@ export function ImportSpecTable({
           <div className="max-md:hidden mt-2 mb-4 border border-border rounded-xl overflow-hidden overflow-x-auto text-xs">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-background border-b border-border">
+                <tr className="bg-muted border-b-2 border-border [&>th:not(:last-child)]:border-r [&>th]:border-border">
                   <th className={TH}>Columna</th>
                   <th className={TH}>Tipo</th>
                   <th className={TH}>Descripción</th>
@@ -162,30 +219,39 @@ export function ImportSpecTable({
                 </tr>
               </thead>
               <tbody>
-                {specs.map(({ col, required, type, desc, ex, note }) => (
-                  <tr key={col} className="border-b border-muted last:border-0">
-                    <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                      {col}
-                      {required && <RequiredMark />}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <Badge tone={typeTone(type)} dot={false}>
-                        {DATA_TYPE_LABEL[type]}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{desc}</td>
-                    <td className="px-3 py-2">
-                      {note ? (
-                        <span className="text-accent-700 font-medium">{note}</span>
-                      ) : (
-                        <span className="text-muted-foreground/50 italic">Sin regla</span>
+                {specs.map((spec) => {
+                  const { col, required, type } = spec
+                  return (
+                    <tr
+                      key={col}
+                      className={cn(
+                        // Lines between rows and between columns, and every other row
+                        // shaded, so a long rule reads against its own column.
+                        'border-b border-border last:border-0 even:bg-muted/40',
+                        '[&>td]:align-middle [&>td]:py-2.5 [&>td:not(:last-child)]:border-r [&>td]:border-border',
                       )}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-foreground max-w-48 break-words">
-                      {ex}
-                    </td>
-                  </tr>
-                ))}
+                    >
+                      <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
+                        {col}
+                        {required && <RequiredMark />}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <Badge tone={typeTone(type)} dot={false}>
+                          {DATA_TYPE_LABEL[type]}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        <DescView spec={spec} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <RuleView spec={spec} />
+                      </td>
+                      <td className="px-3 py-2 font-mono text-foreground max-w-48 break-words">
+                        <ExampleView spec={spec} />
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

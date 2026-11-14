@@ -103,7 +103,7 @@ describe('NotificationsPage modules', () => {
     await screen.findByText('Animal creado')
 
     expect(rowOf('Animal creado').querySelector('svg')).toHaveClass('lucide-beef')
-    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-layers')
+    expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-trending-up')
     expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-clock')
     expect(rowOf('Algo que el back no emite').querySelector('svg')).toHaveClass('lucide-bell')
   })
@@ -114,7 +114,8 @@ describe('NotificationsPage modules', () => {
     await screen.findByText('Animal creado')
 
     await user.click(screen.getByLabelText('Módulo'))
-    await user.click(await screen.findByText('Suscripción'))
+    // The summary chips also name the module: the option is the copy in the open menu, rendered last.
+    await user.click((await screen.findAllByText('Suscripción')).at(-1)!)
 
     expect(screen.getByText('Tu trial vence en 5 días')).toBeInTheDocument()
     expect(screen.queryByText('Animal creado')).not.toBeInTheDocument()
@@ -127,7 +128,7 @@ describe('NotificationsPage modules', () => {
     await screen.findByText('Animal creado')
 
     await user.click(screen.getByLabelText('Módulo'))
-    await user.click(await screen.findByText('Producción'))
+    await user.click((await screen.findAllByText('Producción')).at(-1)!)
 
     expect(screen.getByText('Lote con sobrecosto')).toBeInTheDocument()
     expect(screen.queryByText('Tu trial vence en 5 días')).not.toBeInTheDocument()

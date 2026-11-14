@@ -7,6 +7,7 @@ import { fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'
 import { offlineMutation } from '@/lib/offlineMutation'
+import { isHerdAnimal } from '@/lib/localMetrics'
 import { pullFromServer } from '@/lib/sync'
 import { isPendingCreation, setEffect, vaccineDiscount } from '@/lib/localEffects'
 import { doseToStock } from '@/lib/doseToStock'
@@ -14,6 +15,7 @@ import { useActiveFacility } from '@/context/facility-context'
 import { useOnlineStatus } from './useOnlineStatus'
 
 const VETS_CACHE_KEY = 'terracore_vets_cache'
+const OUT_OF_HERD = '__outOfHerd'
 
 function parseVetList(raw: unknown): Usuario[] {
   const arr: Record<string, unknown>[] = Array.isArray(raw)
@@ -77,20 +79,37 @@ export function useSaludAnimal() {
 
   // The record has no facility of its own: it follows its animal, same rule the
   // backend applies with `animal__facility` on /health/vaccines/.
+  // A record whose animal left the herd (given de baja, dead or deleted) is
+  // tagged here: its next dose no longer alerts, like `animal_in_herd` on the
+  // backend. An animal missing from the cache is not known to have left.
   const rawRecords = useLiveQuery(async () => {
-    const records = await db.vaccine_records.filter((r) => !r.deleted_at).toArray()
-    if (!facilityId) return records
-    const animals = await db.animals.filter((a) => !a.deleted_at).toArray()
-    const inFacility = new Set(
-      animals.filter((a) => String(a.facility ?? '') === facilityId).map((a) => a.id),
+    const all = await db.vaccine_records.filter((r) => !r.deleted_at).toArray()
+    const animals = await db.animals.toArray()
+    const outOfHerd = new Set(
+      animals.filter((a) => a.deleted_at || !isHerdAnimal(a)).map((a) => String(a.id)),
     )
-    return records.filter((r) => inFacility.has(String(r.animal)))
+    const tagged = all.map((r) =>
+      outOfHerd.has(String(r.animal)) ? { ...r, [OUT_OF_HERD]: true } : r,
+    )
+    if (!facilityId) return tagged
+    const inFacility = new Set(
+      animals
+        .filter((a) => !a.deleted_at && String(a.facility ?? '') === facilityId)
+        .map((a) => a.id),
+    )
+    return tagged.filter((r) => inFacility.has(String(r.animal)))
   }, [facilityId])
 
   const vacunas = useMemo(
     () =>
       rawRecords
-        ? (rawRecords as unknown as BackendVaccineRecord[]).map(fromBackend)
+        ? (rawRecords as unknown as (BackendVaccineRecord & { [OUT_OF_HERD]?: boolean })[]).map(
+            (b) => {
+              const v = fromBackend(b)
+              if (!b[OUT_OF_HERD]) return v
+              return { ...v, enHato: false, is_expired: false, is_due_soon: false }
+            },
+          )
         : ([] as VacunaRecord[]),
     [rawRecords],
   )

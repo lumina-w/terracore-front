@@ -61,7 +61,8 @@ describe('HealthSummaryCards', () => {
       '1',
     )
     expect(screen.getAllByText(/Lucera/).length).toBeGreaterThan(0)
-    expect(screen.getByText('Colapsar resumen')).toBeInTheDocument()
+    // Closed by default, like every collapsible card.
+    await userEvent.click(screen.getByText('Ver resumen'))
     await userEvent.click(screen.getByText('Colapsar resumen'))
     expect(screen.getByText('Ver resumen')).toBeInTheDocument()
   })

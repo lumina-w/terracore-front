@@ -1,3 +1,8 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
 import {
@@ -5,9 +10,15 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
@@ -15,13 +26,10 @@ import { blocks } from '@/lib/facilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { QTY_DECIMALS } from '@/lib/quantity'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { SectionCard } from '@/components/molecules/section-card'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
 import { db } from '@/lib/db'
 import { useLosses } from '@/hooks/useFinance'
@@ -30,8 +38,11 @@ import { FacilityField } from './FacilityField'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
-import { Field, ModalShell, RowActions, SelectNative, StateMessage, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
 import type { LossCause, LossDraft, LossRecord } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 const CAUSE_LABELS: Record<LossCause, string> = {
   enfermedad: 'Enfermedad',
@@ -156,7 +167,7 @@ function LossForm({
     >
       <FormGrid>
         <Field id="loss-cause" label="Causa" required>
-          <SelectNative
+          <CustomSelect
             id="loss-cause"
             value={draft.cause}
             onChange={(v) => set('cause', v as LossCause)}
@@ -199,7 +210,7 @@ function LossForm({
           />
         </Field>
         <Field id="loss-animal" label="Animal" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-animal"
             value={draft.animal ?? ''}
             onChange={(v) => set('animal', v || null)}
@@ -207,7 +218,7 @@ function LossForm({
           />
         </Field>
         <Field id="loss-batch" label="Lote de producción" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-batch"
             value={draft.batch ?? ''}
             onChange={(v) => set('batch', v || null)}
@@ -215,7 +226,7 @@ function LossForm({
           />
         </Field>
         <Field id="loss-supply" label="Insumo" optional>
-          <SelectNative
+          <CustomSelect
             id="loss-supply"
             value={draft.supply ?? ''}
             onChange={(v) => set('supply', v || null)}
@@ -254,12 +265,13 @@ function LinkedTo({ loss, links }: { loss: LossRecord; links: ReturnType<typeof 
   return <span>{label}</span>
 }
 
-export function LossesTab() {
+export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
   const { losses, loading, error, create, update, remove } = useLosses()
+  const showToast = useToast()
   const { canWrite, canDelete } = useRole()
   const { facilityId } = useActiveFacility()
   const links = useLinkOptions()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<LossRecord | null>(null)
   const [deleting, setDeleting] = useState<LossRecord | null>(null)
   const lockOf = useFacilityLock()
@@ -270,13 +282,13 @@ export function LossesTab() {
       col<LossRecord>({
         key: 'date',
         label: 'Fecha',
-        filter: 'daterange',
+        filter: 'date',
         value: (l) => l.occurredAt,
       }),
       col<LossRecord>({
         key: 'cause',
         label: 'Causa',
-        filter: 'multi',
+        filter: 'list',
         options: Object.keys(CAUSE_LABELS),
         optionLabels: CAUSE_LABELS,
         value: (l) => l.cause,
@@ -284,14 +296,14 @@ export function LossesTab() {
       col<LossRecord>({
         key: 'value',
         label: 'Valor estimado',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (l) => l.estimatedValue,
       }),
       col<LossRecord>({
         key: 'quantity',
         label: 'Cantidad',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (l) => l.quantity,
       }),
@@ -304,14 +316,20 @@ export function LossesTab() {
       col<LossRecord>({
         key: 'recordedBy',
         label: 'Registró',
-        filter: 'multi',
+        filter: 'list',
         value: (l) => l.recordedByName,
       }),
       plainCol<LossRecord>('acciones', 'Acciones', 'right'),
     ],
     [links],
   )
-  const table = useTableControls(losses, columns, {}, { key: 'date', dir: 'desc' })
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(losses, query, columnSearchText(columns)),
+    [losses, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters])
 
   const total = losses.reduce((sum, l) => sum + l.estimatedValue, 0)
 
@@ -322,6 +340,7 @@ export function LossesTab() {
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast('Pérdida eliminada')
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -335,25 +354,39 @@ export function LossesTab() {
 
   return (
     <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Pérdidas"
-        subtitle={
-          losses.length
-            ? `${losses.length} registro(s) · ${fmtMoney(total)} en total`
-            : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Pérdidas"
+              subtitle={
+                losses.length
+                  ? `${losses.length} registro(s) · ${fmtMoney(total)} en total`
+                  : 'Registro de pérdidas por enfermedad, mortalidad, desperdicio, robo o clima'
+              }
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {losses.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar pérdidas…"
+                  aria-label="Buscar pérdidas"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {(query || table.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQuery('')
+                    table.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="trending-down" size={14} />}
-              onClick={() => setCreating(true)}
-            >
-              Nueva pérdida
-            </Button>
-          )
-        }
+        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
       >
         <CalcExplainer
           items={explainAll(['perdida-valor'], 'enterprise')}
@@ -367,20 +400,13 @@ export function LossesTab() {
           />
         ) : (
           <>
-            <FilterBackdrop controls={table} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={columns} controls={table} />
               </DataHead>
               <tbody>
-                {table.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={7}>
-                      <EmptyState icon="search-x" title="Sin resultados" filtered />
-                    </td>
-                  </tr>
-                )}
-                {table.rows.map((l) => (
+                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+                {pager.rows.map((l) => (
                   <DataRow key={l.id} lock={lockOf(l.facility)}>
                     <td className={tdCls}>{fmtDate(l.occurredAt)}</td>
                     <td className={cn(tdCls, 'font-medium')}>
@@ -422,7 +448,7 @@ export function LossesTab() {
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
       {creating && (
         <LossForm
@@ -430,7 +456,10 @@ export function LossesTab() {
           title="Nueva pérdida"
           isNew
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast('Pérdida registrada')
+          }}
         />
       )}
 
@@ -439,7 +468,10 @@ export function LossesTab() {
           initial={toDraft(editing)}
           title="Editar pérdida"
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast('Pérdida actualizada')
+          }}
         />
       )}
 

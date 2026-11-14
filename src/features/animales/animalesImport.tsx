@@ -11,8 +11,7 @@ import {
   parseAnimalesCsv,
   type ImportFacility,
 } from './animalesCsv'
-import type { ImportResult } from './animalesService'
-import { ANIMAL_CSV_COLS, animalImportSpecs } from './importSpecs'
+import { ANIMAL_CSV_COLS, animalOwnSpecs, animalSharedColumns } from './importSpecs'
 import type { Animal } from './types'
 
 export function AnimalesImportModal({
@@ -24,41 +23,46 @@ export function AnimalesImportModal({
   existingIds: string[]
   facilities: ImportFacility[]
   onCancel: () => void
-  onImport: (rows: Animal[]) => Promise<ImportResult>
+  onImport: (rows: Animal[]) => Promise<CsvImportOutcome>
 }) {
   // The Madre column names the mother by its ID (code).
   const herd = useLiveQuery(
     async () =>
       (await db.animals.toArray())
         .filter((a) => !a.deleted_at)
-        .map((a) => ({ id: a.id, code: String((a as { code?: string }).code ?? '') })),
+        .map((a) => {
+          const row = a as {
+            code?: string
+            sex?: string
+            gender?: string
+            birth_date?: string
+            type?: string
+          }
+          const sex = row.sex ?? row.gender
+          return {
+            id: a.id,
+            code: String(row.code ?? ''),
+            nombre: String((a as { name?: string }).name ?? ''),
+            sexo: sex === 'hembra' ? 'Hembra' : sex === 'macho' ? 'Macho' : undefined,
+            nacimiento: row.birth_date ?? undefined,
+            tipo: row.type ?? undefined,
+          }
+        }),
     [],
   )
+  const facilityNames = useMemo(() => facilities.map((f) => f.name), [facilities])
   const specs = useMemo(
-    () =>
-      animalImportSpecs(
-        ANIMAL_TIPOS,
-        ANIMAL_SALUDES_VIVO,
-        ANIMAL_RAZAS_BY_TIPO,
-        facilities.map((f) => f.name),
-      ),
-    [facilities],
+    () => animalOwnSpecs(ANIMAL_TIPOS, ANIMAL_SALUDES_VIVO, ANIMAL_RAZAS_BY_TIPO),
+    [],
   )
+  const shared = useMemo(() => animalSharedColumns(facilityNames), [facilityNames])
 
   return (
     <CsvImportModal<Animal>
       title="Importar animales desde CSV o Excel"
-      subtitle={
-        <span className="flex flex-col gap-2 pt-1">
-          <span>Columnas requeridas: todas excepto Sede y Notas.</span>
-          <span>
-            Opcional: Sede (nombre exacto de una sede registrada; si dejas este campo vacío se usará
-            la sede activa, pero si tienes más de una sede debes llenarlo) y Notas.
-          </span>
-        </span>
-      }
       headers={ANIMAL_CSV_COLS}
       specs={specs}
+      shared={shared}
       errorsFilename="animales-errores"
       parse={(text) => parseAnimalesCsv(text, { existingIds, facilities, mothers: herd ?? [] })}
       onCancel={onCancel}
@@ -70,18 +74,7 @@ export function AnimalesImportModal({
         headers: ANIMAL_CSV_COLS,
         rows: animalesTemplateRows(facilities[0]?.name ?? ''),
       }}
-      onImport={async (rows): Promise<CsvImportOutcome> => {
-        const result = await onImport(rows)
-        if (result.status === 'VALIDATION_FAILED') {
-          return {
-            status: 'VALIDATION_FAILED',
-            error_count: result.error_count,
-            error_rows: result.error_rows,
-            errors: result.errors,
-          }
-        }
-        return { status: 'OK' }
-      }}
+      onImport={onImport}
     />
   )
 }

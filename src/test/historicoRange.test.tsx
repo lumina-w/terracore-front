@@ -285,15 +285,6 @@ describe('Histórico offline', () => {
     expect(s.periodType).toBe('personalizado')
   })
 
-  it('the offline view says Semilla insumos and the patrimonio are approximate', async () => {
-    render(<StatementsTab planLevel="semilla" />)
-    await userEvent.click(await screen.findByRole('tab', { name: '90 días' }))
-    expect(await screen.findByText(/son aproximados/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/Sin conexión: estas cifras se calculan en este dispositivo/),
-    ).toBeInTheDocument()
-  })
-
   it('rangeStatement leaves the sale out of a range that does not contain its exit date', () => {
     const snap = {
       animals: [{ id: 'a', exit_reason: 'venta', sale_value: 10, exited_at: '2026-01-01' }],

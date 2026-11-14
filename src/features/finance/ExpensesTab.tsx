@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -7,14 +12,17 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
-import { SectionCard } from '@/components/molecules/section-card'
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
@@ -36,7 +44,11 @@ import {
   type Worker,
 } from './moneyTypes'
 import { BalanceCell, PaymentsPanel } from './PaymentsPanel'
-import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { MultiSelect } from '@/components/shared/MultiSelect'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 type Option = { value: string; label: string }
 
@@ -144,7 +156,7 @@ export function ExpenseForm({
     >
       <FormGrid>
         <Field id="expense-category" label="Categoría" required>
-          <SelectNative
+          <CustomSelect
             id="expense-category"
             value={draft.category}
             onChange={(v) => set('category', v as ExpenseCategory)}
@@ -181,7 +193,7 @@ export function ExpenseForm({
           />
         </Field>
         <Field id="expense-worker" label="Trabajador" optional>
-          <SelectNative
+          <CustomSelect
             id="expense-worker"
             value={draft.worker ?? ''}
             onChange={(v) => set('worker', v || null)}
@@ -221,7 +233,7 @@ export function ExpenseForm({
           </>
         )}
         <Field id="expense-batch" label="Lote de producción" optional>
-          <SelectNative
+          <CustomSelect
             id="expense-batch"
             value={draft.batch ?? ''}
             onChange={(v) => set('batch', v || null)}
@@ -233,24 +245,13 @@ export function ExpenseForm({
         </Field>
       </FormGrid>
       <Field id="expense-events" label="Eventos de salud atendidos" optional>
-        <select
+        <MultiSelect
           id="expense-events"
-          multiple
-          className={cn(inputCls, 'h-28 py-1')}
-          value={draft.healthEvents}
-          onChange={(e) =>
-            set(
-              'healthEvents',
-              Array.from(e.target.selectedOptions).map((o) => o.value),
-            )
-          }
-        >
-          {links.events.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          values={draft.healthEvents}
+          options={links.events}
+          placeholder="Ninguno"
+          onChange={(v) => set('healthEvents', v)}
+        />
         <p className="mt-1 text-xs text-muted-foreground">
           Si una jornada cubrió varios animales, registra el gasto una vez y elige sus eventos: se
           reparte entre ellos para su costo directo.
@@ -272,17 +273,34 @@ export function ExpenseForm({
 export function ExpensesTab({
   focusId,
   onFocused,
-}: { focusId?: string | null; onFocused?: () => void } = {}) {
+  onFocusClosed,
+  creating,
+  onCreatingChange,
+}: TabCreateProps & {
+  focusId?: string | null
+  onFocused?: () => void
+  /** The record opened by `focusId` was closed: back to where it was opened from. */
+  onFocusClosed?: () => void
+}) {
   const { expenses, loading, create, update, remove } = useExpenses()
+  const showToast = useToast()
   const { workers } = useWorkers()
   const { payments } = usePayments()
   const { canWrite, canDelete } = useRole()
   const { facilityId } = useActiveFacility()
   const lockOf = useFacilityLock()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Expense | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
   const [paying, setPaying] = useState<Expense | null>(null)
+  const openedByFocus = useRef(false)
+  const closePaying = () => {
+    setPaying(null)
+    if (openedByFocus.current) {
+      openedByFocus.current = false
+      onFocusClosed?.()
+    }
+  }
 
   // Opened from a figure of the summary: show that record's balance and payments.
   useEffect(() => {
@@ -290,6 +308,7 @@ export function ExpensesTab({
     const row = expenses.find((r) => r.id === focusId)
     if (row) {
       setPaying(row)
+      openedByFocus.current = true
       onFocused?.()
     }
   }, [focusId, expenses, onFocused])
@@ -301,11 +320,11 @@ export function ExpensesTab({
 
   const columns = useMemo(
     () => [
-      col<Expense>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (e) => e.date }),
+      col<Expense>({ key: 'date', label: 'Fecha', filter: 'date', value: (e) => e.date }),
       col<Expense>({
         key: 'category',
         label: 'Categoría',
-        filter: 'multi',
+        filter: 'list',
         options: Object.keys(EXPENSE_CATEGORY_LABEL),
         optionLabels: EXPENSE_CATEGORY_LABEL,
         value: (e) => e.category,
@@ -319,20 +338,20 @@ export function ExpensesTab({
       col<Expense>({
         key: 'worker',
         label: 'Trabajador',
-        filter: 'multi',
+        filter: 'list',
         value: (e) => (e.worker ? (workerName.get(e.worker) ?? '') : ''),
       }),
       col<Expense>({
         key: 'amount',
         label: 'Valor',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (e) => e.amount,
       }),
       col<Expense>({
         key: 'owed',
         label: 'Por pagar',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (e) => outstandingFor(e.amount, payments, e.id),
       }),
@@ -341,7 +360,13 @@ export function ExpensesTab({
     ],
     [workerName, payments],
   )
-  const table = useTableControls(expenses, columns, {}, { key: 'date', dir: 'desc' })
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(expenses, query, columnSearchText(columns)),
+    [expenses, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
+  const pager = usePagination(table.rows, [query, table.filters])
   const total = expenses.reduce((sum, e) => sum + e.amount, 0)
   const owed = expenses.reduce((sum, e) => sum + owedOf(e), 0)
 
@@ -352,6 +377,7 @@ export function ExpensesTab({
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Gasto ${deleting.description} eliminado`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -363,25 +389,39 @@ export function ExpensesTab({
 
   return (
     <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Gastos"
-        subtitle={
-          expenses.length
-            ? `${expenses.length} gasto(s) · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
-            : 'Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.'
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Gastos"
+              subtitle={
+                expenses.length
+                  ? `${expenses.length} gasto(s) · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
+                  : 'Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.'
+              }
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {expenses.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar gastos…"
+                  aria-label="Buscar gastos"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {(query || table.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQuery('')
+                    table.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="receipt" size={14} />}
-              onClick={() => setCreating(true)}
-            >
-              Nuevo gasto
-            </Button>
-          )
-        }
+        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
       >
         {expenses.length === 0 ? (
           <EmptyState
@@ -391,20 +431,13 @@ export function ExpensesTab({
           />
         ) : (
           <>
-            <FilterBackdrop controls={table} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={columns} controls={table} />
               </DataHead>
               <tbody>
-                {table.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={columns.length}>
-                      <EmptyState icon="search-x" title="Sin resultados" filtered />
-                    </td>
-                  </tr>
-                )}
-                {table.rows.map((e) => (
+                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+                {pager.rows.map((e) => (
                   <DataRow key={e.id} lock={lockOf(e.facility)}>
                     <td className={tdCls}>{fmtDate(e.date)}</td>
                     <td className={tdCls}>{EXPENSE_CATEGORY_LABEL[e.category] ?? e.category}</td>
@@ -440,7 +473,7 @@ export function ExpensesTab({
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
       {creating && (
         <ExpenseForm
@@ -449,7 +482,10 @@ export function ExpensesTab({
           isNew
           workers={workers}
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (d) => {
+            await create(d)
+            showToast(`Gasto ${d.description} registrado`)
+          }}
         />
       )}
       {editing && (
@@ -458,7 +494,10 @@ export function ExpensesTab({
           title="Editar gasto"
           workers={workers}
           onClose={() => setEditing(null)}
-          onSave={(d) => update(editing.id, d)}
+          onSave={async (d) => {
+            await update(editing.id, d)
+            showToast(`Gasto ${d.description} actualizado`)
+          }}
         />
       )}
       {paying && (
@@ -468,7 +507,7 @@ export function ExpensesTab({
           label={`Gasto: ${paying.description}`}
           amount={paying.amount}
           facility={paying.facility}
-          onClose={() => setPaying(null)}
+          onClose={closePaying}
         />
       )}
       {deleting && (

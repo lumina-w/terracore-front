@@ -14,9 +14,9 @@ const ROWS: Row[] = [
 
 const COLUMNS = [
   col<Row>({ key: 'name', label: 'Nombre', filter: 'text', value: (r) => r.name }),
-  col<Row>({ key: 'qty', label: 'Cantidad', filter: 'range', value: (r) => r.qty }),
-  col<Row>({ key: 'kind', label: 'Tipo', filter: 'multi', value: (r) => r.kind }),
-  col<Row>({ key: 'day', label: 'Fecha', filter: 'daterange', value: (r) => r.day }),
+  col<Row>({ key: 'qty', label: 'Cantidad', filter: 'number', value: (r) => r.qty }),
+  col<Row>({ key: 'kind', label: 'Tipo', filter: 'list', value: (r) => r.kind }),
+  col<Row>({ key: 'day', label: 'Fecha', filter: 'date', value: (r) => r.day }),
   plainCol<Row>('notes', 'Notas'),
   plainCol<Row>('actions', 'Acciones', 'right'),
 ]

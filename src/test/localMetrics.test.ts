@@ -238,6 +238,21 @@ describe('dashboardMetrics (dashboard/services.py)', () => {
     expect(m.production_last_month).toEqual({ leche: 5 })
   })
 
+  it('leaves a voided batch out of the production of the month', () => {
+    const snap = fixture()
+    snap.batches.push({
+      id: 'void',
+      date: TODAY,
+      product_type: 'leche',
+      quantity: 99,
+      voided_at: TODAY,
+    })
+    expect(dashboardMetrics(snap, null, TODAY).production_this_month).toEqual({
+      leche: 10,
+      huevo: 20,
+    })
+  })
+
   it('cuts every metric by facility, and a vaccine follows its animal', () => {
     const m = dashboardMetrics(fixture(), 'f1', TODAY)
     expect(m.animals_active).toBe(1)
@@ -246,6 +261,28 @@ describe('dashboardMetrics (dashboard/services.py)', () => {
     expect(m.production_this_month).toEqual({ leche: 10 })
     // a3 has no facility: its vaccine only counts in the consolidated view
     expect(dashboardMetrics(fixture(), 'f2', TODAY).vaccines_expired).toBe(0)
+  })
+
+  it('leaves out the vaccines of animals out of the herd (sold, dead or deleted)', () => {
+    const snap = fixture()
+    const counted = dashboardMetrics(snap, null, TODAY)
+    const v = (animal: string, expires_at: string) => ({
+      id: `v-${animal}-${expires_at}`,
+      animal,
+      expires_at,
+      next_dose_applied: false,
+    })
+    snap.animals.push(
+      { id: 'sold', exit_reason: 'venta', health_status: 'sano' },
+      { id: 'dead', exit_reason: 'muerte', health_status: 'fallecido' },
+    )
+    // 'gone' is not in the live snapshot: a deleted animal.
+    for (const id of ['sold', 'dead', 'gone']) {
+      snap.vaccines.push(v(id, '2020-01-01'), v(id, TODAY))
+    }
+    const m = dashboardMetrics(snap, null, TODAY)
+    expect(m.vaccines_expired).toBe(counted.vaccines_expired)
+    expect(m.vaccines_due_soon).toBe(counted.vaccines_due_soon)
   })
 
   it('answers zeros for an empty device', () => {

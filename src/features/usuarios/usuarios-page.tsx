@@ -1,12 +1,12 @@
 import { formatLastAccess, localDay, accessTime, noAccessText } from '@/lib/lastAccess'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
 import { PageSkeleton, ListSkeleton } from '@/components/ui/skeleton'
 import { FormGrid, FormGridWide } from '@/components/molecules/form-grid'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
-import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
@@ -17,6 +17,9 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip } from '@/components/molecules/tones'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { KpiCard, KpiDistribution, KpiEmpty, KpiNote } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { Switch } from '@/components/ui/switch'
@@ -48,6 +51,10 @@ import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { allowsCollaboratorRole, planLimitReached, resolvePlanLimit } from '@/lib/plan'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
+import { useToast } from '@/hooks/useToast'
+import { useModalHistory } from '@/hooks/useModalHistory'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
+import { Popover } from '@/components/ui/popover'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type Rol = 'Administrador' | 'Operario' | 'Colaborador'
@@ -120,6 +127,12 @@ const ROLE_CHIP_TONE: Record<Rol, 'primary' | 'accent' | 'neutral'> = {
   Colaborador: 'neutral',
 }
 
+const ROLE_BAR: Record<Rol, string> = {
+  Administrador: 'bg-primary',
+  Operario: 'bg-accent',
+  Colaborador: 'bg-muted-foreground',
+}
+
 const ROLE_CARD_DESCRIPTIONS: Record<Rol, string> = {
   Administrador:
     'Acceso total: usuarios, sedes, finanzas, suscripción y aprobación de exportaciones.',
@@ -185,20 +198,19 @@ function RowMenu({
   const isSelf = row._uuid === getCurrentUserUuid()
   const isOtherAdmin = !isSelf && row.rol === 'Administrador' && getCurrentUserRole() === 'admin'
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, right: 0 })
+  // Below md the actions open as a bottom sheet; from md, as a `Popover` menu.
+  const [sheet, setSheet] = useState(false)
   const btnRef = useRef<HTMLSpanElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
 
   const handleOpen = () => {
-    if (btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect()
-      setPos({ top: r.bottom + 4, right: window.innerWidth - r.right })
-    }
+    setSheet(window.matchMedia?.('(max-width: 767px)').matches ?? false)
     setOpen((o) => !o)
   }
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !sheet) return
     const onDown = (e: MouseEvent) => {
       if (
         btnRef.current &&
@@ -210,7 +222,7 @@ function RowMenu({
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  }, [open, sheet])
 
   const fire = (kind: RowAction) => {
     setOpen(false)
@@ -254,25 +266,14 @@ function RowMenu({
         </IconButton>
       </span>
 
-      {open && (
-        <>
-          <div aria-hidden="true" className="fixed inset-0 z-[199] bg-primary-900/40 md:hidden" />
+      {open && sheet && (
+        <ModalLayer className="z-[200] items-end bg-primary-900/40">
           <div
             ref={menuRef}
-            className={cn(
-              'fixed z-[200] overflow-hidden border border-border bg-white p-1.5 shadow-lg',
-              'max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-3xl max-md:px-3 max-md:pt-2.5 max-md:pb-[30px]',
-              'md:top-(--menu-top) md:right-(--menu-right) md:w-[230px] md:rounded-xl',
-            )}
-            style={
-              {
-                '--menu-top': `${pos.top}px`,
-                '--menu-right': `${pos.right}px`,
-              } as React.CSSProperties
-            }
+            className="w-full overflow-hidden rounded-t-3xl border border-border bg-white px-3 pt-2.5 pb-[30px] shadow-lg"
           >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border md:hidden" />
-            <div className="mb-2 flex items-center gap-3 px-1 md:hidden">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-pill bg-border" />
+            <div className="mb-2 flex items-center gap-3 px-1">
               <UserAvatar u={row} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-base font-bold text-foreground">{row.nombre}</span>
@@ -302,14 +303,47 @@ function RowMenu({
               <Icon name="trash-2" size={16} /> Eliminar usuario
             </button>
           </div>
-        </>
+        </ModalLayer>
       )}
+      <Popover
+        open={open && !sheet}
+        anchor={btnRef}
+        onClose={close}
+        align="end"
+        width={230}
+        role="menu"
+        ariaLabel="Acciones"
+        className="rounded-xl p-1.5"
+      >
+        <button className={itemCls} onClick={() => fire('edit')}>
+          <Icon name="pencil" size={16} /> Editar usuario
+        </button>
+        <button className={itemCls} onClick={() => fire('rol')}>
+          <Icon name="shield" size={16} /> Cambiar rol
+        </button>
+        <button className={itemCls} onClick={() => fire('password')}>
+          <Icon name="key-round" size={16} /> Restablecer contraseña
+        </button>
+        <button className={itemCls} onClick={() => fire('access')}>
+          <Icon name="map-pin" size={16} /> Accesos por sede
+        </button>
+        <button className={itemCls} onClick={() => fire('toggle')}>
+          <Icon name="power" size={16} /> {row.activo ? 'Desactivar' : 'Activar'}
+        </button>
+        <div className="my-1 border-t border-muted" />
+        <button
+          className={cn(itemCls, 'text-destructive-900 hover:bg-destructive-100')}
+          onClick={() => fire('delete')}
+        >
+          <Icon name="trash-2" size={16} /> Eliminar usuario
+        </button>
+      </Popover>
     </>
   )
 }
 
 // ── Field ──────────────────────────────────────────────────────────────────
-// For controls that are not a plain Input (DropSelect, DatePickerInput, RolePicker).
+// For controls that are not a plain Input (CustomSelect, DatePickerInput, RolePicker).
 const mobileField = 'max-md:h-12 max-md:rounded-xl'
 
 function Field({
@@ -357,7 +391,7 @@ function RoleSelect({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <DropSelect
+      <CustomSelect
         ariaLabel="Rol"
         value={value}
         onChange={(v) => onChange(v as Rol)}
@@ -586,7 +620,7 @@ function UsuarioForm({
               readOnly
             />
           ) : (
-            <DropSelect
+            <CustomSelect
               value={d.activo ? '1' : '0'}
               onChange={(v) => set('activo', v === '1')}
               options={[
@@ -837,310 +871,6 @@ function ChangeRoleForm({
   )
 }
 
-// ── DatePickerInput ────────────────────────────────────────────────────────
-// Same calendar as the date filters of Animales: one look for every date picker.
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
-
-function DatePickerInput({
-  value,
-  onChange,
-  max,
-  min,
-  ariaLabel,
-}: {
-  value: string
-  onChange: (v: string) => void
-  max?: string
-  min?: string
-  ariaLabel?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const maxDate = max ? new Date(max + 'T12:00:00') : null
-  const minDate = min ? new Date(min + 'T12:00:00') : null
-  const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth())
-
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setViewYear(parsed.getFullYear())
-      setViewMonth(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-dp-drop]') &&
-        !(e.target as Element)?.closest('[data-dp-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const prevMonth = () =>
-    viewMonth === 0 ? (setViewYear((y) => y - 1), setViewMonth(11)) : setViewMonth((m) => m - 1)
-  const nextMonth = () =>
-    viewMonth === 11 ? (setViewYear((y) => y + 1), setViewMonth(0)) : setViewMonth((m) => m + 1)
-
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isToday = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) =>
-    (!!maxDate && new Date(viewYear, viewMonth, day) > maxDate) ||
-    (!!minDate && new Date(viewYear, viewMonth, day + 1) <= minDate)
-
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        aria-label={ariaLabel}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center gap-2',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-          mobileField,
-        )}
-      >
-        <Icon name="calendar" size={16} className="text-muted-foreground shrink-0" />
-        <span className={display ? 'text-foreground' : 'text-placeholder'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: Math.max(8, Math.min(rect.left, window.innerWidth - 288)),
-              width: 280,
-              zIndex: 10000,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
-                <Icon name="chevron-left" size={16} />
-              </IconButton>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <IconButton variant="ghost" size="sm" aria-label="Mes siguiente" onClick={nextMonth}>
-                <Icon name="chevron-right" size={16} />
-              </IconButton>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-2xs font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'size-8 mx-auto rounded-pill text-sm font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-white',
-                      !isSelected(day) &&
-                        isToday(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isToday(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
-// ── DropSelect ─────────────────────────────────────────────────────────────
-function DropSelect({
-  value,
-  onChange,
-  options,
-  ariaLabel,
-  className,
-}: {
-  value: string
-  onChange: (v: string) => void
-  options: Array<{ value: string; label: string; hint?: string }>
-  ariaLabel?: string
-  className?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const selected = options.find((o) => o.value === value)
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-ds-drop]') &&
-        !(e.target as Element)?.closest('[data-ds-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  return (
-    <div className={cn('relative', className)}>
-      <button
-        type="button"
-        ref={triggerRef}
-        data-ds-trigger=""
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => {
-          setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-          setOpen((v) => !v)
-        }}
-        className={cn(
-          'h-10 w-full px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between gap-2',
-          mobileField,
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-        )}
-      >
-        <span className="truncate text-foreground">{selected?.label ?? '-'}</span>
-        <Icon
-          name="chevron-down"
-          size={14}
-          className={cn(
-            'text-muted-foreground shrink-0 transition-transform duration-[120ms]',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-ds-drop=""
-            role="listbox"
-            aria-label={ariaLabel}
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: Math.max(
-                8,
-                Math.min(rect.left, window.innerWidth - Math.max(rect.width, 200) - 8),
-              ),
-              width: Math.max(rect.width, 200),
-              zIndex: 10000,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up p-1"
-          >
-            {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={o.value === value}
-                onMouseDown={() => {
-                  onChange(o.value)
-                  setOpen(false)
-                }}
-                className={cn(
-                  'flex w-full flex-col items-start gap-0.5 text-left px-3 py-2 text-md rounded-lg transition-colors duration-[80ms] cursor-pointer',
-                  o.value === value
-                    ? 'bg-primary text-primary-foreground font-semibold'
-                    : 'text-foreground hover:bg-muted',
-                )}
-              >
-                <span>{o.label}</span>
-                {o.hint && (
-                  <span
-                    className={cn(
-                      'text-2xs font-normal',
-                      o.value === value ? 'text-white/80' : 'text-muted-foreground',
-                    )}
-                  >
-                    {o.hint}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
-}
-
 const SORT_OPTIONS = [
   { value: '', label: 'Sin orden' },
   { value: 'nombre', label: 'Nombre' },
@@ -1297,6 +1027,7 @@ export function InvitationSent({
   onClose: () => void
 }) {
   const [sent, setSent] = useState(invitationSent)
+  const showToast = useToast()
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
   const retry = async () => {
@@ -1306,6 +1037,7 @@ export function InvitationSent({
     try {
       await onRetry()
       setSent(true)
+      showToast(`Correo de acceso reenviado a ${email}`)
     } catch (e) {
       setRetryError(e instanceof Error ? e.message : 'No se pudo enviar el correo.')
     } finally {
@@ -1422,24 +1154,16 @@ function UsuariosContent() {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [colFilters, setColFilters] = useState<Record<string, ColFilterVal>>({})
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModal, finishModal] = useModalHistory<ModalState>()
   // `/usuarios?invitar=1` (from the first-login guide) opens the invite form once.
   const [searchParams, setSearchParams] = useSearchParams()
   const wantsInvite = searchParams.get('invitar') === '1'
-  const [toast, setToast] = useState<{
-    text: string
-    kind: 'ok' | 'error'
-  } | null>(null)
+  const showToast = useToast()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000)
     return () => clearInterval(id)
   }, [])
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const filtered = useMemo(() => {
     let rows = [...data]
@@ -1527,6 +1251,8 @@ function UsuariosContent() {
       admin: data.filter((r) => r.rol === 'Administrador').length,
       oper: data.filter((r) => r.rol === 'Operario').length,
       lect: data.filter((r) => r.rol === 'Colaborador').length,
+      active: data.filter((r) => r.activo).length,
+      pending: data.filter((r) => r.pending).length,
     }),
     [data],
   )
@@ -1584,7 +1310,7 @@ function UsuariosContent() {
       }
       try {
         await update({ ...row, activo: true })
-        showToast(`${row.nombre} reactivado`)
+        showToast(`Usuario ${row.nombre} reactivado`)
       } catch (e) {
         showToast(e instanceof Error ? e.message : String(e), 'error')
       }
@@ -1605,6 +1331,8 @@ function UsuariosContent() {
     Operario: kpis.oper,
     Colaborador: kpis.lect,
   }
+  const activeByRole = (r: Rol) => data.filter((u) => u.rol === r && u.activo).length
+  const usedSeats = userCap?.used ?? data.length
   const planName = planStatus?.plan
     ? planStatus.plan.charAt(0).toUpperCase() + planStatus.plan.slice(1)
     : ''
@@ -1633,17 +1361,11 @@ function UsuariosContent() {
       {/* Filter popover backdrop */}
 
       <PageHeader
-        title="Usuarios"
-        subtitle="Gestiona el equipo que accede a TerraCore y su rol."
+        title="Equipo y accesos"
+        subtitle="Invita a las personas que trabajan contigo, asigna su rol y cargo, y activa o desactiva su acceso. El rol define qué módulos puede ver y modificar cada una."
         className="max-md:flex-col max-md:items-stretch"
         actions={
           <>
-            {userLimit !== null && (
-              <span className="flex items-center gap-1.5 self-center text-xs text-muted-foreground max-md:w-full max-md:rounded-xl max-md:border max-md:border-border max-md:bg-white max-md:px-3.5 max-md:py-3">
-                <Icon name="users" size={14} />
-                {userCap?.used ?? data.length} de {userLimit} usuarios del plan {planName}
-              </span>
-            )}
             <Button
               variant="outline"
               size="md"
@@ -1674,46 +1396,145 @@ function UsuariosContent() {
         }
       />
 
-      {/* Role cards */}
-      <div
-        className={cn(
-          'hidden gap-4 md:grid',
-          roleCards.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2',
-        )}
+      <SummaryCards
+        columns={userLimit !== null ? 3 : 2}
+        tiles={[
+          { value: kpis.total, label: 'Usuarios' },
+          { value: kpis.active, label: 'Activos' },
+          userLimit !== null
+            ? { value: `${usedSeats}/${userLimit}`, label: 'Cupo del plan', tone: 'accent' }
+            : { value: kpis.total - kpis.active, label: 'Inactivos', tone: 'error' },
+        ]}
       >
-        {roleCards.map((r) => (
-          <div
-            key={r}
-            className="flex items-start gap-3.5 rounded-xl border border-border bg-white px-[18px] py-4"
-          >
-            <span
-              className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-[11px]',
-                toneChip[ROLE_CHIP_TONE[r]],
-              )}
+        {(open) => (
+          <>
+            <KpiCard
+              label="Equipo"
+              icon={<Icon name="users" size={20} />}
+              value={kpis.total}
+              sub={`${kpis.admin} ${kpis.admin === 1 ? 'administrador' : 'administradores'} · ${kpis.oper} ${kpis.oper === 1 ? 'operario' : 'operarios'}`}
             >
-              <Icon name={ROLE_ICON[r]} size={20} />
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="flex items-baseline gap-2">
-                <h3 className="m-0 text-md font-semibold text-foreground">{r}</h3>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {roleCount[r]} {roleCount[r] === 1 ? 'usuario' : 'usuarios'}
-                </span>
-              </div>
-              <p className="m-0 text-xs leading-normal text-muted-foreground">
-                {ROLE_CARD_DESCRIPTIONS[r]}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
+              <KpiDistribution
+                label="Usuarios por rol"
+                open={open}
+                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
+                items={roleCards.map((r) => ({
+                  key: r,
+                  label: r,
+                  count: roleCount[r],
+                  barClass: ROLE_BAR[r],
+                  chipClass: toneChip[ROLE_CHIP_TONE[r]],
+                  icon: <Icon name={ROLE_ICON[r]} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={r}
+                      rows={[
+                        { label: 'Activos', value: String(activeByRole(r)) },
+                        { label: 'Inactivos', value: String(roleCount[r] - activeByRole(r)) },
+                      ]}
+                    />
+                  ),
+                }))}
+              >
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {roleCards.map((r) => (
+                    <li key={r}>
+                      <KpiNote>
+                        <strong className="font-semibold text-foreground">{r}:</strong>{' '}
+                        {ROLE_CARD_DESCRIPTIONS[r]}
+                      </KpiNote>
+                    </li>
+                  ))}
+                </ul>
+              </KpiDistribution>
+            </KpiCard>
+
+            <KpiCard
+              label="Acceso a la app"
+              icon={<Icon name="power" size={20} />}
+              status={{ kind: 'good', count: kpis.active }}
+              value={kpis.active}
+              sub={`con acceso · ${kpis.total - kpis.active} sin acceso`}
+            >
+              <KpiDistribution
+                label="Usuarios por estado"
+                open={open}
+                empty={<KpiEmpty>No hay usuarios registrados</KpiEmpty>}
+                note="Un usuario inactivo no puede entrar hasta que un administrador lo active."
+                items={[
+                  {
+                    key: 'activo',
+                    label: 'Activos',
+                    count: kpis.active,
+                    barClass: 'bg-success',
+                    chipClass: 'bg-success-100 text-success-foreground',
+                    icon: <Icon name="circle-check" size={15} />,
+                  },
+                  {
+                    key: 'inactivo',
+                    label: 'Inactivos',
+                    count: kpis.total - kpis.active,
+                    barClass: 'bg-muted-foreground',
+                    chipClass: 'bg-muted text-muted-foreground',
+                    icon: <Icon name="circle-off" size={15} />,
+                  },
+                  {
+                    key: 'pendiente',
+                    label: 'Sin enviar',
+                    count: kpis.pending,
+                    barClass: 'bg-warning-dot',
+                    chipClass: 'bg-warning-100 text-warning-foreground',
+                    icon: <Icon name="cloud-off" size={15} />,
+                  },
+                ]}
+              />
+            </KpiCard>
+
+            {userLimit !== null && (
+              <KpiCard
+                label="Cupo del plan"
+                icon={<Icon name="user-plus" size={20} />}
+                status={{ kind: 'warn', count: atUserLimit ? 1 : 0 }}
+                value={`${usedSeats} de ${userLimit}`}
+                sub={
+                  atUserLimit
+                    ? `cupo lleno en el plan ${planName}`
+                    : `usuarios del plan ${planName} · ${Math.max(userLimit - usedSeats, 0)} disponibles`
+                }
+              >
+                <KpiDistribution
+                  label="Cupo de usuarios del plan"
+                  open={open}
+                  empty={<KpiEmpty>Sin usuarios en el plan</KpiEmpty>}
+                  note="Cuenta todos los usuarios de la empresa, activos e inactivos."
+                  items={[
+                    {
+                      key: 'usados',
+                      label: 'Usados',
+                      count: usedSeats,
+                      barClass: 'bg-primary',
+                      chipClass: toneChip.primary,
+                    },
+                    {
+                      key: 'libres',
+                      label: 'Disponibles',
+                      count: Math.max(userLimit - usedSeats, 0),
+                      barClass: 'bg-border-strong',
+                      chipClass: 'bg-muted text-foreground',
+                    },
+                  ]}
+                />
+              </KpiCard>
+            )}
+          </>
+        )}
+      </SummaryCards>
 
       {/* ── Search, chips, filters and sort ───────────────────────────────── */}
       <div className="flex flex-col gap-3 md:rounded-xl md:border md:border-border md:bg-white md:px-4 md:py-3.5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <SearchField
-            className="w-full max-md:h-12 max-md:rounded-xl md:w-[280px]"
+            variant="toolbar"
             placeholder="Buscar por nombre, correo, rol…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -1748,7 +1569,7 @@ function UsuariosContent() {
             />
             <FilterButton
               label="Cargo"
-              kind="multi"
+              kind="list"
               options={positions}
               value={colFilters['position'] ?? null}
               onChange={(v) => setColFilter('position', v)}
@@ -1767,28 +1588,28 @@ function UsuariosContent() {
             />
             <FilterButton
               label="Rol"
-              kind="multi"
+              kind="list"
               options={noColaborador ? ROLES.filter((r) => r !== 'Colaborador') : ROLES}
               value={colFilters['rol'] ?? null}
               onChange={(v) => setColFilter('rol', v)}
             />
             <FilterButton
               label="Estado"
-              kind="multi"
+              kind="list"
               options={['Activo', 'Inactivo']}
               value={colFilters['activo'] ?? null}
               onChange={(v) => setColFilter('activo', v)}
             />
             <FilterButton
               label="Fecha de ingreso"
-              kind="daterange"
+              kind="date"
               value={colFilters['ingreso'] ?? null}
               maxDate={TODAY}
               onChange={(v) => setColFilter('ingreso', v)}
             />
             <FilterButton
               label="Último acceso"
-              kind="daterange"
+              kind="date"
               value={colFilters['ultimoAcceso'] ?? null}
               maxDate={TODAY}
               onChange={(v) => setColFilter('ultimoAcceso', v)}
@@ -1796,16 +1617,18 @@ function UsuariosContent() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground">Ordenar</span>
-            <DropSelect
-              ariaLabel="Ordenar por"
-              className="w-[170px] [&>button]:h-8 [&>button]:text-sm"
-              value={sortKey ?? ''}
-              onChange={(v) => {
-                setSortKey(v || null)
-                setSortDir('asc')
-              }}
-              options={SORT_OPTIONS}
-            />
+            <div className="w-[170px]">
+              <CustomSelect
+                ariaLabel="Ordenar por"
+                className="h-8 text-sm"
+                value={sortKey ?? ''}
+                onChange={(v) => {
+                  setSortKey(v || null)
+                  setSortDir('asc')
+                }}
+                options={SORT_OPTIONS}
+              />
+            </div>
             <IconButton
               variant="ghost"
               disabled={!sortKey}
@@ -1834,20 +1657,24 @@ function UsuariosContent() {
           />
         </div>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 md:gap-5 xl:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((r) => {
             const ua = formatLastAccess(r.ultimoAcceso, now)
             return (
               <li
                 key={r._uuid}
                 className={cn(
-                  'flex flex-col rounded-xl border border-border bg-white p-4 transition-shadow duration-[120ms] hover:shadow-md',
+                  'flex flex-col rounded-xl border bg-white p-5 transition-shadow duration-[120ms] hover:shadow-md',
+                  // An administrator stands out from the rest of the team.
+                  r.rol === 'Administrador'
+                    ? 'border-primary-100 bg-primary-50 ring-1 ring-primary-100'
+                    : 'border-border',
                   !r.activo && 'opacity-60',
                 )}
               >
-                <div className="flex items-start gap-3.5">
+                <div className="flex items-start gap-4">
                   <UserAvatar u={r} size={64} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-col">
                         <p className="m-0 flex items-center gap-1.5 text-base leading-tight font-semibold text-foreground">
@@ -1881,7 +1708,7 @@ function UsuariosContent() {
                     </div>
                   </div>
                 </div>
-                <dl className="m-0 mt-4 grid gap-2 border-t border-muted pt-3 text-xs">
+                <dl className="m-0 mt-5 grid gap-2.5 border-t border-muted pt-4 text-xs">
                   {(r.correo || r.telefono) && (
                     <div className="grid grid-cols-2 gap-2">
                       <div className="flex min-w-0 items-center gap-2 text-foreground">
@@ -1952,14 +1779,21 @@ function UsuariosContent() {
                 detail: result.detail,
                 queued: result.queued,
               })
-              showToast(result.queued ? `${u.nombre}: invitación guardada` : `${u.nombre} creado`)
+              showToast(
+                result.queued
+                  ? `Invitación de ${u.nombre} guardada sin conexión`
+                  : result.invitationSent
+                    ? `Invitación enviada a ${u.nombre}`
+                    : `Usuario ${u.nombre} creado, pero no se pudo enviar la invitación`,
+                result.queued || result.invitationSent ? 'ok' : 'error',
+              )
             } catch (e) {
               // 400 `plan_limit_reached`: the cap was hit between the status
               // and the click (another admin invited first). Same modal as the
               // button, with the `next_plan` the backend sent.
               const limit = planLimitReached(e)
               if (limit) {
-                setModal(null)
+                finishModal()
                 setPlanLimit({ nextPlan: limit.nextPlan })
                 window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
                 return
@@ -1984,8 +1818,8 @@ function UsuariosContent() {
           onSave={async (u) => {
             try {
               await update(u)
-              setModal(null)
-              showToast(`${u.nombre} actualizado`)
+              finishModal()
+              showToast(`Usuario ${u.nombre} actualizado`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -2000,8 +1834,8 @@ function UsuariosContent() {
           onSave={async (u) => {
             try {
               await update(u)
-              setModal(null)
-              showToast(`${u.nombre} ahora es ${u.rol}`)
+              finishModal()
+              showToast(`Rol de ${u.nombre} cambiado a ${u.rol}`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -2047,8 +1881,8 @@ function UsuariosContent() {
                 onClick={async () => {
                   try {
                     await update({ ...modal.row, activo: false })
-                    setModal(null)
-                    showToast(`${modal.row.nombre} desactivado`)
+                    finishModal()
+                    showToast(`Usuario ${modal.row.nombre} desactivado`)
                   } catch (e) {
                     showToast(e instanceof Error ? e.message : String(e), 'error')
                   }
@@ -2100,8 +1934,8 @@ function UsuariosContent() {
           onConfirm={async () => {
             try {
               await remove(modal.row._uuid)
-              setModal(null)
-              showToast(`${modal.row.nombre} eliminado`)
+              finishModal()
+              showToast(`Usuario ${modal.row.nombre} eliminado`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -2136,21 +1970,6 @@ function UsuariosContent() {
       )}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
-
-      {/* Toast */}
-      {toast && (
-        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

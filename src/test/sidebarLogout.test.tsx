@@ -22,6 +22,7 @@ import { AuthProvider } from '@/context/auth-context'
 import { SidebarNav } from '@/components/layout/SidebarNav'
 import { clearLocalData } from '@/lib/localData'
 import { logoutUser } from '@/services/auth'
+import { createVault, unlockSession } from '@/lib/offlineVault'
 import type { ModuleAccess } from '@/hooks/useModuleAccess'
 
 const ALL_ACCESS: ModuleAccess = {
@@ -36,6 +37,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 let hrefSetter: ReturnType<typeof vi.fn<(value: string) => void>>
@@ -152,5 +154,52 @@ describe('SidebarNav sign out', () => {
       </AuthProvider>,
     )
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  describe('a password session', () => {
+    const renderNav = () =>
+      render(
+        <AuthProvider>
+          <SidebarNav moduleAccess={ALL_ACCESS} />
+        </AuthProvider>,
+      )
+
+    it('asks, and "Cerrar sesión" keeps the data to sign back in offline', async () => {
+      await createVault('ana@finca.co', 'secreto-123')
+      const user = userEvent.setup()
+      renderNav()
+
+      await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+      const dialog = await screen.findByRole('alertdialog')
+      expect(dialog).toHaveTextContent('podrás volver a entrar sin internet')
+      const buttons = screen.getAllByRole('button', { name: 'Cerrar sesión' })
+      await user.click(buttons.at(-1)!)
+
+      await waitFor(() => expect(hrefSetter).toHaveBeenCalledWith('/ingresar'))
+      expect(logoutRequests).toEqual([])
+      expect(clearLocalData).not.toHaveBeenCalled()
+      expect((await unlockSession('ana@finca.co', 'secreto-123')).ok).toBe(true)
+    })
+
+    it('"Cerrar y borrar este dispositivo" revokes, wipes and forgets the offline sign-in', async () => {
+      await createVault('ana@finca.co', 'secreto-123')
+      outboxCount.mockResolvedValue(2)
+      const user = userEvent.setup()
+      renderNav()
+
+      await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+        'se pierden 2 cambios sin sincronizar',
+      )
+      await user.click(screen.getByRole('button', { name: /Cerrar y borrar este dispositivo/ }))
+
+      await waitFor(() => expect(hrefSetter).toHaveBeenCalledWith('/ingresar'))
+      expect(logoutRequests).toEqual([{ refresh: 'refresh-1' }])
+      expect(clearLocalData).toHaveBeenCalledTimes(1)
+      expect(await unlockSession('ana@finca.co', 'secreto-123')).toEqual({
+        ok: false,
+        reason: 'none',
+      })
+    })
   })
 })

@@ -32,7 +32,7 @@ export function prodImportSpecs(
       col: 'Nombre',
       type: 'text',
       desc: 'Nombre libre del lote',
-      ex: examples('Nombre'),
+      ex: examples('Nombre') || 'Ordeño de la mañana',
       note: null,
     },
     Rama: {
@@ -93,7 +93,7 @@ export function prodImportSpecs(
       type: 'number',
       desc: 'Cantidad producida',
       ex: '120',
-      note: 'Solo números, máximo 3 decimales con coma o punto, sin unidades',
+      note: 'Solo números, máximo 3 decimales con coma, como 12,5, sin unidades',
     },
     Unidad: {
       col: 'Unidad',

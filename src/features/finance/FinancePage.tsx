@@ -7,13 +7,20 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
+import { ModuleActions } from '@/components/molecules/module-actions'
+import { Segment } from '@/components/molecules/segmented'
+import { PageTabs } from '@/components/molecules/page-tabs'
 import { Icon } from '@/components/ui/icon'
+import { TextAction } from '@/components/ui/text-action'
+import { useRole } from '@/hooks/useRole'
 import { useActiveFacility } from '@/context/facility-context'
-import { cn } from '@/lib/utils'
-import { useFinanceSummary } from '@/hooks/useFinance'
+import { useFinanceSummary, useSuppliers } from '@/hooks/useFinance'
+import { useTabActions, type TabCreateAction } from '@/hooks/useTabActions'
+import { useLeaveTo, useReopen } from '@/hooks/useReturnTo'
+import type { DetailFigure } from './moneyTypes'
 import { ExpensesTab } from './ExpensesTab'
+import { FinanceTrendCard } from './FinanceTrendCard'
 import type { OpenTarget } from './FigureDetailModal'
-import { LocalFigureNotice } from './LocalFigureNotice'
 import { LossesTab } from './LossesTab'
 import { PersonnelTab } from './PersonnelTab'
 import { ProfitabilityTab } from './ProfitabilityTab'
@@ -23,7 +30,26 @@ import { SalesTab } from './SalesTab'
 import { StatementsTab } from './StatementsTab'
 import { SummaryTab } from './SummaryTab'
 import { SuppliersTab } from './SuppliersTab'
-import { isFacilityScoped, resolveActiveTab, visibleFinanceTabs, type FinanceTabKey } from './tabs'
+import {
+  FINANCE_CREATE,
+  isFacilityScoped,
+  resolveActiveTab,
+  visibleFinanceTabs,
+  type FinanceTabKey,
+  type TabCreateProps,
+} from './tabs'
+
+// What the next plan adds to these figures; Enterprise has no next plan.
+const FINANCE_UPSELL: Record<string, { text: string; plan: string }> = {
+  semilla: {
+    text: '¿Quieres más detalle? Con Profesional registras tus compras y proveedores, ves la rentabilidad de cada lote y sumas tus herramientas.',
+    plan: 'Profesional',
+  },
+  profesional: {
+    text: '¿Quieres más detalle? Con Enterprise registras pérdidas y ves cómo afectan tu resultado.',
+    plan: 'Enterprise',
+  },
+}
 
 const PLAN_LABELS: Record<string, string> = {
   semilla: 'Plan Semilla',
@@ -32,7 +58,7 @@ const PLAN_LABELS: Record<string, string> = {
 }
 
 export function FinancePage() {
-  const { summary, loading, error, refetch, source, hasPending } = useFinanceSummary()
+  const { summary, loading, error, refetch } = useFinanceSummary()
   const { activeFacility } = useActiveFacility()
   // `?tab=ventas&lote=<id>`: Producción's "Registrar salida > Venta" of a batch.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -40,16 +66,46 @@ export function FinancePage() {
   const [requestedTab, setRequestedTab] = useState<FinanceTabKey>(saleBatch ? 'ventas' : 'resumen')
   // The record a figure of the summary led to: its tab opens it.
   const [focus, setFocus] = useState<string | null>(null)
+  // The summary figure a record was opened from: closing the record reopens it,
+  // also when it was in another module (back from Animales or Salud animal).
+  const reopen = useReopen<{ figure: DetailFigure }>()
+  const [returnFigure, setReturnFigure] = useState<DetailFigure | null>(reopen?.figure ?? null)
+  const leaveTo = useLeaveTo()
   const navigate = useNavigate()
+  const { isAdmin, canWrite } = useRole()
+  const { suppliers } = useSuppliers()
+  // The tab whose create form the header button opened.
+  const [creatingTab, setCreatingTab] = useState<FinanceTabKey | null>(null)
+  const createProps = (tab: FinanceTabKey): TabCreateProps => ({
+    creating: creatingTab === tab,
+    onCreatingChange: (open) => setCreatingTab(open ? tab : null),
+  })
+  const createActions: Partial<Record<FinanceTabKey, TabCreateAction>> = {}
+  for (const [tab, action] of Object.entries(FINANCE_CREATE) as [
+    FinanceTabKey,
+    { label: string; icon: string },
+  ][]) {
+    createActions[tab] = {
+      ...action,
+      onCreate: canWrite ? () => setCreatingTab(tab) : undefined,
+      // A purchase is bought from an active supplier.
+      disabled: tab === 'compras' && !suppliers.some((s) => s.isActive),
+    }
+  }
+  const activeKey = summary ? resolveActiveTab(summary.plan_level, requestedTab) : requestedTab
+  const tabActions = useTabActions(activeKey, createActions)
 
-  const openRecord = (target: OpenTarget) => {
-    if (target.kind === 'animal') return navigate('/animales')
-    if (target.kind === 'health_event') return navigate('/salud-animal')
+  const openRecord = (target: OpenTarget, from: DetailFigure) => {
+    if (target.kind === 'animal') return leaveTo('/animales', { figure: from })
+    if (target.kind === 'health_event') return leaveTo('/salud-animal', { figure: from })
+    setReturnFigure(from)
     const tab: FinanceTabKey =
       target.kind === 'sale' ? 'ventas' : target.kind === 'expense' ? 'gastos' : 'compras'
     setFocus(target.id)
     setRequestedTab(tab)
   }
+
+  const backToSummary = () => setRequestedTab('resumen')
 
   if (loading) {
     return (
@@ -83,30 +139,46 @@ export function FinancePage() {
   const tabIsScoped = isFacilityScoped(activeTab)
   // A guide holds no figures, so neither the scope nor the facility notice applies to it.
   const showsFigures = activeTab !== 'recursos'
+  // Only an admin can change the plan, so nobody else is pointed at Suscripción.
+  const upsell = isAdmin ? FINANCE_UPSELL[summary.plan_level] : undefined
 
   return (
     <AppLayout activeNav="finance">
-      <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto">
+      <div className="p-4 md:p-6 lg:p-8 space-y-6">
         <PageHeader
           title={
             <span className="flex flex-wrap items-center gap-2.5">
-              Finanzas
+              Finanzas de tu finca
               <Badge tone="neutral" dot={false}>
                 {PLAN_LABELS[summary.plan_level] ?? summary.plan_level}
               </Badge>
             </span>
           }
-          subtitle={`Resumen financiero estimado · ${summary.mes}`}
-          actions={showsFigures ? <ScopeBadge scoped={tabIsScoped} /> : undefined}
+          subtitle={`Ventas, gastos, compras, proveedores y personal en un solo lugar, con el resultado estimado del periodo. Las pestañas disponibles dependen de tu plan. Mes: ${summary.mes}.`}
+          actions={
+            <>
+              {showsFigures && <ScopeBadge scoped={tabIsScoped} />}
+              <ModuleActions showScope={false} {...tabActions} />
+            </>
+          }
         />
-
-        <LocalFigureNotice source={source} hasPending={hasPending} />
 
         <Notice tone="brand" icon={<Icon name="info" size={16} className="shrink-0" />}>
           Los valores son estimados basados en precios registrados en cada módulo.
           {activeFacility &&
             tabIsScoped &&
             ' Los registros sin sede asignada solo cuentan en el consolidado.'}
+          {upsell && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {upsell.text}
+              <TextAction
+                onClick={() => navigate('/suscripcion')}
+                icon={<Icon name="sparkles" size={14} />}
+              >
+                Ver plan {upsell.plan}
+              </TextAction>
+            </span>
+          )}
         </Notice>
 
         {activeFacility && showsFigures && !tabIsScoped && (
@@ -120,54 +192,63 @@ export function FinancePage() {
           </Notice>
         )}
 
-        <div
-          role="tablist"
-          aria-label="Secciones de finanzas"
-          className="flex gap-1 overflow-x-auto border-b border-border"
+        <PageTabs
+          ariaLabel="Secciones de finanzas"
+          value={activeTab}
+          onValueChange={(nv) => {
+            setReturnFigure(null)
+            setCreatingTab(null)
+            setRequestedTab(nv as FinanceTabKey)
+          }}
         >
           {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.key}
-              onClick={() => setRequestedTab(tab.key)}
-              className={cn(
-                '-mb-px inline-flex items-center gap-1.5 border-b-2 px-3.5 h-11 text-md whitespace-nowrap cursor-pointer',
-                'transition-colors duration-[120ms] ease-standard',
-                'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                activeTab === tab.key
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-muted-foreground font-medium hover:text-foreground',
-              )}
-            >
-              <Icon name={tab.icon} size={16} />
+            <Segment key={tab.key} value={tab.key}>
+              <Icon name={tab.icon} size={15} />
               {tab.label}
-            </button>
+            </Segment>
           ))}
-        </div>
+        </PageTabs>
 
         <div key={activeTab} className="animate-tc-fade-up">
-          {activeTab === 'resumen' && <SummaryTab summary={summary} onOpenRecord={openRecord} />}
+          {activeTab === 'resumen' && (
+            <SummaryTab
+              summary={summary}
+              onOpenRecord={openRecord}
+              initialDetail={returnFigure}
+              trend={<FinanceTrendCard level={summary.plan_level} />}
+            />
+          )}
           {activeTab === 'ventas' && (
             <SalesTab
               focusId={focus}
               onFocused={() => setFocus(null)}
+              onFocusClosed={backToSummary}
               newSaleBatch={saleBatch}
+              {...createProps('ventas')}
               onNewSaleOpened={() => setSearchParams({}, { replace: true })}
             />
           )}
           {activeTab === 'gastos' && (
-            <ExpensesTab focusId={focus} onFocused={() => setFocus(null)} />
+            <ExpensesTab
+              {...createProps('gastos')}
+              focusId={focus}
+              onFocused={() => setFocus(null)}
+              onFocusClosed={backToSummary}
+            />
           )}
-          {activeTab === 'personal' && <PersonnelTab />}
+          {activeTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
           {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
-          {activeTab === 'rentabilidad' && <ProfitabilityTab />}
-          {activeTab === 'proveedores' && <SuppliersTab />}
+          {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
+          {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
           {activeTab === 'compras' && (
-            <PurchasesTab focusId={focus} onFocused={() => setFocus(null)} />
+            <PurchasesTab
+              {...createProps('compras')}
+              focusId={focus}
+              onFocused={() => setFocus(null)}
+              onFocusClosed={backToSummary}
+            />
           )}
-          {activeTab === 'perdidas' && <LossesTab />}
+          {activeTab === 'perdidas' && <LossesTab {...createProps('perdidas')} />}
           {activeTab === 'recursos' && <ResourcesTab planLevel={summary.plan_level} />}
         </div>
       </div>

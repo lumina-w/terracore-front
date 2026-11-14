@@ -16,6 +16,10 @@ describe('productionPeriodFromParam', () => {
       to: '2026-03-10',
     })
   })
+  it('opens 3 or 12 calendar months for the other chart periods', () => {
+    expect(productionPeriodFromParam('3m', '2026-02-10')?.from).toBe('2025-12-01')
+    expect(productionPeriodFromParam('12m', '2026-11-13')?.from).toBe('2025-12-01')
+  })
   it('keeps a preset and ignores an unknown value', () => {
     expect(productionPeriodFromParam('90d', '2026-11-13')).toEqual({ period: '90d' })
     expect(productionPeriodFromParam('nope', '2026-11-13')).toBeNull()

@@ -1,3 +1,4 @@
+import { parseCommaDecimal } from '@/components/shared/importCommon'
 // The pure parser lives next to the modal that uses it, so tests import it directly.
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react'
@@ -5,7 +6,7 @@ import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvIm
 import { headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
 import type { Insumo } from '@/features/insumos/types'
 import { parseCsvText, type CsvParseResult, type CsvPreviewRow } from '@/lib/csv'
-import { parseQuantityText, toQtyString } from '@/lib/quantity'
+import { toQtyString } from '@/lib/quantity'
 import { localToday } from './doseStatus'
 import {
   VAC_COLUMNS,
@@ -21,11 +22,20 @@ import { DOSE_UNITS } from './types'
 export interface VacImportAnimal {
   code: string
   facility?: string | null
+  /** Day it left the herd: no event can be dated after it. */
+  exitedAt?: string | null
+}
+
+/** A user the Veterinario column may name. */
+export interface VacImportVet {
+  id: string
+  name: string
 }
 
 export interface VacImportContext {
   animals: VacImportAnimal[]
   insumos: Insumo[]
+  vets?: VacImportVet[]
   /** YYYY-MM-DD; defaults to the local calendar day. */
   today?: string
 }
@@ -50,6 +60,7 @@ const HEADER_NAMES: Record<Column, string[]> = {
   Costo: ['Costo', 'treatment_cost'],
   'Próxima dosis aplicada': ['Próxima dosis aplicada', 'Proxima_aplicada', 'next_dose_applied'],
   Notas: ['Notas', 'Nota', 'notes'],
+  Veterinario: ['Veterinario', 'Responsable', 'responsible'],
 }
 
 const RESULT_TO_API: Record<string, 'exitoso' | 'reaccion'> = {
@@ -130,7 +141,7 @@ export function vaccineSupplyNames(insumos: Insumo[]): string[] {
  */
 export function parseVacunasCsv(
   text: string,
-  { animals, insumos, today = localToday() }: VacImportContext,
+  { animals, insumos, vets = [], today = localToday() }: VacImportContext,
 ): CsvParseResult<VacunaImportRow> {
   const table = parseCsvText(text.replace(/^\uFEFF/, ''))
   if (table.length < 2) return { rows: [], errors: ['El archivo está vacío o sin datos.'] }
@@ -145,6 +156,7 @@ export function parseVacunasCsv(
   if (errors.length > 0) return { rows: [], errors }
 
   const animalByCode = new Map(animals.map((a) => [a.code.trim().toLowerCase(), a]))
+  const vetByName = new Map(vets.map((v) => [norm(v.name), v]))
   const allowedUnits = new Set(DOSE_UNITS.map(unitKey))
   const seen = new Map<string, number>()
   const rows: CsvPreviewRow<VacunaImportRow>[] = []
@@ -168,6 +180,7 @@ export function parseVacunasCsv(
     const findings = cell('Hallazgos')
     const statusRaw = cell('Estado nuevo')
     const notes = cell('Notas')
+    const vetRaw = cell('Veterinario')
 
     const problems: string[] = []
 
@@ -199,13 +212,17 @@ export function parseVacunasCsv(
       problems.push(
         `Columna Aplicada: "${applied}" es una fecha futura: el evento no puede ser posterior a hoy`,
       )
+    else if (animal?.exitedAt && applied > animal.exitedAt.slice(0, 10))
+      problems.push(
+        `Columna Aplicada: "${applied}" es posterior a la salida del animal del hato (${animal.exitedAt.slice(0, 10)})`,
+      )
 
     if (expires && !isRealDate(expires))
       problems.push(
         `Columna Próxima dosis: "${expires}" no es una fecha válida (formato: YYYY-MM-DD)`,
       )
 
-    const dose = doseRaw ? parseQuantityText(doseRaw) : null
+    const dose = doseRaw ? parseCommaDecimal(doseRaw, 3) : null
     if (withProduct && !doseRaw) problems.push('Columna Dosis: vacío (requerido)')
     else if (doseRaw && dose === null)
       problems.push(`Columna Dosis: "${doseRaw}" debe ser un número con máximo 3 decimales`)
@@ -244,6 +261,10 @@ export function parseVacunasCsv(
         `Columna Próxima dosis aplicada: "${nextAppliedRaw}" no reconocido: esperado: Sí o No`,
       )
 
+    const vet = vetRaw ? vetByName.get(norm(vetRaw)) : undefined
+    if (vetRaw && !vet)
+      problems.push(`Columna Veterinario: "${vetRaw}" no es un usuario de tu finca`)
+
     if (notes.length > NOTES_MAX) problems.push(`Columna Notas: máximo ${NOTES_MAX} caracteres`)
 
     if (animalRaw && applied) {
@@ -274,6 +295,7 @@ export function parseVacunasCsv(
       if (eventType === 'revision') data.findings = findings
       if (eventType === 'cambio_estado' && status) data.health_status_after = status
       if (notes) data.notes = notes
+      if (vet) data.responsible = vet.id
     }
 
     rows.push({
@@ -290,13 +312,14 @@ export function parseVacunasCsv(
         expires,
         doseRaw,
         unitRaw,
-        loteRaw,
         resultRaw,
-        costRaw,
         nextAppliedRaw,
+        vetRaw,
+        costRaw,
+        notes,
+        loteRaw,
         findings,
         statusRaw,
-        notes,
       ],
       data,
     })
@@ -310,97 +333,70 @@ function templateRows(animals: VacImportAnimal[], vaccineNames: string[]): strin
   const code = animals[0]?.code ?? 'BOV-001'
   const vaccine = vaccineNames[0] ?? 'Aftosa'
   // Sede and Ubicación are left empty: TerraCore takes them from the animal's history.
+  const ex = (v: Partial<Record<Column, string>>) => VAC_COLUMNS.map((c) => v[c] ?? '')
   return [
-    [
-      code,
-      'Vacunación',
-      vaccine,
-      '2025-03-14',
-      '',
-      '',
-      '2026-03-14',
-      '2',
-      'ml',
-      'L-2025-03',
-      'exitoso',
-      '25000',
-      'No',
-      '',
-      '',
-      '',
-    ],
-    [
-      code,
-      'Tratamiento',
-      'Ivermectina',
-      '2025-06-02',
-      '',
-      '',
-      '',
-      '10',
-      'ml',
-      '',
-      'exitoso',
-      '0',
-      '',
-      '',
-      '',
-      'Desparasitación',
-    ],
-    [
-      code,
-      'Revisión',
-      '',
-      '2025-07-10',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '0',
-      '',
-      'Cojera leve',
-      '',
-      '',
-    ],
-    [
-      code,
-      'Cambio de estado',
-      '',
-      '2025-07-10',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '0',
-      '',
-      '',
-      'En tratamiento',
-      '',
-    ],
+    ex({
+      Animal: code,
+      'Tipo de evento': 'Vacunación',
+      Vacuna: vaccine,
+      Aplicada: '2025-03-14',
+      'Próxima dosis': '2026-03-14',
+      Dosis: '2',
+      Unidad: 'ml',
+      Resultado: 'exitoso',
+      'Próxima dosis aplicada': 'No',
+      Costo: '25000',
+      Lote: 'L-2025-03',
+    }),
+    ex({
+      Animal: code,
+      'Tipo de evento': 'Tratamiento',
+      Vacuna: 'Ivermectina',
+      Aplicada: '2025-06-02',
+      Dosis: '10',
+      Unidad: 'ml',
+      Resultado: 'exitoso',
+      Costo: '0',
+      Notas: 'Desparasitación',
+    }),
+    ex({
+      Animal: code,
+      'Tipo de evento': 'Revisión',
+      Aplicada: '2025-07-10',
+      Costo: '0',
+      Hallazgos: 'Cojera leve',
+    }),
+    ex({
+      Animal: code,
+      'Tipo de evento': 'Cambio de estado',
+      Aplicada: '2025-07-10',
+      Costo: '0',
+      'Estado nuevo': 'En tratamiento',
+    }),
   ]
 }
 
 export function VacunasImportModal({
   animals,
   insumos,
+  vets = [],
   onCancel,
   onImport,
   onOpen,
 }: {
   animals: VacImportAnimal[]
   insumos: Insumo[]
+  vets?: VacImportVet[]
   onCancel: () => void
   onImport: (rows: VacunaImportRow[]) => Promise<CsvImportOutcome>
   onOpen?: () => void
 }) {
   const vaccineNames = useMemo(() => vaccineSupplyNames(insumos), [insumos])
-  const specs = useMemo(() => vacImportSpecs(vaccineNames), [vaccineNames])
+  const vetNames = useMemo(
+    () => vets.map((v) => v.name).sort((a, b) => a.localeCompare(b, 'es')),
+    [vets],
+  )
+  const specs = useMemo(() => vacImportSpecs(vaccineNames, vetNames), [vaccineNames, vetNames])
   const required = VAC_REQUIRED_COLS
   return (
     <CsvImportModal
@@ -409,7 +405,7 @@ export function VacunasImportModal({
       headers={VAC_COLUMNS}
       specs={specs}
       errorsFilename="salud-animal-errores"
-      parse={(text) => parseVacunasCsv(text, { animals, insumos })}
+      parse={(text) => parseVacunasCsv(text, { animals, insumos, vets })}
       onImport={onImport}
       onCancel={onCancel}
       onOpen={onOpen}

@@ -6,7 +6,7 @@ vi.mock('@/features/insumos/insumosService', async (orig) => ({
   getStockMovements: vi.fn().mockResolvedValue([]),
 }))
 
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { nextInsumoCode } from '@/features/insumos/importSpecs'
 import { ImportAnimation } from '@/components/shared/ImportAnimation'
@@ -88,7 +88,7 @@ describe('ImportAnimation', () => {
 })
 
 describe('SupplyDetailModal', () => {
-  it('keeps the supply facts and orders the buttons Cerrar, Ajustar stock, Eliminar, Editar', async () => {
+  it('keeps the supply facts and makes Ajustar stock the primary action', async () => {
     const onAdjust = vi.fn()
     render(
       <SupplyDetailModal
@@ -109,15 +109,15 @@ describe('SupplyDetailModal', () => {
     const labels = within(dialog)
       .getAllByRole('button')
       .map((b) => b.textContent?.trim())
-    expect(labels).toEqual(['Cerrar', 'Ajustar stock', 'Eliminar', 'Editar'])
-    await userEvent.click(within(dialog).getByText('Ajustar stock'))
+    expect(labels).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Ajustar stock'])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ajustar stock' }))
     expect(onAdjust).toHaveBeenCalledWith(SUPPLY)
     expect(await screen.findByText('Sin movimientos registrados.')).toBeInTheDocument()
   })
 })
 
 describe('SuppliesSummaryCards', () => {
-  it('gives the inventory value a collapsible detail', async () => {
+  it('breaks the inventory value down by type, closed by default', async () => {
     render(
       <SuppliesSummaryCards
         insumos={[
@@ -134,9 +134,13 @@ describe('SuppliesSummaryCards', () => {
         loading={false}
       />,
     )
+    const value = screen.getByRole('img', { name: 'Valor por tipo' })
+    expect(value.children).toHaveLength(2)
+    expect(screen.getAllByText('Medicamento').length).toBeGreaterThan(0)
+    // Closed by default, like every collapsible card.
     await userEvent.click(screen.getByText('Ver resumen'))
-    expect(screen.getByText('Mayor valor: Vacuna')).toBeInTheDocument()
-    expect(screen.getAllByText('Aftosa').length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByText('Colapsar resumen'))
+    expect(screen.getByText('Ver resumen')).toBeInTheDocument()
   })
 })
 
@@ -211,12 +215,14 @@ describe('CropDetailModal footer', () => {
     onReopenCycle: vi.fn(),
   }
 
-  it('orders an open cycle Cerrar, Cerrar ciclo, Eliminar, Editar, without Pérdida', () => {
+  it('orders an open cycle Cerrar, Editar, Eliminar and Cerrar ciclo as the primary action', () => {
     render(<CropDetailModal crop={crop} {...props} />)
-    expect(labels()).toEqual(['Cerrar', 'Cerrar ciclo', 'Eliminar', 'Editar'])
+    expect(labels()).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Cerrar ciclo'])
+    fireEvent.click(screen.getByText('Cerrar ciclo'))
+    expect(props.onCloseCycle).toHaveBeenCalled()
   })
 
-  it('puts Reabrir where Cerrar ciclo goes once the cycle is closed', () => {
+  it('offers Reabrir ciclo instead of Cerrar ciclo once the cycle is closed', () => {
     render(
       <CropDetailModal
         crop={{
@@ -228,6 +234,6 @@ describe('CropDetailModal footer', () => {
         {...props}
       />,
     )
-    expect(labels()).toEqual(['Cerrar', 'Reabrir', 'Eliminar', 'Editar'])
+    expect(labels()).toEqual(['Cerrar', 'Editar', 'Eliminar', 'Reabrir ciclo'])
   })
 })

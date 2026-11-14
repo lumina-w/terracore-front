@@ -1,83 +1,94 @@
 import React from 'react'
 import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
-import { Label } from '@/components/ui/label'
-import { CustomSelect } from '@/components/shared/form-fields'
+import { FilterButton } from '@/components/shared/SortableTh'
+import type { ColumnDef, HeadControls } from '@/components/shared/useTableControls'
 
-export type MobileFilterSelect = {
-  id: string
-  label: string
-  /** The option currently picked; `allLabel` when no filter is on. */
-  value: string
-  allLabel: string
-  options: readonly string[]
-  /** Receives null when `allLabel` is picked. */
-  onChange: (v: string | null) => void
+/** The words of each sort direction, by the column's filter kind. */
+function sortWords(c: ColumnDef<unknown>): { asc: string; desc: string } {
+  if (c.filter === 'date') return { asc: 'Más antigua', desc: 'Más reciente' }
+  if (c.filter === 'number') return { asc: 'Menor → Mayor', desc: 'Mayor → Menor' }
+  return { asc: 'A → Z', desc: 'Z → A' }
 }
 
-export type MobileSort = {
-  key: string
-  label: string
-  icon?: string
-  asc: string
-  desc: string
-}
+const firstDir = (c: ColumnDef<unknown>) => c.sortFirst ?? (c.filter === 'date' ? 'desc' : 'asc')
 
 /**
- * The filters of every module list below `lg`: dropdowns in two columns (no
- * chip row that scrolls sideways on a phone), optional toggle chips, then one
- * chip per sortable field that cycles asc, desc and no order. The dropdown
- * menus fade in and out through `lib/motion.ts`.
+ * The filters of every module list below `lg`, where the table headers are
+ * hidden. They are built from the same columns as the table, so a phone filters
+ * by the same kinds (`text`, `digits`, `number`, `date`, `list`) and sorts by
+ * the same values: one `FilterButton` per column in `filters`, optional toggle
+ * chips, then one chip per column in `sorts` that cycles its first direction,
+ * the other one and no order.
  */
-export function MobileListFilters({
-  selects,
-  toggles,
+export function MobileListFilters<T>({
+  columns,
+  controls,
+  filters,
   sorts,
-  sortKey,
-  sortDir,
-  onSort,
+  toggles,
 }: {
-  selects: MobileFilterSelect[]
+  columns: ColumnDef<T>[]
+  controls: HeadControls & { clearSort?: () => void }
+  /** Keys of the columns offered as filters, in this order. */
+  filters: string[]
+  /** Keys of the columns offered as sort chips, in this order. */
+  sorts: string[]
   toggles?: React.ReactNode
-  sorts: MobileSort[]
-  sortKey: string | null
-  sortDir: 'asc' | 'desc'
-  onSort: (key: string) => void
 }) {
+  const byKey = new Map(columns.map((c) => [c.key, c as ColumnDef<unknown>]))
+  const pick = (keys: string[]) =>
+    keys.map((k) => byKey.get(k)).filter((c): c is ColumnDef<unknown> => !!c && c.filter !== 'none')
+  const filterCols = pick(filters)
+  const sortCols = pick(sorts)
+
+  const cycle = (c: ColumnDef<unknown>) => {
+    const first = firstDir(c)
+    if (controls.sortKey === c.key && controls.sortDir !== first && controls.clearSort)
+      controls.clearSort()
+    else controls.onSort(c.key)
+  }
+
   return (
     <div className="lg:hidden flex flex-col gap-2">
-      {selects.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          {selects.map((s) => (
-            <div key={s.id} className="flex flex-col gap-1 min-w-0">
-              <Label htmlFor={s.id} className="mb-0 text-xs">
-                {s.label}
-              </Label>
-              <CustomSelect
-                id={s.id}
-                value={s.value}
-                options={[s.allLabel, ...s.options]}
-                onChange={(v) => s.onChange(v === s.allLabel ? null : v)}
-                className="max-md:h-12 max-md:rounded-xl max-md:text-base max-md:px-3.5"
+      {filterCols.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {filterCols.map((c) =>
+            c.filter === 'none' ? null : (
+              <FilterButton
+                key={c.key}
+                label={c.label}
+                kind={c.filter}
+                options={c.options ?? controls.options?.[c.key]}
+                optionLabels={c.optionLabels}
+                value={controls.filters[c.key] ?? null}
+                onChange={(v) => controls.setFilter(c.key, v)}
+                maxDate={c.maxDate}
+                rangeDecimals={c.rangeDecimals}
+                numberFormat={c.format}
               />
-            </div>
-          ))}
+            ),
+          )}
         </div>
       )}
       {toggles && <div className="flex flex-wrap gap-1.5">{toggles}</div>}
-      {sorts.length > 0 && (
+      {sortCols.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
-          {sorts.map((s, i) => (
-            <div key={s.key} className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {i === 0 ? `Ordenar por ${s.label.toLowerCase()}:` : `${s.label}:`}
-              </span>
-              <Chip active={sortKey === s.key} className="max-md:h-9" onClick={() => onSort(s.key)}>
-                <Icon name={s.icon ?? 'arrow-up-down'} size={12} />
-                {sortKey === s.key ? (sortDir === 'asc' ? s.asc : s.desc) : 'Sin orden'}
-              </Chip>
-            </div>
-          ))}
+          {sortCols.map((c, i) => {
+            const active = controls.sortKey === c.key
+            const words = sortWords(c)
+            return (
+              <div key={c.key} className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {i === 0 ? `Ordenar por ${c.label.toLowerCase()}:` : `${c.label}:`}
+                </span>
+                <Chip active={active} className="max-md:h-9" onClick={() => cycle(c)}>
+                  <Icon name={c.filter === 'date' ? 'calendar' : 'arrow-up-down'} size={12} />
+                  {active ? words[controls.sortDir] : 'Sin orden'}
+                </Chip>
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

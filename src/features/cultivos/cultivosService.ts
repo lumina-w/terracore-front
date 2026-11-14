@@ -1,4 +1,5 @@
 import { assertRowsHaveFacility } from '@/lib/facilityGuard'
+import type { CropImportRow } from './cultivosCsv'
 import {
   CLOSE_REASONS,
   LEGACY_CROP_TYPES,
@@ -8,7 +9,6 @@ import {
   type CloseReason,
   type Crop,
   type CropClosure,
-  type CropDraft,
   type CropStatus,
   type CropType,
   type LossCause,
@@ -105,7 +105,7 @@ export function cropFromRow(row: Record<string, unknown>): Crop {
 }
 
 /** The fields the server accepts for a crop (what `POST/PATCH /crops/` and `/sync/` read). */
-export function cropToPayload(draft: CropDraft): Record<string, unknown> {
+export function cropToPayload(draft: CropImportRow): Record<string, unknown> {
   // An empty cost is left out: the backend rejects an explicit null/'' on a field
   // that already has a value, and a create without it is refused by the form.
   const costs: Record<string, unknown> = {}
@@ -124,6 +124,17 @@ export function cropToPayload(draft: CropDraft): Record<string, unknown> {
     location: draft.location,
     facility: draft.facility,
     note: draft.note,
+    // An imported cycle keeps how it stood: closed, and its partial losses.
+    ...(draft.close_reason
+      ? {
+          close_reason: draft.close_reason,
+          closed_at: draft.closed_at,
+          loss_cause: draft.loss_cause ?? '',
+          close_note: draft.close_note ?? '',
+          status: STATUS_BY_REASON[draft.close_reason],
+        }
+      : {}),
+    ...(draft.partial_losses?.length ? { partial_losses: draft.partial_losses } : {}),
   }
 }
 
@@ -201,7 +212,7 @@ export type CropImportResult =
  * A 400 with `VALIDATION_FAILED` is a normal result (per-row errors to show),
  * not an exception: only a genuine failure (403, 500, ...) throws.
  */
-export async function importCrops(records: CropDraft[]): Promise<CropImportResult> {
+export async function importCrops(records: CropImportRow[]): Promise<CropImportResult> {
   // Offline the rows were already validated by the CSV parser of the page:
   // they are saved like manual creations and `/sync/` checks them again later.
   // A facility is mandatory: refused before any request or outbox entry.
@@ -235,7 +246,7 @@ export async function importCrops(records: CropDraft[]): Promise<CropImportResul
   return res.json()
 }
 
-async function importOffline(records: CropDraft[]): Promise<CropImportResult> {
+async function importOffline(records: CropImportRow[]): Promise<CropImportResult> {
   await queueImportedRows('crops', records.map(cropToPayload))
   return {
     status: 'SUCCESS',

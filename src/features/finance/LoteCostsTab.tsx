@@ -1,19 +1,51 @@
 import { SectionCard } from '@/components/molecules/section-card'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { TableSkeleton } from '@/components/ui/skeleton'
-import { colMinWidth } from '@/lib/tableWidths'
+import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
+import { col, useTableControls } from '@/components/shared/useTableControls'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { useLoteCosts } from '@/hooks/useFinance'
 import { CalcExplainer } from './CalcExplainer'
-import { LocalFigureNotice } from './LocalFigureNotice'
 import { explainAll } from './calculationGuide'
 import { fmtMoney, fmtPct, productLabel } from './format'
-import { CardNote, StateMessage, tdCls, thCls } from './ui'
+import { CardNote, StateMessage } from './ui'
+
+type LoteCost = ReturnType<typeof useLoteCosts>['loteCosts'][number]
+
+const MONEY = 'text-right tabular-nums'
+
+const money = (key: string, label: string, value: (c: LoteCost) => number | null) =>
+  col<LoteCost>({ key, label, filter: 'number', format: 'money', value })
+
+const columns = [
+  col<LoteCost>({ key: 'lote', label: 'Lote', filter: 'text', value: (c) => c.batchCode }),
+  col<LoteCost>({
+    key: 'producto',
+    label: 'Producto',
+    filter: 'list',
+    value: (c) => productLabel(c.productType),
+  }),
+  money('ingreso', 'Ingreso', (c) => c.revenue),
+  money('insumos', 'Costo insumos', (c) => c.suppliesCost),
+  money('mano', 'Mano de obra', (c) => c.laborCost),
+  money('otros', 'Otros costos', (c) => c.otherCost),
+  money('total', 'Costo total', (c) => c.totalCost),
+  money('unitario', 'Costo unit.', (c) => c.unitCost),
+  money('margen', 'Margen', (c) => c.margin),
+  col<LoteCost>({
+    key: 'margenPct',
+    label: 'Margen %',
+    filter: 'number',
+    rangeDecimals: 1,
+    value: (c) => c.marginPct,
+  }),
+]
 
 export function LoteCostsTab() {
-  const { loteCosts, loading, error, source, hasPending } = useLoteCosts()
+  const { loteCosts, loading, error } = useLoteCosts()
+  const table = useTableControls(loteCosts, columns)
 
   if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por lote…" />
   if (error)
@@ -21,7 +53,6 @@ export function LoteCostsTab() {
 
   return (
     <div className="space-y-4">
-      <LocalFigureNotice source={source} hasPending={hasPending} />
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por lote"
@@ -46,36 +77,21 @@ export function LoteCostsTab() {
             description="Cuando registres lotes de producción, su costo aparecerá aquí."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
+          <DataTable>
+            <DataHead>
+              <ColumnHeads columns={columns} controls={table} />
+            </DataHead>
+            <tbody>
+              {table.rows.length === 0 ? (
                 <tr>
-                  <th className={cn(thCls, colMinWidth('Lote'))}>Lote</th>
-                  <th className={cn(thCls, colMinWidth('Producto'))}>Producto</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Ingreso'))}>Ingreso</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo insumos'))}>
-                    Costo insumos
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Mano de obra'))}>
-                    Mano de obra
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Otros costos'))}>
-                    Otros costos
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo total'))}>
-                    Costo total
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Costo unit.'))}>
-                    Costo unit.
-                  </th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Margen'))}>Margen</th>
-                  <th className={cn(thCls, 'text-right', colMinWidth('Margen %'))}>Margen %</th>
+                  <td colSpan={columns.length}>
+                    <EmptyState icon="search-x" title="Sin resultados" filtered />
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-muted">
-                {loteCosts.map((c) => (
-                  <tr key={c.id} className="hover:bg-background transition-colors duration-[120ms]">
-                    <td className={cn(tdCls, 'font-mono text-xs')}>
+              ) : (
+                table.rows.map((c) => (
+                  <DataRow key={c.id}>
+                    <td className={cn(TD, 'font-mono text-xs')}>
                       <div className="flex items-center gap-2">
                         {c.batchCode}
                         {c.isOverBudget && (
@@ -88,27 +104,20 @@ export function LoteCostsTab() {
                         )}
                       </div>
                     </td>
-                    <td className={tdCls}>{productLabel(c.productType)}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtMoney(c.revenue)}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(c.suppliesCost)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(c.laborCost)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(c.otherCost)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(c.totalCost)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                    <td className={TD}>{productLabel(c.productType)}</td>
+                    <td className={cn(TD, MONEY)}>{fmtMoney(c.revenue)}</td>
+                    <td className={cn(TD, MONEY)}>{fmtMoney(c.suppliesCost)}</td>
+                    <td className={cn(TD, MONEY)}>{fmtMoney(c.laborCost)}</td>
+                    <td className={cn(TD, MONEY)}>{fmtMoney(c.otherCost)}</td>
+                    <td className={cn(TD, MONEY)}>{fmtMoney(c.totalCost)}</td>
+                    <td className={cn(TD, MONEY)}>
                       {c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
                     </td>
                     <td
                       className={cn(
-                        tdCls,
-                        'text-right tabular-nums font-semibold',
+                        TD,
+                        MONEY,
+                        'font-semibold',
                         c.margin < 0 ? 'text-destructive-900' : 'text-success-foreground',
                       )}
                     >
@@ -116,8 +125,9 @@ export function LoteCostsTab() {
                     </td>
                     <td
                       className={cn(
-                        tdCls,
-                        'text-right tabular-nums font-semibold',
+                        TD,
+                        MONEY,
+                        'font-semibold',
                         c.marginPct !== null && c.marginPct < 0
                           ? 'text-destructive-900'
                           : 'text-foreground',
@@ -125,11 +135,11 @@ export function LoteCostsTab() {
                     >
                       {fmtPct(c.marginPct)}
                     </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </DataRow>
+                ))
+              )}
+            </tbody>
+          </DataTable>
         )}
       </SectionCard>
     </div>

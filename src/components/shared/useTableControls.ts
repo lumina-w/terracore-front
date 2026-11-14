@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { ColFilterVal, FilterKind, RangeFilter } from '@/components/shared/SortableTh'
+import type {
+  ColFilterVal,
+  FilterKind,
+  NumberFormat,
+  RangeFilter,
+} from '@/components/shared/SortableTh'
 
 /** What a column can be sorted and filtered by; `none` is a plain header (Notas, Acciones). */
 export type ColumnFilter = FilterKind | 'none'
@@ -8,23 +13,27 @@ type CellValue = string | number | null | undefined
 
 /**
  * One column of a shared table. The value drives both the sort and the filter, so a
- * column filters what it shows: a number for `range`, a YYYY-MM-DD (or ISO) date for
- * `daterange`, the option for `multi` and the text for `text`/`digits`.
+ * column filters what it shows: a number for `number`, a YYYY-MM-DD (or ISO) date for
+ * `date`, the option for `list` and the text for `text`/`digits`. The kind also sets
+ * the first sort direction (newest first for `date`, ascending for the rest) and the
+ * alignment (`number` right).
  */
 export interface ColumnDef<T> {
   key: string
   label: string
   filter: ColumnFilter
   value?: (row: T) => CellValue
-  /** Options of a `multi` filter; by default the distinct values of the rows. */
+  /** Options of a `list` filter; by default the distinct values of the rows. */
   options?: string[]
-  /** Text of each `multi` option, keyed by its value. */
+  /** Text of each `list` option, keyed by its value. */
   optionLabels?: Record<string, string>
-  /** Right-aligned header (figures). `range` columns are numeric by default. */
+  /** Right-aligned header (figures). `number` columns are numeric by default. */
   numeric?: boolean
   rangeDecimals?: number
+  /** `money` makes a `number` filter take COP amounts (2 decimals, `$`). */
+  format?: NumberFormat
   maxDate?: string
-  /** Direction of the first click on the header (newest dates first, say). */
+  /** Direction of the first click on the header; by default `desc` for `date`, else `asc`. */
   sortFirst?: 'asc' | 'desc'
   align?: 'left' | 'right' | 'center'
   className?: string
@@ -60,9 +69,9 @@ function matches(kind: FilterKind, cell: CellValue, f: ColFilterVal): boolean {
     return String(cell ?? '')
       .replace(/\D/g, '')
       .includes(String(f))
-  if (kind === 'multi') return (f as string[]).includes(String(cell ?? ''))
+  if (kind === 'list') return (f as string[]).includes(String(cell ?? ''))
   const { min, max } = f as RangeFilter
-  if (kind === 'range') {
+  if (kind === 'number') {
     if (cell == null || cell === '') return false
     const n = Number(cell)
     if (min !== '' && n < Number(min)) return false
@@ -74,6 +83,28 @@ function matches(kind: FilterKind, cell: CellValue, f: ColFilterVal): boolean {
   if (min && day < min) return false
   if (max && day > max) return false
   return true
+}
+
+/**
+ * The rows whose text holds every word of the search box, ignoring case and
+ * accents: the one search of every module list. `text` gives the searchable text
+ * of a row (its name, code, notes...).
+ */
+export function searchRows<T>(rows: T[], query: string, text: (row: T) => CellValue[]): T[] {
+  const words = norm(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return rows
+  return rows.filter((r) => {
+    const hay = text(r).map(norm).join(' ')
+    return words.every((w) => hay.includes(w))
+  })
+}
+
+/** The searchable text of a row: what its text, digits and list columns show. */
+export function columnSearchText<T>(columns: ColumnDef<T>[]): (row: T) => CellValue[] {
+  const searchable = columns.filter(
+    (c) => c.value && (c.filter === 'text' || c.filter === 'digits' || c.filter === 'list'),
+  )
+  return (row) => searchable.map((c) => c.value!(row))
 }
 
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
@@ -142,7 +173,8 @@ export function useTableControls<T>(
       if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
       else {
         setSortKey(key)
-        setSortDir(columns.find((c) => c.key === key)?.sortFirst ?? 'asc')
+        const c = columns.find((c) => c.key === key)
+        setSortDir(c?.sortFirst ?? (c?.filter === 'date' ? 'desc' : 'asc'))
       }
     },
     [sortKey, columns],
@@ -167,7 +199,7 @@ export function useTableControls<T>(
   const options = useMemo(() => {
     const out: Record<string, string[]> = {}
     for (const c of columns) {
-      if (c.filter !== 'multi') continue
+      if (c.filter !== 'list') continue
       out[c.key] =
         c.options ??
         [...new Set(rows.map((r) => String(c.value?.(r) ?? '')).filter(Boolean))].sort(
@@ -214,6 +246,6 @@ export interface HeadControls {
   setFilter: (key: string, v: ColFilterVal) => void
   openFilter: string | null
   setOpenFilter: (key: string | null) => void
-  /** Options of the `multi` columns that do not list their own. */
+  /** Options of the `list` columns that do not list their own. */
   options?: Record<string, string[]>
 }

@@ -14,6 +14,8 @@ type EmptyStateProps = {
    */
   filtered?: boolean
   action?: React.ReactNode
+  /** A drawing, such as the outline of the chart the panel will hold; the icon then moves left of the title. */
+  illustration?: React.ReactNode
   className?: string
 }
 
@@ -29,6 +31,7 @@ export function EmptyState({
   description,
   filtered = false,
   action,
+  illustration,
   className,
 }: EmptyStateProps) {
   const hint = filtered
@@ -41,10 +44,31 @@ export function EmptyState({
         className,
       )}
     >
-      <Icon name={filtered ? 'search-x' : icon} size={36} className="text-muted-foreground/40" />
-      <span className="text-base font-semibold text-foreground">
-        {filtered ? 'Sin resultados' : title}
-      </span>
+      {illustration ? (
+        // With a drawing, the drawing leads and the module icon sits left of the title.
+        <>
+          {illustration}
+          <span className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <Icon
+              name={filtered ? 'search-x' : icon}
+              size={18}
+              className="text-muted-foreground/60"
+            />
+            {filtered ? 'Sin resultados' : title}
+          </span>
+        </>
+      ) : (
+        <>
+          <Icon
+            name={filtered ? 'search-x' : icon}
+            size={36}
+            className="text-muted-foreground/40"
+          />
+          <span className="text-base font-semibold text-foreground">
+            {filtered ? 'Sin resultados' : title}
+          </span>
+        </>
+      )}
       {hint && <span className="max-w-md leading-relaxed">{hint}</span>}
       {action}
     </div>

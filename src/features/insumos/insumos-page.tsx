@@ -1,6 +1,9 @@
+import { commaDecimal } from '@/components/shared/importCommon'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { HistoryNotice } from '@/components/shared/HistoryNotice'
-import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
+import { ListPanel, ListPanelFooter, ListPanelHeader } from '@/components/shared/ListPanel'
 import type { ColFilterVal } from '@/components/shared/SortableTh'
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
@@ -9,14 +12,14 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { InsumosImportModal } from './insumosImport'
-import { INSUMO_CSV_COLS, nextInsumoCode } from './importSpecs'
+import { INSUMO_CONTENT_UNITS, INSUMO_CSV_COLS, nextInsumoCode } from './importSpecs'
+import { ComboInput } from '@/components/molecules/combo-input'
 import {
   ActionsCell,
   ColumnHeads,
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
   IdCell,
   NameCell,
   RowAction,
@@ -27,11 +30,12 @@ import {
 import { SupplyTypeIcon } from '@/components/ui/supply-type-icon'
 import { SearchField } from '@/components/molecules/search-field'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
-import { finishImportAnimation } from '@/lib/importAnimation'
-import { useTakenCodes } from '@/hooks/useTakenCodes'
+import { useSupplyNames, useTakenCodes } from '@/hooks/useTakenCodes'
+import { useSuppliers } from '@/hooks/useFinance'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { QTY_DECIMALS, fmtQty, quantityFromClean, roundQty } from '@/lib/quantity'
 import { createPortal } from 'react-dom'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { useSearchParams } from 'react-router-dom'
 import { Pagination } from '@/components/shared/Pagination'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -43,11 +47,11 @@ import { NumberInput } from '@/components/ui/number-input'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Chip } from '@/components/ui/chip'
-import { IconButton } from '@/components/ui/icon-button'
 import { InputGroup } from '@/components/molecules/input-group'
 import { Notice } from '@/components/molecules/notice'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
+import { useTabActions } from '@/hooks/useTabActions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { useEscapeToClose } from '@/hooks/useEscapeToClose'
@@ -66,9 +70,8 @@ import {
   STOCK_REASON_LABELS,
 } from '@/features/insumos/insumosService'
 import { fetchWithAuth } from '@/services/auth'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
-import { syncAfterImport } from '@/lib/afterImport'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import type { GlobalMovement } from '@/features/insumos/insumosService'
 import { MovimientosTable, MovimientosMobileCards } from '@/components/Insumos/MovimientosTable'
@@ -87,6 +90,9 @@ import { SupplyDetailModal } from '@/components/supplies/SupplyDetailModal'
 import { ExpandableNote } from '@/components/shared/ExpandableNote'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { getStockLevel, type StockLevel } from '@/features/insumos/stock'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 type InsumoRow = Insumo & { _stock: StockLevel }
 
@@ -126,8 +132,8 @@ function stockFilterFromUrl(f: string | null): Record<string, ColFilterVal> {
   if (f === 'stock_low' || f === 'critico') return { _stock: ['Crítico'] }
   return {}
 }
-const ALL_CATEGORIAS = 'Todos los tipos'
-const ALL_STOCK = 'Todos los niveles'
+const INSUMOS_SUBTITLE =
+  'Alimentos, medicamentos y demás suministros con su stock, costo y proveedor. Cada entrada o salida queda en Movimientos, y el nivel de stock te avisa cuando un insumo baja de su mínimo.'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -151,13 +157,15 @@ function toCSV(rows: Insumo[], facilityName: (id?: string | null) => string) {
         r.nombre,
         r.categoria,
         r.proveedor,
-        r.cantidad,
+        commaDecimal(r.cantidad),
         r.unidad,
-        r.minimo,
+        commaDecimal(r.contenidoPorUnidad),
+        r.contenidoPorUnidad != null ? (r.contenidoUnidad ?? '') : '',
+        commaDecimal(r.minimo),
         r.ubicacion ?? '',
         facilityName(r.facility),
         r.ultimaCompra,
-        r.unit_cost ?? '',
+        commaDecimal(r.unit_cost),
         r.nota ?? '',
       ]
         .map(csvEscape)
@@ -182,199 +190,6 @@ function StockPill({ level }: { level: StockLevel }) {
     <Badge tone={level === 'Suficiente' ? 'success' : level === 'Bajo' ? 'warning' : 'error'}>
       {level}
     </Badge>
-  )
-}
-
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-]
-const DAY_NAMES_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do']
-
-function DatePickerInput({
-  value,
-  onChange,
-  max,
-}: {
-  value: string
-  onChange: (v: string) => void
-  max?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const parsed = value ? new Date(value + 'T12:00:00') : null
-  const today = new Date()
-  const maxDate = max ? new Date(max + 'T12:00:00') : null
-  const [viewYear, setVY] = useState(parsed?.getFullYear() ?? today.getFullYear())
-  const [viewMonth, setVM] = useState(parsed?.getMonth() ?? today.getMonth())
-
-  const openPicker = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    if (parsed) {
-      setVY(parsed.getFullYear())
-      setVM(parsed.getMonth())
-    }
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-dp-drop]') &&
-        !(e.target as Element)?.closest('[data-dp-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  const canGoNext = !maxDate || new Date(viewYear, viewMonth + 1, 1) <= maxDate
-  const prevMonth = () => {
-    if (viewMonth === 0) {
-      setVY((y) => y - 1)
-      setVM(11)
-    } else setVM((m) => m - 1)
-  }
-  const nextMonth = () => {
-    if (!canGoNext) return
-    if (viewMonth === 11) {
-      setVY((y) => y + 1)
-      setVM(0)
-    } else setVM((m) => m + 1)
-  }
-  const firstDow = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
-  const cells: (number | null)[] = [
-    ...Array(firstDow).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ]
-
-  const selectDay = (day: number) => {
-    const mm = String(viewMonth + 1).padStart(2, '0')
-    const dd = String(day).padStart(2, '0')
-    onChange(`${viewYear}-${mm}-${dd}`)
-    setOpen(false)
-  }
-
-  const isSelected = (day: number) =>
-    parsed?.getFullYear() === viewYear &&
-    parsed?.getMonth() === viewMonth &&
-    parsed?.getDate() === day
-  const isToday = (day: number) =>
-    today.getFullYear() === viewYear && today.getMonth() === viewMonth && today.getDate() === day
-  const isDisabled = (day: number) => !!maxDate && new Date(viewYear, viewMonth, day) > maxDate
-  const display = parsed
-    ? `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`
-    : ''
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-dp-trigger=""
-        onClick={open ? () => setOpen(false) : openPicker}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md bg-white text-left flex items-center justify-between max-md:h-12 max-md:rounded-xl',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-        )}
-      >
-        <span className={display ? 'text-foreground' : 'text-muted-foreground'}>
-          {display || 'DD/MM/AAAA'}
-        </span>
-        <Icon name="calendar" size={15} className="text-muted-foreground shrink-0 ml-2" />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-dp-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: 280,
-              zIndex: 9999,
-            }}
-            className="bg-card border border-border rounded-lg shadow-xl overflow-hidden animate-tc-fade-up"
-          >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <IconButton variant="ghost" size="sm" aria-label="Mes anterior" onClick={prevMonth}>
-                <Icon name="chevron-left" size={16} />
-              </IconButton>
-              <span className="text-sm font-semibold text-foreground select-none">
-                {MONTH_NAMES_ES[viewMonth]} {viewYear}
-              </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                disabled={!canGoNext}
-                className={cn(
-                  'p-1 rounded transition-colors',
-                  canGoNext
-                    ? 'hover:bg-muted text-muted-foreground hover:text-foreground'
-                    : 'text-muted-foreground/20 cursor-not-allowed',
-                )}
-              >
-                <Icon name="chevron-right" size={16} />
-              </button>
-            </div>
-            <div className="grid grid-cols-7 px-2 pt-2 pb-0.5">
-              {DAY_NAMES_ES.map((d) => (
-                <div
-                  key={d}
-                  className="text-center text-[11px] font-semibold text-muted-foreground py-1 select-none"
-                >
-                  {d}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 px-2 pb-2 gap-y-0.5">
-              {cells.map((day, i) =>
-                day === null ? (
-                  <div key={`e-${i}`} />
-                ) : (
-                  <button
-                    key={day}
-                    type="button"
-                    disabled={isDisabled(day)}
-                    onMouseDown={() => !isDisabled(day) && selectDay(day)}
-                    className={cn(
-                      'w-8 h-8 mx-auto rounded-full text-xs font-medium flex items-center justify-center transition-colors duration-[100ms] select-none',
-                      isSelected(day) && 'bg-primary text-primary-foreground',
-                      !isSelected(day) &&
-                        isToday(day) &&
-                        'border border-primary text-primary font-semibold',
-                      !isSelected(day) &&
-                        !isToday(day) &&
-                        !isDisabled(day) &&
-                        'text-foreground hover:bg-muted cursor-pointer',
-                      isDisabled(day) && 'text-muted-foreground/30 cursor-not-allowed',
-                    )}
-                  >
-                    {day}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
   )
 }
 
@@ -421,7 +236,7 @@ function ModalFooter({ children }: { children: React.ReactNode }) {
 }
 
 const MODAL_SHELL =
-  'bg-white rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden animate-tc-fade-up'
+  'bg-white rounded-2xl shadow-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden'
 const MODAL_FULLSCREEN = 'max-md:h-dvh max-md:max-h-none max-md:rounded-none'
 const FULLSCREEN_KINDS: ModalState['kind'][] = ['new', 'edit', 'import']
 
@@ -481,123 +296,23 @@ type InsumoDraft = {
   ultimaCompra: string
   unit_cost: string
   nota: string
-}
-
-function CustomSelect({
-  value,
-  options,
-  onChange,
-  triggerCls,
-  placeholder,
-  labelMap,
-}: {
-  value: string
-  options: string[]
-  onChange: (v: string) => void
-  triggerCls?: string
-  placeholder?: string
-  labelMap?: Record<string, string>
-}) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-
-  const openMenu = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-cs-drop]') &&
-        !(e.target as Element)?.closest('[data-cs-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        ref={triggerRef}
-        data-cs-trigger=""
-        onClick={open ? () => setOpen(false) : openMenu}
-        className={cn(
-          'w-full h-10 px-3 border border-border rounded-lg text-md text-foreground bg-white text-left flex items-center justify-between max-md:h-12 max-md:rounded-xl',
-          'transition-[border-color,box-shadow] duration-[120ms] focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring cursor-pointer',
-          open && 'border-primary ring-[3px] ring-ring',
-          triggerCls,
-        )}
-      >
-        <span className={!value && placeholder ? 'text-muted-foreground' : undefined}>
-          {(value && labelMap?.[value]) || value || placeholder || ''}
-        </span>
-        <Icon
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={14}
-          className="text-muted-foreground shrink-0 ml-2"
-        />
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-cs-drop=""
-            style={{
-              position: 'fixed',
-              top: rect.bottom + 4,
-              left: rect.left,
-              width: rect.width,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-xl shadow-lg overflow-hidden animate-tc-fade-up"
-          >
-            <div className="overflow-y-auto max-h-[220px] py-1">
-              {options.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onMouseDown={() => {
-                    onChange(opt)
-                    setOpen(false)
-                  }}
-                  className={cn(
-                    'w-full text-left px-3 py-2 text-md flex items-center gap-2 transition-colors duration-[100ms]',
-                    opt === value
-                      ? 'bg-primary-50 text-primary font-semibold'
-                      : 'text-foreground hover:bg-muted',
-                  )}
-                >
-                  <span className="w-[14px] shrink-0">
-                    {opt === value && <Icon name="check" size={13} className="text-primary" />}
-                  </span>
-                  {labelMap?.[opt] ?? opt}
-                </button>
-              ))}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
-  )
+  contenidoPorUnidad: string
+  contenidoUnidad: string
 }
 
 function normalizeInsumoName(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
-function InsumoForm({
+export function InsumoForm({
   title,
   sub,
   initial,
   existingInsumos = [],
   takenCodes = [],
   ubicaciones: _ubicaciones = [],
+  supplierOptions = [],
+  supplierCatalog = false,
   onCancel,
   onSave,
 }: {
@@ -609,6 +324,10 @@ function InsumoForm({
   takenCodes?: string[]
   /** Locations already used, offered in the Ubicación field. */
   ubicaciones?: string[]
+  /** Proveedores of Finanzas when `supplierCatalog`, else the names already used. */
+  supplierOptions?: string[]
+  /** The plan has the Proveedores catalog: Proveedor must be one of `supplierOptions`. */
+  supplierCatalog?: boolean
   onCancel: () => void
   onSave: (a: Insumo) => void
 }) {
@@ -626,6 +345,9 @@ function InsumoForm({
           unit_cost: String(initial.unit_cost ?? ''),
           nota: initial.nota ?? '',
           ubicacion: initial.ubicacion ?? '',
+          contenidoPorUnidad:
+            initial.contenidoPorUnidad != null ? String(initial.contenidoPorUnidad) : '',
+          contenidoUnidad: initial.contenidoUnidad ?? '',
         }
       : {
           _uuid: '',
@@ -640,6 +362,8 @@ function InsumoForm({
           ultimaCompra: '',
           unit_cost: '',
           nota: '',
+          contenidoPorUnidad: '',
+          contenidoUnidad: '',
         },
   )
   const initialRef = useRef(d)
@@ -648,13 +372,30 @@ function InsumoForm({
   // changes and an existing one keeps its own (the type is locked on edit).
   const setTipo = (tipo: string) =>
     setD((p) => ({ ...p, categoria: tipo, id: nextInsumoCode(tipo, takenCodes) }))
+  // A name is unique within its facility: Producción and Salud animal link a supply by it.
+  const ownFacility = initial ? (initial.facility ?? null) : writeFacility
   const isDuplicateName =
     d.nombre.trim().length > 0 &&
     existingInsumos.some(
       (s) =>
         s._uuid !== initial?._uuid &&
+        (s.facility ?? null) === ownFacility &&
         normalizeInsumoName(s.nombre) === normalizeInsumoName(d.nombre),
     )
+  const supplierUnknown =
+    supplierCatalog &&
+    !!d.proveedor.trim() &&
+    d.proveedor !== initial?.proveedor &&
+    !supplierOptions.some((n) => normalizeInsumoName(n) === normalizeInsumoName(d.proveedor))
+  const content = quantityFromClean(d.contenidoPorUnidad)
+  const contentError =
+    !!d.contenidoPorUnidad !== !!d.contenidoUnidad
+      ? 'El contenido y su unidad van juntos.'
+      : d.contenidoPorUnidad && !(content && content > 0)
+        ? 'El contenido debe ser mayor que 0.'
+        : d.contenidoUnidad && d.contenidoUnidad === d.unidad.toLowerCase()
+          ? 'Es la misma unidad del stock: déjalo vacío.'
+          : null
   const ultimaCompraFutura = !!d.ultimaCompra && d.ultimaCompra > TODAY
   const valid =
     d.id.trim() &&
@@ -669,6 +410,8 @@ function InsumoForm({
     (d.ubicacion.trim() || (!!initial && !initial.ubicacion)) &&
     d.unit_cost !== '' &&
     !isDuplicateName &&
+    !supplierUnknown &&
+    !contentError &&
     !ultimaCompraFutura
   const isDirty = JSON.stringify(d) !== JSON.stringify(initialRef.current)
 
@@ -693,7 +436,7 @@ function InsumoForm({
           <InputGroup
             label="Nombre"
             required
-            error={isDuplicateName ? 'Ya existe un insumo con ese nombre.' : undefined}
+            error={isDuplicateName ? 'Ya existe un insumo con ese nombre en esta sede.' : undefined}
           >
             <Input
               className={MOBILE_FIELD}
@@ -711,12 +454,16 @@ function InsumoForm({
               <CustomSelect value={d.categoria} options={CATEGORIAS} onChange={setTipo} />
             </Field>
           )}
-          <InputGroup label="Proveedor">
-            <Input
-              className={MOBILE_FIELD}
-              placeholder="Ej. Solla"
+          <InputGroup
+            label="Proveedor"
+            error={supplierUnknown ? 'Elige un proveedor registrado en Finanzas.' : undefined}
+          >
+            <ComboInput
+              id="insumo-proveedor"
               value={d.proveedor}
-              onChange={(e) => set('proveedor', e.target.value)}
+              options={supplierOptions}
+              onChange={(v) => set('proveedor', v)}
+              placeholder={supplierCatalog ? 'Elige un proveedor' : 'Ej. Solla'}
             />
           </InputGroup>
           <InputGroup label="Cantidad" required>
@@ -739,6 +486,25 @@ function InsumoForm({
               {sel('unidad', UNIDADES)}
             </Field>
           )}
+          <InputGroup label="Contenido por unidad" error={contentError ?? undefined}>
+            <NumberInput
+              className={MOBILE_FIELD}
+              placeholder="Ej. 200 (1 caja = 200 ml)"
+              decimals={QTY_DECIMALS}
+              value={d.contenidoPorUnidad}
+              onValueChange={(nv) => set('contenidoPorUnidad', nv)}
+            />
+          </InputGroup>
+          <Field label="Unidad del contenido" optional>
+            <CustomSelect
+              value={d.contenidoUnidad}
+              options={[
+                { value: '', label: 'Sin contenido' },
+                ...INSUMO_CONTENT_UNITS.map((u) => ({ value: u, label: u })),
+              ]}
+              onChange={(v) => set('contenidoUnidad', v)}
+            />
+          </Field>
           <InputGroup label="Mínimo (alerta)" required>
             <NumberInput
               className={MOBILE_FIELD}
@@ -802,6 +568,8 @@ function InsumoForm({
               unit_cost: d.unit_cost === '' ? null : Number(d.unit_cost),
               nota: d.nota || null,
               ubicacion: d.ubicacion.trim(),
+              contenidoPorUnidad: d.contenidoPorUnidad ? content : null,
+              contenidoUnidad: d.contenidoPorUnidad ? d.contenidoUnidad : '',
             })
           }
         />
@@ -1117,12 +885,7 @@ function MovimientosTab() {
   const [confirmInvert, setConfirmInvert] = useState<GlobalMovement | null>(null)
   const [invertBusy, setInvertBusy] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [actionMsg, setActionMsg] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-
-  const showActionMsg = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setActionMsg({ text, kind })
-    setTimeout(() => setActionMsg(null), 3000)
-  }
+  const showActionMsg = useToast()
 
   function permError(e: unknown): string {
     const msg = e instanceof Error ? e.message : String(e)
@@ -1195,7 +958,7 @@ function MovimientosTab() {
       col<GlobalMovement>({
         key: 'tipo',
         label: 'Tipo',
-        filter: 'multi',
+        filter: 'list',
         options: ['entrada', 'salida'],
         optionLabels: { entrada: 'Entrada', salida: 'Salida' },
         value: (r) => r.tipo,
@@ -1203,28 +966,28 @@ function MovimientosTab() {
       col<GlobalMovement>({
         key: 'cantidad',
         label: 'Cantidad',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidad,
       }),
       col<GlobalMovement>({
         key: 'anterior',
         label: 'Anterior',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidadAnterior,
       }),
       col<GlobalMovement>({
         key: 'nuevo',
         label: 'Nuevo',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidadNueva,
       }),
       col<GlobalMovement>({
         key: 'motivo',
         label: 'Motivo',
-        filter: 'multi',
+        filter: 'list',
         options: Object.values(StockReason),
         optionLabels: STOCK_REASON_LABELS,
         value: (r) => r.reason ?? '',
@@ -1232,14 +995,14 @@ function MovimientosTab() {
       col<GlobalMovement>({
         key: 'usuario',
         label: 'Usuario',
-        filter: 'multi',
+        filter: 'list',
         options: userOptions,
         value: (r) => r.userFullName ?? r.userName ?? '',
       }),
       col<GlobalMovement>({
         key: 'fecha',
         label: 'Fecha',
-        filter: 'daterange',
+        filter: 'date',
         maxDate: TODAY,
         value: (r) => r.createdAt,
       }),
@@ -1272,7 +1035,6 @@ function MovimientosTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <FilterBackdrop controls={table} />
       <HistoryNotice
         shown={filtered.length}
         total={movements.length}
@@ -1293,39 +1055,23 @@ function MovimientosTab() {
       ) : (
         <>
           {/* Desktop */}
-          <div className="hidden overflow-hidden rounded-xl border border-border md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <DataHead>
-                  <ColumnHeads columns={columns} controls={table} />
-                </DataHead>
-                <MovimientosTable
-                  paginated={paginated}
-                  filteredCount={filtered.length}
-                  isAdmin={isAdmin}
-                  currentUserId={currentUserId}
-                  currentUserName={currentUserName}
-                  currentUserEmail={currentUserEmail}
-                  deletingId={deletingId}
-                  fmtDateTime={fmtDateTime}
-                  onInvert={setConfirmInvert}
-                  onDelete={handleDelete}
-                />
-              </table>
-            </div>
-            {filtered.length > 0 && (
-              <Pagination
-                total={filtered.length}
-                pageSize={pageSize}
-                page={page}
-                onPage={setPage}
-                onPageSize={(s) => {
-                  setPageSize(s)
-                  setPage(1)
-                }}
-              />
-            )}
-          </div>
+          <DataTable className="hidden md:block">
+            <DataHead>
+              <ColumnHeads columns={columns} controls={table} />
+            </DataHead>
+            <MovimientosTable
+              paginated={paginated}
+              filteredCount={filtered.length}
+              isAdmin={isAdmin}
+              currentUserId={currentUserId}
+              currentUserName={currentUserName}
+              currentUserEmail={currentUserEmail}
+              deletingId={deletingId}
+              fmtDateTime={fmtDateTime}
+              onInvert={setConfirmInvert}
+              onDelete={handleDelete}
+            />
+          </DataTable>
 
           {/* Mobile cards */}
           <div className="flex flex-col gap-2 md:hidden">
@@ -1341,7 +1087,9 @@ function MovimientosTab() {
               onInvert={setConfirmInvert}
               onDelete={handleDelete}
             />
-            {filtered.length > 0 && (
+          </div>
+          {filtered.length > 0 && (
+            <ListPanelFooter>
               <Pagination
                 total={filtered.length}
                 pageSize={pageSize}
@@ -1352,16 +1100,16 @@ function MovimientosTab() {
                   setPage(1)
                 }}
               />
-            )}
-          </div>
+            </ListPanelFooter>
+          )}
         </>
       )}
 
       {confirmInvert &&
         createPortal(
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-primary-900/40 p-4"
-            onClick={() => {
+          <ModalLayer
+            className="z-[60] bg-primary-900/40 p-4"
+            onBackdropClick={() => {
               if (!invertBusy) setConfirmInvert(null)
             }}
           >
@@ -1407,23 +1155,7 @@ function MovimientosTab() {
                 </Button>
               </ModalFooter>
             </div>
-          </div>,
-          document.body,
-        )}
-
-      {actionMsg &&
-        createPortal(
-          <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-            <div
-              className={cn(
-                'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md text-white',
-                actionMsg.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-              )}
-            >
-              <Icon name={actionMsg.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-              {actionMsg.text}
-            </div>
-          </div>,
+          </ModalLayer>,
           document.body,
         )}
     </div>
@@ -1467,17 +1199,45 @@ function InsumosContent() {
     patchNote,
   } = useInsumos()
   const [activeTab, setActiveTab] = useState<'inventario' | 'movimientos'>('inventario')
+  // Movimientos is a log: the header actions belong to the inventory.
+  const tabActions = useTabActions(activeTab, {
+    inventario: {
+      label: 'Nuevo insumo',
+      icon: 'package',
+      onCreate: canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined,
+    },
+  })
   const [searchParams] = useSearchParams()
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useInitialSearch()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [modal, setModalRaw] = useState<ModalState | null>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
+  const showToast = useToast()
+  const importRows = useCsvImport<Insumo>({
+    module: 'insumos',
+    noun: { one: 'insumo importado', many: 'insumos importados' },
+    run: (rows) => importInsumos(stampFacility(rows), facilityId),
+    close: finishModal,
+    refresh: refetch,
+    places: (rows) =>
+      stampFacility(rows).map((r) => ({ facility: r.facility, location: r.ubicacion })),
+  })
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [noteText, setNoteText] = useState('')
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const headerCheckRef = useRef<HTMLInputElement>(null)
   const takenCodes = useTakenCodes('supplies')
+  const supplyNames = useSupplyNames()
+  const { suppliers: supplierRows } = useSuppliers()
+  const { suppliers: hasSupplierCatalog } = useModuleAccess()
+  // With the Proveedores catalog (Profesional up) Proveedor links to it by name; below
+  // it, the names already typed are kept as suggestions.
+  const catalogSuppliers = useMemo(
+    () =>
+      hasSupplierCatalog ? supplierRows.filter((x) => x.isActive).map((x) => x.name) : undefined,
+    [hasSupplierCatalog, supplierRows],
+  )
+  const supplierOptions = catalogSuppliers ?? supplyNames.suppliers
   const facilityNameById = useMemo(
     () => new Map(facilities.map((f) => [f.id, f.name])),
     [facilities],
@@ -1488,11 +1248,6 @@ function InsumosContent() {
     () => [...new Set(data.map((r) => r.ubicacion ?? '').filter(Boolean))].sort(),
     [data],
   )
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const lockOf = useFacilityLock()
   const rowLock = (r: Insumo) => lockOf(r.facility)
@@ -1528,7 +1283,7 @@ function InsumosContent() {
       col<InsumoRow>({
         key: 'categoria',
         label: 'Tipo',
-        filter: 'multi',
+        filter: 'list',
         options: CATEGORIAS,
         value: (r) => r.categoria,
       }),
@@ -1541,49 +1296,56 @@ function InsumosContent() {
       col<InsumoRow>({
         key: 'cantidad',
         label: 'Cantidad',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.cantidad,
       }),
       col<InsumoRow>({
+        key: 'contenido',
+        label: 'Contenido',
+        filter: 'number',
+        rangeDecimals: QTY_DECIMALS,
+        value: (r) => r.contenidoPorUnidad ?? null,
+      }),
+      col<InsumoRow>({
         key: 'minimo',
         label: 'Mínimo',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: QTY_DECIMALS,
         value: (r) => r.minimo,
       }),
       col<InsumoRow>({
         key: 'ubicacion',
         label: 'Ubicación',
-        filter: 'multi',
+        filter: 'list',
         options: ubicaciones,
         value: (r) => r.ubicacion ?? '',
       }),
       col<InsumoRow>({
         key: 'sede',
         label: 'Sede',
-        filter: 'multi',
+        filter: 'list',
         options: sedeOptions,
         value: (r) => facilityName(r.facility),
       }),
       col<InsumoRow>({
         key: '_stock',
         label: 'Stock',
-        filter: 'multi',
+        filter: 'list',
         options: STOCK_LEVELS,
         value: (r) => r._stock,
       }),
       col<InsumoRow>({
         key: 'ultimaCompra',
         label: 'Última compra',
-        filter: 'daterange',
+        filter: 'date',
         maxDate: TODAY,
         value: (r) => r.ultimaCompra,
       }),
       col<InsumoRow>({
         key: 'unit_cost',
         label: 'Costo unit.',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (r) => r.unit_cost ?? null,
       }),
@@ -1594,14 +1356,7 @@ function InsumosContent() {
     [ubicaciones, sedeOptions, facilityNameById],
   )
   const table = useTableControls(searched, columns, stockFilterFromUrl(searchParams.get('filter')))
-  const {
-    filters: colFilters,
-    setFilter: setColFilter,
-    sortKey,
-    sortDir,
-    onSort,
-    rows: filtered,
-  } = table
+  const { filters: colFilters, setFilter: setColFilter, rows: filtered } = table
 
   useEffect(() => {
     setPage(1)
@@ -1655,7 +1410,7 @@ function InsumosContent() {
     try {
       await bulkDelete(ids)
       setSelectedIds(new Set())
-      setModal(null)
+      finishModal()
       showToast(`${ids.length} ${ids.length === 1 ? 'insumo eliminado' : 'insumos eliminados'}`)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
@@ -1667,10 +1422,7 @@ function InsumosContent() {
   if (loading)
     return (
       <div className="p-4 md:p-6 lg:p-8 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
-        <PageHeader
-          title="Insumos"
-          subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
-        />
+        <PageHeader title="Inventario de insumos" subtitle={INSUMOS_SUBTITLE} />
         <SuppliesSummaryCards insumos={[]} loading />
       </div>
     )
@@ -1696,7 +1448,9 @@ function InsumosContent() {
           `insumos_${new Date().toISOString().slice(0, 10)}.csv`,
           toCSV(filtered, facilityName),
         )
-        showToast(`Exportadas ${filtered.length} filas a CSV`)
+        showToast(
+          `${filtered.length} ${filtered.length === 1 ? 'insumo exportado' : 'insumos exportados'} a CSV`,
+        )
         logCsvActivity('exportacion', 'insumos', filtered.length)
       } finally {
         setExportBusy(false)
@@ -1751,134 +1505,99 @@ function InsumosContent() {
 
   return (
     <div className="p-4 lg:p-6 flex flex-col gap-4 lg:gap-6 flex-1 min-h-0">
-      <FilterBackdrop controls={table} />
-
       <PageHeader
-        title="Insumos"
-        subtitle="Gestiona alimentos, medicamentos y suministros del inventario."
+        title="Inventario de insumos"
+        subtitle={INSUMOS_SUBTITLE}
         actions={
-          activeTab === 'inventario' ? (
-            <ModuleActions
-              onClearFilters={clearAll}
-              hasActiveFilter={hasActiveFilter}
-              onImport={
-                canImport && canImportCsv
-                  ? () => guard(() => setModal({ kind: 'import' }))
-                  : undefined
-              }
-              onExport={canExportCsv ? onExportClick : undefined}
-              exportDisabled={filtered.length === 0 || exportBusy}
-              createLabel="Nuevo insumo"
-              createIcon="package"
-              onCreate={canWrite ? () => guard(() => setModal({ kind: 'new' })) : undefined}
-            />
-          ) : undefined
+          <ModuleActions
+            {...tabActions}
+            selectedCount={selectedIds.size}
+            onDeleteSelected={canDelete ? () => setModal({ kind: 'bulk-delete' }) : undefined}
+            itemLabel={['insumo', 'insumos']}
+            onClearFilters={clearAll}
+            hasActiveFilter={hasActiveFilter}
+            onImport={
+              canImport && canImportCsv
+                ? () => guard(() => setModal({ kind: 'import' }))
+                : undefined
+            }
+            onExport={canExportCsv ? onExportClick : undefined}
+            exportDisabled={filtered.length === 0 || exportBusy}
+          />
         }
       />
 
-      {activeTab === 'inventario' && <SuppliesSummaryCards insumos={data} loading={false} />}
+      <SuppliesSummaryCards insumos={data} loading={false} />
 
-      <ListPanel>
-        {/* Search on the left, the tabs centred between it and the stock chips on the right. */}
-        <ListPanelHeader centered>
-          <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
-            {activeTab === 'inventario' && (
-              <SearchField
-                placeholder="Buscar nombre, ID o proveedor…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="max-lg:w-full lg:w-[280px] lg:h-10 max-md:h-12 max-md:rounded-xl max-md:px-3.5 max-md:[&_input]:text-base"
-              />
-            )}
-            {activeTab === 'inventario' && selectedIds.size > 0 && (
-              <Badge tone="info" dot={false}>
-                {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
-              </Badge>
-            )}
-            {activeTab === 'inventario' && selectedIds.size > 0 && canDelete && (
-              <DeleteButton onClick={() => setModal({ kind: 'bulk-delete' })}>
-                Eliminar {selectedIds.size} {selectedIds.size === 1 ? 'insumo' : 'insumos'}
-              </DeleteButton>
-            )}
-          </div>
+      <ListPanel
+        // Search on the left, the tabs centred between it and the stock chips on the right.
+        toolbar={
+          <ListPanelHeader centered>
+            <div className="flex flex-wrap items-center gap-2 max-lg:order-first">
+              {activeTab === 'inventario' && (
+                <SearchField
+                  placeholder="Buscar nombre, ID o proveedor…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  variant="toolbar"
+                />
+              )}
+              {activeTab === 'inventario' && selectedIds.size > 0 && (
+                <Badge tone="info" dot={false}>
+                  {selectedIds.size} {selectedIds.size === 1 ? 'seleccionado' : 'seleccionados'}
+                </Badge>
+              )}
+            </div>
 
-          <Segmented
-            ariaLabel="Sección de insumos"
-            value={activeTab}
-            onValueChange={(nv) => setActiveTab(nv as 'inventario' | 'movimientos')}
-            className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
-          >
-            <Segment value="inventario">
-              <Icon name="rows-3" size={15} /> Inventario
-            </Segment>
-            <Segment value="movimientos">
-              <Icon name="history" size={15} /> Movimientos
-            </Segment>
-          </Segmented>
+            <Segmented
+              ariaLabel="Sección de insumos"
+              value={activeTab}
+              onValueChange={(nv) => setActiveTab(nv as 'inventario' | 'movimientos')}
+              className="max-lg:w-full max-md:rounded-xl lg:justify-self-center"
+            >
+              <Segment value="inventario">
+                <Icon name="rows-3" size={15} /> Inventario
+              </Segment>
+              <Segment value="movimientos">
+                <Icon name="history" size={15} /> Movimientos
+              </Segment>
+            </Segmented>
 
-          <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
-            {activeTab === 'inventario' && (
-              <>
-                <Chip
-                  active={activeStock.length === 0}
-                  count={data.length}
-                  className="shrink-0 max-md:h-9"
-                  onClick={() => setColFilter('_stock', null)}
-                >
-                  Todos
-                </Chip>
-                {STOCK_LEVELS.map((level) => (
+            <div className="hidden lg:flex flex-wrap justify-end gap-1.5">
+              {activeTab === 'inventario' && (
+                <>
                   <Chip
-                    key={level}
-                    active={activeStock.includes(level)}
-                    count={stockCount(level)}
+                    active={activeStock.length === 0}
+                    count={data.length}
                     className="shrink-0 max-md:h-9"
-                    onClick={() => toggleStock(level)}
+                    onClick={() => setColFilter('_stock', null)}
                   >
-                    {level}
+                    Todos
                   </Chip>
-                ))}
-              </>
-            )}
-          </div>
-        </ListPanelHeader>
-
+                  {STOCK_LEVELS.map((level) => (
+                    <Chip
+                      key={level}
+                      active={activeStock.includes(level)}
+                      count={stockCount(level)}
+                      className="shrink-0 max-md:h-9"
+                      onClick={() => toggleStock(level)}
+                    >
+                      {level}
+                    </Chip>
+                  ))}
+                </>
+              )}
+            </div>
+          </ListPanelHeader>
+        }
+        footer={activeTab === 'inventario' && pagination}
+      >
         {activeTab === 'inventario' && (
           <MobileListFilters
-            selects={[
-              {
-                id: 'insumos-filtro-tipo',
-                label: 'Tipo',
-                value: (colFilters.categoria as string[] | undefined)?.[0] ?? ALL_CATEGORIAS,
-                allLabel: ALL_CATEGORIAS,
-                options: CATEGORIAS,
-                onChange: (v) => setColFilter('categoria', v ? [v] : null),
-              },
-              {
-                id: 'insumos-filtro-stock',
-                label: 'Stock',
-                value: activeStock[0] ?? ALL_STOCK,
-                allLabel: ALL_STOCK,
-                options: STOCK_LEVELS,
-                onChange: (v) => setColFilter('_stock', v ? [v] : null),
-              },
-            ]}
-            sorts={[
-              { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
-              {
-                key: 'ultimaCompra',
-                label: 'Fecha',
-                icon: 'calendar',
-                asc: 'Ant. → Rec.',
-                desc: 'Rec. → Ant.',
-              },
-            ]}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={(key) => {
-              if (sortKey === key && sortDir === 'desc') table.clearSort()
-              else onSort(key)
-            }}
+            columns={columns}
+            controls={table}
+            filters={['categoria', '_stock']}
+            sorts={['nombre', 'ultimaCompra']}
           />
         )}
 
@@ -2025,6 +1744,16 @@ function InsumosContent() {
                           'text-right tabular-nums text-muted-foreground whitespace-nowrap',
                         )}
                       >
+                        {r.contenidoPorUnidad != null
+                          ? `${fmtQty(r.contenidoPorUnidad)} ${r.contenidoUnidad} / ${r.unidad}`
+                          : '-'}
+                      </td>
+                      <td
+                        className={cn(
+                          TD,
+                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                        )}
+                      >
                         {fmtQty(r.minimo)} {r.unidad}
                       </td>
                       <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion || '-'}</td>
@@ -2101,12 +1830,6 @@ function InsumosContent() {
                 </tbody>
               </DataTable>
             )}
-
-            {pagination && (
-              <div className="max-lg:rounded-xl max-lg:border max-lg:border-border max-lg:overflow-hidden">
-                {pagination}
-              </div>
-            )}
           </div>
         )}
       </ListPanel>
@@ -2114,7 +1837,7 @@ function InsumosContent() {
       {/* Detail modal */}
       {modal?.kind === 'detail' && (
         <SupplyDetailModal
-          supply={modal.row}
+          supply={data.find((i) => i._uuid === modal.row._uuid) ?? modal.row}
           isOpen
           onClose={() => setModal(null)}
           onEdit={canWrite ? (row) => setModal({ kind: 'edit', row }) : undefined}
@@ -2132,8 +1855,8 @@ function InsumosContent() {
             const { nombre, _uuid } = modal.row
             try {
               await remove(_uuid)
-              setModal(null)
-              showToast(`${nombre} eliminado`)
+              finishModal()
+              showToast(`Insumo ${nombre} eliminado`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
             }
@@ -2171,40 +1894,21 @@ function InsumosContent() {
         modal.kind !== 'delete' &&
         modal.kind !== 'bulk-delete' &&
         createPortal(
-          <div
+          <ModalLayer
             className={cn(
-              'fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 p-4 md:p-6',
+              'z-50 bg-primary-900/40 p-4 md:p-6',
               FULLSCREEN_KINDS.includes(modal.kind) && 'max-md:p-0',
             )}
-            onClick={() => setModal(null)}
+            onBackdropClick={() => setModal(null)}
           >
             {modal.kind === 'import' && (
               <InsumosImportModal
                 existingIds={takenCodes}
                 facilities={facilities}
+                existingSupplies={supplyNames.supplies}
+                suppliers={catalogSuppliers}
                 onCancel={() => setModal(null)}
-                onImport={async (rows) => {
-                  try {
-                    const result = await importInsumos(stampFacility(rows), facilityId)
-                    await finishImportAnimation()
-                    setModal(null)
-                    await syncAfterImport()
-                    refetch()
-                    if (result.errors.length > 0) {
-                      showToast(
-                        `${result.created} importados · ${result.errors.length} con error`,
-                        result.created > 0 ? 'ok' : 'error',
-                      )
-                    } else {
-                      showToast(
-                        `${result.created} ${result.created === 1 ? 'insumo importado' : 'insumos importados'}`,
-                      )
-                    }
-                    logCsvImport('insumos', result)
-                  } catch (e) {
-                    showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-                  }
-                }}
+                onImport={importRows}
               />
             )}
 
@@ -2223,14 +1927,16 @@ function InsumosContent() {
                     title="Nuevo insumo"
                     sub="Completa los datos del insumo a registrar."
                     existingInsumos={data}
+                    supplierOptions={supplierOptions}
+                    supplierCatalog={!!catalogSuppliers}
                     takenCodes={takenCodes}
                     ubicaciones={ubicaciones}
                     onCancel={() => setModal(null)}
                     onSave={async (row) => {
                       try {
                         await create(row)
-                        setModal(null)
-                        showToast(`${row.nombre} agregado`)
+                        finishModal()
+                        showToast(`Insumo ${row.nombre} agregado`)
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : 'Error al crear', 'error')
                       }
@@ -2243,13 +1949,15 @@ function InsumosContent() {
                     sub="Modifica los campos y guarda los cambios."
                     initial={modal.row}
                     existingInsumos={data}
+                    supplierOptions={supplierOptions}
+                    supplierCatalog={!!catalogSuppliers}
                     ubicaciones={ubicaciones}
                     onCancel={() => setModal(null)}
                     onSave={async (row) => {
                       try {
                         await update(row)
-                        setModal(null)
-                        showToast(`${row.nombre} actualizado`)
+                        finishModal()
+                        showToast(`Insumo ${row.nombre} actualizado`)
                       } catch (e) {
                         showToast(e instanceof Error ? e.message : 'Error al actualizar', 'error')
                       }
@@ -2265,7 +1973,7 @@ function InsumosContent() {
                       try {
                         await adjustStock(_uuid, tipo, cantidad, nota, reason)
                         await refetch()
-                        setModal(null)
+                        finishModal()
                         showToast(
                           `${tipo === 'entrada' ? 'Entrada' : 'Salida'} de ${fmtQty(cantidad)} ${unidad} en ${nombre}`,
                         )
@@ -2310,8 +2018,8 @@ function InsumosContent() {
                         onClick={async () => {
                           try {
                             await patchNote(modal.row._uuid, noteText)
-                            setModal(null)
-                            showToast('Nota guardada')
+                            finishModal()
+                            showToast(`Nota de ${modal.row.nombre} guardada`)
                           } catch (e) {
                             showToast(
                               e instanceof Error ? e.message : 'Error al guardar nota',
@@ -2325,7 +2033,7 @@ function InsumosContent() {
                 )}
               </div>
             )}
-          </div>,
+          </ModalLayer>,
           document.body,
         )}
 
@@ -2337,20 +2045,6 @@ function InsumosContent() {
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {toast && (
-        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-md text-white',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

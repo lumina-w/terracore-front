@@ -9,6 +9,7 @@ import { fmtLongDate } from '@/lib/dates'
 import { revokeCancellation } from '@/features/billing/billingService'
 import { CancelSubscriptionModal } from './CancelSubscriptionModal'
 import type { BillingStatus } from '@/hooks/useBilling'
+import { useToast } from '@/hooks/useToast'
 
 interface Props {
   status: BillingStatus
@@ -20,6 +21,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
   const [showModal, setShowModal] = useState(false)
   const [reverting, setReverting] = useState(false)
+  const showToast = useToast()
   const [error, setError] = useState<string | null>(null)
 
   // The backend guards this endpoint with IsAdminRole, which is about the role
@@ -31,6 +33,7 @@ export function CancelSubscriptionSection({ status, onChange }: Props) {
     setReverting(true)
     try {
       await revokeCancellation()
+      showToast('Cancelación revertida: tu suscripción sigue activa')
       onChange()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo revertir la cancelación.')

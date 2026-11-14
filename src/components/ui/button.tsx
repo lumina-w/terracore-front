@@ -39,7 +39,7 @@ const buttonVariants = cva(
       size: {
         sm: 'h-8 px-3 text-sm rounded-md',
         md: 'h-10 px-4 text-md rounded-lg max-md:min-h-12',
-        lg: 'h-[46px] px-5 text-base rounded-lg max-md:min-h-12',
+        lg: 'h-[46px] px-5 text-base rounded-[10px] max-md:min-h-12 max-md:rounded-xl',
         fab: 'h-13 px-5 text-base rounded-[16px] shadow-fab',
       },
     },
@@ -52,6 +52,8 @@ export type ButtonProps = {
   iconRight?: React.ReactNode
   loading?: boolean
   fullWidth?: boolean
+  /** Renders a link with the look of the button (a `mailto:`, a page outside the app). */
+  href?: string
 } & VariantProps<typeof buttonVariants> &
   React.ButtonHTMLAttributes<HTMLButtonElement>
 
@@ -66,8 +68,23 @@ export function Button({
   children,
   className,
   type = 'button',
+  href,
   ...props
 }: ButtonProps) {
+  if (href) {
+    const external = /^https?:/.test(href)
+    return (
+      <a
+        href={href}
+        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        className={cn(buttonVariants({ variant, size }), fullWidth && 'w-full', className)}
+      >
+        {iconLeft}
+        {children}
+        {iconRight}
+      </a>
+    )
+  }
   return (
     <button
       type={type}

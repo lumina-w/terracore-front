@@ -43,6 +43,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 function lote(uuid: string, code: string, producto: string): LoteProd {

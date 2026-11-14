@@ -1,8 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import { Home, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Notice } from '@/components/molecules/notice'
+import { StatusScreen } from '@/components/molecules/status-screen'
 import { useAuth } from '@/context/auth-context'
 import { logoutWarning, useNavSession } from '@/components/layout/useNavSession'
+import { canSealSession } from '@/lib/offlineVault'
 
 export function NotFound() {
   const navigate = useNavigate()
@@ -10,39 +13,38 @@ export function NotFound() {
   const { confirmLogout, requestLogout, signOut } = useNavSession()
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6">
-      <div className="flex max-w-md flex-col items-center gap-3 text-center">
-        <p className="text-8xl font-bold text-muted-foreground/20 select-none leading-none mb-3">
-          404
-        </p>
-        <h1 className="m-0 text-2xl font-semibold text-foreground">Página no encontrada</h1>
-        <p className="m-0 text-sm text-muted-foreground">
-          La ruta que buscas no existe o fue movida.
-        </p>
-        {confirmLogout && (
-          <p className="m-0 text-sm text-destructive-900" role="alert">
-            {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
-          </p>
-        )}
-        {/* Same actions as the error screen (ErrorBoundary). */}
-        <Button
-          variant="primary"
-          className="mt-3"
-          iconLeft={<Home size={16} />}
-          onClick={() => navigate('/panel')}
-        >
-          Ir al panel
-        </Button>
-        {token && (
+    <StatusScreen
+      code="404"
+      title="Página no encontrada"
+      description="La ruta que buscas no existe o fue movida."
+      actions={
+        <>
+          {token && (
+            <Button
+              variant="tertiary"
+              iconLeft={<LogOut size={16} />}
+              // A password session keeps its data on sign out (nothing to warn about); the
+              // wipe for a shared device is offered by the menus.
+              onClick={() => (confirmLogout || canSealSession() ? signOut() : requestLogout())}
+            >
+              Cerrar sesión
+            </Button>
+          )}
           <Button
-            variant="tertiary"
-            iconLeft={<LogOut size={16} />}
-            onClick={() => (confirmLogout ? signOut() : requestLogout())}
+            variant="primary"
+            iconLeft={<Home size={16} />}
+            onClick={() => navigate('/panel')}
           >
-            Cerrar sesión
+            Ir al panel
           </Button>
-        )}
-      </div>
-    </div>
+        </>
+      }
+    >
+      {confirmLogout && (
+        <Notice tone="error" role="alert">
+          {logoutWarning()} Pulsa de nuevo «Cerrar sesión» para confirmar.
+        </Notice>
+      )}
+    </StatusScreen>
   )
 }

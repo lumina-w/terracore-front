@@ -101,6 +101,23 @@ export function TableSkeleton({
   )
 }
 
+/** A bar chart loading: a row of bars of uneven height along the baseline. */
+export function ChartSkeleton({
+  label = 'Cargando gráfico…',
+  className,
+}: {
+  label?: string
+  className?: string
+}) {
+  return (
+    <SkeletonStatus label={label} className={cn('flex h-75 items-end gap-2 px-5 py-4', className)}>
+      {['h-20', 'h-30', 'h-15', 'h-35', 'h-22', 'h-28'].map((h) => (
+        <Skeleton key={h} className={cn('flex-1 rounded-b-none rounded-t-lg', h)} />
+      ))}
+    </SkeletonStatus>
+  )
+}
+
 /** A whole page loading: title, a row of summary cards and a table. */
 export function PageSkeleton({
   label = 'Cargando…',

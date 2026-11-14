@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, KeyRound, Lock } from 'lucide-react'
+import { CheckCircle2, KeyRound, Lock } from 'lucide-react'
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -6,16 +6,11 @@ import { Notice } from '@/components/molecules/notice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  CARD_BUTTON_CLASS,
-  CARD_INPUT_CLASS,
-  AuthShell,
-  PasswordToggle,
-  PwRule,
-} from '@/features/auth/password-parts'
+import { ScreenHeader } from '@/components/molecules/screen-header'
+import { PasswordToggle } from '@/components/ui/password-toggle'
+import { AuthLayout } from '@/features/auth/auth-layout'
 import { useConnectionGuard } from '@/hooks/useConnectionGuard'
 import { PASSWORD_NEEDS_CONNECTION } from '@/components/shared/needsConnectionCopy'
-import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { AuthError, changePassword } from '@/services/auth'
 import { useAuth } from '@/context/auth-context'
 import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/password'
@@ -23,7 +18,6 @@ import { isStrongPassword, passwordChecks, PASSWORD_PLACEHOLDER } from '@/lib/pa
 export function ChangePasswordPage() {
   const navigate = useNavigate()
   const { clearMustChangePassword } = useAuth()
-  const online = useOnlineStatus()
   const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
 
   const [oldPassword, setOldPassword] = useState('')
@@ -58,38 +52,32 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <AuthShell
-      title="Cambiar contraseña"
-      subtitle="Debes cambiar tu contraseña temporal antes de continuar."
-      badge={
-        <Badge tone="neutral" dot={false} className="border-primary-100 bg-primary-50 text-primary">
-          <Lock size={14} />
-          Primer ingreso
-        </Badge>
-      }
-    >
+    <AuthLayout>
       {done ? (
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-success-100 text-success-foreground">
-            <CheckCircle2 size={28} />
-          </span>
-          <p className="text-md font-semibold text-foreground">
-            ¡Contraseña actualizada! Redirigiendo…
-          </p>
-        </div>
+        <ScreenHeader
+          align="center"
+          icon={<CheckCircle2 size={22} />}
+          title="¡Contraseña actualizada!"
+          subtitle="Redirigiendo…"
+        />
       ) : (
+        <ScreenHeader
+          as="h1"
+          align="center"
+          icon={<KeyRound size={22} />}
+          badge={
+            <Badge tone="brand" dot={false}>
+              <Lock size={14} />
+              Primer ingreso
+            </Badge>
+          }
+          title="Cambiar contraseña"
+          subtitle="Debes cambiar tu contraseña temporal antes de continuar."
+        />
+      )}
+      {!done && (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {!online && (
-            <Notice tone="info" icon={<AlertCircle size={16} className="shrink-0" />}>
-              Sin conexión. Necesitas internet para cambiar tu contraseña; tus demás datos siguen
-              guardados en este dispositivo.
-            </Notice>
-          )}
-          {error && (
-            <Notice tone="error" icon={<AlertCircle size={16} className="shrink-0" />}>
-              {error}
-            </Notice>
-          )}
+          {error && <Notice tone="error">{error}</Notice>}
 
           <InputGroup label="Contraseña actual" required size="lg">
             <Input
@@ -100,33 +88,29 @@ export function ChangePasswordPage() {
               autoComplete="current-password"
               iconLeft={<Lock size={16} />}
               iconRight={<PasswordToggle shown={showOld} onToggle={() => setShowOld((v) => !v)} />}
-              className={CARD_INPUT_CLASS}
             />
           </InputGroup>
 
-          <div>
-            <InputGroup label="Nueva contraseña" required size="lg">
-              <Input
-                type={showNew ? 'text' : 'password'}
-                placeholder={PASSWORD_PLACEHOLDER}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-                iconLeft={<Lock size={16} />}
-                iconRight={
-                  <PasswordToggle shown={showNew} onToggle={() => setShowNew((v) => !v)} />
-                }
-                className={CARD_INPUT_CLASS}
-              />
-            </InputGroup>
-            {newPassword.length > 0 && (
-              <div className="mt-2 flex flex-col gap-1">
-                {passwordChecks(newPassword).map(({ rule, ok }) => (
-                  <PwRule key={rule.key} ok={ok} label={rule.label} />
-                ))}
-              </div>
-            )}
-          </div>
+          <InputGroup
+            label="Nueva contraseña"
+            required
+            size="lg"
+            rules={
+              newPassword.length > 0
+                ? passwordChecks(newPassword).map(({ rule, ok }) => ({ ok, label: rule.label }))
+                : []
+            }
+          >
+            <Input
+              type={showNew ? 'text' : 'password'}
+              placeholder={PASSWORD_PLACEHOLDER}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              iconLeft={<Lock size={16} />}
+              iconRight={<PasswordToggle shown={showNew} onToggle={() => setShowNew((v) => !v)} />}
+            />
+          </InputGroup>
 
           <InputGroup
             label="Confirmar contraseña"
@@ -148,7 +132,6 @@ export function ChangePasswordPage() {
               iconRight={
                 <PasswordToggle shown={showConfirm} onToggle={() => setShowConfirm((v) => !v)} />
               }
-              className={CARD_INPUT_CLASS}
             />
           </InputGroup>
 
@@ -160,13 +143,12 @@ export function ChangePasswordPage() {
             loading={loading}
             disabled={!isValid || loading}
             iconLeft={<KeyRound size={16} />}
-            className={CARD_BUTTON_CLASS}
           >
             Cambiar contraseña
           </Button>
         </form>
       )}
       {connectionModal}
-    </AuthShell>
+    </AuthLayout>
   )
 }

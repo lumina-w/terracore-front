@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('@/context/auth-context', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useFacilities', () => ({ useFacilities: vi.fn() }))
@@ -19,6 +20,7 @@ import { resetFakeDb, type FakeDb } from './fakeDexie'
 import { FacilityProvider } from '@/context/facility-context'
 import { FacilitySelector } from '@/components/layout/FacilitySelector'
 import { SuppliesBarChart } from '@/components/dashboard/SuppliesBarChart'
+import { todayInBogota } from '@/lib/dates'
 import { RecentActivity } from '@/components/dashboard/RecentActivity'
 import type { Facility } from '@/features/facilities/types'
 
@@ -86,20 +88,81 @@ function batch(id: string, facility: string | null, date: string) {
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+// The chart cuts its periods by the date in Bogotá, so the fixtures do too.
+const today = () => todayInBogota()
+const daysAgo = (n: number) => {
+  const d = new Date(`${today()}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - n)
+  return d.toISOString().slice(0, 10)
+}
 
 describe('SuppliesBarChart', () => {
   // The chart reads Dexie, like every other figure of the panel: no request,
   // so it keeps working offline and counts what was done offline.
-  it('sums the stock per category of every facility when none is active', async () => {
+  it('reads Dexie with no request when no facility is active', async () => {
     await fake.supplies.put(supply('a', NORTH.id, 'alimento', '12'))
     await fake.supplies.put(supply('b', SOUTH.id, 'alimento', '8'))
     await fake.supplies.put(supply('c', null, 'vacuna', '3'))
 
     render(<SuppliesBarChart />, { wrapper })
 
-    expect(await screen.findByText('Todos los lotes')).toBeInTheDocument()
+    expect(await screen.findByText('Lote')).toBeInTheDocument()
     expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+
+  it('charts what the batches consumed, not the stock on hand', async () => {
+    await fake.supplies.put(supply('Concentrado', null, 'alimento', '500'))
+    await fake.supplies.put(supply('Bodega', null, 'alimento', '900'))
+    await fake.production_batches.put({
+      ...batch('LOTE-1', null, today()),
+      supplies_used: [{ name: 'Concentrado', quantity: 4, unit: 'kg', supply_id: 'Concentrado' }],
+    })
+
+    render(<SuppliesBarChart />, { wrapper })
+
+    expect(await screen.findByText('Concentrado')).toBeInTheDocument()
+    expect(screen.queryByText('Bodega')).toBeNull()
+  })
+
+  it('cuts the consumption by the period chip', async () => {
+    await fake.production_batches.put({
+      ...batch('LOTE-VIEJO', null, daysAgo(60)),
+      supplies_used: [{ name: 'Melaza', quantity: 2, unit: 'kg' }],
+    })
+
+    render(<SuppliesBarChart />, { wrapper })
+    expect(
+      await screen.findByText(/lotes de producción de los últimos 30 días/),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: '90 días' }))
+    })
+    expect(await screen.findByText('Melaza')).toBeInTheDocument()
+  })
+
+  it('shows one category at a time through its chips', async () => {
+    await fake.supplies.put(supply('Concentrado', null, 'alimento', '1'))
+    await fake.supplies.put(supply('Ivermectina', null, 'medicamento', '1'))
+    await fake.production_batches.put({
+      ...batch('LOTE-1', null, today()),
+      supplies_used: [
+        { name: 'Concentrado', quantity: 4, unit: 'kg', supply_id: 'Concentrado' },
+        { name: 'Ivermectina', quantity: 10, unit: 'ml', supply_id: 'Ivermectina' },
+      ],
+    })
+
+    render(<SuppliesBarChart />, { wrapper })
+    const alimento = await screen.findByRole('button', { name: /Alimento/ })
+    expect(alimento).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Concentrado')).toBeInTheDocument()
+    expect(screen.queryByText('Ivermectina')).toBeNull()
+
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: /Medicamento/ }))
+    })
+    expect(await screen.findByText('Ivermectina')).toBeInTheDocument()
+    expect(screen.queryByText('Concentrado')).toBeNull()
   })
 
   it('offers the batches of the facility on screen only', async () => {
@@ -109,9 +172,9 @@ describe('SuppliesBarChart', () => {
     localStorage.setItem(STORAGE_KEY, NORTH.id)
 
     render(<SuppliesBarChart />, { wrapper })
-    await screen.findByText('Todos los lotes')
+    await screen.findByText('Lote')
     await act(async () => {
-      await userEvent.click(screen.getByText('Todos los lotes'))
+      await userEvent.click(screen.getByText('Lote'))
     })
 
     expect(await screen.findByText(/^LOTE-N/)).toBeInTheDocument()
@@ -128,13 +191,13 @@ describe('SuppliesBarChart', () => {
       </>,
       { wrapper },
     )
-    await screen.findByText('Todos los lotes')
+    await screen.findByText('Lote')
 
     await act(async () => {
       await userEvent.selectOptions(screen.getByLabelText('Sede activa'), SOUTH.id)
     })
     await act(async () => {
-      await userEvent.click(screen.getByText('Todos los lotes'))
+      await userEvent.click(screen.getByText('Lote'))
     })
 
     await waitFor(() => expect(screen.getByText(/^LOTE-S/)).toBeInTheDocument())
@@ -144,13 +207,13 @@ describe('SuppliesBarChart', () => {
 
   it('updates by itself when a row changes, offline included', async () => {
     render(<SuppliesBarChart />, { wrapper })
-    await screen.findByText('Todos los lotes')
+    await screen.findByText('Lote')
 
     await act(async () => {
       await fake.production_batches.put(batch('LOTE-NUEVO', null, today()))
     })
     await act(async () => {
-      await userEvent.click(screen.getByText('Todos los lotes'))
+      await userEvent.click(screen.getByText('Lote'))
     })
 
     expect(await screen.findByText(/^LOTE-NUEVO/)).toBeInTheDocument()
@@ -191,5 +254,22 @@ describe('RecentActivity', () => {
     render(<RecentActivity />, { wrapper })
     expect(await screen.findByText('Se registró un nuevo animal')).toBeInTheDocument()
     expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe('/api/v1/notifications/?global=true')
+  })
+
+  it('opens the notification detail when an entry is clicked', async () => {
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+      { wrapper },
+    )
+    const row = await screen.findByText('Se registró un nuevo animal')
+    await act(async () => {
+      await userEvent.click(row)
+    })
+    await waitFor(() =>
+      expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledWith('/api/v1/notifications/n-1/'),
+    )
+    expect(screen.getByRole('button', { name: /cerrar/i })).toBeInTheDocument()
   })
 })

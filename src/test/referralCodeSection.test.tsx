@@ -54,7 +54,7 @@ describe('ReferralCodeSection', () => {
     )
     expect(screen.getByText(/Código de referido:/)).toBeInTheDocument()
     expect(screen.getByText('DANI')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /guardar cambios/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /guardar código/i })).toBeNull()
   })
 
   it('renders nothing when there is no code and it can no longer be set', () => {
@@ -86,7 +86,7 @@ describe('ReferralCodeSection', () => {
     render(<ReferralCodeSection status={STATUS} onChange={onChange} />)
 
     await userEvent.type(screen.getByLabelText(/te recomendó alguien/i), 'dani')
-    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }))
+    await userEvent.click(screen.getByRole('button', { name: /guardar código/i }))
 
     await waitFor(() => expect(saveReferralCode).toHaveBeenCalledWith('DANI'))
     expect(saveReferralCode).toHaveBeenCalledTimes(1)
@@ -100,7 +100,7 @@ describe('ReferralCodeSection', () => {
     render(<ReferralCodeSection status={STATUS} onChange={vi.fn()} />)
 
     await userEvent.type(screen.getByLabelText(/te recomendó alguien/i), 'NOPE')
-    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }))
+    await userEvent.click(screen.getByRole('button', { name: /guardar código/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Código de referido inválido.')
     expect(screen.getByLabelText(/te recomendó alguien/i)).toBeEnabled()
@@ -111,9 +111,8 @@ describe('ReferralCodeSection', () => {
     vi.mocked(saveReferralCode).mockResolvedValue({ detail: 'ok', referral_code: 'DANI' })
     render(<ReferralCodeSection status={STATUS} onChange={vi.fn()} />)
 
-    expect(screen.getByText(/sin conexión: guardamos tu código/i)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/te recomendó alguien/i), 'dani')
-    await userEvent.click(screen.getByRole('button', { name: /guardar cambios/i }))
+    await userEvent.click(screen.getByRole('button', { name: /guardar código/i }))
 
     await waitFor(() => expect(saveReferralCode).toHaveBeenCalledWith('DANI'))
   })

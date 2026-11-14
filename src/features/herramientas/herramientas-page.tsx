@@ -1,3 +1,5 @@
+import { commaDecimal } from '@/components/shared/importCommon'
+import { useInitialSearch } from '@/hooks/useInitialSearch'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { ListPanel, ListPanelHeader } from '@/components/shared/ListPanel'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
@@ -7,14 +9,15 @@ import { lockedRowProps, LOCKED_ROW_CLASS } from '@/lib/facilityLock'
 import { useFacilityLock, useLockedModalSetter } from '@/hooks/useFacilityLock'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { HerramientasImportModal } from './herramientasImport'
+import { TOOL_IMPORT_HEADERS } from './importSpecs'
+import { useTakenCodes } from '@/hooks/useTakenCodes'
 import { matchesIdFormat } from '@/components/shared/importCommon'
 import type { Condicion, Herramienta } from '@/features/herramientas/types'
 import { Pagination } from '@/components/shared/Pagination'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { importHerramientas } from '@/features/herramientas/herramientasService'
-import { logCsvActivity, logCsvImport } from '@/services/csvActivity'
+import { logCsvActivity } from '@/services/csvActivity'
 import { checkExportApproval, consumeExportApproval } from '@/services/exportRequest'
-import { syncAfterImport } from '@/lib/afterImport'
 import { ExportRequestModal } from '@/components/ExportRequestModal'
 import { useHerramientas } from '@/hooks/useHerramientas'
 import { useActiveFacility } from '@/context/facility-context'
@@ -26,18 +29,21 @@ import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
 import { PastDueModal } from '@/components/shared/PastDueModal'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { KpiCard, KpiDistribution, KpiEmpty, KpiRowList } from '@/components/molecules/kpi-card'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, DeleteButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
+import { SearchField } from '@/components/molecules/search-field'
 import { NumberInput } from '@/components/ui/number-input'
 import { Label } from '@/components/ui/label'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
 import { ModalFrame } from '@/components/molecules/modal-frame'
-import { NativeSelect } from '@/components/molecules/native-select'
-import { Notice } from '@/components/molecules/notice'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ModuleActions } from '@/components/molecules/module-actions'
 import { MobileListFilters } from '@/components/molecules/mobile-list-filters'
@@ -50,7 +56,6 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
   IdCell,
   NameCell,
   RowAction,
@@ -59,6 +64,9 @@ import {
 import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
 import { TypeIconChip } from '@/components/ui/type-icon-chip'
 import { Wrench } from 'lucide-react'
+import { useToast } from '@/hooks/useToast'
+import { useCsvImport } from '@/hooks/useCsvImport'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -69,20 +77,10 @@ type ModalState =
   | { kind: 'import' }
 
 // ── Constants ──────────────────────────────────────────────────────────────
-const ALL_CONDICIONES = 'Todas las condiciones'
 /** The tool chip next to the name; tools have no type, so one neutral tone. */
 const TOOL_TONE = 'bg-muted text-muted-foreground'
 const TODAY = new Date().toISOString().split('T')[0]
 const CONDICIONES: Condicion[] = ['Bueno', 'Regular', 'En mantenimiento', 'Fuera de servicio']
-const CSV_HEADERS = [
-  'ID',
-  'Nombre',
-  'Condicion',
-  'UltimoMantenimiento',
-  'CostoCompra',
-  'CostoMantenimiento',
-  'Notas',
-]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso: string) {
@@ -96,8 +94,9 @@ function csvEscape(v: unknown) {
   return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-function toCSV(rows: Herramienta[]) {
-  const head = CSV_HEADERS.join(',')
+/** Same columns as the import template, so an exported file imports back. */
+function toCSV(rows: Herramienta[], facilityName: (id?: string | null) => string) {
+  const head = TOOL_IMPORT_HEADERS.join(',')
   const body = rows
     .map((r) =>
       [
@@ -105,8 +104,9 @@ function toCSV(rows: Herramienta[]) {
         r.nombre,
         r.condicion,
         r.ultimoMantenimiento,
-        r.purchase_cost ?? '',
-        r.maintenance_cost ?? '',
+        commaDecimal(r.purchase_cost),
+        commaDecimal(r.maintenance_cost),
+        facilityName(r.facility),
         r.notas,
       ]
         .map(csvEscape)
@@ -128,12 +128,32 @@ function triggerDownload(filename: string, content: string) {
 // ── CondicionBadge ─────────────────────────────────────────────────────────
 const CONDICION_META: Record<
   Condicion,
-  { badge: 'success' | 'warning' | 'info' | 'error'; icon: string }
+  { badge: 'success' | 'warning' | 'info' | 'error'; icon: string; bar: string; chip: string }
 > = {
-  Bueno: { badge: 'success', icon: 'circle-check' },
-  Regular: { badge: 'warning', icon: 'triangle-alert' },
-  'En mantenimiento': { badge: 'info', icon: 'settings' },
-  'Fuera de servicio': { badge: 'error', icon: 'ban' },
+  Bueno: {
+    badge: 'success',
+    icon: 'circle-check',
+    bar: 'bg-success',
+    chip: 'bg-success-100 text-success-foreground',
+  },
+  Regular: {
+    badge: 'warning',
+    icon: 'triangle-alert',
+    bar: 'bg-warning-dot',
+    chip: 'bg-warning-100 text-warning-foreground',
+  },
+  'En mantenimiento': {
+    badge: 'info',
+    icon: 'settings',
+    bar: 'bg-info',
+    chip: 'bg-info-100 text-info-foreground',
+  },
+  'Fuera de servicio': {
+    badge: 'error',
+    icon: 'ban',
+    bar: 'bg-destructive',
+    chip: 'bg-destructive-100 text-destructive-900',
+  },
 }
 
 function CondicionBadge({ value }: { value: Condicion }) {
@@ -272,29 +292,18 @@ function HerramientaForm({
             onChange={(e) => set('nombre', e.target.value)}
           />
         </InputGroup>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="tool-condicion" required size="md" className="mb-0">
-            Condición
-          </Label>
-          <NativeSelect
-            id="tool-condicion"
+        <InputGroup label="Condición" required>
+          <CustomSelect
             value={d.condicion}
-            onChange={(e) => set('condicion', e.target.value as Condicion)}
-          >
-            {CONDICIONES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+            options={[...CONDICIONES]}
+            onChange={(v) => set('condicion', v as Condicion)}
+          />
+        </InputGroup>
         <InputGroup label="Último mantenimiento" required>
-          <Input
-            className={MOBILE_FIELD}
-            type="date"
-            max={TODAY}
+          <DatePickerInput
             value={d.ultimoMantenimiento}
-            onChange={(e) => set('ultimoMantenimiento', e.target.value)}
+            onChange={(v) => set('ultimoMantenimiento', v)}
+            max={TODAY}
           />
         </InputGroup>
         <InputGroup label="Costo de adquisición (COP)" required>
@@ -376,19 +385,22 @@ function HerramientasContent() {
     remove,
     refetch,
   } = useHerramientas()
-  const [query, setQuery] = useState('')
-  const [condFilter, setCond] = useState('all')
+  const [query, setQuery] = useInitialSearch()
   const [costoMin, setCostoMin] = useState('')
   const [costoMax, setCostoMax] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
-  const [modal, setModalRaw] = useState<ModalState | null>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const [modal, setModalRaw, finishModal] = useModalHistory<ModalState>()
+  const showToast = useToast()
+  // Every code on the device, other facilities included: the list on screen is scoped.
+  const takenCodes = useTakenCodes('tools')
+  const importRows = useCsvImport<Herramienta>({
+    module: 'herramientas',
+    noun: { one: 'herramienta importada', many: 'herramientas importadas' },
+    run: (rows) => importHerramientas(stampFacility(rows), facilityId),
+    close: finishModal,
+    refresh: refetch,
+  })
 
   const lockOf = useFacilityLock()
   const rowLock = (r: Herramienta) => lockOf(r.facility)
@@ -396,12 +408,11 @@ function HerramientasContent() {
 
   useEffect(() => {
     setPage(1)
-  }, [query, condFilter, costoMin, costoMax])
+  }, [query, costoMin, costoMax])
 
   const clearAll = () => {
     table.reset()
     setQuery('')
-    setCond('all')
     setCostoMin('')
     setCostoMax('')
   }
@@ -415,11 +426,10 @@ function HerramientasContent() {
           v.toLowerCase().includes(q),
         ),
       )
-    if (condFilter !== 'all') rows = rows.filter((r) => r.condicion === condFilter)
     if (costoMin !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) >= Number(costoMin))
     if (costoMax !== '') rows = rows.filter((r) => (r.purchase_cost ?? 0) <= Number(costoMax))
     return rows
-  }, [data, query, condFilter, costoMin, costoMax])
+  }, [data, query, costoMin, costoMax])
 
   const columns = useMemo(
     () => [
@@ -433,35 +443,35 @@ function HerramientasContent() {
       col<Herramienta>({
         key: 'condicion',
         label: 'Condición',
-        filter: 'multi',
+        filter: 'list',
         options: CONDICIONES,
         value: (r) => r.condicion,
       }),
       col<Herramienta>({
         key: 'ultimoMantenimiento',
         label: 'Último mant.',
-        filter: 'daterange',
+        filter: 'date',
         maxDate: TODAY,
         value: (r) => r.ultimoMantenimiento,
       }),
       col<Herramienta>({
         key: 'purchase_cost',
         label: 'Costo compra',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (r) => r.purchase_cost ?? null,
       }),
       col<Herramienta>({
         key: 'maintenance_cost',
         label: 'Costo mant.',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (r) => r.maintenance_cost ?? null,
       }),
       col<Herramienta>({
         key: 'sede',
         label: 'Sede',
-        filter: 'multi',
+        filter: 'list',
         value: (r) => (r.facility ? (facilities.find((f) => f.id === r.facility)?.name ?? '') : ''),
       }),
       plainCol<Herramienta>('notas', 'Notas'),
@@ -470,7 +480,7 @@ function HerramientasContent() {
     [facilities],
   )
   const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
-  const { sortKey, sortDir, onSort, rows: filtered } = table
+  const { sortKey, sortDir, rows: filtered } = table
 
   useEffect(() => {
     setPage(1)
@@ -479,32 +489,26 @@ function HerramientasContent() {
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize)
 
   // Mobile sort chips cycle asc, desc, then back to the default order by name.
-  const cycleSort = (key: string) => {
-    if (sortKey === key && sortDir === 'desc') table.clearSort()
-    else onSort(key)
-  }
 
-  const hasFilter = !!(
-    query ||
-    condFilter !== 'all' ||
-    costoMin !== '' ||
-    costoMax !== '' ||
-    table.hasFilter
-  )
+  const hasFilter = !!(query || costoMin !== '' || costoMax !== '' || table.hasFilter)
 
   if (loading) return <PageSkeleton label="Cargando herramientas…" />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
   const countOf = (c: Condicion) => data.filter((r) => r.condicion === c).length
-  const toggleCond = (c: Condicion) => setCond(condFilter === c ? 'all' : c)
 
   const newTool = () => guard(() => setModal({ kind: 'new' }))
 
-  const staleTools = data.filter(
+  const staleTools = filtered.filter(
     (r) => r.ultimoMantenimiento && (daysSince(r.ultimoMantenimiento) ?? 0) > STALE_DAYS,
   )
   const totalValue = filtered.reduce((sum, r) => sum + (r.purchase_cost ?? 0), 0)
   const totalMaintenance = filtered.reduce((sum, r) => sum + (r.maintenance_cost ?? 0), 0)
+  const outOfUse = countOf('En mantenimiento') + countOf('Fuera de servicio')
+  const sumCost = (rows: Herramienta[], c: Condicion) =>
+    rows.filter((r) => r.condicion === c).reduce((sum, r) => sum + (r.purchase_cost ?? 0), 0)
+  const valueOf = (c: Condicion) => sumCost(data, c)
+  const filteredValueOf = (c: Condicion) => sumCost(filtered, c)
   const facilityName = (id?: string | null) =>
     id ? (facilities.find((f) => f.id === id)?.name ?? null) : null
 
@@ -526,9 +530,11 @@ function HerramientasContent() {
       try {
         triggerDownload(
           `herramientas_${new Date().toISOString().slice(0, 10)}.csv`,
-          toCSV(filtered),
+          toCSV(filtered, (id) => facilityName(id) ?? ''),
         )
-        showToast(`Exportadas ${filtered.length} filas a CSV`)
+        showToast(
+          `${filtered.length} ${filtered.length === 1 ? 'herramienta exportada' : 'herramientas exportadas'} a CSV`,
+        )
         logCsvActivity('exportacion', 'herramientas', filtered.length)
       } finally {
         setExportBusy(false)
@@ -564,11 +570,9 @@ function HerramientasContent() {
 
   return (
     <div className="space-y-4 p-4 md:space-y-6 md:p-6 lg:p-8">
-      <FilterBackdrop controls={table} />
-
       <PageHeader
-        title="Herramientas"
-        subtitle="Gestiona el estado y mantenimiento del equipo agrícola."
+        title="Herramientas y equipos"
+        subtitle="El equipo agrícola de tu finca con su condición, sede y costo de compra. Registra cada mantenimiento con su fecha y costo para saber en qué estado está cada herramienta."
         actions={
           <ModuleActions
             onClearFilters={clearAll}
@@ -587,107 +591,148 @@ function HerramientasContent() {
         }
       />
 
-      {/* Condition cards act as filters (desktop) */}
-      <div className="hidden grid-cols-4 gap-4 md:grid">
-        {CONDICIONES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={condFilter === c}
-            onClick={() => toggleCond(c)}
-            className={cn(
-              'flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-white px-[18px] py-4 text-left',
-              'transition-[border-color,box-shadow] duration-[120ms]',
-              'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-              condFilter === c
-                ? 'border-primary shadow-[0_0_0_3px_rgba(27,67,50,0.12)]'
-                : 'border-border hover:border-border-strong',
-            )}
-          >
-            <span className="flex w-full items-center justify-between">
-              <Badge tone={CONDICION_META[c].badge}>{c}</Badge>
-              <span className="text-muted-foreground">
-                <Icon name={CONDICION_META[c].icon} size={18} />
-              </span>
-            </span>
-            <span className="tc-kpi text-foreground">{countOf(c)}</span>
-          </button>
-        ))}
-      </div>
+      <SummaryCards
+        columns={3}
+        tiles={[
+          { value: data.length, label: 'Herramientas' },
+          { value: outOfUse, label: 'Sin uso', tone: 'error' },
+          { value: staleTools.length, label: 'Sin mant.', tone: 'accent' },
+        ]}
+      >
+        {(open) => (
+          <>
+            <KpiCard
+              label="Herramientas"
+              icon={<Icon name="wrench" size={20} />}
+              value={data.length}
+              sub={`${countOf('Bueno')} en buen estado · ${outOfUse} sin poder usarse`}
+            >
+              <KpiDistribution
+                label="Distribución por condición"
+                open={open}
+                empty={<KpiEmpty>No hay herramientas registradas</KpiEmpty>}
+                note="Condición actual de cada herramienta de la sede. No sigue los filtros de la lista."
+                items={CONDICIONES.map((c) => ({
+                  key: c,
+                  label: c,
+                  count: countOf(c),
+                  barClass: CONDICION_META[c].bar,
+                  chipClass: CONDICION_META[c].chip,
+                  icon: <Icon name={CONDICION_META[c].icon} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={c}
+                      rows={[
+                        { label: 'Herramientas', value: String(countOf(c)) },
+                        { label: 'Costo de compra', value: fmtCOP(valueOf(c)) },
+                      ]}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Valor del equipo"
+              icon={<Icon name="banknote" size={20} />}
+              value={fmtCOP(totalValue)}
+              sub={`costo de compra · ${fmtCOP(totalMaintenance)} en mantenimiento`}
+            >
+              <KpiDistribution
+                label="Valor por condición"
+                open={open}
+                empty={<KpiEmpty>Sin costos de compra registrados</KpiEmpty>}
+                note="Suma el costo de compra de las herramientas que muestra la lista, con sus filtros."
+                items={CONDICIONES.map((c) => ({
+                  key: c,
+                  label: c,
+                  count: fmtCOP(filteredValueOf(c)),
+                  value: filteredValueOf(c),
+                  barClass: CONDICION_META[c].bar,
+                  chipClass: CONDICION_META[c].chip,
+                  icon: <Icon name={CONDICION_META[c].icon} size={15} />,
+                }))}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Mantenimiento vencido"
+              icon={<Icon name="clock" size={20} />}
+              status={{ kind: 'warn', count: staleTools.length }}
+              value={staleTools.length}
+              sub="más de 6 meses sin mantenimiento"
+            >
+              <KpiRowList
+                open={open}
+                empty={<KpiEmpty>Todas las herramientas tienen el mantenimiento al día</KpiEmpty>}
+                note="Cuenta desde el último mantenimiento registrado, de las herramientas que muestra la lista, con sus filtros."
+                rows={staleTools.map((r) => ({
+                  key: r._uuid,
+                  label: r.nombre,
+                  detail: fmtDate(r.ultimoMantenimiento),
+                }))}
+              />
+            </KpiCard>
+          </>
+        )}
+      </SummaryCards>
 
       {/* Condition and sorting (mobile) */}
       <div className="lg:hidden">
         <MobileListFilters
-          selects={[
-            {
-              id: 'herramientas-filtro-condicion',
-              label: 'Condición',
-              value: condFilter === 'all' ? ALL_CONDICIONES : condFilter,
-              allLabel: ALL_CONDICIONES,
-              options: CONDICIONES,
-              onChange: (v) => setCond(v ?? 'all'),
-            },
-          ]}
-          sorts={[
-            { key: 'nombre', label: 'Nombre', asc: 'A → Z', desc: 'Z → A' },
-            {
-              key: 'ultimoMantenimiento',
-              label: 'Mantenimiento',
-              icon: 'calendar',
-              asc: 'Ant. → Rec.',
-              desc: 'Rec. → Ant.',
-            },
-          ]}
-          sortKey={sortKey}
-          sortDir={sortDir}
-          onSort={cycleSort}
+          columns={columns}
+          controls={table}
+          filters={['condicion']}
+          sorts={['nombre', 'ultimoMantenimiento']}
         />
       </div>
 
-      {staleTools.length > 0 && (
-        <Notice tone="warning" icon={<Icon name="clock" size={16} />}>
-          <strong>
-            {staleTools.length}{' '}
-            {staleTools.length === 1 ? 'herramienta lleva' : 'herramientas llevan'}
-          </strong>{' '}
-          más de 6 meses sin mantenimiento: {staleTools.map((r) => r.nombre).join(', ')}.
-        </Notice>
-      )}
-
-      <ListPanel>
-        {/* Totals + search + cost range */}
-        <ListPanelHeader>
-          <p className="text-sm text-muted-foreground max-lg:hidden">
-            Valor total del equipo{' '}
-            <strong className="font-semibold text-foreground">{fmtCOP(totalValue)}</strong> · costo
-            de mantenimiento{' '}
-            <strong className="font-semibold text-foreground">{fmtCOP(totalMaintenance)}</strong>
-          </p>
-          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-            <div className="min-w-0 lg:w-80">
-              <Input
-                className={MOBILE_FIELD}
-                iconLeft={<Icon name="search" size={16} />}
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <p className="text-sm text-muted-foreground max-lg:hidden">
+              Valor total del equipo{' '}
+              <strong className="font-semibold text-foreground">{fmtCOP(totalValue)}</strong> ·
+              costo de mantenimiento{' '}
+              <strong className="font-semibold text-foreground">{fmtCOP(totalMaintenance)}</strong>
+            </p>
+            <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+              <SearchField
+                variant="toolbar"
                 placeholder="Buscar herramienta, condición o notas…"
                 value={query}
-                onChange={(e) => setQuery((e.target as HTMLInputElement).value)}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <FilterButton
+                label="Costo adq."
+                kind="number"
+                rangeDecimals={2}
+                value={{ min: costoMin, max: costoMax }}
+                onChange={(v) => {
+                  const r = (v as RangeFilter | null) ?? { min: '', max: '' }
+                  setCostoMin(r.min)
+                  setCostoMax(r.max)
+                  setPage(1)
+                }}
               />
             </div>
-            <FilterButton
-              label="Costo adq."
-              kind="range"
-              rangeDecimals={2}
-              value={{ min: costoMin, max: costoMax }}
-              onChange={(v) => {
-                const r = (v as RangeFilter | null) ?? { min: '', max: '' }
-                setCostoMin(r.min)
-                setCostoMax(r.max)
+          </ListPanelHeader>
+        }
+        footer={
+          filtered.length > 0 && (
+            <Pagination
+              total={filtered.length}
+              pageSize={pageSize}
+              page={page}
+              onPage={setPage}
+              onPageSize={(s) => {
+                setPageSize(s)
                 setPage(1)
               }}
             />
-          </div>
-        </ListPanelHeader>
-
+          )
+        }
+      >
         {filtered.length === 0 && emptyState}
 
         {/* Mobile card list */}
@@ -744,16 +789,6 @@ function HerramientasContent() {
                 )}
               </div>
             ))}
-            <Pagination
-              total={filtered.length}
-              pageSize={pageSize}
-              page={page}
-              onPage={setPage}
-              onPageSize={(s) => {
-                setPageSize(s)
-                setPage(1)
-              }}
-            />
           </div>
         )}
 
@@ -832,16 +867,6 @@ function HerramientasContent() {
                 ))}
               </tbody>
             </DataTable>
-            <Pagination
-              total={filtered.length}
-              pageSize={pageSize}
-              page={page}
-              onPage={setPage}
-              onPageSize={(s) => {
-                setPageSize(s)
-                setPage(1)
-              }}
-            />
           </div>
         )}
       </ListPanel>
@@ -849,30 +874,10 @@ function HerramientasContent() {
       {/* Modals */}
       {modal?.kind === 'import' && (
         <HerramientasImportModal
-          existingIds={data.map((r) => r.id)}
+          existingIds={takenCodes}
           facilities={facilities}
           onCancel={() => setModal(null)}
-          onImport={async (rows) => {
-            try {
-              const result = await importHerramientas(stampFacility(rows), facilityId)
-              setModal(null)
-              await syncAfterImport()
-              refetch()
-              if (result.errors.length > 0) {
-                showToast(
-                  `${result.created} importados · ${result.errors.length} con error`,
-                  result.created > 0 ? 'ok' : 'error',
-                )
-              } else {
-                showToast(
-                  `${result.created} ${result.created === 1 ? 'herramienta importada' : 'herramientas importadas'}`,
-                )
-              }
-              logCsvImport('herramientas', result)
-            } catch (e) {
-              showToast(e instanceof Error ? e.message : 'Error al importar', 'error')
-            }
-          }}
+          onImport={importRows}
         />
       )}
       {modal?.kind === 'new' && (
@@ -883,8 +888,8 @@ function HerramientasContent() {
           onSave={async (h) => {
             try {
               await create(h)
-              setModal(null)
-              showToast(`${h.nombre} agregada`)
+              finishModal()
+              showToast(`Herramienta ${h.nombre} agregada`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -900,8 +905,8 @@ function HerramientasContent() {
           onSave={async (h) => {
             try {
               await update(h)
-              setModal(null)
-              showToast(`${h.nombre} actualizada`)
+              finishModal()
+              showToast(`Herramienta ${h.nombre} actualizada`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -922,8 +927,8 @@ function HerramientasContent() {
           onConfirm={async () => {
             try {
               await remove(modal.row._uuid)
-              setModal(null)
-              showToast(`${modal.row.nombre} eliminada`)
+              finishModal()
+              showToast(`Herramienta ${modal.row.nombre} eliminada`)
             } catch (e) {
               showToast(e instanceof Error ? e.message : String(e), 'error')
             }
@@ -939,21 +944,6 @@ function HerramientasContent() {
           rowCount={filtered.length}
           onClose={() => setShowExportReq(false)}
         />
-      )}
-
-      {/* Toast */}
-      {toast && (
-        <div className="pointer-events-none fixed right-6 top-6 z-[200]">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-white shadow-lg',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
       )}
     </div>
   )

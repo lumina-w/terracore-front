@@ -1,8 +1,11 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { INPUT_SIZE, type InputSize } from './input-size'
+
+export type { InputSize }
 
 export type InputProps = {
-  size?: 'sm' | 'md' | 'lg'
+  size?: InputSize
   invalid?: boolean
   iconLeft?: React.ReactNode
   iconRight?: React.ReactNode
@@ -33,7 +36,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
           'focus:outline-none focus:border-primary focus:ring-[3px] focus:ring-ring',
           'disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed',
           'read-only:bg-muted',
-          size === 'sm' ? 'h-8 py-1' : size === 'lg' ? 'h-11 py-2 font-medium' : 'h-10 py-2',
+          INPUT_SIZE[size],
           hasLeft ? 'pl-[38px]' : size === 'lg' ? 'pl-3.5' : 'pl-3',
           hasRight ? 'pr-[38px]' : size === 'lg' ? 'pr-3.5' : 'pr-3',
           invalid &&

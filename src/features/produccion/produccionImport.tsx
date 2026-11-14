@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { CsvImportModal } from '@/components/shared/CsvImportModal'
+import { CsvImportModal, type CsvImportOutcome } from '@/components/shared/CsvImportModal'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
 import { syncAfterImport } from '@/lib/afterImport'
 import type { Usuario } from '@/features/usuarios/types'
@@ -17,9 +17,8 @@ import {
 import type { LoteProd } from './types'
 
 /**
- * The CSV/Excel import of Producción on the shared `CsvImportModal`. The page
- * keeps what happens to the valid rows (stamp the facility, `importLotes`,
- * online or queued offline, toast); a throw from `onImport` is shown in the modal.
+ * The CSV/Excel import of Producción on the shared `CsvImportModal`. What happens
+ * to the valid rows is the page's `useCsvImport`.
  */
 export function ProduccionImportModal({
   users,
@@ -30,7 +29,7 @@ export function ProduccionImportModal({
   users: Usuario[]
   facilities: ImportFacility[]
   onCancel: () => void
-  onImport: (rows: LoteProd[]) => void | Promise<void>
+  onImport: (rows: LoteProd[]) => Promise<CsvImportOutcome>
 }) {
   const operationType = useTenantStatus()?.operation_type
   // The origin columns name animals and crop cycles by code.
@@ -84,10 +83,7 @@ export function ProduccionImportModal({
       specs={specs}
       errorsFilename="produccion-errores"
       parse={(text) => parseProduccionCsv(text, users, facilities, origins)}
-      onImport={async (rows) => {
-        await onImport(rows)
-        return { status: 'OK' }
-      }}
+      onImport={onImport}
       onCancel={onCancel}
       template={{
         filename: 'plantilla_produccion.csv',

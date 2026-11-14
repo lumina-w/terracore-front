@@ -1,3 +1,8 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
 import {
@@ -5,26 +10,31 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { isMissing, requiredMessage } from '@/lib/requiredFields'
-import { SectionCard } from '@/components/molecules/section-card'
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Icon } from '@/components/ui/icon'
 import { useSuppliers } from '@/hooks/useFinance'
 import { useRole } from '@/hooks/useRole'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { Field, ModalShell, RowActions, StateMessage, inputCls, tdCls } from './ui'
 import type { Supplier, SupplierDraft } from './types'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 const EMPTY: SupplierDraft = {
   name: '',
@@ -173,10 +183,11 @@ function SupplierForm({
   )
 }
 
-export function SuppliersTab() {
+export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
   const { suppliers, loading, error, create, update, remove } = useSuppliers()
+  const showToast = useToast()
   const { canWrite, canDelete } = useRole()
-  const [creating, setCreating] = useState(false)
+  const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Supplier | null>(null)
   const [deleting, setDeleting] = useState<Supplier | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -196,7 +207,7 @@ export function SuppliersTab() {
       col<Supplier>({
         key: 'status',
         label: 'Estado',
-        filter: 'multi',
+        filter: 'list',
         options: ['Activo', 'Inactivo'],
         value: (s) => (s.isActive ? 'Activo' : 'Inactivo'),
       }),
@@ -204,7 +215,13 @@ export function SuppliersTab() {
     ],
     [],
   )
-  const table = useTableControls(suppliers, columns, {}, { key: 'name', dir: 'asc' })
+  const [query, setQuery] = useState('')
+  const searched = useMemo(
+    () => searchRows(suppliers, query, columnSearchText(columns)),
+    [suppliers, query, columns],
+  )
+  const table = useTableControls(searched, columns, {}, { key: 'name', dir: 'asc' })
+  const pager = usePagination(table.rows, [query, table.filters])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -213,6 +230,7 @@ export function SuppliersTab() {
     try {
       await remove(deleting.id)
       setDeleting(null)
+      showToast(`Proveedor ${deleting.name} eliminado`)
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -226,21 +244,35 @@ export function SuppliersTab() {
 
   return (
     <>
-      <SectionCard
-        className="overflow-hidden"
-        title="Proveedores"
-        subtitle="Contactos con los que se registran las compras"
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="truck" size={14} />}
-              onClick={() => setCreating(true)}
-            >
-              Nuevo proveedor
-            </Button>
-          )
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Proveedores"
+              subtitle="Contactos con los que se registran las compras"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {suppliers.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar proveedores…"
+                  aria-label="Buscar proveedores"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
+              {(query || table.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQuery('')
+                    table.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
+        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
       >
         <CalcExplainer
           items={explainAll(['proveedores'], 'profesional')}
@@ -254,20 +286,13 @@ export function SuppliersTab() {
           />
         ) : (
           <>
-            <FilterBackdrop controls={table} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={columns} controls={table} />
               </DataHead>
               <tbody>
-                {table.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={7}>
-                      <EmptyState icon="search-x" title="Sin resultados" filtered />
-                    </td>
-                  </tr>
-                )}
-                {table.rows.map((s) => (
+                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
+                {pager.rows.map((s) => (
                   <DataRow key={s.id}>
                     <td className={cn(tdCls, 'font-medium')}>
                       {s.name}
@@ -294,7 +319,7 @@ export function SuppliersTab() {
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
       {creating && (
         <SupplierForm
@@ -302,7 +327,10 @@ export function SuppliersTab() {
           title="Nuevo proveedor"
           isNew
           onClose={() => setCreating(false)}
-          onSave={create}
+          onSave={async (draft) => {
+            await create(draft)
+            showToast(`Proveedor ${draft.name} agregado`)
+          }}
         />
       )}
 
@@ -311,7 +339,10 @@ export function SuppliersTab() {
           initial={toDraft(editing)}
           title="Editar proveedor"
           onClose={() => setEditing(null)}
-          onSave={(draft) => update(editing.id, draft)}
+          onSave={async (draft) => {
+            await update(editing.id, draft)
+            showToast(`Proveedor ${draft.name} actualizado`)
+          }}
         />
       )}
 

@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FormField, FormModal, NotesField } from '@/components/molecules/form-modal'
-import { DatePickerInput } from '@/components/shared/form-fields'
+import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
-import { Chip } from '@/components/ui/chip'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { NumberInput } from '@/components/ui/number-input'
@@ -107,13 +106,15 @@ export function BatchExitModal({
     >
       <div className="md:col-span-2">
         <FormField id="salida-motivo" label="Motivo" required>
-          <div role="group" aria-label="Motivo" className="flex flex-wrap gap-1.5">
-            {(['venta', ...EXIT_REASONS] as Reason[]).map((r) => (
-              <Chip key={r} active={reason === r} onClick={() => setReason(r)}>
-                {EXIT_REASON_LABEL[r]}
-              </Chip>
-            ))}
-          </div>
+          <CustomSelect
+            id="salida-motivo"
+            value={reason}
+            options={(['venta', ...EXIT_REASONS] as Reason[]).map((r) => ({
+              value: r,
+              label: EXIT_REASON_LABEL[r],
+            }))}
+            onChange={(v) => setReason(v as Reason)}
+          />
         </FormField>
       </div>
       {reason === 'venta' ? (

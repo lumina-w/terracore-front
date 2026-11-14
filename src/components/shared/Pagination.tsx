@@ -1,11 +1,11 @@
-import { useState, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useState, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
+import { Popover, PopoverOption } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 
-interface Props {
+export interface PaginationProps {
   total: number
   pageSize: number
   page: number
@@ -18,25 +18,7 @@ const PAGE_SIZES = [10, 25, 50, 100]
 function PageSizeSelect({ value, onChange }: { value: number; onChange: (s: number) => void }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-
-  const openMenu = () => {
-    setRect(triggerRef.current?.getBoundingClientRect() ?? null)
-    setOpen(true)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => {
-      if (
-        !(e.target as Element)?.closest('[data-ps-drop]') &&
-        !(e.target as Element)?.closest('[data-ps-trigger]')
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
+  const close = useCallback(() => setOpen(false), [])
 
   return (
     <div className="relative">
@@ -44,7 +26,10 @@ function PageSizeSelect({ value, onChange }: { value: number; onChange: (s: numb
         type="button"
         ref={triggerRef}
         data-ps-trigger=""
-        onClick={open ? () => setOpen(false) : openMenu}
+        aria-label="Filas por página"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
         className={cn(
           'h-8 px-2.5 border border-border rounded-md text-sm text-foreground bg-white',
           'flex items-center gap-1.5 transition-[border-color,box-shadow] duration-[120ms]',
@@ -59,50 +44,35 @@ function PageSizeSelect({ value, onChange }: { value: number; onChange: (s: numb
           className="text-muted-foreground shrink-0"
         />
       </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            data-ps-drop=""
-            style={{
-              position: 'fixed',
-              bottom: window.innerHeight - rect.top + 4,
-              left: rect.left,
-              minWidth: rect.width,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-border rounded-lg shadow-lg overflow-hidden animate-tc-fade-up py-1"
-          >
-            {PAGE_SIZES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onMouseDown={() => {
-                  onChange(s)
-                  setOpen(false)
-                }}
-                className={cn(
-                  'w-full text-left px-3 py-1.5 text-sm flex items-center gap-2',
-                  'transition-colors duration-[100ms]',
-                  s === value
-                    ? 'bg-primary-50 text-primary font-semibold'
-                    : 'text-foreground hover:bg-muted',
-                )}
-              >
-                <span className="w-3.5 shrink-0">
-                  {s === value && <Icon name="check" size={11} className="text-primary" />}
-                </span>
-                {s}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
+      <Popover
+        open={open}
+        anchor={triggerRef}
+        onClose={close}
+        side="top"
+        matchAnchorWidth
+        className="py-1"
+      >
+        <div data-ps-drop="">
+          {PAGE_SIZES.map((s) => (
+            <PopoverOption
+              key={s}
+              size="sm"
+              selected={s === value}
+              onSelect={() => {
+                onChange(s)
+                setOpen(false)
+              }}
+            >
+              {s}
+            </PopoverOption>
+          ))}
+        </div>
+      </Popover>
     </div>
   )
 }
 
-export function Pagination({ total, pageSize, page, onPage, onPageSize }: Props) {
+export function Pagination({ total, pageSize, page, onPage, onPageSize }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const from = Math.min((page - 1) * pageSize + 1, total)
   const to = Math.min(page * pageSize, total)

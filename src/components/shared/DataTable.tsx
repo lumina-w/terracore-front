@@ -1,6 +1,7 @@
 import React from 'react'
 import { Icon } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { ThSortable } from '@/components/shared/SortableTh'
 import type { ColumnDef, HeadControls } from '@/components/shared/useTableControls'
@@ -105,8 +106,9 @@ export function ColumnHeads<T>({
               onFilterChange={controls.setFilter}
               openFilter={controls.openFilter}
               setOpenFilter={controls.setOpenFilter}
-              numeric={c.numeric ?? (c.filter === 'range' && c.align !== 'left')}
+              numeric={c.numeric ?? (c.filter === 'number' && c.align !== 'left')}
               rangeDecimals={c.rangeDecimals}
+              numberFormat={c.format}
               maxDate={c.maxDate}
               className={c.className}
             />
@@ -114,16 +116,6 @@ export function ColumnHeads<T>({
         )}
     </>
   )
-}
-
-/** Closes an open column filter when the user clicks anywhere else. */
-export function FilterBackdrop({
-  controls,
-}: {
-  controls: Pick<HeadControls, 'openFilter' | 'setOpenFilter'>
-}) {
-  if (!controls.openFilter) return null
-  return <div className="fixed inset-0 z-30" onClick={() => controls.setOpenFilter(null)} />
 }
 
 const CHECKBOX = 'size-[18px] cursor-pointer accent-primary align-middle'
@@ -278,5 +270,16 @@ export function RowAction({
     >
       <Icon name={icon} size={16} />
     </IconButton>
+  )
+}
+
+/** The one row a table shows when its search or filters leave nothing. */
+export function NoResultsRow({ span }: { span: number }) {
+  return (
+    <tr>
+      <td colSpan={span}>
+        <EmptyState icon="search-x" title="Sin resultados" filtered />
+      </td>
+    </tr>
   )
 }

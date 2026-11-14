@@ -3,18 +3,18 @@ import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { PageSkeleton } from '@/components/ui/skeleton'
 import { Notice } from '@/components/molecules/notice'
 import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
-import { FormGrid } from '@/components/molecules/form-grid'
-import { CustomSelect } from '@/components/shared/form-fields'
-import { Building2, Trash2 } from 'lucide-react'
+import { Building2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { InputGroup } from '@/components/molecules/input-group'
 import { ModalFrame } from '@/components/molecules/modal-frame'
 import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
 import { toneChip, type Tone } from '@/components/molecules/tones'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import { ChartTooltip } from '@/components/molecules/chart-tooltip'
 import { ErrorScreen } from '@/components/shared/ErrorScreen'
 import { PlanLimitModal } from '@/components/shared/PlanLimitModal'
 import { TrialBlockModal } from '@/components/shared/TrialBlockModal'
@@ -23,8 +23,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
-import { IconButton } from '@/components/ui/icon-button'
-import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useRole } from '@/hooks/useRole'
@@ -34,12 +32,29 @@ import { resolvePlanLimit } from '@/lib/plan'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
 import { cn } from '@/lib/utils'
 import { FacilityAccessModal } from './facility-access-modal'
+import { FacilityDetailModal } from './facility-detail-modal'
+import { FacilityEditModal, FacilityFields } from './facility-edit-modal'
+import { FacilityUsers } from './facility-users'
+import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
+import { useUsuarios } from '@/hooks/useUsuarios'
+import {
+  FacilityLocationCards,
+  LocationMoveModal,
+  LocationDetailModal,
+  LocationEditModal,
+} from './facility-locations'
+import { useLocations, type Location } from '@/hooks/useLocations'
 import { FacilityLimitError } from './facilitiesService'
 import { FACILITY_TYPES, FACILITY_TYPE_LABEL } from './types'
 import type { Facility, FacilityDraft, FacilityType } from './types'
+import { useToast } from '@/hooks/useToast'
+import { useModalHistory } from '@/hooks/useModalHistory'
 
 type ModalState =
-  { kind: 'new' } | { kind: 'edit'; row: Facility } | { kind: 'delete'; row: Facility }
+  | { kind: 'new' }
+  | { kind: 'detail'; row: Facility }
+  | { kind: 'edit'; row: Facility }
+  | { kind: 'delete'; row: Facility }
 
 const EMPTY_DRAFT: FacilityDraft = { name: '', type: 'farm', address: '', is_active: true }
 
@@ -50,25 +65,19 @@ const TYPE_ICON: Record<FacilityType, string> = {
   other: 'shapes',
 }
 
+const TYPE_BAR: Record<FacilityType, string> = {
+  farm: 'bg-success',
+  room: 'bg-info',
+  pen: 'bg-accent',
+  other: 'bg-muted-foreground',
+}
+
 const TYPE_TONE: Record<FacilityType, Tone> = {
   farm: 'success',
   room: 'info',
   pen: 'accent',
   other: 'neutral',
 }
-
-const STATUS_ACTIVE = 'Activa'
-const STATUS_INACTIVE = 'Inactiva'
-const STATUS_ICON: Record<string, string> = {
-  [STATUS_ACTIVE]: 'circle-check',
-  [STATUS_INACTIVE]: 'circle-pause',
-}
-const TYPE_BY_LABEL = Object.fromEntries(
-  FACILITY_TYPES.map((t) => [FACILITY_TYPE_LABEL[t], t]),
-) as Record<string, FacilityType>
-const TYPE_ICON_BY_LABEL = Object.fromEntries(
-  FACILITY_TYPES.map((t) => [FACILITY_TYPE_LABEL[t], TYPE_ICON[t]]),
-)
 
 function FacilityForm({
   title,
@@ -132,40 +141,7 @@ function FacilityForm({
         </>
       }
     >
-      <FormGrid>
-        <InputGroup id="facility-name" label="Nombre" required size="lg">
-          <Input
-            autoFocus
-            placeholder="Ej. Finca Santa Rosa"
-            value={draft.name}
-            onChange={(e) => set('name', (e.target as HTMLInputElement).value)}
-          />
-        </InputGroup>
-        <InputGroup id="facility-type" label="Tipo" required size="lg">
-          <CustomSelect
-            value={FACILITY_TYPE_LABEL[draft.type]}
-            options={FACILITY_TYPES.map((t) => FACILITY_TYPE_LABEL[t])}
-            icons={TYPE_ICON_BY_LABEL}
-            onChange={(label) => set('type', TYPE_BY_LABEL[label])}
-          />
-        </InputGroup>
-        <InputGroup id="facility-address" label="Dirección" required size="lg">
-          <Input
-            iconLeft={<Icon name="map-pin" size={15} />}
-            placeholder="Vereda, municipio, departamento"
-            value={draft.address}
-            onChange={(e) => set('address', (e.target as HTMLInputElement).value)}
-          />
-        </InputGroup>
-        <InputGroup id="facility-status" label="Estado de la sede" required size="lg">
-          <CustomSelect
-            value={draft.is_active ? STATUS_ACTIVE : STATUS_INACTIVE}
-            options={[STATUS_ACTIVE, STATUS_INACTIVE]}
-            icons={STATUS_ICON}
-            onChange={(v) => set('is_active', v === STATUS_ACTIVE)}
-          />
-        </InputGroup>
-      </FormGrid>
+      <FacilityFields draft={draft} onChange={set} />
     </ModalFrame>
   )
 }
@@ -233,21 +209,40 @@ function FacilitiesContent() {
     !navigator.onLine || facilities.some((f) => f._dirty),
   )
   const atFacilityLimit = facilityLimit?.reached === true
+  const seatLimit = facilityLimit?.limit ?? null
+  const facilitiesUsed = facilityLimit?.used ?? facilities.length
+  const activeCount = facilities.filter((f) => f.is_active).length
 
   const [query, setQuery] = useState('')
-  const [modal, setModal] = useState<ModalState | null>(null)
+  const [modal, setModal, finishModal] = useModalHistory<ModalState>()
   // `undefined`: closed; otherwise the facility to open it on (`''` picks the first).
   const [accessFor, setAccessFor] = useState<string | undefined>(undefined)
+  // The place whose info modal is open, and what is open on top of it.
+  const [place, setPlace] = useState<{
+    facility: Facility
+    location: Location
+    step: 'info' | 'edit' | 'delete' | 'move'
+  } | null>(null)
+  const {
+    all: allLocations,
+    rename: renameLocation,
+    move: moveLocation,
+    remove: removeLocation,
+  } = useLocations()
+  const { usuarios } = useUsuarios()
+  const { permissions } = useFacilityPermissions()
+  // Admins enter every facility by role; the rest only where they hold an access.
+  const usersOf = (facilityId: string) => {
+    const granted = new Set(permissions.filter((p) => p.facility === facilityId).map((p) => p.user))
+    return usuarios
+      .filter((u) => u.rol === 'Administrador' || granted.has(u._uuid))
+      .sort((a, b) => Number(b.rol === 'Administrador') - Number(a.rol === 'Administrador'))
+  }
   const [blockModal, setBlockModal] = useState(false)
   // `undefined`: closed. Otherwise the plan to upgrade to, `null` when there is none.
   const [planLimit, setPlanLimit] = useState<{ nextPlan: string | null } | undefined>(undefined)
   const [pastDueModal, setPastDueModal] = useState(false)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
+  const showToast = useToast()
 
   const guard = (action: () => void) => {
     if (isBlocked) {
@@ -265,7 +260,7 @@ function FacilitiesContent() {
   // with the `next_plan` the backend sends; everything else is a toast.
   const reportError = (e: unknown) => {
     if (e instanceof FacilityLimitError) {
-      setModal(null)
+      finishModal()
       setPlanLimit({ nextPlan: e.nextPlan })
       window.dispatchEvent(new Event(TENANT_STATUS_CHANGED))
       return
@@ -315,8 +310,8 @@ function FacilitiesContent() {
         await update(f.id, { name: f.name, type: f.type, address: f.address, is_active })
         showToast(
           is_active
-            ? `${f.name} activada`
-            : `${f.name} desactivada: sus registros no se pueden editar hasta activarla`,
+            ? `Sede ${f.name} activada`
+            : `Sede ${f.name} desactivada: sus registros no se pueden editar hasta activarla`,
         )
       } catch (e) {
         reportError(e)
@@ -326,8 +321,8 @@ function FacilitiesContent() {
   return (
     <div className="p-4 md:p-6 lg:p-8 space-y-4 md:space-y-6">
       <PageHeader
-        title="Sedes"
-        subtitle="Fincas, salas y corrales donde opera tu producción."
+        title="Sedes de tu operación"
+        subtitle="Fincas, salas y corrales donde trabajas. Cada animal, cultivo, insumo y lote pertenece a una sede, así puedes consultar los datos de una sola o de toda la empresa."
         actions={
           <>
             {isAdmin && (
@@ -361,8 +356,115 @@ function FacilitiesContent() {
         }
       />
 
+      <SummaryCards
+        columns={seatLimit !== null ? 3 : 2}
+        tiles={[
+          { value: facilities.length, label: 'Sedes' },
+          { value: activeCount, label: 'Activas' },
+          { value: allLocations.length, label: 'Ubicaciones', tone: 'accent' },
+        ]}
+      >
+        {(open) => (
+          <>
+            <KpiCard
+              label="Sedes"
+              icon={<Icon name="building-2" size={20} />}
+              value={facilities.length}
+              sub={`${activeCount} ${activeCount === 1 ? 'activa' : 'activas'} · ${facilities.length - activeCount} ${facilities.length - activeCount === 1 ? 'inactiva' : 'inactivas'}`}
+            >
+              <KpiDistribution
+                label="Sedes por tipo"
+                open={open}
+                empty={<KpiEmpty>No hay sedes registradas</KpiEmpty>}
+                note="Una sede inactiva guarda sus registros, pero no se pueden editar hasta activarla."
+                items={FACILITY_TYPES.map((t) => {
+                  const ofType = facilities.filter((f) => f.type === t)
+                  const active = ofType.filter((f) => f.is_active).length
+                  return {
+                    key: t,
+                    label: FACILITY_TYPE_LABEL[t],
+                    count: ofType.length,
+                    barClass: TYPE_BAR[t],
+                    chipClass: toneChip[TYPE_TONE[t]],
+                    icon: <Icon name={TYPE_ICON[t]} size={15} />,
+                    tooltip: (
+                      <ChartTooltip
+                        title={FACILITY_TYPE_LABEL[t]}
+                        rows={[
+                          { label: 'Activas', value: String(active) },
+                          { label: 'Inactivas', value: String(ofType.length - active) },
+                        ]}
+                      />
+                    ),
+                  }
+                })}
+              />
+            </KpiCard>
+
+            <KpiCard
+              label="Ubicaciones"
+              icon={<Icon name="map-pin" size={20} />}
+              value={allLocations.length}
+              sub="potreros, galpones y demás lugares de las sedes"
+            >
+              <KpiDistribution
+                label="Ubicaciones por sede"
+                open={open}
+                empty={<KpiEmpty>No hay ubicaciones registradas</KpiEmpty>}
+                note="Los lugares que ofrecen los formularios de Animales, Cultivos, Insumos y Producción."
+                items={facilities.map((f) => ({
+                  key: f.id,
+                  label: f.name,
+                  count: allLocations.filter((l) => l.facility === f.id).length,
+                  barClass: TYPE_BAR[f.type],
+                  chipClass: toneChip[TYPE_TONE[f.type]],
+                  icon: <Icon name={TYPE_ICON[f.type]} size={15} />,
+                }))}
+              />
+            </KpiCard>
+
+            {seatLimit !== null && (
+              <KpiCard
+                label="Cupo del plan"
+                icon={<Icon name="map-pin-plus" size={20} />}
+                status={{ kind: 'warn', count: atFacilityLimit ? 1 : 0 }}
+                value={`${facilitiesUsed} de ${seatLimit}`}
+                sub={
+                  atFacilityLimit
+                    ? 'cupo de sedes lleno'
+                    : `sedes del plan · ${Math.max(seatLimit - facilitiesUsed, 0)} disponibles`
+                }
+              >
+                <KpiDistribution
+                  label="Cupo de sedes del plan"
+                  open={open}
+                  empty={<KpiEmpty>Sin sedes en el plan</KpiEmpty>}
+                  note="Cuenta todas las sedes de la empresa, activas e inactivas."
+                  items={[
+                    {
+                      key: 'usadas',
+                      label: 'Usadas',
+                      count: facilitiesUsed,
+                      barClass: 'bg-primary',
+                      chipClass: toneChip.primary,
+                    },
+                    {
+                      key: 'libres',
+                      label: 'Disponibles',
+                      count: Math.max(seatLimit - facilitiesUsed, 0),
+                      barClass: 'bg-border-strong',
+                      chipClass: 'bg-muted text-foreground',
+                    },
+                  ]}
+                />
+              </KpiCard>
+            )}
+          </>
+        )}
+      </SummaryCards>
+
       <SearchField
-        className="w-full max-md:h-12 max-md:rounded-xl md:max-w-[400px]"
+        variant="toolbar"
         placeholder="Buscar sede, tipo o dirección…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -382,7 +484,7 @@ function FacilitiesContent() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
           {filtered.map((f) => (
             <article
               key={f.id}
@@ -414,6 +516,11 @@ function FacilitiesContent() {
                   {FACILITY_TYPE_LABEL[f.type]}
                 </span>
               </div>
+              <FacilityLocationCards
+                facilityId={f.id}
+                onOpen={(location) => setPlace({ facility: f, location, step: 'info' })}
+              />
+              {isAdmin && <FacilityUsers users={usersOf(f.id)} />}
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-muted pt-3">
                 {isAdmin ? (
                   <Switch
@@ -427,35 +534,14 @@ function FacilitiesContent() {
                   </Badge>
                 )}
                 {isAdmin && (
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      title="Editar"
-                      iconLeft={<Icon name="pencil" size={14} />}
-                      onClick={() => guard(() => setModal({ kind: 'edit', row: f }))}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      iconLeft={<Icon name="users" size={14} />}
-                      onClick={() => setAccessFor(f.id)}
-                    >
-                      Accesos
-                    </Button>
-                    <IconButton
-                      variant="ghost"
-                      size="sm"
-                      title="Eliminar"
-                      aria-label="Eliminar sede"
-                      className="text-destructive hover:text-destructive-900"
-                      onClick={() => guard(() => setModal({ kind: 'delete', row: f }))}
-                    >
-                      <Trash2 size={15} strokeWidth={1.75} aria-hidden />
-                    </IconButton>
-                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    iconLeft={<Icon name="settings-2" size={14} />}
+                    onClick={() => setModal({ kind: 'detail', row: f })}
+                  >
+                    Gestionar
+                  </Button>
                 )}
               </div>
             </article>
@@ -479,29 +565,34 @@ function FacilitiesContent() {
           onSave={async (draft) => {
             try {
               await create(draft)
-              setModal(null)
-              showToast(`${draft.name} agregada`)
+              finishModal()
+              showToast(`Sede ${draft.name} agregada`)
             } catch (e) {
               reportError(e)
             }
           }}
         />
       )}
+      {modal?.kind === 'detail' && (
+        <FacilityDetailModal
+          facility={facilities.find((x) => x.id === modal.row.id) ?? modal.row}
+          users={usersOf(modal.row.id)}
+          canManage={isAdmin}
+          onClose={() => setModal(null)}
+          onOpenLocation={(location) => setPlace({ facility: modal.row, location, step: 'info' })}
+          onEdit={() => guard(() => setModal({ kind: 'edit', row: modal.row }))}
+          onDelete={() => guard(() => setModal({ kind: 'delete', row: modal.row }))}
+        />
+      )}
       {modal?.kind === 'edit' && (
-        <FacilityForm
-          title={`Editar ${modal.row.name}`}
-          sub="Modifica los datos de la sede y guarda los cambios."
-          initial={modal.row}
-          onCancel={() => setModal(null)}
-          onSave={async (draft) => {
-            try {
-              await update(modal.row.id, draft)
-              setModal(null)
-              showToast(`${draft.name} actualizada`)
-            } catch (e) {
-              reportError(e)
-            }
+        <FacilityEditModal
+          facility={facilities.find((x) => x.id === modal.row.id) ?? modal.row}
+          onClose={() => setModal(null)}
+          onSaved={finishModal}
+          onSaveFacility={async (draft) => {
+            await update(modal.row.id, draft)
           }}
+          onDone={showToast}
         />
       )}
       {modal?.kind === 'delete' && (
@@ -517,8 +608,8 @@ function FacilitiesContent() {
           onConfirm={async () => {
             try {
               await remove(modal.row.id)
-              setModal(null)
-              showToast(`${modal.row.name} eliminada`)
+              finishModal()
+              showToast(`Sede ${modal.row.name} eliminada`)
             } catch (e) {
               reportError(e)
             }
@@ -535,6 +626,80 @@ function FacilitiesContent() {
           onDone={showToast}
         />
       )}
+      {place?.step === 'info' && (
+        <LocationDetailModal
+          facility={place.facility}
+          location={place.location}
+          canManage={isAdmin}
+          onClose={() => setPlace(null)}
+          onEdit={() => guard(() => setPlace({ ...place, step: 'edit' }))}
+          onDelete={() => guard(() => setPlace({ ...place, step: 'delete' }))}
+          onManage={() => guard(() => setPlace({ ...place, step: 'move' }))}
+        />
+      )}
+      {place?.step === 'edit' && (
+        <LocationEditModal
+          location={place.location}
+          taken={(name, exceptId) =>
+            allLocations.some(
+              (l) =>
+                l.facility === place.facility.id &&
+                l.id !== exceptId &&
+                l.name.trim().localeCompare(name, 'es', { sensitivity: 'base' }) === 0,
+            )
+          }
+          onCancel={() => setPlace({ ...place, step: 'info' })}
+          onSave={async (name) => {
+            try {
+              await renameLocation(place.location.id, name)
+              showToast(`Ubicación ${place.location.name} ahora se llama ${name}`)
+              setPlace({ ...place, location: { ...place.location, name }, step: 'info' })
+            } catch (e) {
+              reportError(e)
+            }
+          }}
+        />
+      )}
+      {place?.step === 'delete' && (
+        <DeleteConfirmModal
+          title="Eliminar ubicación"
+          question={
+            <>
+              ¿Seguro que quieres eliminar <strong>{place.location.name}</strong> de{' '}
+              {place.facility.name}?
+            </>
+          }
+          guidance="Solo la quita de la lista que ofrecen los formularios: los registros que la usan conservan el nombre. Si cambió de nombre, usa «Editar»."
+          onCancel={() => setPlace({ ...place, step: 'info' })}
+          onConfirm={async () => {
+            try {
+              await removeLocation(place.location.id)
+              showToast(`Ubicación ${place.location.name} eliminada`)
+              setPlace(null)
+            } catch (e) {
+              reportError(e)
+            }
+          }}
+        />
+      )}
+      {place?.step === 'move' && (
+        <LocationMoveModal
+          location={place.location}
+          from={place.facility}
+          facilities={facilities}
+          onCancel={() => setPlace({ ...place, step: 'info' })}
+          onSave={async (facilityId) => {
+            try {
+              await moveLocation(place.location.id, facilityId)
+              const to = facilities.find((x) => x.id === facilityId)
+              showToast(`Ubicación ${place.location.name} movida a ${to?.name ?? 'otra sede'}`)
+              setPlace(null)
+            } catch (e) {
+              reportError(e)
+            }
+          }}
+        />
+      )}
       {planLimit && tenantStatus && (
         <PlanLimitModal
           kind="facilities"
@@ -545,20 +710,6 @@ function FacilitiesContent() {
       )}
       {blockModal && <TrialBlockModal onClose={() => setBlockModal(false)} />}
       {pastDueModal && <PastDueModal onClose={() => setPastDueModal(false)} />}
-
-      {toast && (
-        <div className="fixed right-6 top-6 z-[200] pointer-events-none">
-          <div
-            className={cn(
-              'flex items-center gap-2.5 px-4 py-3 rounded-md shadow-lg text-sm text-white',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

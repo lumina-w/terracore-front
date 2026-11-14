@@ -1,5 +1,5 @@
+import { commaDecimal, parseCommaDecimal } from '@/components/shared/importCommon'
 import type { LoteProd, SupplyItem } from './types'
-import { parseQuantityText } from '@/lib/quantity'
 import type { Usuario } from '@/features/usuarios/types'
 import { PRODUCT_TYPE_LABELS, matchProductType } from './produccionService'
 import { BATCH_STATUS_LABEL } from './types'
@@ -12,7 +12,7 @@ import {
   type ProductionType,
 } from './catalog'
 import { showsAnimals, showsCrops, type OperationType } from '@/lib/operation'
-import { DECIMAL_LIMITS, parseDecimalInput } from './numbers'
+import { DECIMAL_LIMITS } from './numbers'
 import { resolveFacilityIdCSV } from '@/features/animales/animalesService'
 import { canonicalHeader, headerIndex, parseMoneyCell } from '@/components/shared/importCommon'
 import { batchBranch, batchProductionCost } from './batchFields'
@@ -184,7 +184,7 @@ export function templateForOperation(operationType: OperationType | null | undef
 
 export function formatSupplies(supplies: SupplyItem[]): string {
   if (!supplies || supplies.length === 0) return '-'
-  return supplies.map((s) => `${s.name} ${s.quantity} ${s.unit}`).join(', ')
+  return supplies.map((s) => `${s.name} ${commaDecimal(s.quantity)} ${s.unit}`).join('; ')
 }
 
 function csvEscape(v: unknown) {
@@ -219,19 +219,19 @@ export function rowsToCSV(
         originOf(r),
         r.ubicacion ?? '',
         r.facility ? (resolveFacility(r.facility) ?? '') : '',
-        r.cantidad,
+        commaDecimal(r.cantidad),
         r.unidad,
-        availableOf(r) ?? '',
+        commaDecimal(availableOf(r)),
         BATCH_STATUS_LABEL[r.estado ?? 'disponible'],
-        r.area ?? '',
+        commaDecimal(r.area),
         formatSupplies(r.suppliesUsed),
-        cost.supplies,
-        cost.extra,
-        cost.total,
-        cost.perUnit != null ? Math.round(cost.perUnit * 100) / 100 : '',
-        r.sale_price ?? '',
+        commaDecimal(cost.supplies),
+        commaDecimal(cost.extra),
+        commaDecimal(cost.total),
+        cost.perUnit != null ? commaDecimal(Math.round(cost.perUnit * 100) / 100) : '',
+        commaDecimal(r.sale_price),
         r.responsable ? (resolveUser(r.responsable) ?? r.responsable) : '',
-        r.horas != null ? r.horas : '',
+        commaDecimal(r.horas),
         r.notas || '',
       ]
         .map(csvEscape)
@@ -288,7 +288,7 @@ export function parseSuppliesCell(
   for (const part of text.split(/\s*;\s*|,\s+/)) {
     if (!part.trim()) continue
     const m = part.trim().match(/^(.+?)\s+(\d[\d.,]*)\s*(\S+)?$/)
-    const quantity = m ? parseQuantityText(m[2]) : null
+    const quantity = m ? parseCommaDecimal(m[2], 3) : null
     if (!m || quantity === null || quantity <= 0) {
       return {
         items: null,
@@ -465,18 +465,18 @@ export function parseProduccionRows(
       if (cycle?.location) ubicacion = cycle.location
     }
 
-    const cantidad = parseQuantityText(rawCant)
+    const cantidad = parseCommaDecimal(rawCant, 3)
     if (!rawCant) rowErrors.push('Cantidad vacía')
     else if (cantidad === null || cantidad <= 0 || cantidad > DECIMAL_LIMITS.quantity)
       rowErrors.push(`Cantidad "${rawCant}" no es válida`)
 
     if (!unidad) rowErrors.push('Unidad vacía')
 
-    const area = rawArea ? parseDecimalInput(rawArea) : null
+    const area = rawArea ? parseCommaDecimal(rawArea, 2) : null
     if (rawArea && (area === null || area < 0 || area > DECIMAL_LIMITS.area))
       rowErrors.push(`Área "${rawArea}" no es un número válido de hectáreas`)
 
-    const horas = parseDecimalInput(rawHor)
+    const horas = parseCommaDecimal(rawHor, 2)
     if (!rawHor) rowErrors.push('Horas vacías')
     else if (horas === null || horas < 0 || horas > DECIMAL_LIMITS.hours)
       rowErrors.push(`Horas "${rawHor}" no es un número válido`)

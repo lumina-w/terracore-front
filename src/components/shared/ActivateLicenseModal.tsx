@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { DialogCard } from '@/components/molecules/dialog-card'
 import { fetchWithAuth } from '@/services/auth'
+import { toastAfterReload } from '@/lib/toast'
 
 interface Props {
   onClose: () => void
@@ -35,6 +36,7 @@ export function ActivateLicenseModal({ onClose, onSuccess }: Props) {
         setError(data.detail || 'Código inválido.')
         return
       }
+      toastAfterReload('Licencia activada')
       onSuccess()
     } catch {
       setError('Error de conexión. Intenta de nuevo.')

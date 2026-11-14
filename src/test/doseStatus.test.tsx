@@ -100,7 +100,8 @@ describe('mappers', () => {
 describe('local dashboard metrics', () => {
   const snap = (vaccines: Record<string, unknown>[]) =>
     ({
-      animals: [],
+      // The vaccines' animal, still in the herd.
+      animals: [{ id: 'a' }],
       supplies: [],
       tools: [],
       batches: [],

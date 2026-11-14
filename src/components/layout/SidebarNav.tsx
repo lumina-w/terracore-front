@@ -1,12 +1,13 @@
 import { cn } from '@/lib/utils'
-import { CancelButton } from '@/components/ui/action-buttons'
-import { Button } from '@/components/ui/button'
+import { ModalLayer } from '@/components/molecules/modal-layer'
+import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
 import { decodeRole, getRoleFromToken, getRoleLabel, getVisibleNavGroups } from './navigation'
-import { logoutWarning, useNavSession } from './useNavSession'
+import { useNavSession } from './useNavSession'
+import { LogoutConfirm } from './LogoutConfirm'
 
 /**
  * The menu from the desktop breakpoint (`lg`) up: the same items and actions as
@@ -27,7 +28,8 @@ export function SidebarNav({
   onProfileClick,
   moduleAccess,
 }: SidebarNavProps) {
-  const { me, confirmLogout, cancelLogout, requestLogout, signOut } = useNavSession()
+  const { me, confirmLogout, keepable, pending, cancelLogout, requestLogout, signOut } =
+    useNavSession()
   const myAvatar = useMyAvatar(me ? (me.avatar ?? null) : undefined)
 
   const displayName = me?.full_name || ''
@@ -141,7 +143,15 @@ export function SidebarNav({
                   <p className="text-[11px] text-white/60 leading-tight truncate">{displayRole}</p>
                 </div>
               </button>
-              <LogoutButton onClick={requestLogout} />
+              <IconButton
+                variant="inverse"
+                data-tour="logout"
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                onClick={requestLogout}
+              >
+                <Icon name="log-out" size={18} strokeWidth={1.75} />
+              </IconButton>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1">
@@ -154,50 +164,36 @@ export function SidebarNav({
               >
                 <UserPhoto src={myAvatar} name={displayName || '?'} size={36} tone="brand" />
               </button>
-              <LogoutButton onClick={requestLogout} />
+              <IconButton
+                variant="inverse"
+                data-tour="logout"
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                onClick={requestLogout}
+              >
+                <Icon name="log-out" size={18} strokeWidth={1.75} />
+              </IconButton>
             </div>
           )}
         </div>
       </aside>
 
       {confirmLogout && (
-        <div className="fixed inset-0 z-[70] hidden items-center justify-center lg:flex">
-          <div className="absolute inset-0 bg-sidebar/40" onClick={cancelLogout} />
+        <ModalLayer className="z-[70] bg-sidebar/40 max-lg:hidden" onBackdropClick={cancelLogout}>
           <div
             role="alertdialog"
             aria-label="Confirmar cierre de sesión"
-            className="relative flex w-full max-w-[420px] flex-col gap-3 rounded-2xl border border-border bg-white px-5 py-4 shadow-xl"
+            className="flex w-full max-w-[420px] flex-col gap-3 rounded-2xl border border-border bg-white px-5 py-4 shadow-xl"
           >
-            <p className="text-sm text-foreground">{logoutWarning()}</p>
-            <div className="flex gap-2">
-              <CancelButton className="flex-1" onClick={cancelLogout} />
-              <Button
-                variant="danger-solid"
-                className="flex-1"
-                iconLeft={<Icon name="log-out" size={16} />}
-                onClick={signOut}
-              >
-                Cerrar sesión
-              </Button>
-            </div>
+            <LogoutConfirm
+              keepable={keepable}
+              pending={pending}
+              onCancel={cancelLogout}
+              onSignOut={signOut}
+            />
           </div>
-        </div>
+        </ModalLayer>
       )}
     </>
-  )
-}
-
-function LogoutButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-tour="logout"
-      aria-label="Cerrar sesión"
-      title="Cerrar sesión"
-      onClick={onClick}
-      className="flex size-9 shrink-0 items-center justify-center rounded-md text-white/60 hover:bg-white/[.06] hover:text-white transition-colors duration-[120ms] cursor-pointer"
-    >
-      <Icon name="log-out" size={18} strokeWidth={1.75} />
-    </button>
   )
 }

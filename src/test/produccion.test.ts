@@ -372,10 +372,10 @@ describe('CSV import', () => {
   it('requires Costo and PrecioVenta per row, accepts 0, and applies the shared money rule', () => {
     const out = parse(
       '2026-05-01,Leche,180,L,,,4,0,0,',
-      '2026-05-01,Leche,180,L,,,4,1500.5,3200.25,',
+      '2026-05-01,Leche,180,L,,,4,"1500,5","3200,25",',
       '2026-05-01,Leche,180,L,,,4,,3200,',
       '2026-05-01,Leche,180,L,,,4,10,-1,',
-      '2026-05-01,Leche,180,L,,,4,"1500,5",0,',
+      '2026-05-01,Leche,180,L,,,4,1500.5,0,',
     )
     expect(out.valid.map((r) => [r.costo, r.sale_price])).toEqual([
       [0, 0],
@@ -383,7 +383,7 @@ describe('CSV import', () => {
     ])
     expect(out.invalid[0]._error).toContain('Columna Costo extra: vacío')
     expect(out.invalid[1]._error).toContain('Columna Precio venta: "-1" no es válido')
-    expect(out.invalid[2]._error).toContain('Columna Costo extra: "1500,5" no es válido')
+    expect(out.invalid[2]._error).toContain('Columna Costo extra: "1500.5" no es válido')
   })
 
   it('exports every column of the table in its order, and the file imports back', () => {
@@ -393,7 +393,7 @@ describe('CSV import', () => {
     )
     // 1500 of extra cost over 180 L (the supply has no known unit cost here).
     expect(csv.split('\n')[1]).toContain(',Pecuaria,')
-    expect(csv.split('\n')[1]).toContain(',1500,1500,8.33,')
+    expect(csv.split('\n')[1]).toContain(',1500,1500,"8,33","3,25",')
     const withOrigin = csv
       .split('\n')
       .map((l, i) => (i === 0 ? `${l},Animales` : `${l},BOV-001`))

@@ -1,5 +1,6 @@
 import { CustomSelect } from '@/components/shared/form-fields'
 import { Input } from '@/components/ui/input'
+import { INPUT_SIZE, type InputSize } from '@/components/ui/input-size'
 import {
   DOCUMENT_TYPES,
   documentTakesLetters,
@@ -24,7 +25,8 @@ export function DocumentField({
   onNumber,
   disabled,
   invalid,
-  className,
+  size,
+  className: classNameProp,
   numberId,
   describedBy,
   sideBySide,
@@ -35,6 +37,8 @@ export function DocumentField({
   onNumber: (n: string) => void
   disabled?: boolean
   invalid?: boolean
+  /** Same sizes as `Input`, for both controls. */
+  size?: InputSize
   /** Height and radius shared by both controls. */
   className?: string
   numberId?: string
@@ -42,6 +46,7 @@ export function DocumentField({
   /** Type and number side by side in one row (stacked below `sm`). */
   sideBySide?: boolean
 }) {
+  const className = cn(size && INPUT_SIZE[size], classNameProp)
   return (
     <div
       className={cn(

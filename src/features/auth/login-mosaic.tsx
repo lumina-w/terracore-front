@@ -72,27 +72,27 @@ function StatBadge({
 
 const TILES = [
   {
-    src: 'https://images.unsplash.com/photo-1596733430284-f7437764b1a9?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+    src: '/login/tile-1.webp',
     caption: 'ganadería bovina · colombia',
     className: 'col-start-1 row-start-1 row-end-3',
   },
   {
-    src: 'https://images.unsplash.com/photo-1606677661991-446cea8ee182?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+    src: '/login/tile-2.webp',
     caption: 'ganado de carne · antioquia',
     className: 'col-start-2 row-start-1',
   },
   {
-    src: 'https://images.unsplash.com/photo-1777875095420-c7724bfce2a5?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+    src: '/login/tile-3.webp',
     caption: 'cultivo de plátano · urabá',
     className: 'col-start-3 row-start-1 row-end-3',
   },
   {
-    src: 'https://images.unsplash.com/photo-1694105073180-9e7dc1a83fbe?q=80&w=1476&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+    src: '/login/tile-4.webp',
     caption: 'almacenamiento · insumos agrícolas',
     className: 'col-start-2 row-start-2',
   },
   {
-    src: 'https://plus.unsplash.com/premium_photo-1754337748729-c4af037b9152?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
+    src: '/login/tile-5.webp',
     caption: 'vista aérea · colombia agropecuaria',
     className: 'col-start-2 col-end-4 row-start-3',
   },

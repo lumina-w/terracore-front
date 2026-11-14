@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/ui/icon'
@@ -7,7 +8,7 @@ import { TextAction } from '@/components/ui/text-action'
 import { cn } from '@/lib/utils'
 import type { VacunaRecord, AnimalSimple } from '@/features/salud-animal/types'
 import { VacCalCard } from './VacCalCard'
-import { TODAY_ISO, CAL_DAYS_ES, fmtDate, fmtShort, isoDateStr, addDays, calBadge } from './utils'
+import { todayISO, CAL_DAYS_ES, fmtDate, fmtShort, isoDateStr, addDays, calBadge } from './utils'
 
 interface VacunacionesSemanalProps {
   weekStart: Date
@@ -57,6 +58,8 @@ export function VacunacionesSemanal({
       // A next dose already applied is not pending: it is not on the calendar. An
       // unapplied one sits on its day, today or later, or is overdue if it passed.
       if (r.proximaAplicada) return
+      // The animal left the herd: that dose will never be given.
+      if (r.enHato === false) return
       const key = r.proxima.slice(0, 10)
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(r)
@@ -107,7 +110,7 @@ export function VacunacionesSemanal({
         {weekDays.map((day, i) => {
           const iso = isoDateStr(day)
           const recs = byDate.get(iso) ?? []
-          const isToday = iso === TODAY_ISO
+          const isToday = iso === todayISO()
           return (
             <div
               key={iso}
@@ -162,7 +165,7 @@ export function VacunacionesSemanal({
         {weekDays.map((day, i) => {
           const iso = isoDateStr(day)
           const recs = byDate.get(iso) ?? []
-          const isToday = iso === TODAY_ISO
+          const isToday = iso === todayISO()
           const badge = recs.length > 0 ? calBadge(iso) : null
 
           return (
@@ -218,12 +221,12 @@ export function VacunacionesSemanal({
       {/* Expanded day modal */}
       {expandedDay &&
         createPortal(
-          <div
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-primary-900/40"
-            onClick={() => setExpandedDay(null)}
+          <ModalLayer
+            className="z-[70] p-4 bg-primary-900/40"
+            onBackdropClick={() => setExpandedDay(null)}
           >
             <div
-              className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden animate-tc-fade-up"
+              className="bg-white rounded-2xl shadow-xl w-full max-w-[480px] max-h-[80vh] flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
@@ -257,7 +260,7 @@ export function VacunacionesSemanal({
                 <ModalCloseButton onClick={() => setExpandedDay(null)} />
               </div>
             </div>
-          </div>,
+          </ModalLayer>,
           document.body,
         )}
     </div>

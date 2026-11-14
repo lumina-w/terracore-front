@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react'
 import { ListSkeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
@@ -10,21 +9,14 @@ import { CancelButton, SaveButton } from '@/components/ui/action-buttons'
 import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
 import { UserPhoto } from '@/components/ui/user-photo'
-import { useFacilities } from '@/hooks/useFacilities'
-import { useFacilityPermissions } from '@/hooks/useFacilityPermissions'
-import { useUsuarios } from '@/hooks/useUsuarios'
-import { FACILITY_TYPE_LABEL } from './types'
-import type { FacilityType } from './types'
 
-const TYPE_ICON: Record<FacilityType, string> = {
-  farm: 'tractor',
-  room: 'warehouse',
-  pen: 'fence',
-  other: 'shapes',
-}
+import {
+  ACCESS_FILTERS as FILTERS,
+  useFacilityAccessDraft,
+  type AccessFilter as Filter,
+  type FacilityAccessDraft,
+} from '@/hooks/useFacilityAccessDraft'
 
-const FILTERS = ['all', 'with', 'without'] as const
-type Filter = (typeof FILTERS)[number]
 const FILTER_LABEL: Record<Filter, string> = {
   all: 'Todos',
   with: 'Con acceso',
@@ -36,142 +28,48 @@ const FILTER_ICON: Record<string, string> = {
   'Sin acceso': 'user-x',
 }
 
-const keyOf = (facilityId: string, userId: string) => `${facilityId}:${userId}`
-
 /**
- * Who enters each facility, edited from the facility side: pick a facility, switch
- * users on or off, move to another facility and keep going. Changes of every
- * facility are kept as a draft and saved together, like the per-user access form
- * of Usuarios. Admins reach every facility by role, so they are listed apart and
- * never get a switch (the backend answers 400 to a grant for one).
+ * Who enters a facility: switch users on or off. With `picker`, a dropdown moves
+ * between facilities and the draft keeps the changes of all of them. Admins reach
+ * every facility by role, so they are listed apart and never get a switch (the
+ * backend answers 400 to a grant for one).
  */
-export function FacilityAccessModal({
-  initialFacilityId,
-  onClose,
-  onDone,
+export function FacilityAccessPanel({
+  draft,
+  picker = true,
 }: {
-  initialFacilityId?: string
-  onClose: () => void
-  onDone: (msg: string, kind?: 'ok' | 'error') => void
+  draft: FacilityAccessDraft
+  picker?: boolean
 }) {
-  const { facilities, loading: loadingFacilities, error: facilitiesError } = useFacilities()
-  const { usuarios, loading: loadingUsers, error: usersError } = useUsuarios()
   const {
-    permissions,
-    loading: loadingPermissions,
-    error: permissionsError,
-    grant,
-    revoke,
-  } = useFacilityPermissions()
-
-  const [pickedId, setPickedId] = useState(initialFacilityId ?? '')
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
-  // Only the switches that differ from the server: key -> wanted access.
-  const [changes, setChanges] = useState<Map<string, boolean>>(new Map())
-  const [saving, setSaving] = useState(false)
-
-  const facilityId = facilities.some((f) => f.id === pickedId)
-    ? pickedId
-    : (facilities[0]?.id ?? '')
-  const facility = facilities.find((f) => f.id === facilityId)
-
-  const permissionByKey = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const p of permissions) map.set(keyOf(p.facility, p.user), p.id)
-    return map
-  }, [permissions])
-
-  const allAccessUsers = useMemo(() => {
-    const ids = new Set<string>()
-    for (const u of usuarios) if (u.rol === 'Administrador') ids.add(u._uuid)
-    for (const p of permissions) {
-      if (p.has_all_access === true || p.user_role === 'admin') ids.add(p.user)
-    }
-    return ids
-  }, [usuarios, permissions])
-
-  const admins = usuarios.filter((u) => allAccessUsers.has(u._uuid))
-  const members = usuarios.filter((u) => !allAccessUsers.has(u._uuid))
-
-  const hasAccess = (fid: string, userId: string) => {
-    const key = keyOf(fid, userId)
-    return changes.get(key) ?? permissionByKey.has(key)
-  }
-
-  const setAccess = (userIds: string[], on: boolean) =>
-    setChanges((prev) => {
-      const next = new Map(prev)
-      for (const id of userIds) {
-        const key = keyOf(facilityId, id)
-        if (permissionByKey.has(key) === on) next.delete(key)
-        else next.set(key, on)
-      }
-      return next
-    })
-
-  // Facility names can repeat, so the dropdown labels carry the type and, if
-  // still equal, a number.
-  const facilityLabels = useMemo(() => {
-    const seen = new Map<string, number>()
-    return facilities.map((f) => {
-      const base = `${f.name} (${FACILITY_TYPE_LABEL[f.type]})`
-      const n = (seen.get(base) ?? 0) + 1
-      seen.set(base, n)
-      return { id: f.id, label: n > 1 ? `${base} ${n}` : base, icon: TYPE_ICON[f.type] }
-    })
-  }, [facilities])
-  const labelOf = (id: string) => facilityLabels.find((l) => l.id === id)?.label ?? ''
-  const iconsByLabel = Object.fromEntries(facilityLabels.map((l) => [l.label, l.icon]))
-
-  const q = query.trim().toLowerCase()
-  const visible = members.filter((u) => {
-    if (q && ![u.nombre, u.correo].some((v) => (v ?? '').toLowerCase().includes(q))) return false
-    if (filter === 'all') return true
-    return hasAccess(facilityId, u._uuid) === (filter === 'with')
-  })
-  const grantAllLabel = `Dar acceso a ${visible.length === 1 ? '1 usuario' : `${visible.length} usuarios`}`
-  const revokeAllLabel = `Quitar acceso a ${visible.length === 1 ? '1 usuario' : `${visible.length} usuarios`}`
-  const withAccess = members.filter((u) => hasAccess(facilityId, u._uuid)).length
-  const pendingFacilities = new Set([...changes.keys()].map((k) => k.split(':')[0])).size
-
-  const loading = loadingFacilities || loadingUsers || loadingPermissions
-  const error = facilitiesError ?? usersError ?? permissionsError
-
-  const save = async () => {
-    setSaving(true)
-    try {
-      for (const [key, on] of changes) {
-        const [fid, userId] = key.split(':')
-        if (on) await grant(userId, fid)
-        else {
-          const id = permissionByKey.get(key)
-          if (id) await revoke(id)
-        }
-      }
-      setChanges(new Map())
-      onDone('Accesos actualizados')
-      onClose()
-    } catch (e) {
-      onDone(e instanceof Error ? e.message : String(e), 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
-
+    facilities,
+    usuarios,
+    facilityId,
+    facility,
+    setPickedId,
+    query,
+    setQuery,
+    filter,
+    setFilter,
+    changes,
+    admins,
+    members,
+    hasAccess,
+    setAccess,
+    facilityLabels,
+    labelOf,
+    iconsByLabel,
+    visible,
+    grantAllLabel,
+    revokeAllLabel,
+    withAccess,
+    pendingFacilities,
+    loading,
+    error,
+    isPending,
+  } = draft
   return (
-    <ModalFrame
-      icon={<Icon name="users" size={18} />}
-      title="Accesos por sede"
-      subtitle="Elige quién entra a cada sede. El rol se edita desde Usuarios."
-      onClose={onClose}
-      footer={
-        <>
-          <CancelButton onClick={onClose} />
-          <SaveButton disabled={changes.size === 0 || saving} loading={saving} onClick={save} />
-        </>
-      }
-    >
+    <>
       {loading ? (
         <ListSkeleton rows={4} label="Cargando accesos…" />
       ) : error ? (
@@ -187,18 +85,22 @@ export function FacilityAccessModal({
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="access-facility" className="text-sm font-medium text-foreground">
-              Sede
-            </label>
-            <CustomSelect
-              id="access-facility"
-              value={labelOf(facilityId)}
-              options={facilityLabels.map((l) => l.label)}
-              icons={iconsByLabel}
-              onChange={(label) =>
-                setPickedId(facilityLabels.find((l) => l.label === label)?.id ?? facilityId)
-              }
-            />
+            {picker && (
+              <>
+                <label htmlFor="access-facility" className="text-sm font-medium text-foreground">
+                  Sede
+                </label>
+                <CustomSelect
+                  id="access-facility"
+                  value={labelOf(facilityId)}
+                  options={facilityLabels.map((l) => l.label)}
+                  icons={iconsByLabel}
+                  onChange={(label) =>
+                    setPickedId(facilityLabels.find((l) => l.label === label)?.id ?? facilityId)
+                  }
+                />
+              </>
+            )}
             {facility && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span className="flex min-w-0 items-center gap-1">
@@ -286,7 +188,7 @@ export function FacilityAccessModal({
                 <ul className="m-0 flex min-w-0 list-none flex-col divide-y divide-muted rounded-xl border border-border bg-white p-0">
                   {visible.map((u) => {
                     const on = hasAccess(facilityId, u._uuid)
-                    const pending = changes.has(keyOf(facilityId, u._uuid))
+                    const pending = isPending(u._uuid)
                     return (
                       <li
                         key={u._uuid}
@@ -335,6 +237,51 @@ export function FacilityAccessModal({
           )}
         </div>
       )}
+    </>
+  )
+}
+
+/** "Accesos por sede": every facility in one modal, saved together. */
+export function FacilityAccessModal({
+  initialFacilityId,
+  onClose,
+  onDone,
+}: {
+  initialFacilityId?: string
+  onClose: () => void
+  onDone: (msg: string, kind?: 'ok' | 'error') => void
+}) {
+  const draft = useFacilityAccessDraft(initialFacilityId)
+  const save = async () => {
+    draft.setSaving(true)
+    try {
+      await draft.save()
+      onDone('Accesos actualizados')
+      onClose()
+    } catch (e) {
+      onDone(e instanceof Error ? e.message : String(e), 'error')
+    } finally {
+      draft.setSaving(false)
+    }
+  }
+  return (
+    <ModalFrame
+      icon={<Icon name="users" size={18} />}
+      title="Accesos por sede"
+      subtitle="Elige quién entra a cada sede. El rol se edita desde Usuarios."
+      onClose={onClose}
+      footer={
+        <>
+          <CancelButton onClick={onClose} />
+          <SaveButton
+            disabled={draft.changes.size === 0 || draft.saving}
+            loading={draft.saving}
+            onClick={save}
+          />
+        </>
+      }
+    >
+      <FacilityAccessPanel draft={draft} />
     </ModalFrame>
   )
 }

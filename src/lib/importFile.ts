@@ -83,6 +83,9 @@ function cellToText(v: unknown): string {
   if (v == null) return ''
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10)
   if (typeof v === 'boolean') return v ? 'true' : 'false'
+  // A workbook stores its numbers with a dot whatever the sheet shows; the import reads
+  // the comma, so a decimal comes out as "445,5", the way the CSV writes it.
+  if (typeof v === 'number') return String(Number(v.toFixed(6))).replace('.', ',')
   return String(v).trim()
 }
 

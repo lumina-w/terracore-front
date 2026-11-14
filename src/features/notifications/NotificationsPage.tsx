@@ -11,7 +11,7 @@ import {
   Building,
   Package,
   Wrench,
-  Layers,
+  TrendingUp,
   Syringe,
   FileUp,
   FileDown,
@@ -27,7 +27,6 @@ import { fetchWithAuth } from '@/services/auth'
 import { throwApiError } from '@/lib/apiError'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { Label } from '@/components/ui/label'
 import { CustomSelect } from '@/components/shared/form-fields'
 import { FilterButton, type ColFilterVal, type RangeFilter } from '@/components/shared/SortableTh'
@@ -36,6 +35,10 @@ import { PageHeader } from '@/components/molecules/page-header'
 import { SearchField } from '@/components/molecules/search-field'
 import { Segment, Segmented } from '@/components/molecules/segmented'
 import { EmptyState } from '@/components/molecules/empty-state'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import { KpiCard, KpiDistribution, KpiEmpty } from '@/components/molecules/kpi-card'
+import type { KpiStatus } from '@/components/molecules/kpiStatus'
+import { Icon } from '@/components/ui/icon'
 import type { AppNotification } from '@/hooks/useNotifications'
 import { cn } from '@/lib/utils'
 import { useModuleAccess } from '@/hooks/useModuleAccess'
@@ -54,6 +57,7 @@ import {
   type NotificationModule,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
+import { useToast } from '@/hooks/useToast'
 
 // ── Priority ──────────────────────────────────────────────────────────────────
 
@@ -84,7 +88,7 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
     color: 'text-muted-foreground',
   },
   produccion: {
-    icon: Layers,
+    icon: TrendingUp,
     label: 'Producción',
     bg: 'bg-success-100',
     color: 'text-success-foreground',
@@ -121,7 +125,7 @@ const MODULE_ICON_NAME: Record<NotificationModule, string> = {
   cultivos: 'sprout',
   insumos: 'package',
   herramientas: 'wrench',
-  produccion: 'layers',
+  produccion: 'trending-up',
   salud: 'syringe',
   sedes: 'building-2',
   usuarios: 'users',
@@ -184,11 +188,19 @@ function groupOf(iso: string): Group {
 
 type PriorityFilter = 'all' | Priority
 
-const PRIORITY_CARDS: { key: Priority; label: string; border: string }[] = [
-  { key: 'critical', label: 'Críticas', border: 'border-red-400' },
-  { key: 'operational', label: 'Operacionales', border: 'border-orange-400' },
-  { key: 'info', label: 'Informativas', border: 'border-slate-400' },
+const PRIORITY_CARDS: {
+  key: Priority
+  label: string
+  icon: string
+  status: 'alert' | 'warn' | 'info'
+}[] = [
+  { key: 'critical', label: 'Críticas', icon: 'octagon-alert', status: 'alert' },
+  { key: 'operational', label: 'Operacionales', icon: 'clipboard-list', status: 'warn' },
+  { key: 'info', label: 'Informativas', icon: 'info', status: 'info' },
 ]
+
+const priorityStatus = (kind: 'alert' | 'warn' | 'info', count: number): KpiStatus =>
+  kind === 'info' ? { kind } : { kind, count }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -223,7 +235,7 @@ export function NotificationsPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [selected, setSelected] = useState<AppNotification | null>(null)
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'error' } | null>(null)
+  const showToast = useToast()
 
   // `?global=true` (admin) is the feed of the tenant with one row per event; any
   // other role gets its own entries. The author's own copy is in it too, already
@@ -251,13 +263,20 @@ export function NotificationsPage() {
   useActivityRefresh(load)
 
   const markAllRead = async () => {
-    await fetchWithAuth('/api/v1/notifications/read/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    })
+    try {
+      const res = await fetchWithAuth('/api/v1/notifications/read/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      if (!res.ok) throw new Error('No se pudieron marcar las notificaciones como leídas')
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), 'error')
+      return
+    }
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
     announceNotificationsRead()
+    showToast('Todas las notificaciones quedaron como leídas')
   }
 
   const markOneRead = (notif: AppNotification) => {
@@ -278,11 +297,6 @@ export function NotificationsPage() {
       ),
     [],
   )
-
-  const showToast = (text: string, kind: 'ok' | 'error' = 'ok') => {
-    setToast({ text, kind })
-    setTimeout(() => setToast(null), 3000)
-  }
 
   const deleteNotification = async (id: string) => {
     const prevList = notifications
@@ -387,8 +401,8 @@ export function NotificationsPage() {
       <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3.5 p-4 md:gap-5 md:p-6 lg:p-8">
         <PageHeader
           className="max-md:justify-end max-md:[&>div:first-child]:hidden"
-          title="Notificaciones"
-          subtitle="Alertas, solicitudes y actividad de tu equipo."
+          title="Centro de notificaciones"
+          subtitle="Alertas críticas, avisos operacionales e informativos, y las solicitudes de tu equipo. Fíltralas por tipo o fecha y márcalas como leídas cuando las atiendas."
           actions={
             <>
               <ClearFiltersButton disabled={!hasActiveFilters} onClick={clearFilters} />
@@ -412,41 +426,61 @@ export function NotificationsPage() {
           }
         />
 
-        {/* Prioridad */}
-        <div className="grid grid-cols-3 gap-2.5">
-          {PRIORITY_CARDS.map((p) => {
-            const active = priorityFilter === p.key
-            return (
-              <button
-                key={p.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPriority(active ? 'all' : p.key)}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                  active
-                    ? cn(PRIORITY_STYLE[p.key].bg, p.border)
-                    : 'border-border bg-white hover:bg-background',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn('size-2.5 shrink-0 rounded-pill', PRIORITY_STYLE[p.key].dot)}
-                />
-                <span className="flex flex-col gap-0.5">
-                  <strong className="text-lg text-foreground">{priorityCounts[p.key]}</strong>
-                  <span className="text-xs text-muted-foreground">{p.label}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <SummaryCards
+          columns={3}
+          tiles={PRIORITY_CARDS.map((p) => ({
+            value: priorityCounts[p.key],
+            label: p.label,
+            tone: p.key === 'critical' ? 'error' : undefined,
+          }))}
+        >
+          {(open) =>
+            PRIORITY_CARDS.map((p) => {
+              const active = priorityFilter === p.key
+              const ofPriority = notifications.filter(
+                (n) => getNotificationPriority(n.type) === p.key,
+              )
+              const unread = ofPriority.filter((n) => !n.read).length
+              return (
+                <KpiCard
+                  key={p.key}
+                  label={p.label}
+                  icon={<Icon name={p.icon} size={20} />}
+                  status={priorityStatus(p.status, unread)}
+                  value={priorityCounts[p.key]}
+                  sub={`${unread} sin leer`}
+                  link={{
+                    label: active ? 'Ver todas' : 'Filtrar',
+                    icon: <Icon name={active ? 'filter-x' : 'filter'} size={14} />,
+                    onClick: () => setPriority(active ? 'all' : p.key),
+                  }}
+                  className={cn(active && 'border-primary shadow-[0_0_0_3px_rgba(27,67,50,0.12)]')}
+                >
+                  <KpiDistribution
+                    label={`${p.label} por módulo`}
+                    open={open}
+                    empty={<KpiEmpty>Sin notificaciones {p.label.toLowerCase()}</KpiEmpty>}
+                    items={MODULE_ORDER.map((m) => {
+                      const Mi = MODULE_STYLE[m].icon
+                      return {
+                        key: m,
+                        label: MODULE_STYLE[m].label,
+                        count: ofPriority.filter((n) => getNotificationModule(n.type) === m).length,
+                        chipClass: cn(MODULE_STYLE[m].bg, MODULE_STYLE[m].color),
+                        icon: <Mi size={15} />,
+                      }
+                    })}
+                  />
+                </KpiCard>
+              )
+            })
+          }
+        </SummaryCards>
 
         {/* Búsqueda y filtros */}
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
           <SearchField
-            className="w-full lg:w-72 max-md:h-12 max-md:rounded-xl"
+            variant="toolbar"
             placeholder="Buscar en notificaciones…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -461,11 +495,9 @@ export function NotificationsPage() {
             <Segment value="unread">No leídas ({unreadTotal})</Segment>
           </Segmented>
           <div className="flex min-w-0 flex-col gap-1 lg:w-56">
-            <Label htmlFor="notif-filtro-modulo" className="mb-0 text-xs">
-              Módulo
-            </Label>
             <CustomSelect
               id="notif-filtro-modulo"
+              ariaLabel="Módulo"
               value={
                 moduleFilter === 'all'
                   ? ALL_MODULES
@@ -493,7 +525,7 @@ export function NotificationsPage() {
           )}
           <FilterButton
             label="Fecha"
-            kind="daterange"
+            kind="date"
             value={dateFilter}
             maxDate={todayInBogota()}
             onChange={(v: ColFilterVal) => setDate((v as RangeFilter | null) ?? NO_RANGE)}
@@ -630,20 +662,6 @@ export function NotificationsPage() {
       )}
 
       {showPrefs && <NotificationPreferencesModal onClose={() => setShowPrefs(false)} />}
-
-      {toast && (
-        <div className="pointer-events-none fixed top-4 right-4 z-[500] sm:top-6 sm:right-6">
-          <div
-            className={cn(
-              'flex animate-tc-fade-up items-center gap-2.5 rounded-lg px-4 py-3 text-sm text-white shadow-lg',
-              toast.kind === 'error' ? 'bg-destructive-900' : 'bg-primary-800',
-            )}
-          >
-            <Icon name={toast.kind === 'error' ? 'triangle-alert' : 'check'} size={16} />
-            {toast.text}
-          </div>
-        </div>
-      )}
     </AppLayout>
   )
 }

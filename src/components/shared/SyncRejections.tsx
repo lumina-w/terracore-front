@@ -1,13 +1,15 @@
+import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
 import { COL_MIN_W } from '@/lib/tableWidths'
-import { AlertTriangle, Check, CheckCheck, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCheck } from 'lucide-react'
 import type { SyncRejection } from '@/lib/db'
 import { useSyncRejections } from '@/hooks/useSyncRejections'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { TextAction } from '@/components/ui/text-action'
+import { useToast } from '@/hooks/useToast'
 
 const MODEL_LABELS: Record<SyncRejection['model'], string> = {
   animals: 'Animales',
@@ -107,6 +109,7 @@ export function SyncRejectionsList({ rejections, onDismiss }: SyncRejectionsList
  */
 export function SyncRejectionsButton() {
   const { rejections, dismiss, dismissAll } = useSyncRejections()
+  const showToast = useToast()
   const [open, setOpen] = useState(false)
 
   if (rejections.length === 0) return null
@@ -147,16 +150,21 @@ export function SyncRejectionsButton() {
                 </p>
               </div>
             </div>
-            <SyncRejectionsList rejections={rejections} onDismiss={dismiss} />
+            <SyncRejectionsList
+              rejections={rejections}
+              onDismiss={(id) => {
+                dismiss(id)
+                showToast('Aviso descartado')
+              }}
+            />
             <div className="flex justify-between border-t border-border bg-background px-4 py-2.5">
-              <TextAction icon={<X size={14} />} onClick={() => setOpen(false)}>
-                Cerrar
-              </TextAction>
+              <ModalCloseButton size="sm" onClick={() => setOpen(false)} />
               <TextAction
                 icon={<CheckCheck size={14} />}
                 onClick={() => {
                   dismissAll()
                   setOpen(false)
+                  showToast('Avisos descartados')
                 }}
               >
                 Descartar todos

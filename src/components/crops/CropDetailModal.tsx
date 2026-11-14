@@ -1,10 +1,8 @@
 import React, { useEffect } from 'react'
-import { ModalCloseButton } from '@/components/molecules/modal-close'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
-import { Button } from '@/components/ui/button'
-import { DeleteButton } from '@/components/ui/action-buttons'
 import { CropTypeIcon } from '@/components/ui/crop-type-icon'
 import { CycleBadge } from '@/features/cultivos/cycleModals'
 import {
@@ -18,6 +16,7 @@ import {
   lostArea,
   type Crop,
 } from '@/features/cultivos/types'
+import { DetailFooter } from '@/components/molecules/detail-modal'
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -105,12 +104,9 @@ export function CropDetailModal({
   const lost = lostArea(crop)
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-primary-900/40"
-      onClick={onClose}
-    >
+    <ModalLayer className="z-50 p-4 md:p-6 bg-primary-900/40" onBackdropClick={onClose}>
       <aside
-        className="flex max-h-[calc(100dvh-32px)] w-full animate-tc-fade-up flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
+        className="flex max-h-[calc(100dvh-32px)] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl md:max-h-[calc(100vh-48px)] md:max-w-[520px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -212,42 +208,27 @@ export function CropDetailModal({
           </div>
         </div>
 
-        {/* Footer */}
-        {
-          <div className="flex shrink-0 flex-wrap gap-2 border-t border-border px-4 pt-3 pb-7 md:px-5 md:py-4 [&>button]:flex-1">
-            <ModalCloseButton onClick={onClose} />
-            {!closed && onCloseCycle && (
-              <Button
-                variant="outline"
-                iconLeft={<Icon name="flag-triangle-right" size={14} />}
-                onClick={() => onCloseCycle(crop)}
-              >
-                Cerrar ciclo
-              </Button>
-            )}
-            {closed && onReopenCycle && (
-              <Button
-                variant="outline"
-                iconLeft={<Icon name="rotate-ccw" size={14} />}
-                onClick={() => onReopenCycle(crop)}
-              >
-                Reabrir
-              </Button>
-            )}
-            {onDelete && <DeleteButton onClick={() => onDelete(crop)} />}
-            {onEdit && (
-              <Button
-                variant="primary"
-                iconLeft={<Icon name="pencil" size={14} />}
-                onClick={() => onEdit(crop)}
-              >
-                Editar
-              </Button>
-            )}
-          </div>
-        }
+        <DetailFooter
+          onClose={onClose}
+          onDelete={onDelete ? () => onDelete(crop) : undefined}
+          onEdit={onEdit ? () => onEdit(crop) : undefined}
+          moreActions={[
+            ...(!closed && onCloseCycle
+              ? [
+                  {
+                    label: 'Cerrar ciclo',
+                    icon: 'flag-triangle-right',
+                    onClick: () => onCloseCycle(crop),
+                  },
+                ]
+              : []),
+            ...(closed && onReopenCycle
+              ? [{ label: 'Reabrir ciclo', icon: 'rotate-ccw', onClick: () => onReopenCycle(crop) }]
+              : []),
+          ]}
+        />
       </aside>
-    </div>,
+    </ModalLayer>,
     document.body,
   )
 }

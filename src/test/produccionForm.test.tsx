@@ -59,6 +59,7 @@ const ALL_ACCESS: ModuleAccess = {
   facilities: true,
   csvImport: true,
   csvExport: true,
+  suppliers: true,
 }
 
 const ANA = {
@@ -126,9 +127,7 @@ function renderPage() {
 /** Opens a select by its current text and picks an option by its label. */
 function pick(trigger: string, option: string) {
   fireEvent.click(screen.getByText(trigger))
-  const opt = screen
-    .getAllByText(option)
-    .find((el) => el.closest('[data-csel-drop]') || el.closest('[data-cs-drop]'))
+  const opt = screen.getAllByText(option).find((el) => el.closest('[data-cs-drop]'))
   if (!opt) throw new Error(`option ${option} not open`)
   fireEvent.mouseDown(opt.closest('button')!)
 }

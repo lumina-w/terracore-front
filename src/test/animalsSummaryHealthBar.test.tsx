@@ -20,6 +20,9 @@ const animals = [
 describe('AnimalsSummaryCards health card', () => {
   it('keeps the color bar when collapsed and folds only the legend', async () => {
     render(<AnimalsSummaryCards animalsLoading={false} animals={animals} />)
+    // Closed by default, like every collapsible card: open it first.
+    expect(screen.getByText('Enfermo').closest('[inert]')).not.toBeNull()
+    await userEvent.click(screen.getByText('Ver resumen'))
     const legend = screen.getByText('Enfermo').closest('[inert], .min-h-0')!
     expect(legend).not.toHaveAttribute('inert')
 

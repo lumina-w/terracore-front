@@ -15,6 +15,9 @@ vi.hoisted(() => {
   vi.setSystemTime(new Date('2026-09-15T15:00:00Z'))
 })
 
+/** `exited_at` of Lucera, for the tests of an animal that left the herd. */
+const lucera = vi.hoisted(() => ({ exitedAt: null as string | null }))
+
 const net = vi.hoisted(() => ({
   /** What `useOnlineStatus` reports. */
   status: true,
@@ -80,6 +83,7 @@ vi.mock('@/hooks/useAnimales', () => ({
         tipo: 'Bovino',
         raza: 'Holstein',
         salud: 'Saludable',
+        exited_at: lucera.exitedAt,
       },
     ],
     loading: false,
@@ -164,6 +168,7 @@ let server: FakeHealthServer
 
 beforeEach(async () => {
   resetFakeDb(fake)
+  lucera.exitedAt = null
   localStorage.clear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -208,7 +213,7 @@ function renderPage() {
 /** Opens CustomSelect by the text its trigger shows and picks an option. */
 async function pick(trigger: string, option: string) {
   await userEvent.click(screen.getByText(trigger))
-  const drop = document.querySelector('[data-csel-drop]') as HTMLElement
+  const drop = document.querySelector('[data-cs-drop]') as HTMLElement
   fireEvent.mouseDown(within(drop).getByText(option))
 }
 
@@ -396,5 +401,21 @@ describe('deleting a vaccination online', () => {
     expect(deleted).toBeGreaterThanOrEqual(0)
     expect(server.requests.indexOf('GET /api/v1/sync/', deleted)).toBeGreaterThan(deleted)
     expect(await fake.vaccine_records.get('rec-1')).toBeUndefined()
+  })
+})
+
+describe('an animal that left the herd', () => {
+  it('takes no event dated after the day it left', async () => {
+    lucera.exitedAt = '2026-09-10'
+    renderPage()
+    await userEvent.click(await screen.findByText('Por animal'))
+    await userEvent.click(screen.getAllByRole('button', { name: /Nueva vacuna/ })[0])
+    await screen.findByRole('heading', { name: 'Nuevo evento de salud' })
+
+    // The form opens on today, five days after the exit.
+    expect(
+      screen.getByText(/El animal salió del hato el 10\/09\/2026: la fecha no puede ser posterior/),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 })

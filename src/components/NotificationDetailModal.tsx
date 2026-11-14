@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useEscapeToClose } from '@/hooks/useEscapeToClose'
+import { ModalLayer } from '@/components/molecules/modal-layer'
 import { ModalCloseButton } from '@/components/molecules/modal-close'
 import { fmtQty } from '@/lib/quantity'
 import { ArrowRight, Clock, FileDown, Loader2, Check, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { withSearch } from '@/hooks/useInitialSearch'
 import { cn } from '@/lib/utils'
 import { fetchWithAuth } from '@/services/auth'
 import { ApiError, throwApiError } from '@/lib/apiError'
@@ -27,6 +30,7 @@ import {
   PRIORITY_STYLE,
   type NotificationPriority,
 } from '@/features/notifications/notificationTypes'
+import { useToast } from '@/hooks/useToast'
 
 const PRIORITY_LABEL: Record<NotificationPriority, string> = {
   critical: 'Crítica',
@@ -288,6 +292,13 @@ const COP = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 })
 
+/** The module in "Ir a ...", short enough that the action stays within three words. */
+const GO_LABEL: Record<string, string> = {
+  'Salud animal': 'Salud',
+  'Exportación CSV': 'Exportaciones',
+  'Importación CSV': 'Importaciones',
+}
+
 const MODULE_DISPLAY: Record<string, string> = {
   ...ACTIVITY_MODULE_LABEL,
   sedes: 'Sedes',
@@ -474,6 +485,8 @@ export function NotificationDetailModal({
   const [notif, setNotif] = useState<AppNotification>(initial)
   const [loading, setLoading] = useState(true)
   const [actionBusy, setActionBusy] = useState(false)
+  const showToast = useToast()
+  useEscapeToClose(onClose)
   const [actionDone, setActionDone] = useState<'approved' | 'rejected' | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -521,8 +534,10 @@ export function NotificationDetailModal({
     try {
       await approveExport(exportId)
       setActionDone('approved')
-    } catch {
+      showToast('Exportación aprobada')
+    } catch (e) {
       setActionBusy(false)
+      showToast(e instanceof Error ? e.message : 'No se pudo aprobar la exportación', 'error')
     }
   }
 
@@ -532,8 +547,10 @@ export function NotificationDetailModal({
     try {
       await rejectExport(exportId)
       setActionDone('rejected')
-    } catch {
+      showToast('Exportación rechazada')
+    } catch (e) {
       setActionBusy(false)
+      showToast(e instanceof Error ? e.message : 'No se pudo rechazar la exportación', 'error')
     }
   }
 
@@ -589,6 +606,14 @@ export function NotificationDetailModal({
   const activityModule = typeof meta.module === 'string' ? meta.module : undefined
   const activityRoute = activityModule ? ACTIVITY_MODULE_ROUTE[activityModule] : undefined
   const route = activityRoute ?? MODULE_ROUTE[notif.type]
+  // "Ir a ..." lands on the list searched for the record; a deleted one, a group or an
+  // import has no single record left to find.
+  const recordTerm =
+    notif.type.endsWith('_deleted') || isGroupedActivity(meta) || isImportActivity(notif.type, meta)
+      ? null
+      : [meta.codigo, meta.codigo_lote, meta.code, meta.nombre, meta.name].find(
+          (v): v is string => typeof v === 'string' && v.trim() !== '',
+        )
 
   const MODULE_LABEL = ACTIVITY_MODULE_LABEL
   function getTitle(): string {
@@ -617,13 +642,8 @@ export function NotificationDetailModal({
   const spinner = <Loader2 size={16} className="animate-spin" />
 
   return (
-    <div
-      className="fixed inset-0 z-[400] flex items-center justify-center bg-primary-900/[0.36] p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-[480px] animate-tc-fade-up flex-col rounded-2xl bg-white shadow-xl">
+    <ModalLayer className="z-[400] bg-primary-900/40 p-4" onBackdropClick={onClose}>
+      <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-[480px] flex-col rounded-2xl bg-white shadow-xl">
         {/* Header */}
         <div className="flex shrink-0 items-start gap-3.5 border-b border-border px-[22px] py-5">
           <span
@@ -827,16 +847,16 @@ export function NotificationDetailModal({
                   }
                   onClick={() => {
                     ;(onNavigate ?? onClose)()
-                    navigate(route)
+                    navigate(withSearch(route, recordTerm))
                   }}
                 >
-                  {routeLabel ? `Ir a ${routeLabel}` : 'Ver en módulo'}
+                  {routeLabel ? `Ir a ${GO_LABEL[routeLabel] ?? routeLabel}` : 'Ir al módulo'}
                 </Button>
               )
             )}
           </div>
         }
       </div>
-    </div>
+    </ModalLayer>
   )
 }

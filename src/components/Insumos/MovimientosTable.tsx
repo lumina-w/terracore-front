@@ -201,7 +201,7 @@ export function MovimientosTable({
   const emptyRow = (
     <tr>
       <td colSpan={10}>
-        <EmptyState icon="history" title="Sin movimientos registrados" filtered />
+        <EmptyState icon="search-x" title="Sin resultados" filtered />
       </td>
     </tr>
   )

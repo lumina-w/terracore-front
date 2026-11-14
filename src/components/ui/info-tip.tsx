@@ -1,6 +1,6 @@
 import { CircleHelp } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Popover } from '@/components/ui/popover'
 
 import { cn } from '@/lib/utils'
 
@@ -30,46 +30,20 @@ export function InfoTip({
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
-  const [rect, setRect] = useState<DOMRect | null>(null)
   const open = hovered || focused || pinned
-
-  const place = useCallback(() => {
-    setRect(buttonRef.current?.getBoundingClientRect() ?? null)
-  }, [])
-
-  useEffect(() => {
-    if (!open) return
-    place()
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
-    }
-  }, [open, place])
 
   useEffect(() => {
     if (!pinned) return
     const away = (e: Event) => {
       const t = e.target as Element | null
-      if (!buttonRef.current?.contains(t) && !t?.closest(`[data-tip="${CSS.escape(id)}"]`)) {
+      if (!buttonRef.current?.contains(t)) {
         setPinned(false)
         setFocused(false)
       }
     }
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
-  }, [pinned, id])
-
-  const width = Math.min(
-    TIP_WIDTH,
-    typeof window === 'undefined' ? TIP_WIDTH : window.innerWidth - 24,
-  )
-  const left = rect
-    ? Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12))
-    : 0
-  // Above the icon when there is room, so the text does not cover the field it explains.
-  const above = rect !== null && rect.top > 190
+  }, [pinned])
 
   return (
     <>
@@ -112,26 +86,19 @@ export function InfoTip({
       >
         <CircleHelp size={16} strokeWidth={1.9} aria-hidden />
       </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            id={id}
-            role="tooltip"
-            data-tip={id}
-            style={{
-              position: 'fixed',
-              ...(above ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
-              left,
-              width,
-              zIndex: 10000,
-            }}
-            className="pointer-events-none animate-tc-fade-up rounded-lg bg-sidebar px-3 py-2.5 text-xs leading-relaxed text-white shadow-lg"
-          >
-            {children}
-          </div>,
-          document.body,
-        )}
+      {/* Above the icon when there is room, so the text does not cover the field it explains. */}
+      <Popover
+        open={open}
+        anchor={buttonRef}
+        tooltip
+        id={id}
+        side="auto-top"
+        align="center"
+        width={TIP_WIDTH}
+        className="rounded-lg border-0 bg-sidebar px-3 py-2.5 text-xs leading-relaxed text-white"
+      >
+        {children}
+      </Popover>
     </>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { useActiveFacility } from '@/context/facility-context'
 import { NO_FACILITY, facilityOptions } from './facilityOptions'
-import { Field, SelectNative } from './ui'
+import { Field } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
 
 /**
  * Facility selector for the purchase and loss forms. The draft starts on the
@@ -43,7 +44,7 @@ export function FacilityField({
 
   return (
     <Field id={id} label="Sede" required={!allowsNone} optional={allowsNone}>
-      <SelectNative
+      <CustomSelect
         id={id}
         value={value ?? NO_FACILITY}
         onChange={(v) => onChange(v === NO_FACILITY ? null : v)}

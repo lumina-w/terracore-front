@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { tourService } from '@/services/tourService'
+import { TERRACORE_ICON, tourService } from '@/services/tourService'
 
 const ALL_HREFS = [
   '/panel',
@@ -46,7 +46,7 @@ describe('tourService.resolveSteps', () => {
   it('walks the bar modules, then "Más", then the sheet modules, profile and sign out', () => {
     renderShell(ALL_HREFS)
     expect(titles()).toEqual([
-      '¡Bienvenido a TerraCore!',
+      '¡Hola!',
       'Tu menú',
       'Panel Central',
       'Animales',
@@ -165,7 +165,7 @@ describe('tourService.resolveSteps on desktop (sidebar)', () => {
   it('walks the sidebar top to bottom, then profile, sign out and the offline indicator', () => {
     renderSidebarShell(ALL_HREFS)
     expect(desktopTitles()).toEqual([
-      '¡Bienvenido a TerraCore!',
+      '¡Hola!',
       'Tu menú',
       'Panel Central',
       'Animales',
@@ -208,5 +208,24 @@ describe('tourService.resolveSteps on desktop (sidebar)', () => {
   it('defaults to the bottom menu when the viewport cannot be measured', () => {
     renderShell(ALL_HREFS)
     expect(tourService.resolveSteps().map((s) => s.title)).toContain('Más módulos')
+  })
+})
+
+describe('tour step icons', () => {
+  it('gives every step an icon, the module ones from the menu', () => {
+    for (const step of tourService.steps()) expect(step.icon, step.title).toBeTruthy()
+    const byTitle = Object.fromEntries(tourService.steps().map((s) => [s.title, s.icon]))
+    expect(byTitle['Animales']).toBe('beef')
+    expect(byTitle['Finanzas']).toBe('dollar-sign')
+  })
+})
+
+describe('welcome', () => {
+  it('greets by first name, escaped, with the TerraCore logo and the tagline', () => {
+    const [welcome] = tourService.resolveSteps(true, null, 'Ana <b>')
+    expect(welcome.title).toBe('¡Hola, Ana &#60;b&#62;!')
+    expect(welcome.icon).toBe(TERRACORE_ICON)
+    expect(welcome.intro).toContain('Bienvenid@ a TerraCore | Campo inteligente')
+    expect(tourService.resolveSteps(true)[0].title).toBe('¡Hola!')
   })
 })

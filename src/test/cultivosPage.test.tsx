@@ -62,7 +62,7 @@ import { CultivosPage } from '@/features/cultivos/cultivos-page'
 import type { Crop } from '@/features/cultivos/types'
 import { logCsvImport } from '@/services/csvActivity'
 import { syncAfterImport } from '@/lib/afterImport'
-import { triggerDownload } from '@/lib/csv'
+import { parseCsvText, triggerDownload } from '@/lib/csv'
 import { CSV_HEADERS, CSV_REQUIRED_HEADERS } from '@/features/cultivos/cultivosCsv'
 
 function crop(over: Partial<Crop> = {}): Crop {
@@ -201,9 +201,9 @@ beforeEach(() => {
 describe('Cultivos layout matches Animales', () => {
   it('shows the title, subtitle and the Importar / Exportar / Nuevo buttons of the other modules', () => {
     renderPage()
-    expect(screen.getByRole('heading', { name: 'Cultivos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cultivos y lotes sembrados' })).toBeInTheDocument()
     expect(
-      screen.getByText('Lotes sembrados, área, variedad y ciclo de cada cultivo.'),
+      screen.getByText(/Cada lote con su tipo, variedad, área, sede y fecha de siembra/),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Importar CSV/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeEnabled()
@@ -246,6 +246,8 @@ describe('Cultivos layout matches Animales', () => {
     expect(screen.getByText('Ciclos de los cultivos')).toBeInTheDocument()
     expect(screen.getByText('Área en producción')).toBeInTheDocument()
     expect(screen.getAllByText('12,5').length).toBeGreaterThan(0)
+    // Closed by default, like every collapsible card.
+    await user.click(screen.getByRole('button', { name: 'Ver resumen' }))
     await user.click(screen.getByRole('button', { name: 'Colapsar resumen' }))
     expect(screen.getByRole('button', { name: 'Ver resumen' })).toBeInTheDocument()
   })
@@ -325,6 +327,36 @@ describe('Cultivos detail, edit and delete', () => {
     expect(sheet.getByRole('button', { name: 'Eliminar' })).toBeInTheDocument()
   })
 
+  it('comes back to the detail sheet after cancelling an edit opened from it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Cacao' }))
+    await user.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Editar' }),
+    )
+    expect(await screen.findByRole('heading', { name: /^Editar / })).toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('heading', { name: /^Editar / })).toBeNull()
+    expect(within(screen.getByRole('complementary')).getByText('Plaga')).toBeInTheDocument()
+  })
+
+  it('does not come back to the detail sheet of a crop deleted from it', async () => {
+    const user = userEvent.setup()
+    remove.mockResolvedValue(undefined)
+    renderPage()
+    await user.click(within(screen.getByRole('table')).getByRole('button', { name: 'Cacao' }))
+    await user.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Eliminar' }),
+    )
+    const heading = await screen.findByRole('heading', { name: 'Eliminar cultivo' })
+    await user.click(
+      within(heading.closest('.bg-card') as HTMLElement).getByRole('button', { name: 'Eliminar' }),
+    )
+    await waitFor(() => expect(remove).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+  })
+
   it('asks for confirmation before deleting and tells which crop went', async () => {
     const user = userEvent.setup()
     remove.mockResolvedValue(undefined)
@@ -338,7 +370,7 @@ describe('Cultivos detail, edit and delete', () => {
     expect(dialog.getByText(/usa «Cerrar ciclo»/)).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith('c2'))
-    expect(await screen.findByText('BEB-001 eliminado')).toBeInTheDocument()
+    expect(await screen.findByText('Cultivo BEB-001 eliminado')).toBeInTheDocument()
   })
 
   it('closes a cycle from the row and says how it ended', async () => {
@@ -413,7 +445,7 @@ describe('Cultivos detail, edit and delete', () => {
         expect.objectContaining({ code: 'FRU-001', variety: 'Dominico', area_hectares: '2.50' }),
       ),
     )
-    expect(await screen.findByText('FRU-001 actualizado')).toBeInTheDocument()
+    expect(await screen.findByText('Cultivo FRU-001 actualizado')).toBeInTheDocument()
   })
 
   it('shows the error of the server in a toast and leaves the form open', async () => {
@@ -529,7 +561,7 @@ describe('Cultivos new crop form', () => {
         note: '',
       }),
     )
-    expect(await screen.findByText('BEB-002 agregado')).toBeInTheDocument()
+    expect(await screen.findByText('Cultivo BEB-002 agregado')).toBeInTheDocument()
   })
 })
 
@@ -615,7 +647,7 @@ describe('Cultivos CSV import', () => {
       CSV_HEADERS.map((h) => (CSV_REQUIRED_HEADERS as readonly string[]).includes(h)),
     )
     // Once in the table and once in the phone card.
-    expect(screen.getAllByText(/Número mayor a 0/)).toHaveLength(2)
+    expect(screen.getAllByText('Rango: mayor que 0')).toHaveLength(2)
     expect(screen.queryByText('Ejemplo de archivo')).not.toBeInTheDocument()
   })
 
@@ -634,10 +666,10 @@ describe('Cultivos CSV import', () => {
     expect(filename).toBe('plantilla-cultivos.csv')
     const lines = content.split('\n')
     expect(lines[0]).toBe(
-      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Notas',
+      'ID,Nombre,Tipo,Variedad,Siembra,Hectareas,CostoSiembra,CostoMantenimiento,Ubicación,Sede,Notas,MotivoCierre,FechaCierre,CausaPerdida,NotasCierre,PerdidasParciales',
     )
     // The example rows carry the tenant's facility in the Sede column.
-    expect(lines[1].split(',')[9]).toBe('Finca Norte')
+    expect(parseCsvText(content)[1][9]).toBe('Finca Norte')
   })
 
   it('previews every row, marks the bad ones and imports only the valid ones', async () => {
@@ -667,7 +699,7 @@ describe('Cultivos CSV import', () => {
         type: 'cereales',
         name: 'Maíz',
         location: 'Lote 1',
-        area_hectares: '4',
+        area_hectares: '4.00',
         // No "Sede" cell: the only facility the tenant has.
         facility: 'f-1',
       }),
@@ -717,7 +749,7 @@ describe('Cultivos CSV import', () => {
     await user.click(await screen.findByRole('button', { name: 'Importar 1 fila' }))
     await waitFor(() => expect(importCrops).toHaveBeenCalledTimes(1))
     expect(importCrops).toHaveBeenCalledWith([
-      expect.objectContaining({ code: 'CER-001', area_hectares: '4' }),
+      expect.objectContaining({ code: 'CER-001', area_hectares: '4.00' }),
     ])
   })
 
@@ -749,7 +781,7 @@ describe('Cultivos CSV import', () => {
 
     expect(await screen.findByText('El archivo contiene 1 error')).toBeInTheDocument()
     expect(screen.getByText("Campo 'Código': 'CER-001' ya existe")).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Descargar errores en CSV/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Descargar errores/ })).toBeInTheDocument()
     expect(refetch).not.toHaveBeenCalled()
   })
 

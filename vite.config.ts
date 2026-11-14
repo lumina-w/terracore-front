@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import { devServiceWorkerReset } from './devServiceWorkerReset.ts'
 
 export default defineConfig({
   test: {
@@ -21,6 +22,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    devServiceWorkerReset(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'logo.png', 'apple-touch-icon.png'],
@@ -77,22 +79,24 @@ export default defineConfig({
         // The offline copy of the API is per user and lives in Dexie (`src/lib/apiCache.ts`);
         // `src/lib/swCache.ts` deletes the cache that older builds left behind.
         // pdf: the module guides under public/recursos/ must open offline too.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,pdf}'],
+        // webp: the login photos (public/login/) are served from here, not a CDN, so the
+        // login page looks the same offline.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2,pdf}'],
       },
     }),
   ],
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: { '@': path.resolve(__dirname, './src') },
   },
   server: {
     proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8000",
+      '/api': {
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
       // Profile photos: Django serves /media/ itself in DEBUG.
-      "/media": {
-        target: "http://127.0.0.1:8000",
+      '/media': {
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },
@@ -103,11 +107,11 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('recharts')) return 'charts';
-            if (id.includes('react') || id.includes('react-router')) return 'vendor';
+            if (id.includes('recharts')) return 'charts'
+            if (id.includes('react') || id.includes('react-router')) return 'vendor'
           }
         },
       },
     },
   },
-});
+})

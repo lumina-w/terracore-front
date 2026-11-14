@@ -1,3 +1,8 @@
+import { SearchField } from '@/components/molecules/search-field'
+import { ClearFiltersButton } from '@/components/molecules/module-actions'
+import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
+import { Pagination } from '@/components/shared/Pagination'
+import { usePagination } from '@/hooks/usePagination'
 import { useMemo, useState } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
@@ -6,13 +11,18 @@ import {
   DataHead,
   DataRow,
   DataTable,
-  FilterBackdrop,
+  NoResultsRow,
 } from '@/components/shared/DataTable'
-import { col, plainCol, useTableControls } from '@/components/shared/useTableControls'
+import {
+  col,
+  columnSearchText,
+  plainCol,
+  searchRows,
+  useTableControls,
+} from '@/components/shared/useTableControls'
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { Notice } from '@/components/molecules/notice'
-import { SectionCard } from '@/components/molecules/section-card'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
@@ -35,7 +45,10 @@ import {
   type WorkerDraft,
   type WorkerPayType,
 } from './moneyTypes'
-import { Field, ModalShell, RowActions, SelectNative, inputCls, tdCls } from './ui'
+import { Field, ModalShell, RowActions, inputCls, tdCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { useToast } from '@/hooks/useToast'
+import type { TabCreateProps } from './tabs'
 
 function emptyWorker(facilityId: string | null): WorkerDraft {
   return {
@@ -126,7 +139,7 @@ function WorkerForm({
           />
         </Field>
         <Field id="worker-pay" label="Forma de pago" required>
-          <SelectNative
+          <CustomSelect
             id="worker-pay"
             value={draft.payType}
             onChange={(v) => set('payType', v as WorkerPayType)}
@@ -162,7 +175,7 @@ function WorkerForm({
           />
         </Field>
         <Field id="worker-user" label="Cuenta en TerraCore" optional>
-          <SelectNative
+          <CustomSelect
             id="worker-user"
             value={draft.user ?? ''}
             onChange={(v) => set('user', v || null)}
@@ -177,7 +190,7 @@ function WorkerForm({
           onChange={(v) => set('facility', v)}
         />
         <Field id="worker-active" label="Estado">
-          <SelectNative
+          <CustomSelect
             id="worker-active"
             value={draft.isActive ? 'si' : 'no'}
             onChange={(v) => set('isActive', v === 'si')}
@@ -249,7 +262,7 @@ function WorkLogForm({
     >
       <FormGrid>
         <Field id="log-worker" label="Trabajador" required>
-          <SelectNative
+          <CustomSelect
             id="log-worker"
             value={draft.worker}
             onChange={(v) => set('worker', v)}
@@ -306,10 +319,11 @@ function WorkLogForm({
   )
 }
 
-export function PersonnelTab() {
+export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   const workersApi = useWorkers()
   const logsApi = useWorkLogs()
   const { expenses } = useExpenses()
+  const showToast = useToast()
   const { canWrite, canDelete } = useRole()
   const { facilityId } = useActiveFacility()
   const lockOf = useFacilityLock()
@@ -344,7 +358,7 @@ export function PersonnelTab() {
       col<Worker>({
         key: 'pay',
         label: 'Forma de pago',
-        filter: 'multi',
+        filter: 'list',
         options: Object.keys(WORKER_PAY_TYPE_LABEL),
         optionLabels: WORKER_PAY_TYPE_LABEL,
         value: (w) => w.payType,
@@ -352,42 +366,53 @@ export function PersonnelTab() {
       col<Worker>({
         key: 'account',
         label: 'Cuenta',
-        filter: 'multi',
+        filter: 'list',
         value: (w) => (w.user ? 'Con cuenta' : 'Sin cuenta'),
       }),
       col<Worker>({
         key: 'hours',
         label: 'Horas',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (w) => hoursOf.get(w.id) ?? 0,
       }),
       col<Worker>({
         key: 'paid',
         label: 'Gastos de personal',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (w) => paidTo.get(w.id) ?? 0,
       }),
       col<Worker>({
         key: 'status',
         label: 'Estado',
-        filter: 'multi',
+        filter: 'list',
         value: (w) => (w.isActive ? 'Activo' : 'Inactivo'),
       }),
       plainCol<Worker>('acciones', 'Acciones', 'right'),
     ],
     [hoursOf, paidTo],
   )
-  const workerTable = useTableControls(workers, workerColumns, {}, { key: 'name', dir: 'asc' })
+  const [queryWorkers, setQueryWorkers] = useState('')
+  const searchedWorkers = useMemo(
+    () => searchRows(workers, queryWorkers, columnSearchText(workerColumns)),
+    [workers, queryWorkers, workerColumns],
+  )
+  const workerTable = useTableControls(
+    searchedWorkers,
+    workerColumns,
+    {},
+    { key: 'name', dir: 'asc' },
+  )
+  const pagerWorkers = usePagination(workerTable.rows, [queryWorkers, workerTable.filters])
 
   const logColumns = useMemo(
     () => [
-      col<WorkLog>({ key: 'date', label: 'Fecha', filter: 'daterange', value: (l) => l.date }),
+      col<WorkLog>({ key: 'date', label: 'Fecha', filter: 'date', value: (l) => l.date }),
       col<WorkLog>({
         key: 'worker',
         label: 'Trabajador',
-        filter: 'multi',
+        filter: 'list',
         value: (l) => name.get(l.worker) ?? '',
       }),
       col<WorkLog>({
@@ -399,7 +424,7 @@ export function PersonnelTab() {
       col<WorkLog>({
         key: 'hours',
         label: 'Horas',
-        filter: 'range',
+        filter: 'number',
         rangeDecimals: 2,
         value: (l) => l.hours,
       }),
@@ -408,7 +433,13 @@ export function PersonnelTab() {
     ],
     [name],
   )
-  const logTable = useTableControls(logsApi.workLogs, logColumns, {}, { key: 'date', dir: 'desc' })
+  const [queryLogs, setQueryLogs] = useState('')
+  const searchedLogs = useMemo(
+    () => searchRows(logsApi.workLogs, queryLogs, columnSearchText(logColumns)),
+    [logsApi.workLogs, queryLogs, logColumns],
+  )
+  const logTable = useTableControls(searchedLogs, logColumns, {}, { key: 'date', dir: 'desc' })
+  const pagerLogs = usePagination(logTable.rows, [queryLogs, logTable.filters])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -418,6 +449,11 @@ export function PersonnelTab() {
       if (deleting.kind === 'worker') await workersApi.remove(deleting.row.id)
       else await logsApi.remove(deleting.row.id)
       setDeleting(null)
+      showToast(
+        deleting.kind === 'worker'
+          ? `Trabajador ${deleting.row.name} eliminado`
+          : 'Registro de horas eliminado',
+      )
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -438,21 +474,32 @@ export function PersonnelTab() {
         quedan registradas y no suman otra vez.
       </Notice>
 
-      <SectionCard
-        className="overflow-hidden"
-        title="Trabajadores"
-        subtitle={`${workers.length} trabajador(es)`}
-        action={
-          canWrite && (
-            <Button
-              size="sm"
-              iconLeft={<Icon name="hard-hat" size={14} />}
-              onClick={() => setWorkerForm({ draft: emptyWorker(facilityId) })}
-            >
-              Nuevo trabajador
-            </Button>
-          )
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle title="Trabajadores" subtitle={`${workers.length} trabajador(es)`} />
+            <div className="flex flex-wrap items-center gap-2">
+              {workers.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar trabajadores…"
+                  aria-label="Buscar trabajadores"
+                  value={queryWorkers}
+                  onChange={(e) => setQueryWorkers(e.target.value)}
+                />
+              )}
+              {(queryWorkers || workerTable.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQueryWorkers('')
+                    workerTable.reset()
+                  }}
+                />
+              )}
+            </div>
+          </ListPanelHeader>
         }
+        footer={workerTable.rows.length > 0 && <Pagination {...pagerWorkers.props} />}
       >
         {workers.length === 0 ? (
           <EmptyState
@@ -462,13 +509,13 @@ export function PersonnelTab() {
           />
         ) : (
           <>
-            <FilterBackdrop controls={workerTable} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={workerColumns} controls={workerTable} />
               </DataHead>
               <tbody>
-                {workerTable.rows.map((w) => (
+                {workerTable.rows.length === 0 && <NoResultsRow span={workerColumns.length} />}
+                {pagerWorkers.rows.map((w) => (
                   <DataRow key={w.id} lock={lockOf(w.facility)}>
                     <td className={cn(tdCls, 'font-medium')}>
                       {w.name}
@@ -506,25 +553,47 @@ export function PersonnelTab() {
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
-      <SectionCard
-        className="overflow-hidden"
-        title="Horas trabajadas"
-        subtitle="Quién trabajó, en qué y cuánto tiempo"
-        action={
-          canWrite &&
-          workers.length > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              iconLeft={<Icon name="clock" size={14} />}
-              onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
-            >
-              Registrar horas
-            </Button>
-          )
+      <ListPanel
+        toolbar={
+          <ListPanelHeader>
+            <ListPanelTitle
+              title="Horas trabajadas"
+              subtitle="Quién trabajó, en qué y cuánto tiempo"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              {logsApi.workLogs.length > 0 && (
+                <SearchField
+                  variant="toolbar"
+                  placeholder="Buscar horas…"
+                  aria-label="Buscar horas"
+                  value={queryLogs}
+                  onChange={(e) => setQueryLogs(e.target.value)}
+                />
+              )}
+              {(queryLogs || logTable.isDirty) && (
+                <ClearFiltersButton
+                  onClick={() => {
+                    setQueryLogs('')
+                    logTable.reset()
+                  }}
+                />
+              )}
+              {canWrite && workers.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  iconLeft={<Icon name="clock" size={14} />}
+                  onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
+                >
+                  Registrar horas
+                </Button>
+              )}
+            </div>
+          </ListPanelHeader>
         }
+        footer={logTable.rows.length > 0 && <Pagination {...pagerLogs.props} />}
       >
         {logsApi.workLogs.length === 0 ? (
           <EmptyState
@@ -534,13 +603,13 @@ export function PersonnelTab() {
           />
         ) : (
           <>
-            <FilterBackdrop controls={logTable} />
             <DataTable>
               <DataHead>
                 <ColumnHeads columns={logColumns} controls={logTable} />
               </DataHead>
               <tbody>
-                {logTable.rows.map((l) => (
+                {logTable.rows.length === 0 && <NoResultsRow span={logColumns.length} />}
+                {pagerLogs.rows.map((l) => (
                   <DataRow key={l.id} lock={lockOf(l.facility)}>
                     <td className={tdCls}>{fmtDate(l.date)}</td>
                     <td className={tdCls}>{name.get(l.worker) ?? '-'}</td>
@@ -573,17 +642,22 @@ export function PersonnelTab() {
             </DataTable>
           </>
         )}
-      </SectionCard>
+      </ListPanel>
 
-      {workerForm && (
+      {(workerForm || creating) && (
         <WorkerForm
-          initial={workerForm.draft}
-          title={workerForm.id ? 'Editar trabajador' : 'Nuevo trabajador'}
-          isNew={!workerForm.id}
-          onClose={() => setWorkerForm(null)}
-          onSave={(d) =>
-            workerForm.id ? workersApi.update(workerForm.id, d) : workersApi.create(d)
-          }
+          initial={workerForm?.draft ?? emptyWorker(facilityId)}
+          title={workerForm?.id ? 'Editar trabajador' : 'Nuevo trabajador'}
+          isNew={!workerForm?.id}
+          onClose={() => {
+            setWorkerForm(null)
+            onCreatingChange(false)
+          }}
+          onSave={async (d) => {
+            if (workerForm?.id) await workersApi.update(workerForm.id, d)
+            else await workersApi.create(d)
+            showToast(`Trabajador ${d.name} ${workerForm?.id ? 'actualizado' : 'agregado'}`)
+          }}
         />
       )}
       {logForm && (
@@ -593,7 +667,11 @@ export function PersonnelTab() {
           isNew={!logForm.id}
           workers={workers}
           onClose={() => setLogForm(null)}
-          onSave={(d) => (logForm.id ? logsApi.update(logForm.id, d) : logsApi.create(d))}
+          onSave={async (d) => {
+            if (logForm.id) await logsApi.update(logForm.id, d)
+            else await logsApi.create(d)
+            showToast(logForm.id ? 'Registro de horas actualizado' : 'Horas registradas')
+          }}
         />
       )}
       {deleting && (

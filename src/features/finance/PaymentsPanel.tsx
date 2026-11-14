@@ -10,7 +10,9 @@ import { cn } from '@/lib/utils'
 import { fmtDate, fmtMoney, todayISO } from './format'
 import { outstandingFor, paidFor } from './moneyService'
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type PaymentTarget } from './moneyTypes'
-import { Field, ModalShell, SelectNative, inputCls } from './ui'
+import { Field, ModalShell, inputCls } from './ui'
+import { CustomSelect } from '@/components/shared/form-fields'
+import { useToast } from '@/hooks/useToast'
 
 const VERB: Record<PaymentTarget, { title: string; noun: string }> = {
   sale: { title: 'Cobros', noun: 'cobro' },
@@ -46,6 +48,16 @@ export function PaymentsPanel({
   const paid = paidFor(own, targetId)
   const owed = outstandingFor(amount, own, targetId)
   const verb = VERB[target]
+  const showToast = useToast()
+  const Noun = verb.noun[0].toUpperCase() + verb.noun.slice(1)
+  const removePayment = async (id: string) => {
+    try {
+      await remove(id)
+      showToast(`${Noun} eliminado`)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : String(e), 'error')
+    }
+  }
 
   const [value, setValue] = useState<number | null>(owed || null)
   const [date, setDate] = useState(todayISO())
@@ -75,6 +87,7 @@ export function PaymentsPanel({
     setError(null)
     try {
       await create({ target, targetId, date, amount: value, method, notes }, facility)
+      showToast(`${Noun} de ${fmtMoney(value)} registrado`)
       setValue(null)
       setNotes('')
     } catch (e) {
@@ -129,7 +142,7 @@ export function PaymentsPanel({
                     variant="ghost"
                     size="sm"
                     aria-label={`Eliminar ${verb.noun}`}
-                    onClick={() => void remove(p.id)}
+                    onClick={() => void removePayment(p.id)}
                   >
                     <Icon name="trash-2" size={14} />
                   </IconButton>
@@ -161,7 +174,7 @@ export function PaymentsPanel({
             />
           </Field>
           <Field id="payment-method" label="Medio" required>
-            <SelectNative
+            <CustomSelect
               id="payment-method"
               value={method}
               onChange={(v) => setMethod(v as PaymentMethod)}

@@ -4,7 +4,6 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/molecules/notice'
 import { SectionCard } from '@/components/molecules/section-card'
-import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useRole } from '@/hooks/useRole'
 import { saveReferralCode } from '@/features/billing/billingService'
 import type { BillingStatus } from '@/hooks/useBilling'
@@ -24,7 +23,6 @@ interface Props {
  */
 export function ReferralCodeSection({ status, onChange }: Props) {
   const { isAdmin } = useRole()
-  const online = useOnlineStatus()
   const [code, setCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -93,12 +91,6 @@ export function ReferralCodeSection({ status, onChange }: Props) {
             <p className="text-xs text-muted-foreground">
               Solo puedes guardarlo una vez y antes de tu primer pago.
             </p>
-            {!online && (
-              <Notice tone="info">
-                Sin conexión: guardamos tu código en este dispositivo y lo enviamos cuando vuelva la
-                conexión.
-              </Notice>
-            )}
             {error && (
               <p role="alert" className="text-xs text-destructive-900">
                 {error}

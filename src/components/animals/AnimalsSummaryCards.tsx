@@ -1,27 +1,26 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Collapse } from '@/components/molecules/collapse'
-import { cn } from '@/lib/utils'
 import { Icon } from '@/components/ui/icon'
-import { TextAction } from '@/components/ui/text-action'
-import { SummaryCard } from '@/components/molecules/summary-card'
-import { ANIMAL_TYPE_TONE } from '@/components/ui/animal-icons'
+import { SummaryCards } from '@/components/molecules/summary-cards'
+import {
+  KpiCard,
+  KpiCardSkeleton,
+  KpiDistribution,
+  KpiEmpty,
+} from '@/components/molecules/kpi-card'
+import { ChartTooltip, type ChartTooltipRow } from '@/components/molecules/chart-tooltip'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/lib/db'
+import { ANIMAL_TYPES, ANIMAL_TYPE_LABEL, animalTypeItem } from '@/components/molecules/type-items'
 import type { BackendVaccineRecord, VacunaRecord } from '@/features/salud-animal/types'
 import { fromBackend } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
 import { withFacility } from '@/features/facilities/facilitiesService'
 import { useActiveFacility } from '@/context/facility-context'
 import type { Animal } from '@/features/animales/types'
+import { daysUntil } from '@/features/animales/format'
 
-const TIPOS = ['bovino', 'porcino', 'ovino', 'caprino', 'equino', 'avicola', 'otro'] as const
-const TIPOS_LABEL: Record<string, string> = {
-  bovino: 'Bovino',
-  porcino: 'Porcino',
-  ovino: 'Ovino',
-  caprino: 'Caprino',
-  equino: 'Equino',
-  avicola: 'Avícola',
-  otro: 'Otro',
-}
+const TIPOS = ANIMAL_TYPES
+const TIPOS_LABEL: Record<string, string> = ANIMAL_TYPE_LABEL
 const SALUDES = ['sano', 'enfermo', 'en_tratamiento', 'cuarentena', 'fallecido'] as const
 const SALUD_LABEL: Record<string, string> = {
   sano: 'Saludable',
@@ -43,65 +42,45 @@ interface StatsResponse {
   total: number
   by_type: Record<string, number>
   by_health: Record<string, number>
+  /** type -> sex label ('Hembra', 'Macho' or '' when not recorded) -> count */
+  by_type_sex: Record<string, Record<string, number>>
+  /** health -> type -> count */
+  by_health_type: Record<string, Record<string, number>>
 }
 
-function daysUntil(iso: string): number {
-  const d = new Date(iso + 'T12:00:00')
-  const now = new Date()
-  now.setHours(12, 0, 0, 0)
-  return Math.round((d.getTime() - now.getTime()) / 86400000)
+/** The look of a health chip: same pill as the type chips, with the colour of its state. */
+const SALUD_CHIP: Record<(typeof SALUDES)[number], { icon: string; className: string }> = {
+  sano: { icon: 'heart-pulse', className: 'bg-success-100 text-success-foreground' },
+  enfermo: { icon: 'thermometer', className: 'bg-destructive-100 text-destructive-900' },
+  en_tratamiento: { icon: 'pill', className: 'bg-warning-100 text-warning-foreground' },
+  cuarentena: { icon: 'shield-alert', className: 'bg-info-100 text-info-foreground' },
+  fallecido: { icon: 'circle-off', className: 'bg-muted text-muted-foreground' },
 }
 
-function SummarySkeleton() {
-  return (
-    <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-white px-5 py-[18px]">
-      <div className="h-3.5 w-28 rounded tc-skeleton" />
-      <div className="h-[30px] w-14 rounded tc-skeleton" />
-      <div className="flex flex-wrap gap-1.5">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-5 w-16 rounded-pill tc-skeleton" />
-        ))}
-      </div>
-    </div>
-  )
+const typeItem = (t: (typeof TIPOS)[number], count: number) => animalTypeItem(t, count)
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const bump = (m: Record<string, Record<string, number>>, k: string, sub: string) => {
+  m[k] ??= {}
+  m[k][sub] = (m[k][sub] ?? 0) + 1
 }
 
-function EmptyNote({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs italic text-muted-foreground">{children}</span>
+/** One row per type with animals, in the order of TIPOS. */
+function typeRows(counts: Record<string, number> | undefined): ChartTooltipRow[] {
+  return TIPOS.filter((t) => (counts?.[t] ?? 0) > 0).map((t) => ({
+    label: TIPOS_LABEL[t],
+    value: String(counts![t]),
+  }))
 }
 
-function MobileTile({
-  value,
-  label,
-  tone,
-}: {
-  value: React.ReactNode
-  label: string
-  tone?: 'error' | 'accent'
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col gap-0.5 rounded-xl border px-3 py-2.5',
-        tone === 'accent' ? 'border-accent-100 bg-accent-50' : 'border-border bg-white',
-      )}
-    >
-      <span
-        className={cn(
-          'text-xl font-bold tabular-nums',
-          tone === 'error' && 'text-destructive-900',
-          tone === 'accent' && 'text-accent-900',
-        )}
-      >
-        {value}
-      </span>
-      <span
-        className={cn('text-2xs', tone === 'accent' ? 'text-accent-800' : 'text-muted-foreground')}
-      >
-        {label}
-      </span>
-    </div>
-  )
+function sexRows(counts: Record<string, number> | undefined): ChartTooltipRow[] {
+  const rows: ChartTooltipRow[] = [
+    { label: 'Hembras', value: String(counts?.Hembra ?? 0) },
+    { label: 'Machos', value: String(counts?.Macho ?? 0) },
+  ]
+  if (counts?.['']) rows.push({ label: 'Sin registrar', value: String(counts['']) })
+  return rows
 }
 
 const TIPO_KEY: Record<string, string> = {
@@ -129,13 +108,23 @@ export interface AnimalsSummaryCardsProps {
   animals?: Animal[]
 }
 
+/** The path and query of a DRF `next` link, so it goes through the same proxy. */
+function nextPath(next: string): string {
+  try {
+    const u = new URL(next)
+    return u.pathname + u.search
+  } catch {
+    return next
+  }
+}
+
 export function AnimalsSummaryCards({
   totalAnimals,
   animalsLoading,
   refreshTrigger,
+  filterQuery,
   animals,
 }: AnimalsSummaryCardsProps) {
-  const [open, setOpen] = useState(true)
   const [vaccines, setVaccines] = useState<VacunaRecord[]>([])
   const [vacLoading, setVacLoading] = useState(true)
   const { facilityId } = useActiveFacility()
@@ -144,24 +133,48 @@ export function AnimalsSummaryCards({
     if (!animals) return null
     const by_type: Record<string, number> = {}
     const by_health: Record<string, number> = {}
+    const by_type_sex: Record<string, Record<string, number>> = {}
+    const by_health_type: Record<string, Record<string, number>> = {}
     for (const a of animals) {
       const tk = TIPO_KEY[a.tipo] ?? 'otro'
       const sk = SALUD_KEY[a.salud] ?? 'sano'
       by_type[tk] = (by_type[tk] ?? 0) + 1
       by_health[sk] = (by_health[sk] ?? 0) + 1
+      bump(by_type_sex, tk, a.sexo ?? '')
+      bump(by_health_type, sk, tk)
     }
-    return { total: animals.length, by_type, by_health }
+    return { total: animals.length, by_type, by_health, by_type_sex, by_health_type }
   }, [animals])
+
+  // The type of every animal on the device, also the ones the list filters out, so a
+  // booster of an animal off screen still lands in its type.
+  const typeById = useLiveQuery(
+    async () => new Map((await db.animals.toArray()).map((r) => [String(r.id), String(r.type)])),
+    [],
+  )
+  const showsExited = new URLSearchParams(filterQuery ?? '').get('exited') === 'true'
+  const scopeNote = showsExited
+    ? 'Solo cuenta los animales dados de baja de la lista.'
+    : 'No cuenta los animales dados de baja (vendidos, muertos u otra salida).'
 
   useEffect(() => {
     setVacLoading(true)
-    fetchWithAuth(withFacility('/api/v1/health/vaccines/', facilityId))
-      .then(async (res) => {
+    // Every page, and only the next doses the server counts as due (not applied,
+    // today to 30 days, animal still in the herd): one page held 50 records,
+    // newest applied first, so older records with a due booster were missed.
+    ;(async () => {
+      const raw: BackendVaccineRecord[] = []
+      let url: string | null = withFacility('/api/v1/health/vaccines/?due_soon=true', facilityId)
+      while (url) {
+        const res = await fetchWithAuth(url)
         if (!res.ok) throw new Error(String(res.status))
         const data = await res.json()
-        const raw: BackendVaccineRecord[] = data.results ?? data
-        setVaccines(raw.map(fromBackend))
-      })
+        raw.push(...(Array.isArray(data) ? data : (data.results ?? [])))
+        url = Array.isArray(data) || !data.next ? null : nextPath(data.next)
+      }
+      return raw
+    })()
+      .then((raw) => setVaccines(raw.map(fromBackend)))
       .catch(() => setVaccines([]))
       .finally(() => setVacLoading(false))
   }, [refreshTrigger, facilityId])
@@ -178,139 +191,137 @@ export function AnimalsSummaryCards({
     return d >= 0 && d < 5
   })
 
-  const healthSegments = SALUDES.filter((s) => (stats?.by_health[s] ?? 0) > 0)
+  const boostersByType: Record<string, number> = {}
+  const criticalByType: Record<string, number> = {}
+  for (const v of upcoming) {
+    const t = typeById?.get(v.animalId) ?? 'otro'
+    boostersByType[t] = (boostersByType[t] ?? 0) + 1
+    if (daysUntil(v.proxima) < 5) criticalByType[t] = (criticalByType[t] ?? 0) + 1
+  }
+
+  const females = animals?.filter((a) => a.sexo === 'Hembra').length ?? 0
+  const males = animals?.filter((a) => a.sexo === 'Macho').length ?? 0
+
   const withAlerts =
     (stats?.by_health.enfermo ?? 0) +
     (stats?.by_health.en_tratamiento ?? 0) +
     (stats?.by_health.cuarentena ?? 0)
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Mobile: three compact tiles */}
-      <div className="grid grid-cols-3 gap-2 md:hidden">
-        <MobileTile value={isLoading ? '…' : total} label="Total" />
-        <MobileTile value={isLoading ? '…' : withAlerts} label="Con alertas" tone="error" />
-        <MobileTile value={vacLoading ? '…' : upcoming.length} label="Refuerzos" tone="accent" />
-      </div>
+    <SummaryCards
+      columns={3}
+      tiles={[
+        { value: isLoading ? '…' : total, label: 'Total' },
+        { value: isLoading ? '…' : withAlerts, label: 'Con alertas', tone: 'error' },
+        { value: vacLoading ? '…' : upcoming.length, label: 'Refuerzos', tone: 'accent' },
+      ]}
+    >
+      {(open) => (
+        <>
+          {/* Card 1: total + por tipo */}
+          {isLoading ? (
+            <KpiCardSkeleton />
+          ) : (
+            <KpiCard
+              label="Total de animales"
+              icon={<Icon name="beef" size={20} />}
+              value={total}
+              sub={`${showsExited ? 'dados de baja' : 'activos'} · ${plural(females, 'hembra', 'hembras')}, ${plural(males, 'macho', 'machos')}`}
+            >
+              <KpiDistribution
+                label="Distribución por tipo"
+                open={open}
+                empty={<KpiEmpty>No hay animales registrados</KpiEmpty>}
+                note={scopeNote}
+                items={TIPOS.map((t) => ({
+                  ...typeItem(t, stats?.by_type[t] ?? 0),
+                  tooltip: (
+                    <ChartTooltip title={TIPOS_LABEL[t]} rows={sexRows(stats?.by_type_sex[t])} />
+                  ),
+                }))}
+              />
+            </KpiCard>
+          )}
 
-      {/* Desktop: full summary cards */}
-      <div className="flex justify-end max-md:hidden">
-        <TextAction
-          onClick={() => setOpen((o) => !o)}
-          icon={
-            <Icon
-              name="chevron-down"
-              size={13}
-              className={cn('transition-transform duration-300', open && 'rotate-180')}
-            />
-          }
-          className="text-xs"
-        >
-          {open ? 'Colapsar resumen' : 'Ver resumen'}
-        </TextAction>
-      </div>
-      <div className="grid grid-cols-1 gap-4 max-md:hidden md:grid-cols-3">
-        {/* Card 1: total + por tipo */}
-        {isLoading ? (
-          <SummarySkeleton />
-        ) : (
-          <SummaryCard
-            label="Total de animales"
-            icon={<Icon name="beef" size={18} />}
-            value={total}
-          >
-            <Collapse open={open}>
-              {total === 0 ? (
-                <EmptyNote>No hay animales registrados</EmptyNote>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 text-xs">
-                  {TIPOS.filter((t) => (stats?.by_type[t] ?? 0) > 0).map((t) => (
-                    <span
-                      key={t}
-                      className={cn(
-                        'rounded-pill px-[9px] py-[3px]',
-                        ANIMAL_TYPE_TONE[TIPOS_LABEL[t] as Animal['tipo']],
-                      )}
-                    >
-                      {TIPOS_LABEL[t]}{' '}
-                      <strong className="font-semibold">{stats!.by_type[t]}</strong>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Collapse>
-          </SummaryCard>
-        )}
+          {/* Card 2: por salud */}
+          {isLoading ? (
+            <KpiCardSkeleton />
+          ) : (
+            <KpiCard
+              label="Estado de salud"
+              icon={<Icon name="activity" size={20} />}
+              value={withAlerts}
+              sub={
+                total === 0
+                  ? 'con alertas'
+                  : `con alertas · ${Math.round(((stats?.by_health.sano ?? 0) / total) * 100)}% saludable`
+              }
+            >
+              <KpiDistribution
+                label="Distribución por estado de salud"
+                open={open}
+                empty={<KpiEmpty>No hay animales registrados</KpiEmpty>}
+                note={`Estado actual de cada animal. ${scopeNote}`}
+                items={SALUDES.map((s) => ({
+                  key: s,
+                  label: SALUD_LABEL[s],
+                  count: stats?.by_health[s] ?? 0,
+                  barClass: SALUD_DOT[s],
+                  chipClass: SALUD_CHIP[s].className,
+                  icon: <Icon name={SALUD_CHIP[s].icon} size={15} />,
+                  tooltip: (
+                    <ChartTooltip
+                      title={SALUD_LABEL[s]}
+                      rows={typeRows(stats?.by_health_type[s])}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
+          )}
 
-        {/* Card 2: por salud */}
-        {isLoading ? (
-          <SummarySkeleton />
-        ) : (
-          <SummaryCard label="Estado de salud" icon={<Icon name="activity" size={18} />}>
-            {total === 0 ? (
-              <EmptyNote>No hay animales registrados</EmptyNote>
-            ) : (
-              // The bar stays when collapsed: it is the summary at a glance; the
-              // legend with the counts folds away.
-              <div>
-                <div
-                  className="flex h-2.5 gap-0.5 overflow-hidden rounded-pill"
-                  role="img"
-                  aria-label="Distribución por estado de salud"
-                >
-                  {healthSegments.map((s) => (
-                    <span key={s} className={SALUD_DOT[s]} style={{ flex: stats!.by_health[s] }} />
-                  ))}
-                </div>
-                <Collapse open={open}>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-3.5 text-xs text-muted-foreground">
-                    {healthSegments.map((s) => (
-                      <span key={s} className="flex items-center gap-1.5">
-                        <span className={cn('size-2 rounded-pill', SALUD_DOT[s])} />
-                        {SALUD_LABEL[s]}
-                        <strong className="ml-auto font-semibold text-foreground">
-                          {stats!.by_health[s]}
-                        </strong>
-                      </span>
-                    ))}
-                  </div>
-                </Collapse>
-              </div>
-            )}
-          </SummaryCard>
-        )}
-
-        {/* Card 3: refuerzos de vacunas */}
-        {vacLoading ? (
-          <SummarySkeleton />
-        ) : (
-          <SummaryCard
-            tone="accent"
-            label="Refuerzos próximos 30 días"
-            icon={<Icon name="syringe" size={18} />}
-            value={upcoming.length}
-          >
-            <Collapse open={open}>
-              {vaccines.length === 0 ? (
-                <EmptyNote>No hay vacunas registradas</EmptyNote>
-              ) : upcoming.length === 0 ? (
-                <EmptyNote>Sin refuerzos próximos</EmptyNote>
-              ) : (
-                <span
-                  className={cn(
-                    'flex items-center gap-1.5 text-xs font-semibold',
-                    critical.length > 0 ? 'text-accent-800' : 'text-muted-foreground',
-                  )}
-                >
-                  <Icon name="circle-alert" size={14} />
-                  {critical.length} {critical.length === 1 ? 'crítico' : 'críticos'} en menos de 5
-                  días
-                </span>
-              )}
-            </Collapse>
-          </SummaryCard>
-        )}
-      </div>
-    </div>
+          {/* Card 3: refuerzos de vacunas */}
+          {vacLoading ? (
+            <KpiCardSkeleton />
+          ) : (
+            <KpiCard
+              tone="accent"
+              label="Refuerzos próximos 30 días"
+              icon={<Icon name="syringe" size={20} />}
+              value={upcoming.length}
+              sub={`por aplicar · ${critical.length} en menos de 5 días`}
+            >
+              <KpiDistribution
+                label="Refuerzos por tipo"
+                open={open}
+                empty={
+                  <KpiEmpty>
+                    {vaccines.length === 0
+                      ? 'No hay vacunas registradas'
+                      : 'Sin refuerzos próximos'}
+                  </KpiEmpty>
+                }
+                note="Dosis sin aplicar que vencen de hoy a 30 días, de los animales activos de la sede. No sigue los filtros de la lista."
+                items={TIPOS.map((t) => ({
+                  ...typeItem(t, boostersByType[t] ?? 0),
+                  tooltip: (
+                    <ChartTooltip
+                      title={`Refuerzos ${TIPOS_LABEL[t]}`}
+                      rows={[
+                        { label: 'En menos de 5 días', value: String(criticalByType[t] ?? 0) },
+                        {
+                          label: 'De 5 a 30 días',
+                          value: String((boostersByType[t] ?? 0) - (criticalByType[t] ?? 0)),
+                        },
+                      ]}
+                    />
+                  ),
+                }))}
+              />
+            </KpiCard>
+          )}
+        </>
+      )}
+    </SummaryCards>
   )
 }
