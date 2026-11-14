@@ -4,12 +4,15 @@ import { ModalFrame } from '@/components/molecules/modal-frame'
 import { ModalShell } from '@/components/molecules/modal-shell'
 
 // Modals close with a text button (Cancelar, Cerrar), the backdrop or Escape:
-// never a top-right X. The dismiss buttons of the trial banners are not modals.
-const SOURCES = import.meta.glob(['/src/**/*.tsx', '!/src/test/**', '!/src/**/TrialBanner.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+// never a top-right X. The dismiss button of StatusBanner is not a modal's.
+const SOURCES = import.meta.glob(
+  ['/src/**/*.tsx', '!/src/test/**', '!/src/components/ui/status-banner.tsx'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>
 
 describe('modals have no X', () => {
   it('no source draws a "Cerrar" icon button', () => {

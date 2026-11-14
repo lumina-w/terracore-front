@@ -9,7 +9,7 @@ import {
   CloudAlert,
   Cloud,
 } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
@@ -18,16 +18,14 @@ import { FacilityRequiredModal } from '@/components/shared/FacilityRequiredModal
 import { FacilityLockTooltip } from '@/components/shared/FacilityLockTooltip'
 import { useBilling } from '@/hooks/useBilling'
 import { computeModuleAccess } from '@/hooks/useModuleAccess'
-import { TrialBanner } from '@/components/shared/TrialBanner'
-import { BillingTrialBanner } from '@/components/billing/TrialBanner'
+import { AccountBanner } from '@/components/billing/AccountBanner'
 import { BlockedScreen } from '@/components/billing/BlockedScreen'
 import { ActivateLicenseModal } from '@/components/shared/ActivateLicenseModal'
 import { Button } from '@/components/ui/button'
 import { NotificacionesCampana } from '@/components/NotificacionesCampana'
 import { FacilitySelector } from './FacilitySelector'
 import { cn } from '@/lib/utils'
-import { fmtLongDate } from '@/lib/dates'
-import { isTrialReadOnly, trialNeedsCard } from '@/lib/trial'
+import { isTrialReadOnly } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
@@ -253,60 +251,7 @@ export function AppLayout({
           </div>
         </header>
 
-        {isAdmin && tenantStatus && <TrialBanner status={tenantStatus} />}
-        {isAdmin &&
-          tenantStatus?.is_trial &&
-          (tenantStatus.days_remaining ?? 0) <= 7 &&
-          !tenantStatus.trial_expired && (
-            <BillingTrialBanner daysRemaining={tenantStatus.days_remaining ?? 0} />
-          )}
-
-        {isAdmin && tenantStatus?.billing_status === 'past_due' && (
-          <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-sm text-red-900">
-            <Icon
-              name="credit-card"
-              size={15}
-              strokeWidth={1.75}
-              className="shrink-0 text-red-600"
-            />
-            <span className="flex-1">
-              Tu último cobro falló. Tienes acceso de solo lectura hasta que actualices tu tarjeta.
-            </span>
-            <a href="/suscripcion" className="font-semibold underline underline-offset-2 shrink-0">
-              Actualizar tarjeta →
-            </a>
-          </div>
-        )}
-
-        {/* The trial runs from the signup, so the card is not what starts it: it is
-            what lets the account continue when it ends. Inside the last 7 days
-            BillingTrialBanner above already asks for the card, so this one covers
-            the stretch before it (and an older backend that has not dated the
-            trial yet). */}
-        {isAdmin &&
-          trialNeedsCard(tenantStatus) &&
-          (!tenantStatus?.is_trial || (tenantStatus.days_remaining ?? 0) > 7) && (
-            <div className="shrink-0 flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-sm text-blue-900">
-              <Icon
-                name="credit-card"
-                size={15}
-                strokeWidth={1.75}
-                className="shrink-0 text-blue-600"
-              />
-              <span className="flex-1">
-                {tenantStatus?.trial_ends_at
-                  ? `Tu prueba gratuita termina el ${fmtLongDate(tenantStatus.trial_ends_at)}${tenantStatus.days_remaining !== null ? ` (quedan ${tenantStatus.days_remaining} día${tenantStatus.days_remaining === 1 ? '' : 's'})` : ''}. Agrega tu tarjeta para poder continuar cuando termine.`
-                  : 'Agrega tu tarjeta para iniciar tu prueba gratuita de 14 días.'}
-              </span>
-              <Link
-                to="/suscripcion"
-                className="inline-flex shrink-0 items-center gap-1 font-semibold underline underline-offset-2"
-              >
-                <Icon name="credit-card" size={14} />
-                Agregar tarjeta
-              </Link>
-            </div>
-          )}
+        {isAdmin && <AccountBanner status={tenantStatus} />}
 
         {isAdmin &&
           tenantStatus &&
@@ -337,12 +282,11 @@ export function AppLayout({
                   >
                     <Icon name="lock" size={28} className="text-orange-500" />
                   </div>
-                  <h2 className="text-xl font-bold text-foreground mb-2">⏰ TRIAL EXPIRADO</h2>
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Tu periodo de prueba terminó. Compra un plan para continuar usando TerraCore.
-                  </p>
+                  <h2 className="text-xl font-bold text-foreground mb-2">
+                    Tu prueba gratuita terminó
+                  </h2>
                   <p className="text-sm text-muted-foreground mb-5">
-                    Te recomendamos: <strong>PROFESIONAL</strong>
+                    Elige un plan o ingresa tu código de licencia para seguir usando TerraCore.
                   </p>
                   <div className="flex flex-col gap-3">
                     <a

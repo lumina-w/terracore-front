@@ -1,4 +1,4 @@
-import { WifiOff } from 'lucide-react'
+import { StatusBanner } from '@/components/ui/status-banner'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useStaleData } from '@/lib/apiCache'
 
@@ -16,16 +16,10 @@ export function OfflineBanner() {
   if (isOnline && !showingSavedData) return null
 
   return (
-    <div
-      role="status"
-      className="shrink-0 flex items-center gap-2 px-4 py-2 bg-warning-foreground text-white text-sm font-medium z-50 transition-all duration-300 animate-tc-fade-up"
-    >
-      <WifiOff size={15} strokeWidth={1.75} className="shrink-0" />
-      <span>
-        {isOnline
-          ? 'No pudimos conectar con el servidor. Mostrando los últimos datos guardados.'
-          : 'Sin conexión. Trabajas con los datos guardados en este dispositivo. Todos los módulos siguen guardando y se sincronizan al volver la señal; solo los pagos con tarjeta necesitan internet.'}
-      </span>
-    </div>
+    <StatusBanner tone="warning" icon="wifi-off">
+      {isOnline
+        ? 'No pudimos conectar con el servidor. Mostrando los últimos datos guardados.'
+        : 'Sin conexión. Trabajas con los datos guardados en este dispositivo. Todos los módulos siguen guardando y se sincronizan al volver la señal; solo los pagos con tarjeta necesitan internet.'}
+    </StatusBanner>
   )
 }
