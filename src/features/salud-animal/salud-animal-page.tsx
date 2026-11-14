@@ -52,6 +52,7 @@ import {
   ColumnHeads,
   DataHead,
   DataRow,
+  IdCell,
   DataTable,
   NameCell,
   RowAction,
@@ -507,6 +508,7 @@ function HistorialTab({
 
   const columns = useMemo(
     () => [
+      col<VacunaRecord>({ key: 'id', label: 'ID', filter: 'text', value: (r) => r.id }),
       col<VacunaRecord>({
         key: 'animal',
         label: 'Animal',
@@ -550,6 +552,7 @@ function HistorialTab({
         rangeDecimals: QTY_DECIMALS,
         value: (r) => (withDose(r) ? r.dosis : null),
       }),
+      col<VacunaRecord>({ key: 'lote', label: 'Lote', filter: 'text', value: (r) => r.lote ?? '' }),
       col<VacunaRecord>({
         key: 'resultado',
         label: 'Resultado',
@@ -570,6 +573,19 @@ function HistorialTab({
         label: 'Veterinario',
         filter: 'list',
         value: (r) => vetMap.get(r.veterinario) ?? '',
+      }),
+      col<VacunaRecord>({
+        key: 'aplicadaPor',
+        label: 'Aplicada por',
+        filter: 'list',
+        value: (r) => (r.aplicadaPor ? (vetMap.get(r.aplicadaPor) ?? '') : ''),
+      }),
+      col<VacunaRecord>({
+        key: 'treatment_cost',
+        label: 'Costo extra',
+        filter: 'number',
+        format: 'money',
+        value: (r) => r.treatment_cost ?? null,
       }),
       col<VacunaRecord>({
         key: 'costo',
@@ -835,6 +851,7 @@ function HistorialTab({
                   const dose = withDose(r)
                   return (
                     <DataRow key={r._uuid} lock={rowLock(r)}>
+                      <IdCell>{r.id || '-'}</IdCell>
                       <td className={TD}>
                         <p className="font-semibold text-foreground">{a?.nombre ?? '-'}</p>
                         <p className="text-xs text-muted-foreground font-mono mt-0.5">
@@ -860,6 +877,7 @@ function HistorialTab({
                           )}
                         >
                           {fmtDate(r.proxima)}
+                          {r.proxima && r.proximaHora ? ` ${r.proximaHora}` : ''}
                           {proxRel && (
                             <span className="block text-[10px] font-normal opacity-70">
                               {proxRel.text}
@@ -869,6 +887,9 @@ function HistorialTab({
                       </td>
                       <td className={cn(TD, 'whitespace-nowrap')}>
                         {dose ? `${fmtQty(r.dosis)} ${r.unidad}` : '-'}
+                      </td>
+                      <td className={cn(TD, 'font-mono text-xs text-muted-foreground')}>
+                        {r.lote || '-'}
                       </td>
                       <td className={TD}>
                         {dose ? (
@@ -882,6 +903,12 @@ function HistorialTab({
                       <td className={TD}>{dose ? <NextDoseBadge r={r} /> : '-'}</td>
                       <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
                         {vetMap.get(r.veterinario) ?? '-'}
+                      </td>
+                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                        {(r.aplicadaPor && vetMap.get(r.aplicadaPor)) || '-'}
+                      </td>
+                      <td className={cn(TD, 'text-right whitespace-nowrap text-muted-foreground')}>
+                        {fmtCOP(r.treatment_cost)}
                       </td>
                       <td className={cn(TD, 'text-right whitespace-nowrap')}>
                         {fmtCOP(r.total_cost ?? r.treatment_cost)}

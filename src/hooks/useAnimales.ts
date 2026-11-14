@@ -25,7 +25,7 @@ export type BulkDeleteResult = { deleted_count: number; message: string }
 // Fields a numeric `ordering` value can sort by: everything else compares as
 // text. Matches the shape stored in Dexie (BackendAnimal), not the mapped
 // display fields the table shows.
-const NUMERIC_ORDER_FIELDS = new Set(['weight_kg', 'purchase_price'])
+const NUMERIC_ORDER_FIELDS = new Set(['weight_kg', 'purchase_price', 'sale_value'])
 
 /**
  * Same semantics as `back/animals/services.py::get_filtered_animals`, applied
@@ -128,6 +128,28 @@ export function applyAnimalFilters(
   if (birthMin) filtered = filtered.filter((a) => (a.birth_date ?? '') >= birthMin)
   const birthMax = params.get('birth_date_max')
   if (birthMax) filtered = filtered.filter((a) => (a.birth_date ?? '') <= birthMax)
+
+  const between = (min: string, max: string, of: (a: BackendAnimal) => string) => {
+    const lo = params.get(min)
+    if (lo) filtered = filtered.filter((a) => of(a) !== '' && of(a) >= lo)
+    const hi = params.get(max)
+    if (hi) filtered = filtered.filter((a) => of(a) !== '' && of(a) <= hi)
+  }
+  between('acquired_at_min', 'acquired_at_max', (a) => String(a.acquired_at ?? ''))
+  between('exited_at_min', 'exited_at_max', (a) => String(a.exited_at ?? ''))
+  const saleMin = params.get('sale_value_min')
+  if (saleMin)
+    filtered = filtered.filter(
+      (a) => a.sale_value != null && Number(a.sale_value) >= Number(saleMin),
+    )
+  const saleMax = params.get('sale_value_max')
+  if (saleMax)
+    filtered = filtered.filter(
+      (a) => a.sale_value != null && Number(a.sale_value) <= Number(saleMax),
+    )
+  const reasons = params.getAll('exit_reason')
+  if (reasons.length > 0)
+    filtered = filtered.filter((a) => reasons.includes(String(a.exit_reason ?? '')))
 
   const newMonth = params.get('new_month') === 'true'
   const createdMonth =

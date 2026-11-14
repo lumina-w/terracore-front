@@ -5,7 +5,6 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import {
   ColumnHeads,
@@ -28,8 +27,9 @@ import { TableSkeleton } from '@/components/ui/skeleton'
 import { useActiveFacility } from '@/context/facility-context'
 import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { useExpenses, usePayments, useWorkers } from '@/hooks/useMoneyRecords'
+import { useSuppliers } from '@/hooks/useFinance'
+import { useExpenseLinks } from './useRecordLinks'
 import { useRole } from '@/hooks/useRole'
-import { db } from '@/lib/db'
 import { blocks } from '@/lib/facilityLock'
 import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
@@ -49,37 +49,6 @@ import { CustomSelect } from '@/components/shared/form-fields'
 import { MultiSelect } from '@/components/shared/MultiSelect'
 import { useToast } from '@/hooks/useToast'
 import type { TabCreateProps } from './tabs'
-
-type Option = { value: string; label: string }
-
-/** Batches and health events an expense can be linked to, from the local mirror. */
-function useExpenseLinks() {
-  const batches = useLiveQuery(
-    () => db.production_batches.filter((r) => !r.deleted_at).toArray(),
-    [],
-  )
-  const events = useLiveQuery(() => db.vaccine_records.filter((r) => !r.deleted_at).toArray(), [])
-  const animals = useLiveQuery(() => db.animals.toArray(), [])
-  return useMemo(() => {
-    const animalCode = new Map((animals ?? []).map((a) => [String(a.id), String(a.code ?? '')]))
-    const batchOptions: Option[] = (batches ?? [])
-      .map((b) => ({ value: String(b.id), label: String(b.batch_code ?? b.id) }))
-      .sort((a, b) => a.label.localeCompare(b.label))
-    const eventOptions: Option[] = (events ?? [])
-      .map((e) => ({
-        value: String(e.id),
-        label: [
-          String(e.applied_at ?? '').slice(0, 10),
-          String(e.vaccine_name ?? e.event_type ?? 'Evento'),
-          animalCode.get(String(e.animal)) ?? '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      }))
-      .sort((a, b) => b.label.localeCompare(a.label))
-    return { batches: batchOptions, events: eventOptions }
-  }, [batches, events, animals])
-}
 
 function emptyDraft(facilityId: string | null): ExpenseDraft {
   return {
@@ -287,7 +256,29 @@ export function ExpensesTab({
   const { workers } = useWorkers()
   const { payments } = usePayments()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const { suppliers } = useSuppliers()
+  const links = useExpenseLinks()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
+  const supplierName = useMemo(() => new Map(suppliers.map((x) => [x.id, x.name])), [suppliers])
+  const batchLabel = useMemo(
+    () => new Map(links.batches.map((b) => [b.value, b.label])),
+    [links.batches],
+  )
+  const eventLabel = useMemo(
+    () => new Map(links.events.map((ev) => [ev.value, ev.label])),
+    [links.events],
+  )
+  const periodOf = (e: Expense) =>
+    e.periodStart || e.periodEnd
+      ? `${e.periodStart ? fmtDate(e.periodStart) : '...'} a ${e.periodEnd ? fmtDate(e.periodEnd) : '...'}`
+      : ''
+  const eventsOf = (e: Expense) =>
+    e.healthEvents
+      .map((id) => eventLabel.get(id) ?? '')
+      .filter(Boolean)
+      .join('; ')
   const lockOf = useFacilityLock()
   const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Expense | null>(null)
@@ -321,6 +312,7 @@ export function ExpensesTab({
   const columns = useMemo(
     () => [
       col<Expense>({ key: 'date', label: 'Fecha', filter: 'date', value: (e) => e.date }),
+      col<Expense>({ key: 'period', label: 'Periodo', filter: 'text', value: periodOf }),
       col<Expense>({
         key: 'category',
         label: 'Categoría',
@@ -342,6 +334,19 @@ export function ExpensesTab({
         value: (e) => (e.worker ? (workerName.get(e.worker) ?? '') : ''),
       }),
       col<Expense>({
+        key: 'supplier',
+        label: 'Proveedor',
+        filter: 'list',
+        value: (e) => (e.supplier ? (supplierName.get(e.supplier) ?? '') : ''),
+      }),
+      col<Expense>({
+        key: 'batch',
+        label: 'Lote',
+        filter: 'list',
+        value: (e) => (e.batch ? (batchLabel.get(e.batch) ?? '') : ''),
+      }),
+      col<Expense>({ key: 'events', label: 'Eventos de salud', filter: 'text', value: eventsOf }),
+      col<Expense>({
         key: 'amount',
         label: 'Valor',
         filter: 'number',
@@ -355,10 +360,17 @@ export function ExpensesTab({
         rangeDecimals: 2,
         value: (e) => outstandingFor(e.amount, payments, e.id),
       }),
+      col<Expense>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (e) => facilityNameOf(e.facility),
+      }),
       plainCol<Expense>('notas', 'Notas'),
       plainCol<Expense>('acciones', 'Acciones', 'right'),
     ],
-    [workerName, payments],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workerName, payments, supplierName, batchLabel, eventLabel, facilities],
   )
   const [query, setQuery] = useState('')
   const searched = useMemo(
@@ -440,18 +452,25 @@ export function ExpensesTab({
                 {pager.rows.map((e) => (
                   <DataRow key={e.id} lock={lockOf(e.facility)}>
                     <td className={tdCls}>{fmtDate(e.date)}</td>
+                    <td className={cn(tdCls, 'whitespace-nowrap')}>{periodOf(e) || '-'}</td>
                     <td className={tdCls}>{EXPENSE_CATEGORY_LABEL[e.category] ?? e.category}</td>
                     <td className={cn(tdCls, 'font-medium')}>
                       {e.description}
                       <DirtyIndicator isDirty={e.pending} />
                     </td>
                     <td className={tdCls}>{e.worker ? (workerName.get(e.worker) ?? '-') : '-'}</td>
+                    <td className={tdCls}>{(e.supplier && supplierName.get(e.supplier)) || '-'}</td>
+                    <td className={cn(tdCls, 'font-mono text-xs')}>
+                      {(e.batch && batchLabel.get(e.batch)) || '-'}
+                    </td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{eventsOf(e) || '-'}</td>
                     <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
                       {fmtMoney(e.amount)}
                     </td>
                     <td className={cn(tdCls, 'text-right')}>
                       <BalanceCell owed={owedOf(e)} settled="Pagado" onOpen={() => setPaying(e)} />
                     </td>
+                    <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
                     <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{e.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions

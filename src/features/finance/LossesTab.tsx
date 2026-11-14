@@ -269,7 +269,9 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
   const { losses, loading, error, create, update, remove } = useLosses()
   const showToast = useToast()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
   const links = useLinkOptions()
   const setCreating = onCreatingChange
   const [editing, setEditing] = useState<LossRecord | null>(null)
@@ -292,6 +294,12 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         options: Object.keys(CAUSE_LABELS),
         optionLabels: CAUSE_LABELS,
         value: (l) => l.cause,
+      }),
+      col<LossRecord>({
+        key: 'description',
+        label: 'Descripción',
+        filter: 'text',
+        value: (l) => l.description,
       }),
       col<LossRecord>({
         key: 'value',
@@ -319,9 +327,16 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'list',
         value: (l) => l.recordedByName,
       }),
+      col<LossRecord>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (l) => facilityNameOf(l.facility),
+      }),
       plainCol<LossRecord>('acciones', 'Acciones', 'right'),
     ],
-    [links],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [links, facilities],
   )
   const [query, setQuery] = useState('')
   const searched = useMemo(
@@ -413,6 +428,7 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       {CAUSE_LABELS[l.cause] ?? l.cause}
                       <DirtyIndicator isDirty={l.pending} />
                     </td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{l.description || '-'}</td>
                     <td
                       className={cn(
                         tdCls,
@@ -428,6 +444,7 @@ export function LossesTab({ creating, onCreatingChange }: TabCreateProps) {
                       <LinkedTo loss={l} links={links} />
                     </td>
                     <td className={tdCls}>{l.recordedByName || '-'}</td>
+                    <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

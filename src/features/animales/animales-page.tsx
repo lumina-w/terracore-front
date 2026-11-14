@@ -221,6 +221,10 @@ const SORT_FIELD_MAP: Record<string, string> = {
   ubicacion: 'location',
   especie: 'species',
   madre: 'mother__name',
+  acquired_at: 'acquired_at',
+  exit_reason: 'exit_reason',
+  exited_at: 'exited_at',
+  sale_value: 'sale_value',
   // Older first is the lowest birth date: the age sorts the other way round.
   edad: 'birth_date',
 }
@@ -274,6 +278,22 @@ function buildQueryString(
 
   if (typeof colFilters.madre === 'string' && colFilters.madre.trim())
     p.set('mother', colFilters.madre.trim())
+
+  const range = (key: string, min: string, max: string) => {
+    const r = colFilters[key] as RangeFilter | undefined
+    if (r?.min) p.set(min, r.min)
+    if (r?.max) p.set(max, r.max)
+  }
+  range('acquired_at', 'acquired_at_min', 'acquired_at_max')
+  range('exited_at', 'exited_at_min', 'exited_at_max')
+  range('sale_value', 'sale_value_min', 'sale_value_max')
+  const reasons = colFilters.exit_reason
+  if (Array.isArray(reasons))
+    for (const label of reasons)
+      p.append(
+        'exit_reason',
+        Object.entries(EXIT_REASON_LABEL).find(([, l]) => l === label)?.[0] ?? label,
+      )
 
   // Edad in years becomes a birth date range: older than `min` is born before.
   const edad = colFilters.edad as RangeFilter | undefined
@@ -1288,6 +1308,26 @@ function AnimalesContent() {
     col({ key: 'edad', label: 'Edad (años)', filter: 'number', rangeDecimals: 1 }),
     col({ key: 'madre', label: 'Madre', filter: 'text' }),
     col({ key: 'purchase_price', label: 'Precio adq.', filter: 'number' }),
+    col({ key: 'acquired_at', label: 'Fecha adq.', filter: 'date', maxDate: todayInBogota() }),
+    // The exit of an animal only exists in the "Dados de baja" view.
+    ...(showExited
+      ? [
+          col<Animal>({
+            key: 'exit_reason',
+            label: 'Motivo baja',
+            filter: 'list',
+            options: Object.values(EXIT_REASON_LABEL),
+          }),
+          col<Animal>({
+            key: 'exited_at',
+            label: 'Fecha baja',
+            filter: 'date',
+            maxDate: todayInBogota(),
+          }),
+          col<Animal>({ key: 'sale_value', label: 'Valor venta', filter: 'number' }),
+          plainCol<Animal>('exit_note', 'Nota baja'),
+        ]
+      : []),
     plainCol('notas', 'Notas'),
     plainCol('acciones', 'Acciones', 'right'),
   ]
@@ -1693,6 +1733,30 @@ function AnimalesContent() {
                   >
                     {fmtCOP(r.purchase_price)}
                   </td>
+                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                    {r.acquired_at ? fmtDate(r.acquired_at) : '-'}
+                  </td>
+                  {showExited && (
+                    <>
+                      <td className={cn(TD, 'text-muted-foreground')}>
+                        {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
+                      </td>
+                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                        {r.exited_at ? fmtDate(r.exited_at) : '-'}
+                      </td>
+                      <td
+                        className={cn(
+                          TD,
+                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                        )}
+                      >
+                        {fmtCOP(r.sale_value)}
+                      </td>
+                      <td className={cn(TD, 'max-w-[200px]')}>
+                        <ExpandableNote note={r.exit_note || null} />
+                      </td>
+                    </>
+                  )}
                   <td className={cn(TD, 'max-w-[200px]')}>
                     <ExpandableNote
                       note={r.note ?? null}

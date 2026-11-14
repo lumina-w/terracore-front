@@ -366,7 +366,14 @@ export function PurchasesTab({
   const showToast = useToast()
   const { suppliers, loading: suppliersLoading } = useSuppliers()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
+  // Every line of the purchase: what was bought, how much and at what unit cost.
+  const itemsText = (p: Purchase) =>
+    p.items
+      .map((i) => `${i.description} ${fmtNumber(i.quantity)} x ${fmtMoney(i.unitCost)}`)
+      .join('; ')
   const setCreating = onCreatingChange
   const [editing, setEditing] = useState<Purchase | null>(null)
   const [deleting, setDeleting] = useState<Purchase | null>(null)
@@ -418,6 +425,7 @@ export function PurchasesTab({
         filter: 'number',
         value: (p) => p.items.length,
       }),
+      col<Purchase>({ key: 'detail', label: 'Detalle', filter: 'text', value: itemsText }),
       col<Purchase>({
         key: 'total',
         label: 'Total',
@@ -441,9 +449,17 @@ export function PurchasesTab({
         value: (p) =>
           p.status === 'cancelada' ? 0 : outstandingFor(p.totalAmount, payments, p.id),
       }),
+      col<Purchase>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (p) => facilityNameOf(p.facility),
+      }),
+      plainCol<Purchase>('notas', 'Notas'),
       plainCol<Purchase>('acciones', 'Acciones', 'right'),
     ],
-    [payments],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [payments, facilities],
   )
   const [query, setQuery] = useState('')
   const searched = useMemo(
@@ -539,6 +555,9 @@ export function PurchasesTab({
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtNumber(p.items.length)}
                     </td>
+                    <td className={cn(tdCls, 'max-w-[18rem] truncate')} title={itemsText(p)}>
+                      {itemsText(p) || '-'}
+                    </td>
                     <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
                       {fmtMoney(p.totalAmount)}
                     </td>
@@ -556,6 +575,8 @@ export function PurchasesTab({
                         />
                       )}
                     </td>
+                    <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{p.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={

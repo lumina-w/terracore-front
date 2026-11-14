@@ -76,6 +76,7 @@ import { BatchDetailModal } from '@/features/produccion/BatchDetailModal'
 import { BatchForm } from '@/features/produccion/BatchForm'
 import { BRANCH_LABEL } from '@/features/produccion/catalog'
 import { batchBranch, batchProductionCost } from '@/features/produccion/batchFields'
+import { commaDecimal } from '@/components/shared/importCommon'
 import { fmtCOP } from '@/features/produccion/numbers'
 import { useSales } from '@/hooks/useMoneyRecords'
 import { availableToSell } from '@/features/finance/moneyService'
@@ -581,7 +582,6 @@ function ProduccionContent() {
         filter: 'list',
         options: ['pecuaria', 'agricola'],
         optionLabels: BRANCH_LABEL,
-        className: 'hidden xl:table-cell',
         value: (r) => r.rama,
       }),
       col<LoteProd>({
@@ -609,21 +609,18 @@ function ProduccionContent() {
         key: 'origen',
         label: 'Origen',
         filter: 'text',
-        className: 'hidden lg:table-cell',
         value: originOf,
       }),
       col<LoteProd>({
         key: 'ubicacion',
         label: 'Ubicación',
         filter: 'list',
-        className: 'hidden lg:table-cell',
         value: (r) => r.ubicacion,
       }),
       col<LoteProd>({
         key: 'sede',
         label: 'Sede',
         filter: 'list',
-        className: 'hidden lg:table-cell',
         value: sedeName,
       }),
       col<LoteProd>({
@@ -633,6 +630,13 @@ function ProduccionContent() {
         rangeDecimals: QTY_DECIMALS,
         sortFirst: 'desc',
         value: (r) => r.cantidad,
+      }),
+      col<LoteProd>({
+        key: 'area',
+        label: 'Área',
+        filter: 'number',
+        rangeDecimals: 2,
+        value: (r) => r.area ?? null,
       }),
       col<LoteProd>({
         key: 'disponible',
@@ -651,11 +655,17 @@ function ProduccionContent() {
         value: stateOf,
       }),
       col<LoteProd>({
+        key: 'costo',
+        label: 'Costo extra',
+        filter: 'number',
+        format: 'money',
+        value: (r) => r.costo ?? null,
+      }),
+      col<LoteProd>({
         key: 'costoTotal',
         label: 'Costo total',
         filter: 'number',
         rangeDecimals: 2,
-        className: 'hidden xl:table-cell',
         value: (r) => cost(r).total,
       }),
       col<LoteProd>({
@@ -663,21 +673,25 @@ function ProduccionContent() {
         label: 'Costo/u',
         filter: 'number',
         rangeDecimals: 2,
-        className: 'hidden xl:table-cell',
         value: (r) => cost(r).perUnit,
+      }),
+      col<LoteProd>({
+        key: 'sale_price',
+        label: 'Precio venta',
+        filter: 'number',
+        format: 'money',
+        value: (r) => r.sale_price ?? null,
       }),
       col<LoteProd>({
         key: 'responsable',
         label: 'Responsable',
         filter: 'text',
-        className: 'hidden xl:table-cell',
         value: responsableName,
       }),
       col<LoteProd>({
         key: 'insumos',
         label: 'Insumos',
         filter: 'text',
-        className: 'hidden xl:table-cell',
         value: (r) => formatSupplies(r.suppliesUsed),
       }),
       col<LoteProd>({
@@ -685,10 +699,9 @@ function ProduccionContent() {
         label: 'Horas',
         filter: 'number',
         rangeDecimals: 2,
-        className: 'hidden xl:table-cell',
         value: (r) => r.horas,
       }),
-      plainCol<LoteProd>('notas', 'Notas', undefined, 'hidden xl:table-cell'),
+      plainCol<LoteProd>('notas', 'Notas'),
       plainCol<LoteProd>('acciones', 'Acciones', 'right'),
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -761,7 +774,6 @@ function ProduccionContent() {
         label: 'Anterior',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
-        className: 'hidden md:table-cell',
         value: (h) => h.before,
       }),
       col<BatchHistoryRow>({
@@ -769,7 +781,6 @@ function ProduccionContent() {
         label: 'Nuevo',
         filter: 'number',
         rangeDecimals: QTY_DECIMALS,
-        className: 'hidden md:table-cell',
         value: (h) => h.after,
       }),
       col<BatchHistoryRow>({
@@ -782,9 +793,9 @@ function ProduccionContent() {
         key: 'usuario',
         label: 'Usuario',
         filter: 'list',
-        className: 'hidden lg:table-cell',
         value: (h) => userNameOf(h.user) ?? '',
       }),
+      plainCol<BatchHistoryRow>('notas', 'Notas'),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [productosDisponibles, teamUsers],
@@ -1395,20 +1406,14 @@ function ProduccionContent() {
                           {h.kind === 'entrada' || h.after > h.before ? '+' : '-'}
                           {fmtQty(h.quantity)} {h.unidad}
                         </td>
-                        <td
-                          className={cn(
-                            TD,
-                            'hidden text-right tabular-nums text-muted-foreground md:table-cell',
-                          )}
-                        >
+                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
                           {fmtQty(h.before)}
                         </td>
-                        <td className={cn(TD, 'hidden text-right tabular-nums md:table-cell')}>
-                          {fmtQty(h.after)}
-                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums')}>{fmtQty(h.after)}</td>
                         <td className={TD}>{h.reason}</td>
-                        <td className={cn(TD, 'hidden lg:table-cell')}>
-                          {userNameOf(h.user) ?? '-'}
+                        <td className={TD}>{userNameOf(h.user) ?? '-'}</td>
+                        <td className={cn(TD, 'max-w-[200px]')}>
+                          <ExpandableNote note={h.note || null} />
                         </td>
                       </DataRow>
                     ))}
@@ -1570,7 +1575,7 @@ function ProduccionContent() {
                           </span>
                         </td>
                         <td className={cn(TD, 'font-medium text-foreground')}>{r.nombre || '-'}</td>
-                        <td className={cn(TD, 'hidden xl:table-cell')}>{batchBranch(r)}</td>
+                        <td className={TD}>{batchBranch(r)}</td>
                         <td className={TD}>
                           <KpiChip
                             label={r.producto}
@@ -1581,18 +1586,22 @@ function ProduccionContent() {
                         </td>
                         <td className={TD}>{r.productoNombre || '-'}</td>
                         <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
-                        <td className={cn(TD, 'max-w-[220px] truncate hidden lg:table-cell')}>
-                          {originOf(r) || '-'}
-                        </td>
-                        <td className={cn(TD, 'hidden lg:table-cell')}>{r.ubicacion || '-'}</td>
-                        <td className={cn(TD, 'hidden lg:table-cell')}>
-                          {facilityName(r.facility) ?? '-'}
-                        </td>
+                        <td className={cn(TD, 'max-w-[220px] truncate')}>{originOf(r) || '-'}</td>
+                        <td className={TD}>{r.ubicacion || '-'}</td>
+                        <td className={TD}>{facilityName(r.facility) ?? '-'}</td>
                         <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
                           <span className="font-semibold">
                             {r.cantidad.toLocaleString('es-CO')}
                           </span>{' '}
                           <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                        </td>
+                        <td
+                          className={cn(
+                            TD,
+                            'text-right tabular-nums whitespace-nowrap text-muted-foreground',
+                          )}
+                        >
+                          {r.area == null ? '-' : `${commaDecimal(r.area)} ha`}
                         </td>
                         <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
                           {availableOf(r).toLocaleString('es-CO')}{' '}
@@ -1603,27 +1612,33 @@ function ProduccionContent() {
                             {BATCH_STATUS_LABEL[stateOf(r)]}
                           </Badge>
                         </td>
-                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                          {r.costo == null ? '-' : fmtCOP(r.costo)}
+                        </td>
+                        <td className={cn(TD, 'text-right tabular-nums')}>
                           {fmtCOP(batchProductionCost(r, unitCostOf).total)}
                         </td>
-                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                        <td className={cn(TD, 'text-right tabular-nums')}>
                           {(() => {
                             const u = batchProductionCost(r, unitCostOf).perUnit
                             return u != null ? fmtCOP(u) : '-'
                           })()}
                         </td>
-                        <td className={cn(TD, 'hidden xl:table-cell')}>
+                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                          {r.sale_price == null ? '-' : fmtCOP(r.sale_price)}
+                        </td>
+                        <td className={TD}>
                           {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
                             r.responsable) ||
                             '-'}
                         </td>
-                        <td className={cn(TD, 'max-w-[260px] hidden xl:table-cell')}>
+                        <td className={cn(TD, 'max-w-[260px]')}>
                           <ExpandableSupplies supplies={r.suppliesUsed} />
                         </td>
-                        <td className={cn(TD, 'text-right tabular-nums hidden xl:table-cell')}>
+                        <td className={cn(TD, 'text-right tabular-nums')}>
                           {r.horas == null ? '-' : r.horas}
                         </td>
-                        <td className={cn(TD, 'max-w-[200px] hidden xl:table-cell')}>
+                        <td className={cn(TD, 'max-w-[200px]')}>
                           <ExpandableNote note={r.notas || null} />
                         </td>
                         {hasActions && (

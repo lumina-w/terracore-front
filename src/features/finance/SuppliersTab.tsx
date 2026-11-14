@@ -205,12 +205,19 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
       col<Supplier>({ key: 'phone', label: 'Teléfono', filter: 'digits', value: (s) => s.phone }),
       col<Supplier>({ key: 'email', label: 'Correo', filter: 'text', value: (s) => s.email }),
       col<Supplier>({
+        key: 'address',
+        label: 'Dirección',
+        filter: 'text',
+        value: (s) => s.address,
+      }),
+      col<Supplier>({
         key: 'status',
         label: 'Estado',
         filter: 'list',
         options: ['Activo', 'Inactivo'],
         value: (s) => (s.isActive ? 'Activo' : 'Inactivo'),
       }),
+      plainCol<Supplier>('notas', 'Notas'),
       plainCol<Supplier>('acciones', 'Acciones', 'right'),
     ],
     [],
@@ -302,11 +309,13 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
                     <td className={tdCls}>{s.contactName || '-'}</td>
                     <td className={tdCls}>{s.phone || '-'}</td>
                     <td className={tdCls}>{s.email || '-'}</td>
+                    <td className={tdCls}>{s.address || '-'}</td>
                     <td className={tdCls}>
                       <Badge tone={s.isActive ? 'success' : 'neutral'}>
                         {s.isActive ? 'Activo' : 'Inactivo'}
                       </Badge>
                     </td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{s.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={canWrite ? () => setEditing(s) : undefined}

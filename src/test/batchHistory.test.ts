@@ -64,6 +64,24 @@ describe('buildBatchHistory', () => {
     expect(rows[3]).toMatchObject({ kind: 'entrada', quantity: 100, user: 'u1' })
   })
 
+  it('carries the note of each exit and sale for the Notas column', () => {
+    const rows = buildBatchHistory(
+      [batch()],
+      [
+        {
+          id: 's1',
+          date: '2026-11-02',
+          batch: 'b1',
+          quantity: 5,
+          customer: 'Ana',
+          notes: 'Pago contado',
+        },
+      ],
+      [exit({ note: 'Se regó el tanque' })],
+    )
+    expect(rows.map((r) => r.note)).toEqual(['Se regó el tanque', 'Pago contado', ''])
+  })
+
   it('takes out what was left when the batch is voided', () => {
     const rows = buildBatchHistory(
       [batch({ voidedAt: '2026-11-06', voidReason: 'Error de carga' })],

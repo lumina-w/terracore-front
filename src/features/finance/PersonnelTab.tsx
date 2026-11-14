@@ -32,6 +32,7 @@ import { useFacilityLock } from '@/hooks/useFacilityLock'
 import { useExpenses, useWorkLogs, useWorkers } from '@/hooks/useMoneyRecords'
 import { useRole } from '@/hooks/useRole'
 import { useUsuarios } from '@/hooks/useUsuarios'
+import { useExpenseLinks } from './useRecordLinks'
 import { blocks } from '@/lib/facilityLock'
 import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
@@ -325,7 +326,20 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   const { expenses } = useExpenses()
   const showToast = useToast()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
+  const userOptions = useUserOptions()
+  const userName = useMemo(() => new Map(userOptions.map((u) => [u.value, u.label])), [userOptions])
+  const links = useExpenseLinks()
+  const batchLabel = useMemo(
+    () => new Map(links.batches.map((b) => [b.value, b.label])),
+    [links.batches],
+  )
+  const eventLabel = useMemo(
+    () => new Map(links.events.map((ev) => [ev.value, ev.label])),
+    [links.events],
+  )
   const lockOf = useFacilityLock()
   const [workerForm, setWorkerForm] = useState<{ id?: string; draft: WorkerDraft } | null>(null)
   const [logForm, setLogForm] = useState<{ id?: string; draft: WorkLogDraft } | null>(null)
@@ -356,6 +370,13 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
     () => [
       col<Worker>({ key: 'name', label: 'Nombre', filter: 'text', value: (w) => w.name }),
       col<Worker>({
+        key: 'document',
+        label: 'Documento',
+        filter: 'text',
+        value: (w) => w.document,
+      }),
+      col<Worker>({ key: 'phone', label: 'Teléfono', filter: 'digits', value: (w) => w.phone }),
+      col<Worker>({
         key: 'pay',
         label: 'Forma de pago',
         filter: 'list',
@@ -364,10 +385,17 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         value: (w) => w.payType,
       }),
       col<Worker>({
+        key: 'rate',
+        label: 'Pago acordado',
+        filter: 'number',
+        format: 'money',
+        value: (w) => w.rate ?? null,
+      }),
+      col<Worker>({
         key: 'account',
         label: 'Cuenta',
         filter: 'list',
-        value: (w) => (w.user ? 'Con cuenta' : 'Sin cuenta'),
+        value: (w) => (w.user ? (userName.get(w.user) ?? 'Con cuenta') : 'Sin cuenta'),
       }),
       col<Worker>({
         key: 'hours',
@@ -389,9 +417,17 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         filter: 'list',
         value: (w) => (w.isActive ? 'Activo' : 'Inactivo'),
       }),
+      col<Worker>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (w) => facilityNameOf(w.facility),
+      }),
+      plainCol<Worker>('notas', 'Notas'),
       plainCol<Worker>('acciones', 'Acciones', 'right'),
     ],
-    [hoursOf, paidTo],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hoursOf, paidTo, userName, facilities],
   )
   const [queryWorkers, setQueryWorkers] = useState('')
   const searchedWorkers = useMemo(
@@ -422,16 +458,35 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         value: (l) => l.activity,
       }),
       col<WorkLog>({
+        key: 'batch',
+        label: 'Lote',
+        filter: 'list',
+        value: (l) => (l.batch ? (batchLabel.get(l.batch) ?? '') : ''),
+      }),
+      col<WorkLog>({
+        key: 'event',
+        label: 'Evento de salud',
+        filter: 'text',
+        value: (l) => (l.healthEvent ? (eventLabel.get(l.healthEvent) ?? '') : ''),
+      }),
+      col<WorkLog>({
         key: 'hours',
         label: 'Horas',
         filter: 'number',
         rangeDecimals: 2,
         value: (l) => l.hours,
       }),
+      col<WorkLog>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (l) => facilityNameOf(l.facility),
+      }),
       plainCol<WorkLog>('notas', 'Notas'),
       plainCol<WorkLog>('acciones', 'Acciones', 'right'),
     ],
-    [name],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [name, batchLabel, eventLabel, facilities],
   )
   const [queryLogs, setQueryLogs] = useState('')
   const searchedLogs = useMemo(
@@ -521,8 +576,15 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                       {w.name}
                       <DirtyIndicator isDirty={w.pending} />
                     </td>
+                    <td className={tdCls}>{w.document || '-'}</td>
+                    <td className={tdCls}>{w.phone || '-'}</td>
                     <td className={tdCls}>{WORKER_PAY_TYPE_LABEL[w.payType]}</td>
-                    <td className={tdCls}>{w.user ? 'Con cuenta' : 'Sin cuenta'}</td>
+                    <td className={cn(tdCls, 'text-right tabular-nums')}>
+                      {w.rate == null ? '-' : fmtMoney(w.rate)}
+                    </td>
+                    <td className={tdCls}>
+                      {w.user ? (userName.get(w.user) ?? 'Con cuenta') : 'Sin cuenta'}
+                    </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>
                       {fmtNumber(hoursOf.get(w.id) ?? 0)}
                     </td>
@@ -530,6 +592,8 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                       {fmtMoney(paidTo.get(w.id) ?? 0)}
                     </td>
                     <td className={tdCls}>{w.isActive ? 'Activo' : 'Inactivo'}</td>
+                    <td className={tdCls}>{facilityNameOf(w.facility) || '-'}</td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{w.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions
                         onEdit={
@@ -617,7 +681,14 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
                       {l.activity}
                       <DirtyIndicator isDirty={l.pending} />
                     </td>
+                    <td className={cn(tdCls, 'font-mono text-xs')}>
+                      {(l.batch && batchLabel.get(l.batch)) || '-'}
+                    </td>
+                    <td className={cn(tdCls, 'max-w-[16rem] truncate')}>
+                      {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
+                    </td>
                     <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(l.hours)}</td>
+                    <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
                     <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{l.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions

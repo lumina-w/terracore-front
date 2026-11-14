@@ -89,11 +89,13 @@ import {
   cropDisplayName,
   fmtHa,
   isCropClosed,
+  LOSS_CAUSE_LABEL,
   lostArea,
   type Crop,
   type CropDraft,
   type CropType,
 } from './types'
+import { fmtCOP } from '@/features/animales/format'
 import { useToast } from '@/hooks/useToast'
 import { useCsvImport } from '@/hooks/useCsvImport'
 import { useModalHistory } from '@/hooks/useModalHistory'
@@ -584,6 +586,20 @@ function CultivosContent() {
         value: (c) => Number(c.area_hectares),
       }),
       col<Crop>({
+        key: 'planting_cost',
+        label: 'Costo siembra',
+        filter: 'number',
+        format: 'money',
+        value: (c) => (c.planting_cost == null ? null : Number(c.planting_cost)),
+      }),
+      col<Crop>({
+        key: 'maintenance_cost',
+        label: 'Costo mant.',
+        filter: 'number',
+        format: 'money',
+        value: (c) => (c.maintenance_cost == null ? null : Number(c.maintenance_cost)),
+      }),
+      col<Crop>({
         key: 'status',
         label: showClosed ? 'Motivo de cierre' : 'Ciclo',
         filter: 'list',
@@ -599,6 +615,14 @@ function CultivosContent() {
               maxDate: TODAY,
               value: (c) => c.closed_at,
             }),
+            col<Crop>({
+              key: 'loss_cause',
+              label: 'Causa pérdida',
+              filter: 'list',
+              options: Object.values(LOSS_CAUSE_LABEL),
+              value: (c) => (c.loss_cause ? LOSS_CAUSE_LABEL[c.loss_cause] : ''),
+            }),
+            plainCol<Crop>('close_note', 'Nota de cierre'),
           ]
         : []),
       col<Crop>({
@@ -1037,13 +1061,37 @@ function CultivosContent() {
                       </span>
                     )}
                   </td>
+                  <td
+                    className={cn(
+                      TD,
+                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                    )}
+                  >
+                    {r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
+                  </td>
+                  <td
+                    className={cn(
+                      TD,
+                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                    )}
+                  >
+                    {r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
+                  </td>
                   <td className={TD}>
                     <CycleBadge crop={r} />
                   </td>
                   {showClosed && (
-                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                      {fmtDate(r.closed_at ?? '')}
-                    </td>
+                    <>
+                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                        {fmtDate(r.closed_at ?? '')}
+                      </td>
+                      <td className={cn(TD, 'text-muted-foreground')}>
+                        {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
+                      </td>
+                      <td className={cn(TD, 'max-w-[200px]')}>
+                        <ExpandableNote note={r.close_note || null} />
+                      </td>
+                    </>
                   )}
                   <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
                   <td className={cn(TD, 'text-muted-foreground')}>

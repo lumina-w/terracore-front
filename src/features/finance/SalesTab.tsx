@@ -305,7 +305,9 @@ export function SalesTab({
   const { payments } = usePayments()
   const batches = useBatchOptions()
   const { canWrite, canDelete } = useRole()
-  const { facilityId } = useActiveFacility()
+  const { facilityId, facilities } = useActiveFacility()
+  const facilityNameOf = (id?: string | null) =>
+    (id && facilities.find((f) => f.id === id)?.name) || ''
   const lockOf = useFacilityLock()
   const setCreating = onCreatingChange
   const [presetBatch, setPresetBatch] = useState<string | null>(null)
@@ -391,10 +393,17 @@ export function SalesTab({
         optionLabels: SALE_STATUS_LABEL,
         value: (s) => saleStatus(outstandingFor(s.total, payments, s.id), paidFor(payments, s.id)),
       }),
+      col<Sale>({
+        key: 'sede',
+        label: 'Sede',
+        filter: 'list',
+        value: (s) => facilityNameOf(s.facility),
+      }),
       plainCol<Sale>('notas', 'Notas'),
       plainCol<Sale>('acciones', 'Acciones', 'right'),
     ],
-    [batchCode, payments],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [batchCode, payments, facilities],
   )
   const [query, setQuery] = useState('')
   const searched = useMemo(
@@ -500,6 +509,7 @@ export function SalesTab({
                         {SALE_STATUS_LABEL[statusOf(s)]}
                       </Badge>
                     </td>
+                    <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
                     <td className={cn(tdCls, 'max-w-[16rem] truncate')}>{s.notes || '-'}</td>
                     <td className={tdCls}>
                       <RowActions

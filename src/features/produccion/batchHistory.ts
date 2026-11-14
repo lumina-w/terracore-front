@@ -27,6 +27,8 @@ export interface BatchHistoryRow {
   before: number
   after: number
   reason: string
+  /** The note written with the movement (exit, adjustment or sale), empty when none. */
+  note: string
   /** UUID of whoever recorded it, when known. */
   user: string
 }
@@ -37,6 +39,7 @@ interface SaleLike {
   batch: string | null
   quantity: number
   customer: string
+  notes?: string
 }
 
 const ORDER: Record<BatchHistoryKind, number> = { entrada: 0, ajuste: 1, salida: 2 }
@@ -49,6 +52,7 @@ interface StockEvent {
   /** Signed change of the batch stock. */
   delta: number
   reason: string
+  note?: string
   user: string
 }
 
@@ -81,6 +85,7 @@ export function buildBatchHistory(
           kind: 'salida',
           delta: -s.quantity,
           reason: s.customer ? `Venta a ${s.customer}` : EXIT_REASON_LABEL.venta,
+          note: s.notes ?? '',
           user: '',
         })),
       ...movements
@@ -97,6 +102,7 @@ export function buildBatchHistory(
               : m.reason === 'otro'
                 ? m.reasonDetail || EXIT_REASON_LABEL.otro
                 : EXIT_REASON_LABEL[m.reason],
+          note: m.note ?? '',
           user: m.createdBy ?? '',
         })),
     ].sort((x, y) => x.date.localeCompare(y.date) || ORDER[x.kind] - ORDER[y.kind])
@@ -128,6 +134,7 @@ export function buildBatchHistory(
         before,
         after: stock,
         reason: e.reason,
+        note: e.note ?? '',
         user: e.user,
         seq: rows.length,
       })

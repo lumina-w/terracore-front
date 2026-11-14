@@ -207,6 +207,27 @@ describe('applyAnimalFilters', () => {
     expect(applyAnimalFilters([w10, w9], p('ordering=weight_kg'))).toEqual([w9, w10])
   })
 
+  it('filters by the acquisition and exit columns, like the backend', () => {
+    const sold = animal({
+      code: 'A1',
+      acquired_at: '2024-01-01',
+      exit_reason: 'venta',
+      exited_at: '2026-03-01',
+      sale_value: '2000000.00',
+    })
+    const other = animal({
+      code: 'A2',
+      acquired_at: '2025-06-01',
+      exit_reason: 'otro',
+      exited_at: '2026-05-01',
+    })
+    expect(applyAnimalFilters([sold, other], p('acquired_at_min=2025-01-01'))).toEqual([other])
+    expect(applyAnimalFilters([sold, other], p('exited_at_max=2026-04-01'))).toEqual([sold])
+    expect(applyAnimalFilters([sold, other], p('sale_value_min=1000000'))).toEqual([sold])
+    expect(applyAnimalFilters([sold, other], p('exit_reason=otro'))).toEqual([other])
+    expect(applyAnimalFilters([other, sold], p('ordering=-sale_value'))).toEqual([sold, other])
+  })
+
   it('orders by the mother name, the way the Madre column shows her', () => {
     const zoe = animal({ id: 'm1', code: 'A-001', name: 'Zoe' })
     const ana = animal({ id: 'm2', code: 'A-002', name: 'Ana' })
