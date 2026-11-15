@@ -442,7 +442,6 @@ function HistorialTab({
   canDelete,
   canExportCsv,
   canExport,
-  isExportBlocked,
   onBlocked,
   onPastDue,
   rowLock = () => null,
@@ -459,7 +458,6 @@ function HistorialTab({
   canExportCsv?: boolean
   canExport?: boolean
   /** The export guard of `useTrialGuard`, not the write one. */
-  isExportBlocked?: boolean
   onBlocked?: () => void
   onPastDue?: () => void
   rowLock?: (r: VacunaRecord) => FacilityLock | null
@@ -1073,11 +1071,12 @@ function PorAnimalTab({
   const table = useTableControls(searched, columns, {}, { key: 'nombre', dir: 'asc' })
   const pager = usePagination(table.rows, [q, table.filters])
   const hasFilter = !!q || table.hasFilter
+  const resetTable = table.reset
 
-  function clearFilters() {
+  const clearFilters = useCallback(() => {
     setQ('')
-    table.reset()
-  }
+    resetTable()
+  }, [resetTable])
 
   const animalsEmpty = (
     <EmptyState
@@ -1093,7 +1092,7 @@ function PorAnimalTab({
 
   useEffect(() => {
     if (resetKey > 0) clearFilters()
-  }, [resetKey])
+  }, [resetKey, clearFilters])
 
   useEffect(() => {
     onHasFilter?.(hasFilter)
@@ -2092,7 +2091,7 @@ function SaludContent() {
   const { isAdmin, canWrite, canDelete, canImport, canExport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
-  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
+  const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const guard = (action: () => void) => {
@@ -2251,7 +2250,6 @@ function SaludContent() {
               canDelete={canDelete}
               canExportCsv={canExportCsv}
               canExport={canExport}
-              isExportBlocked={isExportBlocked}
               onBlocked={() => setBlockModal(true)}
               onToast={showToast}
             />

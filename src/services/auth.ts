@@ -1,7 +1,7 @@
 import { apiErrorMessage } from '@/lib/apiError'
 import { clearWeatherCache } from '@/lib/weather'
 import { normalizeEmail } from '@/lib/email'
-import { cacheMerge, isQueueable, queueOfflineWrite, wasQueued } from '@/lib/pendingActions'
+import { isQueueable, queueOfflineWrite } from '@/lib/pendingActions'
 import { ACCEPT_TERMS_PATH } from '@/lib/terms'
 import { clearLocalData } from '@/lib/localData'
 import { clearTenantInactive, isTenantInactiveBody, markTenantInactive } from '@/lib/tenantInactive'

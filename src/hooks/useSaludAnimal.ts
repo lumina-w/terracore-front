@@ -2,13 +2,7 @@ import { useMemo, useState, useEffect, useCallback } from 'react'
 import { assertFacilityAllows } from '@/lib/facilityLock'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { VacunaRecord, BackendVaccineRecord } from '@/features/salud-animal/types'
-import {
-  doseDecreasedOf,
-  fromBackend,
-  supplyDecreasedOf,
-  toBackend,
-  toBackendUpdate,
-} from '@/features/salud-animal/saludService'
+import { fromBackend, toBackend, toBackendUpdate } from '@/features/salud-animal/saludService'
 import { fetchWithAuth } from '@/services/auth'
 import type { Usuario } from '@/features/usuarios/types'
 import { db } from '@/lib/db'

@@ -331,7 +331,7 @@ function ProduccionContent() {
   const { isAdmin, canWrite, canDelete, canExport, canImport } = useRole()
   const { csvImport: canImportCsv, csvExport: canExportCsv } = useModuleAccess()
   const currentUserId = getCurrentUserUuid()
-  const { isBlocked, isReadOnly, isExportBlocked } = useTrialGuard()
+  const { isBlocked, isReadOnly } = useTrialGuard()
   const [blockModal, setBlockModal] = useState(false)
   const [pastDueModal, setPastDueModal] = useState(false)
   const [showExportReq, setShowExportReq] = useState(false)

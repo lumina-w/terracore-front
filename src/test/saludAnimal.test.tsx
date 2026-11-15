@@ -33,7 +33,6 @@ import { useSaludAnimal } from '@/hooks/useSaludAnimal'
 import {
   fromBackend,
   importVacunas,
-  doseDecreasedOf,
   isNextDoseBeforeApplied,
   NEXT_DOSE_BEFORE_APPLIED_MSG,
   supplyDecreasedOf,
