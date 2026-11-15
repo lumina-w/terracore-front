@@ -87,6 +87,7 @@ export const PRIORITY_MAP: Record<string, NotificationPriority> = {
   user_created: 'operational',
   user_updated: 'operational',
   user_deleted: 'critical',
+  password_changed: 'operational',
   // Finanzas
   supplier_created: 'operational',
   supplier_updated: 'operational',
@@ -166,6 +167,7 @@ export const TYPE_TITLE: Record<string, string> = {
   user_created: 'Usuario creado',
   user_updated: 'Usuario actualizado',
   user_deleted: 'Usuario eliminado',
+  password_changed: 'Contraseña actualizada',
   supplier_created: 'Proveedor registrado',
   supplier_updated: 'Proveedor actualizado',
   supplier_deleted: 'Proveedor eliminado',
@@ -273,6 +275,7 @@ export const TYPE_META: Record<string, NotificationTypeMeta> = {
   user_created: { module: 'usuarios', icon: 'user-plus', tone: 'info' },
   user_updated: { module: 'usuarios', icon: 'user', tone: 'info' },
   user_deleted: { module: 'usuarios', icon: 'user-minus', tone: 'info' },
+  password_changed: { module: 'usuarios', icon: 'key-round', tone: 'info' },
   // Finanzas
   supplier_created: { module: 'finanzas', icon: 'truck', tone: 'muted' },
   supplier_updated: { module: 'finanzas', icon: 'truck', tone: 'muted' },

@@ -1378,67 +1378,64 @@ function ProduccionContent() {
                   Cada entrada, venta, salida, ajuste y anulación de tus lotes, con su motivo.
                 </HistoryNotice>
               </div>
-              {historyRows.length === 0 ? (
-                <EmptyState
-                  icon="history"
-                  title="Sin movimientos de lotes"
-                  description={
-                    historySearched.length > 0
-                      ? undefined
-                      : 'Aquí verás cada lote registrado y lo que salió de él.'
-                  }
-                  filtered={historySearched.length > 0}
-                />
-              ) : (
-                <DataTable>
-                  <DataHead>
-                    <ColumnHeads columns={historyColumns} controls={historyTable} />
-                  </DataHead>
-                  <tbody>
-                    {historyPage.map((h) => (
-                      <DataRow key={h.id}>
-                        <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(h.date)}</td>
-                        <td className={TD}>
-                          {h.batchName && (
-                            <span className="mr-1.5 font-medium text-foreground">
-                              {h.batchName}
-                            </span>
-                          )}
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {h.batchCode || 'Sin ID aún'}
-                          </span>
-                        </td>
-                        <td className={TD}>
-                          <KpiChip
-                            label={h.producto}
-                            count={null}
-                            icon={productChip(h.producto, null).icon}
-                            className={productChip(h.producto, null).chipClass}
-                          />
-                        </td>
-                        <td className={TD}>
-                          <Badge tone={HISTORY_KIND_TONE[h.kind]}>
-                            {HISTORY_KIND_LABEL[h.kind]}
-                          </Badge>
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                          {h.kind === 'entrada' || h.after > h.before ? '+' : '-'}
-                          {fmtQty(h.quantity)} {h.unidad}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                          {fmtQty(h.before)}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums')}>{fmtQty(h.after)}</td>
-                        <td className={TD}>{h.reason}</td>
-                        <td className={TD}>{userNameOf(h.user) ?? '-'}</td>
-                        <td className={cn(TD, 'max-w-[200px]')}>
-                          <ExpandableNote note={h.note || null} />
-                        </td>
-                      </DataRow>
-                    ))}
-                  </tbody>
-                </DataTable>
-              )}
+              <DataTable
+                isEmpty={historyRows.length === 0}
+                emptyState={
+                  <EmptyState
+                    icon="history"
+                    title="Sin movimientos de lotes"
+                    description={
+                      historySearched.length > 0
+                        ? undefined
+                        : 'Aquí verás cada lote registrado y lo que salió de él.'
+                    }
+                    filtered={historySearched.length > 0}
+                  />
+                }
+              >
+                <DataHead>
+                  <ColumnHeads columns={historyColumns} controls={historyTable} />
+                </DataHead>
+                <tbody>
+                  {historyPage.map((h) => (
+                    <DataRow key={h.id}>
+                      <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(h.date)}</td>
+                      <td className={TD}>
+                        {h.batchName && (
+                          <span className="mr-1.5 font-medium text-foreground">{h.batchName}</span>
+                        )}
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {h.batchCode || 'Sin ID aún'}
+                        </span>
+                      </td>
+                      <td className={TD}>
+                        <KpiChip
+                          label={h.producto}
+                          count={null}
+                          icon={productChip(h.producto, null).icon}
+                          className={productChip(h.producto, null).chipClass}
+                        />
+                      </td>
+                      <td className={TD}>
+                        <Badge tone={HISTORY_KIND_TONE[h.kind]}>{HISTORY_KIND_LABEL[h.kind]}</Badge>
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                        {h.kind === 'entrada' || h.after > h.before ? '+' : '-'}
+                        {fmtQty(h.quantity)} {h.unidad}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                        {fmtQty(h.before)}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums')}>{fmtQty(h.after)}</td>
+                      <td className={TD}>{h.reason}</td>
+                      <td className={TD}>{userNameOf(h.user) ?? '-'}</td>
+                      <td className={cn(TD, 'max-w-[200px]')}>
+                        <ExpandableNote note={h.note || null} />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
             </>
           )}
 
@@ -1553,139 +1550,137 @@ function ProduccionContent() {
               </div>
 
               {/* Table: hidden on mobile/tablet */}
-              {filtered.length > 0 && (
-                <DataTable className="hidden lg:block">
-                  <DataHead>
-                    {canDelete && (
-                      <SelectAllTh checked={allSelectedOnPage} onChange={toggleSelectPage} />
-                    )}
-                    <ColumnHeads
-                      columns={columns}
-                      controls={table}
-                      skip={hasActions ? [] : ['acciones']}
-                    />
-                  </DataHead>
-                  <tbody>
-                    {paginated.map((r) => (
-                      <DataRow key={r._uuid} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
-                        {canDelete && (
-                          <SelectCell
-                            label={r.id || r.nombre || 'lote'}
-                            checked={selectedIds.has(r._uuid)}
-                            onChange={() =>
-                              setSelectedIds((s) => {
-                                const n = new Set(s)
-                                if (n.has(r._uuid)) n.delete(r._uuid)
-                                else n.add(r._uuid)
-                                return n
-                              })
-                            }
-                          />
-                        )}
-                        <td className={TD}>
-                          <span className="inline-flex items-center gap-0">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedBatch(r)}
-                              className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
-                            >
-                              {r.id || 'Sin ID aún'}
-                            </button>
-                            <DirtyIndicator isDirty={r._dirty} />
-                          </span>
-                        </td>
-                        <NameCell
-                          icon={<ProductionTypeIcon tipo={r.producto} />}
-                          name={r.nombre || '-'}
-                          onOpen={() => setSelectedBatch(r)}
+              <DataTable
+                className="hidden lg:block"
+                isEmpty={filtered.length === 0}
+                emptyState={null}
+              >
+                <DataHead>
+                  {canDelete && (
+                    <SelectAllTh checked={allSelectedOnPage} onChange={toggleSelectPage} />
+                  )}
+                  <ColumnHeads
+                    columns={columns}
+                    controls={table}
+                    skip={hasActions ? [] : ['acciones']}
+                  />
+                </DataHead>
+                <tbody>
+                  {paginated.map((r) => (
+                    <DataRow key={r._uuid} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
+                      {canDelete && (
+                        <SelectCell
+                          label={r.id || r.nombre || 'lote'}
+                          checked={selectedIds.has(r._uuid)}
+                          onChange={() =>
+                            setSelectedIds((s) => {
+                              const n = new Set(s)
+                              if (n.has(r._uuid)) n.delete(r._uuid)
+                              else n.add(r._uuid)
+                              return n
+                            })
+                          }
                         />
-                        <td className={TD}>{batchBranch(r)}</td>
-                        <td className={TD}>{r.producto}</td>
-                        <td className={TD}>{r.productoNombre || '-'}</td>
-                        <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
-                        <td className={cn(TD, 'max-w-[220px] break-words')}>
-                          {originOf(r) || '-'}
-                        </td>
-                        <td className={TD}>{r.ubicacion || '-'}</td>
-                        <td className={TD}>{facilityName(r.facility) ?? '-'}</td>
-                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                          <span className="font-semibold">
-                            {r.cantidad.toLocaleString('es-CO')}
-                          </span>{' '}
-                          <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                        </td>
-                        <td
-                          className={cn(
-                            TD,
-                            'text-right tabular-nums whitespace-nowrap text-muted-foreground',
-                          )}
-                        >
-                          {r.area == null ? '-' : `${commaDecimal(r.area)} ha`}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
-                          {availableOf(r).toLocaleString('es-CO')}{' '}
-                          <span className="text-xs text-muted-foreground">{r.unidad}</span>
-                        </td>
-                        <td className={TD}>
-                          <Badge tone={STATUS_TONE[stateOf(r)]}>
-                            {BATCH_STATUS_LABEL[stateOf(r)]}
-                          </Badge>
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                          {r.costo == null ? '-' : fmtCOP(r.costo)}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums')}>
-                          {fmtCOP(batchProductionCost(r, unitCostOf).total)}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums')}>
-                          {(() => {
-                            const u = batchProductionCost(r, unitCostOf).perUnit
-                            return u != null ? fmtCOP(u) : '-'
-                          })()}
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
-                          {r.sale_price == null ? '-' : fmtCOP(r.sale_price)}
-                        </td>
-                        <td className={TD}>
-                          {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
-                            r.responsable) ||
-                            '-'}
-                        </td>
-                        <td className={cn(TD, 'max-w-[260px]')}>
-                          <ExpandableSupplies supplies={r.suppliesUsed} />
-                        </td>
-                        <td className={cn(TD, 'text-right tabular-nums')}>
-                          {r.horas == null ? '-' : r.horas}
-                        </td>
-                        <td className={cn(TD, 'max-w-[200px]')}>
-                          <ExpandableNote note={r.notas || null} />
-                        </td>
-                        {hasActions && (
-                          <ActionsCell>
-                            {canWrite && (
-                              <RowAction
-                                icon="pencil"
-                                label="Editar"
-                                title="Editar"
-                                onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                              />
-                            )}
-                            {canDelete && (
-                              <RowAction
-                                icon="trash-2"
-                                danger
-                                label="Eliminar"
-                                title="Eliminar"
-                                onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                              />
-                            )}
-                          </ActionsCell>
+                      )}
+                      <td className={TD}>
+                        <span className="inline-flex items-center gap-0">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBatch(r)}
+                            className="font-mono text-xs font-medium text-foreground hover:text-primary hover:underline underline-offset-2 cursor-pointer transition-colors duration-[120ms] text-left"
+                          >
+                            {r.id || 'Sin ID aún'}
+                          </button>
+                          <DirtyIndicator isDirty={r._dirty} />
+                        </span>
+                      </td>
+                      <NameCell
+                        icon={<ProductionTypeIcon tipo={r.producto} />}
+                        name={r.nombre || '-'}
+                        onOpen={() => setSelectedBatch(r)}
+                      />
+                      <td className={TD}>{batchBranch(r)}</td>
+                      <td className={TD}>{r.producto}</td>
+                      <td className={TD}>{r.productoNombre || '-'}</td>
+                      <td className={cn(TD, 'whitespace-nowrap')}>{fmtFecha(r.fecha)}</td>
+                      <td className={cn(TD, 'max-w-[220px] break-words')}>{originOf(r) || '-'}</td>
+                      <td className={TD}>{r.ubicacion || '-'}</td>
+                      <td className={TD}>{facilityName(r.facility) ?? '-'}</td>
+                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                        <span className="font-semibold">{r.cantidad.toLocaleString('es-CO')}</span>{' '}
+                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                      </td>
+                      <td
+                        className={cn(
+                          TD,
+                          'text-right tabular-nums whitespace-nowrap text-muted-foreground',
                         )}
-                      </DataRow>
-                    ))}
-                  </tbody>
-                </DataTable>
-              )}
+                      >
+                        {r.area == null ? '-' : `${commaDecimal(r.area)} ha`}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums whitespace-nowrap')}>
+                        {availableOf(r).toLocaleString('es-CO')}{' '}
+                        <span className="text-xs text-muted-foreground">{r.unidad}</span>
+                      </td>
+                      <td className={TD}>
+                        <Badge tone={STATUS_TONE[stateOf(r)]}>
+                          {BATCH_STATUS_LABEL[stateOf(r)]}
+                        </Badge>
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                        {r.costo == null ? '-' : fmtCOP(r.costo)}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums')}>
+                        {fmtCOP(batchProductionCost(r, unitCostOf).total)}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums')}>
+                        {(() => {
+                          const u = batchProductionCost(r, unitCostOf).perUnit
+                          return u != null ? fmtCOP(u) : '-'
+                        })()}
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums text-muted-foreground')}>
+                        {r.sale_price == null ? '-' : fmtCOP(r.sale_price)}
+                      </td>
+                      <td className={TD}>
+                        {(teamUsers.find((u) => u._uuid === r.responsable)?.nombre ??
+                          r.responsable) ||
+                          '-'}
+                      </td>
+                      <td className={cn(TD, 'max-w-[260px]')}>
+                        <ExpandableSupplies supplies={r.suppliesUsed} />
+                      </td>
+                      <td className={cn(TD, 'text-right tabular-nums')}>
+                        {r.horas == null ? '-' : r.horas}
+                      </td>
+                      <td className={cn(TD, 'max-w-[200px]')}>
+                        <ExpandableNote note={r.notas || null} />
+                      </td>
+                      {hasActions && (
+                        <ActionsCell>
+                          {canWrite && (
+                            <RowAction
+                              icon="pencil"
+                              label="Editar"
+                              title="Editar"
+                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                            />
+                          )}
+                          {canDelete && (
+                            <RowAction
+                              icon="trash-2"
+                              danger
+                              label="Eliminar"
+                              title="Eliminar"
+                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                            />
+                          )}
+                        </ActionsCell>
+                      )}
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
             </>
           )}
         </ListPanel>

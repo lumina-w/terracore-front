@@ -146,9 +146,10 @@ export function KpiCard({
         <span
           className={cn(
             'text-xs font-medium',
-            subColor[tone] ?? 'text-muted-foreground',
+            subEmpty
+              ? 'text-muted-foreground italic opacity-70'
+              : (subColor[tone] ?? 'text-muted-foreground'),
             compact && 'line-clamp-2',
-            subEmpty && 'italic opacity-70',
           )}
         >
           {sub}

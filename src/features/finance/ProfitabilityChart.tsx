@@ -56,6 +56,9 @@ export function ProfitabilityChart({
         kind="grouped"
         formatValue={fmtMoney}
         formatAxis={(value) => fmtMoneyShort(value).replace('$ ', '')}
+        emptyIcon="percent"
+        emptyTitle="Sin lotes en este período"
+        emptyDescription="Aquí verás la comparativa de ingresos, costos y utilidad por lote."
       />
     </SectionCard>
   )

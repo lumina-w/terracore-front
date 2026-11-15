@@ -5,13 +5,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  NoResultsRow,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -34,6 +28,9 @@ import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { useActiveFacility } from '@/context/facility-context'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { db } from '@/lib/db'
 import { usePurchases, useSuppliers } from '@/hooks/useFinance'
 import { usePayments } from '@/hooks/useMoneyRecords'
@@ -462,13 +459,18 @@ export function PurchasesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [payments, facilities],
   )
+  const periodFilter = useFinancePeriod('month')
+  const filteredPurchases = useMemo(
+    () => filterByDateRange(purchases, (p) => p.date, periodFilter.range),
+    [purchases, periodFilter.range],
+  )
   const [query, setQuery] = useState('')
   const searched = useMemo(
-    () => searchRows(purchases, query, columnSearchText(columns)),
-    [purchases, query, columns],
+    () => searchRows(filteredPurchases, query, columnSearchText(columns)),
+    [filteredPurchases, query, columns],
   )
   const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
-  const pager = usePagination(table.rows, [query, table.filters])
+  const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -492,114 +494,121 @@ export function PurchasesTab({
   const canCreate = canWrite && suppliers.some((s) => s.isActive)
 
   return (
-    <>
-      {purchases.length > 0 && <PurchasesCharts purchases={purchases} payments={payments} />}
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle
-              title="Compras"
-              subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {purchases.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar compras…"
-                  aria-label="Buscar compras"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
-              {(query || table.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQuery('')
-                    table.reset()
-                  }}
-                />
-              )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
-      >
-        <CalcExplainer
-          items={explainAll(['compra-total', 'compra-estado'], 'profesional')}
-          className="border-b border-border px-5 py-2"
+    <div className="space-y-6">
+      <FinancePeriodBar
+        ariaLabel="Período de compras"
+        period={periodFilter.period}
+        onPeriodChange={periodFilter.setPeriod}
+        custom={periodFilter.custom}
+        onCustomChange={periodFilter.setCustom}
+        today={periodFilter.today}
+      />
+      <PurchasesCharts purchases={filteredPurchases} payments={payments} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title="Compras"
+          subtitle="Las compras no canceladas del período alimentan el gasto en insumos"
         />
-        {purchases.length === 0 ? (
-          <EmptyState
-            icon="shopping-cart"
-            title="Sin compras registradas"
-            description={
-              canCreate
-                ? 'Agrega tu primera compra para comenzar.'
-                : 'Registra primero un proveedor activo para poder cargar compras.'
-            }
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar compras…"
+                aria-label="Buscar compras"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {(query || table.isDirty) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          <CalcExplainer
+            items={explainAll(['compra-total', 'compra-estado'], 'profesional')}
+            className="border-b border-border px-5 py-2"
           />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={columns} controls={table} />
-              </DataHead>
-              <tbody>
-                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
-                {pager.rows.map((p) => (
-                  <DataRow key={p.id} lock={lockOf(p.facility)}>
-                    <td className={tdCls}>{fmtDate(p.date)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {p.supplierName || '-'}
-                      <DirtyIndicator isDirty={p.pending} />
-                    </td>
-                    <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '-'}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtNumber(p.items.length)}
-                    </td>
-                    <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
-                      {itemsText(p) || '-'}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                      {fmtMoney(p.totalAmount)}
-                    </td>
-                    <td className={tdCls}>
-                      <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
-                    </td>
-                    <td className={cn(tdCls, 'text-right')}>
-                      {p.status === 'cancelada' ? (
-                        '-'
-                      ) : (
-                        <BalanceCell
-                          owed={owedOf(p)}
-                          settled="Pagada"
-                          onOpen={() => setPaying(p)}
+          {purchases.length === 0 ? (
+            <EmptyState
+              icon="shopping-cart"
+              title="Sin compras registradas"
+              description={
+                canCreate
+                  ? 'Agrega tu primera compra para comenzar.'
+                  : 'Registra primero un proveedor activo para poder cargar compras.'
+              }
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((p) => (
+                    <DataRow key={p.id} lock={lockOf(p.facility)}>
+                      <td className={tdCls}>{fmtDate(p.date)}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {p.supplierName || '-'}
+                        <DirtyIndicator isDirty={p.pending} />
+                      </td>
+                      <td className={cn(tdCls, 'font-mono text-xs')}>{p.invoiceNumber || '-'}</td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>
+                        {fmtNumber(p.items.length)}
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[18rem] break-words')} title={itemsText(p)}>
+                        {itemsText(p) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                        {fmtMoney(p.totalAmount)}
+                      </td>
+                      <td className={tdCls}>
+                        <Badge tone={STATUS_TONES[p.status]}>{STATUS_LABELS[p.status]}</Badge>
+                      </td>
+                      <td className={cn(tdCls, 'text-right')}>
+                        {p.status === 'cancelada' ? (
+                          '-'
+                        ) : (
+                          <BalanceCell
+                            owed={owedOf(p)}
+                            settled="Pagada"
+                            onOpen={() => setPaying(p)}
+                          />
+                        )}
+                      </td>
+                      <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{p.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(p.facility), 'edit')
+                              ? () => setEditing(p)
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(p.facility), 'delete')
+                              ? () => setDeleting(p)
+                              : undefined
+                          }
                         />
-                      )}
-                    </td>
-                    <td className={tdCls}>{facilityNameOf(p.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{p.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={
-                          canWrite && !blocks(lockOf(p.facility), 'edit')
-                            ? () => setEditing(p)
-                            : undefined
-                        }
-                        onDelete={
-                          canDelete && !blocks(lockOf(p.facility), 'delete')
-                            ? () => setDeleting(p)
-                            : undefined
-                        }
-                      />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <PurchaseForm
@@ -659,6 +668,6 @@ export function PurchasesTab({
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

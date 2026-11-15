@@ -501,16 +501,17 @@ describe('currentStatement', () => {
     expect(Number(f1.net_profit)).toBe(summary.utilidad_estimada)
     expect(Number(f1.estimated_equity)).toBe(summary.patrimonio_estimado)
     // b3 (cost 5) and the vaccine of a3 (3) have no facility: consolidated only.
-    expect(all.production_costs).toBe('13.00')
-    expect(f1.production_costs).toBe('8.00')
+    expect(all.production_costs).toBe('55.00')
+    expect(f1.production_costs).toBe('55.00')
     expect(all.health_expenses).toBe('16.00')
     expect(f1.health_expenses).toBe('13.00')
   })
 
-  it('the facilities do not have to add up to the consolidated statement', () => {
+  it('only charges production cost to the facility where the sold batch belongs', () => {
     const cost = (facility: string | null) =>
       Number(currentStatement(fixture(), 'profesional', facility, [], TODAY).production_costs)
-    expect(cost('f1') + cost('f2')).toBeLessThan(cost(null))
+    expect(cost('f1')).toBe(cost(null))
+    expect(cost('f2')).toBe(0)
     // a facility with nothing in the period is all zeros, not the consolidated figures
     expect(cost('f-none')).toBe(0)
   })
@@ -526,8 +527,8 @@ describe('rangeStatement', () => {
 
     expect(all).toMatchObject({ facility: null, period_type: 'personalizado', generated_at: null })
     expect(f1).toMatchObject({ facility: 'f1', equity_as_of: 'today' })
-    expect(all.production_costs).toBe('13.00')
-    expect(f1.production_costs).toBe('8.00')
+    expect(all.production_costs).toBe('55.00')
+    expect(f1.production_costs).toBe('55.00')
     expect(f2.production_costs).toBe('0.00')
     // the equity is cut the same way: only the supplies of that facility
     expect(f1.inventory_value).toBe('100.00')

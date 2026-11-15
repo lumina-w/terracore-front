@@ -77,7 +77,9 @@ describe('VerificationSection', () => {
       file(PDF, 'f.jpg', 'image/jpeg'),
       { applyAccept: false },
     )
-    expect(await screen.findByText(/foto JPG, PNG o WEBP del documento/)).toBeInTheDocument()
+    expect(
+      await screen.findByText('No se permite ese tipo de archivo, solo JPG, PNG o WEBP.'),
+    ).toBeInTheDocument()
   })
 
   it('shows the reason of a refusal and lets the admin send again', async () => {

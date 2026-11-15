@@ -342,10 +342,10 @@ describe('empty states speak to the user with tú', () => {
       'sin coincidencias',
     )
 
-    // Once in the mobile cards and once in the desktop table.
+    // The shared empty state is rendered once for both responsive layouts.
     expect(
       await screen.findAllByText('No hay registros que coincidan con los filtros.'),
-    ).toHaveLength(2)
+    ).toHaveLength(1)
     expect(screen.queryByText(/Ajustá/)).toBeNull()
   })
 })

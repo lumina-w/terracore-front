@@ -16,8 +16,8 @@ export type PopoverProps = {
   /** What the popover hangs from: its trigger, or a box on screen (a chart segment). */
   anchor: React.RefObject<HTMLElement | null> | DOMRect
   onClose?: () => void
-  /** `auto` opens below and flips above without room; `auto-top` prefers above. */
-  side?: 'auto' | 'auto-top' | 'bottom' | 'top'
+  /** `auto` opens below and flips above without room; `auto-top` prefers above; `right` opens to the right. */
+  side?: 'auto' | 'auto-top' | 'bottom' | 'top' | 'right'
   align?: 'start' | 'center' | 'end'
   /**
    * A tooltip: it only shows text, so it takes no pointer, never closes on a press
@@ -76,6 +76,18 @@ export function Popover({
     if (width) el.style.width = `${Math.min(width, vw - EDGE * 2)}px`
     const ew = el.offsetWidth
     const eh = el.offsetHeight
+    if (side === 'right') {
+      const right = vw - r.right - GAP - EDGE
+      const left = ew <= right ? r.right + GAP : Math.max(EDGE, r.left - GAP - ew)
+      const rawTop =
+        align === 'start' ? r.top : align === 'end' ? r.bottom - eh : r.top + r.height / 2 - eh / 2
+      const top = Math.max(EDGE, Math.min(rawTop, vh - eh - EDGE))
+      el.style.top = `${top}px`
+      el.style.left = `${left}px`
+      el.style.maxHeight = `${Math.max(120, vh - EDGE * 2)}px`
+      el.style.visibility = 'visible'
+      return
+    }
     const below = vh - r.bottom - GAP - EDGE
     const above = r.top - GAP - EDGE
     const up =

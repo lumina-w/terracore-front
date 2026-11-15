@@ -90,8 +90,8 @@ export const FINANCE_TABS: FinanceTab[] = [
     key: 'rentabilidad',
     label: 'Rentabilidad',
     icon: 'percent',
-    // Per crop and per animal from Semilla; per batch (`batch-costs/`) from Profesional.
-    minLevel: 'semilla',
+    // Per batch (`batch-costs/`) from Profesional.
+    minLevel: 'profesional',
     facilityScoped: true,
   },
   {

@@ -3,16 +3,10 @@ import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { ListPanel, ListPanelHeader, ListPanelTitle } from '@/components/shared/ListPanel'
 import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  NoResultsRow,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -23,7 +17,9 @@ import {
 import { DeleteConfirmModal } from '@/components/molecules/delete-confirm-modal'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { Notice } from '@/components/molecules/notice'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { UserPhoto } from '@/components/ui/user-photo'
 import { Icon } from '@/components/ui/icon'
 import { NumberValueInput } from '@/components/ui/number-input'
 import { TableSkeleton } from '@/components/ui/skeleton'
@@ -34,6 +30,9 @@ import { useRole } from '@/hooks/useRole'
 import { useUsuarios } from '@/hooks/useUsuarios'
 import { useExpenseLinks } from './useRecordLinks'
 import { blocks } from '@/lib/facilityLock'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
@@ -321,17 +320,54 @@ function WorkLogForm({
   )
 }
 
+const DISMISSED_WORKERS_KEY = 'tc_dismissed_worker_users'
+
+function readDismissedWorkerUsers(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_WORKERS_KEY)
+    return new Set(raw ? (JSON.parse(raw) as string[]) : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function addDismissedWorkerUser(userId: string) {
+  try {
+    const next = readDismissedWorkerUsers()
+    next.add(userId)
+    localStorage.setItem(DISMISSED_WORKERS_KEY, JSON.stringify([...next]))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function removeDismissedWorkerUser(userId: string) {
+  try {
+    const next = readDismissedWorkerUsers()
+    if (next.delete(userId)) {
+      localStorage.setItem(DISMISSED_WORKERS_KEY, JSON.stringify([...next]))
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   const workersApi = useWorkers()
   const logsApi = useWorkLogs()
   const { expenses } = useExpenses()
   const showToast = useToast()
-  const { canWrite, canDelete } = useRole()
+  const { isAdmin, currentUserId, canWrite, canDelete } = useRole()
   const { facilityId, facilities } = useActiveFacility()
   const facilityNameOf = (id?: string | null) =>
     (id && facilities.find((f) => f.id === id)?.name) || ''
-  const userOptions = useUserOptions()
+  const { usuarios, loading: usuariosLoading } = useUsuarios()
+  const userOptions = useMemo(
+    () => usuarios.map((u) => ({ value: u._uuid, label: u.nombre || u.correo || u.id })),
+    [usuarios],
+  )
   const userName = useMemo(() => new Map(userOptions.map((u) => [u.value, u.label])), [userOptions])
+  const userByUuid = useMemo(() => new Map(usuarios.map((u) => [u._uuid, u])), [usuarios])
   const links = useExpenseLinks()
   const batchLabel = useMemo(
     () => new Map(links.batches.map((b) => [b.value, b.label])),
@@ -351,21 +387,65 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const { workers } = workersApi
+  const syncedUsersRef = useRef<Set<string>>(new Set())
+
+  // Registered system users appear as workers by default unless explicitly dismissed.
+  useEffect(() => {
+    if (workersApi.loading || usuariosLoading || !canWrite) return
+    const dismissed = readDismissedWorkerUsers()
+    const linkedUsers = new Set(workers.map((w) => w.user).filter(Boolean) as string[])
+    for (const u of usuarios) {
+      if (!u.activo) continue
+      if (
+        linkedUsers.has(u._uuid) ||
+        dismissed.has(u._uuid) ||
+        syncedUsersRef.current.has(u._uuid)
+      ) {
+        continue
+      }
+      syncedUsersRef.current.add(u._uuid)
+      void workersApi.create({
+        facility: facilityId ?? null,
+        name: u.nombre || u.correo || u.id,
+        document: u.documento || '',
+        phone: u.telefono || '',
+        user: u._uuid,
+        payType: 'salario',
+        rate: null,
+        isActive: true,
+        notes: u.position ? `Cargo: ${u.position}` : '',
+      })
+    }
+  }, [workersApi, usuarios, usuariosLoading, workers, canWrite, facilityId])
+
+  const myWorker = useMemo(
+    () => (currentUserId ? (workers.find((w) => w.user === currentUserId) ?? null) : null),
+    [workers, currentUserId],
+  )
+  const periodFilter = useFinancePeriod('month')
+  const filteredExpenses = useMemo(
+    () => filterByDateRange(expenses, (e) => e.date, periodFilter.range),
+    [expenses, periodFilter.range],
+  )
+  const filteredWorkLogs = useMemo(
+    () => filterByDateRange(logsApi.workLogs, (l) => l.date, periodFilter.range),
+    [logsApi.workLogs, periodFilter.range],
+  )
   const name = useMemo(() => new Map(workers.map((w) => [w.id, w.name])), [workers])
   const paidTo = useMemo(() => {
     const m = new Map<string, number>()
-    for (const e of expenses) {
+    for (const e of filteredExpenses) {
       if (e.worker && PERSONNEL_CATEGORIES.includes(e.category)) {
         m.set(e.worker, (m.get(e.worker) ?? 0) + e.amount)
       }
     }
     return m
-  }, [expenses])
+  }, [filteredExpenses])
   const hoursOf = useMemo(() => {
     const m = new Map<string, number>()
-    for (const l of logsApi.workLogs) m.set(l.worker, (m.get(l.worker) ?? 0) + l.hours)
+    for (const l of filteredWorkLogs) m.set(l.worker, (m.get(l.worker) ?? 0) + l.hours)
     return m
-  }, [logsApi.workLogs])
+  }, [filteredWorkLogs])
 
   const workerColumns = useMemo(
     () => [
@@ -491,19 +571,21 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
   )
   const [queryLogs, setQueryLogs] = useState('')
   const searchedLogs = useMemo(
-    () => searchRows(logsApi.workLogs, queryLogs, columnSearchText(logColumns)),
-    [logsApi.workLogs, queryLogs, logColumns],
+    () => searchRows(filteredWorkLogs, queryLogs, columnSearchText(logColumns)),
+    [filteredWorkLogs, queryLogs, logColumns],
   )
   const logTable = useTableControls(searchedLogs, logColumns, {}, { key: 'date', dir: 'desc' })
-  const pagerLogs = usePagination(logTable.rows, [queryLogs, logTable.filters])
+  const pagerLogs = usePagination(logTable.rows, [queryLogs, logTable.filters, periodFilter.range])
 
   const confirmDelete = async () => {
     if (!deleting) return
     setBusy(true)
     setDeleteError(null)
     try {
-      if (deleting.kind === 'worker') await workersApi.remove(deleting.row.id)
-      else await logsApi.remove(deleting.row.id)
+      if (deleting.kind === 'worker') {
+        if (deleting.row.user) addDismissedWorkerUser(deleting.row.user)
+        await workersApi.remove(deleting.row.id)
+      } else await logsApi.remove(deleting.row.id)
       setDeleting(null)
       showToast(
         deleting.kind === 'worker'
@@ -523,6 +605,15 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
 
   return (
     <div className="space-y-6">
+      <FinancePeriodBar
+        ariaLabel="Período de personal"
+        period={periodFilter.period}
+        onPeriodChange={periodFilter.setPeriod}
+        custom={periodFilter.custom}
+        onCustomChange={periodFilter.setCustom}
+        today={periodFilter.today}
+      />
+
       <Notice tone="info" icon={<Icon name="info" size={16} className="shrink-0" />}>
         El <strong>responsable</strong> de un registro es quien hizo o anotó la actividad; el{' '}
         <strong>trabajador</strong> es la persona cuyo trabajo cuesta dinero, tenga o no cuenta en
@@ -530,196 +621,285 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
         quedan registradas y no suman otra vez.
       </Notice>
 
-      {(logsApi.workLogs.length > 0 ||
-        expenses.some((expense) => PERSONNEL_CATEGORIES.includes(expense.category))) && (
-        <PersonnelCharts workers={workers} workLogs={logsApi.workLogs} expenses={expenses} />
-      )}
+      <PersonnelCharts workers={workers} workLogs={filteredWorkLogs} expenses={filteredExpenses} />
 
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle title="Trabajadores" subtitle={`${workers.length} trabajador(es)`} />
-            <div className="flex flex-wrap items-center gap-2">
-              {workers.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar trabajadores…"
-                  aria-label="Buscar trabajadores"
-                  value={queryWorkers}
-                  onChange={(e) => setQueryWorkers(e.target.value)}
-                />
+      <div className="space-y-3">
+        <ListPanelTitle title="Trabajadores" subtitle={`${workers.length} trabajador(es)`} />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar trabajadores…"
+                aria-label="Buscar trabajadores"
+                value={queryWorkers}
+                onChange={(e) => setQueryWorkers(e.target.value)}
+              />
+              {(queryWorkers ||
+                workerTable.isDirty ||
+                (isAdmin && myWorker && !blocks(lockOf(myWorker.facility), 'delete'))) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(queryWorkers || workerTable.isDirty) && (
+                    <ClearFiltersButton
+                      onClick={() => {
+                        setQueryWorkers('')
+                        workerTable.reset()
+                      }}
+                    />
+                  )}
+                  {isAdmin && myWorker && !blocks(lockOf(myWorker.facility), 'delete') && (
+                    <Button
+                      size="sm"
+                      variant="danger-solid"
+                      iconLeft={<Icon name="user-minus" size={14} />}
+                      onClick={() => setDeleting({ kind: 'worker', row: myWorker })}
+                    >
+                      Quitarme de trabajadores
+                    </Button>
+                  )}
+                </div>
               )}
-              {(queryWorkers || workerTable.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQueryWorkers('')
-                    workerTable.reset()
-                  }}
-                />
-              )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={workerTable.rows.length > 0 && <Pagination {...pagerWorkers.props} />}
-      >
-        {workers.length === 0 ? (
-          <EmptyState
-            icon="hard-hat"
-            title="Sin trabajadores registrados"
-            description="Agrega tu primer trabajador para comenzar."
-          />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={workerColumns} controls={workerTable} />
-              </DataHead>
-              <tbody>
-                {workerTable.rows.length === 0 && <NoResultsRow span={workerColumns.length} />}
-                {pagerWorkers.rows.map((w) => (
-                  <DataRow key={w.id} lock={lockOf(w.facility)}>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {w.name}
-                      <DirtyIndicator isDirty={w.pending} />
-                    </td>
-                    <td className={tdCls}>{w.document || '-'}</td>
-                    <td className={tdCls}>{w.phone || '-'}</td>
-                    <td className={tdCls}>{WORKER_PAY_TYPE_LABEL[w.payType]}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {w.rate == null ? '-' : fmtMoney(w.rate)}
-                    </td>
-                    <td className={tdCls}>
-                      {w.user ? (userName.get(w.user) ?? 'Con cuenta') : 'Sin cuenta'}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtNumber(hoursOf.get(w.id) ?? 0)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(paidTo.get(w.id) ?? 0)}
-                    </td>
-                    <td className={tdCls}>{w.isActive ? 'Activo' : 'Inactivo'}</td>
-                    <td className={tdCls}>{facilityNameOf(w.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{w.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={
-                          canWrite && !blocks(lockOf(w.facility), 'edit')
-                            ? () => {
-                                const { id, pending: _p, ...draft } = w
-                                setWorkerForm({ id, draft })
-                              }
-                            : undefined
-                        }
-                        onDelete={
-                          canDelete && !blocks(lockOf(w.facility), 'delete')
-                            ? () => setDeleting({ kind: 'worker', row: w })
-                            : undefined
-                        }
-                      />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
-
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle
-              title="Horas trabajadas"
-              subtitle="Quién trabajó, en qué y cuánto tiempo"
+            </ListPanelHeader>
+          }
+          footer={workerTable.rows.length > 0 && <Pagination {...pagerWorkers.props} />}
+        >
+          {workers.length === 0 ? (
+            <EmptyState
+              icon="hard-hat"
+              title="Sin trabajadores registrados"
+              description="Agrega tu primer trabajador para comenzar."
             />
-            <div className="flex flex-wrap items-center gap-2">
-              {logsApi.workLogs.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar horas…"
-                  aria-label="Buscar horas"
-                  value={queryLogs}
-                  onChange={(e) => setQueryLogs(e.target.value)}
-                />
-              )}
-              {(queryLogs || logTable.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQueryLogs('')
-                    logTable.reset()
-                  }}
-                />
-              )}
-              {canWrite && workers.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  iconLeft={<Icon name="clock" size={14} />}
-                  onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
-                >
-                  Registrar horas
-                </Button>
-              )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={logTable.rows.length > 0 && <Pagination {...pagerLogs.props} />}
-      >
-        {logsApi.workLogs.length === 0 ? (
-          <EmptyState
-            icon="clock"
-            title="Sin horas registradas"
-            description="Agrega tus primeras horas trabajadas para comenzar."
-          />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={logColumns} controls={logTable} />
-              </DataHead>
-              <tbody>
-                {logTable.rows.length === 0 && <NoResultsRow span={logColumns.length} />}
-                {pagerLogs.rows.map((l) => (
-                  <DataRow key={l.id} lock={lockOf(l.facility)}>
-                    <td className={tdCls}>{fmtDate(l.date)}</td>
-                    <td className={tdCls}>{name.get(l.worker) ?? '-'}</td>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {l.activity}
-                      <DirtyIndicator isDirty={l.pending} />
-                    </td>
-                    <td className={cn(tdCls, 'font-mono text-xs')}>
-                      {(l.batch && batchLabel.get(l.batch)) || '-'}
-                    </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
-                      {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(l.hours)}</td>
-                    <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={
-                          canWrite && !blocks(lockOf(l.facility), 'edit')
-                            ? () => {
-                                const { id, pending: _p, ...draft } = l
-                                setLogForm({ id, draft })
-                              }
-                            : undefined
-                        }
-                        onDelete={
-                          canDelete && !blocks(lockOf(l.facility), 'delete')
-                            ? () => setDeleting({ kind: 'log', row: l })
-                            : undefined
-                        }
+          ) : workerTable.rows.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title="Sin coincidencias"
+              description="Ningún trabajador coincide con tu búsqueda."
+            />
+          ) : (
+            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pagerWorkers.rows.map((w) => {
+                const linkedUser = w.user ? userByUuid.get(w.user) : undefined
+                const isAdminUser = linkedUser?.rol === 'Administrador'
+                return (
+                  <li
+                    key={w.id}
+                    className={cn(
+                      'flex flex-col rounded-xl border bg-white p-6 transition-shadow duration-[120ms] hover:shadow-md',
+                      isAdminUser
+                        ? 'border-primary-100 bg-primary-50 ring-1 ring-primary-100'
+                        : 'border-border',
+                      !w.isActive && 'opacity-60',
+                    )}
+                  >
+                    <div className="flex items-start gap-4">
+                      <UserPhoto
+                        src={linkedUser?.avatar ?? null}
+                        name={w.name}
+                        size={64}
+                        tone={isAdminUser ? 'brand' : 'light'}
                       />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
+                      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-col">
+                            <p className="m-0 flex flex-wrap items-center gap-1.5 text-lg leading-snug font-semibold text-foreground">
+                              <span className="break-words">{w.name}</span>
+                              <DirtyIndicator isDirty={w.pending} />
+                              {w.user && w.user === currentUserId && (
+                                <span className="shrink-0 rounded-sm bg-muted px-1.5 py-px text-2xs font-semibold text-muted-foreground">
+                                  Tú
+                                </span>
+                              )}
+                            </p>
+                            <p
+                              className={cn(
+                                'm-0 mt-0.5 flex items-start gap-1.5 text-sm font-semibold',
+                                linkedUser?.position ? 'text-primary' : 'text-muted-foreground',
+                              )}
+                            >
+                              <Icon name="briefcase" size={14} className="mt-0.5 shrink-0" />
+                              <span className="break-words">
+                                {linkedUser?.position || WORKER_PAY_TYPE_LABEL[w.payType]}
+                              </span>
+                            </p>
+                          </div>
+                          <div className="-mt-1 -mr-1.5 shrink-0">
+                            <RowActions
+                              onEdit={
+                                canWrite && !blocks(lockOf(w.facility), 'edit')
+                                  ? () => {
+                                      const { id, pending: _p, ...draft } = w
+                                      setWorkerForm({ id, draft })
+                                    }
+                                  : undefined
+                              }
+                              onDelete={
+                                canDelete && !blocks(lockOf(w.facility), 'delete')
+                                  ? () => setDeleting({ kind: 'worker', row: w })
+                                  : undefined
+                              }
+                            />
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge tone="neutral" dot={false}>
+                            {WORKER_PAY_TYPE_LABEL[w.payType]}
+                            {w.rate != null ? ` · ${fmtMoney(w.rate)}` : ''}
+                          </Badge>
+                          <Badge tone={w.isActive ? 'success' : 'neutral'} dot={false}>
+                            {w.isActive ? 'Activo' : 'Inactivo'}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <dl className="m-0 mt-5 grid gap-3 border-t border-muted pt-4 text-sm">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="flex min-w-0 items-start gap-2 text-foreground">
+                          <dt className="sr-only">Correo</dt>
+                          <Icon
+                            name="mail"
+                            size={15}
+                            className="mt-0.5 shrink-0 text-muted-foreground"
+                          />
+                          <dd className="m-0 min-w-0 break-all" title={linkedUser?.correo || ''}>
+                            {linkedUser?.correo || '-'}
+                          </dd>
+                        </div>
+                        <div className="flex min-w-0 items-start gap-2 text-foreground">
+                          <dt className="sr-only">Teléfono</dt>
+                          <Icon
+                            name="phone"
+                            size={15}
+                            className="mt-0.5 shrink-0 text-muted-foreground"
+                          />
+                          <dd className="m-0 min-w-0 break-words tabular-nums">
+                            {w.phone || linkedUser?.telefono || '-'}
+                          </dd>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                        <dt>Pagado</dt>
+                        <dd className="m-0 font-semibold text-foreground tabular-nums">
+                          {fmtMoney(paidTo.get(w.id) ?? 0)}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                        <dt>Horas</dt>
+                        <dd className="m-0 font-medium text-foreground tabular-nums">
+                          {fmtNumber(hoursOf.get(w.id) ?? 0)} h
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                        <dt>Sede</dt>
+                        <dd className="m-0 text-foreground">{facilityNameOf(w.facility) || '-'}</dd>
+                      </div>
+                      {w.notes && (
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground">
+                          <dt>Notas</dt>
+                          <dd className="m-0 text-right text-foreground break-words">{w.notes}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </ListPanel>
+      </div>
+
+      <div className="space-y-3">
+        <ListPanelTitle title="Horas trabajadas" subtitle="Quién trabajó, en qué y cuánto tiempo" />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar horas…"
+                aria-label="Buscar horas"
+                value={queryLogs}
+                onChange={(e) => setQueryLogs(e.target.value)}
+              />
+              {(queryLogs || logTable.isDirty || (canWrite && workers.length > 0)) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(queryLogs || logTable.isDirty) && (
+                    <ClearFiltersButton
+                      onClick={() => {
+                        setQueryLogs('')
+                        logTable.reset()
+                      }}
+                    />
+                  )}
+                  {canWrite && workers.length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      iconLeft={<Icon name="clock" size={14} />}
+                      onClick={() => setLogForm({ draft: emptyLog(facilityId) })}
+                    >
+                      Registrar horas
+                    </Button>
+                  )}
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={logTable.rows.length > 0 && <Pagination {...pagerLogs.props} />}
+        >
+          {logsApi.workLogs.length === 0 ? (
+            <EmptyState
+              icon="clock"
+              title="Sin horas registradas"
+              description="Agrega tus primeras horas trabajadas para comenzar."
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={logTable.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={logColumns} controls={logTable} />
+                </DataHead>
+                <tbody>
+                  {pagerLogs.rows.map((l) => (
+                    <DataRow key={l.id} lock={lockOf(l.facility)}>
+                      <td className={tdCls}>{fmtDate(l.date)}</td>
+                      <td className={tdCls}>{name.get(l.worker) ?? '-'}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {l.activity}
+                        <DirtyIndicator isDirty={l.pending} />
+                      </td>
+                      <td className={cn(tdCls, 'font-mono text-xs')}>
+                        {(l.batch && batchLabel.get(l.batch)) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
+                        {(l.healthEvent && eventLabel.get(l.healthEvent)) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>{fmtNumber(l.hours)}</td>
+                      <td className={tdCls}>{facilityNameOf(l.facility) || '-'}</td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{l.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(l.facility), 'edit')
+                              ? () => {
+                                  const { id, pending: _p, ...draft } = l
+                                  setLogForm({ id, draft })
+                                }
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(l.facility), 'delete')
+                              ? () => setDeleting({ kind: 'log', row: l })
+                              : undefined
+                          }
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {(workerForm || creating) && (
         <WorkerForm
@@ -731,6 +911,7 @@ export function PersonnelTab({ creating, onCreatingChange }: TabCreateProps) {
             onCreatingChange(false)
           }}
           onSave={async (d) => {
+            if (d.user) removeDismissedWorkerUser(d.user)
             if (workerForm?.id) await workersApi.update(workerForm.id, d)
             else await workersApi.create(d)
             showToast(`Trabajador ${d.name} ${workerForm?.id ? 'actualizado' : 'agregado'}`)

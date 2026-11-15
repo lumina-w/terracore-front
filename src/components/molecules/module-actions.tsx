@@ -1,11 +1,16 @@
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 import { ImportButton } from '@/components/shared/ImportButton'
 import { ExportButton } from '@/components/shared/ExportButton'
 import { ScopeBadge } from '@/components/shared/ScopeBadge'
 import { DeleteButton } from '@/components/ui/action-buttons'
+import { useActiveFacility } from '@/context/facility-context'
+import { useLocations } from '@/hooks/useLocations'
+import { startPrerequisiteTour } from '@/lib/prerequisiteTour'
 import { cn } from '@/lib/utils'
 import React from 'react'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
 
 /**
  * The header actions of every module list, always in this order: scope badge,
@@ -40,6 +45,8 @@ export function ModuleActions({
   createIcon,
   onCreate,
   createDisabled,
+  createRequirement = 'facility',
+  createMissing = false,
   showScope = true,
   actionsVisible = true,
   selectedCount = 0,
@@ -56,6 +63,10 @@ export function ModuleActions({
   onCreate?: () => void
   /** The create button shows but cannot be used yet (Nueva compra without suppliers). */
   createDisabled?: boolean
+  /** Prerequisite required before creating records in this module. Defaults to `'facility'`. */
+  createRequirement?: 'facility' | 'vet' | 'none'
+  /** Used with `createRequirement="vet"` when no veterinarian is registered yet. */
+  createMissing?: boolean
   showScope?: boolean
   actionsVisible?: boolean
   selectedCount?: number
@@ -63,6 +74,25 @@ export function ModuleActions({
   /** What a row is, e.g. `['animal', 'animales']`, for "Eliminar 3 animales". */
   itemLabel?: [singular: string, plural: string]
 }) {
+  const { facilities, loading: facilitiesLoading } = useActiveFacility()
+  const { all: allLocations, loading: locationsLoading } = useLocations()
+  const inRouter = useInRouterContext()
+
+  const missingFacility =
+    createRequirement !== 'none' &&
+    !facilitiesLoading &&
+    Array.isArray(facilities) &&
+    !facilities.some((f) => f.is_active)
+  const missingLocation =
+    createRequirement !== 'none' &&
+    !locationsLoading &&
+    Array.isArray(allLocations) &&
+    allLocations.length === 0
+  const missingVet = createRequirement === 'vet' && createMissing
+  const needsLocation = missingFacility || missingLocation
+  const needsVet = missingVet
+  const hasMissingPrereq = needsLocation || needsVet
+
   // While the button folds away it keeps the last count instead of reading "Eliminar 0".
   const lastCount = React.useRef(selectedCount)
   if (selectedCount > 0) lastCount.current = selectedCount
@@ -120,29 +150,82 @@ export function ModuleActions({
           {onExport && (
             <ExportButton className="max-md:flex-1" disabled={exportDisabled} onClick={onExport} />
           )}
-          {create && (
-            // Icon and text are keyed on the label so a new tab's button fades in instead of
-            // snapping. They share the button's children array, so their keys must differ:
-            // with the same key React keeps the old icons and stacks them.
-            <Button
-              variant="primary"
-              iconLeft={
-                <Icon
-                  key={`icon:${create.label}`}
-                  name={create.icon ?? 'plus'}
-                  size={16}
-                  className={SWAP}
-                />
-              }
-              className="max-md:flex-1"
-              disabled={create.disabled}
-              onClick={create.onCreate}
-            >
-              <span key={`text:${create.label}`} className={SWAP}>
-                {create.label}
-              </span>
-            </Button>
-          )}
+          {create &&
+            (() => {
+              // Icon and text are keyed on the label so a new tab's button fades in instead of
+              // snapping. They share the button's children array, so their keys must differ:
+              // with the same key React keeps the old icons and stacks them.
+              const button = (
+                <Button
+                  variant="primary"
+                  iconLeft={
+                    <Icon
+                      key={`icon:${create.label}`}
+                      name={create.icon ?? 'plus'}
+                      size={16}
+                      className={SWAP}
+                    />
+                  }
+                  className={cn('max-md:flex-1', hasMissingPrereq && 'pointer-events-none')}
+                  disabled={create.disabled || hasMissingPrereq}
+                  onClick={create.onCreate}
+                >
+                  <span key={`text:${create.label}`} className={SWAP}>
+                    {create.label}
+                  </span>
+                </Button>
+              )
+              if (!hasMissingPrereq) return button
+              const tipMessage =
+                needsLocation && needsVet
+                  ? 'Para registrar en salud animal, primero crea al menos una ubicación y agrega un veterinario.'
+                  : needsVet
+                    ? 'Para registrar en salud animal, primero agrega al menos un veterinario.'
+                    : 'Para agregar registros, primero crea al menos una ubicación.'
+              const ctaLabel =
+                needsLocation && needsVet
+                  ? 'Crear ubicación y veterinario'
+                  : needsVet
+                    ? 'Agregar veterinario'
+                    : 'Crear ubicación'
+              const ctaIcon = needsLocation ? 'map-pin' : 'user-plus'
+              return (
+                <Tooltip
+                  interactive
+                  className="max-md:flex-1"
+                  tip={
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span>{tipMessage}</span>
+                      {inRouter ? (
+                        <PrerequisiteTourButton
+                          label={ctaLabel}
+                          icon={ctaIcon}
+                          needLocation={needsLocation}
+                          needVet={needsVet}
+                        />
+                      ) : (
+                        <Button
+                          variant="tertiary"
+                          size="sm"
+                          className="h-auto px-0 py-0.5 text-xs"
+                          iconLeft={<Icon name={ctaIcon} size={13} />}
+                          onClick={() => {
+                            startPrerequisiteTour({
+                              needLocation: needsLocation,
+                              needVet: needsVet,
+                            })
+                          }}
+                        >
+                          {ctaLabel}
+                        </Button>
+                      )}
+                    </div>
+                  }
+                >
+                  {button}
+                </Tooltip>
+              )
+            })()}
         </div>
       </Fold>
     </div>
@@ -150,6 +233,34 @@ export function ModuleActions({
 }
 
 const SWAP = 'animate-tc-fade-up motion-reduce:animate-none'
+
+function PrerequisiteTourButton({
+  label,
+  icon,
+  needLocation,
+  needVet,
+}: {
+  label: string
+  icon: string
+  needLocation: boolean
+  needVet: boolean
+}) {
+  const navigate = useNavigate()
+  return (
+    <Button
+      variant="tertiary"
+      size="sm"
+      className="h-auto px-0 py-0.5 text-xs"
+      iconLeft={<Icon name={icon} size={13} />}
+      onClick={() => {
+        startPrerequisiteTour({ needLocation, needVet })
+        navigate(needLocation ? '/sedes?tour=nueva' : '/usuarios?tour=veterinario')
+      }}
+    >
+      {label}
+    </Button>
+  )
+}
 
 interface CreateAction {
   label: string

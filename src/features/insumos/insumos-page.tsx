@@ -1061,7 +1061,7 @@ function MovimientosTab() {
       ) : (
         <>
           {/* Desktop */}
-          <DataTable className="hidden md:block">
+          <DataTable className="hidden md:block" isEmpty={filtered.length === 0}>
             <DataHead>
               <ColumnHeads columns={columns} controls={table} />
             </DataHead>
@@ -1704,138 +1704,138 @@ function InsumosContent() {
             )}
 
             {/* ── Desktop table (lg+) ────────────────────────────────────────── */}
-            {filtered.length > 0 && (
-              <DataTable className="hidden lg:block">
-                <DataHead>
-                  {canDelete && (
-                    <SelectAllTh
-                      checkRef={headerCheckRef}
-                      checked={allSelectedOnPage}
-                      onChange={toggleSelectAll}
-                    />
-                  )}
-                  <ColumnHeads
-                    columns={columns}
-                    controls={table}
-                    skip={hasActions ? [] : ['acciones']}
+            <DataTable
+              className="hidden lg:block"
+              isEmpty={filtered.length === 0}
+              emptyState={null}
+            >
+              <DataHead>
+                {canDelete && (
+                  <SelectAllTh
+                    checkRef={headerCheckRef}
+                    checked={allSelectedOnPage}
+                    onChange={toggleSelectAll}
                   />
-                </DataHead>
-                <tbody>
-                  {paginated.map((r) => (
-                    <DataRow key={r._uuid} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
-                      {canDelete && (
-                        <SelectCell
-                          label={r.nombre}
-                          checked={selectedIds.has(r._uuid)}
-                          onChange={() => toggleSelect(r._uuid)}
-                        />
-                      )}
-                      <IdCell>{r.id}</IdCell>
-                      <NameCell
-                        icon={<SupplyTypeIcon tipo={r.categoria} />}
-                        name={r.nombre}
-                        dirty={r._dirty}
-                        onOpen={() => setModal({ kind: 'detail', row: r })}
+                )}
+                <ColumnHeads
+                  columns={columns}
+                  controls={table}
+                  skip={hasActions ? [] : ['acciones']}
+                />
+              </DataHead>
+              <tbody>
+                {paginated.map((r) => (
+                  <DataRow key={r._uuid} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
+                    {canDelete && (
+                      <SelectCell
+                        label={r.nombre}
+                        checked={selectedIds.has(r._uuid)}
+                        onChange={() => toggleSelect(r._uuid)}
                       />
-                      <td className={cn(TD, 'text-foreground')}>{r.categoria}</td>
-                      <td className={cn(TD, 'text-muted-foreground')}>{r.proveedor || '-'}</td>
-                      <td
-                        className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}
-                      >
-                        {fmtQty(r.cantidad)} {r.unidad}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                        )}
-                      >
-                        {r.contenidoPorUnidad != null
-                          ? `${fmtQty(r.contenidoPorUnidad)} ${r.contenidoUnidad} / ${r.unidad}`
-                          : '-'}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                        )}
-                      >
-                        {fmtQty(r.minimo)} {r.unidad}
-                      </td>
-                      <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion || '-'}</td>
-                      <td className={cn(TD, 'text-muted-foreground')}>
-                        {facilityName(r.facility) || '-'}
-                      </td>
-                      <td className={TD}>
-                        <StockPill level={r._stock} />
-                      </td>
-                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                        {fmtDate(r.ultimaCompra)}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                        )}
-                      >
-                        {fmtCOP(r.unit_cost)}
-                      </td>
-                      <td className={cn(TD, 'max-w-[200px]')}>
-                        <ExpandableNote
-                          note={r.nota ?? null}
-                          onEdit={() =>
-                            guard(() => {
-                              setNoteText(r.nota ?? '')
-                              setModal({ kind: 'note', row: r })
-                            })
-                          }
-                          canWrite={canWrite}
-                        />
-                      </td>
-                      {hasActions && (
-                        <ActionsCell>
-                          {canWrite && (
-                            <RowAction
-                              icon="arrow-up-down"
-                              label={`Ajustar stock de ${r.nombre}`}
-                              title={isBlocked ? 'Compra un plan para continuar' : 'Ajustar stock'}
-                              onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
-                            />
-                          )}
-                          <RowAction
-                            icon="history"
-                            label={`Historial de stock de ${r.nombre}`}
-                            title="Historial de stock"
-                            onClick={() => setModal({ kind: 'history', row: r })}
-                          />
-                          {canWrite && (
-                            <RowAction
-                              icon="pencil"
-                              label={`Editar ${r.nombre}`}
-                              title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                              onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                            />
-                          )}
-                          {canDelete && (
-                            <RowAction
-                              icon="trash-2"
-                              danger
-                              label={`Eliminar ${r.nombre}`}
-                              title={
-                                isBlocked
-                                  ? 'Compra un plan para continuar'
-                                  : 'Eliminar (solo para un registro cargado por error)'
-                              }
-                              onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                            />
-                          )}
-                        </ActionsCell>
+                    )}
+                    <IdCell>{r.id}</IdCell>
+                    <NameCell
+                      icon={<SupplyTypeIcon tipo={r.categoria} />}
+                      name={r.nombre}
+                      dirty={r._dirty}
+                      onOpen={() => setModal({ kind: 'detail', row: r })}
+                    />
+                    <td className={cn(TD, 'text-foreground')}>{r.categoria}</td>
+                    <td className={cn(TD, 'text-muted-foreground')}>{r.proveedor || '-'}</td>
+                    <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                      {fmtQty(r.cantidad)} {r.unidad}
+                    </td>
+                    <td
+                      className={cn(
+                        TD,
+                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
                       )}
-                    </DataRow>
-                  ))}
-                </tbody>
-              </DataTable>
-            )}
+                    >
+                      {r.contenidoPorUnidad != null
+                        ? `${fmtQty(r.contenidoPorUnidad)} ${r.contenidoUnidad} / ${r.unidad}`
+                        : '-'}
+                    </td>
+                    <td
+                      className={cn(
+                        TD,
+                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                      )}
+                    >
+                      {fmtQty(r.minimo)} {r.unidad}
+                    </td>
+                    <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion || '-'}</td>
+                    <td className={cn(TD, 'text-muted-foreground')}>
+                      {facilityName(r.facility) || '-'}
+                    </td>
+                    <td className={TD}>
+                      <StockPill level={r._stock} />
+                    </td>
+                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                      {fmtDate(r.ultimaCompra)}
+                    </td>
+                    <td
+                      className={cn(
+                        TD,
+                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                      )}
+                    >
+                      {fmtCOP(r.unit_cost)}
+                    </td>
+                    <td className={cn(TD, 'max-w-[200px]')}>
+                      <ExpandableNote
+                        note={r.nota ?? null}
+                        onEdit={() =>
+                          guard(() => {
+                            setNoteText(r.nota ?? '')
+                            setModal({ kind: 'note', row: r })
+                          })
+                        }
+                        canWrite={canWrite}
+                      />
+                    </td>
+                    {hasActions && (
+                      <ActionsCell>
+                        {canWrite && (
+                          <RowAction
+                            icon="arrow-up-down"
+                            label={`Ajustar stock de ${r.nombre}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Ajustar stock'}
+                            onClick={() => guard(() => setModal({ kind: 'stock', row: r }))}
+                          />
+                        )}
+                        <RowAction
+                          icon="history"
+                          label={`Historial de stock de ${r.nombre}`}
+                          title="Historial de stock"
+                          onClick={() => setModal({ kind: 'history', row: r })}
+                        />
+                        {canWrite && (
+                          <RowAction
+                            icon="pencil"
+                            label={`Editar ${r.nombre}`}
+                            title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                          />
+                        )}
+                        {canDelete && (
+                          <RowAction
+                            icon="trash-2"
+                            danger
+                            label={`Eliminar ${r.nombre}`}
+                            title={
+                              isBlocked
+                                ? 'Compra un plan para continuar'
+                                : 'Eliminar (solo para un registro cargado por error)'
+                            }
+                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                          />
+                        )}
+                      </ActionsCell>
+                    )}
+                  </DataRow>
+                ))}
+              </tbody>
+            </DataTable>
           </div>
         )}
       </ListPanel>

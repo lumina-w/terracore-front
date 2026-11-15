@@ -3,13 +3,7 @@ import { EmptyState } from '@/components/molecules/empty-state'
 import { batchMovementsDelta, useBatchMovements } from '@/hooks/useBatchMovements'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  NoResultsRow,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -34,6 +28,9 @@ import { useRole } from '@/hooks/useRole'
 import { db } from '@/lib/db'
 import { blocks } from '@/lib/facilityLock'
 import { QTY_DECIMALS } from '@/lib/quantity'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
 import { fmtDate, fmtMoney, fmtNumber, todayISO } from './format'
@@ -406,16 +403,21 @@ export function SalesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [batchCode, payments, facilities],
   )
+  const periodFilter = useFinancePeriod('month')
+  const filteredSales = useMemo(
+    () => filterByDateRange(sales, (s) => s.date, periodFilter.range),
+    [sales, periodFilter.range],
+  )
   const [query, setQuery] = useState('')
   const searched = useMemo(
-    () => searchRows(sales, query, columnSearchText(columns)),
-    [sales, query, columns],
+    () => searchRows(filteredSales, query, columnSearchText(columns)),
+    [filteredSales, query, columns],
   )
   const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
-  const pager = usePagination(table.rows, [query, table.filters])
+  const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
 
-  const total = sales.reduce((sum, s) => sum + s.total, 0)
-  const owed = sales.reduce((sum, s) => sum + owedOf(s), 0)
+  const total = filteredSales.reduce((sum, s) => sum + s.total, 0)
+  const owed = filteredSales.reduce((sum, s) => sum + owedOf(s), 0)
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -435,105 +437,116 @@ export function SalesTab({
   if (loading) return <TableSkeleton rows={5} label="Cargando ventas…" />
 
   return (
-    <>
-      {sales.length > 0 && <SalesCharts sales={sales} payments={payments} />}
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle
-              title="Ventas"
-              subtitle={
-                sales.length
-                  ? `${sales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
-                  : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
-              }
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {sales.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar ventas…"
-                  aria-label="Buscar ventas"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
+    <div className="space-y-6">
+      <FinancePeriodBar
+        ariaLabel="Período de ventas"
+        period={periodFilter.period}
+        onPeriodChange={periodFilter.setPeriod}
+        custom={periodFilter.custom}
+        onCustomChange={periodFilter.setCustom}
+        today={periodFilter.today}
+      />
+      <SalesCharts sales={filteredSales} payments={payments} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title="Ventas"
+          subtitle={
+            filteredSales.length
+              ? `${filteredSales.length} venta(s) · ${fmtMoney(total)} vendidos · ${fmtMoney(owed)} por cobrar`
+              : 'Lo que vendes, a su precio real. Una venta de un lote descuenta lo que el lote tiene disponible.'
+          }
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar ventas…"
+                aria-label="Buscar ventas"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
               {(query || table.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQuery('')
-                    table.reset()
-                  }}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
               )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
-      >
-        {sales.length === 0 ? (
-          <EmptyState
-            icon="hand-coins"
-            title="Sin ventas registradas"
-            description="Agrega tu primera venta para comenzar."
-          />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={columns} controls={table} />
-              </DataHead>
-              <tbody>
-                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
-                {pager.rows.map((s) => (
-                  <DataRow key={s.id} lock={lockOf(s.facility)}>
-                    <td className={tdCls}>{fmtDate(s.date)}</td>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {s.product}
-                      <DirtyIndicator isDirty={s.pending} />
-                    </td>
-                    <td className={tdCls}>{s.customer || '-'}</td>
-                    <td className={tdCls}>{s.batch ? (batchCode.get(s.batch) ?? '-') : '-'}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtNumber(s.quantity)} {s.unit}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums')}>
-                      {fmtMoney(s.unitPrice)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                      {fmtMoney(s.total)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right')}>
-                      <BalanceCell owed={owedOf(s)} settled="Cobrada" onOpen={() => setPaying(s)} />
-                    </td>
-                    <td className={tdCls}>
-                      <Badge tone={SALE_STATUS_TONE[statusOf(s)]}>
-                        {SALE_STATUS_LABEL[statusOf(s)]}
-                      </Badge>
-                    </td>
-                    <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={
-                          canWrite && !blocks(lockOf(s.facility), 'edit')
-                            ? () => setEditing(s)
-                            : undefined
-                        }
-                        onDelete={
-                          canDelete && !blocks(lockOf(s.facility), 'delete')
-                            ? () => setDeleting(s)
-                            : undefined
-                        }
-                      />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          {sales.length === 0 ? (
+            <EmptyState
+              icon="hand-coins"
+              title="Sin ventas registradas"
+              description="Agrega tu primera venta para comenzar."
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((s) => (
+                    <DataRow key={s.id} lock={lockOf(s.facility)}>
+                      <td className={tdCls}>{fmtDate(s.date)}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {s.product}
+                        <DirtyIndicator isDirty={s.pending} />
+                      </td>
+                      <td className={tdCls}>{s.customer || '-'}</td>
+                      <td className={tdCls}>{s.batch ? (batchCode.get(s.batch) ?? '-') : '-'}</td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>
+                        {fmtNumber(s.quantity)} {s.unit}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums')}>
+                        {fmtMoney(s.unitPrice)}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                        {fmtMoney(s.total)}
+                      </td>
+                      <td className={cn(tdCls, 'text-right')}>
+                        <BalanceCell
+                          owed={owedOf(s)}
+                          settled="Cobrada"
+                          onOpen={() => setPaying(s)}
+                        />
+                      </td>
+                      <td className={tdCls}>
+                        <Badge tone={SALE_STATUS_TONE[statusOf(s)]}>
+                          {SALE_STATUS_LABEL[statusOf(s)]}
+                        </Badge>
+                      </td>
+                      <td className={tdCls}>{facilityNameOf(s.facility) || '-'}</td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(s.facility), 'edit')
+                              ? () => setEditing(s)
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(s.facility), 'delete')
+                              ? () => setDeleting(s)
+                              : undefined
+                          }
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <SaleForm
@@ -599,6 +612,6 @@ export function SalesTab({
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

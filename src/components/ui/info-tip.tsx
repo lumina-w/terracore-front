@@ -1,6 +1,6 @@
 import { CircleHelp } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Popover } from '@/components/ui/popover'
+import { Popover, type PopoverProps } from '@/components/ui/popover'
 
 import { cn } from '@/lib/utils'
 
@@ -125,22 +125,50 @@ export function InfoTip({
  */
 export function Tooltip({
   tip,
+  interactive = false,
+  hoverOnly = false,
+  side = 'auto-top',
+  align = 'center',
   children,
   className,
 }: {
   tip: React.ReactNode
+  /** Keeps the tooltip open when moving the pointer onto it so buttons/links inside can be clicked. */
+  interactive?: boolean
+  hoverOnly?: boolean
+  side?: PopoverProps['side']
+  align?: PopoverProps['align']
   children: React.ReactNode
   className?: string
 }) {
   const id = useId()
   const ref = useRef<HTMLSpanElement>(null)
+  const closeTimer = useRef<number | null>(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
   const open = Boolean(tip) && (hovered || focused || pinned)
 
+  const clearCloseTimer = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }
+
+  const scheduleHoverClose = () => {
+    clearCloseTimer()
+    if (!interactive) {
+      setHovered(false)
+      return
+    }
+    closeTimer.current = window.setTimeout(() => setHovered(false), 120)
+  }
+
+  useEffect(() => () => clearCloseTimer(), [])
+
   useEffect(() => {
-    if (!pinned) return
+    if (!pinned || interactive) return
     const away = (e: Event) => {
       const t = e.target as Element | null
       if (!ref.current?.contains(t)) {
@@ -150,19 +178,26 @@ export function Tooltip({
     }
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
-  }, [pinned])
+  }, [pinned, interactive])
 
   return (
     <>
       <span
         ref={ref}
         aria-describedby={open ? id : undefined}
-        onClick={() => setPinned((p) => !p)}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') setHovered(true)
+        onClick={() => {
+          if (!hoverOnly) setPinned((p) => !p)
         }}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') {
+            clearCloseTimer()
+            setHovered(true)
+          }
+        }}
+        onPointerLeave={scheduleHoverClose}
+        onFocus={() => {
+          if (!hoverOnly) setFocused(true)
+        }}
         onBlur={() => setFocused(false)}
         className={cn('inline-flex', className)}
       >
@@ -171,13 +206,25 @@ export function Tooltip({
       <Popover
         open={open}
         anchor={ref}
-        tooltip
+        tooltip={!interactive}
+        role={interactive ? 'tooltip' : undefined}
+        onClose={() => {
+          setPinned(false)
+          setHovered(false)
+          setFocused(false)
+        }}
         id={id}
-        side="auto-top"
-        align="center"
+        side={side}
+        align={align}
         className={cn('max-w-[264px]', TOOLTIP_CLASS)}
       >
-        {tip}
+        {interactive ? (
+          <div onPointerEnter={clearCloseTimer} onPointerLeave={scheduleHoverClose}>
+            {tip}
+          </div>
+        ) : (
+          tip
+        )}
       </Popover>
     </>
   )

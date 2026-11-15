@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2 } from 'lucide-react'
+import { useTour } from '@/hooks/useTour'
+import { getPrerequisiteTour } from '@/lib/prerequisiteTour'
 import { FormGrid } from '@/components/molecules/form-grid'
 import { InputGroup } from '@/components/molecules/input-group'
 import { ModalFrame } from '@/components/molecules/modal-frame'
@@ -113,6 +115,57 @@ export function FacilityEditModal({
   const [saving, setSaving] = useState(false)
   const locations = useLocationsDraft(facility.id)
   const access = useFacilityAccessDraft(facility.id)
+  const { startSpotlight, stopTour } = useTour()
+
+  useEffect(() => {
+    const flow = getPrerequisiteTour()
+    if (!flow?.needLocation) return
+    const timer = window.setTimeout(() => {
+      if (tab !== 'ubicaciones') {
+        if (!document.querySelector('[data-tour="facility-locations-tab"]')) return
+        startSpotlight?.([
+          {
+            element: '[data-tour="facility-locations-tab"]',
+            title: 'Abre la pestaña Ubicaciones',
+            icon: 'map-pin',
+            position: 'bottom',
+            intro:
+              'Haz clic en <strong>Ubicaciones</strong> para agregar tu primera ubicación dentro de esta sede.',
+          },
+        ])
+        return
+      }
+      if (locations.rows.length === 0) {
+        if (!document.querySelector('[data-tour="add-location-row"]')) return
+        startSpotlight?.([
+          {
+            element: '[data-tour="add-location-row"]',
+            title: 'Agrega una ubicación',
+            icon: 'map-pin',
+            position: 'bottom',
+            intro:
+              'Escribe el nombre de la ubicación (por ejemplo, <em>Potrero 1</em>) y haz clic en <strong>Agregar</strong>.',
+          },
+        ])
+        return
+      }
+      if (!document.querySelector('[data-tour="facility-save-btn"]')) return
+      startSpotlight?.([
+        {
+          element: '[data-tour="facility-save-btn"]',
+          title: 'Guarda los cambios',
+          icon: 'check',
+          position: 'top',
+          intro: 'Haz clic en <strong>Guardar cambios</strong> para registrar la ubicación.',
+        },
+      ])
+    }, 120)
+    return () => {
+      window.clearTimeout(timer)
+      stopTour?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, locations.rows.length])
 
   const dataChanged =
     data.name.trim() !== start.name ||
@@ -154,7 +207,9 @@ export function FacilityEditModal({
       footer={
         <>
           <CancelButton onClick={onClose} />
-          <SaveButton disabled={!valid} loading={saving} onClick={save} />
+          <span data-tour="facility-save-btn">
+            <SaveButton disabled={!valid} loading={saving} onClick={save} />
+          </span>
         </>
       }
     >
@@ -166,7 +221,9 @@ export function FacilityEditModal({
           fullWidth
         >
           <Segment value="datos">Datos{mark(dataChanged)}</Segment>
-          <Segment value="ubicaciones">Ubicaciones{mark(locations.dirty)}</Segment>
+          <Segment value="ubicaciones" data-tour="facility-locations-tab">
+            Ubicaciones{mark(locations.dirty)}
+          </Segment>
           <Segment value="accesos">Accesos{mark(access.changes.size > 0)}</Segment>
         </Segmented>
         <div key={tab} className="animate-tc-fade-up">

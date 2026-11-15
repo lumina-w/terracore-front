@@ -76,6 +76,9 @@ export function LossesCharts({ losses }: { losses: LossRecord[] }) {
           kind="grouped"
           formatValue={fmtMoney}
           formatAxis={(value) => fmtMoney(value).replace('$ ', '')}
+          emptyIcon="trending-down"
+          emptyTitle="Sin pérdidas en el período"
+          emptyDescription="Aquí verás el valor estimado de las pérdidas registradas en cada mes."
         />
       </SectionCard>
       <SectionCard
@@ -87,6 +90,9 @@ export function LossesCharts({ losses }: { losses: LossRecord[] }) {
           total={fmtMoney(total)}
           totalLabel="pérdidas"
           formatValue={fmtMoney}
+          emptyIcon="trending-down"
+          emptyTitle="Sin pérdidas en el período"
+          emptyDescription="Aquí verás la participación y el valor estimado por causa."
           slices={causes.map(([cause, item], index) => ({
             name: CAUSE_LABELS[cause],
             value: item.total,

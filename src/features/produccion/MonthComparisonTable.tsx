@@ -27,7 +27,7 @@ export function MonthComparisonTable({
   previous: string
 }) {
   return (
-    <DataTable>
+    <DataTable isEmpty={rows.length === 0}>
       <DataHead>
         <StaticTh label="Producto" />
         <StaticTh label={previous} align="right" />

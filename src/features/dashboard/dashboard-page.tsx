@@ -179,6 +179,7 @@ export function DashboardPage() {
     companyAddress
   const weather = useWeather(weatherAddress)
   const { startTour } = useTour()
+  const [onboardingReady, setOnboardingReady] = useState(false)
   const tenantStatus = useTenantStatus()
   const operationType = tenantStatus?.operation_type ?? null
 
@@ -194,6 +195,7 @@ export function DashboardPage() {
     () => reopen?.supplyId ?? null,
   )
   const [detailAnimalId, setDetailAnimalId] = useState<string | null>(reopen?.animalId ?? null)
+  const [activityHasData, setActivityHasData] = useState(false)
   const leaveTo = useLeaveTo()
 
   const { metrics, animals, supplies, vaccines, batches, crops } = useMemo(() => {
@@ -276,17 +278,17 @@ export function DashboardPage() {
   }, [loadMe, location.key])
   useDataSynced(loadMe)
 
-  // The first tour waits for the tenant status as well as the data: before it
-  // the menu shows every module, and the tour would walk the ones a ganadera
-  // or agrícola tenant does not have.
+  // The first tour waits for the tenant status, the data, and the mandatory
+  // onboarding steps: before the status, the menu shows every module; before the
+  // 2 required steps, the blocking onboarding modal is open.
   const statusKnown = tenantStatus !== null
   useEffect(() => {
-    if (!loading && statusKnown) {
+    if (!loading && statusKnown && onboardingReady) {
       const t = setTimeout(() => startTour(false, operationType), 600)
       return () => clearTimeout(t)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, statusKnown])
+  }, [loading, statusKnown, onboardingReady])
 
   if (loading)
     return (
@@ -954,7 +956,7 @@ export function DashboardPage() {
           subtitleClassName="max-w-none"
         />
 
-        <OnboardingGuide />
+        <OnboardingGuide onRequiredCompleteChange={setOnboardingReady} />
 
         {/* KPI cards on the shared summary row: its toggle folds every card's detail. */}
         <SummaryCards
@@ -1086,7 +1088,7 @@ export function DashboardPage() {
           {access.animals && (
             <SectionCard
               title="Próximos refuerzos"
-              tone="info"
+              tone={vacunas.length > 0 ? 'info' : undefined}
               subtitle="Vacunas cuyo refuerzo vence en los próximos 30 días."
               action={
                 <TextAction
@@ -1169,7 +1171,7 @@ export function DashboardPage() {
 
           <SectionCard
             title="Actividad reciente"
-            tone="info"
+            tone={activityHasData ? 'info' : undefined}
             subtitle="Últimas 5 acciones, primero las pendientes de sincronizar."
             action={
               <TextAction
@@ -1180,7 +1182,7 @@ export function DashboardPage() {
               </TextAction>
             }
           >
-            <RecentActivity />
+            <RecentActivity onHasDataChange={setActivityHasData} />
           </SectionCard>
         </div>
       </div>

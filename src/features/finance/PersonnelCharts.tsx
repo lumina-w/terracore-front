@@ -6,7 +6,6 @@ import {
 } from '@/components/dashboard/productionSeries'
 import { ChartFilterBar } from '@/components/molecules/chart-filter-bar'
 import { DonutChart } from '@/components/molecules/donut-chart'
-import { EmptyState } from '@/components/molecules/empty-state'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SeriesChart, type SeriesChartPoint } from '@/components/molecules/series-chart'
 import { chartColor } from '@/lib/chartColors'
@@ -108,22 +107,16 @@ export function PersonnelCharts({
         subtitle="Distribución mensual de las horas registradas por trabajador."
       >
         <ChartFilterBar select={periodFilter}>{null}</ChartFilterBar>
-        {hourWorkers.length ? (
-          <SeriesChart
-            data={hoursData}
-            series={hourWorkers}
-            formatValue={(value) => `${fmtNumber(value)} h`}
-            formatAxis={(value) => `${fmtNumber(value)} h`}
-            totalLabel="Horas totales"
-          />
-        ) : (
-          <EmptyState
-            icon="clock"
-            title="Sin horas en el período"
-            description="Aquí verás las horas registradas por trabajador."
-            className="flex-1 justify-center"
-          />
-        )}
+        <SeriesChart
+          data={hoursData}
+          series={hourWorkers}
+          formatValue={(value) => `${fmtNumber(value)} h`}
+          formatAxis={(value) => `${fmtNumber(value)} h`}
+          totalLabel="Horas totales"
+          emptyIcon="clock"
+          emptyTitle="Sin horas en el período"
+          emptyDescription="Aquí verás las horas registradas por trabajador."
+        />
       </SectionCard>
 
       <SectionCard
@@ -131,32 +124,26 @@ export function PersonnelCharts({
         subtitle="Participación, valor y número de gastos por trabajador."
       >
         <ChartFilterBar select={periodFilter}>{null}</ChartFilterBar>
-        {costs.length ? (
-          <DonutChart
-            total={fmtMoney(totalCosts)}
-            totalLabel="registrado"
-            formatValue={fmtMoney}
-            slices={costs.map(([worker, item], index) => {
-              const worked = worker === 'unassigned' ? 0 : (hours.get(worker) ?? 0)
-              return {
-                name:
-                  worker === 'unassigned'
-                    ? 'Sin trabajador'
-                    : (workerName.get(worker) ?? 'Sin trabajador'),
-                value: item.total,
-                color: chartColor(index),
-                detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}${worked ? ` · ${fmtNumber(worked)} h` : ''}`,
-              }
-            })}
-          />
-        ) : (
-          <EmptyState
-            icon="hard-hat"
-            title="Sin gastos de personal en el período"
-            description="Aquí verás los pagos de salarios, jornales y contratistas por trabajador."
-            className="flex-1 justify-center"
-          />
-        )}
+        <DonutChart
+          total={fmtMoney(totalCosts)}
+          totalLabel="registrado"
+          formatValue={fmtMoney}
+          emptyIcon="hard-hat"
+          emptyTitle="Sin gastos de personal en el período"
+          emptyDescription="Aquí verás los pagos de salarios, jornales y contratistas por trabajador."
+          slices={costs.map(([worker, item], index) => {
+            const worked = worker === 'unassigned' ? 0 : (hours.get(worker) ?? 0)
+            return {
+              name:
+                worker === 'unassigned'
+                  ? 'Sin trabajador'
+                  : (workerName.get(worker) ?? 'Sin trabajador'),
+              value: item.total,
+              color: chartColor(index),
+              detail: `${fmtMoney(item.total)} · ${item.count} gasto${item.count === 1 ? '' : 's'}${worked ? ` · ${fmtNumber(worked)} h` : ''}`,
+            }
+          })}
+        />
         <div className="sr-only">Horas registradas: {fmtNumber(totalHours)}.</div>
       </SectionCard>
     </div>

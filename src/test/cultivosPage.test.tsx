@@ -767,7 +767,9 @@ describe('Cultivos CSV import', () => {
     const ole = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0])
     await user.upload(input, new File([ole as BlobPart], 'viejo.xlsx'))
 
-    expect(await screen.findByText(/El formato \.xls .* no se admite/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/No se permite ese tipo de archivo \(\.xls,/),
+    ).toBeInTheDocument()
     expect(importCrops).not.toHaveBeenCalled()
   })
 

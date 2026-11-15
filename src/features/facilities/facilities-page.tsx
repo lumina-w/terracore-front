@@ -5,7 +5,7 @@ import { Notice } from '@/components/molecules/notice'
 import { countFacilityRecords, type FacilityRecordCount } from '@/lib/facilityLock'
 import { Building2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ModalFrame } from '@/components/molecules/modal-frame'
@@ -27,6 +27,13 @@ import { Switch } from '@/components/ui/switch'
 import { useFacilities } from '@/hooks/useFacilities'
 import { useRole } from '@/hooks/useRole'
 import { useTenantStatus } from '@/hooks/useTenantStatus'
+import { useTour } from '@/hooks/useTour'
+import {
+  clearPrerequisiteTour,
+  getPrerequisiteTour,
+  startPrerequisiteTour,
+  updatePrerequisiteTour,
+} from '@/lib/prerequisiteTour'
 import { useTrialGuard } from '@/hooks/useTrialGuard'
 import { resolvePlanLimit } from '@/lib/plan'
 import { TENANT_STATUS_CHANGED } from '@/lib/operation'
@@ -225,6 +232,7 @@ function FacilitiesContent() {
   } | null>(null)
   const {
     all: allLocations,
+    loading: locationsLoading,
     rename: renameLocation,
     move: moveLocation,
     remove: removeLocation,
@@ -270,8 +278,13 @@ function FacilitiesContent() {
 
   // `/sedes?nueva=1` is the direct way in from the "create your first facility"
   // dialog and the onboarding: it opens the creation form once, then clears itself.
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [returnToPanel, setReturnToPanel] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const wantsNew = searchParams.get('nueva') === '1'
+  const wantsTour = searchParams.get('tour') === 'nueva'
+  const { startSpotlight, stopTour } = useTour()
   // `/sedes?accesos=<facility id | 1>` opens the access modal (old links to
   // /sedes/permisos and the access notifications land here).
   const wantsAccess = searchParams.get('accesos')
@@ -283,6 +296,9 @@ function FacilitiesContent() {
   }, [wantsAccess, loading, isAdmin])
   useEffect(() => {
     if (!wantsNew || loading) return
+    if ((location.state as { fromOnboarding?: boolean } | null)?.fromOnboarding) {
+      setReturnToPanel(true)
+    }
     setSearchParams({}, { replace: true })
     if (!isAdmin) return
     guard(() =>
@@ -292,6 +308,65 @@ function FacilitiesContent() {
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsNew, loading, isAdmin])
+
+  useEffect(() => {
+    if (wantsTour) {
+      setSearchParams({}, { replace: true })
+      if (!getPrerequisiteTour()) {
+        startPrerequisiteTour({ needLocation: true, needVet: false })
+      }
+    }
+    if (loading || locationsLoading || !isAdmin) return
+    const flow = getPrerequisiteTour()
+    if (!flow?.needLocation) return
+
+    if (allLocations.length > 0) {
+      stopTour?.()
+      if (flow.needVet) {
+        updatePrerequisiteTour({ needLocation: false })
+        navigate('/usuarios?tour=veterinario')
+      } else {
+        clearPrerequisiteTour()
+      }
+      return
+    }
+
+    if (modal) return
+
+    const timer = window.setTimeout(() => {
+      const manageTarget = document.querySelector('[data-tour="manage-facility-btn"]')
+      const addTarget = document.querySelector('[data-tour="add-facility-btn"]')
+      if (facilities.length > 0 && manageTarget) {
+        startSpotlight?.([
+          {
+            element: '[data-tour="manage-facility-btn"]',
+            title: 'Agrega una ubicación',
+            icon: 'map-pin',
+            position: 'bottom',
+            intro:
+              'Haz clic en <strong>Gestionar</strong> para abrir la pestaña Ubicaciones y crear tu primera ubicación.',
+          },
+        ])
+        return
+      }
+      if (!addTarget) return
+      startSpotlight?.([
+        {
+          element: '[data-tour="add-facility-btn"]',
+          title: 'Agrega una sede y ubicación',
+          icon: 'map-pin',
+          position: 'bottom',
+          intro:
+            'Haz clic en <strong>Agregar sede</strong> para crear tu primera sede y luego agregar una ubicación.',
+        },
+      ])
+    }, 120)
+    return () => {
+      window.clearTimeout(timer)
+      stopTour?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsTour, loading, locationsLoading, isAdmin, facilities.length, allLocations.length, modal])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -339,15 +414,17 @@ function FacilitiesContent() {
               <Button
                 variant="primary"
                 size="md"
+                data-tour="add-facility-btn"
                 iconLeft={<Icon name="map-pin" size={15} />}
                 className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
-                onClick={() =>
+                onClick={() => {
+                  stopTour?.()
                   guard(() =>
                     atFacilityLimit
                       ? setPlanLimit({ nextPlan: facilityLimit?.next_plan ?? null })
                       : setModal({ kind: 'new' }),
                   )
-                }
+                }}
               >
                 Agregar sede
               </Button>
@@ -537,8 +614,12 @@ function FacilitiesContent() {
                   <Button
                     variant="primary"
                     size="sm"
+                    data-tour={f.id === filtered[0]?.id ? 'manage-facility-btn' : undefined}
                     iconLeft={<Icon name="settings-2" size={14} />}
-                    onClick={() => setModal({ kind: 'detail', row: f })}
+                    onClick={() => {
+                      stopTour?.()
+                      setModal({ kind: 'detail', row: f })
+                    }}
                   >
                     Gestionar
                   </Button>
@@ -564,9 +645,13 @@ function FacilitiesContent() {
           onCancel={() => setModal(null)}
           onSave={async (draft) => {
             try {
+              const wasFirst = facilities.length === 0
               await create(draft)
               finishModal()
               showToast(`Sede ${draft.name} agregada`)
+              if (returnToPanel && wasFirst) {
+                navigate('/panel', { replace: true })
+              }
             } catch (e) {
               reportError(e)
             }

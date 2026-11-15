@@ -1,4 +1,7 @@
-const TERMS_LINK = 'font-semibold text-primary underline-offset-2 hover:underline'
+import { TextAction } from '@/components/ui/text-action'
+
+const TERMS_URL = 'https://terracoreapp.co/terminos/'
+const PRIVACY_URL = 'https://terracoreapp.co/privacidad/'
 
 /**
  * Label of the acceptance checkbox, wherever it is asked: the email signup, the step before a
@@ -9,22 +12,12 @@ const TERMS_LINK = 'font-semibold text-primary underline-offset-2 hover:underlin
 export const TermsLabel = () => (
   <>
     Acepto los{' '}
-    <a
-      target="_blank"
-      href="https://terracoreapp.co/terminos/"
-      className={TERMS_LINK}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <TextAction href={TERMS_URL} onClick={(e) => e.stopPropagation()}>
       Términos
-    </a>{' '}
+    </TextAction>{' '}
     y la{' '}
-    <a
-      target="_blank"
-      href="https://terracoreapp.co/privacidad/"
-      className={TERMS_LINK}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <TextAction href={PRIVACY_URL} onClick={(e) => e.stopPropagation()}>
       Política de privacidad
-    </a>
+    </TextAction>
   </>
 )

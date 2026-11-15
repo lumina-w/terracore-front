@@ -1013,143 +1013,137 @@ function CultivosContent() {
         )}
 
         {/* ── Desktop table (lg+) ── */}
-        {data.length > 0 && (
-          <DataTable className="hidden lg:block">
-            <DataHead>
-              {canDelete && (
-                <SelectAllTh
-                  checkRef={headerCheckRef}
-                  checked={allSelectedOnPage}
-                  onChange={toggleSelectAll}
-                />
-              )}
-              <ColumnHeads
-                columns={columns}
-                controls={table}
-                skip={hasActions ? [] : ['acciones']}
+        <DataTable className="hidden lg:block" isEmpty={data.length === 0} emptyState={null}>
+          <DataHead>
+            {canDelete && (
+              <SelectAllTh
+                checkRef={headerCheckRef}
+                checked={allSelectedOnPage}
+                onChange={toggleSelectAll}
               />
-            </DataHead>
-            <tbody>
-              {displayData.map((r) => (
-                <DataRow key={r.id} selected={selectedIds.has(r.id)} lock={rowLock(r)}>
-                  {canDelete && (
-                    <SelectCell
-                      label={r.code}
-                      checked={selectedIds.has(r.id)}
-                      onChange={() => toggleSelect(r.id)}
-                    />
-                  )}
-                  <IdCell>
-                    {r.code}
-                    <DirtyIndicator isDirty={r._dirty} />
-                  </IdCell>
-                  <NameCell
-                    icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
-                    name={cropDisplayName(r)}
-                    onOpen={() => setModal({ kind: 'detail', row: r })}
+            )}
+            <ColumnHeads columns={columns} controls={table} skip={hasActions ? [] : ['acciones']} />
+          </DataHead>
+          <tbody>
+            {displayData.map((r) => (
+              <DataRow key={r.id} selected={selectedIds.has(r.id)} lock={rowLock(r)}>
+                {canDelete && (
+                  <SelectCell
+                    label={r.code}
+                    checked={selectedIds.has(r.id)}
+                    onChange={() => toggleSelect(r.id)}
                   />
-                  <td className={cn(TD, 'text-muted-foreground')}>{CROP_TYPE_LABEL[r.type]}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
-                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                    {fmtDate(r.planting_date)}
-                  </td>
-                  <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
-                    {fmtHa(Number(r.area_hectares))} ha
-                    {(r.partial_losses ?? []).length > 0 && (
-                      <span className="block text-2xs font-normal text-destructive-700">
-                        {fmtHa(lostArea(r))} ha perdidas
-                      </span>
-                    )}
-                  </td>
-                  <td
-                    className={cn(
-                      TD,
-                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                    )}
-                  >
-                    {r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
-                  </td>
-                  <td
-                    className={cn(
-                      TD,
-                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                    )}
-                  >
-                    {r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
-                  </td>
-                  <td className={TD}>
-                    <CycleBadge crop={r} />
-                  </td>
-                  {showClosed && (
-                    <>
-                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                        {fmtDate(r.closed_at ?? '')}
-                      </td>
-                      <td className={cn(TD, 'text-muted-foreground')}>
-                        {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
-                      </td>
-                      <td className={cn(TD, 'max-w-[200px]')}>
-                        <ExpandableNote note={r.close_note || null} />
-                      </td>
-                    </>
+                )}
+                <IdCell>
+                  {r.code}
+                  <DirtyIndicator isDirty={r._dirty} />
+                </IdCell>
+                <NameCell
+                  icon={<CropTypeIcon type={r.type} label={CROP_TYPE_LABEL[r.type]} />}
+                  name={cropDisplayName(r)}
+                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                />
+                <td className={cn(TD, 'text-muted-foreground')}>{CROP_TYPE_LABEL[r.type]}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.variety || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {fmtDate(r.planting_date)}
+                </td>
+                <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                  {fmtHa(Number(r.area_hectares))} ha
+                  {(r.partial_losses ?? []).length > 0 && (
+                    <span className="block text-2xs font-normal text-destructive-700">
+                      {fmtHa(lostArea(r))} ha perdidas
+                    </span>
                   )}
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>
-                    {facilityName(r.facility) ?? '-'}
-                  </td>
-                  <td className={cn(TD, 'max-w-[200px]')}>
-                    <ExpandableNote
-                      note={r.note || null}
-                      onEdit={() => guard(() => openNoteEditor(r))}
-                      canWrite={canWrite}
-                    />
-                  </td>
-                  {hasActions && (
-                    <ActionsCell>
-                      {canWrite && (
-                        <RowAction
-                          icon="pencil"
-                          label={`Editar ${r.code}`}
-                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                        />
-                      )}
-                      {canWrite && !r.close_reason && (
-                        <RowAction
-                          icon="cloud-hail"
-                          label={`Registrar pérdida parcial de ${r.code}`}
-                          title="Registrar pérdida parcial"
-                          onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
-                        />
-                      )}
-                      {canWrite && (
-                        <RowAction
-                          icon={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
-                          label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
-                          title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
-                          onClick={() =>
-                            guard(() =>
-                              setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
-                            )
-                          }
-                        />
-                      )}
-                      {canDelete && (
-                        <RowAction
-                          icon="trash-2"
-                          danger
-                          label={`Eliminar ${r.code}`}
-                          title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
-                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                        />
-                      )}
-                    </ActionsCell>
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
                   )}
-                </DataRow>
-              ))}
-            </tbody>
-          </DataTable>
-        )}
+                >
+                  {r.planting_cost == null ? '-' : fmtCOP(Number(r.planting_cost))}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                  )}
+                >
+                  {r.maintenance_cost == null ? '-' : fmtCOP(Number(r.maintenance_cost))}
+                </td>
+                <td className={TD}>
+                  <CycleBadge crop={r} />
+                </td>
+                {showClosed && (
+                  <>
+                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                      {fmtDate(r.closed_at ?? '')}
+                    </td>
+                    <td className={cn(TD, 'text-muted-foreground')}>
+                      {r.loss_cause ? LOSS_CAUSE_LABEL[r.loss_cause] : '-'}
+                    </td>
+                    <td className={cn(TD, 'max-w-[200px]')}>
+                      <ExpandableNote note={r.close_note || null} />
+                    </td>
+                  </>
+                )}
+                <td className={cn(TD, 'text-muted-foreground')}>{r.location || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {facilityName(r.facility) ?? '-'}
+                </td>
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote
+                    note={r.note || null}
+                    onEdit={() => guard(() => openNoteEditor(r))}
+                    canWrite={canWrite}
+                  />
+                </td>
+                {hasActions && (
+                  <ActionsCell>
+                    {canWrite && (
+                      <RowAction
+                        icon="pencil"
+                        label={`Editar ${r.code}`}
+                        title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      />
+                    )}
+                    {canWrite && !r.close_reason && (
+                      <RowAction
+                        icon="cloud-hail"
+                        label={`Registrar pérdida parcial de ${r.code}`}
+                        title="Registrar pérdida parcial"
+                        onClick={() => guard(() => setModal({ kind: 'loss', row: r }))}
+                      />
+                    )}
+                    {canWrite && (
+                      <RowAction
+                        icon={r.close_reason ? 'rotate-ccw' : 'flag-triangle-right'}
+                        label={`${r.close_reason ? 'Reabrir ciclo de' : 'Cerrar ciclo de'} ${r.code}`}
+                        title={r.close_reason ? 'Reabrir ciclo' : 'Cerrar ciclo'}
+                        onClick={() =>
+                          guard(() =>
+                            setModal({ kind: r.close_reason ? 'reopen' : 'close', row: r }),
+                          )
+                        }
+                      />
+                    )}
+                    {canDelete && (
+                      <RowAction
+                        icon="trash-2"
+                        danger
+                        label={`Eliminar ${r.code}`}
+                        title={isBlocked ? 'Compra un plan para continuar' : 'Eliminar'}
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
+                    )}
+                  </ActionsCell>
+                )}
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
       </ListPanel>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}

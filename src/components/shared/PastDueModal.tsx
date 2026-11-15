@@ -29,7 +29,7 @@ export function PastDueModal({ onClose }: Props) {
               navigate('/suscripcion')
             }}
           >
-            Actualizar tarjeta
+            Actualizar pago
           </Button>
           <ModalCloseButton onClick={onClose} />
         </>

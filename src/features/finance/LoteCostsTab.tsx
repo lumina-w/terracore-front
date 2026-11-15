@@ -1,13 +1,17 @@
+import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { SectionCard } from '@/components/molecules/section-card'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { ClearFiltersButton } from '@/components/molecules/module-actions'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { ColumnHeads, DataHead, DataRow, DataTable, TD } from '@/components/shared/DataTable'
 import { col, useTableControls } from '@/components/shared/useTableControls'
+import { db } from '@/lib/db'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { useLoteCosts } from '@/hooks/useFinance'
+import { filterByDateRange } from './summaryPeriod'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
 import { fmtMoney, fmtPct, productLabel } from './format'
@@ -45,9 +49,27 @@ const columns = [
   }),
 ]
 
-export function LoteCostsTab() {
+export function LoteCostsTab({
+  periodRange = null,
+}: {
+  periodRange?: { start: string; end: string } | null
+} = {}) {
   const { loteCosts, loading, error } = useLoteCosts()
-  const table = useTableControls(loteCosts, columns)
+  const batches = useLiveQuery(() => db.production_batches.toArray(), [])
+  const batchDate = useMemo(
+    () => new Map<string, string>((batches ?? []).map((b) => [b.id, String(b.date ?? '')])),
+    [batches],
+  )
+  const filteredCosts = useMemo(
+    () =>
+      filterByDateRange(
+        loteCosts,
+        (c) => batchDate.get(c.batch) || c.computedAt || '',
+        periodRange,
+      ),
+    [loteCosts, batchDate, periodRange],
+  )
+  const table = useTableControls(filteredCosts, columns)
 
   if (loading) return <TableSkeleton rows={5} label="Cargando rentabilidad por lote…" />
   if (error)
@@ -55,18 +77,16 @@ export function LoteCostsTab() {
 
   return (
     <div className="space-y-4">
-      {loteCosts.length > 0 && (
-        <ProfitabilityChart
-          title="Comparativo de rentabilidad por lote"
-          subtitle="Elige la métrica para comparar cada lote."
-          rows={loteCosts.map((cost) => ({
-            label: cost.batchCode,
-            revenue: cost.revenue,
-            costs: cost.totalCost,
-            profit: cost.margin,
-          }))}
-        />
-      )}
+      <ProfitabilityChart
+        title="Comparativo de rentabilidad por lote"
+        subtitle="Elige la métrica para comparar cada lote."
+        rows={filteredCosts.map((cost) => ({
+          label: cost.batchCode,
+          revenue: cost.revenue,
+          costs: cost.totalCost,
+          profit: cost.margin,
+        }))}
+      />
       <SectionCard
         className="overflow-hidden"
         title="Rentabilidad por lote"
@@ -92,67 +112,59 @@ export function LoteCostsTab() {
             description="Cuando registres lotes de producción, su costo aparecerá aquí."
           />
         ) : (
-          <DataTable>
+          <DataTable isEmpty={table.rows.length === 0}>
             <DataHead>
               <ColumnHeads columns={columns} controls={table} />
             </DataHead>
             <tbody>
-              {table.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length}>
-                    <EmptyState icon="search-x" title="Sin resultados" filtered />
+              {table.rows.map((c) => (
+                <DataRow key={c.id}>
+                  <td className={cn(TD, 'font-mono text-xs')}>
+                    <div className="flex items-center gap-2">
+                      {c.batchCode}
+                      {c.isOverBudget && (
+                        <span title="El costo total del lote supera su ingreso.">
+                          <Badge tone="error" dot={false}>
+                            <Icon name="alert-triangle" size={11} />
+                            Sobrecosto
+                          </Badge>
+                        </span>
+                      )}
+                    </div>
                   </td>
-                </tr>
-              ) : (
-                table.rows.map((c) => (
-                  <DataRow key={c.id}>
-                    <td className={cn(TD, 'font-mono text-xs')}>
-                      <div className="flex items-center gap-2">
-                        {c.batchCode}
-                        {c.isOverBudget && (
-                          <span title="El costo total del lote supera su ingreso.">
-                            <Badge tone="error" dot={false}>
-                              <Icon name="alert-triangle" size={11} />
-                              Sobrecosto
-                            </Badge>
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className={TD}>{productLabel(c.productType)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.revenue)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.suppliesCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.laborCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.otherCost)}</td>
-                    <td className={cn(TD, MONEY)}>{fmtMoney(c.totalCost)}</td>
-                    <td className={cn(TD, MONEY)}>
-                      {c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        MONEY,
-                        'font-semibold',
-                        c.margin < 0 ? 'text-destructive-900' : 'text-success-foreground',
-                      )}
-                    >
-                      {fmtMoney(c.margin)}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        MONEY,
-                        'font-semibold',
-                        c.marginPct !== null && c.marginPct < 0
-                          ? 'text-destructive-900'
-                          : 'text-foreground',
-                      )}
-                    >
-                      {fmtPct(c.marginPct)}
-                    </td>
-                  </DataRow>
-                ))
-              )}
+                  <td className={TD}>{productLabel(c.productType)}</td>
+                  <td className={cn(TD, MONEY)}>{fmtMoney(c.revenue)}</td>
+                  <td className={cn(TD, MONEY)}>{fmtMoney(c.suppliesCost)}</td>
+                  <td className={cn(TD, MONEY)}>{fmtMoney(c.laborCost)}</td>
+                  <td className={cn(TD, MONEY)}>{fmtMoney(c.otherCost)}</td>
+                  <td className={cn(TD, MONEY)}>{fmtMoney(c.totalCost)}</td>
+                  <td className={cn(TD, MONEY)}>
+                    {c.unitCost === null ? '-' : fmtMoney(c.unitCost)}
+                  </td>
+                  <td
+                    className={cn(
+                      TD,
+                      MONEY,
+                      'font-semibold',
+                      c.margin < 0 ? 'text-destructive-900' : 'text-success-foreground',
+                    )}
+                  >
+                    {fmtMoney(c.margin)}
+                  </td>
+                  <td
+                    className={cn(
+                      TD,
+                      MONEY,
+                      'font-semibold',
+                      c.marginPct !== null && c.marginPct < 0
+                        ? 'text-destructive-900'
+                        : 'text-foreground',
+                    )}
+                  >
+                    {fmtPct(c.marginPct)}
+                  </td>
+                </DataRow>
+              ))}
             </tbody>
           </DataTable>
         )}

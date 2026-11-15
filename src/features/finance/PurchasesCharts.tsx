@@ -93,6 +93,9 @@ export function PurchasesCharts({
           kind="grouped"
           formatValue={fmtMoney}
           formatAxis={(value) => fmtMoney(value).replace('$ ', '')}
+          emptyIcon="shopping-cart"
+          emptyTitle="Sin compras en el período"
+          emptyDescription="Aquí verás lo comprado frente a los pagos realizados en cada mes."
         />
       </SectionCard>
       <SectionCard
@@ -104,6 +107,9 @@ export function PurchasesCharts({
           total={fmtMoney(total)}
           totalLabel="comprado"
           formatValue={fmtMoney}
+          emptyIcon="shopping-cart"
+          emptyTitle="Sin compras en el período"
+          emptyDescription="Aquí verás la participación y el valor comprado por proveedor."
           slices={suppliers.map(([name, supplier], index) => ({
             name,
             value: supplier.total,

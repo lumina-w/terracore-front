@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { moneyRule } from '@/components/shared/importCommon'
 import { csvEscape } from '@/lib/csv'
 import { ANIMAL_CSV_COLS, animalImportSpecs } from '@/features/animales/importSpecs'
 import {
@@ -43,15 +42,16 @@ describe('parseAnimalesCsv', () => {
     expect(ok.ok).toBe(true)
     expect(ok.data?.purchase_price).toBe(2500000.5)
     expect(parseAnimalesCsv(`${HEADER}\n${ROW('0')}`, ctx).rows[0].data?.purchase_price).toBe(0)
-    for (const bad of ['1.500.000', '$2500000', '2500000.50', '-5']) {
+    const grouped = parseAnimalesCsv(`${HEADER}\n${ROW('1.500.000')}`, ctx).rows[0]
+    expect(grouped.ok).toBe(true)
+    expect(grouped.data?.purchase_price).toBe(1500000)
+    for (const bad of ['1.500', '$2500000', '-5']) {
       const r = parseAnimalesCsv(`${HEADER}\n${ROW(bad)}`, ctx).rows[0]
       expect(r.ok).toBe(false)
-      expect(r.error).toContain(
-        `Columna Precio adq.: "${bad}" no es válido. ${moneyRule(ANIMAL_PRICE_ZERO_HINT)}`,
-      )
+      expect(r.error).toContain(`Columna Precio_adq: "${bad}" no es un número válido`)
     }
     const empty = parseAnimalesCsv(`${HEADER}\n${ROW('')}`, ctx).rows[0]
-    expect(empty.error).toContain('Columna Precio adq.: vacío (requerido)')
+    expect(empty.error).toContain('Columna Precio_adq: vacío, requerido.')
   })
 
   it('resolves Sede by name, refuses an unknown one and leaves a blank one to the page', () => {
@@ -112,8 +112,10 @@ describe('Peso and Nacimiento cells', () => {
     expect(rows[0].data?.peso).toBe(445.5)
   })
 
-  it('refuses a dot: the decimal is a comma, as in the forms', () => {
-    expect(parseAnimalesCsv(row('445.5'), ctx).rows[0].error).toContain('Número con coma')
+  it('reads a decimal point the same as a decimal comma', () => {
+    const parsed = parseAnimalesCsv(row('445.5'), ctx).rows[0]
+    expect(parsed.ok).toBe(true)
+    expect(parsed.data?.peso).toBe(445.5)
   })
 
   it('refuses a weight that is not a number instead of importing 0', () => {

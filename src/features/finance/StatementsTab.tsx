@@ -12,7 +12,6 @@ import {
   DataRow,
   DataTable,
   NameCell,
-  NoResultsRow,
   TD,
 } from '@/components/shared/DataTable'
 import { useEffect, useMemo, useState } from 'react'
@@ -368,12 +367,14 @@ function MonthlyHistory({
       setSelectedId(statements[0].id)
     }
   }, [statements, selectedId])
+  const today = todayInBogota()
   const columns = useMemo(
     () => [
       col<Statement>({
         key: 'period',
         label: 'Período',
         filter: 'date',
+        maxDate: today,
         value: (s) => s.periodEnd,
       }),
       col<Statement>({
@@ -405,7 +406,7 @@ function MonthlyHistory({
         value: (s) => (s.isClosed ? 'Cerrado' : 'Abierto'),
       }),
     ],
-    [],
+    [today],
   )
   const table = useTableControls(statements, columns, {}, { key: 'period', dir: 'desc' })
 
@@ -468,12 +469,11 @@ function MonthlyHistory({
           </ListPanelHeader>
         }
       >
-        <DataTable>
+        <DataTable isEmpty={table.rows.length === 0}>
           <DataHead>
             <ColumnHeads columns={columns} controls={table} />
           </DataHead>
           <tbody>
-            {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
             {table.rows.map((statement) => (
               <DataRow key={statement.id} selected={statement.id === selected.id}>
                 <NameCell

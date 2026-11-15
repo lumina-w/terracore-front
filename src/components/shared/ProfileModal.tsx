@@ -15,6 +15,7 @@ import { documentError, toDocumentType } from '@/lib/document'
 import { filterNit, nitError } from '@/lib/nit'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
+import { useTour } from '@/hooks/useTour'
 import { phoneError } from '@/lib/phone'
 import { isValidEmail, normalizeEmail } from '@/lib/email'
 import { REQUIRED_MSG, isBlank } from '@/lib/requiredFields'
@@ -97,14 +98,18 @@ export function ProfileModal({
   onClose,
   onSave,
   onNotify,
+  highlightPasswordTab = false,
 }: {
   onClose: () => void
   onSave: (msg: string, kind?: 'ok' | 'error') => void
   /** A message that leaves the modal open (the photo was changed). */
   onNotify?: (msg: string, kind?: 'ok' | 'error') => void
+  /** Highlights the Password tab with the Tour tooltip when opened from the Google password banner. */
+  highlightPasswordTab?: boolean
 }) {
   useEscapeToClose(onClose)
   const { blockedOffline, modal: connectionModal } = useConnectionGuard(PASSWORD_NEEDS_CONNECTION)
+  const { startSpotlight, stopTour } = useTour()
   const [tab, setTab] = useState<Tab>('personal')
   const [planStatus, setPlanStatus] = useState<{
     plan: string
@@ -221,6 +226,27 @@ export function ProfileModal({
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    if (!highlightPasswordTab) return
+    const timer = window.setTimeout(() => {
+      if (!document.querySelector('[data-tour="profile-password-tab"]')) return
+      startSpotlight?.([
+        {
+          element: '[data-tour="profile-password-tab"]',
+          title: 'Agrega tu contraseña',
+          icon: 'key-round',
+          position: 'bottom',
+          intro:
+            'Entra a la pestaña <strong>Contraseña</strong> para crear tu clave y poder iniciar sesión también con tu correo.',
+        },
+      ])
+    }, 180)
+    return () => {
+      window.clearTimeout(timer)
+      stopTour?.()
+    }
+  }, [highlightPasswordTab, startSpotlight, stopTour])
+
   const emailChanged =
     initialProfile !== null &&
     normalizeEmail(profile.correo) !== normalizeEmail(initialProfile.correo)
@@ -331,8 +357,12 @@ export function ProfileModal({
             </button>
             <button
               type="button"
+              data-tour="profile-password-tab"
               className={tabCls(tab === 'password')}
-              onClick={() => setTab('password')}
+              onClick={() => {
+                setTab('password')
+                stopTour?.()
+              }}
             >
               <Icon name="key-round" size={16} />
               Contraseña
@@ -785,6 +815,7 @@ export function ProfileModal({
                         has_usable_password: true,
                       }).catch(() => {})
                       setHasPassword(true)
+                      window.dispatchEvent(new CustomEvent('tc:profile-updated'))
                     }
                     onSave(hasPassword ? 'Contraseña actualizada' : 'Contraseña creada')
                     onClose()

@@ -54,11 +54,36 @@ let activeTour: ReturnType<typeof introJs> | null = null
 /** For tests: whether a tour is open. */
 export const isTourActive = (): boolean => activeTour !== null
 
+export interface SpotlightStep {
+  element: string
+  title?: string
+  intro: string
+  position?: 'top' | 'bottom' | 'left' | 'right' | 'auto'
+  icon?: string
+  tooltipClass?: string
+  highlightClass?: string
+}
+
 export function useTour() {
   const instanceRef = useRef<ReturnType<typeof introJs> | null>(null)
 
-  const begin = useCallback(
-    (force: boolean, operation: OperationType | null | undefined, firstName: string) => {
+  const runTour = useCallback(
+    ({
+      steps,
+      force,
+      markSeen,
+      isDesktop,
+      doneLabel = '¡Empezar!',
+      disableInteraction = true,
+    }: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      steps: any[]
+      force: boolean
+      markSeen: boolean
+      isDesktop: boolean
+      doneLabel?: string
+      disableInteraction?: boolean
+    }) => {
       if (activeTour) {
         // An automatic start never stacks on an open tour; "?" restarts it.
         if (!force) return
@@ -66,14 +91,6 @@ export function useTour() {
         activeTour = null
         void previous.exit(true)
       }
-
-      const isDesktop = isDesktopViewport()
-      const steps = tourService.resolveSteps(
-        isDesktop,
-        operation ?? savedOperation(),
-        firstName,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ) as any[]
 
       const instance = introJs()
       instanceRef.current = instance
@@ -83,15 +100,15 @@ export function useTour() {
         steps,
         nextLabel: 'Siguiente',
         prevLabel: 'Anterior',
-        doneLabel: '¡Empezar!',
+        doneLabel,
         skipLabel: 'Cerrar',
         tooltipClass: 'tc-tour-tooltip',
         highlightClass: 'tc-tour-highlight',
         overlayOpacity: 0.5,
         showBullets: false,
-        showProgress: true,
+        showProgress: steps.length > 1,
         exitOnOverlayClick: false,
-        disableInteraction: true,
+        disableInteraction,
         scrollToElement: true,
         autoPosition: true,
       })
@@ -129,7 +146,7 @@ export function useTour() {
         if (sheetOpen) setSheet(false)
         sheetOpen = false
         if (activeTour === instance) activeTour = null
-        tourService.markTourSeen()
+        if (markSeen) tourService.markTourSeen()
       }
 
       // intro.js removes its tooltip at once: close it like every modal, the opening backwards.
@@ -146,6 +163,20 @@ export function useTour() {
       void instance.start()
     },
     [],
+  )
+
+  const begin = useCallback(
+    (force: boolean, operation: OperationType | null | undefined, firstName: string) => {
+      const isDesktop = isDesktopViewport()
+      const steps = tourService.resolveSteps(
+        isDesktop,
+        operation ?? savedOperation(),
+        firstName,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ) as any[]
+      runTour({ steps, force, markSeen: true, isDesktop })
+    },
+    [runTour],
   )
 
   const startTour = useCallback(
@@ -167,5 +198,27 @@ export function useTour() {
     startTour(true)
   }, [startTour])
 
-  return { startTour, resetAndStart }
+  /** Highlights one or more specific UI targets using the shared Tour tooltip without altering tourSeen. */
+  const startSpotlight = useCallback(
+    (steps: SpotlightStep[], options?: { doneLabel?: string; disableInteraction?: boolean }) => {
+      runTour({
+        steps,
+        force: true,
+        markSeen: false,
+        isDesktop: true,
+        doneLabel: options?.doneLabel ?? 'Entendido',
+        disableInteraction: options?.disableInteraction ?? false,
+      })
+    },
+    [runTour],
+  )
+
+  const stopTour = useCallback(() => {
+    const current = instanceRef.current
+    if (!current || activeTour !== current) return
+    activeTour = null
+    void current.exit(true)
+  }, [])
+
+  return { startTour, resetAndStart, startSpotlight, stopTour }
 }

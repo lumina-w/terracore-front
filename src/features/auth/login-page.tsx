@@ -69,9 +69,6 @@ import {
 
 // ────────────────────────────────────────────────────────────────────
 
-const TERMS_URL = 'https://terracoreapp.co/terminos/'
-const PRIVACY_URL = 'https://terracoreapp.co/privacidad/'
-
 const LICENSE_TIP =
   'Es el código que compraste. Al activarlo, tu plan empieza de inmediato y reemplaza la prueba gratuita. Si no tienes uno, déjalo vacío y empiezas con la prueba.'
 const REFERRAL_TIP =
@@ -332,6 +329,7 @@ export function LoginPage() {
         nombreLegal,
         referralCode,
         documentoTipo,
+        signupAcceptTerms,
       )
       setConfirmationEmail(signupEmail)
       setConfirmFromLogin(false)
@@ -715,26 +713,16 @@ export function LoginPage() {
             {resendError && <Notice tone="error">{resendError}</Notice>}
           </form>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {countdown > 0 ? (
-              <Button variant="ghost" size="sm" disabled>
-                Reenviar en {countdown}s
-              </Button>
+              <TextAction disabled>Reenviar en {countdown}s</TextAction>
             ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={resending}
-                onClick={handleResend}
-                iconLeft={<RotateCw size={14} />}
-              >
+              <TextAction disabled={resending} onClick={handleResend} icon={<RotateCw size={14} />}>
                 {resending ? 'Enviando…' : '¿No recibiste el código? Reenviar'}
-              </Button>
+              </TextAction>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              iconLeft={<ArrowLeft size={14} />}
+            <TextAction
+              icon={<ArrowLeft size={14} />}
               onClick={() => {
                 if (confirmFromLogin) setTab('login')
                 setConfirmFromLogin(false)
@@ -747,7 +735,7 @@ export function LoginPage() {
               }}
             >
               {confirmFromLogin ? 'Volver al inicio de sesión' : 'Volver al registro'}
-            </Button>
+            </TextAction>
           </div>
         </div>
       ) : forgotPassword ? (
@@ -1455,18 +1443,7 @@ export function LoginPage() {
                       <Checkbox
                         checked={signupAcceptTerms}
                         onCheckedChange={setSignupAcceptTerms}
-                        label={
-                          <>
-                            Acepto los{' '}
-                            <TextAction href={TERMS_URL} onClick={(e) => e.stopPropagation()}>
-                              Términos
-                            </TextAction>{' '}
-                            y la{' '}
-                            <TextAction href={PRIVACY_URL} onClick={(e) => e.stopPropagation()}>
-                              Política de privacidad
-                            </TextAction>
-                          </>
-                        }
+                        label={<TermsLabel />}
                       />
 
                       <Checkbox

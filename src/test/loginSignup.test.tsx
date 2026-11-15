@@ -264,7 +264,7 @@ describe('manual signup', () => {
       screen.getByPlaceholderText('Vereda El Progreso, km 3'),
       'Cra 45 # 12-30, Medellín',
     )
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /acepto los términos/i }))
     await userEvent.click(screen.getByRole('button', { name: /crear mi cuenta/i }))
 
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/auth/register/'))).toBe(true))

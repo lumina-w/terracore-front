@@ -1670,163 +1670,161 @@ function AnimalesContent() {
         )}
 
         {/* ── Desktop table (lg+) ─────────────────────────────────────────── */}
-        {data.length > 0 && (
-          <DataTable className="hidden lg:block">
-            <DataHead>
-              {canDelete && (
-                <SelectAllTh
-                  checkRef={headerCheckRef}
-                  checked={allSelectedOnPage}
-                  onChange={toggleSelectAll}
-                />
-              )}
-              <ColumnHeads
-                columns={columns}
-                controls={headControls}
-                skip={hasActions ? [] : ['acciones']}
+        <DataTable className="hidden lg:block" isEmpty={data.length === 0} emptyState={null}>
+          <DataHead>
+            {canDelete && (
+              <SelectAllTh
+                checkRef={headerCheckRef}
+                checked={allSelectedOnPage}
+                onChange={toggleSelectAll}
               />
-            </DataHead>
-            <tbody>
-              {displayData.map((r) => (
-                <DataRow key={r.id} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
-                  {canDelete && (
-                    <SelectCell
-                      label={r.nombre}
-                      checked={selectedIds.has(r._uuid)}
-                      onChange={() => toggleSelect(r._uuid)}
-                    />
-                  )}
-                  <IdCell>{r.id}</IdCell>
-                  <NameCell
-                    icon={<AnimalTypeIcon tipo={r.tipo} />}
-                    name={r.nombre}
-                    dirty={r._dirty}
-                    onOpen={() => setModal({ kind: 'detail', row: r })}
+            )}
+            <ColumnHeads
+              columns={columns}
+              controls={headControls}
+              skip={hasActions ? [] : ['acciones']}
+            />
+          </DataHead>
+          <tbody>
+            {displayData.map((r) => (
+              <DataRow key={r.id} selected={selectedIds.has(r._uuid)} lock={rowLock(r)}>
+                {canDelete && (
+                  <SelectCell
+                    label={r.nombre}
+                    checked={selectedIds.has(r._uuid)}
+                    onChange={() => toggleSelect(r._uuid)}
                   />
-                  <td className={cn(TD, 'text-foreground')}>{r.tipo}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.especie || '-'}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.raza || '-'}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.sexo || '-'}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>
-                    {(r.finalidades ?? [])
-                      .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
-                      .join(', ') || '-'}
-                  </td>
-                  <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
-                    {r.peso} kg
-                  </td>
-                  <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion}</td>
-                  <td className={cn(TD, 'text-muted-foreground')}>
-                    {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
-                  </td>
-                  <td className={TD}>
-                    <HealthBadge value={r.salud} />
-                    {r.exit_reason && (
-                      <Badge tone="neutral" dot={false} className="ml-1.5">
-                        Baja: {EXIT_REASON_LABEL[r.exit_reason]}
-                      </Badge>
-                    )}
-                  </td>
-                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                    {fmtDate(r.nacimiento)}
-                  </td>
-                  <td
-                    className={cn(
-                      TD,
-                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                    )}
-                  >
-                    {animalAge(r.nacimiento, todayInBogota())}
-                  </td>
-                  <td className={cn(TD, 'text-muted-foreground')}>
-                    {(r.madre && motherName.get(r.madre)) || '-'}
-                  </td>
-                  <td
-                    className={cn(
-                      TD,
-                      'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                    )}
-                  >
-                    {fmtCOP(r.purchase_price)}
-                  </td>
-                  <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                    {r.acquired_at ? fmtDate(r.acquired_at) : '-'}
-                  </td>
-                  {showExited && (
-                    <>
-                      <td className={cn(TD, 'text-muted-foreground')}>
-                        {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
-                      </td>
-                      <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
-                        {r.exited_at ? fmtDate(r.exited_at) : '-'}
-                      </td>
-                      <td
-                        className={cn(
-                          TD,
-                          'text-right tabular-nums text-muted-foreground whitespace-nowrap',
-                        )}
-                      >
-                        {fmtCOP(r.sale_value)}
-                      </td>
-                      <td className={cn(TD, 'max-w-[200px]')}>
-                        <ExpandableNote note={r.exit_note || null} />
-                      </td>
-                    </>
+                )}
+                <IdCell>{r.id}</IdCell>
+                <NameCell
+                  icon={<AnimalTypeIcon tipo={r.tipo} />}
+                  name={r.nombre}
+                  dirty={r._dirty}
+                  onOpen={() => setModal({ kind: 'detail', row: r })}
+                />
+                <td className={cn(TD, 'text-foreground')}>{r.tipo}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.especie || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.raza || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.sexo || '-'}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {(r.finalidades ?? [])
+                    .map((p) => PURPOSE_LABEL[p as keyof typeof PURPOSE_LABEL] ?? p)
+                    .join(', ') || '-'}
+                </td>
+                <td className={cn(TD, 'text-right font-medium tabular-nums whitespace-nowrap')}>
+                  {r.peso} kg
+                </td>
+                <td className={cn(TD, 'text-muted-foreground')}>{r.ubicacion}</td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {r.facility ? (facilityNameById.get(r.facility) ?? '-') : '-'}
+                </td>
+                <td className={TD}>
+                  <HealthBadge value={r.salud} />
+                  {r.exit_reason && (
+                    <Badge tone="neutral" dot={false} className="ml-1.5">
+                      Baja: {EXIT_REASON_LABEL[r.exit_reason]}
+                    </Badge>
                   )}
-                  <td className={cn(TD, 'max-w-[200px]')}>
-                    <ExpandableNote
-                      note={r.note ?? null}
-                      onEdit={() => openNoteEditor(r)}
-                      canWrite={canWrite}
-                    />
-                  </td>
-                  {hasActions && (
-                    <ActionsCell>
-                      {canWrite && (
-                        <RowAction
-                          icon="pencil"
-                          label={`Editar ${r.nombre}`}
-                          title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
-                          onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                        />
-                      )}
-                      {canWrite && (
-                        <RowAction
-                          icon={isExited(r) ? 'undo-2' : 'log-out'}
-                          danger={!isExited(r)}
-                          label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
-                          title={
-                            isBlocked
-                              ? 'Compra un plan para continuar'
-                              : isExited(r)
-                                ? 'Revertir baja'
-                                : 'Dar de baja'
-                          }
-                          onClick={() =>
-                            guard(() => setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }))
-                          }
-                        />
-                      )}
-                      {canDelete && (
-                        <RowAction
-                          icon="trash-2"
-                          danger
-                          label={`Eliminar ${r.nombre}`}
-                          title={
-                            isBlocked
-                              ? 'Compra un plan para continuar'
-                              : 'Eliminar (solo para un registro cargado por error)'
-                          }
-                          onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                        />
-                      )}
-                    </ActionsCell>
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {fmtDate(r.nacimiento)}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
                   )}
-                </DataRow>
-              ))}
-            </tbody>
-          </DataTable>
-        )}
+                >
+                  {animalAge(r.nacimiento, todayInBogota())}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground')}>
+                  {(r.madre && motherName.get(r.madre)) || '-'}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                  )}
+                >
+                  {fmtCOP(r.purchase_price)}
+                </td>
+                <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                  {r.acquired_at ? fmtDate(r.acquired_at) : '-'}
+                </td>
+                {showExited && (
+                  <>
+                    <td className={cn(TD, 'text-muted-foreground')}>
+                      {r.exit_reason ? EXIT_REASON_LABEL[r.exit_reason] : '-'}
+                    </td>
+                    <td className={cn(TD, 'text-muted-foreground whitespace-nowrap')}>
+                      {r.exited_at ? fmtDate(r.exited_at) : '-'}
+                    </td>
+                    <td
+                      className={cn(
+                        TD,
+                        'text-right tabular-nums text-muted-foreground whitespace-nowrap',
+                      )}
+                    >
+                      {fmtCOP(r.sale_value)}
+                    </td>
+                    <td className={cn(TD, 'max-w-[200px]')}>
+                      <ExpandableNote note={r.exit_note || null} />
+                    </td>
+                  </>
+                )}
+                <td className={cn(TD, 'max-w-[200px]')}>
+                  <ExpandableNote
+                    note={r.note ?? null}
+                    onEdit={() => openNoteEditor(r)}
+                    canWrite={canWrite}
+                  />
+                </td>
+                {hasActions && (
+                  <ActionsCell>
+                    {canWrite && (
+                      <RowAction
+                        icon="pencil"
+                        label={`Editar ${r.nombre}`}
+                        title={isBlocked ? 'Compra un plan para continuar' : 'Editar'}
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      />
+                    )}
+                    {canWrite && (
+                      <RowAction
+                        icon={isExited(r) ? 'undo-2' : 'log-out'}
+                        danger={!isExited(r)}
+                        label={`${isExited(r) ? 'Revertir baja de' : 'Dar de baja a'} ${r.nombre}`}
+                        title={
+                          isBlocked
+                            ? 'Compra un plan para continuar'
+                            : isExited(r)
+                              ? 'Revertir baja'
+                              : 'Dar de baja'
+                        }
+                        onClick={() =>
+                          guard(() => setModal({ kind: isExited(r) ? 'revert' : 'exit', row: r }))
+                        }
+                      />
+                    )}
+                    {canDelete && (
+                      <RowAction
+                        icon="trash-2"
+                        danger
+                        label={`Eliminar ${r.nombre}`}
+                        title={
+                          isBlocked
+                            ? 'Compra un plan para continuar'
+                            : 'Eliminar (solo para un registro cargado por error)'
+                        }
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
+                    )}
+                  </ActionsCell>
+                )}
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
       </ListPanel>
 
       {/* ── Modals ──────────────────────────────────────────────────────── */}

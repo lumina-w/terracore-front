@@ -793,82 +793,74 @@ function HerramientasContent() {
         )}
 
         {/* Table: hidden on mobile */}
-        {filtered.length > 0 && (
-          <div className="hidden lg:block">
-            <DataTable>
-              <DataHead>
-                <ColumnHeads
-                  columns={columns}
-                  controls={table}
-                  skip={hasActions ? [] : ['acciones']}
+        <DataTable className="hidden lg:block" isEmpty={filtered.length === 0} emptyState={null}>
+          <DataHead>
+            <ColumnHeads columns={columns} controls={table} skip={hasActions ? [] : ['acciones']} />
+          </DataHead>
+          <tbody>
+            {paginated.map((r) => (
+              <DataRow
+                key={r._uuid}
+                lock={rowLock(r)}
+                className={cn(
+                  r.condicion === 'Fuera de servicio' &&
+                    'bg-destructive-100/30 hover:bg-destructive-100/60',
+                )}
+              >
+                <IdCell>{r.id}</IdCell>
+                <NameCell
+                  icon={<TypeIconChip glyph={Wrench} tone={TOOL_TONE} label="Herramienta" />}
+                  name={r.nombre}
+                  dirty={r._dirty}
                 />
-              </DataHead>
-              <tbody>
-                {paginated.map((r) => (
-                  <DataRow
-                    key={r._uuid}
-                    lock={rowLock(r)}
-                    className={cn(
-                      r.condicion === 'Fuera de servicio' &&
-                        'bg-destructive-100/30 hover:bg-destructive-100/60',
+                <td className={TD}>
+                  <CondicionBadge value={r.condicion} />
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap')}>
+                  <MaintenanceDate iso={r.ultimoMantenimiento} />
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
+                  {fmtCOP(r.purchase_cost)}
+                </td>
+                <td
+                  className={cn(
+                    TD,
+                    'whitespace-nowrap text-right tabular-nums text-muted-foreground',
+                  )}
+                >
+                  {fmtCOP(r.maintenance_cost)}
+                </td>
+                <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
+                  {facilityName(r.facility) ?? '-'}
+                </td>
+                <td className={cn(TD, 'max-w-[320px]')}>
+                  <ExpandableNote note={r.notas || null} />
+                </td>
+                {hasActions && (
+                  <ActionsCell>
+                    {canWrite && (
+                      <RowAction
+                        icon="pencil"
+                        label={`Editar ${r.nombre}`}
+                        title="Editar"
+                        onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
+                      />
                     )}
-                  >
-                    <IdCell>{r.id}</IdCell>
-                    <NameCell
-                      icon={<TypeIconChip glyph={Wrench} tone={TOOL_TONE} label="Herramienta" />}
-                      name={r.nombre}
-                      dirty={r._dirty}
-                    />
-                    <td className={TD}>
-                      <CondicionBadge value={r.condicion} />
-                    </td>
-                    <td className={cn(TD, 'whitespace-nowrap')}>
-                      <MaintenanceDate iso={r.ultimoMantenimiento} />
-                    </td>
-                    <td className={cn(TD, 'whitespace-nowrap text-right font-medium tabular-nums')}>
-                      {fmtCOP(r.purchase_cost)}
-                    </td>
-                    <td
-                      className={cn(
-                        TD,
-                        'whitespace-nowrap text-right tabular-nums text-muted-foreground',
-                      )}
-                    >
-                      {fmtCOP(r.maintenance_cost)}
-                    </td>
-                    <td className={cn(TD, 'whitespace-nowrap text-muted-foreground')}>
-                      {facilityName(r.facility) ?? '-'}
-                    </td>
-                    <td className={cn(TD, 'max-w-[320px]')}>
-                      <ExpandableNote note={r.notas || null} />
-                    </td>
-                    {hasActions && (
-                      <ActionsCell>
-                        {canWrite && (
-                          <RowAction
-                            icon="pencil"
-                            label={`Editar ${r.nombre}`}
-                            title="Editar"
-                            onClick={() => guard(() => setModal({ kind: 'edit', row: r }))}
-                          />
-                        )}
-                        {canDelete && (
-                          <RowAction
-                            icon="trash-2"
-                            label={`Eliminar ${r.nombre}`}
-                            title="Eliminar"
-                            danger
-                            onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
-                          />
-                        )}
-                      </ActionsCell>
+                    {canDelete && (
+                      <RowAction
+                        icon="trash-2"
+                        label={`Eliminar ${r.nombre}`}
+                        title="Eliminar"
+                        danger
+                        onClick={() => guard(() => setModal({ kind: 'delete', row: r }))}
+                      />
                     )}
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
+                  </ActionsCell>
+                )}
+              </DataRow>
+            ))}
+          </tbody>
+        </DataTable>
       </ListPanel>
 
       {/* Modals */}

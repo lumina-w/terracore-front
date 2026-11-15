@@ -301,7 +301,6 @@ const COP = new Intl.NumberFormat('es-CO', {
 
 /** The module in "Ir a ...", short enough that the action stays within three words. */
 const GO_LABEL: Record<string, string> = {
-  'Salud animal': 'Salud',
   'Exportación CSV': 'Exportaciones',
   'Importación CSV': 'Importaciones',
 }

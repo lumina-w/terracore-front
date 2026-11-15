@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChartLegend } from '@/components/molecules/chart-legend'
+import { DonutPlaceholder } from '@/components/molecules/chart-placeholders'
+import { EmptyState } from '@/components/molecules/empty-state'
 import { capitalize, chartColor } from '@/lib/chartColors'
 
 export interface DonutChartSlice {
@@ -51,6 +53,9 @@ export function DonutChart({
   totalLabel,
   formatValue = (n) => n,
   formatCenter = formatValue,
+  emptyIcon = 'pie-chart',
+  emptyTitle = 'Sin datos en este período',
+  emptyDescription = 'Cuando haya registros aparecerán aquí.',
 }: {
   slices: DonutChartSlice[]
   total: ReactNode
@@ -59,8 +64,23 @@ export function DonutChart({
   formatValue?: (n: number) => ReactNode
   /** How a hovered slice's figure reads in the middle, when the legend's would not fit the ring. */
   formatCenter?: (n: number) => ReactNode
+  emptyIcon?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }) {
   const [hoveredI, setHoveredI] = useState<number | null>(null)
+  const hasData = slices.some((s) => s.value > 0)
+  if (!hasData) {
+    return (
+      <EmptyState
+        icon={emptyIcon}
+        title={emptyTitle}
+        description={emptyDescription}
+        illustration={<DonutPlaceholder />}
+        className="flex-1 justify-center"
+      />
+    )
+  }
   const sum = slices.reduce((s, d) => s + d.value, 0) || 1
 
   // Running total before each slice, so each arc starts where the previous one ends.

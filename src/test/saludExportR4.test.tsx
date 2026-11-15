@@ -123,6 +123,7 @@ beforeEach(() => {
   vi.mocked(useSaludAnimal).mockReturnValue({
     vacunas: [RECORD],
     vets: [VET],
+    vetsLoaded: true,
     loading: false,
     error: null,
     refetch: noop,

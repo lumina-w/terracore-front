@@ -81,3 +81,50 @@ describe('ColumnHeads', () => {
     expect(screen.getByText('A')).toBeInTheDocument()
   })
 })
+
+describe('DataTable empty and loading states', () => {
+  it('hides the table and column headers when isEmpty is true', () => {
+    const { container } = render(
+      <DataTable isEmpty>
+        <DataHead>
+          <th scope="col">Nombre</th>
+          <th scope="col">Estado</th>
+        </DataHead>
+        <tbody>
+          <tr>
+            <td>Fila</td>
+          </tr>
+        </tbody>
+      </DataTable>,
+    )
+    expect(container.querySelector('table')).toBeNull()
+    expect(screen.queryByText('Nombre')).toBeNull()
+    expect(screen.getByText('Sin resultados')).toBeInTheDocument()
+  })
+
+  it('renders nothing when isEmpty is true and emptyState is null', () => {
+    const { container } = render(
+      <DataTable isEmpty emptyState={null}>
+        <DataHead>
+          <th scope="col">Nombre</th>
+        </DataHead>
+        <tbody />
+      </DataTable>,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('hides the table and renders loadingState when loading is true', () => {
+    const { container } = render(
+      <DataTable loading loadingState={<div>Cargando…</div>} isEmpty>
+        <DataHead>
+          <th scope="col">Nombre</th>
+        </DataHead>
+        <tbody />
+      </DataTable>,
+    )
+    expect(container.querySelector('table')).toBeNull()
+    expect(screen.queryByText('Nombre')).toBeNull()
+    expect(screen.getByText('Cargando…')).toBeInTheDocument()
+  })
+})

@@ -75,6 +75,7 @@ const BACKEND_TYPES = [
   'user_created',
   'user_updated',
   'user_deleted',
+  'password_changed',
   'supplier_created',
   'supplier_updated',
   'supplier_deleted',

@@ -11,7 +11,6 @@ import {
 } from '@/components/molecules/kpi-card'
 import { SectionCard } from '@/components/molecules/section-card'
 import { SummaryCards } from '@/components/molecules/summary-cards'
-import { CustomSelect, DatePickerInput } from '@/components/shared/form-fields'
 import { Icon } from '@/components/ui/icon'
 import { capitalize } from '@/lib/chartColors'
 import { TableSkeleton } from '@/components/ui/skeleton'
@@ -22,6 +21,7 @@ import { FigureDetailModal, type OpenTarget } from './FigureDetailModal'
 import { fmtMoney, fmtMoneyShort, productLabel, todayISO } from './format'
 import type { DetailFigure } from './moneyTypes'
 import { PERIODS, periodRange, type PeriodKey } from './summaryPeriod'
+import { FinancePeriodBar } from './FinancePeriodBar'
 import { hasLevel } from './tabs'
 import { AmountRow, CardNote, NotComputedRow, StateMessage } from './ui'
 import type { FinanceSummary } from './types'
@@ -143,37 +143,15 @@ export function SummaryTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="w-full sm:max-w-56">
-            <CustomSelect
-              ariaLabel="Período del resumen"
-              value={period}
-              onChange={(value) => setPeriod(value as PeriodKey)}
-              options={PERIODS.map((item) => ({ value: item.id, label: item.label }))}
-              searchable
-              searchPlaceholder="Buscar período…"
-            />
-          </div>
-          {period === 'custom' && (
-            <div className="inline-flex items-center gap-2 flex-wrap">
-              <DatePickerInput
-                value={custom.from}
-                max={today}
-                ariaLabel="Desde"
-                onChange={(from) => setCustom((c) => ({ ...c, from }))}
-              />
-              <span className="text-sm text-muted-foreground">→</span>
-              <DatePickerInput
-                value={custom.to}
-                max={today}
-                ariaLabel="Hasta"
-                onChange={(to) => setCustom((c) => ({ ...c, to }))}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <FinancePeriodBar
+        ariaLabel="Período del resumen"
+        period={period}
+        onPeriodChange={(value) => setPeriod(value as PeriodKey)}
+        custom={custom}
+        onCustomChange={setCustom}
+        today={today}
+        options={PERIODS}
+      />
       {period === 'month' ? (
         <SummaryBody
           summary={summary}

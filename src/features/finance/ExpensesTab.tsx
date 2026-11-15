@@ -6,13 +6,7 @@ import { usePagination } from '@/hooks/usePagination'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  NoResultsRow,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -34,6 +28,9 @@ import { blocks } from '@/lib/facilityLock'
 import { cn } from '@/lib/utils'
 import { FacilityField } from './FacilityField'
 import { fmtDate, fmtMoney, todayISO } from './format'
+import { FinancePeriodBar } from './FinancePeriodBar'
+import { useFinancePeriod } from './useFinancePeriod'
+import { filterByDateRange } from './summaryPeriod'
 import { outstandingFor } from './moneyService'
 import {
   EXPENSE_CATEGORY_LABEL,
@@ -373,15 +370,20 @@ export function ExpensesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [workerName, payments, supplierName, batchLabel, eventLabel, facilities],
   )
+  const periodFilter = useFinancePeriod('month')
+  const filteredExpenses = useMemo(
+    () => filterByDateRange(expenses, (e) => e.date, periodFilter.range),
+    [expenses, periodFilter.range],
+  )
   const [query, setQuery] = useState('')
   const searched = useMemo(
-    () => searchRows(expenses, query, columnSearchText(columns)),
-    [expenses, query, columns],
+    () => searchRows(filteredExpenses, query, columnSearchText(columns)),
+    [filteredExpenses, query, columns],
   )
   const table = useTableControls(searched, columns, {}, { key: 'date', dir: 'desc' })
-  const pager = usePagination(table.rows, [query, table.filters])
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0)
-  const owed = expenses.reduce((sum, e) => sum + owedOf(e), 0)
+  const pager = usePagination(table.rows, [query, table.filters, periodFilter.range])
+  const total = filteredExpenses.reduce((sum, e) => sum + e.amount, 0)
+  const owed = filteredExpenses.reduce((sum, e) => sum + owedOf(e), 0)
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -401,100 +403,117 @@ export function ExpensesTab({
   if (loading) return <TableSkeleton rows={5} label="Cargando gastos…" />
 
   return (
-    <>
-      {expenses.length > 0 && <ExpensesCharts expenses={expenses} payments={payments} />}
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle
-              title="Gastos"
-              subtitle={
-                expenses.length
-                  ? `${expenses.length} gasto(s) · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
-                  : 'Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.'
-              }
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {expenses.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar gastos…"
-                  aria-label="Buscar gastos"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
+    <div className="space-y-6">
+      <FinancePeriodBar
+        ariaLabel="Período de gastos"
+        period={periodFilter.period}
+        onPeriodChange={periodFilter.setPeriod}
+        custom={periodFilter.custom}
+        onCustomChange={periodFilter.setCustom}
+        today={periodFilter.today}
+      />
+      <ExpensesCharts expenses={filteredExpenses} payments={payments} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title="Gastos"
+          subtitle={
+            filteredExpenses.length
+              ? `${filteredExpenses.length} gasto(s) · ${fmtMoney(total)} · ${fmtMoney(owed)} por pagar`
+              : 'Salarios, jornales, contratistas, servicios veterinarios, diagnóstico, transporte y gastos generales.'
+          }
+        />
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar gastos…"
+                aria-label="Buscar gastos"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
               {(query || table.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQuery('')
-                    table.reset()
-                  }}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
               )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
-      >
-        {expenses.length === 0 ? (
-          <EmptyState
-            icon="receipt"
-            title="Sin gastos registrados"
-            description="Agrega tu primer gasto para comenzar."
-          />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={columns} controls={table} />
-              </DataHead>
-              <tbody>
-                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
-                {pager.rows.map((e) => (
-                  <DataRow key={e.id} lock={lockOf(e.facility)}>
-                    <td className={tdCls}>{fmtDate(e.date)}</td>
-                    <td className={cn(tdCls, 'whitespace-nowrap')}>{periodOf(e) || '-'}</td>
-                    <td className={tdCls}>{EXPENSE_CATEGORY_LABEL[e.category] ?? e.category}</td>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {e.description}
-                      <DirtyIndicator isDirty={e.pending} />
-                    </td>
-                    <td className={tdCls}>{e.worker ? (workerName.get(e.worker) ?? '-') : '-'}</td>
-                    <td className={tdCls}>{(e.supplier && supplierName.get(e.supplier)) || '-'}</td>
-                    <td className={cn(tdCls, 'font-mono text-xs')}>
-                      {(e.batch && batchLabel.get(e.batch)) || '-'}
-                    </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{eventsOf(e) || '-'}</td>
-                    <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
-                      {fmtMoney(e.amount)}
-                    </td>
-                    <td className={cn(tdCls, 'text-right')}>
-                      <BalanceCell owed={owedOf(e)} settled="Pagado" onOpen={() => setPaying(e)} />
-                    </td>
-                    <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{e.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={
-                          canWrite && !blocks(lockOf(e.facility), 'edit')
-                            ? () => setEditing(e)
-                            : undefined
-                        }
-                        onDelete={
-                          canDelete && !blocks(lockOf(e.facility), 'delete')
-                            ? () => setDeleting(e)
-                            : undefined
-                        }
-                      />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          {expenses.length === 0 ? (
+            <EmptyState
+              icon="receipt"
+              title="Sin gastos registrados"
+              description="Agrega tu primer gasto para comenzar."
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((e) => (
+                    <DataRow key={e.id} lock={lockOf(e.facility)}>
+                      <td className={tdCls}>{fmtDate(e.date)}</td>
+                      <td className={cn(tdCls, 'whitespace-nowrap')}>{periodOf(e) || '-'}</td>
+                      <td className={tdCls}>{EXPENSE_CATEGORY_LABEL[e.category] ?? e.category}</td>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {e.description}
+                        <DirtyIndicator isDirty={e.pending} />
+                      </td>
+                      <td className={tdCls}>
+                        {e.worker ? (workerName.get(e.worker) ?? '-') : '-'}
+                      </td>
+                      <td className={tdCls}>
+                        {(e.supplier && supplierName.get(e.supplier)) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'font-mono text-xs')}>
+                        {(e.batch && batchLabel.get(e.batch)) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>
+                        {eventsOf(e) || '-'}
+                      </td>
+                      <td className={cn(tdCls, 'text-right tabular-nums font-semibold')}>
+                        {fmtMoney(e.amount)}
+                      </td>
+                      <td className={cn(tdCls, 'text-right')}>
+                        <BalanceCell
+                          owed={owedOf(e)}
+                          settled="Pagado"
+                          onOpen={() => setPaying(e)}
+                        />
+                      </td>
+                      <td className={tdCls}>{facilityNameOf(e.facility) || '-'}</td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{e.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={
+                            canWrite && !blocks(lockOf(e.facility), 'edit')
+                              ? () => setEditing(e)
+                              : undefined
+                          }
+                          onDelete={
+                            canDelete && !blocks(lockOf(e.facility), 'delete')
+                              ? () => setDeleting(e)
+                              : undefined
+                          }
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <ExpenseForm
@@ -550,6 +569,6 @@ export function ExpensesTab({
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

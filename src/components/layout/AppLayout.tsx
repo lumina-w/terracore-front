@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 import { SidebarNav } from './SidebarNav'
 import { MobileNav } from './MobileNav'
 import { ProfileModal } from '@/components/shared/ProfileModal'
@@ -29,6 +30,8 @@ import { cn } from '@/lib/utils'
 import { isTrialReadOnly } from '@/lib/trial'
 import { useTour } from '@/hooks/useTour'
 import { OfflineBanner } from '@/components/shared/OfflineBanner'
+import { TeamBanner } from '@/components/shared/TeamBanner'
+import { GooglePasswordBanner } from '@/components/shared/GooglePasswordBanner'
 import { SyncRejectionsButton } from '@/components/shared/SyncRejections'
 import { useSyncContext } from '@/context/SyncContext'
 import { useToast } from '@/hooks/useToast'
@@ -51,18 +54,19 @@ function SyncIndicator() {
         ? `No se pudo sincronizar. Tus ${pendingCount} cambio${plural} siguen guardados en este dispositivo. Toca para reintentar.`
         : 'No se pudo sincronizar con el servidor. Toca para reintentar.'
     return (
-      <Button
-        variant="danger"
-        size="sm"
-        data-tour="sync"
-        className="mx-1 rounded-pill px-2.5 text-xs"
-        iconLeft={<CloudAlert size={16} strokeWidth={1.75} />}
-        title={title}
-        aria-label={title}
-        onClick={() => void sync()}
-      >
-        <span className="hidden lg:inline">Error al sincronizar</span>
-      </Button>
+      <Tooltip tip={title} side="bottom" hoverOnly>
+        <Button
+          variant="danger"
+          size="sm"
+          data-tour="sync"
+          className="mx-1 rounded-pill px-2.5 text-xs"
+          iconLeft={<CloudAlert size={16} strokeWidth={1.75} />}
+          aria-label={title}
+          onClick={() => void sync()}
+        >
+          <span className="hidden lg:inline">Error al sincronizar</span>
+        </Button>
+      </Tooltip>
     )
   }
 
@@ -104,18 +108,19 @@ function SyncIndicator() {
   }
 
   return (
-    <div
-      data-tour="sync"
-      className={cn(
-        'mx-1 flex h-8 cursor-default items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold',
-        tone,
-      )}
-      title={title}
-      aria-label={title}
-    >
-      {icon}
-      <span className="hidden lg:inline">{label}</span>
-    </div>
+    <Tooltip tip={title} side="bottom" hoverOnly>
+      <div
+        data-tour="sync"
+        className={cn(
+          'mx-1 flex h-8 cursor-default items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold',
+          tone,
+        )}
+        aria-label={title}
+      >
+        {icon}
+        <span className="hidden lg:inline">{label}</span>
+      </div>
+    </Tooltip>
   )
 }
 
@@ -140,12 +145,17 @@ export function AppLayout({
   })()
 
   const [profileOpen, setProfileOpen] = useState(false)
+  const [highlightPasswordTab, setHighlightPasswordTab] = useState(false)
   const showToast = useToast()
 
   const { resetAndStart } = useTour()
 
   useEffect(() => {
-    const handler = () => setProfileOpen(true)
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ highlightPasswordTab?: boolean } | undefined>).detail
+      setHighlightPasswordTab(Boolean(detail?.highlightPasswordTab))
+      setProfileOpen(true)
+    }
     window.addEventListener('tc:open-profile', handler)
     return () => window.removeEventListener('tc:open-profile', handler)
   }, [])
@@ -197,7 +207,7 @@ export function AppLayout({
         moduleAccess={moduleAccess}
       />
 
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-border">
         <header className="h-14 md:h-16 shrink-0 flex items-center justify-between gap-4 pl-3 pr-4 md:pl-4 md:pr-7 bg-card border-b border-border">
           <div className="hidden items-center gap-2 lg:flex">
             <button
@@ -235,21 +245,24 @@ export function AppLayout({
             <FacilitySelector className="mr-1" />
             <SyncIndicator />
             <SyncRejectionsButton />
-            <button
-              type="button"
-              aria-label="Iniciar tour"
-              onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
-              className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
-              title="Iniciar tour de la plataforma"
-            >
-              <Icon name="circle-help" size={18} strokeWidth={1.75} />
-            </button>
+            <Tooltip tip="Iniciar tour de la plataforma" side="bottom" hoverOnly>
+              <button
+                type="button"
+                aria-label="Iniciar tour"
+                onClick={() => window.dispatchEvent(new CustomEvent('tc:start-tour'))}
+                className="flex items-center justify-center size-[38px] rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors duration-[120ms] cursor-pointer"
+              >
+                <Icon name="circle-help" size={18} strokeWidth={1.75} />
+              </button>
+            </Tooltip>
             <NotificacionesCampana />
           </div>
         </header>
 
         <OfflineBanner />
         {isAdmin && <AccountBanner status={tenantStatus} />}
+        {isAdmin && <TeamBanner />}
+        <GooglePasswordBanner />
 
         {isAdmin &&
           tenantStatus &&
@@ -330,9 +343,14 @@ export function AppLayout({
 
       {profileOpen && (
         <ProfileModal
-          onClose={() => setProfileOpen(false)}
+          highlightPasswordTab={highlightPasswordTab}
+          onClose={() => {
+            setProfileOpen(false)
+            setHighlightPasswordTab(false)
+          }}
           onSave={(msg, kind) => {
             setProfileOpen(false)
+            setHighlightPasswordTab(false)
             showToast(msg, kind)
           }}
           onNotify={showToast}

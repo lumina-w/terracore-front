@@ -301,7 +301,7 @@ export function LocationsDraftEditor({ draft }: { draft: LocationsDraft }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" data-tour="add-location-row">
           <Input
             aria-label="Nueva ubicación"
             placeholder="Ej. Potrero 1"

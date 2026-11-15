@@ -66,6 +66,7 @@ export function FinancePage() {
   const [requestedTab, setRequestedTab] = useState<FinanceTabKey>(saleBatch ? 'ventas' : 'resumen')
   // The record a figure of the summary led to: its tab opens it.
   const [focus, setFocus] = useState<string | null>(null)
+  const [historyConsolidatedOnly, setHistoryConsolidatedOnly] = useState(false)
   // The summary figure a record was opened from: closing the record reopens it,
   // also when it was in another module (back from Animales or Salud animal).
   const reopen = useReopen<{ figure: DetailFigure }>()
@@ -181,16 +182,18 @@ export function FinancePage() {
           )}
         </Notice>
 
-        {activeFacility && showsFigures && !tabIsScoped && (
-          <Notice
-            tone="info"
-            className="bg-muted border-border text-muted-foreground"
-            icon={<Icon name="building-2" size={14} className="shrink-0" />}
-          >
-            Esta sección es siempre consolidada: incluye todas las sedes, no solo{' '}
-            {activeFacility.name}.
-          </Notice>
-        )}
+        {activeFacility &&
+          showsFigures &&
+          (!tabIsScoped || (activeTab === 'historico' && historyConsolidatedOnly)) && (
+            <Notice
+              tone="info"
+              className="bg-muted border-border text-muted-foreground"
+              icon={<Icon name="building-2" size={14} className="shrink-0" />}
+            >
+              Esta sección es siempre consolidada: incluye todas las sedes, no solo{' '}
+              {activeFacility.name}.
+            </Notice>
+          )}
 
         <PageTabs
           ariaLabel="Secciones de finanzas"
@@ -237,7 +240,12 @@ export function FinancePage() {
             />
           )}
           {activeTab === 'personal' && <PersonnelTab {...createProps('personal')} />}
-          {activeTab === 'historico' && <StatementsTab planLevel={summary.plan_level} />}
+          {activeTab === 'historico' && (
+            <StatementsTab
+              planLevel={summary.plan_level}
+              onConsolidatedOnly={setHistoryConsolidatedOnly}
+            />
+          )}
           {activeTab === 'rentabilidad' && <ProfitabilityTab planLevel={summary.plan_level} />}
           {activeTab === 'proveedores' && <SuppliersTab {...createProps('proveedores')} />}
           {activeTab === 'compras' && (

@@ -99,6 +99,9 @@ export function SalesCharts({ sales, payments }: { sales: Sale[]; payments: Paym
           kind="grouped"
           formatValue={fmtMoney}
           formatAxis={(value) => fmtMoney(value).replace('$ ', '')}
+          emptyIcon="hand-coins"
+          emptyTitle="Sin ventas en el período"
+          emptyDescription="Aquí verás lo vendido frente a los cobros recibidos en cada mes."
         />
       </SectionCard>
 
@@ -111,6 +114,9 @@ export function SalesCharts({ sales, payments }: { sales: Sale[]; payments: Paym
           total={fmtMoney(totalSold)}
           totalLabel="vendido"
           formatValue={fmtMoney}
+          emptyIcon="hand-coins"
+          emptyTitle="Sin ventas en el período"
+          emptyDescription="Aquí verás la participación, valor y cantidad vendida por producto."
           slices={products.map(([name, product], index) => ({
             name,
             value: product.total,

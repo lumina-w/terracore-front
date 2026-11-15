@@ -1,74 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { ModalFrame } from '@/components/molecules/modal-frame'
-import { StatusBanner } from '@/components/ui/status-banner'
-import { useActiveFacility } from '@/context/facility-context'
-import { useRole } from '@/hooks/useRole'
-import { fetchWithAuth } from '@/services/auth'
-import { getUsuarios } from '@/features/usuarios/usuariosService'
-import { writableFacilities } from '@/lib/facilityGuard'
-import {
-  ONBOARDING_STEPS,
-  profileComplete,
-  type OnboardingMe,
-  type OnboardingProgress,
-} from '@/lib/onboarding'
+import { useOnboardingProgress } from '@/hooks/useOnboardingProgress'
+import { ONBOARDING_STEPS } from '@/lib/onboarding'
+
+interface OnboardingGuideProps {
+  /** Called with `true` once the mandatory setup steps are done (or not needed). */
+  onRequiredCompleteChange?: (complete: boolean) => void
+}
 
 /**
  * Blocks first use until profile and facility are complete. Optional team setup
- * remains as an account banner until another user exists.
+ * is shown across the app by `TeamBanner` once required steps are done.
  */
-export function OnboardingGuide() {
+export function OnboardingGuide({ onRequiredCompleteChange }: OnboardingGuideProps = {}) {
   const navigate = useNavigate()
-  const { isAdmin } = useRole()
-  const { facilities, loading: facilitiesLoading } = useActiveFacility()
-  const [me, setMe] = useState<OnboardingMe | null | undefined>(undefined)
-  const [teamSize, setTeamSize] = useState<number | undefined>(undefined)
-
-  const load = useCallback(() => {
-    fetchWithAuth('/api/v1/auth/users/me/')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setMe(data))
-      .catch(() => setMe(null))
-    getUsuarios()
-      .then((rows) => setTeamSize(rows.length))
-      .catch(() => setTeamSize(undefined))
-  }, [])
+  const { isAdmin, progress, requiredPending, requiredComplete } = useOnboardingProgress()
 
   useEffect(() => {
-    if (!isAdmin) return
-    load()
-    window.addEventListener('tc:profile-updated', load)
-    return () => window.removeEventListener('tc:profile-updated', load)
-  }, [isAdmin, load])
+    onRequiredCompleteChange?.(requiredComplete)
+  }, [onRequiredCompleteChange, requiredComplete])
 
-  const progress = useMemo<OnboardingProgress | null>(() => {
-    if (me === undefined || facilitiesLoading) return null
-    return {
-      profile: profileComplete(me),
-      // The admin is one of the users: a team of one still has to add people.
-      users: (teamSize ?? 0) > 1,
-      facility: writableFacilities(facilities).length > 0,
-    }
-  }, [me, teamSize, facilities, facilitiesLoading])
-
-  if (!isAdmin || !progress) return null
-  const requiredPending = ONBOARDING_STEPS.filter((s) => s.required && !progress[s.key])
-  const usersPending = !progress.users
-  if (requiredPending.length === 0) {
-    return usersPending ? (
-      <StatusBanner
-        tone="brand"
-        icon="users"
-        actions={[{ label: 'Agregar usuarios', to: '/usuarios?invitar=1', icon: 'user-plus' }]}
-      >
-        Agrega al menos una persona a tu equipo.
-      </StatusBanner>
-    ) : null
-  }
+  if (!isAdmin || !progress || requiredPending.length === 0) return null
   const done = ONBOARDING_STEPS.filter((step) => step.required && progress[step.key]).length
 
   return (
@@ -110,7 +66,7 @@ export function OnboardingGuide() {
                   iconLeft={<Icon name={step.icon} size={14} />}
                   onClick={() =>
                     step.href
-                      ? navigate(step.href)
+                      ? navigate(step.href, { state: { fromOnboarding: true } })
                       : window.dispatchEvent(new CustomEvent('tc:open-profile'))
                   }
                 >

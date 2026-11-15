@@ -104,8 +104,53 @@ describe('NotificationsPage modules', () => {
 
     expect(rowOf('Animal creado').querySelector('svg')).toHaveClass('lucide-beef')
     expect(rowOf('Lote con sobrecosto').querySelector('svg')).toHaveClass('lucide-trending-up')
-    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-clock')
+    expect(rowOf('Tu trial vence en 5 días').querySelector('svg')).toHaveClass('lucide-credit-card')
     expect(rowOf('Algo que el back no emite').querySelector('svg')).toHaveClass('lucide-bell')
+  })
+
+  it('keeps "Marcar todas como leídas" visible and disabled when all notifications are read', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: results.map((r) => ({ ...r, read: true })),
+      }),
+    } as Response)
+    render(<NotificationsPage />)
+    await screen.findByText('Animal creado')
+
+    const markAllBtn = screen.getByRole('button', { name: /Marcar todas como leídas/ })
+    expect(markAllBtn).toBeDisabled()
+  })
+
+  it('orders module filter options matching sidebar order with non-sidebar entries at the end', async () => {
+    const user = userEvent.setup()
+    render(<NotificationsPage />)
+    await screen.findByText('Animal creado')
+
+    await user.click(screen.getByLabelText('Módulo'))
+    const expected = [
+      'Todos los módulos',
+      'Animales',
+      'Cultivos',
+      'Insumos',
+      'Herramientas',
+      'Producción',
+      'Salud Animal',
+      'Usuarios',
+      'Sedes',
+      'Finanzas',
+      'Suscripción',
+      'Empresa',
+      'Importación CSV',
+      'Exportación CSV',
+    ]
+    const menu =
+      document.body.querySelector('[data-select-menu], ul, [role="listbox"]') ??
+      screen.getAllByText('Exportación CSV').at(-1)!.closest('div')!
+    const rendered = Array.from(menu.querySelectorAll('button'))
+      .map((el) => el.textContent?.trim())
+      .filter(Boolean)
+    expect(rendered).toEqual(expected)
   })
 
   it('filters the subscription notifications by their own module', async () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 import { TextAction } from '@/components/ui/text-action'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -56,25 +57,27 @@ export function NotificacionesCampana() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="relative size-[38px] rounded-lg inline-flex items-center justify-center
-                   text-muted-foreground hover:bg-muted hover:text-foreground
-                   transition-colors duration-[120ms] cursor-pointer"
-        aria-label="Notificaciones"
-      >
-        <Bell size={18} strokeWidth={1.75} />
-        {unreadCount > 0 && (
-          <span
-            className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1
-                           rounded-full bg-accent text-white text-[10px] font-bold
-                           flex items-center justify-center ring-2 ring-white leading-none tabular-nums"
-          >
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </button>
+      <Tooltip tip="Notificaciones" side="bottom" hoverOnly>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="relative size-[38px] rounded-lg inline-flex items-center justify-center
+                     text-muted-foreground hover:bg-muted hover:text-foreground
+                     transition-colors duration-[120ms] cursor-pointer"
+          aria-label="Notificaciones"
+        >
+          <Bell size={18} strokeWidth={1.75} />
+          {unreadCount > 0 && (
+            <span
+              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1
+                             rounded-full bg-accent text-white text-[10px] font-bold
+                             flex items-center justify-center ring-2 ring-white leading-none tabular-nums"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </button>
+      </Tooltip>
 
       {open && !selected && (
         <ModalFrame
@@ -118,18 +121,17 @@ export function NotificacionesCampana() {
                   }
                 />
               </div>
-              {unreadCount > 0 && (
-                <Button
-                  variant="secondary"
-                  iconLeft={<CheckCheck size={16} />}
-                  onClick={async () => {
-                    await markRead()
-                    showToast('Todas las notificaciones quedaron como leídas')
-                  }}
-                >
-                  Marcar todas como leídas
-                </Button>
-              )}
+              <Button
+                variant="secondary"
+                disabled={unreadCount === 0}
+                iconLeft={<CheckCheck size={16} />}
+                onClick={async () => {
+                  await markRead()
+                  showToast('Todas las notificaciones quedaron como leídas')
+                }}
+              >
+                Marcar todas como leídas
+              </Button>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-border">

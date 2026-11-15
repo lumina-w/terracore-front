@@ -1,4 +1,5 @@
 import { csvEscape } from './csv'
+import { detectBinaryFileKind, unsupportedFileTypeError } from './fileValidation'
 
 /**
  * Reads the file picked in an import modal and hands back CSV text, whatever the
@@ -77,6 +78,7 @@ export function detectImportFileKind(bytes: Uint8Array): ImportFileKind {
   if (startsWith(bytes, ZIP_MAGIC)) {
     return zipHasEntry(bytes, 'vbaProject.bin') ? 'xlsm' : 'xlsx'
   }
+  if (detectBinaryFileKind(bytes) !== null) return 'binary'
   // A text file has no NUL bytes (UTF-16 aside, which the CSV parsers never supported).
   const probe = bytes.subarray(0, 8192)
   return probe.includes(0) ? 'binary' : 'csv'
@@ -135,6 +137,15 @@ function readBytes(file: File, onProgress?: (fraction: number) => void): Promise
   })
 }
 
+const SPREADSHEET_ALLOWED_LABEL = 'CSV o Excel (.xlsx)'
+
+function hasDisallowedSpreadsheetExtension(filename: string): boolean {
+  const dot = filename.lastIndexOf('.')
+  if (dot <= 0) return false
+  const ext = filename.slice(dot + 1).toLowerCase()
+  return ext !== 'csv' && ext !== 'xlsx'
+}
+
 /** Reads an uploaded import file as CSV text. Never throws: failures come back as `ok: false`. */
 export async function readImportFile(
   file: File,
@@ -150,11 +161,13 @@ export async function readImportFile(
   const kind = detectImportFileKind(bytes)
   switch (kind) {
     case 'xls':
-      return fail('El formato .xls (Excel 97-2003) no se admite. Guárdalo como .xlsx o .csv.')
+      return fail(
+        'No se permite ese tipo de archivo (.xls, Excel 97-2003), solo CSV o Excel (.xlsx).',
+      )
     case 'xlsm':
-      return fail('Los libros con macros (.xlsm) no se admiten. Guárdalo como .xlsx o .csv.')
+      return fail('No se permite ese tipo de archivo (con macros .xlsm), solo CSV o Excel (.xlsx).')
     case 'binary':
-      return fail('El archivo no es un CSV ni un libro de Excel (.xlsx).')
+      return fail(unsupportedFileTypeError(SPREADSHEET_ALLOWED_LABEL))
     case 'xlsx': {
       if (bytes.length > MAX_XLSX_BYTES) {
         return fail(`El archivo de Excel supera ${MAX_XLSX_BYTES / (1024 * 1024)} MB.`)
@@ -166,6 +179,9 @@ export async function readImportFile(
       return xlsxToCsv(buffer)
     }
     default:
+      if (hasDisallowedSpreadsheetExtension(file.name)) {
+        return fail(unsupportedFileTypeError(SPREADSHEET_ALLOWED_LABEL))
+      }
       return { ok: true, text: new TextDecoder('utf-8').decode(bytes) }
   }
 }

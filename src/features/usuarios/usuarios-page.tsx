@@ -8,6 +8,12 @@ import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { REQUIRED_MSG, isBlank, isMissing } from '@/lib/requiredFields'
 import React, { useCallback, useState, useMemo, useRef, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useTour } from '@/hooks/useTour'
+import {
+  clearPrerequisiteTour,
+  getPrerequisiteTour,
+  startPrerequisiteTour,
+} from '@/lib/prerequisiteTour'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { EmptyState } from '@/components/molecules/empty-state'
 import { InputGroup } from '@/components/molecules/input-group'
@@ -751,6 +757,7 @@ function InviteForm({
         </InputGroup>
         <InputGroup label="Cargo en la finca" required>
           <Input
+            data-tour="invite-position-input"
             className={mobileField}
             placeholder="Ej. Veterinario, Gerente"
             value={d.position}
@@ -1161,6 +1168,8 @@ function UsuariosContent() {
   // `/usuarios?invitar=1` (from the first-login guide) opens the invite form once.
   const [searchParams, setSearchParams] = useSearchParams()
   const wantsInvite = searchParams.get('invitar') === '1'
+  const wantsVetTour = searchParams.get('tour') === 'veterinario'
+  const { startSpotlight, stopTour } = useTour()
   const showToast = useToast()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -1309,6 +1318,63 @@ function UsuariosContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsInvite, loading, isAdmin])
 
+  const hasVet = useMemo(
+    () => data.some((u) => u.position.trim().toLowerCase() === 'veterinario'),
+    [data],
+  )
+
+  useEffect(() => {
+    if (wantsVetTour) {
+      setSearchParams({}, { replace: true })
+      if (!getPrerequisiteTour()) {
+        startPrerequisiteTour({ needLocation: false, needVet: true })
+      }
+    }
+    if (loading || !isAdmin) return
+    const flow = getPrerequisiteTour()
+    if (!flow?.needVet) return
+
+    if (hasVet) {
+      clearPrerequisiteTour()
+      stopTour?.()
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      if (modal?.kind === 'new') {
+        if (!document.querySelector('[data-tour="invite-position-input"]')) return
+        startSpotlight?.([
+          {
+            element: '[data-tour="invite-position-input"]',
+            title: 'Asigna el cargo Veterinario',
+            icon: 'user-plus',
+            position: 'bottom',
+            intro:
+              'Escribe <strong>Veterinario</strong> en el cargo en la finca y completa los demás datos para enviar la invitación.',
+          },
+        ])
+        return
+      }
+      if (modal) return
+      if (!document.querySelector('[data-tour="invite-user-btn"]')) return
+      startSpotlight?.([
+        {
+          element: '[data-tour="invite-user-btn"]',
+          title: 'Agrega un veterinario',
+          icon: 'user-plus',
+          position: 'bottom',
+          intro:
+            'Haz clic en <strong>Invitar usuario</strong> y asígnale el cargo <strong>Veterinario</strong> para poder registrar en Salud Animal.',
+        },
+      ])
+    }, 120)
+    return () => {
+      window.clearTimeout(timer)
+      stopTour?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsVetTour, loading, isAdmin, hasVet, modal])
+
   if (loading) return <PageSkeleton label="Cargando usuarios…" cards={0} />
   if (fetchError) return <ErrorScreen message={fetchError} onRetry={refetch} />
 
@@ -1422,15 +1488,17 @@ function UsuariosContent() {
               <Button
                 variant="primary"
                 size="md"
+                data-tour="invite-user-btn"
                 iconLeft={<Icon name="user-plus" size={15} className="max-md:size-5" />}
                 className="max-md:fixed max-md:right-4 max-md:bottom-[102px] max-md:z-30 max-md:h-13 max-md:rounded-[16px] max-md:px-5 max-md:text-base max-md:shadow-fab"
-                onClick={() =>
+                onClick={() => {
+                  stopTour?.()
                   guard(() =>
                     atUserLimit
                       ? setPlanLimit({ nextPlan: userCap?.next_plan ?? null })
                       : setModal({ kind: 'new' }),
                   )
-                }
+                }}
               >
                 <span className="md:hidden">Invitar</span>
                 <span className="max-md:hidden">Invitar usuario</span>

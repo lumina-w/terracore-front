@@ -24,11 +24,26 @@ export const TD = 'px-4 py-3'
 
 export function DataTable({
   className,
+  loading = false,
+  loadingState,
+  isEmpty = false,
+  emptyState,
   children,
 }: {
   className?: string
+  /** When true, hides the table and column headers and renders `loadingState`. */
+  loading?: boolean
+  loadingState?: React.ReactNode
+  /** When true, hides the table and column headers and renders `emptyState` (or a default `EmptyState`). */
+  isEmpty?: boolean
+  emptyState?: React.ReactNode
   children: React.ReactNode
 }) {
+  if (loading) return <>{loadingState ?? null}</>
+  if (isEmpty) {
+    if (emptyState === null) return null
+    return <>{emptyState ?? <EmptyState icon="search-x" title="Sin resultados" filtered />}</>
+  }
   return (
     <div className={cn('overflow-x-auto', className)}>
       <table className="w-full border-collapse text-sm">{children}</table>

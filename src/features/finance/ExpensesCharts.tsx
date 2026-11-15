@@ -89,6 +89,9 @@ export function ExpensesCharts({
           kind="grouped"
           formatValue={fmtMoney}
           formatAxis={(value) => fmtMoney(value).replace('$ ', '')}
+          emptyIcon="receipt"
+          emptyTitle="Sin gastos en el período"
+          emptyDescription="Aquí verás lo registrado frente a los pagos realizados en cada mes."
         />
       </SectionCard>
 
@@ -101,6 +104,9 @@ export function ExpensesCharts({
           total={fmtMoney(totalExpenses)}
           totalLabel="registrado"
           formatValue={fmtMoney}
+          emptyIcon="receipt"
+          emptyTitle="Sin gastos en el período"
+          emptyDescription="Aquí verás la participación y el valor de gastos por categoría."
           slices={categories.map(([category, item], index) => ({
             name:
               EXPENSE_CATEGORY_LABEL[category as keyof typeof EXPENSE_CATEGORY_LABEL] ?? category,

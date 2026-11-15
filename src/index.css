@@ -463,6 +463,37 @@ select {
    the toggle) and the one below it (pagination) stay put, and the sticky table header
    stays on top. Modals and toasts are portaled to <body> and stay above it. */
 @media (min-width: 1024px) {
+  /* Concave fillets joining the centered tab ear to the ListPanel card below it. */
+  [data-list-tab-ear]::before,
+  [data-list-tab-ear]::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  [data-list-tab-ear]::before {
+    left: -12px;
+    background: radial-gradient(
+      circle at 0 0,
+      transparent 10.75px,
+      var(--color-border) 11.25px,
+      var(--color-border) 11.75px,
+      #ffffff 12.25px
+    );
+  }
+  [data-list-tab-ear]::after {
+    right: -12px;
+    background: radial-gradient(
+      circle at 12px 0,
+      transparent 10.75px,
+      var(--color-border) 11.25px,
+      var(--color-border) 11.75px,
+      #ffffff 12.25px
+    );
+  }
+
   html[data-list-fullscreen] main {
     position: fixed;
     inset: 0;

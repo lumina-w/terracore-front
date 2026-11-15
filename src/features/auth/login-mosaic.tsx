@@ -114,7 +114,7 @@ export function LoginMosaic() {
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-md font-bold tracking-[-0.01em]">TerraCore</span>
-            <span className="text-2xs font-semibold uppercase tracking-[0.12em] text-accent-400">
+            <span className="text-2xs font-semibold uppercase tracking-[0.12em] text-accent">
               Campo inteligente
             </span>
           </div>

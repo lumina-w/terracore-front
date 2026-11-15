@@ -43,4 +43,34 @@ describe('kpiSub (Panel KPI subtitle)', () => {
     render(<Card {...kpiSub(5, 'Sin animales registrados', 'con buena salud')} />)
     expect(screen.getByText('con buena salud')).toBeInTheDocument()
   })
+
+  it('keeps empty italic text gray regardless of tone, and applies tone color once populated', () => {
+    const { rerender } = render(
+      <KpiCard
+        label="Insumos"
+        value="0"
+        icon={null}
+        density="compact"
+        tone="info"
+        {...kpiSub(0, 'Sin insumos registrados', 'registrado', 'registrados')}
+      />,
+    )
+    const empty = screen.getByText('Sin insumos registrados')
+    expect(empty).toHaveClass('text-muted-foreground', 'italic', 'opacity-70')
+    expect(empty).not.toHaveClass('text-info-foreground')
+
+    rerender(
+      <KpiCard
+        label="Insumos"
+        value="2"
+        icon={null}
+        density="compact"
+        tone="info"
+        {...kpiSub(2, 'Sin insumos registrados', 'registrado', 'registrados')}
+      />,
+    )
+    const filled = screen.getByText('registrados')
+    expect(filled).toHaveClass('text-info-foreground')
+    expect(filled).not.toHaveClass('italic')
+  })
 })

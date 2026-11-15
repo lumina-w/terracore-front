@@ -27,7 +27,9 @@ function activityDetail(n: AppNotification): string {
   return summary && !n.message?.includes(summary) ? `${summary} · ` : ''
 }
 
-export function RecentActivity() {
+export function RecentActivity({
+  onHasDataChange,
+}: { onHasDataChange?: (hasData: boolean) => void } = {}) {
   const pendingItems = usePendingActivity()
   const [items, setItems] = useState<ActivityEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -96,6 +98,11 @@ export function RecentActivity() {
   // What was done on this device and has not synced yet is listed first, with a
   // pending mark: the server's feed cannot know about it until it syncs.
   const pendingRows = pendingItems.slice(0, 5)
+  const hasData = items.length > 0 || pendingRows.length > 0
+
+  useEffect(() => {
+    onHasDataChange?.(hasData)
+  }, [onHasDataChange, hasData])
 
   let body: React.ReactNode
   if (loading) {

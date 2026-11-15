@@ -6,11 +6,15 @@ import { cn } from '@/lib/utils'
 
 export type StatusBannerTone = 'brand' | 'warning' | 'danger'
 
-/** `to` stays inside the app, `href` opens an outside page in a new tab. */
+/** `to` stays inside the app, `href` opens an outside page in a new tab, `onClick` runs an action. */
 export type StatusBannerAction = {
   label: string
   icon?: string
-} & ({ to: string; href?: never; onClick?: never } | { href: string; to?: never; onClick?: never })
+} & (
+  | { to: string; href?: never; onClick?: never }
+  | { href: string; to?: never; onClick?: never }
+  | { onClick: () => void; to?: never; href?: never }
+)
 
 type StatusBannerProps = {
   tone: StatusBannerTone
@@ -61,7 +65,7 @@ export function StatusBanner({ tone, icon, children, actions, onDismiss }: Statu
               <Link key={action.label} to={action.to} className={ACTION_CLASS}>
                 {content}
               </Link>
-            ) : (
+            ) : action.href ? (
               <a
                 key={action.label}
                 href={action.href}
@@ -71,6 +75,15 @@ export function StatusBanner({ tone, icon, children, actions, onDismiss }: Statu
               >
                 {content}
               </a>
+            ) : (
+              <button
+                key={action.label}
+                type="button"
+                onClick={action.onClick}
+                className={ACTION_CLASS}
+              >
+                {content}
+              </button>
             )
           })}
           {onDismiss && (

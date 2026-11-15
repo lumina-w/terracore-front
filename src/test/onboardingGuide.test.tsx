@@ -23,6 +23,7 @@ vi.mock('@/features/usuarios/usuariosService', () => ({
 }))
 
 import { OnboardingGuide } from '@/components/shared/OnboardingGuide'
+import { TeamBanner } from '@/components/shared/TeamBanner'
 
 function Where() {
   const l = useLocation()
@@ -32,6 +33,7 @@ function Where() {
 function renderGuide() {
   return render(
     <MemoryRouter initialEntries={['/panel']}>
+      <TeamBanner />
       <OnboardingGuide />
       <Routes>
         <Route path="*" element={<Where />} />
@@ -96,6 +98,7 @@ describe('OnboardingGuide', () => {
     state.team = 3
     renderGuide()
     await waitFor(() => expect(screen.queryByText('Deja lista tu cuenta')).toBeNull())
+    expect(screen.queryByRole('link', { name: 'Agregar usuarios' })).toBeNull()
   })
 
   it('cannot be dismissed before the profile and facility are complete', async () => {

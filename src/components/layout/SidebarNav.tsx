@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils'
 import { ModalLayer } from '@/components/molecules/modal-layer'
 import { IconButton } from '@/components/ui/icon-button'
 import { Icon } from '@/components/ui/icon'
+import { Tooltip } from '@/components/ui/info-tip'
 import { UserPhoto } from '@/components/ui/user-photo'
 import { useMyAvatar } from '@/hooks/useMyAvatar'
 import { type ModuleAccess } from '@/hooks/useModuleAccess'
@@ -94,24 +95,30 @@ export function SidebarNav({
                 {group.label}
               </p>
               {group.items.map((item) => (
-                <a
+                <Tooltip
                   key={item.key}
-                  href={item.href}
-                  title={item.label}
-                  className={cn(
-                    'flex h-10 items-center rounded-lg text-md',
-                    'transition-[background-color,color] duration-[120ms] ease-standard',
-                    expanded ? 'gap-3 px-3' : 'justify-center',
-                    activeNav === item.key
-                      ? 'bg-sidebar-active text-accent-500 font-semibold'
-                      : 'text-white/[.68] font-medium hover:text-white',
-                  )}
+                  tip={expanded ? undefined : item.label}
+                  side="right"
+                  hoverOnly
+                  className="w-full"
                 >
-                  <Icon name={item.icon} size={18} strokeWidth={1.75} />
-                  <span className={cn('whitespace-nowrap', !expanded && 'hidden')}>
-                    {item.label}
-                  </span>
-                </a>
+                  <a
+                    href={item.href}
+                    className={cn(
+                      'flex h-10 w-full items-center rounded-lg text-md',
+                      'transition-[background-color,color] duration-[120ms] ease-standard',
+                      expanded ? 'gap-3 px-3' : 'justify-center',
+                      activeNav === item.key
+                        ? 'bg-sidebar-active text-accent-500 font-semibold'
+                        : 'text-white/[.68] font-medium hover:text-white',
+                    )}
+                  >
+                    <Icon name={item.icon} size={18} strokeWidth={1.75} />
+                    <span className={cn('whitespace-nowrap', !expanded && 'hidden')}>
+                      {item.label}
+                    </span>
+                  </a>
+                </Tooltip>
               ))}
             </div>
           ))}
@@ -147,7 +154,6 @@ export function SidebarNav({
                 variant="inverse"
                 data-tour="logout"
                 aria-label="Cerrar sesión"
-                title="Cerrar sesión"
                 onClick={requestLogout}
               >
                 <Icon name="log-out" size={18} strokeWidth={1.75} />
@@ -155,24 +161,27 @@ export function SidebarNav({
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1">
-              <button
-                type="button"
-                onClick={onProfileClick}
-                data-tour="perfil"
-                aria-label="Mi perfil"
-                className="flex w-full justify-center py-1 rounded-lg hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer"
-              >
-                <UserPhoto src={myAvatar} name={displayName || '?'} size={36} tone="brand" />
-              </button>
-              <IconButton
-                variant="inverse"
-                data-tour="logout"
-                aria-label="Cerrar sesión"
-                title="Cerrar sesión"
-                onClick={requestLogout}
-              >
-                <Icon name="log-out" size={18} strokeWidth={1.75} />
-              </IconButton>
+              <Tooltip tip="Mi perfil" side="right" hoverOnly className="w-full">
+                <button
+                  type="button"
+                  onClick={onProfileClick}
+                  data-tour="perfil"
+                  aria-label="Mi perfil"
+                  className="flex w-full justify-center py-1 rounded-lg hover:bg-white/5 transition-colors duration-[120ms] cursor-pointer"
+                >
+                  <UserPhoto src={myAvatar} name={displayName || '?'} size={36} tone="brand" />
+                </button>
+              </Tooltip>
+              <Tooltip tip="Cerrar sesión" side="right" hoverOnly>
+                <IconButton
+                  variant="inverse"
+                  data-tour="logout"
+                  aria-label="Cerrar sesión"
+                  onClick={requestLogout}
+                >
+                  <Icon name="log-out" size={18} strokeWidth={1.75} />
+                </IconButton>
+              </Tooltip>
             </div>
           )}
         </div>

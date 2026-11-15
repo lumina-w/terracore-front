@@ -5,13 +5,7 @@ import { Pagination } from '@/components/shared/Pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { DirtyIndicator } from '@/components/shared/DirtyIndicator'
 import { EmptyState } from '@/components/molecules/empty-state'
-import {
-  ColumnHeads,
-  DataHead,
-  DataRow,
-  DataTable,
-  NoResultsRow,
-} from '@/components/shared/DataTable'
+import { ColumnHeads, DataHead, DataRow, DataTable } from '@/components/shared/DataTable'
 import {
   col,
   columnSearchText,
@@ -27,7 +21,9 @@ import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useSuppliers } from '@/hooks/useFinance'
+import { usePurchases, useSuppliers } from '@/hooks/useFinance'
+import { usePayments } from '@/hooks/useMoneyRecords'
+import { SuppliersCharts } from './SuppliersCharts'
 import { useRole } from '@/hooks/useRole'
 import { CalcExplainer } from './CalcExplainer'
 import { explainAll } from './calculationGuide'
@@ -185,6 +181,8 @@ function SupplierForm({
 
 export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
   const { suppliers, loading, error, create, update, remove } = useSuppliers()
+  const { purchases } = usePurchases()
+  const { payments } = usePayments()
   const showToast = useToast()
   const { canWrite, canDelete } = useRole()
   const setCreating = onCreatingChange
@@ -250,85 +248,85 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
     return <StateMessage tone="error">No se pudieron cargar los proveedores: {error}</StateMessage>
 
   return (
-    <>
-      <ListPanel
-        toolbar={
-          <ListPanelHeader>
-            <ListPanelTitle
-              title="Proveedores"
-              subtitle="Contactos con los que se registran las compras"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {suppliers.length > 0 && (
-                <SearchField
-                  variant="toolbar"
-                  placeholder="Buscar proveedores…"
-                  aria-label="Buscar proveedores"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              )}
-              {(query || table.isDirty) && (
-                <ClearFiltersButton
-                  onClick={() => {
-                    setQuery('')
-                    table.reset()
-                  }}
-                />
-              )}
-            </div>
-          </ListPanelHeader>
-        }
-        footer={table.rows.length > 0 && <Pagination {...pager.props} />}
-      >
-        <CalcExplainer
-          items={explainAll(['proveedores'], 'profesional')}
-          className="border-b border-border px-5 py-2"
+    <div className="space-y-6">
+      <SuppliersCharts suppliers={suppliers} purchases={purchases} payments={payments} />
+      <div className="space-y-3">
+        <ListPanelTitle
+          title="Proveedores"
+          subtitle="Contactos con los que se registran las compras"
         />
-        {suppliers.length === 0 ? (
-          <EmptyState
-            icon="truck"
-            title="Sin proveedores registrados"
-            description="Agrega tu primer proveedor para comenzar."
+        <ListPanel
+          toolbar={
+            <ListPanelHeader>
+              <SearchField
+                variant="toolbar"
+                placeholder="Buscar proveedores…"
+                aria-label="Buscar proveedores"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {(query || table.isDirty) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ClearFiltersButton
+                    onClick={() => {
+                      setQuery('')
+                      table.reset()
+                    }}
+                  />
+                </div>
+              )}
+            </ListPanelHeader>
+          }
+          footer={table.rows.length > 0 && <Pagination {...pager.props} />}
+        >
+          <CalcExplainer
+            items={explainAll(['proveedores'], 'profesional')}
+            className="border-b border-border px-5 py-2"
           />
-        ) : (
-          <>
-            <DataTable>
-              <DataHead>
-                <ColumnHeads columns={columns} controls={table} />
-              </DataHead>
-              <tbody>
-                {table.rows.length === 0 && <NoResultsRow span={columns.length} />}
-                {pager.rows.map((s) => (
-                  <DataRow key={s.id}>
-                    <td className={cn(tdCls, 'font-medium')}>
-                      {s.name}
-                      <DirtyIndicator isDirty={s.pending} />
-                    </td>
-                    <td className={tdCls}>{s.nit || '-'}</td>
-                    <td className={tdCls}>{s.contactName || '-'}</td>
-                    <td className={tdCls}>{s.phone || '-'}</td>
-                    <td className={tdCls}>{s.email || '-'}</td>
-                    <td className={tdCls}>{s.address || '-'}</td>
-                    <td className={tdCls}>
-                      <Badge tone={s.isActive ? 'success' : 'neutral'}>
-                        {s.isActive ? 'Activo' : 'Inactivo'}
-                      </Badge>
-                    </td>
-                    <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
-                    <td className={tdCls}>
-                      <RowActions
-                        onEdit={canWrite ? () => setEditing(s) : undefined}
-                        onDelete={canDelete ? () => setDeleting(s) : undefined}
-                      />
-                    </td>
-                  </DataRow>
-                ))}
-              </tbody>
-            </DataTable>
-          </>
-        )}
-      </ListPanel>
+          {suppliers.length === 0 ? (
+            <EmptyState
+              icon="truck"
+              title="Sin proveedores registrados"
+              description="Agrega tu primer proveedor para comenzar."
+            />
+          ) : (
+            <>
+              <DataTable isEmpty={table.rows.length === 0}>
+                <DataHead>
+                  <ColumnHeads columns={columns} controls={table} />
+                </DataHead>
+                <tbody>
+                  {pager.rows.map((s) => (
+                    <DataRow key={s.id}>
+                      <td className={cn(tdCls, 'font-medium')}>
+                        {s.name}
+                        <DirtyIndicator isDirty={s.pending} />
+                      </td>
+                      <td className={tdCls}>{s.nit || '-'}</td>
+                      <td className={tdCls}>{s.contactName || '-'}</td>
+                      <td className={tdCls}>{s.phone || '-'}</td>
+                      <td className={tdCls}>{s.email || '-'}</td>
+                      <td className={tdCls}>{s.address || '-'}</td>
+                      <td className={tdCls}>
+                        <Badge tone={s.isActive ? 'success' : 'neutral'}>
+                          {s.isActive ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                      </td>
+                      <td className={cn(tdCls, 'max-w-[16rem] break-words')}>{s.notes || '-'}</td>
+                      <td className={tdCls}>
+                        <RowActions
+                          onEdit={canWrite ? () => setEditing(s) : undefined}
+                          onDelete={canDelete ? () => setDeleting(s) : undefined}
+                        />
+                      </td>
+                    </DataRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            </>
+          )}
+        </ListPanel>
+      </div>
 
       {creating && (
         <SupplierForm
@@ -373,6 +371,6 @@ export function SuppliersTab({ creating, onCreatingChange }: TabCreateProps) {
           onConfirm={confirmDelete}
         />
       )}
-    </>
+    </div>
   )
 }

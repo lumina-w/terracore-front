@@ -103,6 +103,7 @@ export function useSaludAnimal() {
   const isOnline = useOnlineStatus()
   const { facilityId } = useActiveFacility()
   const [vets, setVets] = useState<Usuario[]>([])
+  const [vetsLoaded, setVetsLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // The record has no facility of its own: it follows its animal, same rule the
@@ -145,28 +146,32 @@ export function useSaludAnimal() {
   const loading = rawRecords === undefined
 
   const loadVets = useCallback(async () => {
-    if (isOnline) {
-      try {
-        // fetchWithAuth renews an expired access token; a bare fetch would get a
-        // 401 here and silently fall back to the cached list.
-        const raw = await fetchWithAuth('/api/v1/auth/users/?position=veterinario').then((r) =>
-          r.ok ? r.json() : null,
-        )
-        if (raw) {
-          const mapped = parseVetList(raw)
-          localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped))
-          setVets(mapped)
-          return
-        }
-      } catch {
-        /* fall through to cache */
-      }
-    }
     try {
-      const cached = localStorage.getItem(VETS_CACHE_KEY)
-      if (cached) setVets(JSON.parse(cached) as Usuario[])
-    } catch {
-      /* no vets available offline */
+      if (isOnline) {
+        try {
+          // fetchWithAuth renews an expired access token; a bare fetch would get a
+          // 401 here and silently fall back to the cached list.
+          const raw = await fetchWithAuth('/api/v1/auth/users/?position=veterinario').then((r) =>
+            r.ok ? r.json() : null,
+          )
+          if (raw) {
+            const mapped = parseVetList(raw)
+            localStorage.setItem(VETS_CACHE_KEY, JSON.stringify(mapped))
+            setVets(mapped)
+            return
+          }
+        } catch {
+          /* fall through to cache */
+        }
+      }
+      try {
+        const cached = localStorage.getItem(VETS_CACHE_KEY)
+        if (cached) setVets(JSON.parse(cached) as Usuario[])
+      } catch {
+        /* no vets available offline */
+      }
+    } finally {
+      setVetsLoaded(true)
     }
   }, [isOnline])
 
@@ -279,5 +284,5 @@ export function useSaludAnimal() {
     if (result.success && !result.offline) await pullServerStock()
   }
 
-  return { vacunas, vets, loading, error, refetch, create, update, remove }
+  return { vacunas, vets, vetsLoaded, loading, error, refetch, create, update, remove }
 }

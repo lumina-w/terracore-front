@@ -5,6 +5,7 @@ import { throwApiError } from '@/lib/apiError'
 import { cacheMerge, wasQueued } from '@/lib/pendingActions'
 import { normalizeEmail } from '@/lib/email'
 import { removeLocalAvatar, saveLocalAvatar, type AvatarSender } from '@/lib/localAvatar'
+import { validateUploadFile } from '@/lib/fileValidation'
 
 const BASE = '/api/v1/auth/users'
 
@@ -116,6 +117,7 @@ export async function inviteUsuario(u: Usuario): Promise<InvitationResult> {
   if (!res.ok) await throwApiError(res)
   const data = await res.json()
   const invitationSent = data.invitation_sent !== false
+  window.dispatchEvent(new CustomEvent('tc:team-updated'))
   return {
     user: fromBackend(data.user ?? data),
     email: data.email ?? u.correo,
@@ -171,6 +173,7 @@ export async function deleteUsuario(uuid: string): Promise<void> {
     method: 'DELETE',
   })
   if (!res.ok) await throwApiError(res)
+  window.dispatchEvent(new CustomEvent('tc:team-updated'))
 }
 
 export async function sendResetPassword(uuid: string): Promise<void> {
@@ -184,29 +187,18 @@ export async function sendResetPassword(uuid: string): Promise<void> {
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp'
 
-const startsWith = (bytes: Uint8Array, sig: number[], offset = 0) =>
-  sig.every((b, i) => bytes[offset + i] === b)
-
 /**
  * Checks a photo before sending it: the size and the real type, read from the first
  * bytes (JPEG, PNG or WEBP), never from the name or the type the browser guesses. The
  * backend checks the same and re-encodes the image, so this only saves a useless upload.
  */
-async function fileKind(file: File): Promise<'image' | 'pdf' | null> {
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-  const jpeg = startsWith(head, [0xff, 0xd8, 0xff])
-  const png = startsWith(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-  const webp =
-    startsWith(head, [0x52, 0x49, 0x46, 0x46]) && startsWith(head, [0x57, 0x45, 0x42, 0x50], 8)
-  if (jpeg || png || webp) return 'image'
-  if (startsWith(head, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'pdf'
-  return null
-}
-
-export async function avatarFileError(file: File): Promise<string | null> {
-  if (file.size > AVATAR_MAX_BYTES) return 'La foto pesa más de 2 MB.'
-  if (file.size === 0) return 'Sube una foto JPG, PNG o WEBP.'
-  return (await fileKind(file)) === 'image' ? null : 'Sube una foto JPG, PNG o WEBP.'
+export function avatarFileError(file: File): Promise<string | null> {
+  return validateUploadFile(file, {
+    accept: 'image',
+    maxBytes: AVATAR_MAX_BYTES,
+    maxBytesMessage: 'La foto pesa más de 2 MB.',
+    allowedLabel: 'JPG, PNG o WEBP',
+  })
 }
 
 /**
@@ -252,14 +244,13 @@ export const VERIFICATION_RUT_ACCEPT = `${AVATAR_ACCEPT},application/pdf`
  * Checks a document before sending it: at most 5 MB and, by its first bytes, a JPEG, PNG or
  * WEBP photo (the RUT may also be a PDF).
  */
-export async function verificationFileError(file: File, allowPdf: boolean): Promise<string | null> {
-  const typeMsg = allowPdf
-    ? 'Sube el RUT en PDF o como foto JPG, PNG o WEBP.'
-    : 'Sube una foto JPG, PNG o WEBP del documento.'
-  if (file.size > VERIFICATION_MAX_BYTES) return 'El archivo pesa más de 5 MB.'
-  if (file.size === 0) return typeMsg
-  const kind = await fileKind(file)
-  return kind === 'image' || (allowPdf && kind === 'pdf') ? null : typeMsg
+export function verificationFileError(file: File, allowPdf: boolean): Promise<string | null> {
+  return validateUploadFile(file, {
+    accept: allowPdf ? 'image-or-pdf' : 'image',
+    maxBytes: VERIFICATION_MAX_BYTES,
+    maxBytesMessage: 'El archivo pesa más de 5 MB.',
+    allowedLabel: allowPdf ? 'PDF, JPG, PNG o WEBP' : 'JPG, PNG o WEBP',
+  })
 }
 
 export type VerificationStatus = {

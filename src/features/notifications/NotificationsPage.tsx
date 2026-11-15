@@ -5,19 +5,19 @@ import { useSearchParams } from 'react-router-dom'
 import {
   Beef,
   Sprout,
-  Building2,
+  MapPin,
   Users,
-  Receipt,
+  DollarSign,
   Building,
   Package,
   Wrench,
   TrendingUp,
-  Syringe,
+  Stethoscope,
+  CreditCard,
   FileUp,
   FileDown,
   Bell,
   CheckCheck,
-  Clock,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -93,14 +93,20 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
     bg: 'bg-success-100',
     color: 'text-success-foreground',
   },
-  salud: { icon: Syringe, label: 'Salud Animal', bg: 'bg-primary-50', color: 'text-primary' },
-  sedes: { icon: Building2, label: 'Sedes', bg: 'bg-primary-50', color: 'text-primary' },
+  salud: { icon: Stethoscope, label: 'Salud Animal', bg: 'bg-primary-50', color: 'text-primary' },
   usuarios: { icon: Users, label: 'Usuarios', bg: 'bg-info-100', color: 'text-info-foreground' },
+  sedes: { icon: MapPin, label: 'Sedes', bg: 'bg-primary-50', color: 'text-primary' },
   finanzas: {
-    icon: Receipt,
+    icon: DollarSign,
     label: 'Finanzas',
     bg: 'bg-success-100',
     color: 'text-success-foreground',
+  },
+  suscripcion: {
+    icon: CreditCard,
+    label: 'Suscripción',
+    bg: 'bg-orange-100',
+    color: 'text-orange-700',
   },
   empresa: { icon: Building, label: 'Empresa', bg: 'bg-primary-50', color: 'text-primary' },
   importacion: {
@@ -115,7 +121,6 @@ const MODULE_STYLE: Record<NotificationModule, ModuleStyle> = {
     bg: 'bg-info-100',
     color: 'text-info-foreground',
   },
-  suscripcion: { icon: Clock, label: 'Suscripción', bg: 'bg-orange-100', color: 'text-orange-700' },
 }
 
 const MODULE_ORDER = Object.keys(MODULE_STYLE) as NotificationModule[]
@@ -126,14 +131,14 @@ const MODULE_ICON_NAME: Record<NotificationModule, string> = {
   insumos: 'package',
   herramientas: 'wrench',
   produccion: 'trending-up',
-  salud: 'syringe',
-  sedes: 'building-2',
+  salud: 'stethoscope',
   usuarios: 'users',
-  finanzas: 'receipt',
+  sedes: 'map-pin',
+  finanzas: 'dollar-sign',
+  suscripcion: 'credit-card',
   empresa: 'building',
   importacion: 'file-up',
   exportacion: 'file-down',
-  suscripcion: 'clock',
 }
 
 const moduleIcons: Record<string, string> = Object.fromEntries(
@@ -406,15 +411,14 @@ export function NotificationsPage() {
           actions={
             <>
               <ClearFiltersButton disabled={!hasActiveFilters} onClick={clearFilters} />
-              {notifications.some((n) => !n.read) && (
-                <Button
-                  variant="secondary"
-                  iconLeft={<CheckCheck size={16} />}
-                  onClick={markAllRead}
-                >
-                  Marcar todas como leídas
-                </Button>
-              )}
+              <Button
+                variant="secondary"
+                disabled={!notifications.some((n) => !n.read)}
+                iconLeft={<CheckCheck size={16} />}
+                onClick={markAllRead}
+              >
+                Marcar todas como leídas
+              </Button>
               <Button
                 variant="primary"
                 iconLeft={<Settings size={16} />}

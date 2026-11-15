@@ -41,7 +41,7 @@ export function ListPanel({
         <div
           ref={setTabsBox}
           data-list-tabs
-          className="empty:hidden mb-3 lg:mb-0 lg:flex lg:justify-center lg:relative lg:z-10 lg:-mb-px"
+          className="empty:hidden max-lg:mb-3 lg:flex lg:justify-center lg:relative lg:z-10 lg:-mb-px"
         />
         <div
           data-list-panel
@@ -94,7 +94,10 @@ export function ListPanelHeader({
     const [left, tabs, ...rest] = groups
     const last = rest.pop()
     const tabEar = (
-      <div className="w-full lg:w-fit lg:bg-white lg:border lg:border-b-0 lg:border-border lg:rounded-t-xl lg:px-3 lg:pt-2.5 lg:pb-2">
+      <div
+        data-list-tab-ear
+        className="w-full lg:relative lg:w-fit lg:bg-white lg:border lg:border-b-0 lg:border-border lg:rounded-t-xl lg:px-3 lg:pt-2.5 lg:pb-2"
+      >
         {tabs}
       </div>
     )
@@ -115,7 +118,7 @@ export function ListPanelHeader({
       </>
     )
   }
-  const last = groups.pop()
+  const last = groups.length > 1 ? groups.pop() : null
   return (
     <div
       className={cn(
@@ -125,7 +128,7 @@ export function ListPanelHeader({
     >
       {groups}
       {/* Below `lg` the wrapper vanishes (`contents`) and the last group flows as before. */}
-      <div className="max-lg:contents lg:flex lg:items-center lg:justify-end lg:justify-self-end lg:gap-2">
+      <div className="max-lg:contents lg:flex lg:items-center lg:justify-end lg:ml-auto lg:gap-2">
         {last}
         <ListFullscreenButton />
       </div>

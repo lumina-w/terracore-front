@@ -194,7 +194,7 @@ export function parseAnimalesCsv(
       priceValue === null
         ? {
             error: priceRaw.trim()
-              ? `Columna Precio_adq: "${priceRaw}" no es un número válido.`
+              ? `Columna Precio_adq: "${priceRaw}" no es un número válido`
               : `Columna Precio_adq: vacío, requerido. ${ANIMAL_PRICE_ZERO_HINT}`,
           }
         : { value: priceValue }
@@ -304,7 +304,7 @@ export function parseAnimalesCsv(
     else if (nacimiento > today) rowErrors.push('Columna Nacimiento: no puede ser una fecha futura')
     if (!rawPeso) rowErrors.push('Columna Peso: vacío, requerido')
     else if (parsedPeso === null)
-      rowErrors.push(`Columna Peso: "${rawPeso}" debe ser un número con máximo 2 decimales.`)
+      rowErrors.push(`Columna Peso: "${rawPeso}" debe ser un número con máximo 2 decimales`)
     else if (parsedPeso > 99999.99)
       rowErrors.push(`Columna Peso: "${rawPeso}" debe estar entre 0 y 99999,99`)
     if ('error' in price && price.error) rowErrors.push(price.error)

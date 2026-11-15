@@ -10,7 +10,12 @@ import {
   YAxis,
 } from 'recharts'
 import { ChartLegend } from '@/components/molecules/chart-legend'
+import {
+  BarChartPlaceholder,
+  LineChartPlaceholder,
+} from '@/components/molecules/chart-placeholders'
 import { ChartTooltip } from '@/components/molecules/chart-tooltip'
+import { EmptyState } from '@/components/molecules/empty-state'
 
 export interface ChartSeries {
   key: string
@@ -44,6 +49,9 @@ export function SeriesChart({
   formatAxis = formatValue,
   totalLabel = 'Total',
   height = 240,
+  emptyIcon = 'bar-chart-3',
+  emptyTitle = 'Sin datos en este período',
+  emptyDescription = 'Cuando haya registros aparecerán aquí.',
 }: {
   data: SeriesChartPoint[]
   series: ChartSeries[]
@@ -53,8 +61,26 @@ export function SeriesChart({
   /** Tooltip row and line of the stacked total; left out for one series. */
   totalLabel?: string
   height?: number
+  emptyIcon?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }) {
   const [active, setActive] = useState<string | null>(null)
+  const hasValues =
+    data.length > 0 &&
+    series.length > 0 &&
+    data.some((d) => series.some((s) => Number(d[s.key] ?? 0) !== 0))
+  if (!hasValues) {
+    return (
+      <EmptyState
+        icon={emptyIcon}
+        title={emptyTitle}
+        description={emptyDescription}
+        illustration={kind === 'lines' ? <LineChartPlaceholder /> : <BarChartPlaceholder />}
+        className="flex-1 justify-center"
+      />
+    )
+  }
   const withTotal = kind === 'stacked' && series.length > 1
   const rows = withTotal
     ? data.map((d) => ({

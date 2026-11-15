@@ -23,18 +23,18 @@ export function AuthLayout({
   overlay?: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] lg:grid lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] lg:bg-none">
+    <div className="min-h-screen flex flex-col bg-black lg:grid lg:grid-cols-[minmax(0,60fr)_minmax(0,40fr)]">
       <LoginMosaic />
 
       {/* Brand header: mobile only, the mosaic replaces it on desktop */}
-      <section className="relative flex flex-col justify-between gap-12 overflow-hidden px-6 pt-8 pb-7 text-white lg:hidden">
+      <section className="relative mx-2.5 mt-2.5 flex flex-col justify-between gap-12 overflow-hidden rounded-2xl bg-[radial-gradient(140%_70%_at_10%_60%,var(--color-primary)_0%,var(--color-sidebar)_70%)] px-6 pt-8 pb-7 text-white lg:hidden">
         <header className="relative flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-[11px] bg-white">
             <img src="/logo.png" alt="TerraCore" className="size-[30px]" />
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="text-lg font-bold tracking-[-0.01em]">TerraCore</span>
-            <span className="text-2xs font-semibold uppercase tracking-[0.12em] text-accent-400">
+            <span className="text-2xs font-semibold uppercase tracking-[0.12em] text-accent">
               Campo inteligente
             </span>
           </div>
@@ -46,18 +46,18 @@ export function AuthLayout({
       </section>
 
       {/* Form panel: floating glass card over the animated green backdrop */}
-      <section className="relative isolate flex flex-1 flex-col overflow-hidden px-4 py-7 sm:px-6 lg:px-8 lg:py-12">
+      <section className="relative isolate m-2.5 flex flex-1 flex-col overflow-hidden rounded-2xl px-4 py-7 sm:px-6 lg:ml-0 lg:px-8 lg:py-12">
         <LoginBackdrop />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 grid grid-cols-2 grid-rows-2 gap-1.5 bg-[#252724] lg:hidden"
+          className="pointer-events-none absolute inset-0 z-0 grid grid-cols-2 grid-rows-2 gap-2.5 bg-black lg:hidden"
         >
           {['tile-1', 'tile-2', 'tile-3', 'tile-4'].map((tile) => (
             <img
               key={tile}
               src={`/login/${tile}.webp`}
               alt=""
-              className="size-full object-cover opacity-50 [filter:grayscale(1)_contrast(1.05)_brightness(.88)]"
+              className="size-full rounded-2xl object-cover opacity-50 [filter:grayscale(1)_contrast(1.05)_brightness(.88)]"
             />
           ))}
           <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/40 to-black/55" />
